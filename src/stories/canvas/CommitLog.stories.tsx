@@ -3,9 +3,10 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { CommitLog } from "@/components/canvas/commit-log";
 import { StatusBar } from "@/components/canvas/status-bar";
-import { commits } from "@/workspace/storage/history";
-import { markCommitPushed, openWorkingCopy } from "@/workspace/storage/working-copy";
+import { commit } from "@/workspace/storage/history";
+import { writeFile } from "@/workspace/storage/working-tree";
 
+import { asCloned } from "../as-cloned";
 import { canvasHarness, repositoryDesignScene, scenarioScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -52,22 +53,50 @@ const inWorkspace = (workspaceId: string) =>
     className: "flex w-full flex-col border border-border",
   });
 
+/**
+ * Put a clone on disk before the board mounts over it.
+ *
+ * Opening a design clones, and Storybook serves no proxy route — so the story
+ * arrives as a returning visitor does, with the repository already here.
+ * `src/stories/as-cloned.ts` has the argument for seeding rather than stubbing.
+ */
+const seeded = (workspaceId: string) => async () => {
+  const scene = repositoryDesignScene(workspaceId);
+  if (scene.name !== "design" || !scene.design.repository) return {};
+
+  const { repositoryId, designPath, remote } = scene.design.repository;
+  if (!remote) return {};
+
+  const oid = await asCloned(
+    workspaceId,
+    repositoryId,
+    remote.branch,
+    designPath,
+    remote.text,
+    remote.projectPath,
+  );
+  return { oid };
+};
+
+/** What the seeded commit is called, which is what its row reads. */
+const ROOT_ROW = /add checkout/i;
+
 type Story = StoryObj<typeof meta>;
 
-/** A sha shaped like a real one, and not equal to any local oid. */
-const REMOTE_SHA = "c0ffee0000000000000000000000000000000abc";
-
 /**
- * A working copy opens with one entry in it, and it is not a commit.
+ * A working copy opens with the repository's own history in it.
  *
- * `openWorkingCopy` writes a snapshot of what the remote held as the root of
- * local history, because the remote's real objects cannot be obtained — the
- * four checks are in `docs/BROWSER-GIT.md`. **It reads as a base rather than as
- * a commit**, with no author, because nobody wrote it: listing `kzkt` as the
- * author of a commit puts something in a person's history they did not do.
+ * **This story used to be about a commit nobody wrote.** Opening wrote a
+ * snapshot of what the remote held as a synthetic root, because
+ * `docs/BROWSER-GIT.md` had established the remote's real objects were
+ * unreachable from a browser — so the row rendered as a base rather than a
+ * commit, authored by `kzkt`, with an apology in its message body. Phase 39.5
+ * made the working copy a clone: every row is a commit somebody made, under
+ * their own name. `docs/MILESTONE-39.5.md`
  */
 export const OpenedFromARemote: Story = {
   decorators: [inWorkspace("story-commits-opened")],
+  loaders: [seeded("story-commits-opened")],
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
     await canvas.findByRole("tab", { name: /history/i });
@@ -75,7 +104,7 @@ export const OpenedFromARemote: Story = {
 
     await waitFor(
       () => {
-        expect(canvas.getByRole("button", { name: /opened from the repository/i })).toBeVisible();
+        expect(canvas.getByRole("button", { name: ROOT_ROW })).toBeVisible();
       },
       { timeout: 8000 },
     );
@@ -91,15 +120,12 @@ export const OpenedFromARemote: Story = {
  */
 export const TheFirstCommitHasNothingBeforeIt: Story = {
   decorators: [inWorkspace("story-commits-first")],
+  loaders: [seeded("story-commits-first")],
   render: () => <BottomPanel />,
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
 
-    const first = await canvas.findByRole(
-      "button",
-      { name: /opened from the repository/i },
-      { timeout: 8000 },
-    );
+    const first = await canvas.findByRole("button", { name: ROOT_ROW }, { timeout: 8000 });
     await userEvent.click(first);
 
     await waitFor(() => {
@@ -121,6 +147,7 @@ export const TheFirstCommitHasNothingBeforeIt: Story = {
  */
 export const ACommitSaysWhatItDid: Story = {
   decorators: [inWorkspace("story-commits-made")],
+  loaders: [seeded("story-commits-made")],
   // Both, because committing is the status bar's since Phase 38.5 and the log
   // it lands in is the panel's — this story is about the two agreeing.
   render: () => (
@@ -131,7 +158,7 @@ export const ACommitSaysWhatItDid: Story = {
   ),
   play: async ({ canvas, canvasElement }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
-    await canvas.findByRole("button", { name: /opened from the repository/i }, { timeout: 8000 });
+    await canvas.findByRole("button", { name: ROOT_ROW }, { timeout: 8000 });
 
     const gitItem = await canvas.findByRole("button", { name: /— main/i });
 
@@ -211,54 +238,61 @@ export const AScenarioHasNoCommits: Story = {
 };
 
 /**
- * A commit that has landed names the sha the REMOTE gave it.
+ * A commit the remote has, beside one it does not.
  *
- * **The one true sha this app can show, and the reason the column is not the
- * local oid.** `docs/BROWSER-GIT.md` settles by experiment that a local oid
- * cannot be made to equal the sha that lands: git hashes a timezone offset that
- * GitHub's JSON APIs normalise away, and its wire protocol sends no CORS
- * headers, so the remote's real objects are unreachable from a browser. What IS
- * knowable is the pairing, because a push answers with it.
+ * **This story used to be called `APushedCommitNamesItsRemoteSha`, and the name
+ * was the claim.** A local oid could not be made to equal the sha that landed —
+ * git hashes a timezone offset GitHub's JSON APIs normalise away — so the app
+ * kept a pairing table and the column showed the remote's answer for commits
+ * that had one, and nothing for the rest. A push sends a packfile now, so the
+ * oid IS the sha and the column can always be filled.
  *
- * **Storied rather than browser-verified, deliberately.** Showing this in the
- * app needs a real push to a real provider, so the state nobody can see without
- * one is exactly the state that belongs here — and the empty column beside it
- * is the honest rendering of a commit that has not been pushed.
+ * What the column distinguishes instead is whether the remote HAS the commit,
+ * which is the fact a reader of this list actually needs: a commit that exists
+ * in one browser is a different thing from one on a server.
  */
-export const APushedCommitNamesItsRemoteSha: Story = {
+export const ACommitTheRemoteHasNotSeen: Story = {
   decorators: [inWorkspace("story-commits-pushed")],
-  render: () => <BottomPanel />,
   loaders: [
     async () => {
-      // The working copy is opened HERE rather than left to the binding, so
-      // the root commit's oid is in hand to pair with a remote sha. Mounting
-      // finds it already created and reads the pairing off the ref.
       const scene = repositoryDesignScene("story-commits-pushed");
       if (scene.name !== "design" || !scene.design.repository) return {};
       const { repositoryId, workspaceId, designPath, remote } = scene.design.repository;
       if (!remote) return {};
 
-      await openWorkingCopy(workspaceId, repositoryId, remote.branch, {
-        sha: remote.headSha,
-        files: [{ path: designPath, text: remote.text }],
-      });
+      await asCloned(
+        workspaceId,
+        repositoryId,
+        remote.branch,
+        designPath,
+        remote.text,
+        remote.projectPath,
+      );
 
-      const [root] = await commits(workspaceId, repositoryId);
-      if (root) await markCommitPushed(workspaceId, repositoryId, root.oid, REMOTE_SHA);
+      // A second commit, which the tracking ref is NOT moved to: work that has
+      // been made here and has not travelled.
+      await writeFile(workspaceId, repositoryId, designPath, `${remote.text}# edited\n`);
+      await commit(workspaceId, repositoryId, "raise checkout capacity", {
+        name: "Ada Lovelace",
+        email: "ada@example.com",
+      });
       return {};
     },
   ],
+  render: () => <BottomPanel />,
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /history/i }));
 
-    const row = await canvas.findByRole(
+    const unpushed = await canvas.findByRole(
       "button",
-      { name: /opened from the repository/i },
+      { name: /raise checkout capacity/i },
       { timeout: 8000 },
     );
+    const landed = await canvas.findByRole("button", { name: ROOT_ROW }, { timeout: 8000 });
 
-    // The REMOTE's sha, short — not the local oid, which is a different value
-    // and would be wrong everywhere except in this browser.
-    await expect(within(row).getByText(REMOTE_SHA.slice(0, 7))).toBeVisible();
+    // Both name a sha, because both shas are real. Only one of them is on a
+    // server, and the column says which by tone rather than by absence.
+    await expect(within(unpushed).getByText(/^[0-9a-f]{7}$/)).toBeVisible();
+    await expect(within(landed).getByText(/^[0-9a-f]{7}$/)).toBeVisible();
   },
 };

@@ -3,10 +3,12 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { commit } from "@/workspace/storage/history";
-import { openWorkingCopy, recordOrigin } from "@/workspace/storage/working-copy";
+import { recordOrigin } from "@/workspace/storage/working-copy";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { forgetRepository, readRepositories, readWorkspace } from "@/workspace/storage/workspace";
 import { repositoriesIn } from "@/workspace/workspace";
+
+import { asCloned } from "./as-cloned";
 
 /**
  * What this browser is holding, read off the disk.
@@ -20,16 +22,15 @@ import { repositoriesIn } from "@/workspace/workspace";
 const AUTHOR = { name: "Ada", email: "ada@example.com" };
 const DESIGN = "systems/checkout.design.yaml";
 const TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
-const SHA = "a".repeat(40);
 
 const ORIGIN = { gitProvider: "github", host: "github.com", projectPath: "acme/platform" };
 
 const freshWorkspace = (): string =>
   (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
 
-/** A repository as opening a design leaves one: a snapshot, and an origin. */
+/** A repository as opening a design leaves one: a clone, and an origin. */
 const opened = async (workspace: string, id: string, origin = ORIGIN): Promise<void> => {
-  await openWorkingCopy(workspace, id, "main", { sha: SHA, files: [{ path: DESIGN, text: TEXT }] });
+  await asCloned(workspace, id, "main", [{ path: DESIGN, text: TEXT }]);
   await recordOrigin(workspace, id, origin);
 };
 

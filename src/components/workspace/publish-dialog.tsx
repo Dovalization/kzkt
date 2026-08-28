@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 
 import { listPublishTargets } from "@/app/designs/actions";
-import { pushCommits } from "@/app/designs/repository-actions";
 import { sceneHref } from "@/app/scenes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -19,9 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import { describeCommitFailure } from "@/git-provider/port";
 import { cn } from "@/shared/utils/cn";
-import { readPublication, recordPublication } from "@/workspace/storage/publish";
+import { publishTo } from "@/workspace/storage/publish";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { ReactElement } from "react";
@@ -30,9 +28,9 @@ import type { ReactElement } from "react";
  * Giving a design that lives here somewhere to go.
  *
  * **Publishing is a push, and this is where that claim is paid.** There is no
- * upload path of its own: the repository gets an origin and then every commit in
- * it replays through the provider port under the message it was written with. A
- * local design with eleven commits arrives as eleven commits.
+ * upload path of its own: the repository gets an origin, and then it is pushed.
+ * A local design with eleven commits arrives as eleven commits, at the same
+ * eleven shas it has here.
  *
  * **The places offered are the ones the installation already grants.** A GitHub
  * App is installed on repositories the user chose, with `contents: write`, on a
@@ -103,80 +101,29 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
       host: target.host,
       projectPath: target.projectPath,
     };
-    const publication = await readPublication(
-      workspaceId,
-      repositoryId,
-      origin,
-      target.defaultBranch,
-    );
-    if (!publication) {
-      toast.add({ title: "There is nothing here to publish", type: "error" });
-      return;
-    }
 
-    const answer = await pushCommits(
-      { ...origin, branch: publication.branch },
-      publication.commits.map((each) => ({
-        localOid: each.oid,
-        message: each.message,
-        files: each.files,
-        deletions: each.deletions,
-      })),
-      // No parent: nothing of this line has ever been on the remote, so the
-      // first commit is git's own initial one.
-      undefined,
-    );
-
-    if (!answer.success) {
-      toast.add({
-        title: "That could not be published",
-        description: answer.message,
-        type: "error",
-      });
-      return;
-    }
-
-    const landed = answer.data.landed.at(-1);
-    if (!landed) {
-      toast.add({
-        title: "Nothing was published",
-        description:
-          answer.data.kind === "refused"
-            ? (describeCommitFailure(answer.data.reason) ??
-              "The provider refused the first commit.")
-            : undefined,
-        type: "error",
-      });
-      return;
-    }
-
-    const isComplete =
-      answer.data.kind === "pushed" && answer.data.landed.length === publication.commits.length;
-
-    const published = await recordPublication(
-      workspaceId,
-      repositoryId,
-      publication,
-      landed,
-      isComplete,
-    );
-
-    if (!published.discarded) {
+    try {
+      await publishTo(workspaceId, repositoryId, origin, target.defaultBranch);
+    } catch (error) {
       /*
-       * Some of it arrived and some did not, so the local copy stays: it holds
-       * the commits that are here and nowhere else, and it now has a remote to
-       * send them to. An ordinary push finishes the job.
+       * One exchange, so there is no partial state to describe. The replay this
+       * replaced could land four commits of eleven and leave the rest here,
+       * which needed a second toast, a rule about when discarding was safe, and
+       * a `discarded` flag on the answer. A packfile lands or it does not.
+       *
+       * The likeliest failure is a repository that already has commits on this
+       * branch, which git refuses as a non-fast-forward and says so.
        */
       toast.add({
-        title: `Partly published to ${target.projectPath}`,
-        description: "The rest is still here. Push again to send it.",
+        title: "That could not be published",
+        description: error instanceof Error ? error.message : undefined,
         type: "error",
       });
       return;
     }
 
     // The design is an ordinary design in an ordinary repository now, and its
-    // working copy is built the way every other one is — from the remote.
+    // working copy is built the way every other one is — cloned, when opened.
     router.push(sceneHref.repositoryDesign(target.host, target.projectPath, design));
   };
 

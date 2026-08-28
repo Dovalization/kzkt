@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { createBundle } from "@/workspace/storage/bundle";
 import { commits } from "@/workspace/storage/history";
-import { readUnpushed } from "@/workspace/storage/push";
+import { countUnpushed } from "@/workspace/storage/push";
 import { createScratchDesign } from "@/workspace/storage/scratch";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories } from "@/workspace/storage/workspace";
@@ -93,15 +93,11 @@ describe("a design with no remote", () => {
       id: counted(),
     });
 
-    const work = await readUnpushed(workspace, repositoryId, "main");
-
     // Nothing of this line has ever been anywhere else, so all of it is
-    // unpushed and the first commit has no parent — which is what makes
-    // publishing a push rather than an operation of its own.
-    expect(work.kind === "pending" && work.commits.map((each) => each.message)).toEqual([
-      "Add design: Scratch",
-    ]);
-    expect(work.kind === "pending" && work.parentSha).toBeUndefined();
+    // unpushed — which is what makes publishing a push rather than an operation
+    // of its own. A repository with no origin has no `refs/remotes/origin/*` to
+    // subtract, so the count is the whole history.
+    expect(await countUnpushed(workspace, repositoryId, "main")).toBe(1);
   });
 
   it("bundles, because that is the way out when there is no remote", async () => {

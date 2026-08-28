@@ -1,7 +1,6 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit as makeCommit } from "@/workspace/storage/history";
-import { inheritRemoteTracking } from "@/workspace/storage/working-copy";
 import { git, writeFile } from "@/workspace/storage/working-tree";
 
 /**
@@ -92,9 +91,6 @@ export const createBranch = async (
   });
 
   if (!isFromHead) await checkoutBranch(workspaceId, id, name);
-
-  const tracked = from ?? current;
-  if (tracked !== undefined) await inheritRemoteTracking(workspaceId, id, tracked, name);
 };
 
 /**
@@ -238,4 +234,38 @@ export const ensureOnBranch = async (
 
   await checkoutBranch(workspaceId, id, name);
   return "moved";
+};
+
+/**
+ * Move a branch onto what the remote holds, discarding what it held instead.
+ *
+ * **`git reset --hard origin/<branch>`, and it is deliberately local.** The
+ * objects are already here — whoever detected the divergence fetched them, and
+ * a fetch is what made the comparison possible — so taking the remote's version
+ * needs no second request. That matters for more than latency: fetching again
+ * here could land a NEWER commit than the one somebody was shown and agreed to
+ * take, which would make the dialog's figures a description of something else.
+ *
+ * `undefined` when the remote has no such branch, which is a local-only branch
+ * and has nothing to be reset to.
+ */
+export const resetToRemoteBranch = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<string | undefined> => {
+  const { checkout, resolveRef, writeRef } = await git();
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  const theirs = await resolveRef({ ...at, ref: `refs/remotes/origin/${branch}` }).catch(
+    () => undefined,
+  );
+  if (theirs === undefined) return undefined;
+
+  await writeRef({ ...at, ref: `refs/heads/${branch}`, value: theirs, force: true });
+  // `force`, because the point is to overwrite the working tree. The caller has
+  // established there is nothing here worth keeping.
+  await checkout({ ...at, ref: branch, force: true });
+
+  return theirs;
 };

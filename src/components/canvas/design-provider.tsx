@@ -242,10 +242,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       // already write.
       const remote = repository.remote;
       if (remote) {
-        void binding.current?.pull({
-          sha: remote.headSha,
-          files: [{ path: repository.designPath, text: remote.text }],
-        });
+        void binding.current?.pull(remote.headSha);
       }
       return;
     }

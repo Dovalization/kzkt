@@ -2,8 +2,9 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { commit } from "@/workspace/storage/history";
-import { openWorkingCopy, recordOrigin } from "@/workspace/storage/working-copy";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
+
+import { asCloned } from "../as-cloned";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -34,13 +35,9 @@ const DESIGN = "systems/checkout.design.yaml";
 const TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
 const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
 
-/** A repository as opening a design leaves one: a snapshot, and an origin. */
+/** A repository as opening a design leaves one: a clone, and an origin. */
 const seedRemote = async (workspaceId: string, id: string, projectPath: string) => {
-  await openWorkingCopy(workspaceId, id, "main", {
-    sha: "a".repeat(40),
-    files: [{ path: DESIGN, text: TEXT }],
-  });
-  await recordOrigin(workspaceId, id, { gitProvider: "github", host: "github.com", projectPath });
+  await asCloned(workspaceId, id, "main", DESIGN, TEXT, projectPath);
 };
 
 /**

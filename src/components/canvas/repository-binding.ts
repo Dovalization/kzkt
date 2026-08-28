@@ -1,13 +1,8 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
-import {
-  deleteRemoteBranch,
-  listRemoteBranches,
-  readRemoteDesign,
-} from "@/app/designs/repository-actions";
+import { deleteRemoteBranch, listRemoteBranches } from "@/app/designs/repository-actions";
 import { conflictAnswers } from "@/components/canvas/conflict-resolution";
-import { pushUnpushed } from "@/components/canvas/push-binding";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import {
@@ -17,19 +12,14 @@ import {
   ensureOnBranch,
   listBranches,
   readCurrentBranch,
+  resetToRemoteBranch,
 } from "@/workspace/storage/branches";
 import { createBundle } from "@/workspace/storage/bundle";
-import { commit, head } from "@/workspace/storage/history";
-import { countUnpushed } from "@/workspace/storage/push";
-import {
-  fastForward,
-  markPushed,
-  openWorkingCopy,
-  readRemoteBase,
-  readRemoteSha,
-  recordOrigin,
-  type RemoteState,
-} from "@/workspace/storage/working-copy";
+import { commit, commits, head } from "@/workspace/storage/history";
+import { countUnpushed, remoteHeldOids } from "@/workspace/storage/push";
+import { cloneRepository } from "@/workspace/storage/remote";
+import { fetchRemote, isPreMigration, pushBranch } from "@/workspace/storage/remote";
+import { openWorkingCopy, readRemoteBase, recordOrigin } from "@/workspace/storage/working-copy";
 import {
   branchesHolding,
   changes,
@@ -38,6 +28,7 @@ import {
   readFileAt,
   writeFile,
 } from "@/workspace/storage/working-tree";
+import { forgetRepository } from "@/workspace/storage/workspace";
 
 import { initialSnapshot } from "./repository-snapshot";
 
@@ -45,8 +36,7 @@ import type { LocalRepositorySnapshot } from "./repository-snapshot";
 import type { PushTarget } from "@/app/designs/repository-actions";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
-import type { CommitResult } from "@/git-provider/port";
-import type { PushResult } from "@/git-provider/push";
+import type { RepositoryOrigin } from "@/workspace/repository";
 import type { DesignStore } from "kzkt/design/store";
 
 export type { LocalRepositorySnapshot } from "./repository-snapshot";
@@ -102,7 +92,7 @@ export interface RepositoryBinding {
    * commits were still counted as unpushed. The store learned and the
    * repository did not. `docs/MILESTONE-33.md`, defect 4.
    */
-  pull(remote: RemoteState): Promise<void>;
+  pull(headSha: string): Promise<void>;
   /**
    * Ask the remote what it holds, then take it if there is nothing to lose.
    *
@@ -120,12 +110,13 @@ export interface RepositoryBinding {
   /**
    * Take the remote's version of this design, on a branch that diverged.
    *
-   * **Destroys less than it sounds, which is why it is refused rather than
-   * confirmed.** `fastForward` commits on top of HEAD, so unpushed COMMITS
-   * survive as ancestors and `markPushed` moves the tracking base so they are
-   * not replayed either. What is lost is UNCOMMITTED work, because the file is
-   * overwritten before the commit captures it — so a dirty tree is refused,
-   * the way switching branches already is. `docs/MILESTONE-39.md`
+   * **Destroys more than it used to, and is refused in the same place.** While
+   * a push was a replay this could commit the remote's files on top of HEAD, so
+   * local commits survived as ancestors. Taking theirs is `git reset --hard
+   * origin/<branch>` now, which is what it always meant and what git calls it —
+   * local commits on this branch go with the uncommitted work. That is why
+   * `keepMine` exists beside it, and why a dirty tree is refused outright.
+   * `docs/MILESTONE-39.md`
    */
   takeTheirs(): Promise<boolean>;
   /**
@@ -186,40 +177,6 @@ export interface RepositoryBinding {
    */
   bundle(): Promise<Uint8Array | undefined>;
 }
-
-/**
- * Git provider's answer, in the workspace's words.
- *
- * Four outcomes become three: `failed` and `rate-limited` are different facts
- * about a remote and the same fact about a working copy, and this is where that
- * collapse belongs. `components/` reads every context and is read by none,
- * which is why the translation lives here rather than in either of them.
- *
- * Exhaustive by construction — a fifth arm on `CommitResult` stops this
- * compiling, which is the point of translating at all rather than importing.
- */
-const toCommitStatus = (outcome: CommitResult): PushStatus => {
-  switch (outcome.kind) {
-    case "committed":
-      return "pushed";
-    case "stale":
-      return "rejected";
-    case "failed":
-    case "rate-limited":
-      return "unreachable";
-  }
-};
-
-/**
- * What a whole replay answered, in the workspace's words.
- *
- * A push that landed nothing and one that landed three of five are the same
- * `PushStatus` and different situations, which is why the count travels
- * separately — the status says whether to worry, the count says how much is
- * still here.
- */
-const toPushStatus = (result: PushResult): PushStatus =>
-  result.kind === "pushed" ? "pushed" : toCommitStatus(result.reason);
 
 export const bindRepository = (
   store: DesignStore,
@@ -358,7 +315,7 @@ export const bindRepository = (
       hasUnpushedCommits,
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
-      remoteSha: (await readRemoteSha(workspaceId, repositoryId, current)) ?? at.remoteSha,
+      remoteSha: mirrored ?? at.remoteSha,
       // Counted only when there is something to count. The comparison above is
       // two oids; the count is a log walk, and paying for it on every edit to
       // learn "zero" would be the expensive way to say nothing.
@@ -413,35 +370,19 @@ export const bindRepository = (
    * `openWorkingCopy` already did and the only thing it was ever for.
    */
   /**
-   * Whether a local commit still holds exactly what the remote does.
+   * Where this working copy came from, when it came from anywhere.
    *
-   * Every file the remote reports, read out of that commit and compared. A path
-   * the commit does not have is a mismatch, which is the conservative end: the
-   * pair is only claimed where it is demonstrably true.
+   * `undefined` for a repository with no remote, which is not a missing value:
+   * `git init` with no origin is a repository with zero destinations, and
+   * `scratch` is exactly that.
    */
-  const matchesRemote = async (oid: string, remote: RemoteState): Promise<boolean> => {
-    const held = await Promise.all(
-      remote.files.map(
-        async (file) => (await readFileAt(workspaceId, repositoryId, oid, file.path)) === file.text,
-      ),
-    );
-    return held.every(Boolean);
-  };
-
-  /**
-   * The remote's branch as the page found it: the sha, and the bytes at it.
-   *
-   * `undefined` for a repository with no remote, which is not a missing value
-   * — there was no page render that could have resolved a branch, because
-   * there is no branch anywhere but here.
-   */
-  const asRendered = (): RemoteState | undefined =>
+  const origin = (): RepositoryOrigin | undefined =>
     remote === undefined
       ? undefined
-      : { sha: remote.headSha, files: [{ path: designPath, text: remote.text }] };
+      : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
 
   const ready = enqueue(async () => {
-    const seed = asRendered();
+    const from = origin();
 
     /*
      * A repository with no remote has nothing to seed from and nothing to
@@ -450,10 +391,20 @@ export const bindRepository = (
      * means. Everything below the remote's own concerns is unchanged, which is
      * `docs/MILESTONE-32.md`'s point about `scratch`: only push asks.
      */
-    if (seed === undefined) {
+    if (from === undefined) {
       await initRepository(workspaceId, repositoryId);
     } else {
-      const { created } = await openWorkingCopy(workspaceId, repositoryId, openedAt, seed);
+      /*
+       * A copy from before Phase 39.5 has a history this browser invented — a
+       * synthetic root under commits whose shas the remote never minted — and
+       * there is no merging that with a clone, because the two share no commit
+       * by construction. It has to be replaced, and anything uncommitted in it
+       * is somebody's work, so the replacing is the one thing here that asks
+       * first. `migrate` is where that decision lives.
+       */
+      if (await isPreMigration(workspaceId, repositoryId)) await migrate(from);
+
+      const { created } = await openWorkingCopy(workspaceId, repositoryId, from, openedAt);
 
       /*
        * Where this copy came from, written where git keeps it. On every open
@@ -484,8 +435,8 @@ export const bindRepository = (
        * `openedAt`, so it silently did nothing as well.
        */
       if (!created) {
-        await arriveAt(seed);
-        await reconcile(seed);
+        await arriveAt();
+        await reconcile();
       }
 
       // Not awaited: the panel is usable without it, and a slow provider should
@@ -501,7 +452,7 @@ export const bindRepository = (
        * on a commit whose content nobody here has seen. Reading the page's
        * value instead is how a replay would quietly overwrite somebody's work.
        */
-      at.basedOn = (await readRemoteSha(workspaceId, repositoryId, openedAt)) ?? seed.sha;
+      at.basedOn = (await readRemoteBase(workspaceId, repositoryId, openedAt)) ?? "";
     }
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
@@ -528,31 +479,49 @@ export const bindRepository = (
   });
 
   /**
-   * Replay every commit the remote has not seen. `push-binding.ts` has the
-   * whole of it — this is the wiring, and the readers are functions because
-   * the state they read is live.
+   * Send this branch to the remote.
+   *
+   * **The 183-line client half of a replay became this**, and the deleted part
+   * is not plumbing. A replay had to decide what to send, in what order, onto which
+   * parent, what to do when the fourth of eleven commits was refused, and how
+   * to record the sha each one came back with. A packfile is one exchange whose
+   * failure modes are git's, so the only thing left to write down is what to
+   * tell somebody when it does not land.
    */
-  const sendUnpushed = pushUnpushed({
-    workspaceId,
-    repositoryId,
-    ...(remote === undefined
-      ? { remote: undefined }
-      : {
-          remote: {
-            gitProvider: remote.gitProvider,
-            host: remote.host,
-            projectPath: remote.projectPath,
-          },
-        }),
-    branch: () => at.branch,
-    openedAt,
-    toPushStatus,
-    publish,
-    refresh,
-    refreshRemoteBranches: () => {
-      void refreshRemoteBranches();
-    },
-  });
+  const sendUnpushed = async () => {
+    if (remote === undefined || at.unpushed === 0) return;
+
+    try {
+      await pushBranch(workspaceId, repositoryId, at.branch);
+    } catch (error) {
+      /*
+       * **Git's own classification, rather than one invented here.** A refusal
+       * and a failure to deliver are the two things a push can do wrong, and
+       * they are different states to a reader: one means the remote holds work
+       * this copy does not, the other means nobody knows. `isomorphic-git`
+       * names the first `PushRejectedError`, so there is nothing to guess.
+       */
+      const isRefusal =
+        typeof error === "object" &&
+        error !== null &&
+        (error as { code?: string }).code === "PushRejectedError";
+
+      publish({
+        lastPush: isRefusal ? "rejected" : "unreachable",
+        failure:
+          error instanceof Error
+            ? error.message
+            : `${at.branch} could not be pushed to the remote.`,
+      });
+      return;
+    }
+
+    publish({ lastPush: "pushed", failure: undefined });
+    await refresh();
+    // The branch may not have existed on the remote until just now, and the
+    // panel marks branches `local` from this list.
+    void refreshRemoteBranches();
+  };
 
   /**
    * Take the remote's newer state when there is nothing here to lose.
@@ -593,7 +562,7 @@ export const bindRepository = (
    * names a branch the canvas is not on, which is a thing somebody has to be
    * told rather than left to notice.
    */
-  const arriveAt = async (seen: RemoteState) => {
+  const arriveAt = async () => {
     /*
      * The address's branch, which is not always the seed's.
      *
@@ -620,7 +589,6 @@ export const bindRepository = (
       }
 
       await createBranch(workspaceId, repositoryId, openedAt);
-      await fastForward(workspaceId, repositoryId, openedAt, seen);
       return;
     }
 
@@ -676,66 +644,105 @@ export const bindRepository = (
     }
   };
 
-  const reconcile = async (seen: RemoteState) => {
+  const reconcile = async () => {
     if ((await readCurrentBranch(workspaceId, repositoryId)) !== openedAt) return;
-    if (seen.sha === (await readRemoteSha(workspaceId, repositoryId, openedAt))) return;
 
-    const [pending, mirrored, localHead] = await Promise.all([
+    const theirs = await readRemoteBase(workspaceId, repositoryId, openedAt);
+    // A branch the remote does not have is a local-only branch. There is
+    // nothing to reconcile against, and inventing an empty state to reconcile
+    // TO would delete work to agree with a file that is not there.
+    if (theirs === undefined) return;
+
+    const [pending, mine, held] = await Promise.all([
       changes(workspaceId, repositoryId),
-      readRemoteBase(workspaceId, repositoryId, openedAt),
-      head(workspaceId, repositoryId),
+      commits(workspaceId, repositoryId),
+      remoteHeldOids(workspaceId, repositoryId),
     ]);
 
     /*
-     * A copy that predates push tracking has a base and no sha, and pairing
-     * them is a TEST rather than a guess.
-     *
-     * The base commit's content is what the remote held when it was taken. If
-     * that still matches what the remote holds now, the remote has not moved
-     * since, and `seen.sha` is a correct partner for that base — correct by
-     * the pair's own definition, since `markPushed` records "the local commit
-     * whose content the remote has" and nothing compares shas across the
-     * boundary. Content equality IS the relationship being asserted.
-     *
-     * When it does not match, the remote moved while this copy had work, which
-     * is the diverged case below and needs no special pleading.
-     * `docs/MILESTONE-33.md`
+     * **Ancestry, which is the question the old code could not ask.** It
+     * compared a tracking ref holding a LOCAL oid against a sha from the
+     * provider, so "has the remote moved" had to be answered by reading the
+     * remote's files and checking whether a local commit still held the same
+     * bytes — content equality standing in for identity because no identity was
+     * shared. Both sides speak the same forty characters now: if this branch
+     * contains the remote's commit, the remote has not moved past us, and
+     * everything below is unnecessary.
      */
-    if (mirrored !== undefined && (await matchesRemote(mirrored, seen))) {
-      await markPushed(workspaceId, repositoryId, openedAt, mirrored, seen.sha);
-      publish({ remoteSha: seen.sha, lastPush: undefined, failure: undefined });
+    if (mine.some((entry) => entry.oid === theirs)) {
+      publish({ basedOn: theirs, failure: undefined });
       await refresh();
       return;
     }
 
-    if (pending.length > 0 || (localHead !== undefined && localHead !== mirrored)) {
+    const localHead = mine.at(0)?.oid;
+    const isAhead = localHead !== undefined && !held.has(localHead);
+
+    if (pending.length > 0 || isAhead) {
       /*
-       * Says where the remote is rather than that it moved: a copy with no
-       * recorded sha at all reaches here too, and "main moved" would be a
-       * claim nobody checked.
-       *
-       * **The bytes travel with the sha**, which is what turns this from a
-       * dead end into a comparison. The sentence stays as well: it is what a
-       * panel prints, and a design the remote does not hold on this branch
-       * reaches here with nothing to compare against.
+       * The remote moved to a commit this branch does not contain, and there is
+       * work here that would be lost by taking it. **The bytes travel with the
+       * sha**, which is what turns this from a dead end into a comparison —
+       * read out of the clone now rather than fetched, because the fetch that
+       * moved the tracking ref brought the objects with it.
        */
-      const theirs = seen.files.find((file) => file.path === designPath);
+      const text = await readFileAt(workspaceId, repositoryId, theirs, designPath);
       publish({
         lastPush: "rejected",
-        basedOn: seen.sha,
-        ...(theirs === undefined ? {} : { diverged: { sha: seen.sha, text: theirs.text } }),
-        failure: `${openedAt} is at ${seen.sha.slice(0, 7)} on the remote and this copy has work of its own.`,
+        basedOn: theirs,
+        ...(text === undefined ? {} : { diverged: { sha: theirs, text } }),
+        failure: `${openedAt} is at ${theirs.slice(0, 7)} on the remote and this copy has work of its own.`,
       });
       return;
     }
 
-    await fastForward(workspaceId, repositoryId, openedAt, seen);
+    // Behind, with nothing to lose. This is what `git pull` does on a clean
+    // tree, and it is now the same operation rather than a snapshot commit
+    // wearing its name.
+    await resetToRemoteBranch(workspaceId, repositoryId, openedAt);
 
     const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
     if (adopted) store.getState().load(adopted.design, adopted.workload);
 
-    publish({ basedOn: seen.sha, lastPush: undefined, failure: undefined });
+    publish({ basedOn: theirs, lastPush: undefined, failure: undefined });
     await refresh();
+  };
+
+  /**
+   * Replace a working copy this browser invented with one the remote gave.
+   *
+   * **The one step of Phase 39.5 that can lose somebody else's work**, which is
+   * why it is here in the binding rather than in storage: re-cloning is two
+   * calls, and deciding what happens to uncommitted work is the whole problem.
+   *
+   * A clean tree needs no decision — nothing is lost, so the copy is replaced
+   * silently. A dirty one goes to Phase 39's conflict dialog, which is
+   * literally the situation it was built for: two designs, no common ancestor,
+   * take theirs / keep mine / replay mine. The store still holds this person's
+   * version, because it was seeded from the page rather than from the tree, so
+   * "mine" survives the re-clone without being copied anywhere.
+   *
+   * Refusing until the tree is clean was the alternative and is unavailable:
+   * somebody opens the app to FIND the upgrade, so there was no earlier moment
+   * at which they could have complied.
+   */
+  const migrate = async (from: RepositoryOrigin) => {
+    const isDirty = (await changes(workspaceId, repositoryId)).length > 0;
+
+    await forgetRepository(workspaceId, repositoryId);
+    await cloneRepository(workspaceId, repositoryId, from, openedAt);
+
+    if (!isDirty) return;
+
+    const theirs = await readFile(workspaceId, repositoryId, designPath);
+    const sha = await readRemoteBase(workspaceId, repositoryId, openedAt);
+    if (theirs === undefined || sha === undefined) return;
+
+    publish({
+      diverged: { sha, text: theirs, reason: "migrated" },
+      failure:
+        "This design's local history was rebuilt from the repository, and it had uncommitted work.",
+    });
   };
 
   /*
@@ -816,45 +823,27 @@ export const bindRepository = (
       await ready;
       if (remote === undefined) return "current";
 
-      const target = {
-        gitProvider: remote.gitProvider,
-        host: remote.host,
-        projectPath: remote.projectPath,
-        branch: at.branch,
-        designPath,
-      };
-
       /*
-       * `try` rather than `.catch`: a Server Action can fail at the CALL — a
-       * stale action id after a deploy — and `.catch` never sees that one.
-       * `refreshRemoteBranches` records the same trap.
+       * **One fetch, where this used to be a Server Action reading one file.**
+       * The old version asked the provider for the design's bytes at the
+       * branch's head, because that was the only thing a browser could get. A
+       * fetch brings every ref and the objects behind them, so the comparison
+       * below stops being "are these bytes the same" and becomes git's own.
        */
-      const answer = await (async () => {
-        try {
-          return await readRemoteDesign(target);
-        } catch {
-          return undefined;
-        }
-      })();
+      try {
+        await fetchRemote(workspaceId, repositoryId);
+      } catch {
+        return "unreachable";
+      }
 
-      if (answer === undefined || !answer.success) return "unreachable";
-
-      /*
-       * A branch that no longer holds this design. Nothing to reconcile
-       * against, and inventing an empty state to reconcile TO would delete
-       * somebody's work to agree with a file that is not there.
-       */
-      const seen = answer.data;
-      if (seen === undefined) return "current";
-
-      const before = at.remoteSha;
+      const before = at.basedOn;
       const failed = at.failure;
       await enqueue(async () => {
-        await reconcile({ sha: seen.sha, files: [{ path: designPath, text: seen.text }] });
+        await reconcile();
       });
 
       if (at.failure !== undefined && at.failure !== failed) return "refused";
-      return at.remoteSha === before ? "current" : "updated";
+      return at.basedOn === before ? "current" : "updated";
     },
 
     bundle: async () => {
@@ -965,9 +954,25 @@ export const bindRepository = (
 
     basedOn: () => at.basedOn,
 
-    pull: async (remote) => {
+    /*
+     * **The page's reading is a signal now, not a seed.** It used to carry the
+     * bytes this reconciled against; a clone has its own. What it still carries
+     * for free is the sha the branch was at when the server rendered — so a
+     * head this copy has not seen is worth a fetch, and an unchanged one is
+     * worth nothing at all. Without that test this would fetch on every render.
+     */
+    pull: async (headSha: string) => {
       await ready;
-      await enqueue(async () => await reconcile(remote));
+      if (headSha === "" || headSha === at.basedOn) return;
+
+      try {
+        await fetchRemote(workspaceId, repositoryId);
+      } catch {
+        return;
+      }
+      await enqueue(async () => {
+        await reconcile();
+      });
     },
   };
 };

@@ -7,15 +7,47 @@ import { createDesignStore } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const pushCommits = vi.fn();
-/*
- * Both actions, because the binding calls both — and a missing export here is
- * not a compile error, it is a synchronous throw at the call site that Vitest
- * reports as an unhandled rejection rather than a failure. `deleteRemoteBranch`
- * has no test of its own yet and is stubbed to the shape a caller expects.
+const pushBranch = vi.fn();
+const isPreMigration = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+
+/**
+ * `remote.ts` is the only module in this context that touches the wire, which
+ * is what makes a single stub enough. The clone builds the fixture the way a
+ * real one would leave it — a history, a tree, and
+ * `refs/remotes/origin/<branch>` at the commit both sides have — and the fetch
+ * moves that ref, which is the whole of what "the remote moved" means now.
  */
+const cloneSeed = { text: "" };
+
+vi.mock("@/workspace/storage/remote", () => ({
+  cloneRepository: async (workspaceId: string, id: string, _origin: unknown, branch: string) => {
+    const { writeRef } = await import("isomorphic-git");
+    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    const { commit } = await import("@/workspace/storage/history");
+    const { initRepository, writeFile } = await import("@/workspace/storage/working-tree");
+
+    await initRepository(workspaceId, id);
+    await writeFile(workspaceId, id, "checkout.design.yaml", cloneSeed.text);
+    const oid = await commit(workspaceId, id, "Add checkout", {
+      name: "Ada",
+      email: "ada@example.com",
+    });
+    await writeRef({
+      fs: workspaceFilesystem(workspaceId),
+      dir: `/${id}`,
+      ref: `refs/remotes/origin/${branch}`,
+      value: oid ?? "",
+      force: true,
+    });
+  },
+  fetchRemote: async () => undefined,
+  pushBranch: (...args: unknown[]) => pushBranch(...args),
+  isPreMigration: (...args: unknown[]) => isPreMigration(...args),
+  fastForwardBranch: async () => undefined,
+  deleteRemoteBranch: async () => undefined,
+}));
+
 vi.mock("@/app/designs/repository-actions", () => ({
-  pushCommits: (...args: unknown[]) => pushCommits(...args),
   listRemoteBranches: async () => ({ success: true, data: [] }),
   deleteRemoteBranch: async () => ({ success: true, data: { kind: "absent" } }),
 }));
@@ -58,31 +90,68 @@ const HOME = {
   },
 };
 
-/** Every commit landed, under a sha the remote chose. */
-const allLanded = (commits: unknown) => ({
-  success: true,
-  data: {
-    kind: "pushed",
-    landed: (commits as { localOid: string }[]).map((each, index) => ({
-      localOid: each.localOid,
-      sha: `${"b".repeat(39)}${(index + 1).toString()}`,
-    })),
-  },
-});
+/** The branch the last push was told to send. */
+const pushedBranch = () => pushBranch.mock.calls.at(-1)?.[2] as string | undefined;
 
-/** What `pushCommits` was told to send, on its last call. */
-const sent = () =>
-  (pushCommits.mock.calls.at(-1)?.[1] ?? []) as { localOid: string; message: string }[];
-const targetBranch = () => (pushCommits.mock.calls.at(-1)?.[0] as { branch: string }).branch;
+/**
+ * A push that lands, which means the tracking ref moves.
+ *
+ * **The stub has to do this or it is not modelling a push.** `git.push` updates
+ * `refs/remotes/origin/<branch>` on success, and every "is this pushed" question
+ * in the app is now answered from that ref — so a stub that only records the
+ * call would leave the working copy believing its work never travelled.
+ */
+const landsPush = async (workspaceId: string, id: string, branch: string) => {
+  const { resolveRef, writeRef } = await import("isomorphic-git");
+  const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
+  const at = { fs: workspaceFilesystem(workspaceId), dir: `/${id}` };
+
+  const tip = await resolveRef({ ...at, ref: branch });
+  await writeRef({ ...at, ref: `refs/remotes/origin/${branch}`, value: tip, force: true });
+};
+
+/**
+ * Move the remote to a commit this copy does not have.
+ *
+ * Written with plumbing rather than by committing, because committing would put
+ * it in the local branch's history — which is the one thing it must not be in.
+ * This is what a fetch brings back when somebody else has pushed.
+ */
+const remoteMovesTo = async (
+  workspaceId: string,
+  id: string,
+  designPath: string,
+  text: string,
+): Promise<string> => {
+  const { resolveRef, writeBlob, writeCommit, writeRef, writeTree } =
+    await import("isomorphic-git");
+  const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
+  const at = { fs: workspaceFilesystem(workspaceId), dir: `/${id}` };
+
+  const parent = await resolveRef({ ...at, ref: "refs/remotes/origin/main" });
+  const blob = await writeBlob({ ...at, blob: new TextEncoder().encode(text) });
+  const tree = await writeTree({
+    ...at,
+    tree: [{ mode: "100644", path: designPath, oid: blob, type: "blob" }],
+  });
+  const who = { name: "Someone", email: "else@example.com", timestamp: 1, timezoneOffset: 0 };
+  const oid = await writeCommit({
+    ...at,
+    commit: { tree, parent: [parent], author: who, committer: who, message: "their work" },
+  });
+
+  await writeRef({ ...at, ref: "refs/remotes/origin/main", value: oid, force: true });
+  return oid;
+};
 
 /**
  * A design, and the file a repository would hold for it.
  *
- * **Derived rather than written by hand**, and that is load-bearing: the
- * working copy seeds from `home.remote.text` and then the first write serialises the
- * store, so a hand-typed literal opens the design already modified — a diff
- * nobody made, against a file nobody touched. Deriving it is also what proves
- * the byte-identical claim rather than asserting it.
+ * **Derived rather than written by hand**, and that is load-bearing: the clone
+ * lands this text and then the first write serialises the store, so a hand-typed
+ * literal would open the design already modified — a diff nobody made, against a
+ * file nobody touched. Deriving it is also what proves the byte-identical claim
+ * rather than asserting it.
  */
 const bound = async () => {
   const design = createSeedDesign(() => crypto.randomUUID());
@@ -91,11 +160,14 @@ const bound = async () => {
   const store = createDesignStore(design, workload);
   const seen: LocalRepositorySnapshot[] = [];
 
+  const text = toDesignText(toDesignDocument(design, workload));
+  cloneSeed.text = text;
+
   const home = {
     ...HOME,
     // A fresh workspace per test, so IndexedDB state cannot leak between them.
     workspaceId: (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-"),
-    remote: { ...HOME.remote, text: toDesignText(toDesignDocument(design, workload)) },
+    remote: { ...HOME.remote, text },
   };
 
   const binding = bindRepository(store, home, (snapshot) => seen.push({ ...snapshot }));
@@ -106,8 +178,10 @@ const bound = async () => {
 
 describe("binding a design to its repository", () => {
   beforeEach(() => {
-    pushCommits.mockReset();
-    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    isPreMigration.mockReset();
+    isPreMigration.mockResolvedValue(false);
   });
 
   it("writes the working tree without committing anything", async () => {
@@ -118,7 +192,7 @@ describe("binding a design to its repository", () => {
 
     // The whole phase, in one assertion: an edit reached the disk and no commit
     // was made, and nothing was scheduled to make one.
-    expect(pushCommits).not.toHaveBeenCalled();
+    expect(pushBranch).not.toHaveBeenCalled();
     expect(seen.at(-1)?.changes).toEqual([{ path: HOME.designPath, kind: "modified" }]);
   });
 
@@ -132,16 +206,13 @@ describe("binding a design to its repository", () => {
     // The predecessor's shipped bug was the mirror of this: a commit that
     // LANDED reported as dirty, because the snapshot was computed one step
     // before the fact it described.
-    expect(pushCommits).toHaveBeenCalledOnce();
+    expect(pushBranch).toHaveBeenCalledOnce();
     expect(seen.at(-1)?.state).toBe("saved");
     expect(seen.at(-1)?.changes).toEqual([]);
   });
 
   it("says the work is only on this device when the push fails", async () => {
-    pushCommits.mockResolvedValue({
-      success: true,
-      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
-    });
+    pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
 
     const { store, binding, seen, nodeId } = await bound();
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 4 }, "scaled it to 4");
@@ -150,7 +221,8 @@ describe("binding a design to its repository", () => {
     await binding.commit("scale the app tier");
 
     // The commit is real and local; only the push failed. `unreachable` beats
-    // `unpushed` because the reason it has not travelled is the failure.
+    // `unpushed` because the reason it has not travelled is the failure — and a
+    // thrown push that is not a `PushRejectedError` is exactly that.
     expect(seen.at(-1)?.state).toBe("unreachable");
     expect(seen.at(-1)?.failure).toBe("network");
   });
@@ -162,22 +234,27 @@ describe("binding a design to its repository", () => {
 
     // An empty commit is not a thing a person meant to make, and pushing one
     // would spend a request saying so.
-    expect(pushCommits).not.toHaveBeenCalled();
+    expect(pushBranch).not.toHaveBeenCalled();
   });
 
   it("carries the message somebody wrote, rather than drafting one", async () => {
-    const { store, binding, seen, nodeId } = await bound();
+    const { store, binding, seen, nodeId, home } = await bound();
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 5 }, "scaled it to 5");
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
 
     await binding.commit("raise checkout capacity");
 
-    // `wip: 2 changes` was the fallback when commits happened on a timer and
-    // nobody was there to name them. Nothing generates a message any more — and
-    // the command log went with it: the write path took the history ONLY to
-    // draft that fallback, so deleting the fallback made the parameter
-    // unreachable and the compiler said so.
-    expect(sent().map((each) => each.message)).toEqual(["raise checkout capacity"]);
+    /*
+     * `wip: 2 changes` was the fallback when commits happened on a timer and
+     * nobody was there to name them. Nothing generates a message any more.
+     *
+     * Read off the repository rather than off what a push was handed, which is
+     * the shape of every assertion this file lost: a packfile carries the
+     * commit, so the commit IS the evidence.
+     */
+    const { commits } = await import("@/workspace/storage/history");
+    const log = await commits(home.workspaceId, home.repositoryId);
+    expect(log.at(0)?.message).toBe("raise checkout capacity");
   });
 });
 
@@ -190,8 +267,10 @@ describe("binding a design to its repository", () => {
  */
 describe("pushing", () => {
   beforeEach(() => {
-    pushCommits.mockReset();
-    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    isPreMigration.mockReset();
+    isPreMigration.mockResolvedValue(false);
   });
 
   it("goes to the branch HEAD is on, never the one the design was opened at", async () => {
@@ -208,15 +287,12 @@ describe("pushing", () => {
      * moved. Work somebody deliberately kept off the default branch landed on
      * it. A test that only checked the happy path would pass over that.
      */
-    expect(targetBranch()).toBe("sale-prep");
+    expect(pushedBranch()).toBe("sale-prep");
     expect(seen.at(-1)?.branch).toBe("sale-prep");
   });
 
   it("can be retried after a failure, without inventing an edit", async () => {
-    pushCommits.mockResolvedValue({
-      success: true,
-      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
-    });
+    pushBranch.mockImplementationOnce(() => Promise.reject(new Error("network")));
 
     const { store, binding, seen, nodeId } = await bound();
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 7 }, "scaled it to 7");
@@ -224,7 +300,6 @@ describe("pushing", () => {
     await binding.commit("scale the app tier");
     expect(seen.at(-1)?.state).toBe("unreachable");
 
-    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
     await binding.push();
 
     // Defect 2: `commit` was the only caller of the write path and returns
@@ -232,77 +307,14 @@ describe("pushing", () => {
     // is about had no action attached to it.
     expect(seen.at(-1)?.state).toBe("saved");
   });
-
-  it("sends every commit the remote has not seen, under its own message", async () => {
-    pushCommits.mockResolvedValue({
-      success: true,
-      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
-    });
-
-    const { store, binding, seen, nodeId } = await bound();
-    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 2 }, "scaled it to 2");
-    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
-    await binding.commit("raise checkout capacity");
-
-    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 3 }, "scaled it to 3");
-    await vi.waitFor(() => expect(seen.at(-1)?.changes).toHaveLength(1));
-
-    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
-    await binding.commit("and again for the sale");
-
-    // Defect 3: the predecessor sent the current document as ONE commit, so
-    // the first of these would have arrived labelled with the second's words.
-    expect(sent().map((each) => each.message)).toEqual([
-      "raise checkout capacity",
-      "and again for the sale",
-    ]);
-  });
-
-  it("does not claim a network failure when there is nowhere to push", async () => {
-    const { store, binding, seen, nodeId, home } = await bound();
-    await binding.startBranch("legacy");
-
-    // What a working copy from an older build looks like: a branch with no
-    // record of where the remote's copy of that line begins.
-    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-    await workspaceFilesystem(home.workspaceId).promises.unlink(
-      `/${home.repositoryId}/.git/refs/remotes/origin/legacy`,
-    );
-
-    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 5 }, "scaled it to 5");
-    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
-    await binding.commit("work that cannot travel");
-
-    /*
-     * The provider was never asked, so saying the repository could not be
-     * reached would be a claim about the network that nobody checked. The
-     * commit landed and is here alone, which is what `unpushed` means.
-     */
-    expect(pushCommits).not.toHaveBeenCalled();
-    expect(seen.at(-1)?.state).toBe("unpushed");
-    expect(seen.at(-1)?.failure).toContain("no record of where legacy begins");
-  });
-
-  it("resumes from what landed rather than sending it all again", async () => {
-    const { store, binding, seen, nodeId } = await bound();
-    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 2 }, "scaled it to 2");
-    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
-    await binding.commit("first");
-
-    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 3 }, "scaled it to 3");
-    await vi.waitFor(() => expect(seen.at(-1)?.changes).toHaveLength(1));
-    await binding.commit("second");
-
-    // A partial push is a real state, so what already arrived must not be
-    // offered again — the remote would take it twice.
-    expect(sent().map((each) => each.message)).toEqual(["second"]);
-  });
 });
 
 describe("reopening a design that has uncommitted work", () => {
   beforeEach(() => {
-    pushCommits.mockReset();
-    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    isPreMigration.mockReset();
+    isPreMigration.mockResolvedValue(false);
   });
 
   it("keeps the working tree rather than writing the remote's copy over it", async () => {
@@ -346,8 +358,10 @@ describe("reopening a design that has uncommitted work", () => {
  */
 describe("when the remote has moved", () => {
   beforeEach(() => {
-    pushCommits.mockReset();
-    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    isPreMigration.mockReset();
+    isPreMigration.mockResolvedValue(false);
   });
 
   /** The same design under a different title, as the remote would hold it. */
@@ -356,13 +370,27 @@ describe("when the remote has moved", () => {
     return toDesignText(toDesignDocument({ ...design, title: "Theirs" }, workload));
   };
 
+  /**
+   * Somebody else pushed, and this copy hears about it.
+   *
+   * Two steps because they are two facts now: the remote holds a commit this
+   * copy does not, and the page's render carries the sha that says so. `pull`
+   * takes the sha alone — the bytes it used to take are in the objects.
+   */
+  const remoteMoved = async (
+    binding: { pull: (sha: string) => Promise<void> },
+    home: { workspaceId: string; repositoryId: string; designPath: string },
+    text: string,
+  ): Promise<string> => {
+    const sha = await remoteMovesTo(home.workspaceId, home.repositoryId, home.designPath, text);
+    await binding.pull(sha);
+    return sha;
+  };
+
   it("takes the remote's version when there is nothing here to lose", async () => {
     const { store, binding, home } = await bound();
 
-    await binding.pull({
-      sha: "ccccccccccccccccccccccccccccccccccccccc1",
-      files: [{ path: home.designPath, text: theirs(store) }],
-    });
+    await remoteMoved(binding, home, theirs(store));
 
     expect(store.getState().design.title).toBe("Theirs");
     expect(await readFile(home.workspaceId, home.repositoryId, home.designPath)).toContain(
@@ -376,10 +404,7 @@ describe("when the remote has moved", () => {
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
 
-    await binding.pull({
-      sha: "ccccccccccccccccccccccccccccccccccccccc1",
-      files: [{ path: home.designPath, text: remote }],
-    });
+    const sha = await remoteMoved(binding, home, remote);
 
     // A design is one file, so both sides changed the same thing. Overwriting
     // is the one answer that loses work silently.
@@ -394,15 +419,12 @@ describe("when the remote has moved", () => {
      * on. The sentence lost "Start a branch to keep it" at the same time:
      * branching is one of three answers now rather than the only offer.
      */
-    expect(seen.at(-1)?.diverged?.sha).toBe("ccccccccccccccccccccccccccccccccccccccc1");
+    expect(seen.at(-1)?.diverged?.sha).toBe(sha);
     expect(seen.at(-1)?.diverged?.text).toBe(remote);
   });
 
   it("leaves the tree alone when a commit has not been pushed", async () => {
-    pushCommits.mockResolvedValue({
-      success: true,
-      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
-    });
+    pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
 
     const { store, binding, seen, home, nodeId } = await bound();
     const remote = theirs(store);
@@ -410,10 +432,7 @@ describe("when the remote has moved", () => {
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
     await binding.commit("scale the app tier");
 
-    await binding.pull({
-      sha: "ccccccccccccccccccccccccccccccccccccccc1",
-      files: [{ path: home.designPath, text: remote }],
-    });
+    await remoteMoved(binding, home, remote);
 
     expect(store.getState().design.title).not.toBe("Theirs");
     expect(seen.at(-1)?.state).toBe("behind");
@@ -423,10 +442,7 @@ describe("when the remote has moved", () => {
     const { store, binding, home } = await bound();
     await binding.startBranch("sale-prep");
 
-    await binding.pull({
-      sha: "ccccccccccccccccccccccccccccccccccccccc1",
-      files: [{ path: home.designPath, text: theirs(store) }],
-    });
+    await remoteMoved(binding, home, theirs(store));
 
     // A refresh resolves the DEFAULT branch. Rewriting these files to say what
     // it holds would be the checkout nobody asked for.
@@ -488,129 +504,34 @@ describe("when the remote has moved", () => {
     binding.stop();
   });
 
-  it("records the remote's sha, so the next push builds on it", async () => {
-    const { store, binding, seen, home, nodeId } = await bound();
-    await binding.pull({
-      sha: "ccccccccccccccccccccccccccccccccccccccc1",
-      files: [{ path: home.designPath, text: theirs(store) }],
-    });
-
-    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 4 }, "scaled it to 4");
-    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
-    await binding.commit("scale after taking theirs");
-
-    // Defect 4: the store used to learn and the repository did not, so a push
-    // after a rebase still built on the commit the OLD remote had.
-    expect(pushCommits.mock.calls.at(-1)?.[2]).toBe("ccccccccccccccccccccccccccccccccccccccc1");
-  });
-
-  it("pairs a copy that predates push tracking when its content still matches", async () => {
-    // A commit that did not travel, which is the case that matters: a CLEAN
-    // copy is already handled by fast-forwarding, and it is the one with local
-    // work that used to be stuck with nowhere to push.
-    pushCommits.mockResolvedValue({
-      success: true,
-      data: { kind: "refused", landed: [], reason: { kind: "failed", reason: "network" } },
-    });
-
-    const first = await bound();
-    const remote = first.home.remote.text;
-    first.store
-      .getState()
-      .dispatch({ op: "setReplicas", nodeId: first.nodeId, replicas: 8 }, "scaled it to 8");
-    await vi.waitFor(() => expect(first.seen.at(-1)?.state).toBe("uncommitted"));
-    await first.binding.commit("work that did not travel");
-    first.binding.stop();
-
-    /*
-     * Now make it look like a copy from before the remote's sha was recorded:
-     * the base ref is there, its partner is not. Pairing them is a TEST rather
-     * than a guess — the base commit's content is what the remote held when it
-     * was taken, so if that still matches what the remote holds now, the
-     * remote has not moved and `headSha` is a correct partner. Correct by the
-     * pair's own definition, since it records "the local commit whose content
-     * the remote has". `docs/MILESTONE-33.md`
-     */
-    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-    await workspaceFilesystem(first.home.workspaceId).promises.unlink(
-      `/${first.home.repositoryId}/.git/refs/kzkt/remote/main`,
-    );
-
-    pushCommits.mockReset();
-    pushCommits.mockImplementation((_target, commits) => allLanded(commits));
-
-    const reopened = createDesignStore(
-      createSeedDesign(() => crypto.randomUUID()),
-      createDefaultWorkload(first.nodeId),
-    );
-    const seen: LocalRepositorySnapshot[] = [];
-    const binding = bindRepository(
-      reopened,
-      { ...first.home, remote: { ...first.home.remote, headSha: "e".repeat(40), text: remote } },
-      (snapshot) => seen.push({ ...snapshot }),
-    );
-    await binding.ready;
-    await binding.push();
-
-    // Without the pair this reads "start a branch to keep it" and the work can
-    // never leave the browser. With it, the stranded commit builds on the sha
-    // the remote actually gave us.
-    expect(pushCommits).toHaveBeenCalled();
-    expect(pushCommits.mock.calls.at(-1)?.[2]).toBe("e".repeat(40));
-    expect(seen.at(-1)?.state).toBe("saved");
-    binding.stop();
-  });
-
-  it("refuses to pair one whose content the remote no longer holds", async () => {
-    const first = await bound();
-    const theirText = theirs(first.store);
-    first.binding.stop();
-
-    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-    await workspaceFilesystem(first.home.workspaceId).promises.unlink(
-      `/${first.home.repositoryId}/.git/refs/kzkt/remote/main`,
-    );
-
-    const reopened = createDesignStore(
-      createSeedDesign(() => crypto.randomUUID()),
-      createDefaultWorkload(first.nodeId),
-    );
-    const seen: LocalRepositorySnapshot[] = [];
-    const binding = bindRepository(
-      reopened,
-      { ...first.home, remote: { ...first.home.remote, headSha: "e".repeat(40), text: theirText } },
-      (snapshot) => seen.push({ ...snapshot }),
-    );
-    await binding.ready;
-
-    // The remote moved while this copy sat here, so there is no pair to claim
-    // — and this is the diverged case rather than a state of its own. Taking
-    // the remote's bytes is right, because there was nothing local to lose.
-    expect(reopened.getState().design.title).toBe("Theirs");
-    binding.stop();
-  });
-
   it("takes it on reopen, without asking the provider for anything", async () => {
     const first = await bound();
     const remote = theirs(first.store);
     first.binding.stop();
 
-    // A reload: the working copy survives, and the page carries the branch it
-    // just resolved — so the ordinary reopen-somewhere-else case costs nothing.
+    /*
+     * A reload, with the remote having moved while nobody was looking.
+     *
+     * **This claim got stronger rather than weaker.** It used to mean "the page
+     * carried the bytes, so no second request was needed" — the bytes came from
+     * the provider either way, just on the render rather than on a call. The
+     * commit is in the object store now, so reopening reads a local disk and
+     * asks nothing of anybody.
+     */
+    const sha = await remoteMovesTo(
+      first.home.workspaceId,
+      first.home.repositoryId,
+      first.home.designPath,
+      remote,
+    );
+
     const reopened = createDesignStore(
       createSeedDesign(() => crypto.randomUUID()),
       createDefaultWorkload(first.nodeId),
     );
     const binding = bindRepository(
       reopened,
-      {
-        ...first.home,
-        remote: {
-          ...first.home.remote,
-          headSha: "ccccccccccccccccccccccccccccccccccccccc1",
-          text: remote,
-        },
-      },
+      { ...first.home, remote: { ...first.home.remote, headSha: sha, text: remote } },
       () => undefined,
     );
     await binding.ready;

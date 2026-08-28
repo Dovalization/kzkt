@@ -1,94 +1,61 @@
 import { type RepositoryId, type RepositoryOrigin } from "@/workspace/repository";
 import { readCurrentBranch } from "@/workspace/storage/branches";
-import { readUnpushed } from "@/workspace/storage/push";
-import { markPushed, recordOrigin } from "@/workspace/storage/working-copy";
+import { pushBranch } from "@/workspace/storage/remote";
+import { recordOrigin } from "@/workspace/storage/working-copy";
 import { forgetRepository } from "@/workspace/storage/workspace";
-
-import type { PendingCommit } from "@/workspace/storage/push";
 
 /**
  * Giving a repository with no remote somewhere to go.
  *
- * **Publishing is a push, and that is the claim worth proving.** There is no
- * separate upload path: the repository gets an origin, and then every commit in
- * it replays through the provider port under the message it was written with —
- * the same loop `docs/MILESTONE-33.md` built for the ordinary case. If a local
- * design with eleven commits arrives as eleven commits on GitHub, replay works.
+ * **Publishing is a push, and that stayed true while everything under it
+ * changed.** It used to mean replaying every commit through the provider port
+ * one REST write at a time, under the message each was written with, so this
+ * module read the whole history out and handed it over as data. It is one
+ * packfile now, so the module's job is the two facts git cannot infer — where
+ * this is going, and that the local copy has served its purpose.
  *
- * **The client half only.** Talking to a provider needs a credential, which
- * lives on the server; this prepares what to send and records what came back.
+ * **"Partly published" stopped existing, and its absence is worth naming.** A
+ * replay could land four commits of eleven, so there was a state where some
+ * work was on the remote and some was only here, a toast that said so, and a
+ * rule about when it was safe to discard the local copy. A push is one
+ * exchange: it lands or it throws, and there is no half.
  */
 
-/** What is about to travel, and where it is going. */
-export interface Publication {
-  origin: RepositoryOrigin;
+export interface Published {
+  /** The branch the commits landed on. */
   branch: string;
-  commits: PendingCommit[];
 }
 
 /**
- * Everything this repository would send, or why it would send nothing.
+ * Send this repository to a remote it has never had, and let go of it.
  *
- * Read before the origin is recorded, deliberately: a repository with no remote
- * has no tracking pair, which is what makes `readUnpushed` answer with its whole
- * history. Recording the origin first would not change that — the pair is
- * written by a push, not by an address — but reading first keeps the order
- * honest, since nothing has been decided until the provider agrees.
+ * **The local copy is discarded on purpose.** A repository holds MANY designs,
+ * so renaming this directory to the one the address maps to would produce "the
+ * working copy of acme/platform" containing a single design — and where
+ * somebody already had a copy of that repository, two working copies of one
+ * repository side by side. The commits are on the remote when this returns, so
+ * the design is now an ordinary design in an ordinary repository, and its
+ * working copy gets built the way every other one is: cloned, when it is
+ * opened.
+ *
+ * **Nothing is lost, and now that is provable rather than argued.** The old
+ * version said the local shas differed from the replayed ones and nothing
+ * compared them, which was true and asked for trust. The shas are the same
+ * number on both sides now.
  */
-export const readPublication = async (
+export const publishTo = async (
   workspaceId: string,
   id: RepositoryId,
   origin: RepositoryOrigin,
-  branch: string,
-): Promise<Publication | undefined> => {
-  const current = (await readCurrentBranch(workspaceId, id)) ?? branch;
-  const work = await readUnpushed(workspaceId, id, current);
-  if (work.kind !== "pending") return undefined;
-
-  return { origin, branch: current, commits: work.commits };
-};
-
-export interface Published {
-  /** Whether the local copy was taken out of this browser. */
-  discarded: boolean;
-}
-
-/**
- * Let go of the local repository, now that the remote has its history.
- *
- * **A repository holds MANY designs, and that is what makes discarding right.**
- * The first version renamed the directory to the one the address maps to, so
- * the local copy became "the working copy of acme/platform" — with one design
- * in it. Every other design that repository holds would have been missing from
- * a copy claiming to be it, and where somebody already HAD a copy the rename
- * refused and left two working copies of one repository side by side.
- *
- * Neither is what publishing means. The commits are on the remote by the time
- * this runs, so the design is now an ordinary design in an ordinary repository,
- * and the working copy for that repository is built the way every other one is:
- * from the remote, when it is opened. The scratch repository was the means, and
- * it has served its purpose.
- *
- * **Nothing is lost.** The local shas differ from the replayed ones and nothing
- * compares them; the messages and the content are what travelled, and they are
- * on the provider.
- *
- * **Only when everything landed.** A partial push leaves commits that exist
- * here and nowhere else, and discarding then would delete them — so the copy
- * stays, with its remote recorded, and an ordinary push sends the rest.
- */
-export const recordPublication = async (
-  workspaceId: string,
-  id: RepositoryId,
-  publication: Publication,
-  landed: { localOid: string; sha: string },
-  isComplete: boolean,
+  defaultBranch: string,
 ): Promise<Published> => {
-  await recordOrigin(workspaceId, id, publication.origin);
-  await markPushed(workspaceId, id, publication.branch, landed.localOid, landed.sha);
+  const branch = (await readCurrentBranch(workspaceId, id)) ?? defaultBranch;
 
-  if (!isComplete) return { discarded: false };
-
+  // The origin first, because `push` reads `remote.origin.url` to know where
+  // it is going — recording the address IS the configuration step.
+  await recordOrigin(workspaceId, id, origin);
+  await pushBranch(workspaceId, id, branch);
   await forgetRepository(workspaceId, id);
-  return { discarded: true };
+
+  return { branch };
 };

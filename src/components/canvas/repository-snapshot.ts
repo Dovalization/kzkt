@@ -46,11 +46,21 @@ export interface LocalRepositorySnapshot {
    * with a `failure` string, which a panel can print and nothing can act on —
    * it did not say what differs, whether the difference matters, or offer
    * anything but giving up. Carrying the remote's sha AND its bytes is what
-   * lets a comparison exist at all: two complete designs, which is the only
-   * shape available here because there is no merge base and cannot be.
-   * `docs/MILESTONE-39.md`
+   * lets a comparison exist at all: two complete designs, which was the only
+   * shape available when this was written because there was no merge base and
+   * could not be. Phase 39.5 made one exist — the working copy is a clone — and
+   * the comparison stayed, because two whole designs is still a better answer
+   * than conflict markers in a file nobody edits by hand.
+   * `docs/MILESTONE-39.md`, `docs/MILESTONE-39.5.md`
+   *
+   * **`reason` is passed rather than inferred**, and that was an open question
+   * at Phase 39.5's gate. The state is the same either way — two designs, no
+   * shared commit — but "the branch moved under your work" is a false sentence
+   * for a migration, where the branch did not move and the substrate did.
+   * Inferring it would mean one state meaning two things, which is how the
+   * branch address went wrong once already. `docs/MILESTONE-38.md`
    */
-  diverged: { sha: string; text: string } | undefined;
+  diverged: { sha: string; text: string; reason?: "migrated" } | undefined;
   /** The one HEAD is on, which is where a commit lands. */
   branch: string;
   /**

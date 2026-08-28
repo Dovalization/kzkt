@@ -1,148 +1,106 @@
 import "fake-indexeddb/auto";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { commit } from "@/workspace/storage/history";
-import { readPublication, recordPublication } from "@/workspace/storage/publish";
-import { createScratchDesign } from "@/workspace/storage/scratch";
-import { readRemoteBase, readRemoteSha } from "@/workspace/storage/working-copy";
-import { writeFile } from "@/workspace/storage/working-tree";
+import { publishTo } from "@/workspace/storage/publish";
+import { readOrigin } from "@/workspace/storage/working-copy";
+import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { readRepositories } from "@/workspace/storage/workspace";
 
 /**
- * Giving a repository with no remote somewhere to go.
+ * Giving a design that lives here somewhere to go.
  *
- * **The claim under test is that publishing is a PUSH.** There is no upload
- * path of its own — the repository gets an origin and every commit in it
- * replays under the message it was written with — so what these assert is that
- * the whole history is what would travel, and that afterwards the copy looks
- * exactly like one that arrived from a provider. `docs/MILESTONE-33.md`
+ * **Half of what this file tested stopped being possible.** Publishing used to
+ * replay a history through the provider port one commit at a time, so there
+ * were tests for the order it read them in, the messages they carried, and —
+ * the one that mattered — what happens when four of eleven land: the local copy
+ * had to stay, holding the commits that existed nowhere else. A packfile is one
+ * exchange. It lands or it throws, so "partly published" is not a state this
+ * can reach and there is nothing left to assert about it.
+ *
+ * `remote.ts` is stubbed because it is the only module in this context that
+ * touches the wire, which is the whole benefit of it being one module.
  */
 
+const pushBranch = vi.fn();
+vi.mock("@/workspace/storage/remote", () => ({
+  pushBranch: (...args: unknown[]) => pushBranch(...args),
+}));
+
 const AUTHOR = { name: "Ada", email: "ada@example.com" };
+const DESIGN = "scratch.design.yaml";
 const ORIGIN = { gitProvider: "github", host: "github.com", projectPath: "acme/platform" };
 
 const freshWorkspace = (): string =>
   (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
 
-const counted = () => {
-  const at = { n: 0 };
-  return () => {
-    at.n += 1;
-    return `id-${at.n.toString()}`;
-  };
+/** A design with no remote: committed, and going nowhere yet. */
+const scratch = async (workspace: string, id: string): Promise<void> => {
+  await initRepository(workspace, id);
+  await writeFile(workspace, id, DESIGN, "replicas: 1\n");
+  await commit(workspace, id, "Add design: Scratch", AUTHOR);
 };
 
-/**
- * What this repository would publish, or a failure that says so.
- *
- * The tests below are about what happens AFTER a publication is read, so a
- * missing one is a broken fixture rather than a case to assert around.
- */
-const publicationOrThrow = async (workspace: string, repositoryId: string) => {
-  const publication = await readPublication(workspace, repositoryId, ORIGIN, "main");
-  if (!publication) throw new Error("expected something to publish");
-  return publication;
-};
-
-/** A local design with a second commit on it, so order is observable. */
-const withTwoCommits = async (workspace: string) => {
-  const created = await createScratchDesign(workspace, {
-    title: "Payments",
-    author: AUTHOR,
-    id: counted(),
-  });
-  await writeFile(workspace, created.repositoryId, "payments.design.yaml", "# edited\n");
-  await commit(workspace, created.repositoryId, "raise capacity", AUTHOR);
-  return created;
-};
-
-describe("what a local design would publish", () => {
-  it("is its whole history, oldest first, under its own messages", async () => {
+describe("publishing a design that had no remote", () => {
+  it("records the origin before pushing, because that is where the push reads it", async () => {
     const workspace = freshWorkspace();
-    const { repositoryId } = await withTwoCommits(workspace);
+    await scratch(workspace, "local-1");
+    pushBranch.mockReset();
 
-    const publication = await readPublication(workspace, repositoryId, ORIGIN, "main");
+    const recordedWhenPushed: (string | undefined)[] = [];
+    pushBranch.mockImplementation(async () => {
+      recordedWhenPushed.push((await readOrigin(workspace, "local-1"))?.projectPath);
+    });
 
-    // Eleven local commits should arrive as eleven commits. This is two.
-    expect(publication?.commits.map((each) => each.message)).toEqual([
-      "Add design: Payments",
-      "raise capacity",
-    ]);
-    expect(publication?.branch).toBe("main");
+    await publishTo(workspace, "local-1", ORIGIN, "main");
+
+    // Not an ordering preference: `push` resolves `remote.origin.url` from
+    // config, so an origin recorded afterwards would be a push to nowhere.
+    expect(recordedWhenPushed).toEqual(["acme/platform"]);
   });
 
-  it("has nothing to publish when there is nothing committed", async () => {
+  it("pushes the branch it is actually on", async () => {
     const workspace = freshWorkspace();
-    const { initRepository } = await import("@/workspace/storage/working-tree");
-    await initRepository(workspace, "empty");
+    await scratch(workspace, "local-2");
+    pushBranch.mockReset();
 
-    expect(await readPublication(workspace, "empty", ORIGIN, "main")).toBeUndefined();
+    const { branch } = await publishTo(workspace, "local-2", ORIGIN, "trunk");
+
+    // `main`, from the repository, rather than `trunk` from the argument: the
+    // fallback is for a repository with no current branch, not an override.
+    expect(branch).toBe("main");
+    expect(pushBranch).toHaveBeenCalledWith(workspace, "local-2", "main");
   });
-});
 
-describe("once it has been published", () => {
   it("lets go of the local copy, because the remote has its history now", async () => {
     const workspace = freshWorkspace();
-    const { repositoryId } = await withTwoCommits(workspace);
-    const publication = await publicationOrThrow(workspace, repositoryId);
+    await scratch(workspace, "local-3");
+    pushBranch.mockReset();
 
-    const published = await recordPublication(
-      workspace,
-      repositoryId,
-      publication,
-      { localOid: publication.commits.at(-1)?.oid ?? "", sha: "f".repeat(40) },
-      true,
+    await publishTo(workspace, "local-3", ORIGIN, "main");
+
+    expect((await readRepositories(workspace)).map((each) => each.repository.id)).not.toContain(
+      "local-3",
     );
-
-    /*
-     * A repository holds MANY designs, which is what makes discarding right.
-     * Renaming this to the directory the address maps to would make a copy
-     * with one design in it claim to be the whole repository — and where one
-     * already existed, leave two working copies of the same thing. The design
-     * is an ordinary design in an ordinary repository now.
-     */
-    expect(published).toEqual({ discarded: true });
-    expect(await readRepositories(workspace)).toEqual([]);
   });
 
-  it("keeps it when only some of the commits arrived", async () => {
+  /*
+   * The failure that used to need a partial-success protocol. A push that
+   * throws leaves everything exactly where it was — most importantly the local
+   * copy, which still holds the only version of this work.
+   */
+  it("keeps the local copy when the push does not land", async () => {
     const workspace = freshWorkspace();
-    const { repositoryId } = await withTwoCommits(workspace);
-    const publication = await publicationOrThrow(workspace, repositoryId);
-    const first = publication.commits[0];
+    await scratch(workspace, "local-4");
+    pushBranch.mockReset();
+    pushBranch.mockRejectedValue(new Error("non-fast-forward"));
 
-    const published = await recordPublication(
-      workspace,
-      repositoryId,
-      publication,
-      { localOid: first?.oid ?? "", sha: "f".repeat(40) },
-      false,
+    await expect(publishTo(workspace, "local-4", ORIGIN, "main")).rejects.toThrow(
+      "non-fast-forward",
     );
-
-    // The tail exists here and nowhere else, so discarding would delete it.
-    // The copy stays, with a remote recorded, and an ordinary push finishes.
-    expect(published).toEqual({ discarded: false });
-    const [kept] = await readRepositories(workspace);
-    expect(kept?.origin).toEqual(ORIGIN);
-    expect(kept?.unpushed).toBe(1);
-  });
-
-  it("records both halves of the pair, so the next push is an ordinary one", async () => {
-    const workspace = freshWorkspace();
-    const { repositoryId } = await withTwoCommits(workspace);
-    const publication = await publicationOrThrow(workspace, repositoryId);
-    const first = publication.commits[0];
-
-    await recordPublication(
-      workspace,
-      repositoryId,
-      publication,
-      { localOid: first?.oid ?? "", sha: "f".repeat(40) },
-      false,
+    expect((await readRepositories(workspace)).map((each) => each.repository.id)).toContain(
+      "local-4",
     );
-
-    expect(await readRemoteBase(workspace, repositoryId, "main")).toBe(first?.oid);
-    expect(await readRemoteSha(workspace, repositoryId, "main")).toBe("f".repeat(40));
   });
 });

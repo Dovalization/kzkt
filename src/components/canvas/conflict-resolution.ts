@@ -1,6 +1,5 @@
-import { createBranch, listBranches } from "@/workspace/storage/branches";
+import { createBranch, listBranches, resetToRemoteBranch } from "@/workspace/storage/branches";
 import { commit } from "@/workspace/storage/history";
-import { fastForward } from "@/workspace/storage/working-copy";
 
 import type { RepositoryId } from "@/workspace/repository";
 import type { CommitAuthor } from "@/workspace/storage/history";
@@ -79,7 +78,6 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   const {
     workspaceId,
     repositoryId,
-    designPath,
     author,
     hasRemote,
     branch,
@@ -103,10 +101,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       if (isDirty()) return false;
 
       await enqueue(async () => {
-        await fastForward(workspaceId, repositoryId, branch(), {
-          sha: taken.sha,
-          files: [{ path: designPath, text: taken.text }],
-        });
+        await resetToRemoteBranch(workspaceId, repositoryId, branch());
         clearDivergence();
         await refresh();
       });
@@ -154,10 +149,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
       await enqueue(async () => {
-        await fastForward(workspaceId, repositoryId, branch(), {
-          sha: taken.sha,
-          files: [{ path: designPath, text: taken.text }],
-        });
+        await resetToRemoteBranch(workspaceId, repositoryId, branch());
       });
 
       const outcome = replayOnto(taken.text);
