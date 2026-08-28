@@ -112,6 +112,18 @@ export interface LocalRepositorySnapshot {
    */
   unpushed: number;
   /**
+   * Commits the remote has on this branch that are not here.
+   *
+   * **The `↓N` Phase 38.5 deferred**, and it was deferred for a reason that no
+   * longer exists: counting them needed a provider comparison and a cadence to
+   * refresh it. It is `git.log` between two refs this repository already holds.
+   *
+   * As fresh as the last fetch, which is what every git client shows and is
+   * the honest reading — a number that silently re-fetched to stay current
+   * would spend a request on every edit.
+   */
+  incoming: number;
+  /**
    * Why the last push could not be made, in words somebody can read.
    *
    * Translated here rather than carried as a `CommitResult`, for the same
@@ -140,6 +152,7 @@ export const initialSnapshot = (
   designOn: [],
   droppedOnRebase: 0,
   unpushed: 0,
+  incoming: 0,
   hasRemote,
   remoteSha: headSha,
   failure: undefined,

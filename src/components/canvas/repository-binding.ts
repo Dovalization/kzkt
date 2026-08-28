@@ -1,7 +1,6 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
-import { deleteRemoteBranch, listRemoteBranches } from "@/app/designs/repository-actions";
 import { conflictAnswers } from "@/components/canvas/conflict-resolution";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
@@ -9,6 +8,7 @@ import { createBundle } from "@/workspace/storage/bundle";
 import { commit, commits, head } from "@/workspace/storage/history";
 import {
   checkoutBranch,
+  countIncoming,
   countUnpushed,
   createBranch,
   deleteBranch,
@@ -16,12 +16,18 @@ import {
   listBranches,
   readCurrentBranch,
   readRemoteBase,
+  remoteBranches,
   remoteHeldOids,
   resetToRemoteBranch,
 } from "@/workspace/storage/refs";
-import { recordOrigin } from "@/workspace/storage/remote";
-import { cloneRepository } from "@/workspace/storage/remote";
-import { fetchRemote, isPreMigration, pushBranch } from "@/workspace/storage/remote";
+import {
+  cloneRepository,
+  deleteRemoteBranch,
+  fetchRemote,
+  isPreMigration,
+  pushBranch,
+  recordOrigin,
+} from "@/workspace/storage/remote";
 import {
   branchesHolding,
   changes,
@@ -36,7 +42,6 @@ import { forgetRepository } from "@/workspace/storage/workspace";
 import { initialSnapshot } from "./repository-snapshot";
 
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
-import type { PushTarget } from "@/app/designs/repository-actions";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { RepositoryOrigin } from "@/workspace/repository";
@@ -265,6 +270,7 @@ export const bindRepository = (
       designOn: at.designOn,
       droppedOnRebase: at.droppedOnRebase,
       unpushed: at.unpushed,
+      incoming: at.incoming,
       hasRemote: at.hasRemote,
       remoteSha: at.remoteSha,
       failure: at.failure,
@@ -323,6 +329,9 @@ export const bindRepository = (
       // two oids; the count is a log walk, and paying for it on every edit to
       // learn "zero" would be the expensive way to say nothing.
       unpushed: hasUnpushedCommits ? await countUnpushed(workspaceId, repositoryId, current) : 0,
+      // Cheap in the same way and for the same reason: both walk refs that are
+      // already on disk, and neither reaches the network to do it.
+      incoming: await countIncoming(workspaceId, repositoryId, current),
     });
   };
 
@@ -601,50 +610,24 @@ export const bindRepository = (
   };
 
   /**
-   * Ask the remote which branches it has, and publish it.
+   * Publish the branches the remote had as of the last fetch.
    *
-   * Run on open and after anything that CHANGES the remote's branches — a
-   * delete, and a push that creates one. A stale list marks a branch local that
-   * is not, or offers to delete one that is already gone, and both of those are
-   * wrong in the direction that matters: the delete dialog's warning is built
-   * from this.
+   * **A disk read, where this was a provider round trip on a cadence.** Phase
+   * 38.5 asked GitHub for this list, which meant choosing when to re-ask and
+   * accepting that a stale answer marks a branch `local` that is not — the
+   * delete dialog's warning is built from it. A clone writes the refs and a
+   * fetch prunes them, so freshness is the fetch's business rather than a
+   * policy this function has to hold.
    *
-   * A failure leaves the previous answer rather than emptying it. "Could not
-   * read" rendered as "all of these are local-only" would be the same
-   * conflation the port refuses one layer down.
+   * It also stopped being able to fail in the interesting way. The old version
+   * needed a `try` around a Server Action, because an action can throw at the
+   * CALL and a cosmetic read must never abort the operation it decorates —
+   * `dropBranch` was rejected by it once, after the remote delete and before
+   * the local one. Reading a ref has no such edge.
    */
   const refreshRemoteBranches = async () => {
     if (remote === undefined) return;
-
-    const target: PushTarget = {
-      gitProvider: remote.gitProvider,
-      host: remote.host,
-      projectPath: remote.projectPath,
-      branch: openedAt,
-    };
-    /*
-     * Swallowed, and that is the whole point of it being separate.
-     *
-     * This is a DISPLAY refresh — it decides whether a branch is labelled
-     * `local`. Letting it throw put it between the remote delete and the local
-     * one, where a failed action rejected `dropBranch` before the local half
-     * ran: the branch went from the server, stayed in the browser, and the
-     * toast said the delete had failed. A cosmetic read must never be able to
-     * abort the operation it decorates.
-     */
-    /*
-     * `try` rather than `.catch`, because the throw is not always from the
-     * promise: a Server Action can fail at the CALL — a stale action id after a
-     * deploy, or a missing export under a test mock — and `.catch` never sees
-     * that one. Found as thirty-four unhandled rejections rather than a failing
-     * test, which is the shape of an error nothing is watching.
-     */
-    try {
-      const answer = await listRemoteBranches(target);
-      if (answer.success) publish({ remoteBranches: answer.data });
-    } catch {
-      return;
-    }
+    publish({ remoteBranches: await remoteBranches(workspaceId, repositoryId) });
   };
 
   const reconcile = async () => {
@@ -903,27 +886,24 @@ export const bindRepository = (
        */
       if (remote !== undefined && at.remoteBranches.includes(name)) {
         /*
-         * Annotated, because the action's parameter is `unknown` on purpose —
-         * a client is not a trust boundary, so it re-parses whatever arrives.
-         * That leaves the CALLER as the only place a missing field can be a
-         * compile error rather than a refusal at runtime, and this call shipped
-         * without `gitProvider` for exactly that reason: it type-checked, and
-         * the panel answered `That is not a repository path`.
+         * `git push origin :branch`, which is one request rather than a
+         * provider method per provider — GitHub's `DELETE /git/refs/...` and
+         * GitLab's equivalent are two shapes with two error bodies, and this is
+         * the same exchange on both.
+         *
+         * The `absent` answer the port had is gone with it: whether the remote
+         * has this branch is read off `refs/remotes/origin/*` above, so the
+         * request is only made when there is something to delete.
          */
-        const target: PushTarget = {
-          gitProvider: remote.gitProvider,
-          host: remote.host,
-          projectPath: remote.projectPath,
-          branch: name,
-        };
-        const sent = await deleteRemoteBranch(target);
-
-        if (!sent.success) {
-          publish({ failure: sent.message });
-          return false;
-        }
-        if (sent.data.kind === "refused" || sent.data.kind === "failed") {
-          publish({ failure: sent.data.reason });
+        try {
+          await deleteRemoteBranch(workspaceId, repositoryId, name);
+        } catch (error) {
+          publish({
+            failure:
+              error instanceof Error
+                ? error.message
+                : `${name} could not be deleted on the remote.`,
+          });
           return false;
         }
       }

@@ -8,8 +8,6 @@ import { createGitHubClient } from "@/git-provider/storage/github/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type {
-  BranchDeletion,
-  BranchResult,
   CommitRequest,
   CommitResult,
   FileContent,
@@ -68,8 +66,6 @@ const ContentResponse = z.object({
 });
 
 const RefResponse = z.object({ object: z.object({ sha: z.string() }) });
-
-const BranchesResponse = z.array(z.object({ name: z.string() }));
 
 const CommitResponse = z.object({ sha: z.string(), tree: z.object({ sha: z.string() }) });
 const TreeCreated = z.object({ sha: z.string() });
@@ -358,78 +354,6 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
       if (landed) return landed;
 
       return { kind: "committed", sha: commitSha.data.sha };
-    },
-
-    /**
-     * `POST /git/refs` with a full ref name, which is git's own distinction:
-     * creating a branch is creating a ref, and moving one is `PATCH`.
-     *
-     * A 422 here is the one that means it is already there. GitHub uses that
-     * status for both "reference already exists" and a malformed request, so
-     * the body decides — and getting it wrong in the safe direction (reporting
-     * `exists` for a bad name) would send a caller on to a push that then
-     * answers `no such branch`, which is a worse message than the real one.
-     */
-    async createBranch(
-      repository: Repository,
-      fromSha: string,
-      name: string,
-    ): Promise<BranchResult> {
-      const answer = await client.send("POST", `/repos/${repository.projectPath}/git/refs`, {
-        ref: `refs/heads/${name}`,
-        sha: fromSha,
-      });
-      if (answer.outcome === "ok") return { kind: "created" };
-      if (answer.outcome === "failed" && answer.status === 422) {
-        return /already exists/i.test(answer.message)
-          ? { kind: "exists" }
-          : { kind: "failed", reason: `branch: ${githubSaid(answer.message)}` };
-      }
-
-      const refused = toCommitFailure(answer, "branch");
-      return { kind: "failed", reason: refused?.kind === "failed" ? refused.reason : "branch" };
-    },
-
-    async listBranches(repository: Repository): Promise<string[] | undefined> {
-      const answer = await client.getAll(
-        `/repos/${repository.projectPath}/branches?per_page=100`,
-        (body) => BranchesResponse.safeParse(body).data ?? [],
-      );
-      // A repository with no commits answers 409, which is readable and holds
-      // nothing — the same case `listTree` names.
-      if (answer.outcome === "failed" && answer.status === 409) return [];
-      if (answer.outcome !== "ok") return undefined;
-
-      return answer.data.map((each) => each.name);
-    },
-
-    async deleteBranch(repository: Repository, name: string): Promise<BranchDeletion> {
-      const answer = await client.send(
-        "DELETE",
-        `/repos/${repository.projectPath}/git/refs/heads/${encodeURIComponent(name)}`,
-      );
-      if (answer.outcome === "ok") return { kind: "deleted" };
-      if (answer.outcome !== "failed") {
-        return { kind: "failed", reason: "The repository could not be reached." };
-      }
-
-      /*
-       * A ref GitHub does not have. It answers 422 `Reference does not exist`
-       * as often as 404, and both mean the same thing here — there is nothing
-       * to delete, which is what a purely local branch looks like.
-       */
-      if (answer.status === 404 || /does not exist/i.test(answer.message)) {
-        return { kind: "absent" };
-      }
-
-      // 422 on a protected or default branch. GitHub's own words, because
-      // "could not delete" sends somebody to a server log and "Cannot delete
-      // the default branch" sends them to the setting that decides it.
-      if (answer.status === 422 || answer.status === 403) {
-        return { kind: "refused", reason: githubSaid(answer.message) };
-      }
-
-      return { kind: "failed", reason: githubSaid(answer.message) };
     },
 
     async readHead(repository: Repository, ref: string): Promise<string | undefined> {

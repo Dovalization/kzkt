@@ -13,7 +13,6 @@ import { designFile } from "@/git-provider/storage/write-design";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
-import type { BranchDeletion } from "@/git-provider/port";
 import type { Result } from "@/shared/utils/result";
 
 /**
@@ -147,62 +146,4 @@ export async function createDesignInRepository(
   }
 
   return succeed({ designPath: parsed.data.designPath, sha: result.sha });
-}
-
-/**
- * Every branch the remote has, so the panel can say which ones are local-only.
- *
- * **A read, and the only one here that exists purely to make a WARNING
- * accurate.** The delete dialog says it will remove a branch from the server;
- * that was a claim nobody had checked, and it was false for every branch
- * created here and never pushed.
- *
- * Re-run after anything that changes the remote's branches — a delete, a push
- * that creates one — because a stale list marks a branch local that is not, or
- * offers to delete one that is already gone.
- */
-export async function listRemoteBranches(target: unknown): Promise<Result<string[]>> {
-  const parsed = RepositoryTarget.safeParse(target);
-  if (!parsed.success) return fail("That is not a repository path.", 400);
-
-  const found = await openRepository(parsed.data);
-  if (!found) return unauthorized();
-
-  const branches = await found.port.listBranches(found.repository);
-  return branches === undefined
-    ? fail("The repository's branches could not be read.", 502)
-    : succeed(branches);
-}
-
-/**
- * Remove a branch from the remote.
- *
- * **The only Server Action here that destroys something on somebody else's
- * server**, and the guard is the same as every other one: the target is
- * re-parsed, and `openRepository` scopes it to a connection this session
- * actually holds. A client is not a trust boundary.
- *
- * The DEFAULT branch is refused here as well as in the panel, and the
- * duplication is deliberate: the panel's refusal is an affordance and this one
- * is a rule. A client could call this directly, and "the branch a bare address
- * resolves to" is not a fact the browser should be the only keeper of. GitHub
- * refuses it too, third and last.
- */
-export async function deleteRemoteBranch(target: unknown): Promise<Result<BranchDeletion>> {
-  const parsed = RepositoryTarget.safeParse(target);
-  if (!parsed.success) return fail("That is not a repository path.", 400);
-
-  const found = await openRepository(parsed.data);
-  if (!found) return unauthorized();
-
-  const summary = await found.port.listRepositories();
-  const known =
-    summary.kind === "listed"
-      ? summary.repositories.find((each) => each.repository.projectPath === parsed.data.projectPath)
-      : undefined;
-  if (known?.defaultBranch === parsed.data.branch) {
-    return fail(`${parsed.data.branch} is the default branch.`, 400);
-  }
-
-  return succeed(await found.port.deleteBranch(found.repository, parsed.data.branch));
 }

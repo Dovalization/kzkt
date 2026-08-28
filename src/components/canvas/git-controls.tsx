@@ -10,6 +10,7 @@ import {
   GitBranch,
   GitBranchPlus,
   HardDrive,
+  MoveDown,
   MoveUp,
   Package,
   RefreshCw,
@@ -787,20 +788,34 @@ export function SyncItem() {
 
   if (!repository) return null;
 
-  const { unpushed, hasRemote, branch } = repository.snapshot;
+  const { unpushed, incoming, hasRemote, branch } = repository.snapshot;
   if (!hasRemote) return null;
 
-  const said =
-    unpushed === 0
+  /*
+   * **Both directions, and they are not the same sentence.** `↑` is work that
+   * exists in this browser and nowhere else, which is the one worth colouring.
+   * `↓` is work the remote has that this copy does not — as of the last fetch,
+   * which is what every git client shows and is why pressing this is what makes
+   * it current rather than a timer nobody chose.
+   */
+  const toSend = unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`;
+  const toTake = incoming === 1 ? "1 commit" : `${incoming.toString()} commits`;
+  const said = [
+    unpushed > 0 ? `${toSend} to send` : undefined,
+    incoming > 0 ? `${toTake} to take` : undefined,
+  ].filter(Boolean);
+
+  const label =
+    said.length === 0
       ? `Check ${branch} against the repository`
-      : `Sync ${branch} — ${unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`} to send`;
+      : `Sync ${branch} — ${said.join(", ")}`;
 
   return (
     <StatusItem
       className={cn("gap-0.5", unpushed > 0 && TEXT_TONE["status-queueing"])}
       onClick={onSync}
-      aria-label={isSyncing ? "Syncing…" : said}
-      title={isSyncing ? "Syncing…" : said}
+      aria-label={isSyncing ? "Syncing…" : label}
+      title={isSyncing ? "Syncing…" : label}
     >
       {isSyncing ? (
         <Spinner aria-hidden className="size-3.5" />
@@ -812,6 +827,12 @@ export function SyncItem() {
           <MoveUp aria-hidden className="size-3" />
           {unpushed}
         </>
+      )}
+      {incoming > 0 && (
+        <span className={cn("flex items-center gap-0.5", TEXT_TONE["status-idle"])}>
+          <MoveDown aria-hidden className="size-3" />
+          {incoming}
+        </span>
       )}
     </StatusItem>
   );

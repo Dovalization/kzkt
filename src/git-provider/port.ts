@@ -112,37 +112,6 @@ export type CommitResult =
   | { kind: "failed"; reason: string };
 
 /**
- * What creating a branch did.
- *
- * `exists` is not a failure and is why this is not a boolean. A branch can
- * arrive between the check and the request — a second tab, the CLI, somebody
- * else — and the caller's next move is the same either way: push onto it, and
- * find out from `writeCommit` whether it is where they thought. Collapsing it
- * into `failed` would turn an ordinary race into an error somebody has to read.
- */
-export type BranchResult =
-  { kind: "created" } | { kind: "exists" } | { kind: "failed"; reason: string };
-
-/**
- * What deleting a branch on the remote did.
- *
- * **`absent` is a success, not a failure.** A branch that only ever existed in
- * this browser has nothing on the remote to remove, and so does one somebody
- * already deleted there — both leave the caller exactly where it wanted to be.
- * Reporting them as errors would put a red toast on the common case of tidying
- * up a local branch.
- *
- * `refused` is separate from `failed` because the provider protects its default
- * branch and a repository can protect others, and "GitHub will not delete this"
- * is a different thing to tell somebody than "the request did not go through".
- */
-export type BranchDeletion =
-  | { kind: "deleted" }
-  | { kind: "absent" }
-  | { kind: "refused"; reason: string }
-  | { kind: "failed"; reason: string };
-
-/**
  * What asking a provider for its repositories answered.
  *
  * **Three states because the app had one, and the missing two cost a session.**
@@ -199,62 +168,6 @@ export interface GitProviderPort {
    * `listTree` distinguishes it: an empty string would be a sha nobody has.
    */
   readHead(repository: Repository, ref: string): Promise<string | undefined>;
-
-  /**
-   * Start a branch on the remote, at a commit it already has.
-   *
-   * **Local branching needs no provider and this is not that.** A branch made
-   * in the browser is a ref in the browser; it reaches the remote the first
-   * time somebody pushes it, and `writeCommit` cannot make it — it answers
-   * `no such branch` for a branch it cannot find, which is the right answer for
-   * a typo and the wrong one for a branch somebody just started. Widening
-   * `writeCommit` to create what it cannot find was the alternative and would
-   * make one method mean two things.
-   *
-   * `fromSha` is a commit the REMOTE has, never a local oid — a replayed
-   * history has different shas, so the only commit both sides can name is one
-   * the remote gave us. `docs/MILESTONE-33.md`.
-   *
-   * Both providers can do this, which is what earns it a place on an interface
-   * that is the intersection: GitHub `POST /git/refs`, GitLab
-   * `POST /projects/:id/repository/branches`.
-   */
-  createBranch(repository: Repository, fromSha: string, name: string): Promise<BranchResult>;
-
-  /**
-   * Remove a branch from the remote.
-   *
-   * **The one method here that destroys something**, which is why it answers
-   * with four states rather than a boolean: a caller has to be able to say
-   * whether anything went, and to tell a protected branch apart from a failed
-   * request.
-   *
-   * Deleting a ref does not delete its commits — anything merged elsewhere, or
-   * reachable from another ref, stays. What goes is the name, and with it the
-   * only handle on any commit nothing else points at.
-   *
-   * Both providers can do this, which is what earns it a place on an interface
-   * that is the intersection: GitHub `DELETE /git/refs/heads/:name`, GitLab
-   * `DELETE /projects/:id/repository/branches/:name`.
-   */
-  deleteBranch(repository: Repository, name: string): Promise<BranchDeletion>;
-
-  /**
-   * Every branch the remote has, by name.
-   *
-   * **This exists so the app can say which branches are local-only**, which it
-   * cannot work out on its own: a working copy's branch list is its own refs,
-   * and the tracking ref a local branch inherits from its parent records "based
-   * on a commit the remote has", not "the remote has this branch". Without
-   * asking, a branch nobody has pushed is indistinguishable from one everybody
-   * has — and the delete dialog was warning that it would remove a branch from
-   * the server that the server had never heard of.
-   *
-   * `undefined` is "could not read", never "none" — the same distinction
-   * `listTree` makes and for the same reason: a repository with no branches is
-   * one with no commits, and that is a different page from an expired token.
-   */
-  listBranches(repository: Repository): Promise<string[] | undefined>;
 
   /**
    * One commit, containing every file given, or no commit at all.

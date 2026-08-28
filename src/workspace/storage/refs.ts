@@ -367,3 +367,56 @@ export const countUnpushed = async (
   const held = await remoteHeldOids(workspaceId, id);
   return mine.filter((entry) => !held.has(entry.oid)).length;
 };
+
+/**
+ * The branches the remote had, as of the last fetch.
+ *
+ * **A local read, where this was a provider round trip.** Phase 38.5 asked
+ * GitHub for this list and had to choose a refresh cadence for it; a clone
+ * writes `refs/remotes/origin/*` and a fetch keeps it current, so the question
+ * is answered from disk. That the answer is only as fresh as the last fetch is
+ * not a regression — it is what `git branch -r` means, and what every git
+ * client shows.
+ *
+ * `HEAD` is dropped because it is a symbolic ref naming the default branch
+ * rather than a branch of its own, and offering to delete it would be offering
+ * to delete whatever it points at.
+ */
+export const remoteBranches = async (workspaceId: string, id: RepositoryId): Promise<string[]> => {
+  const { listBranches } = await git();
+
+  const found = await listBranches({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    remote: "origin",
+  }).catch(() => []);
+
+  return found.filter((name) => name !== "HEAD");
+};
+
+/**
+ * How many commits the remote has on this branch that are not here.
+ *
+ * **The `↓N` Phase 38.5 deferred**, and the reason it was deferred is gone: it
+ * needed a provider comparison and a cadence to refresh it, and it is now the
+ * mirror image of `countUnpushed` over refs this repository already holds.
+ *
+ * Zero for a branch the remote does not have, which is a local-only branch —
+ * there is nothing to be behind.
+ */
+export const countIncoming = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<number> => {
+  const { log } = await git();
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  const base = await readRemoteBase(workspaceId, id, branch);
+  if (base === undefined) return 0;
+
+  const theirs = await log({ ...at, ref: base }).catch(() => []);
+  const mine = new Set((await log({ ...at, ref: branch }).catch(() => [])).map((e) => e.oid));
+
+  return theirs.filter((entry) => !mine.has(entry.oid)).length;
+};
