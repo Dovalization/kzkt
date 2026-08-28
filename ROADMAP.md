@@ -1729,6 +1729,18 @@ operations; only `listRepositories` is not, because which repositories an instal
 not a git concept. Since GitLab speaks the same wire protocol, this deletes adapter surface rather
 than doubling it — which is the finding that argued hardest and was on nobody's list.
 
+**Both of its open questions were decided the same day.** Repository BROWSING clones too, which
+is what makes `listRepositories` the port's only survivor: measured, a clone is 853 ms and 36 KB
+and the design files are simply there, so a listing needs no separate call — and browsing then
+opening is the common path, which makes the open cost zero requests instead of two. A curiosity
+fell out of measuring it: the shallow clone was SLOWER than the full one, because at this size
+round trips dominate bytes, so there is probably no reason to fetch shallowly at all.
+
+And uncommitted work at migration goes to **Phase 39's conflict dialog**, because it is literally
+the situation that shipped for — two designs, no common ancestor, take/keep/replay. The migration
+needs no new surface. What it does need is different words: "`main` moved under your work" is not
+what happened, since the branch did not move, the substrate did.
+
 **Three risks, kept sharp rather than dismissed.** It is a rewrite of tested code on a substrate
 that ships. Rate limits become invisible — smart-HTTP carries no `X-RateLimit-*`, so the app can
 no longer watch a budget approach zero, which is why the proxy's throttle is a guard rather than a

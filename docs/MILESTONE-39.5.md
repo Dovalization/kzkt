@@ -5,7 +5,9 @@ both sides, and the machinery that existed because neither was true goes.
 
 ## Status
 
-**Scoped 2026-08-27. Not built.**
+**Scoped 2026-08-27. Not built, and both open questions decided the same day** — browsing clones
+too, and uncommitted work at migration goes to Phase 39's conflict dialog. See the sections marked
+_decided_.
 
 **This replaces a narrower Phase 39.5 scoped the same morning** — "a branch on the server is a
 branch you can open", which hand-built what a fetch gives away. It is not superseded because it
@@ -56,19 +58,41 @@ That is **996 lines** across four files, plus the parts of `working-copy.ts` and
 
 Eight methods today. Seven of them are git operations:
 
-| Method             | Call sites | After                                                      |
-| ------------------ | ---------- | ---------------------------------------------------------- |
-| `listRepositories` | 7          | **stays** — an installation's grants are not a git concept |
-| `readFile`         | 5          | read from the clone                                        |
-| `readHead`         | 6          | `resolveRef`                                               |
-| `listBranches`     | 1          | `listBranches({ remote })`                                 |
-| `listTree`         | 1          | `walk`                                                     |
-| `createBranch`     | 1          | `branch`                                                   |
-| `deleteBranch`     | 1          | `deleteBranch` + push a deletion                           |
-| `writeCommit`      | 2          | `commit` + `push`                                          |
+| Method             | Call sites | After                                                                  |
+| ------------------ | ---------- | ---------------------------------------------------------------------- |
+| `listRepositories` | 7          | **the only survivor** — an installation's grants are not a git concept |
+| `readFile`         | 5          | read from the clone                                                    |
+| `readHead`         | 6          | `resolveRef`                                                           |
+| `listBranches`     | 1          | `listBranches({ remote })`                                             |
+| `listTree`         | 1          | the clone's tree — see "browsing clones", below                        |
+| `createBranch`     | 1          | `branch`                                                               |
+| `deleteBranch`     | 1          | `deleteBranch` + push a deletion                                       |
+| `writeCommit`      | 2          | `commit` + `push`                                                      |
 
 **The port survives as what it always claimed to be and mostly was not: the things a PROVIDER
 does that git does not.** Which repositories an installation grants, and where a design came from.
+One method, and with it most of `github/adapter.ts` and the GitLab twin that never had to be
+written.
+
+### Browsing clones too — decided 2026-08-27
+
+`/designs/<host>/<path>` lists a repository's designs before anything has been cloned, so it was
+the one plausible reason to keep `listTree` and `readFile` on the port. It does not.
+
+**Measured.** A clone of `test-kzkt-repo`: **853 ms / 36 KB** at depth 1, **750 ms / 64 KB** in
+full. Two things fall out. The design files are simply THERE — a listing needs no separate call —
+and the shallow clone was **slower than the full one**, because at this size round trips dominate
+bytes. So there is probably no reason to fetch shallowly at all, which removes a decision rather
+than adding one.
+
+**Browsing then opening is the common path**, and cloning at browse time makes the open cost zero
+requests instead of two. What it costs is somebody who bounces off three repositories without
+opening anything: three clones, about 108 KB and two and a half seconds of work nobody used.
+Accepted — that is the uncommon path, and it is cheap in absolute terms.
+
+The alternative that was rejected outright is browsing from a cache when one exists and from REST
+otherwise. It is the fastest and it makes the answer depend on whether you happened to open a
+design earlier, which is the state-dependent behaviour this codebase keeps deleting.
 
 ## Steps
 
@@ -96,11 +120,29 @@ goes with it; so does `Snapshot of <branch>`.
 
 **The migration is the hard part and it is not optional.** Every existing working copy in every
 browser has a synthetic history that shares no commit with the remote. There is no merging the
-two — the honest answer is to detect it and re-clone, and the honest UI is to say so rather than
-silently discard. Anything uncommitted at that moment is the thing to protect.
+two, so it must be detected and re-cloned.
 
-**Acceptance.** A design opens from a clone; `main`'s sha equals the provider's; an existing
-working copy migrates without losing uncommitted work.
+**Uncommitted work goes to the conflict dialog — decided 2026-08-27.** It is literally the
+situation Phase 39 shipped for: two designs, no common ancestor, take theirs / keep mine / replay
+mine. The migration needs no new surface, no new copy and no new decisions, and the machinery was
+built and verified the same day.
+
+Two things that follow from reusing it rather than assuming:
+
+- **The copy is wrong and must vary.** "`main` moved under your work" is not what happened — the
+  branch did not move, the substrate did. The dialog needs a second framing for this case, which
+  is a prop rather than a fork.
+- **"Keep mine" means something slightly different.** After migration there is no synthetic
+  history to branch from; keeping means writing the local design onto a branch of the CLONE and
+  pushing it. That is the same three calls, against a different starting point.
+
+Rejected: downloading a `.bundle` first — honest and a dead end, since nothing in the app reads
+one back. And refusing until the working copy is clean, which is the rule every other destructive
+path here follows and is unavailable: somebody opens the app to find the upgrade, so there was no
+earlier moment at which they could have complied.
+
+**Acceptance.** A design opens from a clone; `main`'s sha equals the provider's; a working copy
+with uncommitted work migrates into the conflict dialog and all three answers land.
 
 ### Step 2 — push sends a packfile
 
@@ -145,9 +187,10 @@ push would keep both models and the fiction. The phase is not done until `push.t
 
 ## Open, to answer at the gate
 
-- **Whether `listTree` and the repository-browsing pages should also read from a clone.**
-  `/designs/<host>/<path>` lists a repository's designs before anything is cloned, so it may
-  genuinely still want the REST API — which would keep more of the adapter than the table above
-  implies.
-- **What the migration says to somebody with uncommitted work** on a synthetic history it is about
-  to discard.
+Both of the scope's questions were decided the same day, above. What is left is one thing the
+decisions created rather than left behind:
+
+- **Whether the conflict dialog should be told it is a migration, or infer it.** It reads
+  `diverged` off the snapshot today. A migration is a different sentence from the same state, and
+  passing a reason is the obvious answer — but a state that means two things is how the branch
+  address went wrong once already, and it is worth a minute with the code before choosing.
