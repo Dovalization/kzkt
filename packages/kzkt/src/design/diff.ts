@@ -102,6 +102,12 @@ export interface DesignDiff {
   nodesRemoved: string[];
   paramsChanged: { nodeId: string; key: string; from: unknown; to: unknown }[];
   replicasChanged: { nodeId: string; from: number; to: number }[];
+  /**
+   * A node renamed, cleared back to its component's name, or given a name for
+   * the first time. `undefined` on either side is the absent label rather than a
+   * missing answer, which is what distinguishes the three.
+   */
+  labelsChanged: { nodeId: string; from: string | undefined; to: string | undefined }[];
   edgesAdded: string[];
   edgesRemoved: string[];
   edgesChanged: { edgeId: string; patch: EdgePatch }[];
@@ -140,6 +146,14 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
         to: current.replicas,
       })),
 
+    labelsChanged: commonNodes
+      .filter(({ previous, current }) => previous.label !== current.label)
+      .map(({ previous, current }) => ({
+        nodeId: current.id,
+        from: previous.label,
+        to: current.label,
+      })),
+
     edgesAdded: addedIds(beforeEdges, afterEdges),
     edgesRemoved: removedIds(beforeEdges, afterEdges),
     edgesChanged: changedPairs(beforeEdges, afterEdges).map(({ previous, current }) => ({
@@ -170,6 +184,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.nodesRemoved.length === 0 &&
   diff.paramsChanged.length === 0 &&
   diff.replicasChanged.length === 0 &&
+  diff.labelsChanged.length === 0 &&
   diff.edgesAdded.length === 0 &&
   diff.edgesRemoved.length === 0 &&
   diff.edgesChanged.length === 0 &&

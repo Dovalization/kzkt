@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
   capitaliseLabel,
@@ -11,6 +12,7 @@ import {
 } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
+import { useTextBuffer } from "../use-text-buffer";
 import { BlastRadius } from "./blast-radius";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
@@ -27,6 +29,11 @@ interface NodePanelProps {
   state: NodeState | undefined;
 }
 
+interface NodeNameFieldProps {
+  node: NodeInstance;
+  component: ComponentDefinition;
+}
+
 export function NodePanel({ node, component, state }: NodePanelProps) {
   const store = useDesignStore();
 
@@ -36,6 +43,11 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <h2 className="text-base">{node.label ?? component.name}</h2>
         <p className="text-sm text-muted-foreground">{component.category}</p>
       </header>
+
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <NodeNameField node={node} component={component} />
+      </section>
 
       {state && (
         <>
@@ -110,5 +122,55 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * The node's own name, over its component's.
+ *
+ * The component name is the PLACEHOLDER rather than the value, which is the
+ * whole shape of this field: `label` is sparse like `params`, so showing the
+ * resolved name in the box would make every node look named and the next
+ * keystroke would write a default nobody chose into the document. Emptying it
+ * clears the key instead of storing `""`.
+ *
+ * Its own component because `useTextBuffer` is a hook and this is the field's
+ * state, not the panel's — a second selected node has a different buffer, which
+ * the key on the panel already gives it.
+ */
+function NodeNameField({ node, component }: NodeNameFieldProps) {
+  const store = useDesignStore();
+  const { text, setText } = useTextBuffer(node.label ?? "");
+
+  const commit = (raw: string): void => {
+    setText(raw);
+
+    const named = raw.trim();
+    const command =
+      named === ""
+        ? ({ op: "unsetNodeLabel", nodeId: node.id } as const)
+        : ({ op: "setNodeLabel", nodeId: node.id, label: named } as const);
+
+    // Coalesced per node, so typing a name is one undo step rather than one per
+    // keystroke — `ParamField`'s bargain, for the same reason.
+    store.getState().dispatch(command, named === "" ? "cleared name" : `named ${named}`, {
+      coalesceKey: `label:${node.id}`,
+    });
+  };
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">Name</span>
+      <Input
+        value={text}
+        placeholder={component.name}
+        onChange={(event) => {
+          commit(event.target.value);
+        }}
+      />
+      <span className="text-sm text-muted-foreground-subtle">
+        What this node is called on the board. Empty falls back to {component.name}.
+      </span>
+    </label>
   );
 }

@@ -19,7 +19,10 @@ const CHAIN: Design = {
   schema: "sdc/design@1",
   title: "Chain",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
+    // A stated label, for `unsetNodeLabel`'s sake and for the same reason the
+    // param below is stated: a clear with nothing to clear is a no-op, and a
+    // no-op passes this guard while proving nothing.
+    { id: "client", component: "traffic.client", replicas: 1, label: "Web" },
     // A stated param, so `unsetParam` has something to clear as a standalone
     // command below — the same reason the group beneath exists. `db` is left
     // bare on purpose: the sparse-param test above reads its `from` as
@@ -176,6 +179,8 @@ describe("completeness against the canonical form", () => {
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
+    unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
     removeEdge: { op: "removeEdge", edgeId: "api-db" },
     patchEdge: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },

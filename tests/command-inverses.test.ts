@@ -180,6 +180,31 @@ describe("every command's inverse round-trips", () => {
 
   itRoundTrips("setReplicas", design(), { op: "setReplicas", nodeId: "api", replicas: 9 });
 
+  itRoundTrips(
+    "setNodeLabel over a name that was already there",
+    design({ nodes: [node("api", { label: "Web" }), node("db")] }),
+    { op: "setNodeLabel", nodeId: "api", label: "Mobile" },
+  );
+
+  // The case `unsetNodeLabel` exists for: no label, so the inverse has to remove
+  // the key rather than write the component's name into the document.
+  itRoundTrips("setNodeLabel on a node that had none", design(), {
+    op: "setNodeLabel",
+    nodeId: "api",
+    label: "Mobile",
+  });
+
+  itRoundTrips(
+    "unsetNodeLabel on a node that has one",
+    design({ nodes: [node("api", { label: "Web" }), node("db")] }),
+    { op: "unsetNodeLabel", nodeId: "api" },
+  );
+
+  itRoundTrips("unsetNodeLabel on a node that has none", design(), {
+    op: "unsetNodeLabel",
+    nodeId: "api",
+  });
+
   itRoundTrips("addEdge", design(), { op: "addEdge", edge: edge("db-api", "db", "api") });
 
   itRoundTrips("removeEdge", design(), { op: "removeEdge", edgeId: "api-db" });
@@ -340,6 +365,8 @@ describe("coverage", () => {
       setParam: true,
       unsetParam: true,
       setReplicas: true,
+      setNodeLabel: true,
+      unsetNodeLabel: true,
       addEdge: true,
       removeEdge: true,
       patchEdge: true,

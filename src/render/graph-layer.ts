@@ -60,6 +60,12 @@ const traceRect = (graphics: Graphics, projector: Projector, rect: WorldRect): b
 export interface RenderableNode {
   id: string;
   position: Point;
+  /**
+   * The node's own name, when it has one. Carried separately from `component`
+   * rather than resolved here, because the fallback is a display decision and
+   * this module hands the renderer facts.
+   */
+  label: string | undefined;
   component: ComponentDefinition | undefined;
   replicas: number;
   depth: number;
@@ -93,6 +99,7 @@ export const renderableNodes = (
       .map(({ node, position }) => ({
         id: node.id,
         position,
+        label: node.label,
         component: components.get(node.component),
         replicas: node.replicas,
         depth: projector.depthAt(position),

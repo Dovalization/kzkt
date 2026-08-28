@@ -34,6 +34,19 @@ export type Command =
    */
   | { op: "unsetParam"; nodeId: string; key: string }
   | { op: "setReplicas"; nodeId: string; replicas: number }
+  /**
+   * A node's own name, in force over the component's. Without one every
+   * `traffic.client` on a board draws as "Client", which is the case that asked
+   * for this: "Mobile" and "Web" are two nodes of one component, and a board
+   * that cannot tell them apart is a board that cannot be read.
+   *
+   * Sparse the way `params` is — absent means the component's name — so
+   * `unsetNodeLabel` is its own variant rather than a nullable `label`, for
+   * `unsetParam`'s reason: a value slot doubling as an operation is the bug
+   * sparseness exists to avoid.
+   */
+  | { op: "setNodeLabel"; nodeId: string; label: string }
+  | { op: "unsetNodeLabel"; nodeId: string }
   | { op: "addEdge"; edge: Edge; index?: number | undefined }
   | { op: "removeEdge"; edgeId: string }
   | { op: "patchEdge"; edgeId: string; patch: EdgePatch }
@@ -83,6 +96,8 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     }),
     z.object({ op: z.literal("unsetParam"), nodeId: z.string(), key: z.string() }),
     z.object({ op: z.literal("setReplicas"), nodeId: z.string(), replicas: z.number() }),
+    z.object({ op: z.literal("setNodeLabel"), nodeId: z.string(), label: z.string() }),
+    z.object({ op: z.literal("unsetNodeLabel"), nodeId: z.string() }),
     z.object({ op: z.literal("addEdge"), edge: Edge, index: z.number().optional() }),
     z.object({ op: z.literal("removeEdge"), edgeId: z.string() }),
     z.object({ op: z.literal("patchEdge"), edgeId: z.string(), patch: EdgePatch }),

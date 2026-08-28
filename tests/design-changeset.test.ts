@@ -30,7 +30,10 @@ const CHAIN: Design = {
   schema: "sdc/design@1",
   title: "Chain",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
+    // Labelled, so `unsetNodeLabel` has a name to clear. Clearing one that was
+    // never there is a no-op, and a no-op replays onto the base perfectly while
+    // proving nothing about the arm.
+    { id: "client", component: "traffic.client", replicas: 1, label: "Web" },
     { id: "api", component: "compute.app_server", replicas: 6, params: { rpsPerReplica: 400 } },
     { id: "db", component: "storage.nosql", replicas: 1 },
   ],
@@ -63,6 +66,8 @@ describe("toChangeset reconstructs the far side", () => {
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
+    unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
     removeEdge: { op: "removeEdge", edgeId: "api-db" },
     patchEdge: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },

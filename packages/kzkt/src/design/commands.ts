@@ -289,6 +289,64 @@ const setReplicas = (design: Design, command: CommandWithOp<"setReplicas">): Com
   };
 };
 
+/**
+ * A node's own name, in force over the component's.
+ *
+ * Blank is refused rather than treated as a clear: a node labelled `""` draws
+ * as an empty line where a name should be, and `unsetNodeLabel` is the
+ * operation that already means "no label". Trimmed on the way in, so a stray
+ * space is not a second, invisible way to spell the same name — which would
+ * make two designs differ in `canonicalDesignForm` over nothing a reader can
+ * see.
+ */
+const setNodeLabel = (design: Design, command: CommandWithOp<"setNodeLabel">): CommandResult => {
+  const previous = requireNode(design, "setNodeLabel", command.nodeId).label;
+  const label = command.label.trim();
+
+  if (label.length === 0) {
+    throw new CommandError("setNodeLabel", "a label is a name, so it cannot be blank");
+  }
+
+  return {
+    inverse:
+      previous === undefined
+        ? { op: "unsetNodeLabel", nodeId: command.nodeId }
+        : { op: "setNodeLabel", nodeId: command.nodeId, label: previous },
+    design: mapNode(design, command.nodeId, (node) => ({ ...node, label })),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
+/**
+ * Drops the label, putting the component's name back on the card.
+ *
+ * The key is removed rather than set to `undefined`, so a set/unset round trip
+ * lands on a design deep-equal to the one it started from — `unsetParam`'s rule,
+ * and what keeps `canonicalDesignForm` from seeing a difference that is not one.
+ * A node with no label is a no-op, reachable by replaying a log that clears one
+ * twice.
+ */
+const unsetNodeLabel = (
+  design: Design,
+  command: CommandWithOp<"unsetNodeLabel">,
+): CommandResult => {
+  const previous = requireNode(design, "unsetNodeLabel", command.nodeId).label;
+
+  return {
+    inverse:
+      previous === undefined
+        ? { op: "unsetNodeLabel", nodeId: command.nodeId }
+        : { op: "setNodeLabel", nodeId: command.nodeId, label: previous },
+    design: mapNode(design, command.nodeId, (node) => {
+      if (node.label === undefined) return node;
+
+      const { label, ...withoutLabel } = node;
+      return withoutLabel;
+    }),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
 // Both endpoints repaint alongside the edge: a port draws differently once
 // something is plugged into it, so an edge appearing or leaving changes the
 // nodes at each end even though neither of them was edited.
@@ -580,6 +638,10 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return unsetParam(design, command);
     case "setReplicas":
       return setReplicas(design, command);
+    case "setNodeLabel":
+      return setNodeLabel(design, command);
+    case "unsetNodeLabel":
+      return unsetNodeLabel(design, command);
     case "addEdge":
       return addEdge(design, command);
     case "removeEdge":

@@ -166,7 +166,15 @@ export const renderLabels = (
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsise machinery this replaced existed only because the name had to stop short
     // of the count, and the count is not up here any more.
-    place(labels.name, nameAnchor(position), renderable.component?.name ?? renderable.id);
+    // The node's own name wins over its component's: without it every
+    // `traffic.client` on a board reads "Client", and a design with a mobile
+    // and a web front door cannot be told apart. The id is the last resort, for
+    // a node naming a component the registry does not have.
+    place(
+      labels.name,
+      nameAnchor(position),
+      renderable.label ?? renderable.component?.name ?? renderable.id,
+    );
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
     place(labels.replicas, stepperLayout(position).count, `×${renderable.replicas.toString()}`);

@@ -115,6 +115,19 @@ export const toChangeset = (
             ({ op: "setParam", nodeId, key, value: to as number | string | boolean } as const),
       label: `${nodeName(nodeId, after)} ${key} ${stated(from)} → ${stated(to)}`,
     })),
+    ...diff.labelsChanged.map(({ nodeId, from, to }) => ({
+      command:
+        to === undefined
+          ? ({ op: "unsetNodeLabel", nodeId } as const)
+          : ({ op: "setNodeLabel", nodeId, label: to } as const),
+      // `nodeName` reads `after`, which already holds the new name, so a rename
+      // would otherwise read "Mobile → Mobile". The id is what both sides agree
+      // on and what the reader has to reconcile the two halves by.
+      label:
+        to === undefined
+          ? `${nodeId} — name cleared`
+          : `${nodeId} — named ${to}${from === undefined ? "" : `, was ${from}`}`,
+    })),
   ];
 
   const connections: LabelledCommand[] = [
