@@ -5,6 +5,9 @@ simulate, and choosing between them is a thing the tool does rather than a thing
 
 ## Status
 
+**Built 2026-08-27, and reopened 2026-08-28** — Phase 39.5 falsified the constraint this phase was
+derived from, and the last section scopes what that opens. Everything below it stands.
+
 **Built 2026-08-27**, and verified against a real divergence on `Dovalization/test-kzkt-repo`:
 the remote moved twice, a local commit was rejected, sync opened the dialog, and replay produced
 `Replay 2 edits onto the remote's version` on top of the fast-forward. All six decisions below
@@ -204,3 +207,148 @@ is small.** A conflict where the two designs solve identically and every edit re
 the tool could resolve without asking — and the scope's own rule says it may only say so when that
 is provable, which is exactly the case where it is. If that turns out to be most conflicts, the
 dialog is the wrong default and the sentence is the whole feature.
+
+---
+
+# Reopened — the merge base exists
+
+**Scoped 2026-08-28, after Phase 39.5.** Not built. Everything above is built and stays built;
+this is a fifth section rather than a rewrite, because nothing in the shape is wrong — the
+constraint it was derived from is.
+
+## The constraint, falsified
+
+`## The constraint, proved before scoping` is now false, and it was proved false by the phase that
+came after it rather than by an argument. It rested on two facts about the substrate, and Phase
+39.5 removed both:
+
+- The working copy's history was snapshots — `openWorkingCopy` wrote a `Snapshot of <branch>`
+  commit. **It clones now.** That string appears nowhere in the tree.
+- A push REPLAYED commits through the provider API and minted new shas. **It sends a packfile
+  now.** The oid this browser computed is the oid the remote holds.
+
+So the two histories share commits by construction, which is the exact negation of what that
+section established, and `reconcile` already depends on it: the fast-forward test is
+`mine.some((entry) => entry.oid === theirs)`, an ancestry question that could not be asked before.
+**`git.findMergeBase({ oids: [mine, theirs] })` returns a commit.**
+
+**The second half of that section survives, and it never depended on the first.** _"So this is not
+a git merge and must not present itself as one."_ The reason has changed and the rule has not:
+a design file is `canonicalDesignForm` rendered by a writer, and nobody opens it in a text editor —
+so `git.merge` with `abortOnConflict: false` would put `<<<<<<<` markers into a YAML file that then
+does not parse, and the design would stop being a design in order to describe a disagreement about
+itself. `mergeDriver` is available and is not the shape either: it hands back `mergedText`, and text
+is the level this document is wrong at. **The merge base is used; `git.merge` is not.**
+
+## What it is actually for, and it is not a fourth button
+
+The dialog compares `mine` against `theirs` and can therefore only report how two documents differ.
+With a base there are two diffs — `diffDesigns(base, mine)` and `diffDesigns(base, theirs)` — and
+the difference between one diff and two is the difference between _what differs_ and _who changed
+what_. Three things follow, and only the first is the reason to build it.
+
+**1. Replay stops depending on the tab, which is the point.** `replayOntoTheirs` is offered only
+when `hasReplayable()`, and the build note above says why: `rebase` replays the store's PENDING
+history, which is the session's command log. Arriving at a conflict almost always means a reload,
+and a reload empties it — so the third answer is usually not on offer, and the dirty-tree migration
+walkthrough on 2026-08-27 caught the dialog promising it in prose while the button was hidden.
+**A changeset derived from the base comes out of the repository rather than out of memory.** It
+survives the reload because it is not being remembered.
+
+**2. The heuristic this phase rejected becomes a computation.** `## The tool speaks only when the
+computation settles it` rejected ranking the answers by which edits _look_ independent — "both
+touched the cache, they touched opposite ends" — on the grounds that _a claim derived from a
+computation is defensible; a claim derived from a resemblance is not_. That stands, and the base is
+what moves the claim across the line: whether two changesets touch disjoint elements is a set
+intersection over ids, not a resemblance. The existing sentence is unchanged and this is a second
+one, not a replacement.
+
+**3. The dialog can attribute.** "You raised `db` to 3 replicas; they put a cache in front of
+`api`" instead of "these differ in two places." Strictly more information and no automatic
+mutation, which makes it the half that is safe to ship first.
+
+**No fourth answer.** "Merge" is not a new mechanism — this phase already established that replay
+is _"the composition of the other two answers rather than a third"_, and a base makes that
+composition AVAILABLE rather than adding to it. What may change is the label, and a label is copy,
+decided against the thing on screen.
+
+## Steps
+
+### Step 1 — the base rides in beside theirs
+
+`reconcile` calls `findMergeBase` and reads the base's bytes with `readFileAt` — the same call one
+line above already uses for `theirs`, and for the same reason: **the fetch that moved the tracking
+ref brought the objects**, so this is local and costs no request.
+
+`diverged` gains `base: { sha, text }`, optional. Two cases leave it absent, and both are real:
+
+- **No base at all**, which after 39.5 means unrelated histories — and that is exactly the
+  `reason: "migrated"` case, where a pre-39.5 working copy this browser invented is replaced by a
+  clone. The old constraint's world survives precisely where it is still true, and it already has
+  its own copy in the dialog.
+- **Several bases** (criss-cross). Recursive merge across them is real git work that a
+  single-file document does not earn. Treated as none.
+
+**Acceptance.** A diverged branch carries a base sha; a migrated one carries none, and the dialog
+is byte-identical to today in that case.
+
+### Step 2 — a changeset is what a diff becomes
+
+`changesetFrom(base, after): Command[]`, in `packages/kzkt/src/design/`, beside `diff.ts` and
+`reconcile.ts`. The diff says WHICH elements moved and the two documents say WHAT they became —
+`nodesAdded` carries ids, so the node is read out of `after`; `edgesChanged` carries an `EdgePatch`,
+which is already `patchEdge`'s payload.
+
+**Commands rather than a document splice**, per invariant 8: the result then goes through
+`applyCommand`, so `integrity.ts` and the eviction rules run, the merge is undoable, and it shows
+up in history as edits rather than as an arrival.
+
+**The acceptance is a property, and the diff already earns it.** `diffDesigns` is documented and
+tested as complete with respect to `canonicalDesignForm` — if two designs differ, it reports
+something. So: **applying `changesetFrom(base, after)` to `base` reproduces `after` in canonical
+form**, for any pair. If that property fails, the diff is incomplete somewhere and the test says
+where.
+
+**One case the ids alone will not catch**, written down because it is the one that will bite:
+`removeNode` cascades — it takes the edges and group memberships that referred to the node. So my
+`removeNode X` replayed onto a `theirs` that added an edge to `X` is a conflict even though the two
+changesets name different elements. **A cascade that reaches something the other side added is a
+conflict**; the keys are the cheap check and this is the one the cheap check misses.
+
+### Step 3 — replay derives from the base
+
+`replayOntoTheirs` takes its commands from `changesetFrom(base, mine)` when a base is present, and
+falls back to the session log when it is not. `hasReplayable()` becomes true whenever there is a
+base — which is what closes the gap in step 1's guard rather than widening it, since the fallback
+is exactly today's behaviour.
+
+`dropped` keeps its meaning and gets a better one: an entry that does not apply is now attributable
+to an element rather than to a command label.
+
+**Acceptance.** Reload the tab, meet a divergence, and replay is offered and reports real counts.
+That is the case the build note above says is currently unreachable.
+
+### Step 4 — the second provable sentence
+
+Disjoint changesets — no shared conflict key, no cascade reaching the other side — let the tool say
+so. Same bar as the first sentence and the same silence everywhere else: `## The tool speaks only
+when the computation settles it` is the rule, and this adds a case to it rather than relaxing it.
+
+**Acceptance.** Two edits to different nodes get the sentence; two edits to the same param do not,
+and neither says anything about which to pick.
+
+## What this is still not
+
+**Still not a git merge.** No `git.merge`, no `mergeDriver`, no markers, no hunks. The reason moved
+from "there is no ancestor" to "the file has no reader who could resolve a marker", and the rule
+did not move at all.
+
+**Still not multi-file.** Unchanged and for the unchanged reason: a design is one file.
+
+## Correction to the table above
+
+`## What already exists, and what has to be built` names `readRemoteDesign` in
+`repository-actions.ts`, and Phase 39.5 deleted that module along with the rest of the read-through
+port. The remote's design is read out of the clone now — `readFileAt(workspaceId, repositoryId,
+sha, designPath)` — which is the same row with a better answer: it is local, it needs no provider
+call, and it is how the base will be read too.
