@@ -11,11 +11,11 @@ import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { RepositoryList } from "@/components/git-provider/repository-list";
 import { buttonVariants } from "@/components/ui/button";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
+import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";
@@ -23,7 +23,6 @@ import { newRepositoryUrl } from "@/git-provider/starter";
 import { readConnectionRepositories } from "@/git-provider/storage/connection-repositories";
 import { connectionByHost } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
-import { scanRepository } from "@/git-provider/storage/read-design";
 import { auth } from "@/shared/infra/auth";
 import { cn } from "@/shared/utils/cn";
 import { toRepositoryId } from "@/workspace/repository";
@@ -250,13 +249,10 @@ async function HostView({ host }: { host: string }) {
 
 /** Every design in one repository, at its default branch. */
 async function RepositoryView({ reached }: { reached: Reached }) {
-  const { port, repository, branch } = reached;
+  const { repository, branch } = reached;
 
-  const scan = await scanRepository(port, repository, branch);
-  // No listing is not an empty listing. A repository that does not exist, or
-  // that this credential cannot see, is `notFound` — a page that behaved
-  // differently when the repository existed would be an enumeration oracle.
-  if (!scan) notFound();
+  const session = await auth();
+  if (!session?.user?.id) redirect("/sign-in");
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -271,10 +267,35 @@ async function RepositoryView({ reached }: { reached: Reached }) {
           </a>
         </div>
 
-        <NewDesignInRepository repository={repository} branch={branch} />
+        <NewDesignInRepository
+          workspaceId={session.user.id}
+          repositoryId={toRepositoryId(repository)}
+          author={{
+            name: session.user.name ?? "KZKT user",
+            email: session.user.email ?? "noreply@kzkt.dev",
+          }}
+          repository={repository}
+          branch={branch}
+        />
       </div>
 
-      <DesignsInRepository scan={scan} repository={repository} />
+      {/*
+        The designs come out of a clone, so this page contributes only what a
+        browser cannot know: that the repository is reachable at all, and what
+        its default branch is called. `reach` above answers both, and it is the
+        one provider call left on this route.
+      */}
+      <RepositoryDesigns
+        workspaceId={session.user.id}
+        repositoryId={toRepositoryId(repository)}
+        origin={{
+          gitProvider: repository.gitProvider,
+          host: repository.host,
+          projectPath: repository.projectPath,
+        }}
+        defaultBranch={branch}
+        repository={repository}
+      />
 
       <Link
         href={sceneHref.host(repository.host)}

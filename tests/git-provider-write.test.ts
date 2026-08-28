@@ -1,13 +1,12 @@
 import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
-import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { parseDesignText } from "kzkt/design/format/text";
+import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { createSeedDesign } from "kzkt/design/new-design";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { commitMessage, draftCommitMessage } from "@/git-provider/commit-message";
 import { designPathForTitle, toFileName } from "@/git-provider/design-path";
-import { designFile } from "@/git-provider/storage/write-design";
 
 import type { HistoryEntry } from "kzkt/design/history";
 
@@ -43,29 +42,28 @@ describe("what a design becomes on the way into a commit", () => {
     layout: Object.fromEntries(seeded.nodes.map((node) => [node.id, { x: 0, y: 0 }])),
   };
 
-  it("is written at the path it was given, whole", () => {
-    // No join and no name to append, which is the whole of what a design being
-    // a file changed here — there is no leading slash to get wrong at the root.
-    expect(designFile("systems/checkout.design.yaml", design, workload).path).toBe(
-      "systems/checkout.design.yaml",
-    );
-    expect(designFile("checkout.design.yaml", design, workload).path).toBe("checkout.design.yaml");
-  });
-
+  /*
+   * **Against the format directly, because there is no longer a wrapper.**
+   * `designFile` turned a design into a `{ path, text }` for a Server Action to
+   * hand the provider, and both the action and the port method it fed are gone
+   * — a design is written into a clone now, with the path already decided by
+   * whoever is writing it. What survived the deletion is the property, which was
+   * never about the wrapper. `docs/MILESTONE-39.5.md`
+   */
   it("states no layout when a design has none, which is every new design", () => {
     // Invariant 5: deleting `layout` entirely must leave a valid, simulable
     // design. An empty `layout:` would be a claim that every node sits at the
     // origin — a lie the format has no way to walk back.
-    expect(designFile("checkout.design.yaml", seeded, workload).text).not.toContain("layout:");
+    expect(toDesignText(toDesignDocument(seeded, workload))).not.toContain("layout:");
   });
 
   it("round-trips through the format, which is what a reader on the other end does", () => {
     // The only end-to-end claim available without a network: what this writes,
-    // `read-design.ts` can read. A format that emitted something its own parser
+    // the same format can read. A format that emitted something its own parser
     // refused would be caught here rather than in a repository.
-    const file = designFile("checkout.design.yaml", design, workload);
+    const text = toDesignText(toDesignDocument(design, workload));
 
-    const parsed = parseDesignText(file.text).document;
+    const parsed = parseDesignText(text).document;
     expect(fromDesignDocument(parsed).title).toBe("A design");
     expect(toWorkload(parsed)?.rps).toBe(workload.rps);
   });

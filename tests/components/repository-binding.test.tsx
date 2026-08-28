@@ -60,11 +60,6 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
   deleteRemoteBranch: async () => undefined,
 }));
 
-vi.mock("@/app/designs/repository-actions", () => ({
-  listRemoteBranches: async () => ({ success: true, data: [] }),
-  deleteRemoteBranch: async () => ({ success: true, data: { kind: "absent" } }),
-}));
-
 import { bindRepository } from "@/components/canvas/repository-binding";
 import { toRepositoryId } from "@/workspace/repository";
 import { readFile } from "@/workspace/storage/working-tree";

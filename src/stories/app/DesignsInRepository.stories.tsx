@@ -2,8 +2,8 @@ import { expect } from "storybook/test";
 
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
 
+import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository } from "@/git-provider/repository";
-import type { RepositoryScan } from "@/git-provider/storage/read-design";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**

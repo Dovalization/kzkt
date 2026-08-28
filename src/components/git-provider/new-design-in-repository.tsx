@@ -4,8 +4,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { toDesignName } from "kzkt/design/format/discover";
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
+import { createSeedDesign } from "kzkt/design/new-design";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 
-import { createDesignInRepository } from "@/app/designs/repository-actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +21,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { designPathForTitle } from "@/git-provider/design-path";
+import { commit } from "@/workspace/storage/history";
+import { pushBranch } from "@/workspace/storage/remote";
+import { writeFile } from "@/workspace/storage/working-tree";
+import { openWorkingCopy } from "@/workspace/storage/workspace";
 
 import type { Repository } from "@/git-provider/repository";
 
@@ -31,11 +38,22 @@ import type { Repository } from "@/git-provider/repository";
  */
 
 interface NewDesignInRepositoryProps {
+  /** Whose browser holds the clone this lands in. */
+  workspaceId: string;
+  repositoryId: string;
+  /** The author of the commit, which is a person rather than this app. */
+  author: { name: string; email: string };
   repository: Repository;
   branch: string;
 }
 
-export function NewDesignInRepository({ repository, branch }: NewDesignInRepositoryProps) {
+export function NewDesignInRepository({
+  workspaceId,
+  repositoryId,
+  author,
+  repository,
+  branch,
+}: NewDesignInRepositoryProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -44,21 +62,44 @@ export function NewDesignInRepository({ repository, branch }: NewDesignInReposit
 
   const designPath = designPathForTitle(title);
 
+  /**
+   * **A commit in the clone, then a push** — where this was a Server Action
+   * that read the branch head and wrote through the provider's API.
+   *
+   * The `stale` case it had to describe is gone with it: that was the branch
+   * moving between the read and the write, which is two round trips with a gap
+   * in the middle. A commit lands on whatever HEAD is, and a push that cannot
+   * fast-forward says so in git's own words.
+   */
   const create = () => {
     startCreating(async () => {
-      const result = await createDesignInRepository(
-        {
-          gitProvider: repository.gitProvider,
-          host: repository.host,
-          projectPath: repository.projectPath,
-          designPath,
-          branch,
-        },
-        title,
-      );
+      const origin = {
+        gitProvider: repository.gitProvider,
+        host: repository.host,
+        projectPath: repository.projectPath,
+      };
 
-      if (!result.success) {
-        setFailure(result.message);
+      try {
+        await openWorkingCopy(workspaceId, repositoryId, origin, branch);
+
+        const design = createSeedDesign(
+          () => crypto.randomUUID(),
+          title.trim() || "Untitled design",
+        );
+        const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");
+
+        await writeFile(
+          workspaceId,
+          repositoryId,
+          designPath,
+          toDesignText(toDesignDocument(design, workload)),
+        );
+        // An authored message rather than `wip:`, because this one IS an event
+        // somebody will meet in a log: the design started here.
+        await commit(workspaceId, repositoryId, `Add design: ${design.title}`, author);
+        await pushBranch(workspaceId, repositoryId, branch);
+      } catch (error) {
+        setFailure(error instanceof Error ? error.message : "That design could not be created.");
         return;
       }
 
@@ -67,7 +108,7 @@ export function NewDesignInRepository({ repository, branch }: NewDesignInReposit
         sceneHref.repositoryDesign(
           repository.host,
           repository.projectPath,
-          toDesignName(result.data.designPath),
+          toDesignName(designPath),
         ),
       );
     });

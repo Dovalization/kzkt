@@ -135,62 +135,6 @@ export type RepositoryListing =
 export interface GitProviderPort {
   /** Everything the credential can reach. Paginated by the adapter, not here. */
   listRepositories(): Promise<RepositoryListing>;
-
-  /**
-   * The whole tree at a ref, recursively, with truncation reported.
-   *
-   * **`undefined` is "could not read", never "nothing there."** The first draft
-   * returned an empty listing on failure, and a repository that does not exist
-   * then rendered exactly like an empty one — which is the same conflation
-   * `docs/MILESTONE-29.5.md` refused between an expired connection and an
-   * absent one. A caller has to be able to tell them apart, because one needs a
-   * different page.
-   *
-   * A repository with no commits is neither: it is readable and holds nothing,
-   * so it answers an EMPTY listing. The adapter is what knows that GitHub says
-   * so with a 409.
-   */
-  listTree(repository: Repository, ref: string): Promise<TreeListing | undefined>;
-
-  /** One file. `etag` makes it conditional; omit it to always fetch. */
-  readFile(
-    repository: Repository,
-    ref: string,
-    path: string,
-    etag?: string | undefined,
-  ): Promise<ReadResult>;
-
-  /**
-   * The commit a ref points at — which is what a read was actually taken
-   * against, and the only honest answer to "which version am I looking at".
-   *
-   * `undefined` when the ref could not be resolved, for the same reason
-   * `listTree` distinguishes it: an empty string would be a sha nobody has.
-   */
-  readHead(repository: Repository, ref: string): Promise<string | undefined>;
-
-  /**
-   * One commit, containing every file given, or no commit at all.
-   *
-   * **A file SET rather than a file, because a commit carries a tree.** It was
-   * once justified by a design needing three files that had to land together;
-   * a design is one file now (`docs/FORMAT.md` §1), and the set survives
-   * unchanged because it was never really about the design — a rename, a
-   * delete and a design plus a `.gitattributes` are all one commit touching
-   * several paths.
-   *
-   * It is also why the port must never expose blobs, then trees, then refs.
-   * GitHub can write git objects individually and **GitLab has no object-write
-   * API at all**, so plumbing above this line would mean the second adapter
-   * cannot implement the first one's interface. What each adapter does BELOW
-   * the line is its own business: GitHub's takes three requests, GitLab's will
-   * take one.
-   */
-  writeCommit(
-    repository: Repository,
-    branch: string,
-    request: CommitRequest,
-  ): Promise<CommitResult>;
 }
 
 /**

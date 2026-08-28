@@ -3,8 +3,8 @@ import Link from "next/link";
 import { sceneHref } from "@/app/scenes";
 import { DesignIcon } from "@/components/ui/icons";
 
+import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository } from "@/git-provider/repository";
-import type { RepositoryScan } from "@/git-provider/storage/read-design";
 
 /**
  * The designs found in a repository, and the two things a list has to be honest
