@@ -1,13 +1,24 @@
 # What this repository gates its own pull requests on.
 #
-# `kzkt/checkout.design.yaml` is a design of KZKT's own example checkout path,
-# committed so the gate has something real to run against — dogfooding the wedge
-# rather than describing it.
+# `kzkt/checkout.design.yaml` is KZKT's own example checkout path, committed so
+# the gate has something real to run against — dogfooding the wedge rather than
+# describing it.
 #
-# `retry.without-timeout` is ignored rather than fixed on purpose: the design is
-# the scenario's starter, which exists precisely BECAUSE it retries without a
-# timeout. Fixing it would make the corpus stop teaching the thing it teaches,
-# and a gate that reports the finding while not blocking on it is exactly the
-# adoption story the CLI was built for.
-ignore:
-  - retry.without-timeout
+# It is the `checkout.fan-out` starter with its two unbounded retries given
+# timeouts, which is a deliberate change of what this file is. It used to BE the
+# starter, and ignored `retry.without-timeout` on the grounds that the scenario
+# exists precisely because it retries without one — fixing it, the argument
+# went, would make the corpus stop teaching the thing it teaches.
+#
+# The corpus is untouched: the starter still retries without a timeout and still
+# teaches it. What changed is that this repository's own design is the REPAIRED
+# one, so the gate is green because the design is sound rather than because a
+# rule was silenced. A suppression list is a thing that only ever grows, and a
+# project whose pitch is "it cannot silently get worse" should not ship one it
+# does not need.
+#
+# The cost is real and worth naming: nothing here demonstrates `ignore` any
+# more. That was the other half of the original argument — a gate that reports a
+# finding without blocking on it is a genuine adoption story — and it now lives
+# in the README rather than in this repository's own configuration.
+failOn: error
