@@ -1,7 +1,17 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * What a page shows while the clone it needs is arriving.
+ * What a page shows while the thing it needs is arriving.
+ *
+ * **In `ui/` rather than beside any one feature, because they mirror surfaces
+ * in three of them** — `workspace/`, `git-provider/` and `auth/`. They are
+ * compositions of the `skeleton.tsx` primitive rather than components with
+ * behaviour, which is what `ui/` is for.
+ *
+ * The pairing they have to keep is with the LAYOUT they stand in for, not with
+ * the module that renders it: if a list's rows change height, the skeleton for
+ * it changes here. That is a real maintenance cost and the reason each one
+ * names its target in prose.
  *
  * **These exist because Phase 39.5 moved the reading into the browser.** The
  * design page used to server-render a finished board, so there was nothing to
@@ -39,6 +49,11 @@ interface RepositoryListSkeletonProps {
 
 interface WorkspaceListSkeletonProps {
   label: string;
+}
+
+interface ConnectionListSkeletonProps {
+  /** How many rows to stand in for — the session already knows the count. */
+  connections: number;
 }
 
 /** `aria-busy` and nothing else: a placeholder is not content to read out. */
@@ -212,6 +227,40 @@ export function WorkspaceListSkeleton({ label }: WorkspaceListSkeletonProps) {
           <Skeleton className="h-5 w-64" />
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-4 w-52" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The connections this account holds.
+ *
+ * **The row count is known before the wait**, which is unusual here and worth
+ * using: the session carries the connection summaries, and what the page is
+ * waiting for is only each one's CAPABILITY — one `listRepositories` per
+ * readable connection, priced that way at scoping in `docs/MILESTONE-30.md`. So
+ * this stands in for exactly as many rows as will land, rather than guessing a
+ * plausible number and resizing when the answer arrives.
+ */
+export function ConnectionListSkeleton({ connections }: ConnectionListSkeletonProps) {
+  return (
+    <ul
+      className="flex flex-col divide-y divide-border border-y border-border"
+      {...busy}
+      aria-label="Checking what each connection can reach"
+    >
+      {Array.from({ length: Math.max(connections, 1) }, (_, row) => (
+        <li key={row} className="flex items-center justify-between gap-4 px-3 py-3">
+          <div className="flex flex-col gap-1">
+            <span className="flex items-center gap-2">
+              <Skeleton className="size-4 shrink-0 rounded" />
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-3 w-28" />
+            </span>
+            <Skeleton className="h-4 w-56" />
+          </div>
+          <Skeleton className="h-8 w-24 rounded-md" />
         </li>
       ))}
     </ul>

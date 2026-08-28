@@ -8,8 +8,8 @@ import { parseDesignText } from "kzkt/design/format/text";
 
 import { Workspace } from "@/components/canvas/workspace";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
+import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
-import { BoardSkeleton } from "@/components/workspace/skeletons";
 import { ensureOnBranch, readRemoteBase } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 import { openWorkingCopy } from "@/workspace/storage/workspace";

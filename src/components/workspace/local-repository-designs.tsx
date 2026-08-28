@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
-import { DesignListSkeleton } from "@/components/workspace/skeletons";
+import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";

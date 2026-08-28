@@ -8,8 +8,8 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 
 import { Workspace } from "@/components/canvas/workspace";
+import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
-import { BoardSkeleton } from "@/components/workspace/skeletons";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 

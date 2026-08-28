@@ -15,13 +15,9 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { RepositoryList } from "@/components/git-provider/repository-list";
 import { buttonVariants } from "@/components/ui/button";
+import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
-import {
-  BoardSkeleton,
-  HostPageSkeleton,
-  RepositoryPageSkeleton,
-} from "@/components/workspace/skeletons";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";

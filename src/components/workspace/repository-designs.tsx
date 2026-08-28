@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { isDesignPath } from "kzkt/design/format/discover";
 
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
-import { DesignListSkeleton } from "@/components/workspace/skeletons";
+import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { scanDesigns } from "@/git-provider/design-scan";
 import { readFile, workingPaths } from "@/workspace/storage/working-tree";
 import { openWorkingCopy } from "@/workspace/storage/workspace";

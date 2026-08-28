@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -8,6 +9,7 @@ import { ConnectionList } from "@/components/auth/connection-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GitProviderIcon } from "@/components/ui/git-provider-icons";
 import { Input } from "@/components/ui/input";
+import { ConnectionListSkeleton } from "@/components/ui/skeletons";
 import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { installUrl, toCapability } from "@/git-provider/install";
@@ -52,19 +54,13 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   if (!session?.user?.id) redirect("/sign-in");
 
   /*
-   * The summaries the session carries, with capability replaced by what the
-   * provider actually answers.
-   *
-   * **Derived here as well as on `/repositories`, because two pages disagreeing
-   * about the same fact is worse than a request.** The stored capability is
-   * written when an installation completes; it goes stale the moment somebody
-   * revokes one, and this page would then say "with repository access" beside a
-   * repository list that is empty. `install.ts` has the argument for deriving
-   * rather than believing — this is the same argument applied to a value we
-   * ourselves wrote earlier.
+   * **From the session, and the whole page except one list is built from it.**
+   * Which providers are connected, where each lives and what to offer adding
+   * are all facts the token already carries. What needs a request is only each
+   * connection's CAPABILITY, and that is deferred to `Connections` below.
    */
-  const connections = await derivedCapabilities(session.connections ?? []);
-  const connected = new Set(connections.map((connection) => connection.key));
+  const summaries = session.connections ?? [];
+  const connected = new Set(summaries.map((connection) => connection.key));
   const gitProviders = connectableGitProviders(env);
   const addable = gitProviders.filter(
     (gitProvider) =>
@@ -77,7 +73,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
    * a Client Component reading env reads `undefined` for everything.
    */
   const installUrls = Object.fromEntries(
-    connections
+    summaries
       .filter((connection) => connection.gitProvider === "github")
       .map((connection) => [connection.key, installUrl(env, connection.host)])
       .filter(([, url]) => url !== undefined),
@@ -102,7 +98,17 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
         </p>
       )}
 
-      <ConnectionList connections={connections} installUrls={installUrls} />
+      {/*
+        **Only this list waits.** Everything above and below it is session data,
+        so a boundary here lets the page's structure arrive at once and the one
+        thing that needs a provider round trip fill in after — rather than the
+        heading, the error and the "add another" buttons all being held back by
+        it. The row count is known, so the skeleton stands in for exactly what
+        lands.
+      */}
+      <Suspense fallback={<ConnectionListSkeleton connections={summaries.length} />}>
+        <Connections summaries={summaries} installUrls={installUrls} />
+      </Suspense>
 
       {addable.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -207,6 +213,27 @@ async function derivedCapabilities(
       };
     }),
   );
+}
+
+interface ConnectionsProps {
+  summaries: GitProviderConnectionSnapshot[];
+  installUrls: Record<string, string>;
+}
+
+/**
+ * The connections, with each one's capability as the provider answers it.
+ *
+ * **Derived here as well as on `/repositories`, because two pages disagreeing
+ * about the same fact is worse than a request.** The stored capability is
+ * written when an installation completes; it goes stale the moment somebody
+ * revokes one, and this page would then say "with repository access" beside a
+ * repository list that is empty. `install.ts` has the argument for deriving
+ * rather than believing — this is the same argument applied to a value we
+ * ourselves wrote earlier.
+ */
+async function Connections({ summaries, installUrls }: ConnectionsProps) {
+  const connections = await derivedCapabilities(summaries);
+  return <ConnectionList connections={connections} installUrls={installUrls} />;
 }
 
 /**
