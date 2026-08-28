@@ -36,9 +36,10 @@ import type { ReactNode } from "react";
  * parses, and the canvas header additionally reads a store from a provider that
  * wraps only the canvas.
  *
- * One mechanism for six pages beats a layout for four and this for two. If that
- * catch-all is ever split into explicit routes — `docs/MILESTONE-38.md` chose it
- * deliberately, so that is not a small if — a route group is the better home.
+ * One mechanism for six pages beats a layout for four and this for two. Splitting
+ * the canvas onto its own prefix so layouts could own the chrome was asked and
+ * declined on 2026-08-28 — `docs/MILESTONE-38.md` has the measurement, what the
+ * split would NOT have bought, and what would reopen it.
  */
 
 interface PageShellProps {

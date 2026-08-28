@@ -311,6 +311,50 @@ defects above: the header names the repository and links out, `main` is deletabl
 actual default is not, switching to `sale-prep-2026` writes the query and a reload holds it, and
 `?branch=no-such-branch` strips the query, toasts and opens the default.
 
+## Splitting the canvas off the address — asked and declined, 2026-08-28
+
+**The question.** `designs/[...address]` serves a host, a repository and the canvas from one file,
+so a Next `layout.tsx` there cannot own the browse chrome without also putting it on the board.
+Giving the canvas its own prefix — `/design/…` beside `/designs/…` — would let layouts own the
+header for every browse page. Is losing truncation worth that?
+
+**Declined, and the measurement is what settled it rather than the principle.**
+
+**What layouts would buy is one real thing, and it is small today.** Measured: navigating
+`/designs` → `/designs/<host>` tears the header's DOM node down and rebuilds it, so the account
+panel re-renders and re-transfers on every menu hop. A shared layout would persist it. But the
+header is stateless, so nothing user-visible breaks — no flicker, no lost focus, no dropdown
+closing. It is wasted work, not a defect.
+
+**What the split would buy is LESS than it appears**, which is the part worth writing down. It does
+not remove the catch-all or `/-/`. A design name nests as freely as a project path does —
+`local/[...design]` joins its segments for exactly that reason — so `/design/<host>/a/b/c` is still
+"repository `a/b`, design `c`" or "repository `a/b/c`", and the separator is still required. The
+split separates the canvas from the browse pages and nothing else.
+
+**And truncation would get worse than "one hop shorter".** Today stripping `/-/<design>` lands on
+the repository. Afterwards it would land on `/design/<host>/<path>`, which is not a route, and
+recovering means EDITING `design` to `designs` rather than deleting from the end. A redirect could
+paper over it — at the cost of a route that exists to preserve a property the change just broke.
+
+So the trade is a documented, user-facing property against an internal inefficiency in stateless
+chrome. `components/ui/page-shell.tsx` holds the shape instead, and says why it is not a layout.
+
+**What would reopen this.** Any of:
+
+- **The header gains state** — a search field, a command palette, a menu that should survive
+  navigation. Then the remount is a visible defect rather than waste, and this is worth paying for.
+- **The account panel's re-render becomes measurable latency** on menu navigation.
+- **Something else forces the scheme open**, such as a `/design` prefix wanted for sharing. Then
+  layouts come along for free and cost nothing extra.
+
+**And there is a path that needs no address change**, if the remount starts to matter first: a
+layout inside a dynamic segment DOES receive `params`, so `designs/[...address]/layout.tsx` can
+branch on the depth — the shell for a host or a repository, bare `children` for the canvas — with a
+route group covering the four flat pages. It is two mechanisms rather than one, and
+`designs/local/[repositoryId]` has the same shape and needs the same treatment. Cheaper than an
+address change, and worth preferring to one.
+
 ## Left undone, deliberately
 
 **No redirect layer.** The old addresses stop working. Nothing has been shared, no design has a
