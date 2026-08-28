@@ -311,6 +311,41 @@ defects above: the header names the repository and links out, `main` is deletabl
 actual default is not, switching to `sale-prep-2026` writes the query and a reload holds it, and
 `?branch=no-such-branch` strips the query, toasts and opens the default.
 
+## The cross-host browser comes back — reversed 2026-08-28
+
+**What this milestone said**, in "`repositories/` went too":
+
+> **The cross-host browser did not survive, and is not missed.** It fanned out a provider call per
+> connection before anything rendered. `/designs` names the servers instead — connections come off
+> the JWT, so that page asks nobody anything — and `/designs/<host>` asks exactly one.
+
+**Reversed, and the clause that did it is "before anything rendered".** The objection was never to
+the number of calls; it was that they all had to finish before the page appeared. That page had no
+Suspense boundaries — nothing on this route did until 2026-08-28. `/designs` now renders a section
+per connection, each behind its own boundary, so the page arrives at once and every host's list
+fills in separately. One slow provider delays its own section and nothing else.
+
+**What it buys, counted rather than asserted.** The host page's entire contribution was one list
+from one call — `readConnectionRepositories`, plus the starter offer. With a single connection it
+was a page with nothing else on it, and reaching a repository meant naming a server and then
+picking it. A design you have opened before was already one click from `/designs`; any repository
+on a connected host is now one as well, and a design in a repository you have never opened is two
+rather than three.
+
+**`/designs/<host>` stays**, and not only out of caution. Truncating `/designs/<host>/<path>` has to
+land somewhere, which is the property this milestone exists to protect; and a host with two hundred
+repositories deserves a page with room for them. What changed is that it stopped being the only way
+through — the section heading on `/designs` is the link to it.
+
+**What is NOT flattened, deliberately.** The designs inside a repository stay on the repository's
+own page. Since Phase 39.5 they come from a clone, so listing them here would clone every
+repository a person might open — 853 ms and 36 KB each, spent on the ones they do not. Two clicks
+is the honest floor for a repository this browser has never seen.
+
+**The duplication is accepted and named**: the same list renders on `/designs` and on the host page,
+through the same component reading the same call. Two renderings of one thing rather than two
+sources of it.
+
 ## Splitting the canvas off the address — asked and declined, 2026-08-28
 
 **The question.** `designs/[...address]` serves a host, a repository and the canvas from one file,

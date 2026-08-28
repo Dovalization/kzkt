@@ -110,7 +110,15 @@ export function PageHeading({ back, title, lede, actions, isAddress = false }: P
 }
 
 interface PageSectionProps {
-  title: string;
+  title: ReactNode;
+  /**
+   * Makes the heading the way in.
+   *
+   * A section that shows a host's repositories IS the entrance to that host's
+   * own page, so the heading carries the link rather than a "see all" beside
+   * it.
+   */
+  href?: string;
   children: ReactNode;
 }
 
@@ -121,10 +129,18 @@ interface PageSectionProps {
  * "Servers" under a workspace listing — rather than every gap. `gap-6` is what
  * separates a heading from its list.
  */
-export function PageSection({ title, children }: PageSectionProps) {
+export function PageSection({ title, href, children }: PageSectionProps) {
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-6">
-      <h2 className="text-base font-medium">{title}</h2>
+      <h2 className="text-base font-medium">
+        {href ? (
+          <Link href={href} className="underline-offset-4 hover:underline">
+            {title}
+          </Link>
+        ) : (
+          title
+        )}
+      </h2>
       {children}
     </section>
   );

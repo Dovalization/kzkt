@@ -1,15 +1,16 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
+import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
-import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
 import { PageHeading, PageSection, PageShell } from "@/components/ui/page-shell";
+import { RepositoryListSkeleton } from "@/components/ui/skeletons";
 import { NewLocalDesign } from "@/components/workspace/new-local-design";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
-import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { currentConnections } from "@/git-provider/storage/connections";
 import { auth } from "@/shared/infra/auth";
@@ -70,8 +71,8 @@ export default async function DesignsPage() {
         <WorkspaceList workspaceId={session.user.id} />
       </PageSection>
 
-      <PageSection title="Servers">
-        {connections.length === 0 ? (
+      {connections.length === 0 ? (
+        <PageSection title="Servers">
           <p className="py-6 text-sm leading-relaxed text-muted-foreground">
             Nothing connected.{" "}
             <Link href={sceneHref.connections()} className="underline underline-offset-4">
@@ -79,31 +80,41 @@ export default async function DesignsPage() {
             </Link>{" "}
             to read designs out of a repository.
           </p>
-        ) : (
-          <List>
-            {connections.map((connection) => (
-              <ListRow
-                key={`${connection.gitProvider}:${connection.host}`}
-                href={sceneHref.host(connection.host)}
-                icon={<GitProviderMark gitProvider={connection.gitProvider} className="size-4" />}
-                title={<RowTitle>{connection.host}</RowTitle>}
-                meta={<RowMeta>{GIT_PROVIDER_NAME[connection.gitProvider]}</RowMeta>}
-              />
-            ))}
-          </List>
-        )}
+        </PageSection>
+      ) : (
+        /*
+          **A section per connection, each asking its own provider.** This page
+          named the servers and made you pick one before it would show a
+          repository — which is a whole page for a single list, and with one
+          connection it is a page with nothing else on it at all.
 
-        {/*
-          The same offer the host page makes, at the place somebody with nothing
-          actually lands. `/designs` is the root of the address chain, so a
-          person who has connected GitHub and has no designs repository yet gets
-          here before they get anywhere a repository could be listed.
+          The heading is the link, so the host's own page is still one click
+          away for a server with more repositories than belong here.
 
-          It renders nothing for a host that cannot use the template, which is
-          why there is no condition here — `StarterOffer` owns it.
-        */}
-        <StarterOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
-      </PageSection>
+          Each is its own boundary, which is the whole reason this is allowed to
+          exist: `docs/MILESTONE-38.md` deleted a cross-host browser because it
+          fanned out a call per connection BEFORE ANYTHING RENDERED, and that
+          page had no boundaries. These render at once and fill in separately.
+        */
+        connections.map((connection) => (
+          <PageSection
+            key={`${connection.gitProvider}:${connection.host}`}
+            title={
+              <span className="flex items-center gap-2">
+                <GitProviderMark gitProvider={connection.gitProvider} className="size-4" />
+                {connection.host}
+              </span>
+            }
+            href={sceneHref.host(connection.host)}
+          >
+            <Suspense fallback={<RepositoryListSkeleton host={connection.host} />}>
+              <HostRepositories connection={connection} />
+            </Suspense>
+          </PageSection>
+        ))
+      )}
+
+      <StarterOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
     </PageShell>
   );
 }
