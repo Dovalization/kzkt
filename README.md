@@ -18,6 +18,42 @@ against reality.
 > Not released. The engine is not on npm yet, so the `npx kzkt` commands below
 > describe the shipped interface rather than something you can run today.
 
+## The canvas
+
+![The ingest telemetry scenario swept from its own traffic up to six times it. The event store gives way first, at twice the load.](./docs/media/traffic-sweep.gif)
+
+Turn the traffic up and the board answers. Outlines go amber and then red,
+utilisation climbs past each component's shedding threshold, and the headline p99
+and error rate move with them — one design at every multiple of its own load, in
+about five seconds. The sweep marks where each node gives way on the traffic
+slider itself, so the distance between where you are and where it breaks is a
+distance you can drag to.
+
+That picture is the whole pitch, and it needs no install and no account to
+understand. Everything below is what happens after it.
+
+**Square-on camera: pan and zoom, never rotate or tilt.** The board plane is
+viewed along its perpendicular, so scale is uniform and two identical nodes draw
+at the same size wherever they sit — which is the point for a tool whose job is
+comparing nodes at a glance. A pitched camera was built first and reversed;
+`ROADMAP.md` has the argument.
+
+Nodes carry their own status — outline coloured by state, a utilisation bar with
+the component's shedding threshold ticked on it, latency and error readouts.
+Select one and the inspector shows the solver's working: the equation, its named
+terms, and which upstream edges brought the load. Nodes snap to the grid they
+are drawn over, at a step you choose.
+
+**An account is required.** There is no signed-out mode and no local draft —
+`proxy.ts` gates every route rather than degrading gracefully. That reverses an
+earlier decision; `CLAUDE.md` invariant 12 records both.
+
+**And a design lives in a git repository.** Not a row in a database this project
+runs: a real repository, with objects, refs and an index. One in your browser,
+one at a Git provider, or the same one in both places, which is a clone and its
+origin rather than two copies anything has to keep in step. Postgres held every
+design until Phase 36 and holds none now.
+
 ## Designs are files, in your repository
 
 A design is one file — `<name>.design.yaml` — holding the architecture, the
@@ -111,33 +147,6 @@ quoted without the load that produced it.
 This repository gates itself the same way —
 [`.github/workflows/design.yml`](./.github/workflows/design.yml), against a real
 design committed in `kzkt/`.
-
-## The canvas
-
-The hosted app opens a design from a repository, edits it on a board, and
-commits it back.
-
-**Square-on camera: pan and zoom, never rotate or tilt.** The board plane is
-viewed along its perpendicular, so scale is uniform and two identical nodes draw
-at the same size wherever they sit — which is the point for a tool whose job is
-comparing nodes at a glance. A pitched camera was built first and reversed;
-`ROADMAP.md` has the argument.
-
-Nodes carry their own status — outline coloured by state, a utilisation bar with
-the component's shedding threshold ticked on it, latency and error readouts.
-Select one and the inspector shows the solver's working: the equation, its named
-terms, and which upstream edges brought the load. Nodes snap to the grid they
-are drawn over, at a step you choose.
-
-**An account is required.** There is no signed-out mode and no local draft —
-`proxy.ts` gates every route rather than degrading gracefully. That reverses an
-earlier decision; `CLAUDE.md` invariant 12 records both.
-
-**And a design lives in a git repository.** Not a row in a database this project
-runs: a real repository, with objects, refs and an index. One in your browser,
-one at a Git provider, or the same one in both places, which is a clone and its
-origin rather than two copies anything has to keep in step. Postgres held every
-design until Phase 36 and holds none now.
 
 ## Licence
 
