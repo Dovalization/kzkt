@@ -64,7 +64,7 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
               )}
               icon={<DesignIcon aria-hidden className="size-4" />}
               title={<RowTitle>{design.title}</RowTitle>}
-              secondary={<RowSecondary>{design.designPath}</RowSecondary>}
+              secondary={<RowSecondary>{design.name}</RowSecondary>}
             />
           ),
         )}

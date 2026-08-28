@@ -10,6 +10,7 @@ import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { DesignIcon } from "@/components/ui/icons";
 import { List, ListRow, RowMeta } from "@/components/ui/list-row";
 import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
@@ -270,7 +271,15 @@ function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
   const href = remembered === undefined ? path : `${path}?branch=${encodeURIComponent(remembered)}`;
 
   return (
-    <Link href={href} className="font-mono text-sm text-primary underline-offset-4 hover:underline">
+    // The mark rather than a bare slug: these sit under a repository's name in a
+    // row that also carries a branch and a count, and a line of blue words gave
+    // no clue what kind of thing they were. The same icon the repository page
+    // puts beside a design, so it means the same thing in both places.
+    <Link
+      href={href}
+      className="flex items-center gap-1.5 font-mono text-sm text-primary underline-offset-4 hover:underline"
+    >
+      <DesignIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       {design}
     </Link>
   );
