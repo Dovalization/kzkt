@@ -256,10 +256,17 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
         <TextSkeleton size="sm" width="w-24" />
 
         <div className="flex flex-col gap-1">
-          {/* The host IS known — it came from the URL and needs no call to
-              confirm — so it is printed rather than greyed. The repositories are
-              what is being fetched. */}
-          <h1 className="font-mono text-xl font-medium">{host}</h1>
+          {/*
+            The host IS known — it came from the URL and needs no call to
+            confirm — so it is printed rather than greyed. Which PROVIDER serves
+            it is not: that comes off the connection. So the mark's box is
+            reserved and left grey, which is all the layout needs, since every
+            mark is the same size.
+          */}
+          <h1 className="flex items-center gap-2 font-mono text-xl font-medium">
+            <Skeleton className="size-5 shrink-0 rounded" />
+            {host}
+          </h1>
           <TextSkeleton size="base" width="w-96 max-w-full" />
         </div>
       </div>

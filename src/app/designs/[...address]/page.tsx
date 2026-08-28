@@ -14,20 +14,17 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { RepositoryList } from "@/components/git-provider/repository-list";
-import { buttonVariants } from "@/components/ui/button";
+import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
-import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";
-import { newRepositoryUrl } from "@/git-provider/starter";
 import { readConnectionRepositories } from "@/git-provider/storage/connection-repositories";
 import { connectionByHost } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
-import { cn } from "@/shared/utils/cn";
 import { toRepositoryId } from "@/workspace/repository";
 
 import type { GitProviderPort } from "@/git-provider/port";
@@ -246,17 +243,6 @@ async function HostView({ host }: { host: string }) {
   const entry = await readConnectionRepositories(connection);
   const providerName = GIT_PROVIDER_NAME[connection.gitProvider];
 
-  /*
-   * Offered for the hosted service only. A self-hosted Enterprise Server cannot
-   * see a template that lives on github.com, so the link would open a form that
-   * silently drops the template and hands back an empty repository — worse than
-   * no link, because it looks like it worked.
-   */
-  const starter =
-    connection.gitProvider === "github" && connection.host === DEFAULT_GIT_PROVIDER_HOST.github
-      ? newRepositoryUrl(connection.host, true)
-      : undefined;
-
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
       {/* Above the list, for the reason the repository page's is: a way out
@@ -271,13 +257,13 @@ async function HostView({ host }: { host: string }) {
         </Link>
 
         <div className="flex flex-col gap-1">
-          {/*
-            No provider mark here, unlike the repository page. There it carries
-            the host, which was removed as a redundant line under the name; here
-            the host IS the name, and the provider is spelled out in the sentence
-            directly below it. A mark would be the third statement of one fact.
-          */}
-          <h1 className="font-mono text-xl font-medium">{connection.host}</h1>
+          <h1 className="flex items-center gap-2 font-mono text-xl font-medium">
+            <GitProviderMark
+              gitProvider={connection.gitProvider}
+              className="size-5 shrink-0 text-muted-foreground"
+            />
+            {connection.host}
+          </h1>
           <p className="text-base text-muted-foreground">
             {providerName} — designs that live in a repository, read from it and committed back to
             it.
@@ -309,29 +295,13 @@ async function HostView({ host }: { host: string }) {
         `mt-auto` does nothing and the layout is what it always was.
       */}
       {/*
-        Still pinned, because the starter block is what sits below the list now
-        and the list's length is not known until the provider answers. With more
-        content than fits the viewport there is no free space, so this does
-        nothing and the layout is what it always was.
+        Still pinned, because this is what sits below the list now and the
+        list's length is not known until the provider answers. With more content
+        than fits the viewport there is no free space, so this does nothing and
+        the layout is what it always was.
       */}
-      <div className="mt-auto">
-        {starter && (
-          <div className="flex flex-col gap-2 border-t border-border pt-6">
-            <h2 className="text-base">No designs repository yet?</h2>
-            <p className="text-sm leading-snug text-muted-foreground">
-              Create one from the KZKT starter — it arrives with a <code>kzkt check</code> workflow
-              already wired, so the first pull request against it is gated. Then install KZKT on it
-              to open it here.
-            </p>
-            <div>
-              {/* A plain anchor: this leaves the app, and prefetching somebody's
-                provider is not a thing to do quietly. */}
-              <a href={starter} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                Create a designs repository
-              </a>
-            </div>
-          </div>
-        )}
+      <div className="mt-auto border-t border-border pt-6 empty:hidden">
+        <StarterOffer gitProvider={connection.gitProvider} host={connection.host} />
       </div>
     </main>
   );

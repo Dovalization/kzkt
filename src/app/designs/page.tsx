@@ -3,9 +3,12 @@ import { redirect } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
+import { StarterOffer } from "@/components/git-provider/starter-offer";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { NewLocalDesign } from "@/components/workspace/new-local-design";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
+import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { currentConnections } from "@/git-provider/storage/connections";
 import { auth } from "@/shared/infra/auth";
 
@@ -81,21 +84,39 @@ export default async function DesignsPage() {
           <ul className="flex flex-col">
             {connections.map((connection) => (
               <li key={`${connection.gitProvider}:${connection.host}`}>
+                {/* The mark carries the provider, so the name beside it went:
+                    `github.com  GitHub` was the same fact twice, the way
+                    `Dovalization/test-kzkt-repo  github.com` was on the
+                    repository page. It stays the accessible name, because an
+                    icon is not one. */}
                 <Link
                   href={sceneHref.host(connection.host)}
-                  className="flex items-baseline gap-2 py-2 transition-colors hover:bg-accent/40"
+                  className="flex items-center gap-2 py-2 transition-colors hover:bg-accent/40"
+                  title={GIT_PROVIDER_NAME[connection.gitProvider]}
                 >
+                  <GitProviderMark
+                    gitProvider={connection.gitProvider}
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
                   <span className="font-mono text-sm text-primary underline-offset-4 hover:underline">
                     {connection.host}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {GIT_PROVIDER_NAME[connection.gitProvider]}
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         )}
+
+        {/*
+          The same offer the host page makes, at the place somebody with nothing
+          actually lands. `/designs` is the root of the address chain, so a
+          person who has connected GitHub and has no designs repository yet gets
+          here before they get anywhere a repository could be listed.
+
+          It renders nothing for a host that cannot use the template, which is
+          why there is no condition here — `StarterOffer` owns it.
+        */}
+        <StarterOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
       </section>
 
       <div className="mt-auto border-t border-border pt-5">
