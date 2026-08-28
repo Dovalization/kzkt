@@ -95,6 +95,20 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
   ]),
 );
 
+/**
+ * A command and what it did, in words — the pair `dispatch` takes and the part
+ * of a `HistoryEntry` that is not bookkeeping.
+ *
+ * Named because a second producer of edits now exists: `toChangeset` derives
+ * them from a merge base rather than from a session, and the replay machinery
+ * should not have to invent a `logPosition` and a `createdAt` for something
+ * that has neither yet.
+ */
+export interface LabelledCommand {
+  command: Command;
+  label: string;
+}
+
 export const HistoryEntry = z.object({
   /**
    * 1-based and never reused, so a position identifies one entry for the

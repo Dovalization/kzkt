@@ -106,10 +106,32 @@ export const rebasedPatch = (
   design: Design,
   workload: WorkloadInput,
   seed?: DesignSeed,
+): RebaseOutcome => replayedPatch(state, design, workload, pendingHistory(state), seed);
+
+/**
+ * The same replay, over edits the caller supplies instead of the ones this
+ * session happens to be holding.
+ *
+ * **Which is what stops the third answer depending on the tab.** `rebasedPatch`
+ * replays `pendingHistory`, and a reload empties it — so after one, replaying
+ * onto theirs is take-theirs wearing a different label. A changeset derived
+ * from a merge base comes out of the repository rather than out of memory, and
+ * survives the reload by not being remembered. `docs/MILESTONE-39.md`
+ *
+ * Still entries rather than bare commands, and still clockless: `createdAt` is
+ * the dispatching client's, so stamping one here would need a clock in the one
+ * module whose whole claim is that it has none. The store, which is injected a
+ * `now`, is what turns a changeset into entries.
+ */
+export const replayedPatch = (
+  state: DesignStoreState,
+  design: Design,
+  workload: WorkloadInput,
+  edits: readonly HistoryEntry[],
+  seed?: DesignSeed,
 ): RebaseOutcome => {
-  const unsaved = pendingHistory(state);
   const reseeded = reseededPatch(state, design, workload, seed);
-  if (unsaved.length === 0) return { patch: reseeded, replayed: [], dropped: [] };
+  if (edits.length === 0) return { patch: reseeded, replayed: [], dropped: [] };
 
   const {
     dirty: seededDirty = emptyDirty(),
@@ -117,7 +139,7 @@ export const rebasedPatch = (
     persistedThrough: seededThrough = 0,
   } = reseeded;
 
-  const replay = unsaved.reduce<{
+  const replay = edits.reduce<{
     design: Design;
     dirty: DirtySet;
     history: HistoryEntry[];

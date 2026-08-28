@@ -1,0 +1,226 @@
+import { diffDesigns } from "./diff";
+import { edgeById, groupById, nodeById } from "./lookup";
+
+import type { Design } from "./design";
+import type { DesignDiff } from "./diff";
+import type { LabelledCommand } from "./history";
+
+/**
+ * What one side DID, as commands — a diff read as edits rather than as a
+ * difference.
+ *
+ * **Only possible because a merge base exists.** `diffDesigns` compares two
+ * documents and cannot say who moved; with a common ancestor there are two
+ * diffs, `base → mine` and `base → theirs`, and each of those is a changeset
+ * somebody made. Phase 39 was scoped when the working copy's history was
+ * snapshots and a push minted new shas, so the two lines shared no commit by
+ * construction and this module could not exist. Phase 39.5 made the working
+ * copy a clone. `docs/MILESTONE-39.md`
+ *
+ * **Commands rather than a document splice** (invariant 8): the result goes
+ * through `applyCommand`, so the integrity rules run, a merge is undoable, and
+ * it reaches the timeline as edits rather than as an arrival.
+ *
+ * The diff says WHICH elements moved and the documents say what they became —
+ * `nodesAdded` carries ids, so the node itself is read out of `after`.
+ *
+ * Nothing here is a text merge. A design file is `canonicalDesignForm` rendered
+ * by a writer and has no reader who could resolve a conflict marker; markers
+ * would also stop it parsing, so the file would cease to be a design in order
+ * to describe a disagreement about itself.
+ */
+
+/** A node's own name, or its id — no registry here, so no component fallback. */
+const nodeName = (design: Design, nodeId: string): string =>
+  nodeById(design, nodeId)?.label ?? nodeId;
+
+const edgeName = (design: Design, edgeId: string): string => {
+  const edge = edgeById(design, edgeId);
+  if (!edge) return edgeId;
+  return `${nodeName(design, edge.from.node)} → ${nodeName(design, edge.to.node)}`;
+};
+
+const stated = (value: unknown): string => (value === undefined ? "default" : String(value));
+
+/**
+ * The order is the whole subtlety, and each step earns its place:
+ *
+ * - **Edges before nodes, among the removals.** `removeNode` cascades — it
+ *   takes the edges that referred to the node — so a node removed first leaves
+ *   the explicit `removeEdge` behind it with nothing to remove.
+ * - **Nodes before everything that names one.** `addEdge` and `setGroup` both
+ *   refuse a reference the design does not hold.
+ * - **`index` is never carried.** Array position is not semantic
+ *   (`canonicalDesignForm` sorts), and a position from `after` means nothing in
+ *   the document this replays onto.
+ */
+export const toChangeset = (base: Design, after: Design): LabelledCommand[] => {
+  const diff = diffDesigns(base, after);
+
+  const removals: LabelledCommand[] = [
+    ...diff.edgesRemoved.map((edgeId) => ({
+      command: { op: "removeEdge" as const, edgeId },
+      label: `disconnected ${edgeName(base, edgeId)}`,
+    })),
+    ...diff.nodesRemoved.map((nodeId) => ({
+      command: { op: "removeNode" as const, nodeId },
+      label: `removed ${nodeName(base, nodeId)}`,
+    })),
+    ...diff.groupsRemoved.map((groupId) => ({
+      command: { op: "removeGroup" as const, groupId },
+      label: `ungrouped ${groupId}`,
+    })),
+  ];
+
+  const additions: LabelledCommand[] = diff.nodesAdded.flatMap((nodeId) => {
+    const node = nodeById(after, nodeId);
+    if (!node) return [];
+
+    const layout = after.layout?.[nodeId];
+    return [
+      {
+        command: { op: "addNode" as const, node, ...(layout ? { layout } : {}) },
+        label: `added ${nodeName(after, nodeId)}`,
+      },
+    ];
+  });
+
+  const settings: LabelledCommand[] = [
+    ...diff.replicasChanged.map(({ nodeId, from, to }) => ({
+      command: { op: "setReplicas" as const, nodeId, replicas: to },
+      label: `${nodeName(after, nodeId)} ×${from.toString()} → ×${to.toString()}`,
+    })),
+    ...diff.paramsChanged.map(({ nodeId, key, from, to }) => ({
+      command:
+        to === undefined
+          ? ({ op: "unsetParam", nodeId, key } as const)
+          : // The diff's own value, which came out of a sparse `params` record
+            // and so is already one of the three a param can hold.
+            ({ op: "setParam", nodeId, key, value: to as number | string | boolean } as const),
+      label: `${nodeName(after, nodeId)} ${key} ${stated(from)} → ${stated(to)}`,
+    })),
+  ];
+
+  const connections: LabelledCommand[] = [
+    ...diff.edgesAdded.flatMap((edgeId) => {
+      const edge = edgeById(after, edgeId);
+      return edge
+        ? [
+            {
+              command: { op: "addEdge" as const, edge },
+              label: `connected ${edgeName(after, edgeId)}`,
+            },
+          ]
+        : [];
+    }),
+    ...diff.edgesChanged.map(({ edgeId, patch }) => ({
+      command: { op: "patchEdge" as const, edgeId, patch },
+      label: `${edgeName(after, edgeId)} — ${Object.keys(patch).join(", ")}`,
+    })),
+  ];
+
+  /*
+   * In `after`'s own array order, which is the one order that can satisfy a
+   * group naming another as a child: nesting is schema-legal, and a group made
+   * after its child sits after it here. A cycle no order can satisfy is
+   * dropped and reported, which is the mechanism working rather than failing.
+   */
+  const grouped = new Set([...diff.groupsAdded, ...diff.groupsChanged]);
+  const groups: LabelledCommand[] = (after.groups ?? [])
+    .filter((group) => grouped.has(group.id))
+    .map((group) => ({
+      command: { op: "setGroup" as const, group },
+      label: `${diff.groupsAdded.includes(group.id) ? "grouped" : "regrouped"} ${group.id}`,
+    }));
+
+  const title: LabelledCommand[] =
+    diff.titleChanged === undefined
+      ? []
+      : [
+          {
+            command: { op: "setTitle" as const, title: diff.titleChanged.to },
+            label: `renamed to “${diff.titleChanged.to}”`,
+          },
+        ];
+
+  return [...removals, ...additions, ...settings, ...connections, ...groups, ...title];
+};
+
+/**
+ * Every element one side touched, as keys two changesets can be compared on.
+ *
+ * A param is keyed by node AND key, because two people setting different params
+ * on one node have not collided — that granularity is the difference between a
+ * useful answer and "you both edited the database".
+ */
+const touched = (diff: DesignDiff): Set<string> =>
+  new Set([
+    ...(diff.titleChanged === undefined ? [] : ["title"]),
+    ...diff.nodesAdded.map((id) => `node:${id}`),
+    ...diff.nodesRemoved.map((id) => `node:${id}`),
+    ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
+    ...diff.paramsChanged.map(({ nodeId, key }) => `param:${nodeId}:${key}`),
+    ...diff.edgesAdded.map((id) => `edge:${id}`),
+    ...diff.edgesRemoved.map((id) => `edge:${id}`),
+    ...diff.edgesChanged.map(({ edgeId }) => `edge:${edgeId}`),
+    ...diff.groupsAdded.map((id) => `group:${id}`),
+    ...diff.groupsRemoved.map((id) => `group:${id}`),
+    ...diff.groupsChanged.map((id) => `group:${id}`),
+  ]);
+
+/**
+ * Whether one side removed a node the other side then built on.
+ *
+ * **The case the keys cannot see**, and the reason this takes designs rather
+ * than two key sets: `removeNode` cascades, so my removal reaches an edge or a
+ * group membership THEY added, and the two changesets name different elements
+ * the whole time.
+ */
+const reachesRemoved = (
+  removed: ReadonlySet<string>,
+  diff: DesignDiff,
+  design: Design,
+): boolean => {
+  if (removed.size === 0) return false;
+
+  const hasEdgeReaching = [
+    ...diff.edgesAdded,
+    ...diff.edgesChanged.map(({ edgeId }) => edgeId),
+  ].some((edgeId) => {
+    const edge = edgeById(design, edgeId);
+    return edge !== undefined && (removed.has(edge.from.node) || removed.has(edge.to.node));
+  });
+
+  const hasGroupReaching = [...diff.groupsAdded, ...diff.groupsChanged].some((groupId) =>
+    (groupById(design, groupId)?.children ?? []).some((child) => removed.has(child)),
+  );
+
+  return hasEdgeReaching || hasGroupReaching;
+};
+
+/**
+ * Whether the two sides provably touched different things.
+ *
+ * **A computation, which is the whole point.** Phase 39 rejected ranking the
+ * answers by which edits LOOK independent — "both touched the cache, they
+ * touched opposite ends" — because a claim derived from a resemblance is not
+ * defensible on a decision that can lose work. With a base, "different
+ * elements" is a set intersection over ids, and the claim crosses the line the
+ * phase drew. `docs/MILESTONE-39.md`
+ *
+ * Conservative in the direction that costs nothing: it answers `false` whenever
+ * it is not sure, and every `false` means the tool says nothing at all.
+ */
+export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean => {
+  const mineDiff = diffDesigns(base, mine);
+  const theirsDiff = diffDesigns(base, theirs);
+
+  const mineTouched = touched(mineDiff);
+  const hasSharedElement = [...touched(theirsDiff)].some((key) => mineTouched.has(key));
+  if (hasSharedElement) return false;
+
+  return !(
+    reachesRemoved(new Set(mineDiff.nodesRemoved), theirsDiff, theirs) ||
+    reachesRemoved(new Set(theirsDiff.nodesRemoved), mineDiff, mine)
+  );
+};

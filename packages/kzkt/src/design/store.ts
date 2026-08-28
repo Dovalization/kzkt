@@ -10,10 +10,16 @@ import {
 } from "./commands";
 import { nodeById } from "./lookup";
 import { normaliseParamCommand } from "./param-command";
-import { persistedPatch, rebasedPatch, type RebaseOutcome, reseededPatch } from "./reconcile";
+import {
+  persistedPatch,
+  rebasedPatch,
+  type RebaseOutcome,
+  replayedPatch,
+  reseededPatch,
+} from "./reconcile";
 
 import type { Design } from "./design";
-import type { Command, HistoryEntry } from "./history";
+import type { Command, HistoryEntry, LabelledCommand } from "./history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
@@ -130,6 +136,23 @@ export interface DesignStoreState {
    * recovery it replaces, only harder to notice.
    */
   rebase: (design: Design, workload: WorkloadInput, seed?: DesignSeed) => RebaseOutcome;
+  /**
+   * The same adoption again, replaying edits the CALLER derived rather than the
+   * ones this session is holding.
+   *
+   * **Which is what stops a conflict's third answer depending on the tab.**
+   * `rebase` replays `pendingHistory`, a reload empties it, and arriving at a
+   * conflict almost always means a reload — so replaying nothing onto theirs is
+   * take-theirs under another name. `toChangeset` derives the edits from a
+   * merge base instead, and a base comes out of the repository rather than out
+   * of memory. `docs/MILESTONE-39.md`
+   */
+  replay: (
+    design: Design,
+    workload: WorkloadInput,
+    edits: readonly LabelledCommand[],
+    seed?: DesignSeed,
+  ) => RebaseOutcome;
   /** Replace the document. History does not survive, because it would not apply. */
   load: (design: Design, workload?: WorkloadInput) => void;
   /** Read and clear together, so a dispatch between the two cannot be lost. */
@@ -420,6 +443,26 @@ export function createDesignStore(
 
       rebase: (design, workload, seed) => {
         const outcome = rebasedPatch(get(), design, workload, seed);
+        set(outcome.patch);
+        return outcome;
+      },
+
+      replay: (design, workload, edits, seed) => {
+        /*
+         * The one place a derived edit gets a clock and a position. Both are
+         * placeholders — `replayedPatch` renumbers from the tip it is seeding
+         * to — but `createdAt` is real, and it is `now` rather than a stamp
+         * copied from somewhere: these edits were never dispatched, so the
+         * moment they happened IS this one.
+         */
+        const entries = edits.map((edit, index) => ({
+          logPosition: index + 1,
+          createdAt: now(),
+          command: edit.command,
+          label: edit.label,
+        }));
+
+        const outcome = replayedPatch(get(), design, workload, entries, seed);
         set(outcome.patch);
         return outcome;
       },

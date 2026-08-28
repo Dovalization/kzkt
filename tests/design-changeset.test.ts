@@ -1,0 +1,236 @@
+import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { isDisjoint, toChangeset } from "kzkt/design/changeset";
+import { applyCommand } from "kzkt/design/commands";
+import { describe, expect, it } from "vitest";
+
+import type { Design, Edge } from "kzkt/design/design";
+import type { Command } from "kzkt/design/history";
+
+/**
+ * A changeset is a diff read as edits, which only became possible when a merge
+ * base did. `docs/MILESTONE-39.md`
+ *
+ * The property below is the acceptance criterion the scope names, and it leans
+ * on one `diffDesigns` already carries: the diff is complete with respect to
+ * `canonicalDesignForm`. So a changeset derived from it must be able to
+ * RECONSTRUCT the far side, not merely describe it — and if that fails, the
+ * diff is incomplete somewhere and this says where.
+ */
+
+const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: 1,
+  ...rest,
+});
+
+const CHAIN: Design = {
+  schema: "sdc/design@1",
+  title: "Chain",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "api", component: "compute.app_server", replicas: 6, params: { rpsPerReplica: 400 } },
+    { id: "db", component: "storage.nosql", replicas: 1 },
+  ],
+  edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+  groups: [{ id: "existing", label: "Existing", tags: [], children: ["db"] }],
+};
+
+const after = (...commands: Command[]): Design =>
+  commands.reduce((design, command) => applyCommand(design, command).design, CHAIN);
+
+/** Every command in the changeset, applied to `base`, in the order given. */
+const replayOnto = (base: Design, target: Design): Design =>
+  toChangeset(base, target).reduce(
+    (design, edit) => applyCommand(design, edit.command).design,
+    base,
+  );
+
+describe("toChangeset reconstructs the far side", () => {
+  /**
+   * The arms that move the canonical form, keyed by op so the record cannot
+   * drift — the same guard `design-diff.test.ts` uses, and for the reason that
+   * file learned the hard way: a hand-written list silently missed three arms.
+   */
+  type LayoutOnlyOp = "move" | "unsetLayout";
+  type DiffableOp = Exclude<Command["op"], LayoutOnlyOp | "batch">;
+
+  const EVERY_COMMAND: Record<DiffableOp, Command> = {
+    addNode: { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 1 } },
+    removeNode: { op: "removeNode", nodeId: "db" },
+    setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
+    unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
+    setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
+    removeEdge: { op: "removeEdge", edgeId: "api-db" },
+    patchEdge: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },
+    setGroup: {
+      op: "setGroup",
+      group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
+    },
+    removeGroup: { op: "removeGroup", groupId: "existing" },
+    setTitle: { op: "setTitle", title: "Renamed" },
+  };
+
+  it.each(Object.entries(EVERY_COMMAND))("replays %s back onto the base", (op, command) => {
+    const target = after(command);
+
+    expect(canonicalDesignForm(replayOnto(CHAIN, target)), op).toBe(canonicalDesignForm(target));
+  });
+
+  it("says nothing about a design compared with itself", () => {
+    expect(toChangeset(CHAIN, CHAIN)).toEqual([]);
+  });
+
+  /**
+   * The ordering constraint, as a case rather than as a comment. `removeNode`
+   * cascades, so a node removed before the explicit `removeEdge` leaves that
+   * command with nothing to remove — and a dropped command in a merge is work
+   * silently lost.
+   */
+  it("removes an edge before the node whose removal would have taken it", () => {
+    const target = after(
+      { op: "removeEdge", edgeId: "api-db" },
+      { op: "removeNode", nodeId: "db" },
+    );
+
+    expect(toChangeset(CHAIN, target).map((edit) => edit.command.op)).toEqual([
+      "removeEdge",
+      "removeNode",
+      "setGroup",
+    ]);
+    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+  });
+
+  it("adds a node before the edge that names it", () => {
+    const target = after(
+      { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 1 } },
+      { op: "addEdge", edge: edge("api-cache", "api", "cache") },
+    );
+
+    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+  });
+
+  it("carries several unrelated edits at once", () => {
+    const target = after(
+      { op: "setTitle", title: "Widened" },
+      { op: "setReplicas", nodeId: "db", replicas: 4 },
+      { op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 },
+      { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 2 } },
+      { op: "addEdge", edge: edge("api-cache", "api", "cache") },
+      { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: 250 } },
+    );
+
+    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+  });
+
+  /** Clearing a param is not the same edit as setting one — invariant 3. */
+  it("clears a param rather than writing its default back", () => {
+    const target = after({ op: "unsetParam", nodeId: "api", key: "rpsPerReplica" });
+
+    expect(toChangeset(CHAIN, target).map((edit) => edit.command)).toEqual([
+      { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
+    ]);
+  });
+
+  /**
+   * `index` is deliberately absent: array position is not semantic, and a
+   * position taken from one document means nothing in the one this replays onto.
+   */
+  it("never carries an array position", () => {
+    const target = after({
+      op: "addNode",
+      node: { id: "cache", component: "cache.redis", replicas: 1 },
+      index: 0,
+    });
+
+    expect(toChangeset(CHAIN, target)[0]?.command).toEqual({
+      op: "addNode",
+      node: { id: "cache", component: "cache.redis", replicas: 1 },
+    });
+  });
+
+  it("labels an edit by the node's own name, not its id", () => {
+    const named: Design = {
+      ...CHAIN,
+      nodes: CHAIN.nodes.map((node) =>
+        node.id === "db" ? { ...node, label: "Orders store" } : node,
+      ),
+    };
+    const target = {
+      ...named,
+      nodes: named.nodes.map((n) => (n.id === "db" ? { ...n, replicas: 4 } : n)),
+    };
+
+    expect(toChangeset(named, target)[0]?.label).toBe("Orders store ×1 → ×4");
+  });
+});
+
+describe("isDisjoint", () => {
+  it("is true when the two sides touched different nodes", () => {
+    const mine = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
+    const theirs = after({ op: "setReplicas", nodeId: "api", replicas: 9 });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(true);
+  });
+
+  it("is false when both moved the same node's replicas", () => {
+    const mine = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
+    const theirs = after({ op: "setReplicas", nodeId: "db", replicas: 9 });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
+  });
+
+  /**
+   * The granularity that makes the claim worth making. Two people setting
+   * DIFFERENT params on one node have not collided, and saying they have would
+   * turn a useful answer into "you both edited the database".
+   */
+  it("is true when two params on one node moved independently", () => {
+    const mine = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
+    const theirs = after({ op: "setParam", nodeId: "api", key: "queueLimit", value: 64 });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(true);
+  });
+
+  it("is false when the same param moved on both sides", () => {
+    const mine = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
+    const theirs = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 100 });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
+  });
+
+  /**
+   * The case a key comparison cannot see, and the reason this takes designs.
+   * `removeNode` cascades, so my removal reaches an edge THEY added while the
+   * two changesets name different elements throughout.
+   */
+  it("is false when one side removed a node the other side connected to", () => {
+    const mine = after({ op: "removeNode", nodeId: "db" });
+    const theirs = after({ op: "addEdge", edge: edge("client-db", "client", "db") });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
+  });
+
+  it("is false when one side removed a node the other side grouped", () => {
+    const mine = after({ op: "removeNode", nodeId: "api" });
+    const theirs = after({
+      op: "setGroup",
+      group: { id: "zone", label: "Zone", tags: [], children: ["api"] },
+    });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
+  });
+
+  it("is false when both renamed the document", () => {
+    expect(
+      isDisjoint(
+        CHAIN,
+        after({ op: "setTitle", title: "Mine" }),
+        after({ op: "setTitle", title: "Theirs" }),
+      ),
+    ).toBe(false);
+  });
+});
