@@ -9,8 +9,8 @@ import { ArrowUp, GitBranch, HardDrive, Trash2 } from "lucide-react";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { WorkspaceListSkeleton } from "@/components/workspace/skeletons";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { recallBranch } from "@/workspace/storage/last-branch";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
@@ -91,12 +91,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
   }, [workspaceId]);
 
   if (listing.kind === "reading") {
-    return (
-      <p className="flex items-center gap-2 py-6 text-sm leading-relaxed text-muted-foreground">
-        <Spinner aria-hidden className="size-4" />
-        Reading this browser&rsquo;s storage…
-      </p>
-    );
+    return <WorkspaceListSkeleton label="Reading this browser’s storage" />;
   }
 
   if (listing.repositories.length === 0) {

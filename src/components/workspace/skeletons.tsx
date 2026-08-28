@@ -29,6 +29,18 @@ interface RepositoryPageSkeletonProps {
   projectPath: string;
 }
 
+interface HostPageSkeletonProps {
+  host: string;
+}
+
+interface RepositoryListSkeletonProps {
+  host: string;
+}
+
+interface WorkspaceListSkeletonProps {
+  label: string;
+}
+
 /** `aria-busy` and nothing else: a placeholder is not content to read out. */
 const busy = {
   "aria-busy": true,
@@ -132,5 +144,76 @@ export function RepositoryPageSkeleton({ projectPath }: RepositoryPageSkeletonPr
 
       <Skeleton className="h-5 w-56" />
     </main>
+  );
+}
+
+/**
+ * The repositories on one host.
+ *
+ * **One line a row, unlike the design list's two**, because that is what
+ * `repository-list.tsx` renders — `flex items-baseline` rather than a stacked
+ * pair. Two skeletons for two lists rather than one with a `lines` prop: the
+ * requirement is that each mirrors what lands, and a shape that can be
+ * configured into being wrong is not obviously better than one that cannot.
+ */
+export function RepositoryListSkeleton({ host }: RepositoryListSkeletonProps) {
+  return (
+    <ul
+      className="flex flex-col divide-y divide-border border-y border-border"
+      {...busy}
+      aria-label={`Reading repositories on ${host}`}
+    >
+      {[0, 1, 2, 3].map((row) => (
+        <li key={row} className="flex items-baseline gap-2 px-3 py-3">
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-3 w-16" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A host page: the server's name, what it says it is, and its repositories.
+ *
+ * The wait behind it is a provider round trip — `listRepositories`, the one
+ * method left on the port — so this is the fallback for the only remaining
+ * depth of `/designs/<host>/...` that had none.
+ */
+export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
+      <div className="flex flex-col gap-2">
+        {/* The host IS known — it came from the URL and needs no call to
+            confirm — so it is printed rather than greyed. The repositories are
+            what is being fetched. */}
+        <h1 className="font-mono text-xl font-medium">{host}</h1>
+        <Skeleton className="h-5 w-96 max-w-full" />
+      </div>
+
+      <RepositoryListSkeleton host={host} />
+
+      <Skeleton className="h-5 w-40" />
+    </main>
+  );
+}
+
+/**
+ * The repositories this browser holds.
+ *
+ * Taller rows than either list above, because `workspace-list.tsx` stacks a
+ * name, a branch and a design list into each one.
+ */
+export function WorkspaceListSkeleton({ label }: WorkspaceListSkeletonProps) {
+  return (
+    <ul className="flex flex-col" {...busy} aria-label={label}>
+      {[0, 1].map((row) => (
+        <li key={row} className="flex flex-col gap-2 border-b border-border py-4 last:border-b-0">
+          <Skeleton className="h-5 w-64" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-52" />
+        </li>
+      ))}
+    </ul>
   );
 }

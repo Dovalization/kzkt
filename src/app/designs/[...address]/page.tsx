@@ -17,7 +17,11 @@ import { RepositoryList } from "@/components/git-provider/repository-list";
 import { buttonVariants } from "@/components/ui/button";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
-import { BoardSkeleton, RepositoryPageSkeleton } from "@/components/workspace/skeletons";
+import {
+  BoardSkeleton,
+  HostPageSkeleton,
+  RepositoryPageSkeleton,
+} from "@/components/workspace/skeletons";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";
@@ -143,7 +147,13 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
   const address = parseDesignAddress(parsed.data.address);
   if (!address) notFound();
 
-  if (address.kind === "host") return <HostView host={address.host} />;
+  if (address.kind === "host") {
+    return (
+      <Suspense fallback={<HostPageSkeleton host={address.host} />}>
+        <HostView host={address.host} />
+      </Suspense>
+    );
+  }
 
   const author = {
     name: session.user.name ?? "KZKT user",

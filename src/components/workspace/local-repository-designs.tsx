@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
+import { DesignListSkeleton } from "@/components/workspace/skeletons";
 import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -51,9 +52,7 @@ export function LocalRepositoryDesigns({ workspaceId, repositoryId }: LocalRepos
     };
   }, [workspaceId, repositoryId]);
 
-  if (listing.kind === "reading") {
-    return <p className="py-6 text-sm leading-relaxed text-muted-foreground">Reading it…</p>;
-  }
+  if (listing.kind === "reading") return <DesignListSkeleton label="Reading this repository" />;
 
   /*
    * Not `notFound()`, which a client component cannot reach usefully here: the
