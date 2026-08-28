@@ -5,6 +5,7 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { PageHeading, PageSection, PageShell } from "@/components/ui/page-shell";
 import { NewLocalDesign } from "@/components/workspace/new-local-design";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
@@ -45,14 +46,11 @@ export default async function DesignsPage() {
   const connections = Object.values(await currentConnections());
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-8 px-6 py-12">
-      <header className="flex flex-col gap-2 border-b border-border pb-5">
-        <h1 className="text-2xl font-medium">Designs</h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          A design lives in a git repository — one in this browser, one on a server you have
-          connected, or the same one in both places.
-        </p>
-      </header>
+    <PageShell account={<AccountPanel />}>
+      <PageHeading
+        title="Designs"
+        lede="A design lives in a git repository — one in this browser, one on a server you have connected, or the same one in both places."
+      />
 
       {/*
         The workspace is per signed-in person, so two accounts on one browser
@@ -69,9 +67,7 @@ export default async function DesignsPage() {
 
       <WorkspaceList workspaceId={session.user.id} />
 
-      <section className="flex flex-col gap-2 border-t border-border pt-5">
-        <h2 className="text-base font-medium">Servers</h2>
-
+      <PageSection title="Servers">
         {connections.length === 0 ? (
           <p className="py-6 text-sm leading-relaxed text-muted-foreground">
             Nothing connected.{" "}
@@ -117,11 +113,7 @@ export default async function DesignsPage() {
           why there is no condition here — `StarterOffer` owns it.
         */}
         <StarterOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
-      </section>
-
-      <div className="mt-auto border-t border-border pt-5">
-        <AccountPanel />
-      </div>
-    </main>
+      </PageSection>
+    </PageShell>
   );
 }

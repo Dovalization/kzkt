@@ -4,7 +4,6 @@
 import "kzkt/registry/loader";
 
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { toDesignPath } from "kzkt/design/format/discover";
@@ -16,6 +15,7 @@ import { NewDesignInRepository } from "@/components/git-provider/new-design-in-r
 import { RepositoryList } from "@/components/git-provider/repository-list";
 import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
@@ -143,9 +143,11 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
 
   if (address.kind === "host") {
     return (
-      <Suspense fallback={<HostPageSkeleton host={address.host} />}>
-        <HostView host={address.host} />
-      </Suspense>
+      <PageShell account={<AccountPanel />}>
+        <Suspense fallback={<HostPageSkeleton host={address.host} />}>
+          <HostView host={address.host} />
+        </Suspense>
+      </PageShell>
     );
   }
 
@@ -170,14 +172,16 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
    */
   if (address.kind === "repository") {
     return (
-      <Suspense fallback={<RepositoryPageSkeleton projectPath={address.projectPath} />}>
-        <RepositoryView
-          host={address.host}
-          projectPath={address.projectPath}
-          workspaceId={session.user.id}
-          author={author}
-        />
-      </Suspense>
+      <PageShell account={<AccountPanel />}>
+        <Suspense fallback={<RepositoryPageSkeleton projectPath={address.projectPath} />}>
+          <RepositoryView
+            host={address.host}
+            projectPath={address.projectPath}
+            workspaceId={session.user.id}
+            author={author}
+          />
+        </Suspense>
+      </PageShell>
     );
   }
 
@@ -244,32 +248,21 @@ async function HostView({ host }: { host: string }) {
   const providerName = GIT_PROVIDER_NAME[connection.gitProvider];
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      {/* Above the list, for the reason the repository page's is: a way out
-          that sits below a list of unknown length moves whenever that length is
-          not what the skeleton guessed. */}
-      <div className="flex flex-col gap-3">
-        <Link
-          href={sceneHref.designs()}
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          All designs
-        </Link>
-
-        <div className="flex flex-col gap-1">
-          <h1 className="flex items-center gap-2 font-mono text-xl font-medium">
+    <>
+      <PageHeading
+        back={{ href: sceneHref.designs(), label: "All designs" }}
+        isAddress
+        title={
+          <>
             <GitProviderMark
               gitProvider={connection.gitProvider}
               className="size-5 shrink-0 text-muted-foreground"
             />
             {connection.host}
-          </h1>
-          <p className="text-base text-muted-foreground">
-            {providerName} — designs that live in a repository, read from it and committed back to
-            it.
-          </p>
-        </div>
-      </div>
+          </>
+        }
+        lede={`${providerName} — designs that live in a repository, read from it and committed back to it.`}
+      />
 
       <RepositoryList
         repositories={entry.repositories}
@@ -303,7 +296,7 @@ async function HostView({ host }: { host: string }) {
       <div className="mt-auto border-t border-border pt-6 empty:hidden">
         <StarterOffer gitProvider={connection.gitProvider} host={connection.host} />
       </div>
-    </main>
+    </>
   );
 }
 
@@ -322,30 +315,20 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
   const { repository, branch } = reached;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
+    <>
       {/*
-        **The way out sits above the name rather than below the list.** It was
-        the last thing on the page, which put it downstream of a list whose
-        length is not known until the clone arrives — so it moved every time the
-        skeleton's guessed row count was wrong. Above the title it cannot be
-        moved by anything below it, and a way back belongs at the top of a page
-        regardless.
+        The mark carries the host, the way the canvas popover does it — a line
+        reading `github.com` under a name already spelling
+        `Dovalization/test-kzkt-repo` said the same thing twice.
       */}
-      <div className="flex flex-col gap-3">
-        <Link
-          href={sceneHref.host(repository.host)}
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          All repositories on {repository.host}
-        </Link>
-
-        <div className="flex items-center justify-between gap-4">
-          {/*
-            The provider's mark carries the host, the way the canvas popover
-            does it — a line that read `github.com` under a name already spelling
-            `Dovalization/test-kzkt-repo` said the same thing twice.
-          */}
-          <h1 className="flex min-w-0 items-center gap-2 font-mono text-xl font-medium">
+      <PageHeading
+        back={{
+          href: sceneHref.host(repository.host),
+          label: `All repositories on ${repository.host}`,
+        }}
+        isAddress
+        title={
+          <>
             <GitProviderMark
               gitProvider={repository.gitProvider}
               className="size-5 shrink-0 text-muted-foreground"
@@ -356,8 +339,9 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
             >
               {repository.projectPath}
             </a>
-          </h1>
-
+          </>
+        }
+        actions={
           <NewDesignInRepository
             workspaceId={workspaceId}
             repositoryId={toRepositoryId(repository)}
@@ -365,8 +349,8 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
             repository={repository}
             branch={branch}
           />
-        </div>
-      </div>
+        }
+      />
 
       {/*
         The designs come out of a clone, so this page contributes only what a
@@ -385,6 +369,6 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
         defaultBranch={branch}
         repository={repository}
       />
-    </main>
+    </>
   );
 }

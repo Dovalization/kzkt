@@ -331,6 +331,32 @@
  * Add `focus-visible:ring-inset` beside it on a surface flush with its
  * container's edge, where an outset ring would be clipped.
  */
+/**
+ * The page measure, as one class.
+ *
+ * **Tailwind's own `container`, redefined rather than composed.** Its default is
+ * a max-width that STEPS UP with the viewport — 40, 48, 64, 80, then 96rem —
+ * which is built for layouts that want to fill a monitor. These pages are a
+ * title over a list, and at 96rem a line of prose is unreadable. So the
+ * declaration below replaces the stepped behaviour with one width, and
+ * `@utility` is how v4 does that: the v3 `center` and `padding` options are
+ * gone.
+ *
+ * 64rem is 1024px, which is a large tablet in landscape and an ordinary desktop
+ * window. Wide enough for a list row to breathe, narrow enough that the eye
+ * does not have to travel.
+ *
+ * The pages used to hand-roll `mx-auto w-full max-w-2xl px-6` and had drifted
+ * apart doing it — one was `max-w-4xl` with different gaps and a bigger title.
+ * `page-shell.tsx` is the only caller now.
+ */
+@utility container {
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
+  padding-inline: --spacing(6);
+}
+
 @utility focus-ring {
   @apply outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50;
 }

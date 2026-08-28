@@ -3,7 +3,9 @@ import Link from "next/link";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 
 import { sceneHref } from "@/app/scenes";
+import { AccountPanel } from "@/components/auth/account-panel";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
+import { PageHeading, PageShell } from "@/components/ui/page-shell";
 
 import type { Metadata } from "next";
 
@@ -19,13 +21,12 @@ export default function ScenariosPage() {
   const scenarios = [...loadScenarioRegistry().values()];
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-medium">Scenarios</h1>
-        <p className="text-base text-muted-foreground">
-          A problem, a workload and the objectives it has to meet. Build something that meets them.
-        </p>
-      </div>
+    <PageShell account={<AccountPanel />}>
+      <PageHeading
+        back={{ href: sceneHref.menu(), label: "Home" }}
+        title="Scenarios"
+        lede="A problem, a workload and the objectives it has to meet. Build something that meets them."
+      />
 
       {scenarios.length === 0 && (
         <p className="py-6 text-sm leading-relaxed text-muted-foreground">
@@ -59,6 +60,6 @@ export default function ScenariosPage() {
       >
         Back
       </Link>
-    </main>
+    </PageShell>
   );
 }

@@ -182,6 +182,10 @@ export function DesignListSkeleton({ label }: DesignListSkeletonProps) {
 /**
  * A repository page: its name, the designs in it, and the way back.
  *
+ * The page's own chrome — the header and the container — is NOT here: `PageShell`
+ * renders above this boundary, so it arrives at once and only the part that
+ * waits is stood in for.
+ *
  * The heading is a skeleton rather than the real project path, even though the
  * URL has it. The page is one `reach` call away from knowing whether that
  * repository exists at all — printing its name first would assert something
@@ -190,15 +194,11 @@ export function DesignListSkeleton({ label }: DesignListSkeletonProps) {
  */
 export function RepositoryPageSkeleton({ projectPath }: RepositoryPageSkeletonProps) {
   return (
-    <main
-      className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12"
-      {...busy}
-      aria-label={`Opening ${projectPath}`}
-    >
+    <>
       {/* The eyebrow and the marked title, in the order the real page has
-          them. Nothing follows the list here any more — the way out moved
-          above the name, which is what took the list's length out of the
-          layout entirely. */}
+        them. Nothing follows the list here any more — the way out moved
+        above the name, which is what took the list's length out of the
+        layout entirely. */}
       <div className="flex flex-col gap-3">
         <TextSkeleton size="sm" width="w-56" />
 
@@ -212,7 +212,7 @@ export function RepositoryPageSkeleton({ projectPath }: RepositoryPageSkeletonPr
       </div>
 
       <DesignListSkeleton label={projectPath} />
-    </main>
+    </>
   );
 }
 
@@ -251,18 +251,18 @@ export function RepositoryListSkeleton({ host }: RepositoryListSkeletonProps) {
  */
 export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
+    <>
       <div className="flex flex-col gap-3">
         <TextSkeleton size="sm" width="w-24" />
 
         <div className="flex flex-col gap-1">
           {/*
-            The host IS known — it came from the URL and needs no call to
-            confirm — so it is printed rather than greyed. Which PROVIDER serves
-            it is not: that comes off the connection. So the mark's box is
-            reserved and left grey, which is all the layout needs, since every
-            mark is the same size.
-          */}
+          The host IS known — it came from the URL and needs no call to
+          confirm — so it is printed rather than greyed. Which PROVIDER serves
+          it is not: that comes off the connection. So the mark's box is
+          reserved and left grey, which is all the layout needs, since every
+          mark is the same size.
+        */}
           <h1 className="flex items-center gap-2 font-mono text-xl font-medium">
             <Skeleton className="size-5 shrink-0 rounded" />
             {host}
@@ -272,7 +272,7 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
       </div>
 
       <RepositoryListSkeleton host={host} />
-    </main>
+    </>
   );
 }
 

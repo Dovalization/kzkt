@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
+import { AccountPanel } from "@/components/auth/account-panel";
 import { ConnectionList } from "@/components/auth/connection-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GitProviderIcon } from "@/components/ui/git-provider-icons";
 import { Input } from "@/components/ui/input";
+import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { ConnectionListSkeleton } from "@/components/ui/skeletons";
 import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
@@ -83,14 +85,12 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   const failure = parsedParams.success ? toFailure(parsedParams.data.error) : undefined;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-medium">Connections</h1>
-        <p className="text-base text-muted-foreground">
-          Where your designs can go. Signing in connects that provider; add another to keep a second
-          destination live.
-        </p>
-      </div>
+    <PageShell account={<AccountPanel />}>
+      <PageHeading
+        back={{ href: sceneHref.designs(), label: "All designs" }}
+        title="Connections"
+        lede="Where your designs can go. Signing in connects that provider; add another to keep a second destination live."
+      />
 
       {failure && (
         <p role="alert" className="border border-destructive/40 px-3 py-2 text-sm text-destructive">
@@ -178,7 +178,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
       >
         Back
       </Link>
-    </main>
+    </PageShell>
   );
 }
 

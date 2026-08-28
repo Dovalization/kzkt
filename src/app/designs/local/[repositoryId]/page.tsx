@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
+import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { LocalRepositoryDesigns } from "@/components/workspace/local-repository-designs";
 import { auth } from "@/shared/infra/auth";
 
@@ -42,29 +42,18 @@ export default async function LocalRepositoryPage({ params }: LocalRepositoryPag
   if (!parsed.success) notFound();
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 px-6 py-12">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-mono text-xl font-medium">{parsed.data.repositoryId}</h1>
-        <p className="text-base text-muted-foreground">
-          In this browser, with no repository behind it.
-        </p>
-      </div>
+    <PageShell account={<AccountPanel />}>
+      <PageHeading
+        back={{ href: sceneHref.designs(), label: "All designs" }}
+        isAddress
+        title={parsed.data.repositoryId}
+        lede="In this browser, with no repository behind it."
+      />
 
       <LocalRepositoryDesigns
         workspaceId={session.user.id}
         repositoryId={parsed.data.repositoryId}
       />
-
-      <Link
-        href={sceneHref.designs()}
-        className="text-base text-muted-foreground underline-offset-4 hover:underline"
-      >
-        All designs
-      </Link>
-
-      <div className="mt-auto border-t border-border pt-5">
-        <AccountPanel />
-      </div>
-    </main>
+    </PageShell>
   );
 }

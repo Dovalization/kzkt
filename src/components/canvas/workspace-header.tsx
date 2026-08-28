@@ -1,10 +1,9 @@
 import { type KeyboardEvent, useState } from "react";
-import Link from "next/link";
 
 import { Pencil } from "lucide-react";
 import { Eye } from "lucide-react";
 
-import { sceneHref } from "@/app/scenes";
+import { AppHeader } from "@/components/ui/app-header";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 
@@ -65,62 +64,36 @@ export function WorkspaceHeader({ account, readOnly }: WorkspaceHeaderProps) {
   const title = useDocumentTitle();
 
   return (
-    <header className="relative flex h-12 w-full shrink-0 items-center gap-2 border-b border-border bg-card px-4">
-      {/*
-        Tracked TIGHTER than its natural advance, not wider. Martian Mono sets
-        at 0.7em where a typical mono is 0.6, so KZKT is already a wide word --
-        letterspacing on top would spread four consonants into four separate
-        marks. Pulled in, they read as one.
-      */}
-      <Link
-        href={sceneHref.menu()}
-        className="shrink-0 font-mono text-2xl font-bold tracking-[-0.1em] text-foreground"
-        aria-label="KZKT home"
-      >
-        KZKT
-      </Link>
+    <AppHeader
+      account={account}
+      actions={
+        <>
+          {/* Why you cannot edit this, stated as a fact about the document
+              rather than as a disabled control.
 
+              Filled rather than outlined, because it is not a control: two
+              outlined pills in this row read as two things to press, and this
+              one does nothing. It used to be the other arm of a conditional
+              whose first arm was the Share button — Phase 27 removed that, and
+              the badge stands alone. */}
+          {readOnly && (
+            <Badge variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5">
+              <Eye aria-hidden className="size-3.5 text-muted-foreground" />
+              View only
+            </Badge>
+          )}
+
+          <LegendPopover />
+        </>
+      }
+    >
       {/*
         The document, next to the product. The header named the app and never
         the thing being edited, so the one piece of state a person came here for
         was the one thing the chrome did not say.
-
-        `truncate` with a `min-w-0` parent: a long title shortens rather than
-        pushing the right-hand controls off the end.
       */}
       {title !== "" && <DocumentTitle title={title} readOnly={readOnly} />}
-
-      <div className="ml-auto flex items-center gap-2">
-        {/* Where the design stands with its repository is NOT here any more.
-            It is a status bar along the bottom, where an editor puts it and
-            where a branch name and a `*` say more than a sentence did.
-            `status-bar.tsx`
-
-            A `history` slot stood here too, holding the `HistoryPanel` that
-            read `design_history`. Phase 35 deleted the table; Phase 37 puts a
-            Commits tab in the bottom panel, which is where a history belongs
-            once the panel is what reads git. `docs/MILESTONE-37.md` */}
-
-        {/* Why you cannot edit this, stated as a fact about the document
-            rather than as a disabled control.
-
-            Filled rather than outlined, because it is not a control: two
-            outlined pills in this row read as two things to press, and this one
-            does nothing. It used to be the other arm of a conditional whose
-            first arm was the Share button — Phase 27 removed that, and the
-            badge stands alone. */}
-        {readOnly && (
-          <Badge variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5">
-            <Eye aria-hidden className="size-3.5 text-muted-foreground" />
-            View only
-          </Badge>
-        )}
-
-        <LegendPopover />
-
-        {account}
-      </div>
-    </header>
+    </AppHeader>
   );
 }
 
