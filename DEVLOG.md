@@ -4347,3 +4347,78 @@ it beside the branch name. The whole phase is that one number being the same on 
 
 The tree was clean, so it migrated silently and the conflict dialog stayed shut — the correct branch
 of that decision, taken rather than skipped.
+
+## Phase 39.5, Step 3 — the port turns out to be one method
+
+The step called "what falls out for free", and the phrase held: every item cost less than its
+scope paragraph, because each one was a thing the clone already knew.
+
+**Remote branches** were a Server Action asking GitHub, which meant choosing a refresh cadence and
+accepting that a stale answer marks a branch `local` that is not — the delete dialog's warning is
+built from it. `refs/remotes/origin/*` is on disk. It also stopped being able to fail in the
+interesting way: the old one needed a `try` around the action because an action can throw at the
+CALL, and it had once rejected `dropBranch` between the remote delete and the local one.
+
+**`↓N`** was deferred at Phase 38.5 for reasons that had both evaporated — a provider comparison
+and a cadence — and is `git.log` between two refs.
+
+**Deleting a branch on the remote** is `git push origin :branch`, the same exchange on both
+providers where the REST calls were two shapes with two error bodies.
+
+### `inheritRemoteTracking` was the interesting deletion
+
+It copied a fork point onto every new branch so its first push would be small, and the reason it
+existed is subtle: a branch started here has no upstream, so asking for ITS tracking ref reports
+the whole history as unpushed. The fix was to stop asking about one ref. `remoteHeldOids` unions
+every `refs/remotes/origin/*` and counts what is not in it, which is both the true number and
+exactly what a push would send. A mechanism became an arithmetic.
+
+### Two states stopped existing rather than being handled
+
+`no-base` — a tracking boundary no longer in the branch's history — was reachable, had a sentence
+in the UI and a test. A set difference cannot produce it.
+
+`stale` on creating a design — the branch moving between reading its head and writing to it — was
+two round trips with a gap in the middle. A commit lands on whatever HEAD is.
+
+### The read path, and the question that decided it
+
+Removing the server-side design read was the one call in this phase that changes what the app
+FEELS like, so it was put to the gate rather than taken. The argument that settled it was not
+latency:
+
+**The server read was never the source of truth, and this repository already had the scar.**
+`repository-binding.ts` records what happened when it was treated as one — the store was seeded
+from the server's copy, which silently discarded every uncommitted edit and then reported "Pushed"
+over work that no longer existed. The fix demoted those bytes to a seed the working copy overrides
+whenever they differ. So the read's output was already being thrown away on disagreement; it was a
+first-paint optimisation wearing a source-of-truth costume.
+
+And it was not a replacement for the clone. The working copy has to exist for commits, push,
+history and branches, so opening a design did the REST reads AND the clone. What went was three
+sequential provider round trips before a byte of HTML.
+
+What is genuinely worse is on the record in the commit: a design that does not exist answers 200
+with an in-app panel rather than a server-side 404. Both routes are gated and unindexed.
+
+### The port was seven-eighths git
+
+`GitProviderPort` claimed to be the intersection of two providers. Seven of its eight methods were
+git operations wearing a provider's clothes, and `github/adapter.ts` went from 505 lines to 117 —
+most of what left being workarounds that existed because the REST API is not git: the
+409-on-empty-repository trap, the bootstrap that wrote a first commit through the Contents API, the
+blob-then-tree-then-commit sequence, per-segment path encoding.
+
+What survives is `listRepositories`, and the test for anything proposed on the port is now a single
+question: can git answer it? The GitLab adapter that never had to be written is a much smaller
+thing to write, which is the finding `docs/REAL-GIT.md` said argued hardest for the change and was
+not on the original list of reasons.
+
+### A repair worth recording
+
+Deleting orphaned helpers from the adapter by regex ate the `export function githubPort` header
+along with the block above it, and the next regex took a chunk out of `githubSaid`. `tsc` said
+"Declaration or statement expected" at the closing brace, which is the compiler's way of saying a
+brace is missing somewhere ABOVE. `git show HEAD:<path>` had the original header and the repair was
+thirty seconds. The lesson is not "do not use regex" — it is that the recovery cost is bounded when
+the thing you damaged is committed, which is the argument for the small commits this phase used.

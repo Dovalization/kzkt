@@ -372,9 +372,11 @@ src/                                               ← AGPL-3.0
                  interaction/  store.ts            ← impure: DOM, zustand
   git-provider/  the port — identity config port repository tree rate-limit
                  install provenance starter design-path commit-message
+                 design-scan  what a repository's files say — pure, no credential
                  storage/     github/ session connect-state connections
-                              read-design write-design provider-port
+                              provider-port
                                                      ← impure: fetch, next/headers
+                 ONE port method: listRepositories. See below.
   workspace/     git in the browser — repository workspace status
                  storage/     filesystem working-tree history refs remote
                               workspace bundle scratch last-branch
@@ -389,6 +391,18 @@ src/                                               ← AGPL-3.0
   proxy.ts       Next 16 middleware
 .storybook/      main.ts preview.tsx stubs/ — see below
 ```
+
+**`GitProviderPort` has one method, and that is the shape rather than an
+accident.** It had eight, and seven were git operations wearing a provider's clothes —
+`readFile`, `readHead`, `listTree`, `listBranches`, `createBranch`, `deleteBranch`,
+`writeCommit`. Phase 39.5 made the working copy a real clone, so every one of them became
+something git already does, over a protocol that is identical on GitHub and GitLab. What
+survives is `listRepositories`: which repositories an installation grants is not a git
+concept, and no amount of cloning will answer it.
+
+The test for anything proposed on the port is that question — **can git answer it?** If
+yes it belongs in `workspace/storage/remote.ts`, and putting it here would mean writing it
+twice, once per provider. `docs/MILESTONE-39.5.md`
 
 **`workspace/storage/` is one module per git noun**, and it earned that at Phase 39.5
 rather than being designed. Before it, the split was by MECHANISM — `working-copy.ts`,

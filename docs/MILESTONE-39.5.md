@@ -9,13 +9,13 @@ both sides, and the machinery that existed because neither was true goes.
 uncommitted work at migration goes to Phase 39's conflict dialog. See the sections marked
 _decided_.
 
-**Steps 0, 1 and 2 built 2026-08-27.** Step 3 is open. Steps 1 and 2 landed as ONE commit and had
+**Built and closed 2026-08-27.** All four steps. Steps 1 and 2 landed as ONE commit and had
 to: a real clone with a replay push keeps both models and the fiction, which is the half-state
 "What this is not" rules out. The marker proves it rather than the argument — `isPreMigration` reads
 `refs/kzkt/*`, and a replay would keep writing that namespace into freshly cloned repositories, so
 the two steps are inseparable by construction.
 
-**Net −1091 lines**, and the port has not been touched yet — that is Step 3.
+**Net −1658 lines across the phase**, and the port is one method.
 
 **This replaces a narrower Phase 39.5 scoped the same morning** — "a branch on the server is a
 branch you can open", which hand-built what a fetch gives away. It is not superseded because it
@@ -213,6 +213,9 @@ per git noun now — working tree, history, refs, remote, repositories. `CLAUDE.
 the ordering constraint that decided where `publishTo` lives.
 
 ### Step 3 — what falls out for free
+
+**Built 2026-08-27, and "for free" was accurate.** Every item below cost less than its
+scope paragraph.
 
 - **Remote branches**, which is the superseded 39.5. A fetch returns every ref; the picker's union
   needs no second source, and "a branch checked out this way tracks nothing" stops being true.

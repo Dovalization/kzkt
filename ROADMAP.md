@@ -1709,9 +1709,10 @@ with no account.
 
 ### Phase 39.5 — git is real
 
-**Scoped 2026-08-27; Steps 0, 1 and 2 built the same day. Step 3 open.** Full breakdown in
-`docs/MILESTONE-39.5.md`; the evidence is `docs/REAL-GIT.md`. Net −1091 lines, and the provider
-port is untouched so far — shrinking it is Step 3. The working copy becomes a clone, commits are sent as commits, and the sha
+**Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-39.5.md`; the evidence is
+`docs/REAL-GIT.md`. Net −1658 lines, and `GitProviderPort` is down from eight methods to one:
+`listRepositories`, because which repositories an installation grants is the only thing here
+that git cannot answer. The working copy becomes a clone, commits are sent as commits, and the sha
 means the same thing on both sides.
 
 **Replaces a narrower 39.5 scoped the same morning** — "a branch on the server is a branch you can
