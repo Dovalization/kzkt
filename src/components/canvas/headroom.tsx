@@ -11,7 +11,7 @@ import { formatUtilisation } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { STATUS_VERB } from "./inspector/status";
-import { useInteractionStore } from "./interaction-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { useSolveInput } from "./solution-provider";
@@ -39,6 +39,17 @@ import { useSolveInput } from "./solution-provider";
  * it a third thing volunteering an opinion.
  */
 
+/**
+ * How long the ramp takes, and how long it sits at the top before returning.
+ *
+ * A duration for READING a board, not for animating a widget: the first pass at
+ * this stepped the nine rungs at 260ms each and the thing being demonstrated
+ * was over before it registered. A node changing colour needs long enough to
+ * find on the board and see what it became.
+ */
+const SWEEP_MS = 5000;
+const SWEEP_HOLD_MS = 900;
+
 export interface Headroom {
   /** Absent until asked. Empty means nothing gives way anywhere on the ladder. */
   points: BreakingPoint[] | undefined;
@@ -47,6 +58,18 @@ export interface Headroom {
 
 interface HeadroomPanelProps {
   headroom: Headroom;
+  /**
+   * The slider's own granularity. A ramp quantised to it asks for exactly the
+   * values a drag would, so nothing downstream sees traffic it could not
+   * already have been handed.
+   */
+  sliderStep: number;
+  /**
+   * Called as a sweep starts, so the control that holds this can get out of the
+   * way. The board IS the readout — a popover over it is the one thing that
+   * makes playing the ladder pointless.
+   */
+  onPlay: () => void;
 }
 
 interface HeadroomBarProps {
@@ -162,8 +185,10 @@ export function HeadroomMarks({ points, max }: HeadroomMarksProps) {
  * survives and "four of your seven never move" stops being invisible. The
  * engine is unchanged; only the drawing is.
  */
-export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
+export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelProps) {
   const { design } = useSolveInput();
+  const interaction = useInteractionStore();
+  const isSweeping = useInteraction((state) => state.sweep !== undefined);
   const { points } = headroom;
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 
@@ -190,6 +215,30 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
     (node) => !broken.has(node.id) && components.get(node.component)?.archetype !== "client",
   );
 
+  /**
+   * Walk the traffic up and let the board be the readout.
+   *
+   * Reduced motion gets the destination rather than the journey — straight to
+   * the first rung that breaks, which is what the animation exists to show.
+   */
+  const play = (): void => {
+    onPlay();
+
+    if (prefersReducedMotion()) {
+      interaction.getState().setTrafficFactor(points[0]?.atTrafficFactor ?? 1);
+      return;
+    }
+
+    interaction.getState().sweepTraffic({
+      from: TRAFFIC_LADDER[0] ?? 1,
+      to: ceiling,
+      durationMs: SWEEP_MS,
+      step: sliderStep,
+      holdMs: SWEEP_HOLD_MS,
+      loop: false,
+    });
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
@@ -198,6 +247,10 @@ export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
             ? `Holds to ${formatFactor(points[0]?.atTrafficFactor ?? 0)}`
             : `Nothing gives way up to ${formatFactor(ceiling)}`}
         </span>
+
+        <Button variant="ghost" size="sm" disabled={isSweeping} onClick={play}>
+          {isSweeping ? "Running…" : "▶ Play"}
+        </Button>
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -263,3 +316,11 @@ function HeadroomBar({ label, detail, fraction, tone, value, isQuiet = false }: 
 }
 
 const formatFactor = (factor: number): string => `${factor.toString()}×`;
+
+/**
+ * Read at click time rather than during render: a media query resolved while
+ * rendering is a value the server does not have, and the mismatch shows up as a
+ * hydration warning for a preference nothing renders differently anyway.
+ */
+const prefersReducedMotion = (): boolean =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

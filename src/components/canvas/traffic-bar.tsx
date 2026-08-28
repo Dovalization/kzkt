@@ -8,7 +8,9 @@ import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format
 import { cn } from "@/shared/utils/cn";
 
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { LiveFigure } from "./live-figure";
 import { useSolution } from "./solution-provider";
+import { SweepTransport } from "./sweep-transport";
 import { TrafficControl } from "./traffic-control";
 
 /**
@@ -61,13 +63,18 @@ export function TrafficBar() {
         <TrafficControl />
       </div>
 
+      {/* Nothing at rest. While a ramp runs it takes the width the readings
+          below give up, because a progress bar three centimetres wide is a
+          decoration rather than a position. */}
+      <SweepTransport />
+
       <div className="ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground">
         {/* `Timer` and `X` are the same icons `type-icons.ts` draws beside a
             node's own P99 and errors rows — one vocabulary, learned once,
             whether the figure is about a node or about the system. */}
         <span className="flex items-center gap-1.5">
           <Timer aria-hidden className="size-3.5" />
-          p99 {formatLatency(solution.system.p99)}
+          p99 <LiveFigure width={7}>{formatLatency(solution.system.p99)}</LiveFigure>
         </span>
         {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the
@@ -82,7 +89,7 @@ export function TrafficBar() {
           )}
         >
           <X aria-hidden className="size-3.5" />
-          {formatErrorRate(solution.system.errorRate)} errors
+          <LiveFigure width={11}>{formatErrorRate(solution.system.errorRate)} errors</LiveFigure>
         </span>
       </div>
     </header>

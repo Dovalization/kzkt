@@ -17,6 +17,7 @@ import { useDesignStore } from "./design-provider";
 import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { LiveFigure } from "./live-figure";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
 import type { SegmentEntryRate } from "kzkt/simulation/workload";
@@ -47,6 +48,7 @@ export function TrafficControl() {
   const store = useDesignStore();
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
+  const isSweepingTraffic = useInteraction((state) => state.sweep !== undefined);
   const headroom = useHeadroom();
   const scenario = useScenario();
   const solution = useSolution();
@@ -76,7 +78,7 @@ export function TrafficControl() {
         <span className="flex items-center gap-1.5">
           <Activity aria-hidden className="size-3.5 shrink-0" />
           <span className="font-mono text-foreground">
-            {formatRps(solution.system.totalRps)} rps
+            <LiveFigure width={9}>{formatRps(solution.system.totalRps)} rps</LiveFigure>
           </span>
         </span>
         <EntryRates entries={entries} writePercent={simple ? writePercent : undefined} />
@@ -114,6 +116,7 @@ export function TrafficControl() {
                 max={TRAFFIC.max}
                 step={TRAFFIC.step}
                 value={trafficFactor}
+                disabled={isSweepingTraffic}
                 onChange={(event) => {
                   interaction.getState().setTrafficFactor(event.target.valueAsNumber);
                 }}
@@ -125,7 +128,13 @@ export function TrafficControl() {
             </span>
           </label>
 
-          <HeadroomPanel headroom={headroom} />
+          <HeadroomPanel
+            headroom={headroom}
+            sliderStep={TRAFFIC.step}
+            onPlay={() => {
+              setIsOpen(false);
+            }}
+          />
 
           {/* Disabled rather than absent on a scenario: the header says why, and
             the same widget shows the position it would if you could drag it. */}
@@ -199,7 +208,9 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
           <span key={entry.segmentId} className="flex items-center gap-1.5">
             <Icon aria-hidden className="size-3.5 shrink-0" />
             <span className="font-mono text-foreground">
-              {percent === undefined ? formatRps(entry.rps) : `${String(percent)}%`}
+              <LiveFigure width={percent === undefined ? 5 : 4}>
+                {percent === undefined ? formatRps(entry.rps) : `${String(percent)}%`}
+              </LiveFigure>
             </span>
             {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
           </span>

@@ -93,6 +93,19 @@ export const selectGroup = (id: string): Selection => ({
   groups: new Set([id]),
 });
 
+/** Every number a traffic ramp needs, so the store decides none of them. */
+export interface TrafficSweepOptions {
+  from: number;
+  to: number;
+  durationMs: number;
+  /** The slider's own granularity, so a ramp asks for values a drag would. */
+  step: number;
+  /** How long to sit at the top before returning. */
+  holdMs: number;
+  /** Start again at the bottom instead of restoring, until stopped. */
+  loop: boolean;
+}
+
 export interface InteractionState {
   camera: Camera;
   selection: Selection;
@@ -112,6 +125,15 @@ export interface InteractionState {
    * is why `canonicalDesignForm` excludes it and `solveKey` includes it.
    */
   trafficFactor: number;
+  /**
+   * The ramp in flight, or nothing.
+   *
+   * The whole options object rather than a boolean, because the transport that
+   * appears while this runs has to draw WHERE the ramp is — which needs its
+   * bounds, not just the fact that it is going. The slider is disabled
+   * meanwhile: two things driving one value is a fight the reader loses.
+   */
+  sweep: TrafficSweepOptions | undefined;
   /**
    * Usd per cost unit-month, the one assumption `costMonthly` grading needs.
    * `undefined` until set — an SLO reads that as `not-modelled`, the same
@@ -148,6 +170,25 @@ export interface InteractionState {
   snapStep: SnapStep;
   setCamera: (camera: Camera) => void;
   setTrafficFactor: (factor: number) => void;
+  /**
+   * Ramp the traffic up and come back, so the board can be the readout.
+   *
+   * Here rather than in the control that triggers it, for one concrete reason:
+   * the control lives in a popover, and watching the board is the whole point —
+   * so the popover is closed before the ramp starts and the component that
+   * began it is already gone. A timer owned by a component that unmounts
+   * mid-sweep leaves the traffic wherever the last tick put it.
+   *
+   * Every number is the caller's, so this holds no opinion about how fast is
+   * legible or how finely the slider moves.
+   */
+  sweepTraffic: (options: TrafficSweepOptions) => void;
+  /** Cancel a ramp and put the slider back where it was found. */
+  stopSweep: () => void;
+  /** Run the ramp in flight again from its start. */
+  restartSweep: () => void;
+  /** Turn looping on or off, including mid-ramp. */
+  setSweepLoop: (loop: boolean) => void;
   setCostRate: (rate: number | undefined) => void;
   setRunning: (running: boolean) => void;
   setSelection: (selection: Selection) => void;
@@ -159,27 +200,119 @@ export interface InteractionState {
 export type InteractionStore = StoreApi<InteractionState>;
 
 export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): InteractionStore {
-  return createStore<InteractionState>()((set) => ({
-    camera,
-    selection: EMPTY_SELECTION,
-    hovered: undefined,
-    trafficFactor: 1,
-    costRate: undefined,
-    // Starts running. A board that opens frozen looks broken rather than
-    // paused, and the first thing anyone does with this tool is watch it move.
-    isRunning: true,
-    gesture: { kind: "idle" },
-    snapStep: GRID_STEP,
+  /*
+   * The ramp's own bookkeeping, in the factory's closure rather than in state:
+   * a frame handle and a timer are things to CANCEL, not things to render, and
+   * putting them in state would invalidate every subscriber twice a frame. Per
+   * store rather than per module, so two canvases cannot cancel each other.
+   */
+  const running: {
+    frame: number | undefined;
+    timer: ReturnType<typeof setTimeout> | undefined;
+    resumeAt: number;
+  } = { frame: undefined, timer: undefined, resumeAt: 1 };
 
-    setCamera: (next) => set({ camera: next }),
-    setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
-    setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
-    setRunning: (running) => set({ isRunning: running }),
-    setSelection: (selection) => set({ selection }),
-    setHovered: (hovered) => set({ hovered }),
-    setGesture: (next) => set({ gesture: next }),
-    setSnapStep: (step) => set({ snapStep: step }),
-  }));
+  return createStore<InteractionState>()((set, get) => {
+    const cancelSweep = () => {
+      if (running.frame !== undefined) cancelAnimationFrame(running.frame);
+      if (running.timer !== undefined) clearTimeout(running.timer);
+      running.frame = undefined;
+      running.timer = undefined;
+    };
+
+    const runSweep = () => {
+      const startedAt = performance.now();
+
+      const frame = (now: number) => {
+        const inFlight = get().sweep;
+        if (!inFlight) return;
+
+        const progress = Math.min(1, (now - startedAt) / inFlight.durationMs);
+
+        /*
+         * Quantised to the slider's own step, so a sweep asks for exactly the
+         * values a drag would and the solve cache sees nothing it would not
+         * have seen anyway — `cache.ts` already accepts that a slider drag is
+         * all misses, and this is a drag somebody else is doing.
+         *
+         * Linear, deliberately. Time maps to traffic here, so easing would make
+         * the load appear to accelerate when it does not — a misrepresentation
+         * in a tool whose whole claim is that it does not overclaim.
+         */
+        const raw = inFlight.from + (inFlight.to - inFlight.from) * progress;
+        set({ trafficFactor: Math.round(raw / inFlight.step) * inFlight.step });
+
+        if (progress < 1) {
+          running.frame = requestAnimationFrame(frame);
+          return;
+        }
+
+        // Hold at the top before going anywhere, so the end of the ramp is
+        // something you can read rather than a flicker.
+        running.timer = setTimeout(() => {
+          if (get().sweep?.loop === true) {
+            runSweep();
+            return;
+          }
+
+          set({ sweep: undefined, trafficFactor: running.resumeAt });
+        }, inFlight.holdMs);
+      };
+
+      running.frame = requestAnimationFrame(frame);
+    };
+
+    return {
+      camera,
+      selection: EMPTY_SELECTION,
+      hovered: undefined,
+      trafficFactor: 1,
+      sweep: undefined,
+      costRate: undefined,
+      // Starts running. A board that opens frozen looks broken rather than
+      // paused, and the first thing anyone does with this tool is watch it move.
+      isRunning: true,
+      gesture: { kind: "idle" },
+      snapStep: GRID_STEP,
+
+      setCamera: (next) => set({ camera: next }),
+      setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
+
+      sweepTraffic: (options) => {
+        if (get().sweep !== undefined) return;
+
+        // Where the reader had it. A sweep is a question, not an edit, so it puts
+        // the slider back where it found it — the same bargain `trafficFactor`
+        // itself strikes by staying out of `canonicalDesignForm`.
+        running.resumeAt = get().trafficFactor;
+        set({ sweep: options });
+        runSweep();
+      },
+
+      stopSweep: () => {
+        cancelSweep();
+        set({ sweep: undefined, trafficFactor: running.resumeAt });
+      },
+
+      restartSweep: () => {
+        if (get().sweep === undefined) return;
+        cancelSweep();
+        runSweep();
+      },
+
+      setSweepLoop: (loop) => {
+        const running = get().sweep;
+        if (running) set({ sweep: { ...running, loop } });
+      },
+
+      setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
+      setRunning: (running) => set({ isRunning: running }),
+      setSelection: (selection) => set({ selection }),
+      setHovered: (hovered) => set({ hovered }),
+      setGesture: (next) => set({ gesture: next }),
+      setSnapStep: (step) => set({ snapStep: step }),
+    };
+  });
 }
 
 /** Shift-click semantics, kept here so the controls do not reimplement it. */

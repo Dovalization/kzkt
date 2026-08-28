@@ -19,7 +19,9 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 function HeadroomStory() {
   const headroom = useHeadroom();
 
-  return <HeadroomPanel headroom={headroom} />;
+  // No popover to dismiss in a story, so playing has nothing to get out of the
+  // way of.
+  return <HeadroomPanel headroom={headroom} sliderStep={0.25} onPlay={() => undefined} />;
 }
 
 const meta = {
