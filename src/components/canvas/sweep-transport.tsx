@@ -2,14 +2,13 @@
 
 import { Repeat, RotateCcw, Square } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatRps } from "@/shared/lib/format";
 
 import { HeadroomMarks, useBreakingPoints } from "./headroom";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
-import { useSolution } from "./solution-provider";
 
 import type { CSSProperties } from "react";
 
@@ -35,7 +34,6 @@ export function SweepTransport() {
   const interaction = useInteractionStore();
   const sweep = useInteraction((state) => state.sweep);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
-  const solution = useSolution();
 
   // By the time a ramp is running somebody has asked, so computing the marks
   // here volunteers nothing that was not already on screen.
@@ -46,7 +44,14 @@ export function SweepTransport() {
   const { stopSweep, restartSweep, setSweepLoop } = interaction.getState();
   const progress = Math.min(1, Math.max(0, trafficFactor / sweep.to));
   const loopLabel = sweep.loop ? "Stop looping" : "Loop the sweep";
-  const factor = trafficFactor.toFixed(2).replace(/\.?0+$/, "");
+  /*
+   * Always two decimals, and never trimmed. The slider moves in quarters, so
+   * this is exact rather than padded — and a trimmed `×2` beside a `×1.25` is a
+   * string that changes LENGTH sixty times a second, which reads as a flicker
+   * even inside a fixed slot. Two places plus a right-aligned slot pins the
+   * decimal point to one column and nothing on the row moves.
+   */
+  const factor = trafficFactor.toFixed(2);
   const fill: CSSProperties = { width: `${(progress * 100).toString()}%` };
 
   return (
@@ -113,11 +118,17 @@ export function SweepTransport() {
         {points && points.length > 0 && <HeadroomMarks points={points} max={sweep.to} />}
       </div>
 
-      <span className="shrink-0 font-mono text-sm text-foreground">
-        <LiveFigure width={13}>
-          ×{factor} · {formatRps(solution.system.totalRps)}
+      {/* The multiplier alone, as a badge — it is the one thing on this row
+          that is a VALUE rather than a control or a track, and an outline reads
+          as a readout without competing with the status colours below it.
+          The rate it produces is already on the left of this same bar, and
+          repeating it here cost the width that made the reading shuffle. */}
+      <Badge variant="outline" className="shrink-0 gap-0 font-mono tabular-nums">
+        ×
+        <LiveFigure width={5} align="right">
+          {factor}
         </LiveFigure>
-      </span>
+      </Badge>
     </div>
   );
 }

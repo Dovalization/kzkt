@@ -1,3 +1,5 @@
+import { cn } from "@/shared/utils/cn";
+
 import type { CSSProperties, ReactNode } from "react";
 
 interface LiveFigureProps {
@@ -6,6 +8,15 @@ interface LiveFigureProps {
    * the width of the one on screen.
    */
   width: number;
+  /**
+   * Which edge the figure is pinned to.
+   *
+   * `left` for a reading with its unit inside the slot, so the slack falls after
+   * the last word. `right` for a bare number whose DECIMAL COLUMN has to hold
+   * still — pin those to the right and every digit place lines up, which is the
+   * only way `1.25` and `16.00` can sit in one spot without the point moving.
+   */
+  align?: "left" | "right";
   children: ReactNode;
 }
 
@@ -30,11 +41,14 @@ interface LiveFigureProps {
  * slack at the end of the reading, after the last thing anybody reads, where a
  * varying width costs nothing.
  */
-export function LiveFigure({ width, children }: LiveFigureProps) {
+export function LiveFigure({ width, align = "left", children }: LiveFigureProps) {
   const slot: CSSProperties = { minWidth: `${String(width)}ch` };
 
   return (
-    <span className="inline-block text-left tabular-nums" style={slot}>
+    <span
+      className={cn("inline-block tabular-nums", align === "right" ? "text-right" : "text-left")}
+      style={slot}
+    >
       {children}
     </span>
   );
