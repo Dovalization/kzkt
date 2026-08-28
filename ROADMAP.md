@@ -1707,6 +1707,38 @@ designs for two people and telling both it was the default. A branch name is a p
 Design data, so invariant 12 is untouched: it could not let anybody use the tool across a reload
 with no account.
 
+### Phase 40 — propose from the canvas, and the gate says what changed
+
+**Scoped 2026-08-28. Not built.** Full breakdown in `docs/MILESTONE-40.md`. The spine's next
+after 39 — `docs/GIT-NATIVE.md` calls it 38, and that number was spent on the address phase, so
+the arc's 40–43 are labels rather than positions now.
+
+**Scoped with a concern on the record.** `docs/DESIGN.md` §"The funnel is visual, and the gate is
+the moat" decided five days ago where effort goes when the two compete, and this is gate work
+while all three of the consequences that entry calls "none of them captured yet" are wedge work.
+It is scoped anyway because the version that genuinely competes — an App authoring check runs and
+receiving webhooks — is the version this declines.
+
+**Three findings shaped it, and two of them shrink it.** `port.ts` already names
+`openPullRequest` as this phase and `createCheckRun`/`verifyWebhook`/`parseEvent` as a different
+one, so "the PR answers back" is two phases wearing one title. A webhook receiver needs somewhere
+to remember delivery ids, which puts back the backing service Phase 36 removed and `CLAUDE.md`
+now makes a claim of. And **proposing can cost no permission at all**: a prefilled
+`compare/base...head?expand=1` opens the provider's own PR form, which is the move `starter.ts`
+already made for repository creation, against an API route that would need `pull_requests: write`
+declared on the App and re-approved by every existing installation.
+
+**The half worth building is not about the provider.** `kzkt check --against <ref>` solves both
+sides and reports `compareSolves` — the one thing on a pull request that needs a solver to
+produce, delivered by a flag on a CLI rather than by a GitHub App, which is Phase 23's argument
+applied again. It emits a comment body and the workflow posts it with the token CI already has,
+so it stays out of the network and works identically under GitLab CI. Provable on this repository
+first: `design.yml` already gates `kzkt/checkout.design.yaml`.
+
+**Whether a PR's state comes back onto the board is left open and recommended against**, because
+it is the permission, and the person is one click from the provider's own page — which updates
+without a poll and is not a third account of the same subject.
+
 ### Phase 39.5 — git is real
 
 **Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-39.5.md`; the evidence is

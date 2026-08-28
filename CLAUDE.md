@@ -72,6 +72,7 @@ a number against reality.
 | `docs/MILESTONE-38.5.md`  | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                     |
 | `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Reopened, and the merge base built. |
 | `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.               |
+| `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Scoped.           |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
