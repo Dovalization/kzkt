@@ -94,7 +94,7 @@ export function RemoteRepositoryRows({ workspaceId, repositories }: RemoteReposi
               <GitProviderMark gitProvider={summary.repository.gitProvider} className="size-4" />
             }
             title={
-              <RowTitle>
+              <RowTitle isAddress>
                 <span className="text-muted-foreground">
                   {repositoryOwner(summary.repository)}/
                 </span>

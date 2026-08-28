@@ -5,6 +5,13 @@ import type { ComponentProps } from "react";
 /**
  * A Git provider's own mark, as a path this repository owns.
  *
+ * **One module, after two.** A second set of the same logos lived beside this
+ * one on a different grid, with no fallback — each file's comment
+ * explained why it owned paths and neither mentioned the other, so a GitHub
+ * mark could be either of two drawings depending on which import a caller
+ * reached for. This is the one that survives, because the fallback is the half
+ * that matters: a provider with no artwork must still render.
+ *
  * **Why these are hand-held rather than installed.** `lucide-react` carried
  * brand icons until v1 and dropped them; the packs that still have them ship
  * three thousand glyphs for the two used here, which is a dependency taken on

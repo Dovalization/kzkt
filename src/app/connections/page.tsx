@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { z } from "zod";
@@ -8,7 +7,7 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { ConnectionList } from "@/components/auth/connection-list";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { GitProviderIcon } from "@/components/ui/git-provider-icons";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { ConnectionListSkeleton } from "@/components/ui/skeletons";
@@ -127,7 +126,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
                 href={`/connect/${gitProvider}`}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
               >
-                <GitProviderIcon gitProvider={gitProvider} data-icon="inline-start" />
+                <GitProviderMark gitProvider={gitProvider} data-icon="inline-start" />
                 Connect {GIT_PROVIDER_NAME[gitProvider]}
               </a>
             ))}
@@ -164,20 +163,13 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
                 size="sm"
                 formAction={`/connect/${gitProvider}`}
               >
-                <GitProviderIcon gitProvider={gitProvider} data-icon="inline-start" />
+                <GitProviderMark gitProvider={gitProvider} data-icon="inline-start" />
                 {GIT_PROVIDER_NAME[gitProvider]}
               </Button>
             ))}
           </div>
         </form>
       )}
-
-      <Link
-        href={sceneHref.menu()}
-        className="text-base text-muted-foreground underline-offset-4 hover:underline"
-      >
-        Back
-      </Link>
     </PageShell>
   );
 }

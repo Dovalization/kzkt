@@ -199,9 +199,12 @@ export function RepositoryRow({ repository, onForget, workspaceId, href }: Repos
           row instead.
         */
         href === undefined ? (
-          <span className="truncate text-base">{name}</span>
+          <span className="truncate font-mono text-sm">{name}</span>
         ) : (
-          <Link href={href} className="truncate text-base underline-offset-4 hover:underline">
+          <Link
+            href={href}
+            className="truncate font-mono text-sm underline-offset-4 hover:underline"
+          >
             {name}
           </Link>
         )

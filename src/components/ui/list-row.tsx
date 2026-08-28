@@ -87,19 +87,40 @@ export function ListRow({ icon, title, badges, secondary, meta, action, href }: 
         <div className="flex min-w-0 flex-1 items-start gap-3 px-3 py-3">{body}</div>
       )}
 
-      {action && <span className="flex shrink-0 items-center self-center">{action}</span>}
+      {/* `mt-0.5`, like the meta beside it: both are the row's right-hand
+          group, and centring one in a two-line row put the control half a line
+          below the branch it sits next to. On a single-line row the two
+          alignments are the same, which is why this only showed up once rows
+          grew a second line. */}
+      {action && <span className="mt-0.5 flex shrink-0 items-center">{action}</span>}
     </li>
   );
 }
 
 interface RowTitleProps {
+  /**
+   * For a title that IS an address — a host, a repository path.
+   *
+   * The same rule `PageHeading` follows, and it exists because the two were
+   * disagreeing: a repository was mono as a page title and sans as a row title,
+   * so the identical string wore two faces depending on which page you were
+   * looking at.
+   */
+  isAddress?: boolean;
   children: ReactNode;
 }
 
 /** The name of the thing. One size across every list, underlined on hover. */
-export function RowTitle({ children }: RowTitleProps) {
+export function RowTitle({ isAddress = false, children }: RowTitleProps) {
   return (
-    <span className="truncate text-base underline-offset-4 group-hover:underline">{children}</span>
+    <span
+      className={cn(
+        "truncate text-base underline-offset-4 group-hover:underline",
+        isAddress && "font-mono text-sm",
+      )}
+    >
+      {children}
+    </span>
   );
 }
 

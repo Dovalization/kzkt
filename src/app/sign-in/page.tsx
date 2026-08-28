@@ -5,7 +5,7 @@ import { z } from "zod";
 import { signInWithGitHub, signInWithSso } from "@/app/actions";
 import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
 import { Button } from "@/components/ui/button";
-import { GitHubIcon } from "@/components/ui/git-provider-icons";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { toSsoConfig } from "@/shared/infra/sso";
@@ -60,7 +60,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
 
       <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
         <Button type="submit" className="w-full">
-          <GitHubIcon data-icon="inline-start" />
+          <GitProviderMark gitProvider="github" data-icon="inline-start" />
           Continue with GitHub
         </Button>
       </form>
