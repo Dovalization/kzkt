@@ -1,5 +1,6 @@
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
+  checkStarters,
   checkSupersession,
   indexById,
   validateComponent,
@@ -107,6 +108,14 @@ export const RULES: Rule[] = loadRuleRegistry();
  * and now has a different home.
  */
 export const SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
+
+// The one scenario check that needs a second registry, so it cannot live on the
+// schema and cannot live inside `loadScenarioRegistry` either — that function
+// takes no components, and giving it some would change twenty call sites to
+// carry an argument only this line needs. A bare statement rather than a wrapper
+// because evaluating this module IS the gate, which is the same reason the three
+// constants above are not lazy.
+checkStarters([...SCENARIOS.values()], COMPONENT_REGISTRY, "registry/scenarios");
 
 /**
  * A version tag for the solve cache. `solveKey` folds `registryVersion` into

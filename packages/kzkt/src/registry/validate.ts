@@ -1,3 +1,5 @@
+import { findIntegrityProblems } from "kzkt/design/integrity";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { ComponentDefinition } from "kzkt/registry/component";
 import { Rule } from "kzkt/registry/rule";
 import { Scenario } from "kzkt/scenario/scenario";
@@ -86,6 +88,45 @@ export const indexById = <T extends { id: string }>(items: T[], source: string):
 
     return registry.set(item.id, item);
   }, new Map<string, T>());
+
+/**
+ * A starter's edges point at its own nodes, and its nodes name components that
+ * exist.
+ *
+ * Neither question fits on the schema, for the reason `checkSupersession` does
+ * not either: both need the component registry, which a Zod refinement has
+ * nowhere to put. `assertDesignIntegrity` has asked them of every imported and
+ * pasted design for eight phases and asked them of a starter nowhere, because a
+ * starter is data the schema had already parsed.
+ *
+ * The gap is the one `Scenario`'s own `superRefine` exists to close, one field
+ * over. A `source` naming no node injects no traffic and the solver answers a
+ * confident zero; an EDGE naming no node is the same failure a hop later, and a
+ * node naming a component that is not in the registry is worse — it reads as a
+ * node with no capacity rather than as an error. Nothing throws, nothing warns,
+ * and a branch of the design silently is not there.
+ *
+ * Cheap to leave unchecked while a starter was three nodes somebody could hold
+ * in their head. Not cheap at nine.
+ */
+export const checkStarters = (
+  scenarios: readonly Scenario[],
+  components: ReadonlyMap<string, ComponentDefinition>,
+  source: string,
+): void => {
+  scenarios.forEach((scenario) => {
+    // The seed rather than the starter, so the starterless branch is checked by
+    // the same call: it projects to a lone entry node, which passes for the
+    // reason it should.
+    const problems = findIntegrityProblems(createScenarioSeedDesign(scenario), components);
+    if (problems.length === 0) return;
+
+    throw new RegistryError(
+      `${source}/${scenario.id}`,
+      problems.map((problem) => `  ${problem.subject}\n    ${problem.detail}`).join("\n"),
+    );
+  });
+};
 
 /**
  * No rule may defer, directly or through a chain, back to itself.

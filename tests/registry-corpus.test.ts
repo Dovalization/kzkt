@@ -1,3 +1,5 @@
+import { findIntegrityProblems } from "kzkt/design/integrity";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { Archetype, SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 import {
   loadComponentRegistry,
@@ -268,6 +270,18 @@ describe("registry/scenarios", () => {
         expect(reachable.has(trafficSegment.source)).toBe(true),
       );
     });
+  });
+
+  it("gives every starter's edges nodes that are there, and real components", () => {
+    // `checkStarters` refuses a scenario that fails this at load, and this is
+    // the same "asserted anyway" as the reachability case above: a dangling edge
+    // or a typo'd component id draws nothing and reports nothing, so the design
+    // is quietly smaller than it looks.
+    const components = loadComponentRegistry();
+
+    [...loadScenarioRegistry().values()].forEach((scenario) =>
+      expect(findIntegrityProblems(createScenarioSeedDesign(scenario), components)).toEqual([]),
+    );
   });
 
   it("keys every scenario by its own id", () => {
