@@ -4235,3 +4235,91 @@ streaming body over plain HTTP at all — the probe for that case never left the
 **Every individual guard passed while the composition of them leaked**, which is the note worth
 keeping and is the same lesson as this session's swallowed `.catch`: unit tests answer the question
 you thought to ask, and the running thing answers the one you did not.
+
+## Phase 39.5, the substrate — a clone, a packfile, and 1091 lines that stopped having a reason
+
+Steps 1 and 2 in one commit, because either alone is worse than neither. A real clone with a replay
+push keeps both models and the fiction, and the phase said so in advance. What settled it was not
+the argument but the marker: `isPreMigration` detects a pre-39.5 copy by the fiction's own refs
+under `refs/kzkt/*`, and a replay would keep writing that namespace into freshly cloned
+repositories. The two steps are inseparable by construction, which is a nicer proof than the
+paragraph.
+
+### The deletions went further than the scope predicted
+
+The table in `docs/MILESTONE-39.5.md` listed the machinery that exists because commits cannot be
+sent as commits. Three more things turned out to be on that list without being named.
+
+**`forkPoint`** existed because a branch the remote lacks has no parent to build on. Pushing to it
+creates it, so the question is gone rather than answered.
+
+**`inheritRemoteTracking`** copied a fork point onto every new branch so its first push would be
+small. What it was compensating for is that a branch started here has no upstream, so asking for
+ITS tracking ref reports the whole history as unpushed. Counting against the objects the remote
+HOLDS — the union over `refs/remotes/origin/*` — needs no such help, and the test that used to pin
+the inheritance now pins the behaviour directly: a branch identical to `main` owes nothing.
+
+**The partial-push protocol** went entirely, and it was the largest. A replay could land four
+commits of eleven, so there was a state where some work was on the remote and some was only here, a
+second toast describing it, a `discarded` flag on the answer, and a rule about when letting go of
+the local copy was safe. A packfile is one exchange. It lands or it throws.
+
+### The `no-base` state could not survive true shas
+
+`readUnpushed` had a third answer beside "none" and "these commits": a boundary that WAS tracked and
+is no longer in the branch's history, so nobody can say what is new. It was reachable, it had a
+sentence in the UI, and it had a test.
+
+A set difference cannot reach it. `refs/remotes/origin/<branch>` holds a commit both sides have, so
+a branch whose remote moved somewhere unrelated simply owes the commits that are only here — which
+is both the true count and exactly what a push would send. The state did not get handled; it stopped
+existing.
+
+### What the tests lost, and what they had to gain
+
+Twenty-four tests went, and they were not weak ones. They pinned replay order, per-commit messages,
+what a commit changed against its parent, deletions the port could not express, and the
+content-equality inference that decided whether a tracking pair could be trusted. All of it is git's
+job now, and asserting on it would be asserting on `isomorphic-git`.
+
+What had to be built to replace them is one fixture: a repository in the state a clone leaves it in.
+Built rather than cloned — a real clone needs a server — so what the suite pins is the STATE rather
+than the fetch, and the load-bearing part of that state is one ref. A fixture without
+`refs/remotes/origin/<branch>` shows every commit as unpushed.
+
+**The stub had to do what a push does, and finding that out was a failure.** `pushBranch` mocked as
+a recording no-op left the working copy believing its work never travelled, because every "is this
+pushed" question is now answered from a ref that a real push MOVES. A stub that only records the
+call is not modelling a push.
+
+### The layout was named for a substrate that had gone
+
+Not planned, and asked at the right moment — mid-refactor, before doc comments went into files that
+would not survive. Three modules had stopped meaning anything: a `push.ts` that could not push, a
+`working-copy.ts` holding three unrelated things once its snapshot machinery went, and a
+`publish.ts` reduced to three calls.
+
+The split was by MECHANISM, which was honest while a push genuinely was its own subsystem. It is
+git's nouns now. The ordering constraint is the part worth keeping: `publishTo` needs
+`forgetRepository`, and `readRepositories` needs `readOrigin`, so publishing beside `pushBranch`
+would have made two modules import each other. It lives in `workspace.ts` — the repository
+lifecycle, where letting go of the local copy is the last step of publishing anyway.
+
+### Two rules caught what review would not have
+
+CS013 found fifteen comments pointing at the three deleted modules, including two I had just
+written. PR003 caught a boolean called `hadWork`. And un-exporting `blobsAt` — whose only outside
+caller was the replay's per-commit diff — came from following the first of those to its source
+rather than from noticing.
+
+### A 404 that was not mine, and the method note
+
+The end-to-end migration could not be exercised: the design route 404s, because `reach()` gets
+nothing from `listRepositories()`. The suspicion was that a deletion had gone too far.
+
+`git stash -u`, reload, same 404 on the committed tree. It reproduces without any of this work, so
+it is an expired or changed installation grant. **Ten seconds of stashing beat any amount of reading
+the diff**, and the alternative — assuming it was mine and hunting — is the expensive failure mode.
+The pieces were verified individually instead: the clone live through the proxy at GitHub's own sha,
+the pre-migration marker against the real working copies in this browser, and all three conflict
+answers under test.

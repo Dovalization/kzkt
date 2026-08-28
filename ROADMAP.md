@@ -1709,8 +1709,9 @@ with no account.
 
 ### Phase 39.5 — git is real
 
-**Scoped 2026-08-27; Step 0 built the same day, Steps 1–3 open.** Full breakdown in
-`docs/MILESTONE-39.5.md`; the evidence is `docs/REAL-GIT.md`. The working copy becomes a clone, commits are sent as commits, and the sha
+**Scoped 2026-08-27; Steps 0, 1 and 2 built the same day. Step 3 open.** Full breakdown in
+`docs/MILESTONE-39.5.md`; the evidence is `docs/REAL-GIT.md`. Net −1091 lines, and the provider
+port is untouched so far — shrinking it is Step 3. The working copy becomes a clone, commits are sent as commits, and the sha
 means the same thing on both sides.
 
 **Replaces a narrower 39.5 scoped the same morning** — "a branch on the server is a branch you can

@@ -9,8 +9,13 @@ both sides, and the machinery that existed because neither was true goes.
 uncommitted work at migration goes to Phase 39's conflict dialog. See the sections marked
 _decided_.
 
-**Step 0 built the same day.** Steps 1–3 are open, and Step 1 carries the migration, which is the
-one part of this phase that can lose somebody else's work.
+**Steps 0, 1 and 2 built 2026-08-27.** Step 3 is open. Steps 1 and 2 landed as ONE commit and had
+to: a real clone with a replay push keeps both models and the fiction, which is the half-state
+"What this is not" rules out. The marker proves it rather than the argument — `isPreMigration` reads
+`refs/kzkt/*`, and a replay would keep writing that namespace into freshly cloned repositories, so
+the two steps are inseparable by construction.
+
+**Net −1091 lines**, and the port has not been touched yet — that is Step 3.
 
 **This replaces a narrower Phase 39.5 scoped the same morning** — "a branch on the server is a
 branch you can open", which hand-built what a fetch gives away. It is not superseded because it
@@ -167,12 +172,45 @@ earlier moment at which they could have complied.
 **Acceptance.** A design opens from a clone; `main`'s sha equals the provider's; a working copy
 with uncommitted work migrates into the conflict dialog and all three answers land.
 
+**Built 2026-08-27.** `openWorkingCopy` clones; the synthetic root, its `Snapshot of <branch>`
+message and the `kzkt@localhost` author are gone. The migration detects a pre-39.5 copy by the
+fiction's own refs and re-clones, sending uncommitted work to the conflict dialog with
+`diverged.reason = "migrated"`.
+
+**The gate's open question is answered: the dialog is TOLD.** Inferring it was the alternative and
+the state is genuinely identical — two designs, no shared commit — but "the branch moved under your
+work" is false for a migration, where the branch did not move and the substrate did. One state
+meaning two things is how the branch address went wrong once already.
+
+**Verified live before wiring, and the detection against real data.** A clone through the guarded
+proxy into IndexedDB in 1548 ms, at GitHub's own sha, 71 commits, all four branches. The marker read
+`false` for both scratch repositories in a real browser and `true` for the remote-backed one, whose
+head was `e190d2c9` against the remote's `e2a266e5` — the fiction, visible.
+
 ### Step 2 — push sends a packfile
 
 `git.push` over the proxy replaces `replayCommits` and everything on the table above.
 
 **Acceptance.** A local commit's sha is the sha the remote holds afterwards — the property
 measured in `docs/REAL-GIT.md` and the whole point of the phase.
+
+**Built 2026-08-27**, and it deleted more than the table predicted. `forkPoint` went because a
+branch the remote lacks is created by pushing to it. `inheritRemoteTracking` went because counting
+against the objects the remote HOLDS needs no fork point copied onto a new branch — the union over
+`refs/remotes/origin/*` answers it. And the partial-push protocol went entirely: a packfile lands or
+throws, so "partly published" stopped being a state, a toast, and a rule about when discarding was
+safe.
+
+Two Server Actions lost their last caller with it — `readRemoteDesign`, because a fetch brings the
+objects, and `pushCommits`.
+
+### The layout followed, and that was not planned
+
+Three modules were named for a substrate that no longer existed: a `push.ts` that could not push, a
+`working-copy.ts` holding three unrelated things once its snapshot machinery went, and a
+`publish.ts` that was a replay protocol reduced to three calls. `workspace/storage/` is one module
+per git noun now — working tree, history, refs, remote, repositories. `CLAUDE.md` has the table and
+the ordering constraint that decided where `publishTo` lives.
 
 ### Step 3 — what falls out for free
 
@@ -213,7 +251,14 @@ push would keep both models and the fiction. The phase is not done until `push.t
 Both of the scope's questions were decided the same day, above. What is left is one thing the
 decisions created rather than left behind:
 
-- **Whether the conflict dialog should be told it is a migration, or infer it.** It reads
-  `diverged` off the snapshot today. A migration is a different sentence from the same state, and
-  passing a reason is the obvious answer — but a state that means two things is how the branch
-  address went wrong once already, and it is worth a minute with the code before choosing.
+- ~~Whether the conflict dialog should be told it is a migration, or infer it.~~ **Answered in the
+  build (2026-08-27): told.** `diverged.reason` carries `"migrated"`. See Step 1.
+
+What the build added to this list instead:
+
+- **The migration has not been exercised end to end in a browser.** Its pieces have — the clone
+  live, the detection against the real pre-39.5 copy, and all three conflict answers under test —
+  but the whole path has not run, because the design route 404s for an unrelated reason: `reach()`
+  gets nothing from `listRepositories()`, which reproduces on the commit BEFORE this work and so is
+  an expired or changed installation grant rather than anything here. Worth clearing before Step 3,
+  since Step 3 is where the port shrinks and `listRepositories` is the method that survives.
