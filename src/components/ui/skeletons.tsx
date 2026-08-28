@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/shared/utils/cn";
 
 /**
  * What a page shows while the thing it needs is arriving.
@@ -56,6 +57,38 @@ interface ConnectionListSkeletonProps {
   connections: number;
 }
 
+/**
+ * A bar standing in for one line of text, in a box the size of its LINE.
+ *
+ * **The single biggest source of layout shift, and it is not obvious.** A
+ * skeleton bar sized to look like text — `h-4`, roughly a glyph — occupies 16px
+ * where the text it replaces occupies its line box: 24px for `text-base`, 20px
+ * for `text-sm`. Every row was 13px short, on every list, every time, and the
+ * whole page below it jumped when the content landed. Measured at 60px against
+ * a real 73px row.
+ *
+ * So the CONTAINER takes the line height and the bar stays visually light
+ * inside it. Two numbers per size, in one place, because they are the thing
+ * that has to stay in step with the type scale.
+ */
+const LINE_BOX = { xl: "h-7", base: "h-6", sm: "h-5", xs: "h-4" } as const;
+const BAR = { xl: "h-4", base: "h-3.5", sm: "h-3", xs: "h-2.5" } as const;
+
+interface TextSkeletonProps {
+  /** The type size of the text this stands in for. */
+  size: keyof typeof LINE_BOX;
+  /** A width class — how long the missing text is guessed to be. */
+  width: string;
+}
+
+function TextSkeleton({ size, width }: TextSkeletonProps) {
+  return (
+    <span className={cn("flex items-center", LINE_BOX[size])}>
+      <Skeleton className={cn(BAR[size], width)} />
+    </span>
+  );
+}
+
 /** `aria-busy` and nothing else: a placeholder is not content to read out. */
 const busy = {
   "aria-busy": true,
@@ -83,20 +116,34 @@ export function BoardSkeleton({ label }: BoardSkeletonProps) {
         <Skeleton className="size-7 rounded-full" />
       </div>
 
-      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4">
-        <Skeleton className="h-3 w-28" />
-        <Skeleton className="h-3 w-16" />
+      {/*
+        Every height below is measured off the real board rather than chosen:
+        the traffic bar is 45px, the bottom panel 111px and the status bar 24px.
+        The first version guessed `h-10` and `h-8` and omitted the panel
+        entirely, which put the status bar 111px from where it lands.
+      */}
+      <div className="flex h-[45px] shrink-0 items-center gap-3 border-b border-border px-4">
+        <TextSkeleton size="sm" width="w-28" />
+        <TextSkeleton size="sm" width="w-16" />
       </div>
 
       <div className="flex min-h-0 flex-1 items-center justify-center bg-canvas-field">
         <span className="text-sm text-muted-foreground">Opening {label}…</span>
       </div>
 
-      <div className="flex h-8 shrink-0 items-center gap-3 border-t border-border px-4">
-        <Skeleton className="h-3 w-20" />
-        <Skeleton className="h-3 w-12" />
+      <div className="flex h-[111px] shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
+        <span className="flex gap-4">
+          <TextSkeleton size="sm" width="w-16" />
+          <TextSkeleton size="sm" width="w-20" />
+        </span>
+        <TextSkeleton size="sm" width="w-64 max-w-full" />
+      </div>
+
+      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-border px-4">
+        <TextSkeleton size="xs" width="w-20" />
+        <TextSkeleton size="xs" width="w-12" />
         <div className="flex-1" />
-        <Skeleton className="h-3 w-16" />
+        <TextSkeleton size="xs" width="w-16" />
       </div>
     </div>
   );
@@ -119,12 +166,13 @@ export function DesignListSkeleton({ label }: DesignListSkeletonProps) {
       {[0, 1, 2].map((row) => (
         // The same `px-3 py-3` and the same two lines as a real row, so the
         // list does not resize when the designs arrive.
+        // 12 + 24 + 4 + 20 + 12 = 72px, which is what a real row measures.
         <li key={row} className="flex flex-col gap-1 px-3 py-3">
           <span className="flex items-center gap-2">
             <Skeleton className="size-4 shrink-0 rounded" />
-            <Skeleton className="h-4 w-48" />
+            <TextSkeleton size="base" width="w-48" />
           </span>
-          <Skeleton className="h-4 w-64" />
+          <TextSkeleton size="sm" width="w-64" />
         </li>
       ))}
     </ul>
@@ -148,16 +196,16 @@ export function RepositoryPageSkeleton({ projectPath }: RepositoryPageSkeletonPr
       aria-label={`Opening ${projectPath}`}
     >
       <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-6 w-64" />
-          <Skeleton className="h-5 w-24" />
+        <div className="flex flex-col gap-1">
+          <TextSkeleton size="xl" width="w-64" />
+          <TextSkeleton size="base" width="w-24" />
         </div>
         <Skeleton className="h-8 w-28 rounded-md" />
       </div>
 
       <DesignListSkeleton label={projectPath} />
 
-      <Skeleton className="h-5 w-56" />
+      <TextSkeleton size="base" width="w-56" />
     </main>
   );
 }
@@ -179,9 +227,9 @@ export function RepositoryListSkeleton({ host }: RepositoryListSkeletonProps) {
       aria-label={`Reading repositories on ${host}`}
     >
       {[0, 1, 2, 3].map((row) => (
-        <li key={row} className="flex items-baseline gap-2 px-3 py-3">
-          <Skeleton className="h-4 w-56" />
-          <Skeleton className="h-3 w-16" />
+        <li key={row} className="flex items-center gap-2 px-3 py-3">
+          <TextSkeleton size="base" width="w-56" />
+          <TextSkeleton size="sm" width="w-16" />
         </li>
       ))}
     </ul>
@@ -203,12 +251,12 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
             confirm — so it is printed rather than greyed. The repositories are
             what is being fetched. */}
         <h1 className="font-mono text-xl font-medium">{host}</h1>
-        <Skeleton className="h-5 w-96 max-w-full" />
+        <TextSkeleton size="base" width="w-96 max-w-full" />
       </div>
 
       <RepositoryListSkeleton host={host} />
 
-      <Skeleton className="h-5 w-40" />
+      <TextSkeleton size="base" width="w-40" />
     </main>
   );
 }
@@ -224,9 +272,9 @@ export function WorkspaceListSkeleton({ label }: WorkspaceListSkeletonProps) {
     <ul className="flex flex-col" {...busy} aria-label={label}>
       {[0, 1].map((row) => (
         <li key={row} className="flex flex-col gap-2 border-b border-border py-4 last:border-b-0">
-          <Skeleton className="h-5 w-64" />
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-4 w-52" />
+          <TextSkeleton size="base" width="w-64" />
+          <TextSkeleton size="sm" width="w-40" />
+          <TextSkeleton size="sm" width="w-52" />
         </li>
       ))}
     </ul>
@@ -252,13 +300,13 @@ export function ConnectionListSkeleton({ connections }: ConnectionListSkeletonPr
     >
       {Array.from({ length: Math.max(connections, 1) }, (_, row) => (
         <li key={row} className="flex items-center justify-between gap-4 px-3 py-3">
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-0.5">
             <span className="flex items-center gap-2">
               <Skeleton className="size-4 shrink-0 rounded" />
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-3 w-28" />
+              <TextSkeleton size="base" width="w-20" />
+              <TextSkeleton size="sm" width="w-28" />
             </span>
-            <Skeleton className="h-4 w-56" />
+            <TextSkeleton size="sm" width="w-56" />
           </div>
           <Skeleton className="h-8 w-24 rounded-md" />
         </li>
