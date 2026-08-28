@@ -10,6 +10,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { Workspace } from "@/components/canvas/workspace";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { rememberOpen } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 
@@ -143,7 +144,9 @@ export function LocalDesign({
             repository: { repositoryId, workspaceId, designPath, author },
           },
         };
-        if (mounted.isCurrent) setOpened({ kind: "opened", scene });
+        if (!mounted.isCurrent) return;
+        rememberOpen(workspaceId, repositoryId, design, Date.now());
+        setOpened({ kind: "opened", scene });
       })
       .catch(() => {
         // A file this browser does not have, or one that does not parse. Either

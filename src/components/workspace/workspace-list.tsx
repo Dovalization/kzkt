@@ -16,6 +16,7 @@ import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { recallBranch } from "@/workspace/storage/last-branch";
+import { forgetRecent } from "@/workspace/storage/recent";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -52,7 +53,15 @@ interface RepositoryRowProps {
   /** Passed down for the remembered branch on each design's link. */
   workspaceId: string;
   repository: WorkspaceRepository;
-  onForget: (id: string) => void;
+  /**
+   * Absent where removal does not belong.
+   *
+   * The recent section shows the same rows as a shortcut to where somebody was;
+   * offering to delete a repository from a shortcut is a different act from
+   * managing what this browser holds, and it has a typed-name dialog behind it
+   * in the one place that IS that.
+   */
+  onForget?: (id: string) => void;
 }
 
 interface ForgetRepositoryProps {
@@ -117,6 +126,11 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
           return;
         }
 
+        // Its history goes with it: a repository that has left this browser is
+        // not somewhere anybody was recently, and leaving the entry would put a
+        // dead row at the top of the page.
+        forgetRecent(workspaceId, id);
+
         setListing({
           kind: "read",
           repositories: listing.repositories.filter((each) => each.repository.id !== id),
@@ -152,7 +166,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
  * things in both places, and a reader who has learned them once should not have
  * to learn a second vocabulary for the same facts.
  */
-function RepositoryRow({ repository, onForget, workspaceId }: RepositoryRowProps) {
+export function RepositoryRow({ repository, onForget, workspaceId }: RepositoryRowProps) {
   const { designs, branch, uncommitted, unpushed, origin } = repository;
   const { name, remote } = repository.repository;
 
@@ -222,7 +236,9 @@ function RepositoryRow({ repository, onForget, workspaceId }: RepositoryRowProps
           </RowMeta>
         ) : undefined
       }
-      action={<ForgetRepository repository={repository} onForget={onForget} />}
+      action={
+        onForget ? <ForgetRepository repository={repository} onForget={onForget} /> : undefined
+      }
     />
   );
 }

@@ -203,7 +203,7 @@ disagreement, it's rework.
     reload without ever having an account? If yes, it's the kind that's gone. If no —
     it dies with the tab, or it isn't Design data at all — it was never the problem.
 
-    **The closest call so far is `workspace/storage/last-branch.ts`**, which survives a
+    **The closest calls are `workspace/storage/last-branch.ts` and `recent.ts`**, which survives a
     reload on purpose and is worth naming because it looks like the banned kind. It is
     a POINTER: a branch name in `localStorage`, where the branch and everything in it
     live in the repository, so clearing it loses a convenience and nothing else. It
@@ -214,6 +214,12 @@ disagreement, it's rework.
     default branch for everybody, and the memory rides on the LINKS into a design
     instead. That distinction is the load-bearing half — a remembered value that
     changed how a URL READS would make one address open two different designs.
+    `recent.ts` is the same shape and passes for the same reason: a repository id
+    and a design name, ordered, where both live in the working copy. Clearing it
+    loses an ORDERING — every repository is still on the page below, under the
+    name it always had. It is also read against the workspace rather than
+    trusted: a repository named in the history that is no longer on disk simply
+    does not render, so the store cannot outlive what it points at.
     `docs/MILESTONE-38.md`
 
 ## Stack

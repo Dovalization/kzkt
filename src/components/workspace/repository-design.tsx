@@ -10,6 +10,7 @@ import { Workspace } from "@/components/canvas/workspace";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { rememberOpen } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteBase } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 import { openWorkingCopy } from "@/workspace/storage/workspace";
@@ -153,6 +154,11 @@ export function RepositoryDesign({
           },
         },
       };
+
+      // Recorded only once the design is genuinely open — a link that 404s or a
+      // repository that will not clone should not enter the history as a place
+      // somebody was.
+      rememberOpen(workspaceId, repositoryId, design, Date.now());
 
       setOpened({
         kind: "opened",

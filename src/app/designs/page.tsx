@@ -10,6 +10,7 @@ import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageSection, PageShell } from "@/components/ui/page-shell";
 import { RepositoryListSkeleton } from "@/components/ui/skeletons";
 import { NewLocalDesign } from "@/components/workspace/new-local-design";
+import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { currentConnections } from "@/git-provider/storage/connections";
@@ -59,6 +60,13 @@ export default async function DesignsPage() {
         never share a disk. `session.user.id` is the same value the canvas
         threads through as `RepositoryHome.workspaceId`.
       */}
+      {/*
+        Where you were, above where everything is. It renders nothing until
+        somebody has opened something, so a first visit is not a heading over a
+        rule.
+      */}
+      <RecentDesigns workspaceId={session.user.id} />
+
       <PageSection title="In this browser">
         <NewLocalDesign
           workspaceId={session.user.id}
