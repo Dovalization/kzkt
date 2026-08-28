@@ -65,7 +65,6 @@ export interface ConflictContext {
   clearDivergence: () => void;
   refresh: () => Promise<void>;
   sendUnpushed: () => Promise<void>;
-  refreshRemoteBranches: () => void;
 }
 
 export interface ConflictAnswers {
@@ -89,7 +88,6 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     clearDivergence,
     refresh,
     sendUnpushed,
-    refreshRemoteBranches,
   } = context;
 
   return {
@@ -136,8 +134,10 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
       // The point of keeping is that the work survives somewhere, and a
       // local-only branch survives in one browser. `docs/MILESTONE-39.md`
+      // `sendUnpushed` refreshes, and a refresh now reads the remote's branch
+      // list off the refs — so publishing the branch and noticing it is on the
+      // remote are one act rather than two that have to be ordered.
       await sendUnpushed();
-      void refreshRemoteBranches();
 
       return name;
     },

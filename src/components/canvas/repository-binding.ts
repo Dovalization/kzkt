@@ -290,11 +290,12 @@ export const bindRepository = (
    */
   const refresh = async () => {
     const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
-    const [pending, localHead, mirrored, allBranches, onDisk] = await Promise.all([
+    const [pending, localHead, mirrored, allBranches, theirBranches, onDisk] = await Promise.all([
       changes(workspaceId, repositoryId),
       head(workspaceId, repositoryId),
       readRemoteBase(workspaceId, repositoryId, current),
       listBranches(workspaceId, repositoryId),
+      remote === undefined ? Promise.resolve([]) : remoteBranches(workspaceId, repositoryId),
       readFile(workspaceId, repositoryId, designPath),
     ]);
 
@@ -312,7 +313,18 @@ export const bindRepository = (
 
     publish({
       changes: pending,
-      branches: allBranches,
+      /*
+       * **The union, which is what a clone made possible.** `listBranches` is
+       * the branches this copy has been on; a clone also brings every ref the
+       * remote had, and a branch nobody here has checked out is still a place
+       * you can go — `checkoutBranch` creates the local branch at the remote's
+       * commit when you do.
+       *
+       * Sorted, because two sources concatenated puts the local-only ones after
+       * every remote one for no reason a reader could name.
+       */
+      branches: [...new Set([...allBranches, ...theirBranches])].sort(),
+      remoteBranches: theirBranches,
       branch: current,
       head: localHead,
       isDesignAbsent,
@@ -453,7 +465,6 @@ export const bindRepository = (
 
       // Not awaited: the panel is usable without it, and a slow provider should
       // not hold the board. It publishes when it lands.
-      void refreshRemoteBranches();
 
       /*
        * The parent for the next push comes off the REPOSITORY, not off the page.
@@ -532,7 +543,6 @@ export const bindRepository = (
     await refresh();
     // The branch may not have existed on the remote until just now, and the
     // panel marks branches `local` from this list.
-    void refreshRemoteBranches();
   };
 
   /**
@@ -607,27 +617,6 @@ export const bindRepository = (
     publish({
       failure: `This copy has uncommitted work on ${await readCurrentBranch(workspaceId, repositoryId)}, so it stayed there. Commit it to open ${openedAt}.`,
     });
-  };
-
-  /**
-   * Publish the branches the remote had as of the last fetch.
-   *
-   * **A disk read, where this was a provider round trip on a cadence.** Phase
-   * 38.5 asked GitHub for this list, which meant choosing when to re-ask and
-   * accepting that a stale answer marks a branch `local` that is not — the
-   * delete dialog's warning is built from it. A clone writes the refs and a
-   * fetch prunes them, so freshness is the fetch's business rather than a
-   * policy this function has to hold.
-   *
-   * It also stopped being able to fail in the interesting way. The old version
-   * needed a `try` around a Server Action, because an action can throw at the
-   * CALL and a cosmetic read must never abort the operation it decorates —
-   * `dropBranch` was rejected by it once, after the remote delete and before
-   * the local one. Reading a ref has no such edge.
-   */
-  const refreshRemoteBranches = async () => {
-    if (remote === undefined) return;
-    publish({ remoteBranches: await remoteBranches(workspaceId, repositoryId) });
   };
 
   const reconcile = async () => {
@@ -771,9 +760,6 @@ export const bindRepository = (
     },
     refresh,
     sendUnpushed,
-    refreshRemoteBranches: () => {
-      void refreshRemoteBranches();
-    },
   });
 
   return {
@@ -924,11 +910,6 @@ export const bindRepository = (
         outcome.isGone = await deleteBranch(workspaceId, repositoryId, name);
         await refresh();
       });
-
-      // Last, and not awaited: the remote's branches changed, and this list is
-      // what the panel marks `local` from. It must not sit between the two
-      // deletes — see `refreshRemoteBranches`.
-      void refreshRemoteBranches();
 
       return outcome.isGone;
     },

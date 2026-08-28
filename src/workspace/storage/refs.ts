@@ -120,13 +120,27 @@ export const checkoutBranch = async (
   id: RepositoryId,
   name: string,
 ): Promise<void> => {
-  const { checkout } = await git();
-  await checkout({
-    fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
-    ref: name,
-    force: true,
-  });
+  const { branch, checkout } = await git();
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  /*
+   * **A branch this copy does not have yet, but the remote does.** `git checkout
+   * <name>` creates a local branch tracking `origin/<name>`, and a clone brings
+   * every remote ref — so the picker can offer branches nobody here has ever
+   * been on, which is the gap Phase 38.5 left and a whole superseded Phase 39.5
+   * was scoped to close by asking the provider for a list.
+   *
+   * Created at the remote's commit rather than at HEAD. Branching from wherever
+   * you happen to be standing and calling it `sale-prep` would produce a branch
+   * with that name holding somebody else's work.
+   */
+  const held = await listBranches(workspaceId, id);
+  if (!held.includes(name)) {
+    const theirs = await readRemoteBase(workspaceId, id, name);
+    if (theirs !== undefined) await branch({ ...at, ref: name, object: theirs, checkout: false });
+  }
+
+  await checkout({ ...at, ref: name, force: true });
 };
 
 /**
