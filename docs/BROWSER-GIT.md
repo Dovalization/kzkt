@@ -10,6 +10,16 @@ decisions "without saying so explicitly" — this is the saying-so.
 **Nothing here is decided.** It is evidence, an argument, and a recommendation, in the form
 `docs/GIT-NATIVE.md` used: a record that examines and points, with the call left to a gate.
 
+> **Superseded 2026-08-27, and this record is kept as the record.** The gate below took the third
+> option — keep the substrate, retire the fiction — and a spike the following afternoon falsified
+> the premise the whole thing rested on. **The sha IS true now.** `openWorkingCopy` clones,
+> `git.push` sends a packfile, and a commit's oid is the sha the remote holds. The working copy is
+> not a snapshot with a synthetic root any more.
+>
+> Read §4 and the decision at the end with that in mind: every MEASUREMENT here still reproduces,
+> and the conclusion drawn from them does not. `docs/REAL-GIT.md` is the falsification and
+> `docs/MILESTONE-39.5.md` is what was built from it.
+
 ## The question
 
 Is a real git repository in the browser the right substrate — for a design with a remote, and
@@ -350,6 +360,13 @@ untrue on screen. Re-trigger at Phase 39, on the same terms: if it fetches real 
 object model starts earning something no list can do, and if it does not, the swap case is
 stronger than it is today.
 
+> **The re-trigger fired, one day later and harder than expected.** Phase 39 shipped WITHOUT a
+> merge base and said so — which is the branch of this condition that strengthens the swap case.
+> What actually happened is neither arm: a spike found that a proxy could obtain the real objects
+> after all, so the object model earns its place by holding the remote's own commits rather than
+> by fetching more of a fiction. "Retire the fiction" was completed by removing what made it
+> fictional. `docs/REAL-GIT.md`, `docs/MILESTONE-39.5.md`
+
 ### First: this record's own cost figure was wrong
 
 **"4.8 MB" is installed size, and installed size does not ship.** Asked whether a lighter library
@@ -467,7 +484,10 @@ browser cannot obtain. **The sha cannot be made true within this architecture.**
 > proxy "is a server… and Phase 36 deleted every server this project had" — Phase 36 deleted the
 > DATABASE, and Next is already in the path of every repository-backed design read. Measured: a
 > ~60-line route handler, and `isomorphic-git` clones the real repository into IndexedDB in
-> **1068 ms** with `main` at GitHub's own sha. Undecided, and re-opened at a gate.
+> **1068 ms** with `main` at GitHub's own sha.
+>
+> **Decided and built the same day.** `docs/MILESTONE-39.5.md` — the working copy is a clone, the
+> synthetic root is gone, and the sentence in bold above is false of the app as it stands.
 
 That strengthens the decision rather than reopening it: "keep it, retire the fiction" is not a
 preference, it is the only available answer.

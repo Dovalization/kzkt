@@ -4422,3 +4422,81 @@ along with the block above it, and the next regex took a chunk out of `githubSai
 brace is missing somewhere ABOVE. `git show HEAD:<path>` had the original header and the repair was
 thirty seconds. The lesson is not "do not use regex" — it is that the recovery cost is bounded when
 the thing you damaged is committed, which is the argument for the small commits this phase used.
+
+## The pages outside the canvas — a coherence pass
+
+Not a phase, and it earned an entry anyway: it changed every route the board does not draw, and
+three of its findings were defects rather than taste.
+
+### The substrate change had made a section redundant without anyone noticing
+
+`/designs` listed "In this browser" beside a list of hosts. That was two different sets until
+Phase 39.5, when browsing started cloning — after which every repository on a host was also in
+this browser, and one repository filled three sections of one page.
+
+The fix is a join rather than a deletion: the host list is the single list of remote repositories,
+and a row this browser holds carries its own facts. It is literally the same `RepositoryRow`, so
+the two read identically because they ARE identical. What is left of the local list is what
+nothing else covers — a repository that exists here and on no server — and it stopped being called
+"In this browser", which had stopped being true of it. **A section named for the absence of a
+property is a filter; the sections are locations now.**
+
+No cache and nothing to invalidate, which is what keeps this clear of the merged listing
+`docs/MILESTONE-30.md` rejected: that needed an index of every host's repositories and webhooks to
+keep it true, and this is a join on an id between a list the server just fetched and a directory
+listing from the disk under this tab.
+
+### Three lists showed the same idea three ways
+
+A design in a repository was an icon over a title over a mono path. A repository on a host was one
+baseline-aligned line with no icon. A repository in the workspace had no dividers at all and its
+designs wrapped underneath as bare links.
+
+`list-row.tsx` is **slots rather than a template**, and that is the part that decided it. A
+repository on a host has nothing true to put on a second line, and every shape that mandates one
+has to invent filler — the full path repeated under a name that already contains it. Five
+positions, and a row that skips one still lines up with a row that fills it.
+
+Two constraints the shape had to earn rather than choose. The icon aligns to the first line's
+optical centre, so a row growing a second line does not slide its icon down the side. And a row
+whose second line is a set of links cannot also BE a link — the outer anchor swallows them — so a
+held row links its title and an unheld one links the whole row.
+
+### Layout shift, measured rather than eyeballed
+
+The skeletons looked right and were 13px short per row, on every list, every time. The cause is
+that a bar sized to LOOK like text is sized like a glyph: `h-4` is 16px where the text it replaces
+occupies its line box, 24px for `text-base`. Measured 60px against a real 73.
+
+`TextSkeleton` puts the line height on the container and keeps the bar light inside it, so the two
+numbers per type size live in one place. 72px now.
+
+The board skeleton was worse in a way arithmetic could not find: its bars were guessed, and it
+omitted the bottom panel entirely — 111px — so the status bar stood where nothing would land.
+Measuring the real board fixed all four to zero.
+
+### Two things only a screenshot found
+
+A divider below Recent that was two rules 24px apart: a `List` is bounded top and bottom and a
+`PageSection` carried its own `border-t`, so a list ending a section sat just above the next
+section's rule. Only a list draws one now.
+
+And a row's trailing control was centred while its meta sat on the first line — invisible until
+rows grew a second line, then plainly a pair that did not line up.
+
+### The suite that never ran
+
+`test:stories` is allow-listed out of `pnpm test` because it needs a browser on disk, so a session
+running `pnpm test` between every change hears nothing from it. Twenty failures had accumulated by
+the time it was run.
+
+**Thirteen were a stale Vite dep cache** — `Failed to fetch dynamically imported module` on
+`axe-core` and the React shim — and clearing it left seven that were real. That is the second time
+this suite has pointed at a phantom in one session, and the tell is the same both times: an error
+about module loading rather than about the thing under test.
+
+The seven were each a story asserting behaviour that had deliberately changed. The one worth
+keeping is `StatusBar`, which waited for a dirty tree that could never arrive: mounting the board
+opens a working copy, opening one CLONES since Phase 39.5, and Storybook serves no proxy. Every
+canvas story with a remote-backed scene needs seeding now, which is why the loader lives beside
+the fixture rather than in the file that first needed it.
