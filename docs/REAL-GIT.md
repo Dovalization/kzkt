@@ -68,6 +68,74 @@ shape.
 
 The spike was deleted after measuring. It is reproducible from this document.
 
+## The four unknowns, measured — 2026-08-27, same day
+
+The gate asked for these before deciding. Three came back stronger than expected and one came
+back mixed.
+
+### Push works, and the sha is the same number on both sides
+
+The load-bearing one: if commits cannot be SENT as commits, everything above is fetch-only and
+the fiction survives a push. They can.
+
+```
+git.push over smart-HTTP           1776 ms
+local oid   25f65263b2e4382f41f8c3d68a5804a6e91139ce
+GitHub has  25f65263b2e4382f41f8c3d68a5804a6e91139ce
+```
+
+Identical. Committed locally, pushed as a packfile, and the remote holds the same sha — which is
+the whole of what `push.ts`'s `localOid → sha` correspondence exists to work around. The throwaway
+branch was deleted after measuring.
+
+### A designs repository does not get big enough to matter
+
+`test-kzkt-repo` is 64 KB, and one small repository proves nothing about scale. So the shape was
+modelled directly — a design-sized YAML edited once per commit, packed:
+
+| Commits | Packed |
+| ------- | ------ |
+| 100     | 164 KB |
+| 1,000   | 556 KB |
+| 5,000   | 2.2 MB |
+
+**Roughly 0.44 KB per commit** after the first. The 10 MB that would have ended this arrives at
+about twenty thousand commits — and a commit here is a button press rather than an autosave, so a
+team committing twenty designs a week reaches that in two decades. Five thousand is already a
+decade of heavy use, at 2.2 MB, in an app that ships a WebGL renderer.
+
+Measured with one design in the repository. Several designs share blobs and grow trees; nobody has
+measured that, and it moves the constant rather than the shape.
+
+### GitLab speaks the same protocol, which makes the port MORE of an intersection
+
+```
+GET https://gitlab.com/gitlab-org/gitlab-runner.git/info/refs?service=git-upload-pack
+→ HTTP/2 200, application/x-git-upload-pack-advertisement
+  (no access-control-* headers either)
+```
+
+Identical wire format, identical CORS problem, identical proxy answer. **This is the finding that
+argues hardest for the change and was not on the list of reasons.** `GitProviderPort` claims to be
+the intersection of two providers, and today that intersection is two REST APIs that differ in
+every detail — pagination, error shapes, the 409-on-empty-repository trap, `createBranch` vs
+`POST /git/refs`. The git protocol is the same protocol. Going real deletes adapter surface rather
+than doubling it.
+
+### Rate limits: mixed, and the honest reading is "unmeasurable"
+
+The git protocol returns **no `X-RateLimit-*` headers at all**, where REST returns four:
+
+```
+smart-HTTP  x-github-request-id, x-github-edge-region   (and nothing else)
+REST        X-Ratelimit-Limit: 5000, -Remaining, -Reset, -Resource
+```
+
+**This is not the good news it looks like.** The 500-an-hour budget that constrains pushing today
+stops applying — but GitHub's secondary and abuse limits are undocumented and unheadered, so a
+limit would be discovered by hitting it rather than by watching a counter approach zero. The
+current design can see the wall; the proposed one cannot.
+
 ## What it would buy
 
 Each of these is a thing the project currently pays for, works around, or writes a caveat about.
@@ -104,21 +172,41 @@ Each of these is a thing the project currently pays for, works around, or writes
 - **Rate limits change character rather than disappearing.** The git protocol is not the REST
   budget, and nobody here has measured what GitHub applies to it.
 
-## Recommendation
+## Recommendation, after measuring
 
-**Re-open the substrate question, with this record as the evidence, and decide it at a gate.**
-Not "build it" — the costs above are real and the third is a rewrite.
+**Go real.** The first version of this record recommended a gate rather than a build, on the
+grounds that one small repository is thin evidence for a substrate swap. The gate asked for the
+missing numbers and they arrived, and they point one way:
 
-But the decision that stands today rests on a sentence this record falsifies, and the trigger
-BROWSER-GIT set for itself has fired: Phase 39 needed a merge base, did not have one, and shipped
-a comparison instead. That is exactly the condition it said would change the answer.
+- push works and the sha matches, so this is not fetch-only
+- size is a non-issue at any plausible scale
+- GitLab is the same protocol, so the change SHRINKS the port rather than doubling it
 
-## What would change THIS answer
+**The strongest argument is that it is net-subtractive.** This does not add a capability. It
+deletes the reasons several subsystems exist: `push.ts`'s replay loop, `forkPoint`,
+`markCommitPushed`, the `localOid → sha` correspondence, `openWorkingCopy`'s snapshot seeding, the
+synthetic root, and most of Phase 39.5. What replaces them is `clone`, `fetch` and `push` — three
+calls to a library already in the bundle.
 
-- **A designs repository whose clone is not small.** 64 KB is the whole argument for "cheap". Ten
-  megabytes of history would end it.
-- **A second provider.** GitLab's smart-HTTP and auth dialect are unmeasured, and the port's claim
-  to be an intersection would have to survive it.
+**What still argues against it, kept sharp rather than dismissed.** It is a rewrite of tested,
+working code, done on a substrate that currently ships. The proxy is a security surface that needs
+three guards before it is anything but an open relay. And rate limits become invisible: today the
+app can watch a budget approach zero, and afterwards it would meet a wall without warning.
+
+**None of those is a reason not to do it. They are the scope.** The proxy's three guards belong in
+Step 0; the rewrite is the phase; the rate-limit blindness is a thing to instrument rather than a
+thing to avoid.
+
+## What would still change THIS answer
+
+The first two entries here were the gate's questions and are now answered above. What is left:
+
+- **A designs repository with many designs, not many commits.** The scaling was measured with one
+  design in the repository. Several share blobs and grow trees; that moves the constant, and
+  nobody has measured how much.
+- **A secondary rate limit met in practice.** The protocol exposes no accounting, so this can only
+  be discovered by use. If pushing turns out to be throttled harder than the REST budget it
+  replaced, the trade inverts.
 - **Offline becoming a goal.** It would strengthen this considerably — a real clone is the only
   version of this app that could work without the network, and `proxy.ts` gating every route is
   the reason that is not a goal today.
