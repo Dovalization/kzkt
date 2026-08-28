@@ -259,11 +259,30 @@ async function HostView({ host }: { host: string }) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-mono text-xl font-medium">{connection.host}</h1>
-        <p className="text-base text-muted-foreground">
-          {providerName} — designs that live in a repository, read from it and committed back to it.
-        </p>
+      {/* Above the list, for the reason the repository page's is: a way out
+          that sits below a list of unknown length moves whenever that length is
+          not what the skeleton guessed. */}
+      <div className="flex flex-col gap-3">
+        <Link
+          href={sceneHref.designs()}
+          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
+          All designs
+        </Link>
+
+        <div className="flex flex-col gap-1">
+          {/*
+            No provider mark here, unlike the repository page. There it carries
+            the host, which was removed as a redundant line under the name; here
+            the host IS the name, and the provider is spelled out in the sentence
+            directly below it. A mark would be the third statement of one fact.
+          */}
+          <h1 className="font-mono text-xl font-medium">{connection.host}</h1>
+          <p className="text-base text-muted-foreground">
+            {providerName} — designs that live in a repository, read from it and committed back to
+            it.
+          </p>
+        </div>
       </div>
 
       <RepositoryList
@@ -289,7 +308,13 @@ async function HostView({ host }: { host: string }) {
         With more content than fits the viewport there is no free space, so
         `mt-auto` does nothing and the layout is what it always was.
       */}
-      <div className="mt-auto flex flex-col gap-6">
+      {/*
+        Still pinned, because the starter block is what sits below the list now
+        and the list's length is not known until the provider answers. With more
+        content than fits the viewport there is no free space, so this does
+        nothing and the layout is what it always was.
+      */}
+      <div className="mt-auto">
         {starter && (
           <div className="flex flex-col gap-2 border-t border-border pt-6">
             <h2 className="text-base">No designs repository yet?</h2>
@@ -307,13 +332,6 @@ async function HostView({ host }: { host: string }) {
             </div>
           </div>
         )}
-
-        <Link
-          href={sceneHref.designs()}
-          className="text-base text-muted-foreground underline-offset-4 hover:underline"
-        >
-          All designs
-        </Link>
       </div>
     </main>
   );
