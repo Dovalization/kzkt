@@ -1709,8 +1709,8 @@ with no account.
 
 ### Phase 39.5 — git is real
 
-**Scoped 2026-08-27, not built.** Full breakdown in `docs/MILESTONE-39.5.md`; the evidence is
-`docs/REAL-GIT.md`. The working copy becomes a clone, commits are sent as commits, and the sha
+**Scoped 2026-08-27; Step 0 built the same day, Steps 1–3 open.** Full breakdown in
+`docs/MILESTONE-39.5.md`; the evidence is `docs/REAL-GIT.md`. The working copy becomes a clone, commits are sent as commits, and the sha
 means the same thing on both sides.
 
 **Replaces a narrower 39.5 scoped the same morning** — "a branch on the server is a branch you can
@@ -1750,8 +1750,10 @@ out loud, protecting whatever was uncommitted at that moment.
 
 ### Phase 39 — a conflict is two designs you can run
 
-**Scoped 2026-08-27, not built.** Full breakdown in `docs/MILESTONE-39.md`. The spine's next after
-38, and reachable now for a reason 38.5 created: a sync button is a thing somebody presses, so the
+**Built 2026-08-27.** Full breakdown in `docs/MILESTONE-39.md`, which has what the build changed —
+one guard, `hasReplayable()`, because replaying an empty history onto theirs IS take-theirs and
+would have said `0 replayed, 0 dropped` while discarding a version somebody chose to keep. The
+spine's next after 38, and reachable now for a reason 38.5 created: a sync button is a thing somebody presses, so the
 refusal behind it is a thing somebody meets. Today that refusal is one sentence and no exit — it
 does not say what differs, whether the difference matters, or offer anything but giving up on
 agreeing.

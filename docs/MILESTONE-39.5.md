@@ -5,9 +5,12 @@ both sides, and the machinery that existed because neither was true goes.
 
 ## Status
 
-**Scoped 2026-08-27. Not built, and both open questions decided the same day** — browsing clones
-too, and uncommitted work at migration goes to Phase 39's conflict dialog. See the sections marked
+**Scoped 2026-08-27, and both open questions decided the same day** — browsing clones too, and
+uncommitted work at migration goes to Phase 39's conflict dialog. See the sections marked
 _decided_.
+
+**Step 0 built the same day.** Steps 1–3 are open, and Step 1 carries the migration, which is the
+one part of this phase that can lose somebody else's work.
 
 **This replaces a narrower Phase 39.5 scoped the same morning** — "a branch on the server is a
 branch you can open", which hand-built what a fetch gives away. It is not superseded because it
@@ -112,6 +115,26 @@ its own URL is an open relay until all three exist:
 
 **Acceptance.** The proxy refuses an unconnected host, refuses an oversized body, and throttles.
 Each proven by a test that fails without the guard.
+
+**Built 2026-08-27**, and the guards found two holes that the tests written alongside them did not.
+
+**A browser folds the traversal before the guard can see it.** `upstreamUrl` refuses a `..`
+segment and a test pinned that, and the live probe came back `403 Please upgrade your git client.`
+— which is GitHub's sentence, not a refusal, so the request had been forwarded. The browser
+normalises `owner/../info/refs` to `info/refs` before it is ever sent, so what arrived was a
+well-formed path naming no repository. The fix is a second question the guard was not asking: what
+is left after the endpoint has to be an owner and a name.
+
+**And the size cap did not cap anything a client chose not to declare.** It read `Content-Length`
+and answered `true` when there was none — which is right for a GET and is a hole for a POST, since
+the route then buffered the body whole to find out how big it was. The cap is only enforceable
+because a declared length is one the HTTP parser itself enforces, so a body that declares nothing
+is refused rather than measured. The restriction is free twice over: `isomorphic-git` sends a
+`Uint8Array`, which `fetch` always gives a length, and Chrome refuses to send a streaming body over
+plain HTTP at all — the probe for that case never left the browser.
+
+**Both were found by probing the running route rather than by review**, which is the note worth
+keeping: every one of these guards passed its unit test while the composition of them leaked.
 
 ### Step 1 — the working copy is a clone
 

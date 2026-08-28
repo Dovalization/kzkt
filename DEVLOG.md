@@ -4175,3 +4175,63 @@ that matches nothing is a no-op that looks exactly like success. Asserting the r
 the file is what caught it, and it is the same class of mistake as the swallowed `.catch` above:
 **a failure with no signal is worse than a loud one, and both of these had to be given a voice
 before they could be found.**
+
+## Phase 39 — a conflict is two designs you can run
+
+Verified against a real divergence rather than a fixture: the remote moved twice, a local commit
+was rejected, sync opened the dialog, and replay produced `Replay 2 edits onto the remote's
+version` on top of the fast-forward. All six of the scope's decisions survived the build.
+
+### The one change the build made was a guard, not a shape
+
+`replayOntoTheirs` is offered only when `hasReplayable()`. `rebase` replays the store's PENDING
+history, and nothing advances `persistedThrough` on the git path — so that history is the session's
+command log, and it is empty after a reload. Replaying nothing onto theirs IS take-theirs. Without
+the guard the dialog would have reported `0 replayed, 0 dropped` and discarded a version somebody
+had just chosen to keep, which is the worst available combination: a destructive outcome wearing a
+reassuring receipt.
+
+### One type, two identities, and the fix was to stop passing the type
+
+The dialog needed a `Design` from the working copy and a `Design` from the store, and TypeScript
+called them "two different types with this name". Both were the same declaration reached two ways —
+once through `packages/kzkt`'s `exports`, once through the tsconfig path map — which is a shape the
+compiler is right to refuse and a `as` cast would have silenced.
+
+What resolved it was noticing the dialog did not need the value. `conflictAnswers` takes VERBS now
+— `reloadFromDisk`, `replayOnto` — so the designs never cross the boundary and the identity
+question never gets asked. The narrower interface was the better one on its own merits, which is
+usually how these go: the type error was reporting a coupling rather than a configuration problem.
+
+## Phase 39.5 (part) — a proxy, and two holes its own tests could not see
+
+`docs/REAL-GIT.md` falsified `docs/BROWSER-GIT.md`'s "the sha cannot be made true within this
+architecture" — not the measurement, which reproduces exactly, but the clause. The objection was
+that a proxy is a server and Phase 36 deleted every server. Phase 36 deleted the DATABASE. Next was
+never deleted and is already in the path of every repository-backed design read.
+
+Step 0 is the proxy and its three guards, and the guards are the step: a route that forwards a
+credential to a host named in its own URL is an open relay until all three exist. Each is a pure
+function in `git-provider/git-proxy.ts` so each can be proven by a test that fails without it, and
+the test file is longer than the module it guards.
+
+### Both holes were found by probing the running route, and neither failed a test
+
+**A browser folds the traversal before the guard can see it.** `upstreamUrl` refuses a `..` segment
+and a test pinned exactly that. The live probe came back `403 Please upgrade your git client.` —
+GitHub's sentence, not a refusal, which meant the request had been forwarded. Chrome normalises
+`owner/../info/refs` to `info/refs` before it is ever sent, so the guard was asked about a path
+that no longer contained the thing it was looking for. What arrived was well-formed and named no
+repository, and the guard had never been asked whether a repository was there. It is now.
+
+**And the size cap did not cap anything a client declined to declare.** It read `Content-Length`
+and answered "small enough" when there was none — correct for a GET, a hole for a POST, because
+the route then buffered the body whole in order to find out how big it was. The cap is only
+enforceable because a declared length is one the HTTP parser itself enforces, so a body declaring
+nothing is refused rather than measured. The restriction turned out to be free twice: the one
+client sends a `Uint8Array`, which `fetch` always gives a length, and Chrome refuses to send a
+streaming body over plain HTTP at all — the probe for that case never left the browser.
+
+**Every individual guard passed while the composition of them leaked**, which is the note worth
+keeping and is the same lesson as this session's swallowed `.catch`: unit tests answer the question
+you thought to ask, and the running thing answers the one you did not.
