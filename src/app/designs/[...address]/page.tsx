@@ -15,6 +15,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { RepositoryList } from "@/components/git-provider/repository-list";
 import { buttonVariants } from "@/components/ui/button";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
@@ -274,30 +275,46 @@ async function HostView({ host }: { host: string }) {
         providerName={providerName}
       />
 
-      {starter && (
-        <div className="flex flex-col gap-2 border-t border-border pt-6">
-          <h2 className="text-base">No designs repository yet?</h2>
-          <p className="text-sm leading-snug text-muted-foreground">
-            Create one from the KZKT starter — it arrives with a <code>kzkt check</code> workflow
-            already wired, so the first pull request against it is gated. Then install KZKT on it to
-            open it here.
-          </p>
-          <div>
-            {/* A plain anchor: this leaves the app, and prefetching somebody's
-                provider is not a thing to do quietly. */}
-            <a href={starter} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-              Create a designs repository
-            </a>
-          </div>
-        </div>
-      )}
+      {/*
+        **Pinned to the bottom so the list above can resize under it.** The main
+        is `min-h-dvh flex-col`, so `mt-auto` puts this tail against the bottom
+        edge and a repository list that turns out to be shorter or longer than
+        its skeleton moves nothing here.
 
-      <Link
-        href={sceneHref.designs()}
-        className="text-base text-muted-foreground underline-offset-4 hover:underline"
-      >
-        All designs
-      </Link>
+        The whole tail rather than the link alone, because the starter block
+        sits between the list and the link. Grouped, the tail grows UPWARD from
+        a fixed bottom — the link stays put and the starter appears in space
+        that was already empty, which moves no existing content.
+
+        With more content than fits the viewport there is no free space, so
+        `mt-auto` does nothing and the layout is what it always was.
+      */}
+      <div className="mt-auto flex flex-col gap-6">
+        {starter && (
+          <div className="flex flex-col gap-2 border-t border-border pt-6">
+            <h2 className="text-base">No designs repository yet?</h2>
+            <p className="text-sm leading-snug text-muted-foreground">
+              Create one from the KZKT starter — it arrives with a <code>kzkt check</code> workflow
+              already wired, so the first pull request against it is gated. Then install KZKT on it
+              to open it here.
+            </p>
+            <div>
+              {/* A plain anchor: this leaves the app, and prefetching somebody's
+                provider is not a thing to do quietly. */}
+              <a href={starter} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                Create a designs repository
+              </a>
+            </div>
+          </div>
+        )}
+
+        <Link
+          href={sceneHref.designs()}
+          className="text-base text-muted-foreground underline-offset-4 hover:underline"
+        >
+          All designs
+        </Link>
+      </div>
     </main>
   );
 }
@@ -318,24 +335,49 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-mono text-xl font-medium">{repository.projectPath}</h1>
-          <a
-            href={repositoryUrl(repository)}
-            className="text-base text-muted-foreground underline-offset-4 hover:underline"
-          >
-            {repository.host}
-          </a>
-        </div>
+      {/*
+        **The way out sits above the name rather than below the list.** It was
+        the last thing on the page, which put it downstream of a list whose
+        length is not known until the clone arrives — so it moved every time the
+        skeleton's guessed row count was wrong. Above the title it cannot be
+        moved by anything below it, and a way back belongs at the top of a page
+        regardless.
+      */}
+      <div className="flex flex-col gap-3">
+        <Link
+          href={sceneHref.host(repository.host)}
+          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
+          All repositories on {repository.host}
+        </Link>
 
-        <NewDesignInRepository
-          workspaceId={workspaceId}
-          repositoryId={toRepositoryId(repository)}
-          author={author}
-          repository={repository}
-          branch={branch}
-        />
+        <div className="flex items-center justify-between gap-4">
+          {/*
+            The provider's mark carries the host, the way the canvas popover
+            does it — a line that read `github.com` under a name already spelling
+            `Dovalization/test-kzkt-repo` said the same thing twice.
+          */}
+          <h1 className="flex min-w-0 items-center gap-2 font-mono text-xl font-medium">
+            <GitProviderMark
+              gitProvider={repository.gitProvider}
+              className="size-5 shrink-0 text-muted-foreground"
+            />
+            <a
+              href={repositoryUrl(repository)}
+              className="truncate underline-offset-4 hover:underline"
+            >
+              {repository.projectPath}
+            </a>
+          </h1>
+
+          <NewDesignInRepository
+            workspaceId={workspaceId}
+            repositoryId={toRepositoryId(repository)}
+            author={author}
+            repository={repository}
+            branch={branch}
+          />
+        </div>
       </div>
 
       {/*
@@ -355,13 +397,6 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
         defaultBranch={branch}
         repository={repository}
       />
-
-      <Link
-        href={sceneHref.host(repository.host)}
-        className="text-base text-muted-foreground underline-offset-4 hover:underline"
-      >
-        All repositories on {repository.host}
-      </Link>
     </main>
   );
 }

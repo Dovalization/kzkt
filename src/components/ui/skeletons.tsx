@@ -195,17 +195,23 @@ export function RepositoryPageSkeleton({ projectPath }: RepositoryPageSkeletonPr
       {...busy}
       aria-label={`Opening ${projectPath}`}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <TextSkeleton size="xl" width="w-64" />
-          <TextSkeleton size="base" width="w-24" />
+      {/* The eyebrow and the marked title, in the order the real page has
+          them. Nothing follows the list here any more — the way out moved
+          above the name, which is what took the list's length out of the
+          layout entirely. */}
+      <div className="flex flex-col gap-3">
+        <TextSkeleton size="sm" width="w-56" />
+
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-2">
+            <Skeleton className="size-5 shrink-0 rounded" />
+            <TextSkeleton size="xl" width="w-64" />
+          </span>
+          <Skeleton className="h-8 w-28 rounded-md" />
         </div>
-        <Skeleton className="h-8 w-28 rounded-md" />
       </div>
 
       <DesignListSkeleton label={projectPath} />
-
-      <TextSkeleton size="base" width="w-56" />
     </main>
   );
 }
@@ -256,7 +262,9 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
 
       <RepositoryListSkeleton host={host} />
 
-      <TextSkeleton size="base" width="w-40" />
+      <span className="mt-auto">
+        <TextSkeleton size="base" width="w-40" />
+      </span>
     </main>
   );
 }
