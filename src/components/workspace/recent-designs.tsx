@@ -2,44 +2,55 @@
 
 import { useEffect, useState } from "react";
 
-import { List } from "@/components/ui/list-row";
+import { DesignIcon } from "@/components/ui/icons";
+import { List, ListRow, RowSecondary, RowTitle } from "@/components/ui/list-row";
 import { PageSection } from "@/components/ui/page-shell";
-import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
-import { RepositoryRow } from "@/components/workspace/workspace-list";
+import { DesignListSkeleton } from "@/components/ui/skeletons";
+import { useDesignHref } from "@/components/workspace/design-href";
 import { recallRecent } from "@/workspace/storage/recent";
 import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /**
- * Where you were, at the top of the page.
+ * The designs opened last, wherever they live.
  *
- * **The same rows as the list below it, in a different order.** That is the
- * point rather than a duplication to apologise for: a shortcut that rendered
- * its own shape would be a second thing to learn, and the row already says
- * everything — the branch, what is unpushed, which designs are in there.
- * `RepositoryRow` is exported for this and takes no `onForget` here, because
- * removing a repository is managing what this browser holds rather than
- * something to do from a shortcut.
+ * **Designs rather than the repositories holding them**, which was the first
+ * shape and answered the wrong question. This exists to get somebody back to
+ * what they were working ON; a repository is where a design happens to be kept.
+ * Listing repositories also made this a reordering of the list below it, which
+ * is a duplicate rather than a shortcut — and now the two sections show
+ * different KINDS of thing, so neither repeats the other.
  *
- * **The order comes from `localStorage` and the CONTENT from the workspace**,
- * which is what keeps the two honest. A repository named in the history that is
- * no longer on disk simply does not appear — no stale row, and nothing to prune
- * beyond what `forgetRecent` already does when one is removed.
+ * **The order comes from `localStorage` and the design from the workspace.** A
+ * design named in the history whose repository has left this browser simply
+ * does not render — no stale row, and nothing to prune beyond what
+ * `forgetRecent` already does.
  *
- * Renders nothing at all until somebody has opened something. A section headed
- * "Recent" over an empty rule is a promise the page has not kept yet.
+ * Renders nothing until something has been opened. A heading over an empty rule
+ * is a promise the page has not kept yet.
  */
 
 interface RecentDesignsProps {
   workspaceId: string;
-  /** How many repositories to show. The rest are in the list below. */
+  /** How many to show. The repositories below hold the rest. */
   count?: number;
 }
 
-type Listing = { kind: "reading" } | { kind: "read"; repositories: WorkspaceRepository[] };
+interface RecentRowProps {
+  opened: Opened;
+  workspaceId: string;
+}
 
-export function RecentDesigns({ workspaceId, count = 3 }: RecentDesignsProps) {
+/** A design, resolved against the workspace that holds it. */
+interface Opened {
+  repository: WorkspaceRepository;
+  design: string;
+}
+
+type Listing = { kind: "reading" } | { kind: "read"; designs: Opened[] };
+
+export function RecentDesigns({ workspaceId, count = 5 }: RecentDesignsProps) {
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
   useEffect(() => {
@@ -50,16 +61,21 @@ export function RecentDesigns({ workspaceId, count = 3 }: RecentDesignsProps) {
         if (!mounted.isCurrent) return;
 
         const byId = new Map(held.map((each) => [each.repository.id, each]));
-        const recent = recallRecent(workspaceId, count)
-          .map((entry) => byId.get(entry.repositoryId))
+        const designs = recallRecent(workspaceId, count)
+          .map((entry) => {
+            const repository = byId.get(entry.repositoryId);
+            // Still listed as a design of that repository, rather than trusted:
+            // a working copy can lose a file without the history hearing.
+            return repository && repository.designs.includes(entry.design)
+              ? { repository, design: entry.design }
+              : undefined;
+          })
           .filter((each) => each !== undefined);
 
-        setListing({ kind: "read", repositories: recent });
+        setListing({ kind: "read", designs });
       })
       .catch(() => {
-        // Nothing to show is the honest answer to a workspace that would not
-        // open — the list below reports the failure that matters.
-        if (mounted.isCurrent) setListing({ kind: "read", repositories: [] });
+        if (mounted.isCurrent) setListing({ kind: "read", designs: [] });
       });
 
     return () => {
@@ -67,29 +83,47 @@ export function RecentDesigns({ workspaceId, count = 3 }: RecentDesignsProps) {
     };
   }, [workspaceId, count]);
 
-  /*
-   * The section is rendered HERE rather than by the page, because whether there
-   * is anything to show is only knowable in the browser — the history is in
-   * `localStorage`. A page that wrapped this in a heading would print "Recent"
-   * over a rule for somebody who has never opened anything.
-   */
   if (listing.kind === "reading") {
     return (
       <PageSection title="Recent">
-        <WorkspaceListSkeleton label="Reading recent designs" />
+        <DesignListSkeleton label="Reading recent designs" />
       </PageSection>
     );
   }
 
-  if (listing.repositories.length === 0) return null;
+  if (listing.designs.length === 0) return null;
 
   return (
     <PageSection title="Recent">
       <List>
-        {listing.repositories.map((each) => (
-          <RepositoryRow key={each.repository.id} repository={each} workspaceId={workspaceId} />
+        {listing.designs.map((opened) => (
+          <RecentRow
+            key={`${opened.repository.repository.id}:${opened.design}`}
+            opened={opened}
+            workspaceId={workspaceId}
+          />
         ))}
       </List>
     </PageSection>
+  );
+}
+
+/**
+ * Its own component because the href is a hook, and a hook cannot be called in
+ * a `map` callback inside another component.
+ */
+function RecentRow({ opened, workspaceId }: RecentRowProps) {
+  const href = useDesignHref(opened.repository, opened.design, workspaceId);
+
+  return (
+    <ListRow
+      href={href}
+      icon={<DesignIcon aria-hidden className="size-4" />}
+      title={<RowTitle>{opened.design}</RowTitle>}
+      // Where it lives, because a design's name is not unique across
+      // repositories and a row that did not say would be ambiguous the first
+      // time two of them shared one.
+      secondary={<RowSecondary>{opened.repository.repository.name}</RowSecondary>}
+    />
   );
 }

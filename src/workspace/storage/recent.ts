@@ -28,10 +28,11 @@ interface Opened {
   at: number;
 }
 
-/** A repository, and the designs most recently opened in it. */
-export interface RecentRepository {
+/** A design, and where it lives. */
+export interface RecentDesign {
   repositoryId: string;
-  designs: string[];
+  /** The design's name — its path without the extension. §3 */
+  design: string;
 }
 
 const key = (workspaceId: string): string => `kzkt.recent.${workspaceId}`;
@@ -100,28 +101,23 @@ export const rememberOpen = (
 };
 
 /**
- * The repositories most recently opened in, newest first, with their designs.
+ * The designs most recently opened, newest first.
  *
- * **Grouped by repository rather than listed flat**, because a design is only
- * ever reached through the repository holding it — a flat list would name the
- * same repository three times and say nothing about where anything lives.
+ * **Designs rather than the repositories holding them.** Grouping by repository
+ * was the first shape and it answered the wrong question: this section exists to
+ * get somebody back to what they were working ON, and a repository is where a
+ * design happens to be kept. It also made the section a reordering of the list
+ * below it, which is a duplicate rather than a shortcut.
  *
- * Each repository's designs keep their own recency, so the one you were last in
- * reads first there too.
+ * The repository comes back with each one, because a design's name is not
+ * unique across repositories and a row that did not say where it lived would be
+ * ambiguous the first time two of them shared a name.
  */
-export const recallRecent = (workspaceId: string, repositories: number): RecentRepository[] => {
-  const grouped = new Map<string, string[]>();
-
-  for (const entry of [...read(workspaceId)].sort((a, b) => b.at - a.at)) {
-    const designs = grouped.get(entry.repositoryId) ?? [];
-    if (!designs.includes(entry.design))
-      grouped.set(entry.repositoryId, [...designs, entry.design]);
-  }
-
-  return [...grouped]
-    .slice(0, repositories)
-    .map(([repositoryId, designs]) => ({ repositoryId, designs }));
-};
+export const recallRecent = (workspaceId: string, designs: number): RecentDesign[] =>
+  [...read(workspaceId)]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, designs)
+    .map(({ repositoryId, design }) => ({ repositoryId, design }));
 
 /** Drop a repository's opens — for one that has left this browser. */
 export const forgetRecent = (workspaceId: string, repositoryId: string): void => {

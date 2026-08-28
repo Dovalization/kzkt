@@ -56,6 +56,20 @@ export default async function DesignsPage() {
       <PageHeading
         title="Designs"
         lede="A design lives in a git repository — one in this browser, one on a server you have connected, or the same one in both places."
+        /*
+          On the page rather than on a section, because the section it used to
+          sit on does not exist until there IS a local design — and a control
+          that appears only after you have used it is not a way to start.
+        */
+        actions={
+          <NewLocalDesign
+            workspaceId={workspaceId}
+            author={{
+              name: session.user.name ?? "KZKT user",
+              email: session.user.email ?? "noreply@kzkt.dev",
+            }}
+          />
+        }
       />
 
       {/*
@@ -79,25 +93,10 @@ export default async function DesignsPage() {
         already listed underneath it.
       */}
       {/*
-        Named for what only IT holds. "In this browser" stopped being true of
-        this list the moment browsing started cloning — every repository under a
-        host below is in this browser too. What is left here is the case nothing
-        else covers, and the one whose removal cannot be undone.
+        A location, listed beside the other locations — it renders itself, and
+        renders nothing when this browser holds no design of its own.
       */}
-      <PageSection
-        title="Local only"
-        actions={
-          <NewLocalDesign
-            workspaceId={workspaceId}
-            author={{
-              name: session.user.name ?? "KZKT user",
-              email: session.user.email ?? "noreply@kzkt.dev",
-            }}
-          />
-        }
-      >
-        <WorkspaceList workspaceId={workspaceId} />
-      </PageSection>
+      <WorkspaceList workspaceId={workspaceId} />
 
       {connections.length === 0 ? (
         <PageSection title="Servers">

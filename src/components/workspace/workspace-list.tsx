@@ -1,21 +1,20 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { toDesignPath } from "kzkt/design/format/discover";
 import { ArrowUp, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
-import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { DesignIcon } from "@/components/ui/icons";
 import { List, ListRow, RowMeta } from "@/components/ui/list-row";
+import { PageSection } from "@/components/ui/page-shell";
 import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { useDesignHref } from "@/components/workspace/design-href";
 import { TEXT_TONE } from "@/shared/lib/colours";
-import { recallBranch } from "@/workspace/storage/last-branch";
 import { forgetRecent } from "@/workspace/storage/recent";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
@@ -71,16 +70,6 @@ interface ForgetRepositoryProps {
   onForget: (id: string) => void;
 }
 
-/**
- * A subscription to nothing.
- *
- * The remembered branch is written by another PAGE — the canvas — so it cannot
- * change while this list is on screen, and there is no event to listen for.
- * Module scope keeps the reference stable, which is what stops
- * `useSyncExternalStore` resubscribing on every render.
- */
-const subscribeToNothing = () => () => {};
-
 interface DesignLinkProps {
   repository: WorkspaceRepository;
   design: string;
@@ -105,7 +94,11 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
   }, [workspaceId]);
 
   if (listing.kind === "reading") {
-    return <WorkspaceListSkeleton label="Reading this browser’s storage" />;
+    return (
+      <PageSection title="This browser">
+        <WorkspaceListSkeleton label="Reading this browser’s storage" />
+      </PageSection>
+    );
   }
 
   const forget = (id: string) => {
@@ -147,26 +140,33 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
     removal is irreversible.
   */
   const local = listing.repositories.filter((each) => each.repository.remote === undefined);
-  if (local.length === 0) {
-    return (
-      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        Nothing that lives only here. A design made in this browser stays in this section until you
-        publish it to a repository.
-      </p>
-    );
-  }
+  if (local.length === 0) return null;
 
+  /*
+    **A place, listed beside the other places.** This was "Local only", which
+    named a technical property — the absence of a remote — and read as a filter
+    rather than somewhere things are. The sections on this page are locations
+    now: `github.com`, `gitlab.com`, and the browser you are sitting in front
+    of. A repository with a remote appears under its host and nowhere else,
+    which is what the join is for.
+
+    It renders nothing at all when there is none, because a heading over an
+    empty rule promises a place that does not exist yet. Making a design is on
+    the page's own heading, where it does not depend on this.
+  */
   return (
-    <List>
-      {local.map((each) => (
-        <RepositoryRow
-          key={each.repository.id}
-          repository={each}
-          onForget={forget}
-          workspaceId={workspaceId}
-        />
-      ))}
-    </List>
+    <PageSection title="This browser">
+      <List>
+        {local.map((each) => (
+          <RepositoryRow
+            key={each.repository.id}
+            repository={each}
+            onForget={forget}
+            workspaceId={workspaceId}
+          />
+        ))}
+      </List>
+    </PageSection>
   );
 }
 
@@ -284,33 +284,7 @@ export function RepositoryRow({ repository, onForget, workspaceId, href }: Repos
  * doing exactly what it said.
  */
 export function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
-  const { origin } = repository;
-  /*
-   * The remembered branch rides on the LINK, not on what a bare URL means.
-   *
-   * Omitting `?branch=` is `main`, always and for everyone — otherwise the same
-   * address opens two different designs for two people and tells both of them
-   * it is the default. So the memory changes where this SENDS you rather than
-   * how the destination reads its own address, and the URL you arrive at says
-   * out loud which branch you got.
-   *
-   * `useSyncExternalStore` rather than an effect, because `localStorage` does
-   * not exist on the server and a href that differed between the two renders
-   * is a hydration mismatch. Its third argument is the server snapshot — the
-   * plain link, which is correct until the browser can say otherwise — and it
-   * is the one hook that expresses "this value has a different answer on each
-   * side" without a `setState` in an effect.
-   */
-  const remembered = useSyncExternalStore(
-    subscribeToNothing,
-    () => recallBranch(workspaceId, repository.repository.id, toDesignPath(design)),
-    () => undefined,
-  );
-
-  const path = origin
-    ? sceneHref.repositoryDesign(origin.host, origin.projectPath, design)
-    : sceneHref.localDesign(repository.repository.id, design);
-  const href = remembered === undefined ? path : `${path}?branch=${encodeURIComponent(remembered)}`;
+  const href = useDesignHref(repository, design, workspaceId);
 
   return (
     // The mark rather than a bare slug: these sit under a repository's name in a
