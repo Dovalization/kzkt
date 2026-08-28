@@ -4323,3 +4323,27 @@ the diff**, and the alternative — assuming it was mine and hunting — is the 
 The pieces were verified individually instead: the clone live through the proxy at GitHub's own sha,
 the pre-migration marker against the real working copies in this browser, and all three conflict
 answers under test.
+
+### The 404 was a token, and the migration then ran for real
+
+The unrelated 404 had a simpler cause than "an installation grant changed": the GitHub App user
+token **expired during the session**. The git proxy answered 200 with a full ref advertisement at
+one point in the evening and `401 Invalid username or token` an hour later, with the same
+credential, on the same repository — which also dates the earlier live measurements as real rather
+than as something the expiry invalidated.
+
+`listRepositories` was already handling it correctly, and the host page's copy said exactly the
+right thing: _"GitHub rejected this connection… Signing in again replaces it — granting repository
+access will not help while the connection itself is refused."_ That sentence exists because of a
+defect fixed on 2026-08-25, where a dead token rendered as "you have not chosen repositories yet"
+and sent somebody to redo a consent step that was already correct. It earned its keep here: the
+diagnosis came off the page rather than out of the code.
+
+**And then the migration ran end to end**, which is the one thing this phase most needed to see
+outside a test. Two requests through the proxy — `info/refs` and `git-upload-pack`, 29 KB in
+1281 ms — and the History panel went from a single `Snapshot of main` to **71 commits under their
+own authors**, headed by `e2a266e`. That is GitHub's own sha for `main`, and the status bar prints
+it beside the branch name. The whole phase is that one number being the same on both sides.
+
+The tree was clean, so it migrated silently and the conflict dialog stayed shut — the correct branch
+of that decision, taken rather than skipped.

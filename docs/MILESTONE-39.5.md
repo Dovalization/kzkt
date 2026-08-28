@@ -254,11 +254,15 @@ decisions created rather than left behind:
 - ~~Whether the conflict dialog should be told it is a migration, or infer it.~~ **Answered in the
   build (2026-08-27): told.** `diverged.reason` carries `"migrated"`. See Step 1.
 
-What the build added to this list instead:
+- ~~The migration has not been exercised end to end in a browser.~~ **It has, later the same day.**
+  The blocker was a GitHub App user token that expired mid-session — the git proxy answered 200 at
+  21:5x and 401 an hour later, and `listRepositories` returned `unauthorized`, which the host page
+  already renders as "GitHub rejected this connection… Signing in again replaces it." Signing in
+  again cleared it, which is the remedy that copy names and the only one available: a GitHub App
+  with expiring user tokens and no refresh token has nothing to renew.
 
-- **The migration has not been exercised end to end in a browser.** Its pieces have — the clone
-  live, the detection against the real pre-39.5 copy, and all three conflict answers under test —
-  but the whole path has not run, because the design route 404s for an unrelated reason: `reach()`
-  gets nothing from `listRepositories()`, which reproduces on the commit BEFORE this work and so is
-  an expired or changed installation grant rather than anything here. Worth clearing before Step 3,
-  since Step 3 is where the port shrinks and `listRepositories` is the method that survives.
+  **Then the migration ran, on a real pre-39.5 working copy.** Two proxy requests — `info/refs` and
+  `git-upload-pack`, 29 KB, 1281 ms — and the panel went from one synthetic commit to **71 real
+  ones**, under their own authors, headed by `e2a266e`: GitHub's own sha for `main`. The tree was
+  clean, so it migrated silently and no conflict dialog appeared, which is the correct branch of
+  that decision rather than an untested one. Nothing is left open at this gate.
