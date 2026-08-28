@@ -212,9 +212,32 @@ dialog is the wrong default and the sentence is the whole feature.
 
 # Reopened — the merge base exists
 
-**Scoped 2026-08-28, after Phase 39.5.** Not built. Everything above is built and stays built;
+**Scoped and built 2026-08-28, after Phase 39.5.** Everything above is built and stays built;
 this is a fifth section rather than a rewrite, because nothing in the shape is wrong — the
 constraint it was derived from is.
+
+**Verified against a real divergence on `Dovalization/test-kzkt-repo`**, twice. The first
+walkthrough is the one the phase exists for: an edit, a local commit, a rejected push, a
+**reload**, and then a sync — the case where the third answer used to disappear. The dialog said
+_"You both started from `e2a266e`"_, offered the replay, and the commit it pushed —
+`8b5d3e8`, parented on the remote's `74b61ad` — held the remote's cache node and this copy's
+`replicas: 7`. Both survived, and neither side's work was in a session log any more.
+
+**Two things the walkthrough changed, and both were labels rather than mechanism.** A replayed
+edit's label reaches the commit-message DRAFT, so a registry-free namer put
+`01e4c4a3-3baf-478e-bb79-4dfda00a58ce ×4 → ×7` in front of somebody — `toChangeset` takes a
+namer now, defaulting to id-or-label, and the binding supplies the registry-backed one. And the
+dialog's node line led with "0 nodes behave differently" whenever the only thing to report was a
+node one side had, then said "1 are only in theirs"; it is a clause per non-zero count.
+
+**One dead end found and not fixed, because it is neither new nor in this scope.** A working copy
+whose design file will not parse cannot be recovered from inside the app: `repository-design.tsx`
+opens the working copy, reads the file and parses it BEFORE the binding mounts, so the fetch that
+would bring a good version from the remote never runs. Reached here only by pushing hand-written
+invalid YAML through the provider's API — which is what `kzkt check` in a repository's own CI
+exists to prevent — and escaped by opening the OTHER design in the same repository, whose file
+parses, which fast-forwards the shared working copy. Worth writing down because the escape is not
+discoverable.
 
 ## The constraint, falsified
 

@@ -1752,11 +1752,12 @@ out loud, protecting whatever was uncommitted at that moment.
 
 ### Phase 39 — a conflict is two designs you can run
 
-**Built 2026-08-27, and reopened 2026-08-28.** The constraint below — "there is no merge base and
-there cannot be" — was falsified by Phase 39.5, which is the phase that came after it: the working
-copy clones instead of snapshotting and the push sends a packfile instead of replaying, so the two
-histories share commits and `findMergeBase` returns one. `docs/MILESTONE-39.md`'s last section
-scopes it in four steps, and the headline is not a new answer. **It is that replay stops depending
+**Built 2026-08-27, reopened and rebuilt 2026-08-28.** The constraint below — "there is no merge
+base and there cannot be" — was falsified by Phase 39.5, which is the phase that came after it: the
+working copy clones instead of snapshotting and the push sends a packfile instead of replaying, so
+the two histories share commits and `findMergeBase` returns one. `docs/MILESTONE-39.md`'s last
+section has the four steps and what a real divergence changed about them, and the headline is not a
+new answer. **It is that replay stops depending
 on the tab** — `replayOntoTheirs` replays the SESSION's command log, a reload empties it, and
 meeting a conflict almost always means a reload, so the third answer is usually not on offer. A
 changeset derived from the base comes out of the repository rather than out of memory. Second, it
@@ -1765,6 +1766,15 @@ disjoint elements is a set intersection over ids, not a resemblance. **The half 
 falsification is the half that never depended on it** — this is still not a git merge, because a
 design file has no reader who could resolve a conflict marker, and markers would stop it parsing
 at all.
+
+**Verified on a real repository, and the walkthrough changed two labels.** An edit, a local commit,
+a rejected push, a RELOAD and a sync — the case where the third answer used to disappear — replayed
+onto the remote's version and pushed a commit holding both sides' work. A replayed edit's label
+reaches the commit-message draft, so `toChangeset` takes a namer rather than printing a uuid at
+somebody; and the dialog's node line is a clause per non-zero count instead of "0 nodes behave
+differently, 1 are only in theirs". A working copy whose file will not parse is still a dead end —
+the parse happens before the binding that could fetch a good version mounts — which is not new and
+is written down where it was found.
 
 **Built 2026-08-27.** Full breakdown in `docs/MILESTONE-39.md`, which has what the build changed —
 one guard, `hasReplayable()`, because replaying an empty history onto theirs IS take-theirs and

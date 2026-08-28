@@ -4500,3 +4500,115 @@ keeping is `StatusBar`, which waited for a dirty tree that could never arrive: m
 opens a working copy, opening one CLONES since Phase 39.5, and Storybook serves no proxy. Every
 canvas story with a remote-backed scene needs seeding now, which is why the loader lives beside
 the fixture rather than in the file that first needed it.
+
+---
+
+## Phase 39, reopened — the merge base that could not exist
+
+`docs/MILESTONE-39.md` has a section called **"The constraint, proved before scoping"**. It says
+there is no merge base and there cannot be one, and it was right when it was written: the working
+copy's history was snapshots and a push REPLAYED commits through the provider API under new shas,
+so the two lines shared no commit by construction. Everything the phase built follows from that —
+two whole designs rather than a merge, three answers rather than hunks.
+
+Phase 39.5 falsified it four days later. The working copy clones and the push sends a packfile, so
+the histories share commits; `reconcile` already leans on this, because its fast-forward test is
+`mine.some((entry) => entry.oid === theirs)` — an ancestry question that could not previously be
+asked. `git.findMergeBase` returns a commit.
+
+**The interesting part is which half of the constraint survived.** "So this is not a git merge and
+must not present itself as one" reads like a consequence of "there is no ancestor", and it is not.
+A design file is `canonicalDesignForm` rendered by a writer; nobody opens it in a text editor. So
+`git.merge` with `abortOnConflict: false` would put `<<<<<<<` into a YAML file that then does not
+parse, and the design would stop being a design in order to describe a disagreement about itself.
+`mergeDriver` is available and is the same mistake one layer in: it hands back `mergedText`, and
+text is the level this document is wrong at. **The base is used; `git.merge` is not.**
+
+### The headline is not a new answer
+
+The obvious thing to build with a merge base is a fourth button. That would have been wrong twice
+over — the phase already established that replay is _"the composition of the other two answers
+rather than a third mechanism"_, and a base makes that composition AVAILABLE rather than adding to
+it.
+
+What it actually fixes is a guard the original build added and wrote down honestly:
+
+> `replayOntoTheirs` is offered only when `hasReplayable()` — `rebase` replays the store's PENDING
+> history, and nothing advances `persistedThrough` on the git path, so that is the session's
+> command log and it is empty after a reload.
+
+Arriving at a conflict almost always MEANS a reload. So the third answer was usually not on offer,
+and the dirty-tree walkthrough the day before had already caught the dialog promising it in prose
+while the button was hidden. A changeset derived from the base comes out of the repository rather
+than out of memory: it survives the reload by not being remembered.
+
+The second thing it buys is narrower and more satisfying. The phase rejected ranking the answers
+by which edits _look_ independent — "both touched the cache, they touched opposite ends" — on the
+rule that **a claim derived from a computation is defensible; a claim derived from a resemblance is
+not**. With a base, "different elements" is a set intersection over ids. The rejected heuristic
+becomes a computation, and the rule that rejected it is what lets it back in.
+
+### `toChangeset`, and the order that is the whole subtlety
+
+A changeset is a diff read as edits: `diffDesigns` says WHICH elements moved, the two documents say
+what they became. Commands rather than a document splice, per invariant 8, so the integrity rules
+run and a merge lands in the timeline as edits.
+
+Ordering is where the bodies are. `removeNode` cascades — it takes the edges that referred to the
+node — so a node removed before an explicit `removeEdge` leaves that command with nothing to
+remove, and a dropped command in a merge is work silently lost. Edges before nodes among the
+removals; nodes before anything that names one.
+
+The acceptance is a property, and `diffDesigns` already earns it: it is documented and tested as
+complete with respect to `canonicalDesignForm`. So **applying `toChangeset(base, after)` to `base`
+must reproduce `after` in canonical form**, for every command arm that moves it — keyed by op, so a
+new arm is a missing key rather than a forgotten line. All twenty-five cases passed first run,
+which is the diff's completeness property paying for itself rather than luck.
+
+The one case ids cannot see is the cascade from the other side: my `removeNode X` replayed onto a
+`theirs` that added an edge to `X` is a conflict even though the two changesets name different
+elements throughout. That is why `isDisjoint` takes designs rather than two key sets.
+
+### What a real divergence found that 1655 tests did not
+
+The mechanism was green — including a binding test with a real IndexedDB clone, real git objects
+and a real merge base, whose two halves each die under mutation. So the walkthrough on
+`Dovalization/test-kzkt-repo` was for the parts a test cannot see.
+
+It worked on the first try, which was not the interesting outcome. An edit, a local commit, a
+rejected push, a **reload**, a sync: the dialog said _"You both started from `e2a266e`"_, offered
+the replay, and pushed `8b5d3e8` on top of the remote's `74b61ad` holding both the remote's cache
+node and this copy's `replicas: 7`.
+
+The interesting outcome was the commit-message DRAFT on the next edit:
+
+> `01e4c4a3-3baf-478e-bb79-4dfda00a58ce ×4 → ×7`
+
+A replayed edit's label does not stay in a toast — it becomes a history entry, and the draft
+message is built from history entry labels. `toChangeset` lives in the package, so it had no
+registry and fell back to `node.label ?? id`; a node is unlabelled until somebody renames one, so
+that fallback is the common case rather than the rare one. `describe-changes.ts` had this written
+down four phases ago — _"Node ids are useless on their own"_ — about a different surface.
+
+The fix is the shape the engine already uses for definitions: `toChangeset` takes a NAMER, the way
+`solve` and `ruleContext` take components, and the binding supplies the registry-backed one.
+
+A second, smaller one came from the same screen. The node line read _"0 nodes behave differently, 1
+are only in theirs and 0 only in yours."_ — a leading clause about nothing, and a plural verb on
+one. It is a clause per non-zero count now.
+
+### The dead end, written down rather than fixed
+
+Recovering the walkthrough took longer than running it, because a mid-test push of hand-written
+YAML with `from: <id>` instead of `from: { node: <id> }` put an unparseable design on the remote,
+and taking it left the working copy pinned there.
+
+**There is no route back from inside the app.** `repository-design.tsx` opens the working copy,
+reads the file and parses it BEFORE the binding mounts — and the binding is what fetches. So a
+working copy holding a bad commit cannot reach a remote that has since been fixed. The escape was
+to open the OTHER design in the same repository, whose file parses, which mounts a binding, which
+fetches, which fast-forwards the shared working copy.
+
+Not new, not caused by anything here, and genuinely hard to reach — `kzkt check` in a repository's
+own CI exists to keep invalid files out. It is in the milestone because the escape is not something
+anybody would find.
