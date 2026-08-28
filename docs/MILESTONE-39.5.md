@@ -257,6 +257,17 @@ decisions created rather than left behind:
 - ~~Whether the conflict dialog should be told it is a migration, or infer it.~~ **Answered in the
   build (2026-08-27): told.** `diverged.reason` carries `"migrated"`. See Step 1.
 
+  **And answered by HALF, which running the path found.** The binding passed the reason and the
+  dialog never read it, so a migration still opened under "main moved under your work" — the exact
+  sentence this decision exists to avoid, with the mechanism to avoid it already in place and
+  unused. The gate note said the question was settled; what was settled was the state, not the
+  copy.
+
+  A second one came out of the same run. The description offered "pick one, or replay yours onto
+  theirs" while the replay button was hidden — `hasReplayable()` is false after a reload, and
+  arriving at a migration MEANS a reload, so the hidden case is the common one there rather than
+  the edge. The sentence names the choices that are actually on screen now.
+
 - ~~The migration has not been exercised end to end in a browser.~~ **It has, later the same day.**
   The blocker was a GitHub App user token that expired mid-session — the git proxy answered 200 at
   21:5x and 401 an hour later, and `listRepositories` returned `unauthorized`, which the host page

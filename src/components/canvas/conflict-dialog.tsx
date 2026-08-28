@@ -27,14 +27,19 @@ import { useSolution, useSolveInput } from "./solution-provider";
 import type { SolveInput } from "kzkt/simulation/output";
 
 /**
- * A branch that moved under your work, as two designs you can read.
+ * Two designs with no shared commit, as two designs you can read.
  *
- * **There is no merge here and there cannot be.** The working copy's history is
- * snapshots and a push replays commits under new shas, so the two lines share
- * no commit by construction — no three-way, no markers, no `ours`/`theirs`, all
- * of which name a common ancestor that does not exist. What there is instead is
- * two complete designs, which is a comparison this app is unusually well
- * equipped to make. `docs/MILESTONE-39.md`
+ * **There is no merge here.** Phase 39 said "and there cannot be", because the
+ * working copy's history was snapshots and a push replayed commits under new
+ * shas — so the two lines shared no commit BY CONSTRUCTION. Phase 39.5 made the
+ * working copy a clone, so a merge base exists now and this dialog kept its
+ * shape anyway: two complete designs is a better answer than conflict markers
+ * in a file nobody edits by hand, and it is a comparison this app is unusually
+ * well equipped to make. `docs/MILESTONE-39.md`, `docs/MILESTONE-39.5.md`
+ *
+ * **Two situations reach it.** A branch that moved under uncommitted work, and a
+ * pre-39.5 working copy whose synthetic history had to be replaced. Identical
+ * state, different sentence — see `reason` below.
  *
  * **A dialog rather than a second board**, and that is not a compromise:
  * `solve()` is pure and cheap, so running their version is a CALL, not a
@@ -170,17 +175,59 @@ export function ConflictDialog() {
 
   const isDirty = changes.length > 0;
 
+  /*
+   * **Replay is not always on offer, so the copy cannot always promise it.**
+   * `rebase` replays the store's PENDING history, and nothing advances
+   * `persistedThrough` on the git path — so after a reload that history is
+   * empty, replaying nothing onto theirs IS take-theirs, and the button is
+   * hidden. This is what stops the sentence above it offering a third choice
+   * that is not there.
+   *
+   * Found by running a migration rather than by reading one: arriving at a
+   * migration MEANS a reload, so the hidden-button case is the common one there
+   * rather than the edge.
+   */
+  const canReplay = repository.hasReplayable();
+  const choices = canReplay ? "pick one, or replay yours onto theirs" : "pick one";
+
   return (
     <Dialog open>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
+          {/*
+            **Two sentences for one state, which is what `reason` is for.** The
+            situation is identical either way — two designs, no shared commit —
+            and "the branch moved under your work" is simply false of a
+            migration: the branch did not move, the substrate under it did.
+            Inferring which from the state would be one state meaning two
+            things, so `repository-binding.ts` says which. `docs/MILESTONE-38.md`
+            records where that lesson came from.
+          */}
           <DialogTitle>
-            <span className="font-mono">{branch}</span> moved under your work
+            {diverged.reason === "migrated" ? (
+              <>This design&rsquo;s history was rebuilt</>
+            ) : (
+              <>
+                <span className="font-mono">{branch}</span> moved under your work
+              </>
+            )}
           </DialogTitle>
           <DialogDescription>
-            It is at <span className="font-mono">{diverged.sha.slice(0, 7)}</span> on the
-            repository, and this copy has changes of its own. There is no common commit to merge
-            from, so these are two whole designs — pick one, or replay yours onto theirs.
+            {diverged.reason === "migrated" ? (
+              <>
+                This browser held <span className="font-mono">{branch}</span> as a snapshot rather
+                than a clone, so its history shared no commit with the repository and had to be
+                replaced. The repository is at{" "}
+                <span className="font-mono">{diverged.sha.slice(0, 7)}</span>, and the work you had
+                not committed is still here — {choices}.
+              </>
+            ) : (
+              <>
+                It is at <span className="font-mono">{diverged.sha.slice(0, 7)}</span> on the
+                repository, and this copy has changes of its own. There is no common commit to merge
+                from, so these are two whole designs — {choices}.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -235,7 +282,7 @@ export function ConflictDialog() {
           <Button variant="outline" disabled={isWorking || isDirty} onClick={onTakeTheirs}>
             Take theirs
           </Button>
-          {repository.hasReplayable() && (
+          {canReplay && (
             <Button variant="outline" disabled={isWorking || isDirty} onClick={onReplay}>
               Replay mine onto theirs
             </Button>
