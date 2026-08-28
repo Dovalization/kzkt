@@ -10,7 +10,7 @@ import { createSolveCache } from "kzkt/simulation/cache";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { type Commit, commits as readCommits } from "@/workspace/storage/history";
-import { remoteHeldOids } from "@/workspace/storage/push";
+import { remoteHeldOids } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
 import { describeChanges } from "./describe-changes";

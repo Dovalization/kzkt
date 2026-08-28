@@ -376,8 +376,10 @@ src/                                               ← AGPL-3.0
                               read-design write-design provider-port
                                                      ← impure: fetch, next/headers
   workspace/     git in the browser — repository workspace status
-                 storage/     filesystem working-tree history working-copy
+                 storage/     filesystem working-tree history refs remote
+                              workspace bundle scratch last-branch
                                                      ← impure: IndexedDB. client-only
+                              one module per git noun — see below
   render/        Pixi — draws a resolved BoardViewState and nothing else
   scenario/      storage/     attempt autosave      ← impure: IndexedDB. client-only
   shared/  lib/    the frame's vocabulary — colours, format, initials, icons
@@ -387,6 +389,30 @@ src/                                               ← AGPL-3.0
   proxy.ts       Next 16 middleware
 .storybook/      main.ts preview.tsx stubs/ — see below
 ```
+
+**`workspace/storage/` is one module per git noun**, and it earned that at Phase 39.5
+rather than being designed. Before it, the split was by MECHANISM — `working-copy.ts`,
+`push.ts`, `publish.ts` — which was honest while a push genuinely was its own subsystem:
+commits replayed one REST write at a time, minting shas the browser could not predict.
+Once the working copy became a clone and a push became a packfile, those three names
+described a substrate that no longer existed, and a `push.ts` that could not push is the
+same failure mode as an ESLint glob matching nothing. The nouns now are the working
+tree, the history, the refs, the remote, and the repositories themselves:
+
+| Module            | Subject                                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| `filesystem.ts`   | the disk — LightningFS over IndexedDB                                  |
+| `working-tree.ts` | files                                                                  |
+| `history.ts`      | commits                                                                |
+| `refs.ts`         | branches, tracking refs, and how far a branch has drifted              |
+| `remote.ts`       | the origin: who it is, and every operation that reaches it             |
+| `workspace.ts`    | the repositories in a workspace — opened, listed, published, forgotten |
+
+**`remote.ts` is the only module in this context that touches the wire**, which is what
+lets every other one be a pure local-disk operation and what lets a test stub exactly one
+thing. Keeping it that way is the rule; `publishTo` lives in `workspace.ts` rather than
+beside `pushBranch` because it needs `forgetRepository`, and the other direction needs
+`readOrigin` — putting it in `remote.ts` makes the two import each other.
 
 `board/` looks like it belongs in the package and does not: it is pure and fenced, but it
 is canvas geometry, and a CLI has no camera.

@@ -19,7 +19,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/shared/utils/cn";
-import { publishTo } from "@/workspace/storage/publish";
+import { publishTo } from "@/workspace/storage/workspace";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { ReactElement } from "react";

@@ -1,5 +1,5 @@
-import { createBranch, listBranches, resetToRemoteBranch } from "@/workspace/storage/branches";
 import { commit } from "@/workspace/storage/history";
+import { createBranch, listBranches, resetToRemoteBranch } from "@/workspace/storage/refs";
 
 import type { RepositoryId } from "@/workspace/repository";
 import type { CommitAuthor } from "@/workspace/storage/history";

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { createBundle } from "@/workspace/storage/bundle";
 import { commits } from "@/workspace/storage/history";
-import { countUnpushed } from "@/workspace/storage/push";
+import { countUnpushed } from "@/workspace/storage/refs";
 import { createScratchDesign } from "@/workspace/storage/scratch";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories } from "@/workspace/storage/workspace";

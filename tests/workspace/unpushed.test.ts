@@ -3,10 +3,9 @@ import "fake-indexeddb/auto";
 import { writeRef } from "isomorphic-git";
 import { describe, expect, it } from "vitest";
 
-import { createBranch } from "@/workspace/storage/branches";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, head } from "@/workspace/storage/history";
-import { countUnpushed, remoteHeldOids } from "@/workspace/storage/push";
+import { countUnpushed, createBranch, remoteHeldOids } from "@/workspace/storage/refs";
 import { writeFile } from "@/workspace/storage/working-tree";
 
 import { asCloned } from "./as-cloned";

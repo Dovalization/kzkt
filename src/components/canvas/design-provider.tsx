@@ -79,7 +79,7 @@ export interface BoundRepository {
   /**
    * Delete a branch, taking any commits only it has with it.
    *
-   * Refuses the branch HEAD is on, the way git does — see `branches.ts`.
+   * Refuses the branch HEAD is on, the way git does — see `refs.ts`.
    */
   dropBranch: (name: string) => Promise<boolean>;
   draftMessage: () => DraftMessage;

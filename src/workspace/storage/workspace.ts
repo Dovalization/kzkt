@@ -4,12 +4,13 @@ import {
   originUrl,
   type Repository,
   type RepositoryId,
+  type RepositoryOrigin,
   repositoryRoot,
 } from "@/workspace/repository";
-import { readCurrentBranch } from "@/workspace/storage/branches";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { countUnpushed } from "@/workspace/storage/push";
-import { readOrigin } from "@/workspace/storage/working-copy";
+import { commits } from "@/workspace/storage/history";
+import { countUnpushed, readCurrentBranch } from "@/workspace/storage/refs";
+import { cloneRepository, pushBranch, readOrigin, recordOrigin } from "@/workspace/storage/remote";
 import { changes, workingPaths } from "@/workspace/storage/working-tree";
 import {
   EMPTY_WORKSPACE,
@@ -20,7 +21,20 @@ import {
 } from "@/workspace/workspace";
 
 /**
- * What this browser is holding, read off the disk.
+ * The repositories in a workspace, and their whole life: opened, listed,
+ * published, forgotten.
+ *
+ * **It gained the lifecycle when the substrate changed.** `openWorkingCopy`
+ * lived in a working-copy module that was mostly a snapshot commit and the
+ * machinery beneath it; once opening meant cloning, what was left was one
+ * function about whether a repository is here yet — which is this module's
+ * subject. `publishTo` came from a publish module that was a replay
+ * protocol and is now three calls, and it belongs beside `forgetRepository` because letting
+ * go of the local copy is the last of them. `docs/MILESTONE-39.5.md`
+ *
+ * The ordering constraint that decided it: `publishTo` needs `forgetRepository`
+ * and `readRepositories` needs `readOrigin`, so putting publishing in
+ * `remote.ts` would have made the two modules import each other.
  *
  * **There is no manifest, and that is the decision rather than an omission.**
  * Every field a workspace row needs is already somewhere git keeps it — the
@@ -163,4 +177,79 @@ const removeTree = async (workspaceId: string, path: string): Promise<void> => {
   }, Promise.resolve());
 
   await fs.rmdir(path).catch(() => undefined);
+};
+
+export interface OpenedWorkingCopy {
+  /** Whether this call created the repository, or found one already there. */
+  created: boolean;
+}
+
+/**
+ * Open the working copy, cloning it the first time.
+ *
+ * Named for what a caller wants rather than for what happens on the first call:
+ * opening is what every caller is doing, and whether that also had to fetch the
+ * repository is the return value rather than the point.
+ *
+ * **Idempotent, and that is what protects uncommitted work.** Opening a design
+ * a second time must not overwrite a working tree somebody has edited since, so
+ * a repository that already has a commit is left exactly as it is — which is
+ * also what makes cloning safe to attempt here at all, since `clone` into a
+ * directory that already holds a repository is an error rather than a no-op.
+ *
+ * **No `RemoteState` argument, and its absence is most of the phase.** This
+ * used to take the sha and bytes the SERVER had read while rendering the page,
+ * because they were the only way to have any content at all. A clone brings its
+ * own, so the page's reading is no longer a seed — leaving the caller free to
+ * treat it as what it actually is, an observation of where the branch was.
+ */
+export const openWorkingCopy = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: RepositoryOrigin,
+  branch: string,
+): Promise<OpenedWorkingCopy> => {
+  if ((await commits(workspaceId, id, 1)).length > 0) return { created: false };
+
+  await cloneRepository(workspaceId, id, origin, branch);
+  return { created: true };
+};
+
+export interface Published {
+  /** The branch the commits landed on. */
+  branch: string;
+}
+
+/**
+ * Send this repository to a remote it has never had, and let go of it.
+ *
+ * **The local copy is discarded on purpose.** A repository holds MANY designs,
+ * so renaming this directory to the one the address maps to would produce "the
+ * working copy of acme/platform" containing a single design — and where
+ * somebody already had a copy of that repository, two working copies of one
+ * repository side by side. The commits are on the remote when this returns, so
+ * the design is now an ordinary design in an ordinary repository, and its
+ * working copy gets built the way every other one is: cloned, when it is
+ * opened.
+ *
+ * **Nothing is lost, and now that is provable rather than argued.** The old
+ * version said the local shas differed from the replayed ones and nothing
+ * compared them, which was true and asked for trust. The shas are the same
+ * number on both sides now.
+ */
+export const publishTo = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: RepositoryOrigin,
+  defaultBranch: string,
+): Promise<Published> => {
+  const branch = (await readCurrentBranch(workspaceId, id)) ?? defaultBranch;
+
+  // The origin first, because `push` reads `remote.origin.url` to know where
+  // it is going — recording the address IS the configuration step.
+  await recordOrigin(workspaceId, id, origin);
+  await pushBranch(workspaceId, id, branch);
+  await forgetRepository(workspaceId, id);
+
+  return { branch };
 };

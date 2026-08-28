@@ -156,11 +156,12 @@ export const readFileAt = async (
  * Empty for a ref that resolves to nothing, which is not an error: a repository
  * with no commits holds no files, and so does a commit that is not there.
  *
- * Exported because `push.ts` asks the same question of two commits at once —
- * what a commit changed is its blobs against its parent's, which is this map
- * twice and `toChanges` between them.
+ * Not exported. It was, for a replay that asked the same question of two
+ * commits at once — what a commit changed is its blobs against its parent's,
+ * which is this map twice with `toChanges` between them. A packfile carries the
+ * objects, so nothing outside this file has needed it since Phase 39.5.
  */
-export const blobsAt = async (
+const blobsAt = async (
   workspaceId: string,
   id: RepositoryId,
   ref: string,

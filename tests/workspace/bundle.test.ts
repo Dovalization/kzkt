@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { createBranch } from "@/workspace/storage/branches";
 import { createBundle } from "@/workspace/storage/bundle";
 import { commit } from "@/workspace/storage/history";
+import { createBranch } from "@/workspace/storage/refs";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 /**

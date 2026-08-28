@@ -10,7 +10,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { Workspace } from "@/components/canvas/workspace";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import { ensureOnBranch } from "@/workspace/storage/branches";
+import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { CanvasScene } from "@/app/scenes";

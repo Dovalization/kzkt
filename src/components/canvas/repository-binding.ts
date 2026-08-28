@@ -5,21 +5,23 @@ import { deleteRemoteBranch, listRemoteBranches } from "@/app/designs/repository
 import { conflictAnswers } from "@/components/canvas/conflict-resolution";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
+import { createBundle } from "@/workspace/storage/bundle";
+import { commit, commits, head } from "@/workspace/storage/history";
 import {
   checkoutBranch,
+  countUnpushed,
   createBranch,
   deleteBranch,
   ensureOnBranch,
   listBranches,
   readCurrentBranch,
+  readRemoteBase,
+  remoteHeldOids,
   resetToRemoteBranch,
-} from "@/workspace/storage/branches";
-import { createBundle } from "@/workspace/storage/bundle";
-import { commit, commits, head } from "@/workspace/storage/history";
-import { countUnpushed, remoteHeldOids } from "@/workspace/storage/push";
+} from "@/workspace/storage/refs";
+import { recordOrigin } from "@/workspace/storage/remote";
 import { cloneRepository } from "@/workspace/storage/remote";
 import { fetchRemote, isPreMigration, pushBranch } from "@/workspace/storage/remote";
-import { openWorkingCopy, readRemoteBase, recordOrigin } from "@/workspace/storage/working-copy";
 import {
   branchesHolding,
   changes,
@@ -28,6 +30,7 @@ import {
   readFileAt,
   writeFile,
 } from "@/workspace/storage/working-tree";
+import { openWorkingCopy } from "@/workspace/storage/workspace";
 import { forgetRepository } from "@/workspace/storage/workspace";
 
 import { initialSnapshot } from "./repository-snapshot";
@@ -155,13 +158,13 @@ export interface RepositoryBinding {
    * Create a branch and move onto it.
    *
    * From HEAD by default, which carries uncommitted work along. Naming another
-   * `from` makes it a checkout, so it needs a clean tree — see `branches.ts`.
+   * `from` makes it a checkout, so it needs a clean tree — see `refs.ts`.
    */
   startBranch(name: string, from?: string): Promise<void>;
   /**
    * Delete a branch, taking any commits only it has with it.
    *
-   * Refuses the branch HEAD is on, the way git does — see `branches.ts`. The
+   * Refuses the branch HEAD is on, the way git does — see `refs.ts`. The
    * caller confirms first: a local branch's commits may exist nowhere else.
    */
   dropBranch(name: string): Promise<boolean>;
@@ -855,7 +858,7 @@ export const bindRepository = (
      * Move to a branch, and put on screen whatever it holds.
      *
      * The checkout rewrites the working tree — `git checkout`'s own behaviour,
-     * which `branches.ts` records rather than softens — so the store has to
+     * which `refs.ts` records rather than softens — so the store has to
      * adopt what landed. Without that the board would keep showing the branch
      * you left while the disk held the one you moved to, which is the
      * disagreement this phase exists to not have.

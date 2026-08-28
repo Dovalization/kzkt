@@ -7,6 +7,10 @@ import { createDesignStore } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { listBranches } from "@/workspace/storage/refs";
+
+import type * as RemoteModule from "@/workspace/storage/remote";
+
 const pushBranch = vi.fn();
 const isPreMigration = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 
@@ -19,7 +23,16 @@ const isPreMigration = vi.fn<(...args: unknown[]) => Promise<boolean>>();
  */
 const cloneSeed = { text: "" };
 
-vi.mock("@/workspace/storage/remote", () => ({
+/*
+ * **`importActual` and override only the wire.** `remote.ts` holds the origin's
+ * identity as well as the operations that reach it, and `recordOrigin` /
+ * `readOrigin` are ordinary config reads that these tests want to really run. A
+ * factory listing exports by hand would silently return `undefined` for the
+ * ones it forgot, which is a throw at the call site rather than a failed
+ * assertion.
+ */
+vi.mock("@/workspace/storage/remote", async (importActual) => ({
+  ...(await importActual<typeof RemoteModule>()),
   cloneRepository: async (workspaceId: string, id: string, _origin: unknown, branch: string) => {
     const { writeRef } = await import("isomorphic-git");
     const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
@@ -54,7 +67,6 @@ vi.mock("@/app/designs/repository-actions", () => ({
 
 import { bindRepository } from "@/components/canvas/repository-binding";
 import { toRepositoryId } from "@/workspace/repository";
-import { listBranches } from "@/workspace/storage/branches";
 import { readFile } from "@/workspace/storage/working-tree";
 
 import type { LocalRepositorySnapshot } from "@/components/canvas/repository-binding";

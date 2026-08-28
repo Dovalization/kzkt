@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it } from "vitest";
 
+import { commit, commits } from "@/workspace/storage/history";
 import {
   checkoutBranch,
   createBranch,
@@ -10,8 +11,7 @@ import {
   listBranches,
   readCurrentBranch,
   revertCommit,
-} from "@/workspace/storage/branches";
-import { commit, commits } from "@/workspace/storage/history";
+} from "@/workspace/storage/refs";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 /**

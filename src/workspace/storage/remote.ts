@@ -18,10 +18,12 @@ import { git } from "@/workspace/storage/working-tree";
  * the remote's own names for them. `docs/REAL-GIT.md` has the measurement that
  * made it possible and `docs/MILESTONE-39.5.md` the phase that spends it.
  *
- * **One module because it is one dependency, not because the operations are
- * alike.** Clone, fetch and push are the only things here that need the HTTP
- * client and the proxy route, and keeping them together is what lets every
- * other module in `workspace/` stay a pure local-disk operation.
+ * **One module because it is one subject: the origin.** Who it is —
+ * `recordOrigin` and `readOrigin`, the address git stores plus the one fact a
+ * URL cannot carry — and how we talk to it. Clone, fetch and push are also the
+ * only things in this context that need the HTTP client and the proxy route,
+ * which is what lets every other module in `workspace/` be a pure local-disk
+ * operation and what lets a test stub exactly one thing.
  *
  * **No credential is passed, and that is the design rather than an omission.**
  * `isomorphic-git` takes an `onAuth` callback and every example uses one; this
@@ -141,7 +143,7 @@ export const isPreMigration = async (workspaceId: string, id: RepositoryId): Pro
 /**
  * Send a branch's commits to the remote, as commits.
  *
- * **This is the whole of what Phase 33's `push.ts` did in 219 lines**, and the
+ * **This is the whole of what Phase 33's replay did in 219 lines**, and the
  * difference is not length. That replayed each commit through the provider's
  * REST API against a budget of 500 writes an hour, and the remote minted its
  * own sha for every one — so a local oid and a remote sha were two names for
@@ -220,4 +222,74 @@ export const fastForwardBranch = async (
     ref: branch,
     singleBranch: false,
   });
+};
+
+/**
+ * Where a repository lives, as git records it.
+ *
+ * **`remote.origin.url` and nothing beside it, plus the one fact a URL cannot
+ * carry.** Git already stores a remote's address, so a second record of it is a
+ * second thing to drift — which is the argument `docs/MILESTONE-33.md` makes
+ * for having no workspace manifest at all. What a URL does not say is WHICH
+ * provider is on the other end: `https://git.example.com/team/app.git` could be
+ * either, and the design route needs to know. That goes in config under a fixed
+ * name, which is what config is for, and is not the branch-keyed shape the
+ * library's variable-name regex breaks on.
+ */
+const GIT_PROVIDER_KEY = "kzkt.gitProvider";
+
+/**
+ * Record where this working copy came from.
+ *
+ * **A clone writes `remote.origin.url` itself, and this writes it again on
+ * purpose.** The value is identical, so the write is free; what it buys is that
+ * one function establishes both facts, including for a repository that arrived
+ * some other way. The provider name is the half git has no place for.
+ *
+ * Idempotent, and written on every open rather than only on creation: an
+ * address is not a moving target, so a copy made before this was recorded gets
+ * it the next time it is opened.
+ */
+export const recordOrigin = async (
+  workspaceId: string,
+  id: RepositoryId,
+  origin: RepositoryOrigin,
+): Promise<void> => {
+  const { setConfig } = await import("isomorphic-git");
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  await setConfig({ ...at, path: "remote.origin.url", value: originUrl(origin) });
+  await setConfig({ ...at, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
+};
+
+/**
+ * Where this repository came from, or nothing for one with no remote.
+ *
+ * **`undefined` is a real state**, not a missing value: `git init` with no
+ * remote is a repository with zero destinations, which is what `scratch` is.
+ * A copy made before this was recorded also answers `undefined` and gains an
+ * origin the next time its design is opened.
+ */
+export const readOrigin = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<RepositoryOrigin | undefined> => {
+  const { getConfig } = await import("isomorphic-git");
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  const [url, gitProvider] = await Promise.all([
+    getConfig({ ...at, path: "remote.origin.url" }).catch(() => undefined),
+    getConfig({ ...at, path: GIT_PROVIDER_KEY }).catch(() => undefined),
+  ]);
+  if (typeof url !== "string" || typeof gitProvider !== "string") return undefined;
+
+  // The inverse of `originUrl`, and deliberately narrow: anything this did not
+  // write is not something this can read back, and guessing at a shape it does
+  // not recognise would put a wrong link on the workspace page.
+  const parsed = /^https:\/\/([^/]+)\/(.+?)(?:\.git)?$/.exec(url);
+  const host = parsed?.[1];
+  const projectPath = parsed?.[2];
+  if (host === undefined || projectPath === undefined) return undefined;
+
+  return { gitProvider, host, projectPath };
 };

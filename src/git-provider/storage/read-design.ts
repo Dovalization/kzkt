@@ -116,7 +116,7 @@ export interface OpenedDesign {
    * the working copy has to hash to the blob the remote has. Re-serialising
    * would produce whatever this build's formatter produces, and every
    * difference between that and the committed bytes would open as a change
-   * nobody made. `src/workspace/storage/working-copy.ts`
+   * nobody made. `src/workspace/storage/workspace.ts`
    */
   text: string;
 }

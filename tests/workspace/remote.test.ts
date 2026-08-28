@@ -3,15 +3,14 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 
 import { commits } from "@/workspace/storage/history";
-import {
-  openWorkingCopy,
-  readOrigin,
-  readRemoteBase,
-  recordOrigin,
-} from "@/workspace/storage/working-copy";
+import { readRemoteBase } from "@/workspace/storage/refs";
+import { readOrigin, recordOrigin } from "@/workspace/storage/remote";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
+import { openWorkingCopy } from "@/workspace/storage/workspace";
 
 import { asCloned, ORIGIN } from "./as-cloned";
+
+import type * as RemoteModule from "@/workspace/storage/remote";
 
 /**
  * Giving a remote-backed design a working copy.
@@ -26,7 +25,16 @@ import { asCloned, ORIGIN } from "./as-cloned";
  */
 
 const cloneRepository = vi.fn();
-vi.mock("@/workspace/storage/remote", () => ({
+/*
+ * **`importActual` and override only the wire.** `remote.ts` holds the origin's
+ * identity as well as the operations that reach it, and `recordOrigin` /
+ * `readOrigin` are ordinary config reads that these tests want to really run. A
+ * factory listing exports by hand would silently return `undefined` for the
+ * ones it forgot, which is a throw at the call site rather than a failed
+ * assertion.
+ */
+vi.mock("@/workspace/storage/remote", async (importActual) => ({
+  ...(await importActual<typeof RemoteModule>()),
   cloneRepository: (...args: unknown[]) => cloneRepository(...args),
 }));
 

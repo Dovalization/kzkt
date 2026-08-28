@@ -2,7 +2,7 @@ import { writeRef } from "isomorphic-git";
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
-import { recordOrigin } from "@/workspace/storage/working-copy";
+import { recordOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 /**

@@ -4,7 +4,19 @@ import { commit as makeCommit } from "@/workspace/storage/history";
 import { git, writeFile } from "@/workspace/storage/working-tree";
 
 /**
- * Where a repository is pointing, and moving it.
+ * Refs: where a repository is pointing, and how far it has drifted.
+ *
+ * **Three modules became this one when the substrate changed.** The branch
+ * operations were here already. `readRemoteBase` arrived from the working-copy
+ * module Phase 39.5 dissolved, where it sat
+ * beside a snapshot because the value it read was a local oid standing in for a
+ * remote sha; it reads `refs/remotes/origin/<branch>` and always did, so once
+ * that ref held git's own answer it was simply a ref read. And the unpushed
+ * arithmetic arrived because "how many commits does this branch owe" stopped being
+ * a question about a replay and became a question about two refs.
+ *
+ * A module named for pushing that could not push was the clearest sign the
+ * layout described a substrate that no longer existed. `docs/MILESTONE-39.5.md`
  *
  * The third concern beside the working tree and the history, and it is a
  * concern rather than a convenience: a branch is a pointer into history, and a
@@ -268,4 +280,90 @@ export const resetToRemoteBranch = async (
   await checkout({ ...at, ref: branch, force: true });
 
   return theirs;
+};
+
+/**
+ * The commit the remote is at on this branch, as of the last fetch.
+ *
+ * **Git's own ref, holding git's own sha.** Both halves of that changed in
+ * Phase 39.5 and the function did not: it read `refs/remotes/origin/<branch>`
+ * before, but the value there was a LOCAL oid — the commit whose content the
+ * remote was believed to hold — because a replayed push minted a different sha
+ * on the other side and nothing could compare the two. A clone writes the
+ * remote's actual sha, so this is now the same answer `git rev-parse
+ * origin/<branch>` gives, and comparing it to a sha from the provider is a
+ * comparison rather than a category error.
+ *
+ * `undefined` for a branch the remote has never had, which is a local-only
+ * branch and is a real state rather than a missing one.
+ */
+export const readRemoteBase = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<string | undefined> => {
+  const { resolveRef } = await import("isomorphic-git");
+  return await resolveRef({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: `refs/remotes/origin/${branch}`,
+  }).catch(() => undefined);
+};
+
+/**
+ * Every commit the remote is known to hold, across all of its branches.
+ *
+ * **The union rather than one branch's tracking ref**, and the difference is a
+ * behaviour the old substrate had to fake. A branch started here has no
+ * upstream until it is pushed, so asking only for ITS ref would report a branch
+ * identical to `main` as owing its entire history — which is why there used to
+ * be an `inheritRemoteTracking` that copied a fork point onto a new branch so
+ * its first push would be small. Git does not need telling: an object the
+ * remote has on any branch is an object it has.
+ *
+ * Reachability, not ref equality, because that is what a push negotiates over.
+ */
+export const remoteHeldOids = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<Set<string>> => {
+  const { listRefs, log } = await git();
+  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+
+  const refs = await listRefs({ ...at, filepath: "refs/remotes/origin" }).catch(() => []);
+  const histories = await Promise.all(
+    refs.map(
+      async (ref) => await log({ ...at, ref: `refs/remotes/origin/${ref}` }).catch(() => []),
+    ),
+  );
+
+  return new Set(histories.flat().map((entry) => entry.oid));
+};
+
+/**
+ * How many commits this branch has that the remote does not.
+ *
+ * **Counted against the objects rather than against a recorded boundary**,
+ * which is the difference true shas make. The old version walked to a tracking
+ * ref holding a LOCAL oid and had a third answer — `no-base`, for a boundary
+ * that was no longer in the branch's history and so could not be used. There is
+ * no such state now: a diverged branch simply answers with the commits that are
+ * only here, which is both the true count and what a push would send.
+ */
+export const countUnpushed = async (
+  workspaceId: string,
+  id: RepositoryId,
+  branch: string,
+): Promise<number> => {
+  const { log } = await git();
+
+  const mine = await log({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: branch,
+  }).catch(() => []);
+  if (mine.length === 0) return 0;
+
+  const held = await remoteHeldOids(workspaceId, id);
+  return mine.filter((entry) => !held.has(entry.oid)).length;
 };

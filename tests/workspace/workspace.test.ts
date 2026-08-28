@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { commit } from "@/workspace/storage/history";
-import { recordOrigin } from "@/workspace/storage/working-copy";
+import { recordOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { forgetRepository, readRepositories, readWorkspace } from "@/workspace/storage/workspace";
 import { repositoriesIn } from "@/workspace/workspace";

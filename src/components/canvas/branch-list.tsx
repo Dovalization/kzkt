@@ -36,7 +36,7 @@ interface DeleteBranchProps {
  *
  * **The current branch** is git's own refusal and for git's reason: deleting
  * the ref HEAD points at leaves a repository with no branch and a working tree
- * still full of its files. `branches.ts` enforces it; this is the same rule
+ * still full of its files. `refs.ts` enforces it; this is the same rule
  * said before the click.
  *
  * **The default branch** is this app's, and it closes a break rather than
@@ -74,7 +74,7 @@ const whyNotDelete = (name: string, current: string, fallback: string): string |
  * becomes muscle memory, and a branch name cannot be typed without looking at
  * which row you are on.
  *
- * See `branches.ts` for why this does not refuse an unmerged branch the way
+ * See `refs.ts` for why this does not refuse an unmerged branch the way
  * `git branch -d` does — the guard is here instead.
  */
 export function BranchList({
