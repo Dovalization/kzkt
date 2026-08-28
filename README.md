@@ -20,7 +20,7 @@ against reality.
 
 ## The canvas
 
-![The ingest telemetry scenario swept from its own traffic up to six times it. The event store gives way first, at twice the load.](./docs/media/traffic-sweep.gif)
+![The ingest telemetry scenario swept from its own traffic to sixteen times it. The event store gives way first, at twice the load; by the top every node is over capacity, p99 has gone from 117ms to 885ms and 86% of writes are failing.](./docs/media/traffic-sweep.gif)
 
 Turn the traffic up and the board answers. Outlines go amber and then red,
 utilisation climbs past each component's shedding threshold, and the headline p99
