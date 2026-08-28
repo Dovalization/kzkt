@@ -1,5 +1,6 @@
-import { commit } from "@/workspace/storage/history";
+import { commit, mergeBase } from "@/workspace/storage/history";
 import { createBranch, listBranches, resetToRemoteBranch } from "@/workspace/storage/refs";
+import { readFileAt } from "@/workspace/storage/working-tree";
 
 import type { RepositoryId } from "@/workspace/repository";
 import type { CommitAuthor } from "@/workspace/storage/history";
@@ -14,11 +15,45 @@ import type { CommitAuthor } from "@/workspace/storage/history";
  * chooses between, once, at a moment when the relationship has broken. It also
  * makes the phase's core testable without a binding.
  *
- * There is no merge here and cannot be — the working copy's history is
- * snapshots and a push replays commits under new shas, so the two lines share
- * no commit by construction. What there is instead is two complete designs.
+ * **There is a merge base now, and there is still no text merge.** Phase 39
+ * wrote "and cannot be" here, because the working copy's history was snapshots
+ * and a push replayed commits under new shas. Phase 39.5 made the copy a clone,
+ * so `replayOntoTheirs` can derive what this browser DID rather than replaying
+ * what it still remembers doing — and the answers stay three, because a base
+ * makes the third one AVAILABLE rather than adding a fourth.
  * `docs/MILESTONE-39.md`
  */
+
+/**
+ * The design as it stood at the commit two lines last shared.
+ *
+ * **A conflict's third input, and the one that could not be read before Phase
+ * 39.5** — the working copy's history was snapshots and a push replayed commits
+ * under new shas, so there was no shared commit to read a file at. It is local
+ * and costs no request: the fetch that moved the tracking ref brought the
+ * objects with it.
+ *
+ * `undefined` whenever the answer is not exactly one commit holding exactly one
+ * readable file. `mergeBase` says why that is two real cases rather than a
+ * defensive check, and the caller is then back to comparing two whole designs —
+ * which is what it did for every conflict before a base existed at all.
+ *
+ * No `Design` crosses this boundary, for the reason `ConflictContext` gives
+ * below: bytes in, bytes out.
+ */
+export const readMergeBase = async (
+  where: { workspaceId: string; repositoryId: RepositoryId; designPath: string },
+  mine: string | undefined,
+  theirs: string,
+): Promise<{ sha: string; text: string } | undefined> => {
+  if (mine === undefined) return undefined;
+
+  const sha = await mergeBase(where.workspaceId, where.repositoryId, [mine, theirs]);
+  if (sha === undefined) return undefined;
+
+  const text = await readFileAt(where.workspaceId, where.repositoryId, sha, where.designPath);
+  return text === undefined ? undefined : { sha, text };
+};
 
 /**
  * What a replay commit says it did.
@@ -44,7 +79,7 @@ export interface ConflictContext {
   author: CommitAuthor;
   hasRemote: boolean;
   branch: () => string;
-  diverged: () => { sha: string; text: string } | undefined;
+  diverged: () => { sha: string; text: string; base?: { sha: string; text: string } } | undefined;
   /** Uncommitted work, which is the only thing taking theirs would destroy. */
   isDirty: () => boolean;
   hasReplayable: () => boolean;
@@ -59,8 +94,17 @@ export interface ConflictContext {
    * orchestrates git and asks somebody else to move the document.
    */
   reloadFromDisk: () => Promise<void>;
-  /** Replay this session's edits onto the given design text, reporting both. */
-  replayOnto: (text: string) => { replayed: string[]; dropped: string[] } | undefined;
+  /**
+   * Replay this copy's edits onto the given design text, reporting both.
+   *
+   * The base is what those edits are derived FROM when there is one, and the
+   * session's command log is the fallback when there is not — which is the
+   * difference between an answer that survives a reload and one that does not.
+   */
+  replayOnto: (
+    text: string,
+    baseText: string | undefined,
+  ) => { replayed: string[]; dropped: string[] } | undefined;
   enqueue: (work: () => Promise<void>) => Promise<void>;
   clearDivergence: () => void;
   refresh: () => Promise<void>;
@@ -152,7 +196,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
       });
 
-      const outcome = replayOnto(taken.text);
+      const outcome = replayOnto(taken.text, taken.base?.text);
       if (!outcome) return undefined;
 
       /*

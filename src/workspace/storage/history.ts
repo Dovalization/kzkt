@@ -134,3 +134,37 @@ export const head = async (workspaceId: string, id: RepositoryId): Promise<strin
     ref: "HEAD",
   }).catch(() => undefined);
 };
+
+/**
+ * The commit two lines last had in common, or `undefined` when there is no one
+ * answer.
+ *
+ * **A question that could not be asked before Phase 39.5.** The working copy's
+ * history was snapshots and a push replayed commits under new shas, so the two
+ * lines shared no commit BY CONSTRUCTION — which is what
+ * `docs/MILESTONE-39.md` proved before scoping and what a clone plus a packfile
+ * falsified. It costs no request: the fetch that moved the tracking ref brought
+ * the objects with it.
+ *
+ * Two absences, and both are real rather than defensive. **No base at all**
+ * means unrelated histories, which after 39.5 is the migration case — a
+ * pre-39.5 working copy replaced by a clone. **Several bases** is a criss-cross,
+ * and a recursive merge across them is git work a single-file document does not
+ * earn. Either way the caller is back to two whole designs, which is the answer
+ * that was always available.
+ */
+export const mergeBase = async (
+  workspaceId: string,
+  id: RepositoryId,
+  oids: readonly string[],
+): Promise<string | undefined> => {
+  const { findMergeBase } = await git();
+
+  const bases = await findMergeBase({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    oids: [...oids],
+  }).catch(() => []);
+
+  return bases.length === 1 ? bases[0] : undefined;
+};

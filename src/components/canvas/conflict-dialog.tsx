@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { isDisjoint } from "kzkt/design/changeset";
+import { diffDesigns } from "kzkt/design/diff";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { compareSolves } from "kzkt/simulation/solve-diff";
@@ -19,23 +21,31 @@ import {
 import { toast } from "@/components/ui/toast";
 import { isVisibleChange, signedFixed } from "@/shared/lib/format";
 
+import { describeChanges } from "./describe-changes";
 import { useRepositoryBinding } from "./design-provider";
 import { Reading } from "./inspector/reading";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 
+import type { Design } from "kzkt/design/design";
 import type { SolveInput } from "kzkt/simulation/output";
 
 /**
  * Two designs with no shared commit, as two designs you can read.
  *
- * **There is no merge here.** Phase 39 said "and there cannot be", because the
- * working copy's history was snapshots and a push replayed commits under new
- * shas — so the two lines shared no commit BY CONSTRUCTION. Phase 39.5 made the
- * working copy a clone, so a merge base exists now and this dialog kept its
- * shape anyway: two complete designs is a better answer than conflict markers
- * in a file nobody edits by hand, and it is a comparison this app is unusually
- * well equipped to make. `docs/MILESTONE-39.md`, `docs/MILESTONE-39.5.md`
+ * **There is a merge base and still no text merge.** Phase 39 said "and there
+ * cannot be", because the working copy's history was snapshots and a push
+ * replayed commits under new shas — so the two lines shared no commit BY
+ * CONSTRUCTION. Phase 39.5 made the working copy a clone, and this dialog kept
+ * its shape: two complete designs is a better answer than conflict markers in a
+ * file nobody edits by hand, and markers would stop it parsing at all.
+ * `docs/MILESTONE-39.md`, `docs/MILESTONE-39.5.md`
+ *
+ * **What the base changed is what the dialog can SAY.** One diff compares two
+ * documents and cannot tell you who moved; two diffs from a common ancestor
+ * name each side’s own work, and whether those touched different elements is a
+ * set intersection rather than a resemblance — which is the line Phase 39 drew
+ * between a claim this tool may make and one it may not.
  *
  * **Two situations reach it.** A branch that moved under uncommitted work, and a
  * pre-39.5 working copy whose synthetic history had to be replaced. Identical
@@ -53,7 +63,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  */
 
 /**
- * Their design, solved at the workload this board is running.
+ * Their file, read once — the design the comparison needs and the run both.
  *
  * **Their workload when their file carries one, this board's otherwise.** The
  * workload is a pinned INPUT to `solve` rather than part of the design
@@ -64,21 +74,52 @@ import type { SolveInput } from "kzkt/simulation/output";
  * remote holds something this version cannot read, and no comparison is
  * possible. Keeping yours is then the only answer that loses nothing.
  */
-const solveTheirs = (text: string, input: SolveInput) => {
+const readTheirs = (text: string, input: SolveInput) => {
   try {
     const parsed = parseDesignText(text);
+    const design = fromDesignDocument(parsed.document);
     const workload = toWorkload(parsed.document);
-    return solve(
-      {
-        ...input,
-        design: fromDesignDocument(parsed.document),
-        ...(workload === undefined ? {} : { workload }),
-      },
-      { components },
-    );
+
+    return {
+      design,
+      solution: solve(
+        { ...input, design, ...(workload === undefined ? {} : { workload }) },
+        { components },
+      ),
+    };
   } catch {
     return undefined;
   }
+};
+
+/**
+ * The base, which never needs solving — nobody is choosing it, it is only what
+ * the two sides are measured FROM.
+ */
+const readBase = (text: string | undefined): Design | undefined => {
+  if (text === undefined) return undefined;
+
+  try {
+    return fromDesignDocument(parseDesignText(text).document);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * One side's edits, as a line.
+ *
+ * Truncated because this sits above the figures rather than instead of them:
+ * the exact account of a large change is the design itself, and a paragraph
+ * here would push the numbers off the dialog.
+ */
+const SHOWN_EDITS = 3;
+
+const summarise = (lines: readonly string[]): string => {
+  const rest = lines.length - SHOWN_EDITS;
+  const shown = lines.slice(0, SHOWN_EDITS).join(", ");
+
+  return rest > 0 ? `${shown}, and ${rest.toString()} more` : shown;
 };
 
 export function ConflictDialog() {
@@ -155,8 +196,37 @@ export function ConflictDialog() {
   if (!repository || diverged === undefined) return null;
 
   const { branch, changes } = repository.snapshot;
-  const theirs = solveTheirs(diverged.text, input);
-  const difference = theirs ? compareSolves(solution, theirs) : undefined;
+  const theirs = readTheirs(diverged.text, input);
+  const difference = theirs ? compareSolves(solution, theirs.solution) : undefined;
+
+  /*
+   * **What each side DID, which needs a common ancestor and nothing else.**
+   * `describeChanges` already turns a diff into lines and is what the commit
+   * log prints — the same vocabulary in both places, so an edit reads the same
+   * way whether it is being reported or being reconciled.
+   */
+  const base = readBase(diverged.base?.text);
+  const attribution =
+    base === undefined || theirs === undefined
+      ? undefined
+      : {
+          mine: summarise(
+            describeChanges(diffDesigns(base, input.design), base, input.design, components),
+          ),
+          theirs: summarise(
+            describeChanges(diffDesigns(base, theirs.design), base, theirs.design, components),
+          ),
+        };
+
+  /*
+   * **The second sentence the computation settles**, and the one Phase 39 could
+   * not have: whether the two sides touched different elements is an
+   * intersection over ids, not a judgement about which edits look independent.
+   * It says nothing about which version is better — only that replaying keeps
+   * both, which is a fact about the documents. `docs/MILESTONE-39.md`
+   */
+  const isIndependent =
+    base !== undefined && theirs !== undefined && isDisjoint(base, input.design, theirs.design);
 
   /*
    * The one sentence the tool is allowed to say, and only when the computation
@@ -189,6 +259,21 @@ export function ConflictDialog() {
    */
   const canReplay = repository.hasReplayable();
   const choices = canReplay ? "pick one, or replay yours onto theirs" : "pick one";
+
+  /*
+   * **The sentence has to follow the base, because it is a claim about git.**
+   * "There is no common commit" was true of every conflict this dialog could
+   * see when it was written, and Phase 39.5 made it false of most of them. A
+   * migration is where it is still true, and that branch already exists above.
+   */
+  const origin =
+    diverged.base === undefined ? (
+      <>There is no common commit to merge from, so these are two whole designs</>
+    ) : (
+      <>
+        You both started from <span className="font-mono">{diverged.base.sha.slice(0, 7)}</span>
+      </>
+    );
 
   return (
     <Dialog open>
@@ -224,12 +309,23 @@ export function ConflictDialog() {
             ) : (
               <>
                 It is at <span className="font-mono">{diverged.sha.slice(0, 7)}</span> on the
-                repository, and this copy has changes of its own. There is no common commit to merge
-                from, so these are two whole designs — {choices}.
+                repository, and this copy has changes of its own. {origin} — {choices}.
               </>
             )}
           </DialogDescription>
         </DialogHeader>
+
+        {attribution !== undefined && (
+          <div className="flex flex-col gap-1 text-sm">
+            <p className="text-muted-foreground">
+              <span className="text-foreground">You</span> {attribution.mine || "changed nothing"}
+            </p>
+            <p className="text-muted-foreground">
+              <span className="text-foreground">The repository</span>{" "}
+              {attribution.theirs || "changed nothing"}
+            </p>
+          </div>
+        )}
 
         {difference === undefined ? (
           <p className="text-sm text-muted-foreground">
@@ -266,6 +362,12 @@ export function ConflictDialog() {
               <p className="text-sm text-muted-foreground">
                 The two solve identically at this traffic. Taking theirs changes nothing you can
                 measure here.
+              </p>
+            )}
+            {isIndependent && (
+              <p className="text-sm text-muted-foreground">
+                You changed different parts of this design, so replaying yours onto theirs keeps
+                both.
               </p>
             )}
           </div>

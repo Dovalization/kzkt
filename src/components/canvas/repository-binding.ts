@@ -1,7 +1,6 @@
-import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { parseDesignText, toDesignText } from "kzkt/design/format/text";
+import { toChangeset } from "kzkt/design/changeset";
 
-import { conflictAnswers } from "@/components/canvas/conflict-resolution";
+import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { createBundle } from "@/workspace/storage/bundle";
@@ -39,6 +38,7 @@ import {
 import { openWorkingCopy } from "@/workspace/storage/workspace";
 import { forgetRepository } from "@/workspace/storage/workspace";
 
+import { readDesignFile, writeDesignFile } from "./design-file";
 import { initialSnapshot } from "./repository-snapshot";
 
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
@@ -225,28 +225,7 @@ export const bindRepository = (
 
   const designText = (): string => {
     const { design, workload } = store.getState();
-    return toDesignText(toDesignDocument(design, workload));
-  };
-
-  /**
-   * The document a working-tree file holds, or nothing when there is none to
-   * hold — the file is absent, or it does not parse.
-   *
-   * Both answer the same way because both mean the same thing to a caller: do
-   * not touch the board. Absence arrives here since `readFile` stopped throwing
-   * for it, which is what stopped it being reported as a storage failure.
-   */
-  const adopt = (text: string | undefined) => {
-    if (text === undefined) return undefined;
-    try {
-      const parsed = parseDesignText(text);
-      return {
-        design: fromDesignDocument(parsed.document),
-        workload: toWorkload(parsed.document),
-      };
-    } catch {
-      return undefined;
-    }
+    return writeDesignFile(design, workload);
   };
 
   const publish = (over: Partial<typeof at> = {}) => {
@@ -484,7 +463,7 @@ export const bindRepository = (
       return;
     }
 
-    const adopted = adopt(onDisk);
+    const adopted = readDesignFile(onDisk);
     // A tree we cannot parse is not a tree to trust, and refusing to touch it
     // is the conservative end: the file stays exactly as it is, and the board
     // shows what the server sent rather than silently rewriting somebody's
@@ -662,10 +641,25 @@ export const bindRepository = (
        * moved the tracking ref brought the objects with it.
        */
       const text = await readFileAt(workspaceId, repositoryId, theirs, designPath);
+
+      /*
+       * **And the commit both lines came from**, which Phase 39 proved could
+       * not exist and Phase 39.5 made ordinary — the history here is the
+       * remote's, sha for sha. Local too, and for the same reason as the line
+       * above: the fetch brought the objects. `docs/MILESTONE-39.md`
+       */
+      const base = await readMergeBase(
+        { workspaceId, repositoryId, designPath },
+        localHead,
+        theirs,
+      );
+
       publish({
         lastPush: "rejected",
         basedOn: theirs,
-        ...(text === undefined ? {} : { diverged: { sha: theirs, text } }),
+        ...(text === undefined
+          ? {}
+          : { diverged: { sha: theirs, text, ...(base === undefined ? {} : { base }) } }),
         failure: `${openedAt} is at ${theirs.slice(0, 7)} on the remote and this copy has work of its own.`,
       });
       return;
@@ -676,7 +670,7 @@ export const bindRepository = (
     // wearing its name.
     await resetToRemoteBranch(workspaceId, repositoryId, openedAt);
 
-    const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
+    const adopted = readDesignFile(await readFile(workspaceId, repositoryId, designPath));
     if (adopted) store.getState().load(adopted.design, adopted.workload);
 
     publish({ basedOn: theirs, lastPush: undefined, failure: undefined });
@@ -720,6 +714,24 @@ export const bindRepository = (
     });
   };
 
+  /**
+   * Whether replaying would carry anything across.
+   *
+   * **The guard that turned out to matter**, and it asks a different question
+   * on each side of the base. Without one, all that can be replayed is this
+   * session's unsaved log — so an empty log means replaying nothing onto
+   * theirs, which IS take-theirs and would report `0 replayed, 0 dropped`
+   * while discarding a version somebody chose to keep. With a base the
+   * question is exact rather than a proxy: does this copy differ from the
+   * commit both lines came from. `docs/MILESTONE-39.md`
+   */
+  const hasReplayableWork = (): boolean => {
+    const base = readDesignFile(at.diverged?.base?.text);
+    if (base === undefined) return pendingEntries(store).length > 0;
+
+    return toChangeset(base.design, store.getState().design).length > 0;
+  };
+
   /*
    * The conflict answers are their own module: everything else here maintains
    * a relationship that holds continuously, and those are three things
@@ -734,9 +746,9 @@ export const bindRepository = (
     branch: () => at.branch,
     diverged: () => at.diverged,
     isDirty: () => at.changes.length > 0,
-    hasReplayable: () => pendingEntries(store).length > 0,
+    hasReplayable: hasReplayableWork,
     reloadFromDisk: async () => {
-      const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
+      const adopted = readDesignFile(await readFile(workspaceId, repositoryId, designPath));
       if (adopted) store.getState().load(adopted.design, adopted.workload);
     },
     /*
@@ -745,13 +757,27 @@ export const bindRepository = (
      * (invariant 4), so keeping the current one is the right default — it is
      * not a thing the remote can be said to have changed.
      */
-    replayOnto: (text) => {
-      const theirs = adopt(text);
+    replayOnto: (text, baseText) => {
+      const theirs = readDesignFile(text);
       if (!theirs) return undefined;
 
-      const { replayed, dropped } = store
-        .getState()
-        .rebase(theirs.design, theirs.workload ?? store.getState().workload);
+      const workload = theirs.workload ?? store.getState().workload;
+      const base = readDesignFile(baseText);
+
+      /*
+       * **Two sources for the same replay, and the base is the better one.**
+       * `rebase` carries the store's PENDING history, which is this session's
+       * command log — and a reload empties it, while arriving at a conflict
+       * almost always means a reload. A changeset derived from the base is what
+       * this browser DID rather than what it still remembers doing.
+       * `docs/MILESTONE-39.md`
+       */
+      const { replayed, dropped } = base
+        ? store
+            .getState()
+            .replay(theirs.design, workload, toChangeset(base.design, store.getState().design))
+        : store.getState().rebase(theirs.design, workload);
+
       return { replayed, dropped };
     },
     enqueue,
@@ -786,7 +812,7 @@ export const bindRepository = (
       await sendUnpushed();
     },
 
-    hasReplayable: () => pendingEntries(store).length > 0,
+    hasReplayable: hasReplayableWork,
     takeTheirs: answers.takeTheirs,
     keepMine: answers.keepMine,
     replayOntoTheirs: answers.replayOntoTheirs,
@@ -836,7 +862,7 @@ export const bindRepository = (
       await ready;
       await enqueue(async () => {
         await checkoutBranch(workspaceId, repositoryId, name);
-        const adopted = adopt(await readFile(workspaceId, repositoryId, designPath));
+        const adopted = readDesignFile(await readFile(workspaceId, repositoryId, designPath));
         if (adopted) store.getState().load(adopted.design, adopted.workload);
         await refresh();
       });

@@ -7,6 +7,7 @@ import { createDesignStore } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { head } from "@/workspace/storage/history";
 import { listBranches } from "@/workspace/storage/refs";
 
 import type * as RemoteModule from "@/workspace/storage/remote";
@@ -428,6 +429,57 @@ describe("when the remote has moved", () => {
      */
     expect(seen.at(-1)?.diverged?.sha).toBe(sha);
     expect(seen.at(-1)?.diverged?.text).toBe(remote);
+
+    /*
+     * **And the commit both lines came from**, which Phase 39 proved could not
+     * exist: the working copy's history was snapshots and a push minted new
+     * shas, so nothing was shared. The clone's own commit is the ancestor of
+     * both sides here, and its bytes are what the design said before either of
+     * them touched it. `docs/MILESTONE-39.md`
+     */
+    expect(seen.at(-1)?.diverged?.base?.sha).toBe(await head(home.workspaceId, home.repositoryId));
+    expect(seen.at(-1)?.diverged?.base?.text).toBe(home.remote.text);
+  });
+
+  /**
+   * The headline of the reopening, as the case that used to have no answer.
+   *
+   * `rebase` replays the store's PENDING history, so a reload left the third
+   * answer offering nothing — and arriving at a conflict almost always means a
+   * reload. A changeset derived from the merge base is what this copy DID
+   * rather than what it still remembers doing. `docs/MILESTONE-39.md`
+   */
+  it("replays committed work onto theirs after the command log is gone", async () => {
+    pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
+
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("scale the app tier");
+
+    /*
+     * A reload, without one. `load` is what the binding itself calls when it
+     * adopts the tree, and it empties the log — so this is the same state a
+     * fresh tab would open in, reached without rebuilding one.
+     */
+    const { design, workload } = store.getState();
+    store.getState().load(design, workload);
+
+    await remoteMoved(binding, home, remote);
+
+    expect(binding.hasReplayable()).toBe(true);
+
+    const outcome = await binding.replayOntoTheirs();
+
+    expect(outcome?.dropped).toEqual([]);
+    expect(outcome?.replayed).toHaveLength(1);
+
+    // Both survive, which is the whole claim: their rename and my replica
+    // count are different elements, so replaying keeps each.
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(store.getState().design.nodes.find((node) => node.id === nodeId)?.replicas).toBe(8);
   });
 
   it("leaves the tree alone when a commit has not been pushed", async () => {

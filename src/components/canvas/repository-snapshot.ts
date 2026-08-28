@@ -53,6 +53,13 @@ export interface LocalRepositorySnapshot {
    * than conflict markers in a file nobody edits by hand.
    * `docs/MILESTONE-39.md`, `docs/MILESTONE-39.5.md`
    *
+   * **`base` is the commit both lines came from**, absent when there is not
+   * exactly one — no base means unrelated histories, which is the migration
+   * case, and several means a criss-cross. It carries bytes for the same reason
+   * `sha` does: what the base SAID is what turns "these two documents differ"
+   * into "you changed this and they changed that", and a changeset derived from
+   * it replays without needing a session's command log to still be in memory.
+   *
    * **`reason` is passed rather than inferred**, and that was an open question
    * at Phase 39.5's gate. The state is the same either way — two designs, no
    * shared commit — but "the branch moved under your work" is a false sentence
@@ -60,7 +67,9 @@ export interface LocalRepositorySnapshot {
    * Inferring it would mean one state meaning two things, which is how the
    * branch address went wrong once already. `docs/MILESTONE-38.md`
    */
-  diverged: { sha: string; text: string; reason?: "migrated" } | undefined;
+  diverged:
+    | { sha: string; text: string; base?: { sha: string; text: string }; reason?: "migrated" }
+    | undefined;
   /** The one HEAD is on, which is where a commit lands. */
   branch: string;
   /**
