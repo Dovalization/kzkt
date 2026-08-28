@@ -3,7 +3,7 @@
 import { type KeyboardEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Plus, TriangleAlert } from "lucide-react";
+import { HardDrive, Plus } from "lucide-react";
 
 import { listPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
@@ -16,15 +16,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { designPathForTitle } from "@/git-provider/design-path";
-import { TEXT_TONE } from "@/shared/lib/colours";
+import { cn } from "@/shared/utils/cn";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { createScratchDesign } from "@/workspace/storage/scratch";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
+import type { ReactNode } from "react";
 
 /**
  * One way to start a design, wherever it is going.
@@ -56,12 +58,24 @@ interface NewDesignProps {
   storage?: Pick<StorageManager, "persist" | "persisted">;
 }
 
+interface DestinationOptionProps {
+  isSelected: boolean;
+  tabIndex: number;
+  onSelect: () => void;
+  icon: ReactNode;
+  title: string;
+  /** What choosing this one means, said on the option rather than under it. */
+  detail: string;
+  /** Paints the detail as a warning — a browser that refused to keep things. */
+  isWarning?: boolean;
+}
+
 /**
  * The one destination that needs no provider.
  *
- * The empty string, so it is the value a fresh `select` already holds — a
- * sentinel that has to be assigned would be a second thing to keep in step with
- * the default.
+ * The empty string, so it is what a fresh `useState` already holds — a sentinel
+ * that has to be assigned would be a second thing to keep in step with the
+ * default.
  */
 const THIS_BROWSER = "";
 
@@ -130,6 +144,31 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
     if (event.key === "Enter") create();
   };
 
+  /**
+   * Arrow keys move within the group, the way a radio group is meant to.
+   *
+   * The same roving shape `import-form.tsx` uses: Tab reaches the group once,
+   * landing on the chosen option, and the arrows choose. A list of destinations
+   * that cost a Tab each would be several stops on the way past a question with
+   * one answer.
+   */
+  const onDestinationKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : undefined;
+    if (step === undefined) return;
+
+    event.preventDefault();
+
+    const values = [THIS_BROWSER, ...listed.map(toValue)];
+    const at = values.indexOf(destination);
+    const next = values[(at + step + values.length) % values.length];
+    if (next === undefined) return;
+
+    setDestination(next);
+    event.currentTarget
+      .querySelectorAll<HTMLButtonElement>('[role="radio"]')
+      [values.indexOf(next)]?.focus();
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogTrigger render={<Button size="sm" variant="outline" />}>
@@ -154,66 +193,64 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
             onKeyDown={onKeyDown}
           />
 
-          <label className="flex items-center gap-2">
-            <span className="shrink-0 text-sm text-muted-foreground">In</span>
-            <select
-              value={destination}
-              onChange={(event) => {
-                setDestination(event.target.value);
-              }}
-              className="focus-ring h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-base md:text-sm"
-            >
-              <option value={THIS_BROWSER}>This browser</option>
-              {listed.map((target) => (
-                <option key={toValue(target)} value={toValue(target)}>
-                  {target.host}/{target.projectPath}
-                </option>
-              ))}
-            </select>
-          </label>
-
           {/*
-            What lands where, once the destination is known. A repository gets a
-            path and a branch, both of which turn up in somebody else's diff;
-            this browser gets neither, and gets a warning instead.
+            A row per destination, each carrying its own consequence, rather
+            than a `select` with one sentence underneath it. The sentence under
+            a select describes the option you have ALREADY chosen; here the
+            trade is visible while you are choosing between them, which is when
+            it is worth reading.
+
+            Rows rather than the pills `import-form.tsx` uses for two fixed
+            sources: this list is as long as somebody's repositories.
           */}
-          {chosen ? (
-            <p className="text-sm leading-snug text-muted-foreground">
-              Committed to <span className="font-mono">{chosen.defaultBranch}</span> as{" "}
-              <span className="font-mono">{designPathForTitle(title)}</span>, and pushed.
-            </p>
-          ) : (
-            <p className="text-sm leading-snug text-muted-foreground">
-              Kept in this browser, with no repository behind it. Nothing else has a copy until you
-              publish it — and clearing this browser&rsquo;s storage takes it with it.
-            </p>
-          )}
+          <div
+            role="radiogroup"
+            aria-label="Where it goes"
+            onKeyDown={onDestinationKeyDown}
+            className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border"
+          >
+            <DestinationOption
+              isSelected={chosen === undefined}
+              tabIndex={chosen === undefined ? 0 : -1}
+              onSelect={() => {
+                setDestination(THIS_BROWSER);
+              }}
+              icon={<HardDrive aria-hidden className="size-4" />}
+              title="This browser"
+              detail={
+                persistentStorage === "denied"
+                  ? "This browser refused the storage permission, so it may clear this design when it needs the space."
+                  : "No repository behind it. Nothing else has a copy until you publish it."
+              }
+              isWarning={persistentStorage === "denied"}
+            />
+
+            {listed.map((target) => (
+              <DestinationOption
+                key={toValue(target)}
+                isSelected={chosen !== undefined && toValue(chosen) === toValue(target)}
+                tabIndex={chosen !== undefined && toValue(chosen) === toValue(target) ? 0 : -1}
+                onSelect={() => {
+                  setDestination(toValue(target));
+                }}
+                icon={<GitProviderMark gitProvider={target.gitProvider} className="size-4" />}
+                title={`${target.host}/${target.projectPath}`}
+                // The path only once there is a name to derive it from. An
+                // empty title slugifies to the placeholder word twice over,
+                // which is a filename nothing will actually land under.
+                detail={
+                  title.trim() === ""
+                    ? `Committed to ${target.defaultBranch}, and pushed.`
+                    : `Committed to ${target.defaultBranch} as ${designPathForTitle(title)}, and pushed.`
+                }
+              />
+            ))}
+          </div>
 
           {targets?.kind === "unauthorized" && (
             <p className="text-sm leading-snug text-muted-foreground">
               No repository could be listed — the connection was refused. Signing in again is what
               fixes that.
-            </p>
-          )}
-
-          {/*
-            Only on a denial, and only for the destination it is true of.
-            `undefined` is the answer still in flight and `granted` is the
-            browser having agreed not to evict under space pressure — neither is
-            something to warn about. What the grant does NOT cover is said where
-            it is true rather than here: Safari deletes script-writable storage
-            after seven days of disuse whatever the permission says.
-          */}
-          {!chosen && persistentStorage === "denied" && (
-            <p
-              className={`flex items-start gap-2 text-sm leading-snug ${TEXT_TONE["status-saturated"]}`}
-            >
-              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>
-                This browser will not promise to keep it. It refused the storage permission, so it
-                may clear this design when it needs the space. Choose a repository to have a copy
-                anywhere else.
-              </span>
             </p>
           )}
         </div>
@@ -225,5 +262,54 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * One place a design could go.
+ *
+ * A row rather than a pill, and the same anatomy the page's lists use — a mark,
+ * a name, a line under it — so a repository reads the same here as it does
+ * where it is listed.
+ */
+function DestinationOption({
+  isSelected,
+  tabIndex,
+  onSelect,
+  icon,
+  title,
+  detail,
+  isWarning = false,
+}: DestinationOptionProps) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={isSelected}
+      tabIndex={tabIndex}
+      onClick={onSelect}
+      className={cn(
+        "focus-ring flex items-start gap-3 px-3 py-3 text-left transition-colors",
+        isSelected ? "bg-primary/10" : "hover:bg-accent/40",
+      )}
+    >
+      <span
+        className={cn("mt-0.5 shrink-0", isSelected ? "text-primary" : "text-muted-foreground")}
+      >
+        {icon}
+      </span>
+
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-sm">{title}</span>
+        <span
+          className={cn(
+            "text-sm leading-snug",
+            isWarning ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {detail}
+        </span>
+      </span>
+    </button>
   );
 }
