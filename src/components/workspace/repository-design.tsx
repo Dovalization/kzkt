@@ -189,10 +189,16 @@ export function RepositoryDesign({
     return () => {
       mounted.isCurrent = false;
     };
+    // `design` alongside `designPath`, and not because they cannot disagree:
+    // they are derived from each other, so today one never changes without the
+    // other. Leaning on that would make the history this records depend on a
+    // coupling nothing enforces — `rememberOpen` takes the name, so the name is
+    // a dependency.
   }, [
     workspaceId,
     repositoryId,
     origin,
+    design,
     designPath,
     defaultBranch,
     author,
