@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { Target } from "lucide-react";
 
@@ -57,13 +55,6 @@ export default function ScenariosPage() {
           />
         ))}
       </List>
-
-      <Link
-        href={sceneHref.menu()}
-        className="text-base text-muted-foreground underline-offset-4 hover:underline"
-      >
-        Back
-      </Link>
     </PageShell>
   );
 }
