@@ -1,21 +1,22 @@
 import { expect, userEvent, waitFor } from "storybook/test";
 
-import { NewLocalDesign } from "@/components/workspace/new-local-design";
+import { NewDesign } from "@/components/workspace/new-design";
 import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * Starting a design that lives in this browser and nowhere else.
+ * Starting a design, and choosing where it goes.
  *
  * **The one thing that creates a repository with no remote.**
  * `docs/MILESTONE-32.md` decided `scratch` was a repository rather than an
  * absence and then could not reach it, because every design still arrived from
  * a provider. This is where that stops being true.
  *
- * It says what it costs beside the control rather than after it: a design with
- * no remote is durable in one browser, and somebody should know that before
- * they start rather than discover it.
+ * It says what it costs beside the field rather than after it: a design with no
+ * remote is durable in one browser, and somebody should know that before they
+ * start rather than discover it. Choosing a repository replaces that line with
+ * the path and branch it will land on.
  *
  * **And what the browser answered, which is a different fact from what the
  * design costs.** Invariant 12 licenses browser durability on the condition
@@ -25,11 +26,11 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * into every other story sharing this browser process.
  */
 const meta = {
-  title: "App/NewLocalDesign",
-  component: NewLocalDesign,
+  title: "App/NewDesign",
+  component: NewDesign,
   tags: ["autodocs"],
   args: {
-    workspaceId: "story-new-local",
+    workspaceId: "story-new-design",
     author: { name: "Ada Lovelace", email: "ada@example.com" },
     /*
       A granted browser by default, so a story shows the warning only when it
@@ -40,7 +41,7 @@ const meta = {
     */
     storage: { persisted: async () => true, persist: async () => true },
   },
-} satisfies Meta<typeof NewLocalDesign>;
+} satisfies Meta<typeof NewDesign>;
 
 export default meta;
 

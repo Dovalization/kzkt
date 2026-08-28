@@ -32,7 +32,7 @@ const DEFAULT_RPS = 2000;
 interface NewDesignButtonProps {
   workspaceId: string;
   /**
-   * Who the first commit says wrote it — the same value `NewLocalDesign`
+   * Who the first commit says wrote it — the same value `NewDesign`
    * carries, and for the same reason: Phase 29 settled that a commit says the
    * USER wrote it, and a local commit has no token to act under.
    */

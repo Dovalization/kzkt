@@ -103,7 +103,7 @@ const ARROW_STEP: Record<string, number> = {
  */
 interface ImportFormProps {
   workspaceId: string;
-  /** Who the first commit says wrote it — see `NewLocalDesign`. */
+  /** Who the first commit says wrote it — see `NewDesign`. */
   author: { name: string; email: string };
 }
 

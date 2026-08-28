@@ -9,7 +9,7 @@ import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageSection, PageShell } from "@/components/ui/page-shell";
 import { RepositoryListSkeleton } from "@/components/ui/skeletons";
-import { NewLocalDesign } from "@/components/workspace/new-local-design";
+import { NewDesign } from "@/components/workspace/new-design";
 import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
@@ -57,12 +57,13 @@ export default async function DesignsPage() {
         title="Designs"
         lede="A design lives in a git repository — one in this browser, one on a server you have connected, or the same one in both places."
         /*
-          On the page rather than on a section, because the section it used to
-          sit on does not exist until there IS a local design — and a control
-          that appears only after you have used it is not a way to start.
+          On the page rather than on a section, because it is no longer about
+          one: the dialog asks WHERE, so it belongs to the page that lists every
+          where. It also outlives its old section, which does not exist until
+          this browser holds a design of its own.
         */
         actions={
-          <NewLocalDesign
+          <NewDesign
             workspaceId={workspaceId}
             author={{
               name: session.user.name ?? "KZKT user",

@@ -343,7 +343,6 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
         actions={
           <NewDesignInRepository
             workspaceId={workspaceId}
-            repositoryId={toRepositoryId(repository)}
             author={author}
             repository={repository}
             branch={branch}

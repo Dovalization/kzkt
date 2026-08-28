@@ -4,10 +4,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { toDesignName } from "kzkt/design/format/discover";
-import { toDesignDocument } from "kzkt/design/format/document";
-import { toDesignText } from "kzkt/design/format/text";
-import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
@@ -21,10 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { designPathForTitle } from "@/git-provider/design-path";
-import { commit } from "@/workspace/storage/history";
-import { pushBranch } from "@/workspace/storage/remote";
-import { writeFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy } from "@/workspace/storage/workspace";
+import { createDesignInRepository } from "@/workspace/storage/new-design";
 
 import type { Repository } from "@/git-provider/repository";
 
@@ -40,7 +33,6 @@ import type { Repository } from "@/git-provider/repository";
 interface NewDesignInRepositoryProps {
   /** Whose browser holds the clone this lands in. */
   workspaceId: string;
-  repositoryId: string;
   /** The author of the commit, which is a person rather than this app. */
   author: { name: string; email: string };
   repository: Repository;
@@ -49,7 +41,6 @@ interface NewDesignInRepositoryProps {
 
 export function NewDesignInRepository({
   workspaceId,
-  repositoryId,
   author,
   repository,
   branch,
@@ -80,24 +71,7 @@ export function NewDesignInRepository({
       };
 
       try {
-        await openWorkingCopy(workspaceId, repositoryId, origin, branch);
-
-        const design = createSeedDesign(
-          () => crypto.randomUUID(),
-          title.trim() || "Untitled design",
-        );
-        const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");
-
-        await writeFile(
-          workspaceId,
-          repositoryId,
-          designPath,
-          toDesignText(toDesignDocument(design, workload)),
-        );
-        // An authored message rather than `wip:`, because this one IS an event
-        // somebody will meet in a log: the design started here.
-        await commit(workspaceId, repositoryId, `Add design: ${design.title}`, author);
-        await pushBranch(workspaceId, repositoryId, branch);
+        await createDesignInRepository(workspaceId, origin, branch, designPath, title, author);
       } catch (error) {
         setFailure(error instanceof Error ? error.message : "That design could not be created.");
         return;
