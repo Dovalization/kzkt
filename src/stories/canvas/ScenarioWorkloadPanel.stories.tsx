@@ -1,6 +1,8 @@
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 
 import { ScenarioWorkloadPanel } from "@/components/canvas/inspector/scenario-workload-panel";
+import { nodeLabel } from "@/components/canvas/node-label";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Scenario } from "kzkt/scenario/scenario";
@@ -38,19 +40,31 @@ const scenarioOrThrow = (id: string): Scenario => {
   return scenario;
 };
 
-const SOURCES = [
-  { id: "client", label: "Client" },
-  { id: "edge", label: "Load Balancer" },
-  { id: "orders", label: "App Server" },
-  { id: "records", label: "NoSQL Store" },
-];
+/**
+ * Derived from the starter rather than written out beside it. The list this
+ * replaced was four hand-typed entries naming the four nodes `checkout.fan-out`
+ * had at the time and the component names they resolved to — two things that
+ * drift independently of the scenario, and both of which did.
+ */
+const sourceOptionsFor = (scenario: Scenario) => {
+  const components = loadComponentRegistry();
+  const design = createScenarioSeedDesign(scenario);
+
+  return design.nodes.map((node) => ({
+    id: node.id,
+    label: nodeLabel(node.id, design, components),
+  }));
+};
+
+const CHECKOUT = scenarioOrThrow("checkout.fan-out");
+const CHECKOUT_SOURCES = sourceOptionsFor(CHECKOUT);
 
 /**
  * A read/write pair summing to one, which `toSimpleWorkload` collapses into
  * a single "enters at" row plus a split. Every shipped scenario is this shape.
  */
 export const Simple: Story = {
-  args: { scenario: scenarioOrThrow("checkout.fan-out"), sourceOptions: SOURCES },
+  args: { scenario: CHECKOUT, sourceOptions: CHECKOUT_SOURCES },
 };
 
 /**
@@ -82,6 +96,6 @@ export const Segmented: Story = {
         },
       };
     })(),
-    sourceOptions: SOURCES,
+    sourceOptions: CHECKOUT_SOURCES,
   },
 };

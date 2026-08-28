@@ -35,11 +35,14 @@ describe("solving the feed scenario", () => {
       { components: COMPONENTS },
     );
 
-    // 2,000 rps declared, and the seed design is one client — so the whole of
-    // it arrives and none of it is lost. A `source` that stopped matching the
-    // entry node would read as 0 here rather than as an error anywhere.
+    // 2,000 rps declared, and all of it arrives. A `source` that stopped
+    // matching the starter's entry node would read as 0 here rather than as an
+    // error anywhere.
     expect(result.system.totalRps).toBe(2000);
-    expect(result.system.errorRate).toBe(0);
+    // The base-rate floor of the components on the path, not a design fault:
+    // nothing is over capacity at 1x. It was exactly zero while this scenario
+    // seeded a lone client, which had no path to have a floor.
+    expect(result.system.errorRate).toBeCloseTo(0.000472, 6);
     expect(isSettled(result)).toBe(true);
   });
 
@@ -67,15 +70,24 @@ describe("solving the feed scenario", () => {
     ]);
   });
 
-  it("states objectives the solver can answer", () => {
-    // Cost modelling shipped in Phase 5 — `ingest.write-path` carries a
-    // `costMonthly` objective now — so this is no longer about whether the
-    // metric is gradable at all. It is about THIS scenario: `feed.read-path`
-    // seeds a lone client with no starter, so every provisioned cost unit is
-    // whatever the user builds. A budget against zero would pass forever,
-    // which is worse than not stating one.
-    expect(scenario.slos.length).toBeGreaterThan(0);
-    expect(scenario.slos.map((slo) => slo.metric)).not.toContain("costMonthly");
+  it("holds to four times its load, and gives way at eight", () => {
+    // What the scenario claims, as a curve rather than a sentence. The hot
+    // shard is what fills: `posts` is the only node past capacity at 8x while
+    // everything around it is under 60%, which is the whole of
+    // `datastore.hot-partition`'s argument.
+    const at = (trafficFactor: number) =>
+      statuses(
+        gradeSlos(
+          scenario.slos,
+          solve(
+            { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
+            { components: COMPONENTS },
+          ).system,
+        ),
+      );
+
+    expect(at(4)).toEqual({ p99: "pass", errorRate: "pass" });
+    expect(at(8)).toEqual({ p99: "fail", errorRate: "fail" });
   });
 });
 
@@ -119,6 +131,7 @@ const statuses = (readings: ReturnType<typeof gradeSlos>) =>
 describe.each([
   { id: "ingest.write-path", rps: 5000, split: [4850, 150] },
   { id: "checkout.fan-out", rps: 1200, split: [780, 420] },
+  { id: "feed.read-path", rps: 2000, split: [1900, 100] },
 ])("$id's declared load", ({ id, rps, split }) => {
   const scenario = scenarioOrThrow(id);
 
@@ -145,6 +158,29 @@ describe.each([
   });
 });
 
+describe("the scenario that starts from nothing", () => {
+  const scenario = scenarioOrThrow("collab.live-room");
+
+  it("opens on the entry node alone", () => {
+    const design = createScenarioSeedDesign(scenario);
+
+    expect(design.nodes.map((node) => node.id)).toEqual([SCENARIO_ENTRY_NODE_ID]);
+    expect(design.edges).toEqual([]);
+    // Invariant 5, and the golden corpus asserts the file half of it: no
+    // starter means no hints, and no hints means no `layout` key at all.
+    expect(design.layout).toBeUndefined();
+  });
+
+  it("states no cost objective, because there is nothing provisioned to grade", () => {
+    // `feed.read-path` carried this argument until it gained a starter. It is
+    // about a starterless scenario rather than about a particular one: every
+    // provisioned cost unit is whatever the reader builds, so a budget against
+    // zero passes forever, which is worse than not stating one.
+    expect(scenario.slos.length).toBeGreaterThan(0);
+    expect(scenario.slos.map((slo) => slo.metric)).not.toContain("costMonthly");
+  });
+});
+
 describe("the ingest scenario's starter", () => {
   it("hands over a system that is already running", () => {
     const { design } = solveStarter("ingest.write-path", 1);
@@ -152,8 +188,16 @@ describe("the ingest scenario's starter", () => {
     // Not the lone client the other branch produces. The edges matter as much
     // as the nodes: a starter whose chain did not connect would solve to zero
     // downstream and look like a design nobody had finished.
-    expect(design.nodes.map((node) => node.id)).toEqual(["client", "ingest", "events"]);
-    expect(design.edges).toHaveLength(2);
+    expect(design.nodes.map((node) => node.id)).toEqual([
+      "client",
+      "gateway",
+      "ingest",
+      "events",
+      "firehose",
+      "rollups",
+      "alerts",
+    ]);
+    expect(design.edges).toHaveLength(6);
     expect(design.layout?.["ingest"]).toEqual({ x: 0, y: 0 });
   });
 
@@ -165,7 +209,7 @@ describe("the ingest scenario's starter", () => {
     // `gradeSlos` with no rate, the same as a scenario log nobody has set a
     // rate on yet. See "grades its cost objective" below for the rated case.
     expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass", costMonthly: "not-modelled" });
-    expect(result.system.p99).toBeLessThan(150);
+    expect(result.system.p99).toBeLessThan(140);
   });
 
   it("gives way on the wait first, and on errors much later", () => {
@@ -185,13 +229,14 @@ describe("the ingest scenario's starter", () => {
   });
 
   it("grades its cost objective once a rate is supplied, against the registry's own weights", () => {
-    // 4 × app_server (1.0) + 1 × nosql (2.5) = 6.5 units — the same
-    // registry weights `tests/solve.test.ts`'s "cost" suite pins. At $100 the
-    // starter passes its own $1,000 budget; at $200 doubling the fleet in
-    // place to chase the wait would not.
+    // 2 × api_gateway (0.5) + 6 × app_server (1.0) + 1 × nosql (2.5)
+    // + 2 × stream (1.2) + 4 × worker (1.2) = 16.7 units — the same registry
+    // weights `tests/solve.test.ts`'s "cost" suite pins. At $100 the starter
+    // passes its own $2,000 budget; at $200 it does not, which is the doubling
+    // the SLO exists to make visible.
     const { result, scenario } = solveStarter("ingest.write-path", 1);
 
-    expect(result.system.costUnits).toBeCloseTo(6.5, 6);
+    expect(result.system.costUnits).toBeCloseTo(16.7, 6);
     expect(statuses(gradeSlos(scenario.slos, result.system, 100))).toMatchObject({
       costMonthly: "pass",
     });

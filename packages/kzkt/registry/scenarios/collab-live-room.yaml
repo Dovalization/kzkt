@@ -1,0 +1,50 @@
+schema: sdc/scenario@1
+id: collab.live-room
+title: The room nobody leaves
+difficulty: easy
+
+brief: >-
+  A shared document. People open it and the tab stays open — one connection
+  per reader, held for as long as they are looking at it. The edits are small
+  and occasional. The connections are neither.
+
+requirements:
+  - An edit reaches everyone else in the room without them asking for it
+  - The design has to hold every reader who is currently connected, not
+    every reader who is currently typing
+  - Opening a document should feel like opening a document
+
+# No starter, deliberately — this is the one that builds from nothing, the
+# role `feed.read-path` held until it gained a system of its own. Both branches
+# of `Scenario`'s reachability check stay exercised by the corpus rather than
+# by a fixture, which is the reason `docs/MILESTONE-4.5.md` §3c gave for
+# keeping one, and it is unchanged by which scenario plays the part.
+#
+# It is also the one lesson in the corpus that a starter would give away. What
+# this scenario is about is how you DRAW a held connection: the obvious first
+# guess is a synchronous call, and the obvious first guess is what makes the
+# headline latency stop being a latency. Handing over a board with the edge
+# already async would answer the question before it was asked.
+workload:
+  rps: 500
+  segments:
+    - id: joins
+      label: People opening the room
+      source: client
+      kind: read
+      rate: { share: 0.2 }
+    - id: edits
+      label: Edits
+      source: client
+      kind: write
+      rate: { share: 0.8 }
+
+slos:
+  - metric: p99
+    op: "<="
+    value: 200
+    unit: ms
+  - metric: errorRate
+    op: "<="
+    value: 1
+    unit: percent

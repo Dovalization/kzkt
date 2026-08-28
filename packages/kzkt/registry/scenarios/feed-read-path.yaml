@@ -11,9 +11,107 @@ requirements:
   - Keep the read path fast as traffic grows
   - Don't lose more than 1 in 100 requests
 
-# `source: client` names the entry point a scenario-seeded design is expected
-# to have — a fixed id, not the random one `createSeedScene` mints for an
-# ordinary new design. Milestone 4 step 2 owns making that true.
+# A feed that works today. Every node is on the scroll path — the graph says who
+# you follow, the posts are what they wrote, the profiles are who they are — so
+# there is nothing here to notice except the one thing there is.
+#
+# `keySkew: 0.85` is the brief's "same handful of hot posts", stated as the
+# number the solver reads. It costs nothing until the store is full, which is
+# what makes it the right shape for the easy scenario: the design is fine, and
+# then it is not, and the reason was declared all along.
+#
+# No `storage.search`. An explore tab is a real part of a real feed and it is
+# not part of the READ path this scenario is about; measured, it adds 60ms to
+# the resting p99 — a third of the budget — and moves nothing about where the
+# design gives way. A node with no lesson that eats a third of the budget is a
+# node that makes the corpus worse.
+starter:
+  nodes:
+    - id: client
+      label: Readers
+      component: traffic.client
+      replicas: 1
+    - id: cdn
+      label: Edge CDN
+      component: cache.cdn
+      replicas: 1
+    - id: edge
+      component: net.load_balancer
+      replicas: 2
+    - id: feed
+      label: Feed API
+      component: compute.app_server
+      replicas: 4
+    - id: graph
+      label: Follow graph
+      component: storage.nosql
+      replicas: 2
+    - id: posts
+      label: Posts
+      component: storage.nosql
+      replicas: 2
+      params:
+        keySkew: 0.85
+    - id: authors
+      label: Author profiles
+      component: storage.sql
+      replicas: 3
+  edges:
+    # Reads go through the edge cache; writes do not. A CDN absorbs what it can
+    # serve again, and a post being written has never been served — routed
+    # through it, `cache.on-write-path` would say so, and it would be right.
+    - id: client-cdn
+      from: { node: client }
+      to: { node: cdn }
+      mode: sync
+      fanout: 1
+      carries: [read]
+    - id: cdn-edge
+      from: { node: cdn }
+      to: { node: edge }
+      mode: sync
+      fanout: 1
+      carries: [read]
+    - id: client-edge
+      from: { node: client }
+      to: { node: edge }
+      mode: sync
+      fanout: 1
+      carries: [write]
+    - id: edge-feed
+      from: { node: edge }
+      to: { node: feed }
+      mode: sync
+      fanout: 1
+    - id: feed-graph
+      from: { node: feed }
+      to: { node: graph }
+      mode: sync
+      fanout: 1
+      carries: [read]
+    - id: feed-posts
+      from: { node: feed }
+      to: { node: posts }
+      mode: sync
+      fanout: 1
+    - id: feed-authors
+      from: { node: feed }
+      to: { node: authors }
+      mode: sync
+      fanout: 1
+      carries: [read]
+  # See `checkout-fanout.yaml`: 240 is `FALLBACK_SPACING` and every value is a
+  # multiple of the 24-unit grid step. Rows at 168 rather than 240 because no
+  # edge here runs diagonally past a column, so the tighter pitch costs nothing.
+  layout:
+    client: { x: -480, y: 0 }
+    cdn: { x: -240, y: -168 }
+    edge: { x: -240, y: 0 }
+    feed: { x: 0, y: 0 }
+    graph: { x: 240, y: -168 }
+    posts: { x: 240, y: 0 }
+    authors: { x: 240, y: 168 }
+
 workload:
   rps: 2000
   segments:
@@ -28,6 +126,16 @@ workload:
       kind: write
       rate: { share: 0.05 }
 
+# Both budgets were chosen before this scenario had a starter to measure against,
+# and both turn out to sit where they should. The starter answers in 96.8ms at
+# 1x and 120.5ms at 4x, then 300.6ms at 8x, so 200 falls in the gap between
+# holding and giving way. Errors sit on the 0.047% floor until the hot shard
+# fills, and reach 5.0% at 8x.
+#
+# What gives way is `posts`, alone, at 102% while everything around it is under
+# 60% — which is `datastore.hot-partition`'s whole claim: capacity is set by the
+# busiest shard, not by the total, so the aggregate never looks as bad as the
+# experience.
 slos:
   - metric: p99
     op: "<="

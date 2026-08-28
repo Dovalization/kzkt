@@ -15,37 +15,111 @@ requirements:
   - Fixing the wait should not double the bill along with the fleet
 
 # A system that exists and is about to stop working, rather than a blank board.
-# The chain is synchronous end to end, which is the thing to notice: the device
+# The chain to `events` is synchronous, which is the thing to notice: the device
 # waits for the durable write, so the store's latency is the device's latency
 # and the store's ceiling is the fleet's ceiling.
+#
+# The firehose branch is drawn async and the write is not, which is the whole
+# argument in one picture — `EdgeMarkKind` is `"finding" | "async"`, so an async
+# mark is one of only two things the board can say, and here it says the team
+# already knows how to hand work over and did not do it for the write.
+#
+# `ingest` is SIX rather than four, and that is what makes the scenario teach
+# what it claims. At four the app server saturates alongside the store, so
+# taking the durable write off the device's clock leaves the wait roughly where
+# it was and buying machines looks like the better fix — the opposite of the
+# lesson. With headroom in front of it, the store is the constraint, and the
+# repair that costs nothing beats the repair that costs 66% more.
+#
+# There is no device-registry store, and the reason is worth keeping. A lookup
+# on the way in is a READ, but it rides the `events` segment, whose `kind` is
+# write — so `storage.sql` applies it to every replica and saturates at 121% on
+# a fleet it has capacity for four times over. The model is right and the node
+# was wrong: on a write segment there is no such thing as a read-only hop.
 starter:
   nodes:
     - id: client
+      label: Device fleet
       component: traffic.client
       replicas: 1
+    - id: gateway
+      label: Device gateway
+      component: net.api_gateway
+      replicas: 2
     - id: ingest
+      label: Ingest API
       component: compute.app_server
-      replicas: 4
+      replicas: 6
     - id: events
+      label: Event store
       component: storage.nosql
       replicas: 1
+    - id: firehose
+      label: Telemetry firehose
+      component: stream.log
+      replicas: 2
+    - id: rollups
+      label: Rollups
+      component: compute.worker
+      replicas: 2
+    # A second reader, because that is the property a stream has and a queue
+    # does not: nothing is removed on read, so adding this cost the writers
+    # nothing. Measured — every latency figure below is identical with it and
+    # without it, and only the bill moved.
+    - id: alerts
+      label: Threshold alerts
+      component: compute.worker
+      replicas: 2
   edges:
-    - id: client-ingest
+    - id: client-gateway
       from: { node: client }
+      to: { node: gateway }
+      mode: sync
+      fanout: 1
+    - id: gateway-ingest
+      from: { node: gateway }
       to: { node: ingest }
       mode: sync
       fanout: 1
+    # THE lesson. Synchronous, no timeout, into one instance.
     - id: ingest-events
       from: { node: ingest }
       to: { node: events }
       mode: sync
       fanout: 1
+      carries: [events]
+    - id: ingest-firehose
+      from: { node: ingest }
+      to: { node: firehose }
+      mode: async
+      fanout: 1
+      carries: [events]
+    # `fanout` BELOW one, which is how batching is spelled: a rollup job per
+    # hundred events rather than a job per event. The field is downstream calls
+    # per inbound request, so 0.01 is the honest reading of "these are
+    # aggregated" — and without it a worker at 500 rps a replica needs twenty of
+    # them to keep up with a fleet, which is a sizing artefact rather than a
+    # design.
+    - id: firehose-rollups
+      from: { node: firehose }
+      to: { node: rollups }
+      mode: async
+      fanout: 0.01
+    - id: firehose-alerts
+      from: { node: firehose }
+      to: { node: alerts }
+      mode: async
+      fanout: 0.01
   # See `checkout-fanout.yaml`: 240 is `FALLBACK_SPACING` and a multiple of the
   # grid step, so a starter opens already on the lattice it snaps to.
   layout:
-    client: { x: -240, y: 0 }
+    client: { x: -480, y: 0 }
+    gateway: { x: -240, y: 0 }
     ingest: { x: 0, y: 0 }
     events: { x: 240, y: 0 }
+    firehose: { x: 240, y: 168 }
+    rollups: { x: 480, y: 168 }
+    alerts: { x: 480, y: 336 }
 
 workload:
   rps: 5000
@@ -61,30 +135,30 @@ workload:
       kind: read
       rate: { share: 0.03 }
 
-  # 150ms, measured rather than picked. The starter answers in 108ms at 1x and
-  # 319ms at 2x, so the budget sits between "held for a year" and "the fleet
-  # doubled" — which is the question the brief asks. The repaired shape holds
-  # 77ms at 2x, so it is a budget a design can actually meet.
-# Both budgets are measured against this starter rather than picked to sound
-# strict. It answers in 108ms at 1x and 319ms at 2x, so 150 sits exactly between
-# "it has held for a year" and "the fleet doubled". Errors stay at the 0.06%
-# floor until 3x, which is the answer to the question the brief asks: the wait
-# gives way first, and by a wide margin.
+# Every figure here is measured against the starter above, and every one of them
+# moved when the starter widened.
 #
-# Solvable, which matters more than either: taking the durable write off the
-# device's clock answers in 77ms at 2x.
+# **140ms.** The starter answers in 116.5ms at 1x, 149.5ms at 1.5x and 225.2ms
+# at 2x, so the budget sits between "it has held for a year" and "the fleet
+# doubled" — and it is 140 rather than the 150 it was, because at this shape
+# 1.5x lands on 149.5 and a budget met by half a millisecond is false precision
+# in a tool whose whole claim is that it does not overclaim.
 #
-# 1000, against a starter measured at 6.5 cost units — headroom for a rate a
-# team sets themselves (this scenario states none), not a number chosen to
-# bite. The point this SLO exists to make is that the two fixes on the table
-# differ here as much as they do on p99: doubling `ingest`/`events` in place
-# to chase the wait doubles the bill with it, where taking the write off the
-# device's clock is a queue at a fraction of that weight. A budget makes that
-# a stated tradeoff instead of an invisible one.
+# **0.5%.** Errors sit on the 0.0797% floor through 2x and reach 25.1% at 3x.
+# That is the answer to the question the brief asks: the wait gives way first,
+# at 1.5x against the errors' 3x, and by a wide margin.
+#
+# **2000, against a starter measured at 16.7 cost units.** This is the SLO that
+# makes the two repairs differ, and both were solved to check it. Taking the
+# durable write off the device's clock answers in 131.3ms at 2x and costs
+# NOTHING — 16.7 units before and after, because it is an edge that changed
+# mode. Buying the wait back instead, at `ingest` x12 and `events` x3, answers
+# in 116.9ms and costs 27.7. So $1670 against $2770, and a $2000 budget is what
+# turns that into a stated tradeoff rather than an invisible one.
 slos:
   - metric: p99
     op: "<="
-    value: 150
+    value: 140
     unit: ms
   - metric: errorRate
     op: "<="
@@ -92,5 +166,5 @@ slos:
     unit: percent
   - metric: costMonthly
     op: "<="
-    value: 1000
+    value: 2000
     unit: usd_month

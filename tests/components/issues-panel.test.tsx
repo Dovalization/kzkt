@@ -86,8 +86,10 @@ describe("the issues panel", () => {
     mount(asDraftScene());
 
     // From the registry, not a string this app composes — so a panel that lost
-    // its connection to the corpus would fail here.
-    expect(screen.getByText("Retrying a call that can wait forever")).toBeInTheDocument();
+    // its connection to the corpus would fail here. Once per subject: the
+    // starter retries two calls without a timeout, and the panel files the one
+    // finding under each of them.
+    expect(screen.getAllByText("Retrying a call that can wait forever")).toHaveLength(2);
   });
 
   it("says which rule made the claim", () => {
@@ -95,14 +97,19 @@ describe("the issues panel", () => {
 
     // The provenance is the reason the row carries an id at all: a reader can
     // go and read `registry/rules/retry-without-timeout.yaml`.
-    expect(screen.getByText("(retry.without-timeout)")).toBeInTheDocument();
+    expect(screen.getAllByText("(retry.without-timeout)")).toHaveLength(2);
   });
 
   it("files a finding under the subject it is about", () => {
     mount(asDraftScene());
 
-    // `edgeLabel`'s own output — the panel does not compose a name of its own,
-    // which is what keeps it saying what the board says.
-    expect(screen.getByText(/→/)).toBeInTheDocument();
+    // The heading holds an endpoint per node rather than the joined string, so
+    // each end is its own element — and each resolves through `nodeLabel`, so
+    // these are the nodes' OWN labels rather than their ids or the registry's
+    // names for their components.
+    expect(screen.getAllByText("Checkout API")).toHaveLength(2);
+    expect(screen.getByText("Order records")).toBeInTheDocument();
+    expect(screen.getByText("Order ledger")).toBeInTheDocument();
+    expect(screen.getAllByText(/→/)).toHaveLength(2);
   });
 });

@@ -38,16 +38,21 @@ const reportFor = (name: string): Report => {
 };
 
 describe("where an annotation points", () => {
-  it("lands on the block of the edge the finding is about", () => {
+  it("lands on the block of the edge each finding is about", () => {
     const report = reportFor("checkout.fan-out");
-    const [annotation] = report.annotations;
-
-    // `orders-records` is the edge that retries with no timeout, and its key
-    // is the line the position map is keyed by.
     const lines = readFileSync(join(GOLDEN, "checkout.fan-out.design.yaml"), "utf8").split("\n");
 
-    expect(annotation?.line).toBeDefined();
-    expect(lines[(annotation?.line ?? 0) - 1]?.trim()).toBe("orders-records:");
+    // Selected by rule rather than taken from `annotations[0]`, which pinned an
+    // ORDER as well as a target: findings rank by severity then subject count,
+    // and subjects come out in the document's own edge order, which the writer
+    // sorts by key. A second retrying edge sorting ahead of `orders-records`
+    // took the first slot and this read as a position-map bug.
+    const retries = report.annotations.filter((each) => each.ruleId === "retry.without-timeout");
+
+    expect(retries.map((each) => lines[(each.line ?? 0) - 1]?.trim())).toEqual([
+      "orders-ledger:",
+      "orders-records:",
+    ]);
   });
 
   it("gives a finding with no subject the file and no line", () => {

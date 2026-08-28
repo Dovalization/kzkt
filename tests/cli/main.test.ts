@@ -57,7 +57,11 @@ afterEach(() => {
 
 describe("kzkt check", () => {
   it("exits 0 and says so when a design has nothing to report", () => {
-    plant("feed.read-path", "infra/feed/kzkt");
+    // The scenario that starts from nothing, so this is a lone `traffic.client`
+    // — a design no rule in the corpus can match. `feed.read-path` was here
+    // until it gained a starter, and while that starter is clean at 1x, "clean
+    // today" is a fact about the corpus rather than about the case under test.
+    plant("collab.live-room", "infra/room/kzkt");
 
     expect(run(["check", "--format=human"], write)).toBe(OK);
     expect(written()).toContain("Nothing to report.");

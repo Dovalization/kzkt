@@ -2,10 +2,95 @@ schema: sdc/design@2
 title: "The feed, under load"
 scenarioId: feed.read-path
 nodes:
+  authors:
+    component: storage.sql
+    label: Author profiles
+    replicas: 3
+  cdn:
+    component: cache.cdn
+    label: Edge CDN
+    replicas: 1
   client:
     component: traffic.client
+    label: Readers
     replicas: 1
-edges: {}
+  edge:
+    component: net.load_balancer
+    replicas: 2
+  feed:
+    component: compute.app_server
+    label: Feed API
+    replicas: 4
+  graph:
+    component: storage.nosql
+    label: Follow graph
+    replicas: 2
+  posts:
+    component: storage.nosql
+    label: Posts
+    replicas: 2
+    params:
+      keySkew: 0.85
+edges:
+  cdn-edge:
+    from:
+      node: cdn
+    to:
+      node: edge
+    mode: sync
+    carries:
+      - read
+    fanout: 1
+  client-cdn:
+    from:
+      node: client
+    to:
+      node: cdn
+    mode: sync
+    carries:
+      - read
+    fanout: 1
+  client-edge:
+    from:
+      node: client
+    to:
+      node: edge
+    mode: sync
+    carries:
+      - write
+    fanout: 1
+  edge-feed:
+    from:
+      node: edge
+    to:
+      node: feed
+    mode: sync
+    fanout: 1
+  feed-authors:
+    from:
+      node: feed
+    to:
+      node: authors
+    mode: sync
+    carries:
+      - read
+    fanout: 1
+  feed-graph:
+    from:
+      node: feed
+    to:
+      node: graph
+    mode: sync
+    carries:
+      - read
+    fanout: 1
+  feed-posts:
+    from:
+      node: feed
+    to:
+      node: posts
+    mode: sync
+    fanout: 1
 workload:
   rps: 2000
   segments:
@@ -21,3 +106,25 @@ workload:
       rate:
         share: 0.05
       kind: write
+layout:
+  authors:
+    x: 240
+    "y": 168
+  cdn:
+    x: -240
+    "y": -168
+  client:
+    x: -480
+    "y": 0
+  edge:
+    x: -240
+    "y": 0
+  feed:
+    x: 0
+    "y": 0
+  graph:
+    x: 240
+    "y": -168
+  posts:
+    x: 240
+    "y": 0

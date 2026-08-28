@@ -2,19 +2,59 @@ schema: sdc/design@2
 title: "Every event, written twice"
 scenarioId: ingest.write-path
 nodes:
+  alerts:
+    component: compute.worker
+    label: Threshold alerts
+    replicas: 2
   client:
     component: traffic.client
+    label: Device fleet
     replicas: 1
   events:
     component: storage.nosql
+    label: Event store
     replicas: 1
+  firehose:
+    component: stream.log
+    label: Telemetry firehose
+    replicas: 2
+  gateway:
+    component: net.api_gateway
+    label: Device gateway
+    replicas: 2
   ingest:
     component: compute.app_server
-    replicas: 4
+    label: Ingest API
+    replicas: 6
+  rollups:
+    component: compute.worker
+    label: Rollups
+    replicas: 2
 edges:
-  client-ingest:
+  client-gateway:
     from:
       node: client
+    to:
+      node: gateway
+    mode: sync
+    fanout: 1
+  firehose-alerts:
+    from:
+      node: firehose
+    to:
+      node: alerts
+    mode: async
+    fanout: 0.01
+  firehose-rollups:
+    from:
+      node: firehose
+    to:
+      node: rollups
+    mode: async
+    fanout: 0.01
+  gateway-ingest:
+    from:
+      node: gateway
     to:
       node: ingest
     mode: sync
@@ -25,6 +65,17 @@ edges:
     to:
       node: events
     mode: sync
+    carries:
+      - events
+    fanout: 1
+  ingest-firehose:
+    from:
+      node: ingest
+    to:
+      node: firehose
+    mode: async
+    carries:
+      - events
     fanout: 1
 workload:
   rps: 5000
@@ -42,12 +93,24 @@ workload:
         share: 0.03
       kind: read
 layout:
+  alerts:
+    x: 480
+    "y": 336
   client:
-    x: -240
+    x: -480
     "y": 0
   events:
     x: 240
     "y": 0
+  firehose:
+    x: 240
+    "y": 168
+  gateway:
+    x: -240
+    "y": 0
   ingest:
     x: 0
     "y": 0
+  rollups:
+    x: 480
+    "y": 168

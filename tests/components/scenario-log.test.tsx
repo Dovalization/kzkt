@@ -51,7 +51,7 @@ describe("the quest log", () => {
     // so a row rendering its target instead of its reading would still look
     // plausible.
     expect(screen.getByText("≤ 300ms")).toBeInTheDocument();
-    expect(screen.getByText("86.6ms")).toBeInTheDocument();
+    expect(screen.getByText("97.9ms")).toBeInTheDocument();
   });
 
   it("gives requirements no tick, because nothing can check prose", () => {

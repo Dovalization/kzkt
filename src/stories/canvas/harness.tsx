@@ -39,10 +39,14 @@ import type { ReactNode, RefObject } from "react";
 /**
  * The one starter that produces a finding.
  *
- * `checkout.fan-out` retries a call with no timeout, so `retry.on-unbounded-timeout`
- * fires on a freshly seeded board — which is what makes it the only corpus
- * design that can show a findings badge, a fix preview, or a rule row without
- * anybody having to break something first.
+ * `checkout.fan-out` retries two calls with no timeout, so
+ * `retry.without-timeout` fires on a freshly seeded board — which is what lets
+ * a story show a findings badge, a fix preview or a rule row without anybody
+ * having to break something first.
+ *
+ * It is also the widest starter in the corpus, which is why the ids below run
+ * past the four this began with: nine of them, across a cache path, a
+ * transactional write and an async tail.
  */
 export const FIXTURE_SCENARIO_ID = "checkout.fan-out";
 
@@ -66,12 +70,21 @@ export const NODE = {
   edge: "edge",
   orders: "orders",
   records: "records",
+  history: "history",
+  ledger: "ledger",
+  notify: "notify",
+  mailer: "mailer",
 } as const;
 
 export const EDGE = {
   clientToEdge: "client-edge",
   edgeToOrders: "edge-orders",
   ordersToRecords: "orders-records",
+  ordersToHistory: "orders-history",
+  historyToLedger: "history-ledger",
+  ordersToLedger: "orders-ledger",
+  ordersToNotify: "orders-notify",
+  notifyToMailer: "notify-mailer",
 } as const;
 
 /** The seeded document itself, for a story that needs a node or an edge out of it. */

@@ -24,7 +24,13 @@ import type { DesignSource } from "kzkt/cli/check";
 
 const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
 
-const CORPUS = ["checkout.fan-out", "feed.read-path", "ingest.write-path", "maximal"];
+const CORPUS = [
+  "checkout.fan-out",
+  "collab.live-room",
+  "feed.read-path",
+  "ingest.write-path",
+  "maximal",
+];
 
 const sourceFor = (name: string): DesignSource => {
   const directory = `kzkt/${name}`;

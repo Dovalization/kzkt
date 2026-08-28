@@ -236,6 +236,7 @@ describe("registry/scenarios", () => {
 
     expect([...scenarios.keys()].sort()).toEqual([
       "checkout.fan-out",
+      "collab.live-room",
       "feed.read-path",
       "ingest.write-path",
     ]);
@@ -243,9 +244,13 @@ describe("registry/scenarios", () => {
 
   it("keeps one scenario that starts from nothing, and some that do not", () => {
     // Both branches of the `starter` check stay exercised by the corpus rather
-    // than only by fixtures. `feed.read-path` opens on the entry node alone —
-    // build it yourself — and the other two hand over a system that already
+    // than only by fixtures. `collab.live-room` opens on the entry node alone —
+    // build it yourself — and the other three hand over a system that already
     // runs and already misbehaves, which is the framing the tool is for.
+    //
+    // `feed.read-path` held that role until it gained a starter of its own. The
+    // part that matters is that SOME scenario builds from nothing, not which
+    // one, so the replacement was authored before the starter was added.
     const starters = [...loadScenarioRegistry().values()].map((each) => each.starter !== undefined);
 
     expect(starters.filter(Boolean).length).toBeGreaterThan(0);

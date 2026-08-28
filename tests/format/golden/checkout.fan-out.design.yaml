@@ -4,15 +4,34 @@ scenarioId: checkout.fan-out
 nodes:
   client:
     component: traffic.client
+    label: Shoppers
     replicas: 1
   edge:
     component: net.load_balancer
     replicas: 2
+  history:
+    component: cache.redis
+    label: History cache
+    replicas: 2
+  ledger:
+    component: storage.sql
+    label: Order ledger
+    replicas: 2
+  mailer:
+    component: compute.worker
+    label: Receipt mailer
+    replicas: 3
+  notify:
+    component: queue.broker
+    label: Receipts
+    replicas: 2
   orders:
     component: compute.app_server
+    label: Checkout API
     replicas: 4
   records:
     component: storage.nosql
+    label: Order records
     replicas: 2
 edges:
   client-edge:
@@ -28,6 +47,51 @@ edges:
     to:
       node: orders
     mode: sync
+    fanout: 1
+  history-ledger:
+    from:
+      node: history
+    to:
+      node: ledger
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  notify-mailer:
+    from:
+      node: notify
+    to:
+      node: mailer
+    mode: async
+    fanout: 1
+  orders-history:
+    from:
+      node: orders
+    to:
+      node: history
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  orders-ledger:
+    from:
+      node: orders
+    to:
+      node: ledger
+    mode: sync
+    carries:
+      - orders
+    fanout: 1
+    retry:
+      attempts: 3
+  orders-notify:
+    from:
+      node: orders
+    to:
+      node: notify
+    mode: async
+    carries:
+      - orders
     fanout: 1
   orders-records:
     from:
@@ -55,14 +119,26 @@ workload:
       kind: write
 layout:
   client:
-    x: -360
+    x: -480
     "y": 0
   edge:
-    x: -120
+    x: -240
     "y": 0
+  history:
+    x: 240
+    "y": -240
+  ledger:
+    x: 480
+    "y": -240
+  mailer:
+    x: 480
+    "y": 240
+  notify:
+    x: 240
+    "y": 240
   orders:
-    x: 120
+    x: 0
     "y": 0
   records:
-    x: 360
+    x: 240
     "y": 0
