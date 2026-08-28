@@ -1707,29 +1707,34 @@ designs for two people and telling both it was the default. A branch name is a p
 Design data, so invariant 12 is untouched: it could not let anybody use the tool across a reload
 with no account.
 
-### Phase 39.5 — a branch on the server is a branch you can open
+### Phase 39.5 — git is real
 
-**Scoped 2026-08-27, not built.** Full breakdown in `docs/MILESTONE-39.5.md`. The picker lists
-what this browser has, so a branch that exists only on the remote cannot be seen, checked out or
-deleted from here.
+**Scoped 2026-08-27, not built.** Full breakdown in `docs/MILESTONE-39.5.md`; the evidence is
+`docs/REAL-GIT.md`. The working copy becomes a clone, commits are sent as commits, and the sha
+means the same thing on both sides.
 
-**Recorded as a known gap during 38.5 and promoted to a phase by two things.** 38.5 taught the
-panel which branches the remote holds — so the app now KNOWS about branches it refuses to show.
-And removing a repository and reopening it became ordinary: it is the answer to a working copy
-whose history was rewritten under it, which is what verifying Phase 39 needed. After one of those,
-`test-kzkt-repo` had three branches on the server and the picker offered one. **A tool that
-fetches a list, marks two of its entries, then displays neither is not incomplete — it is
-inconsistent with itself.**
+**Replaces a narrower 39.5 scoped the same morning** — "a branch on the server is a branch you can
+open" — which hand-built what a fetch gives away. Not superseded because it was wrong, but because
+the spike that afternoon made its whole subject a consequence.
 
-**Small, because the mechanism already exists.** `arriveAt` already handles a branch the working
-copy lacks by creating it and writing the remote's bytes as a snapshot commit, and
-`readRemoteDesign` already fetches those bytes. Switching to a remote-only branch is a second
-caller for machinery that shipped three phases ago. The list becomes a union; the cloud mark
-already says which is which.
+**The argument is that it is net-subtractive.** It adds no capability; it removes the reasons
+several subsystems exist. `replayCommits`, `push-binding.ts`, `readUnpushed`, `forkPoint`,
+`markPushed`/`markCommitPushed`/`readRemoteSha`, `inheritRemoteTracking`, `openWorkingCopy`'s
+seeding and the `Snapshot of` root — **996 lines across four files**, plus parts of two more —
+exist because commits cannot be sent as commits or because the sha is a fiction. What replaces
+them is `clone`, `fetch` and `push`.
 
-The one thing worth writing down rather than assuming: **a branch checked out this way tracks
-nothing.** It is a snapshot, like every branch in this working copy, because the shas cannot mean
-anything across the boundary — `docs/BROWSER-GIT.md`.
+**And the port shrinks to what it always claimed to be.** Seven of its eight methods are git
+operations; only `listRepositories` is not, because which repositories an installation grants is
+not a git concept. Since GitLab speaks the same wire protocol, this deletes adapter surface rather
+than doubling it — which is the finding that argued hardest and was on nobody's list.
+
+**Three risks, kept sharp rather than dismissed.** It is a rewrite of tested code on a substrate
+that ships. Rate limits become invisible — smart-HTTP carries no `X-RateLimit-*`, so the app can
+no longer watch a budget approach zero, which is why the proxy's throttle is a guard rather than a
+nicety. And the migration touches every existing working copy: a synthetic history shares no
+commit with the remote, so there is nothing to merge — it must be detected, re-cloned, and said
+out loud, protecting whatever was uncommitted at that moment.
 
 ### Phase 39 — a conflict is two designs you can run
 

@@ -71,7 +71,7 @@ a number against reality.
 | `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed, reopened for the branch.                   |
 | `docs/MILESTONE-38.5.md`  | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                       |
 | `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Scoped, not built.                    |
-| `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — a branch on the server is one you can open. Scoped, not built.             |
+| `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Scoped, not built.      |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                   |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                                 |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                                |

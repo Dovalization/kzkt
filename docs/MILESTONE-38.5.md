@@ -395,7 +395,10 @@ not appear at all.~~ — **promoted to Phase 39.5 on 2026-08-27.** A curiosity w
 anybody used had been made in this browser, and a defect once this step taught the panel which
 branches the remote HOLDS: the app now knows about branches it refuses to show. Removing a
 repository and reopening it becoming ordinary is what made somebody meet it.
-`docs/MILESTONE-39.5.md`
+
+**Then the phase that would fix it was replaced the same day.** `docs/MILESTONE-39.5.md` is "git
+is real" now, and a fetch returns every ref — so this stops being a thing to build and becomes a
+thing that falls out. `docs/REAL-GIT.md` has why.
 
 #### Pushing becomes its own status-bar item, the way an editor does it
 
@@ -410,7 +413,8 @@ So the mark and the action are one item, next to the branch: the branch says whe
 this says how much of it is only here. Absent at zero rather than reading `0↑` — a control that
 cannot do anything is not a control, and a zero on a status bar is a thing to read past forever.
 
-**There is no `↓` count, and that is a refusal rather than an omission.** Incoming commits are
+**There is no `↓` count, and that is a refusal rather than an omission.** _(And an answer arrived
+the same day: with a real fetch it is `git.log` between two refs — `docs/MILESTONE-39.5.md`.)_ Incoming commits are
 never counted here: `behind` is derived from a push the remote REJECTED, not from comparing refs.
 Printing `0↓` beside a real `7↑` would be a figure nobody checked sitting next to one that was,
 which is the overclaiming `CLAUDE.md` rules out. It needs a provider comparison and a refresh
