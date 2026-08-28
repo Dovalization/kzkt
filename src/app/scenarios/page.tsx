@@ -1,10 +1,12 @@
 import Link from "next/link";
 
 import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { Target } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
+import { List, ListRow, RowTitle } from "@/components/ui/list-row";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 
 import type { Metadata } from "next";
@@ -35,24 +37,26 @@ export default function ScenariosPage() {
         </p>
       )}
 
-      <ul className="flex flex-col divide-y divide-border border-y border-border">
+      <List>
         {scenarios.map((scenario) => (
-          <li key={scenario.id}>
-            <Link
-              href={sceneHref.scenario(scenario.id)}
-              className="flex flex-col gap-1 px-3 py-3 transition-colors hover:bg-accent/40"
-            >
-              <span className="flex items-center gap-2">
-                <span className="text-base underline-offset-4 hover:underline">
-                  {scenario.title}
-                </span>
-                <DifficultyBadge difficulty={scenario.difficulty} />
-              </span>
+          <ListRow
+            key={scenario.id}
+            href={sceneHref.scenario(scenario.id)}
+            icon={<Target aria-hidden className="size-4" />}
+            title={<RowTitle>{scenario.title}</RowTitle>}
+            badges={<DifficultyBadge difficulty={scenario.difficulty} />}
+            /*
+              Prose rather than `RowSecondary`, which sets mono for an ADDRESS.
+              A brief is a sentence somebody wrote, and setting it in the face
+              the canvas uses for figures would be the slot dictating the
+              content instead of holding it.
+            */
+            secondary={
               <span className="text-sm leading-snug text-muted-foreground">{scenario.brief}</span>
-            </Link>
-          </li>
+            }
+          />
         ))}
-      </ul>
+      </List>
 
       <Link
         href={sceneHref.menu()}
