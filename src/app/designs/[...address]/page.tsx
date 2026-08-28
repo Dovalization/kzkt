@@ -11,8 +11,8 @@ import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
+import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
-import { RepositoryList } from "@/components/git-provider/repository-list";
 import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
@@ -21,7 +21,6 @@ import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";
-import { readConnectionRepositories } from "@/git-provider/storage/connection-repositories";
 import { connectionByHost } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
@@ -145,7 +144,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
     return (
       <PageShell account={<AccountPanel />}>
         <Suspense fallback={<HostPageSkeleton host={address.host} />}>
-          <HostView host={address.host} />
+          <HostView host={address.host} workspaceId={session.user.id} />
         </Suspense>
       </PageShell>
     );
@@ -240,11 +239,16 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
 }
 
 /** Every repository KZKT can read on one server. */
-async function HostView({ host }: { host: string }) {
+interface HostViewProps {
+  host: string;
+  /** Passed through so each row can say whether this browser holds it. */
+  workspaceId: string;
+}
+
+async function HostView({ host, workspaceId }: HostViewProps) {
   const connection = await connectionByHost(host);
   if (!connection) notFound();
 
-  const entry = await readConnectionRepositories(connection);
   const providerName = GIT_PROVIDER_NAME[connection.gitProvider];
 
   return (
@@ -264,14 +268,9 @@ async function HostView({ host }: { host: string }) {
         lede={`${providerName} — designs that live in a repository, read from it and committed back to it.`}
       />
 
-      <RepositoryList
-        repositories={entry.repositories}
-        capability={entry.capability}
-        listing={entry.listing}
-        installUrl={entry.installUrl}
-        isReadable={entry.isReadable}
-        providerName={providerName}
-      />
+      {/* The same component `/designs` renders per connection, so a repository
+          reads the same on both pages — including whether this browser has it. */}
+      <HostRepositories workspaceId={workspaceId} connection={connection} />
 
       {/*
         **Pinned to the bottom so the list above can resize under it.** The main

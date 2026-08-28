@@ -22,14 +22,17 @@ import type { GitProviderConnection } from "@/git-provider/identity";
  */
 
 interface HostRepositoriesProps {
+  /** Passed through so each row can say whether this browser holds it. */
+  workspaceId: string;
   connection: GitProviderConnection;
 }
 
-export async function HostRepositories({ connection }: HostRepositoriesProps) {
+export async function HostRepositories({ workspaceId, connection }: HostRepositoriesProps) {
   const entry = await readConnectionRepositories(connection);
 
   return (
     <RepositoryList
+      workspaceId={workspaceId}
       repositories={entry.repositories}
       capability={entry.capability}
       listing={entry.listing}

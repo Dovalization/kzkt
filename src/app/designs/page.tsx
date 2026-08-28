@@ -44,6 +44,9 @@ export default async function DesignsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
 
+  // Captured, because the narrowing above does not survive into a callback.
+  const workspaceId = session.user.id;
+
   // The redacted summary would do here, but the full set is already what
   // `currentConnections` returns and nothing below it leaves the server.
   const connections = Object.values(await currentConnections());
@@ -57,7 +60,7 @@ export default async function DesignsPage() {
 
       {/*
         The workspace is per signed-in person, so two accounts on one browser
-        never share a disk. `session.user.id` is the same value the canvas
+        never share a disk. `workspaceId` is the same value the canvas
         threads through as `RepositoryHome.workspaceId`.
       */}
       {/*
@@ -65,7 +68,7 @@ export default async function DesignsPage() {
         somebody has opened something, so a first visit is not a heading over a
         rule.
       */}
-      <RecentDesigns workspaceId={session.user.id} />
+      <RecentDesigns workspaceId={workspaceId} />
 
       {/*
         The control sits beside the heading rather than above the list, which is
@@ -75,11 +78,17 @@ export default async function DesignsPage() {
         the design you are ABOUT to make, and none of it was true of the ones
         already listed underneath it.
       */}
+      {/*
+        Named for what only IT holds. "In this browser" stopped being true of
+        this list the moment browsing started cloning — every repository under a
+        host below is in this browser too. What is left here is the case nothing
+        else covers, and the one whose removal cannot be undone.
+      */}
       <PageSection
-        title="In this browser"
+        title="Local only"
         actions={
           <NewLocalDesign
-            workspaceId={session.user.id}
+            workspaceId={workspaceId}
             author={{
               name: session.user.name ?? "KZKT user",
               email: session.user.email ?? "noreply@kzkt.dev",
@@ -87,7 +96,7 @@ export default async function DesignsPage() {
           />
         }
       >
-        <WorkspaceList workspaceId={session.user.id} />
+        <WorkspaceList workspaceId={workspaceId} />
       </PageSection>
 
       {connections.length === 0 ? (
@@ -127,7 +136,7 @@ export default async function DesignsPage() {
             href={sceneHref.host(connection.host)}
           >
             <Suspense fallback={<RepositoryListSkeleton host={connection.host} />}>
-              <HostRepositories connection={connection} />
+              <HostRepositories workspaceId={workspaceId} connection={connection} />
             </Suspense>
           </PageSection>
         ))

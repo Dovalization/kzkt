@@ -1,8 +1,5 @@
-import { sceneHref } from "@/app/scenes";
+import { RemoteRepositoryRows } from "@/components/git-provider/remote-repository-rows";
 import { buttonVariants } from "@/components/ui/button";
-import { GitProviderMark } from "@/components/ui/git-provider-mark";
-import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
-import { repositoryName, repositoryOwner } from "@/git-provider/repository";
 import { cn } from "@/shared/utils/cn";
 
 import type { GitProviderCapability } from "@/git-provider/identity";
@@ -23,6 +20,8 @@ import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port"
  */
 
 interface RepositoryListProps {
+  /** Whose browser to check for a working copy of each of these. */
+  workspaceId: string;
   repositories: RepositorySnapshot[];
   capability: GitProviderCapability;
   /**
@@ -42,6 +41,7 @@ interface RepositoryListProps {
 }
 
 export function RepositoryList({
+  workspaceId,
   repositories,
   capability,
   listing,
@@ -111,32 +111,10 @@ export function RepositoryList({
     );
   }
 
-  return (
-    <List>
-      {/*
-        No `secondary` here, and that is the shape working rather than an
-        omission: a repository's full path IS its title, so a second line would
-        repeat it under itself. `list-row.tsx` has the argument.
-      */}
-      {repositories.map((summary) => (
-        <ListRow
-          key={`${summary.repository.host}/${summary.repository.projectPath}`}
-          href={sceneHref.repository(summary.repository.host, summary.repository.projectPath)}
-          icon={<GitProviderMark gitProvider={summary.repository.gitProvider} className="size-4" />}
-          title={
-            <RowTitle>
-              <span className="text-muted-foreground">{repositoryOwner(summary.repository)}/</span>
-              {repositoryName(summary.repository)}
-            </RowTitle>
-          }
-          badges={
-            summary.isPrivate ? (
-              <span className="text-sm text-muted-foreground-subtle">Private</span>
-            ) : undefined
-          }
-          meta={<RowMeta>{summary.defaultBranch}</RowMeta>}
-        />
-      ))}
-    </List>
-  );
+  /*
+    The rows are a Client Component because the local half of each one is in
+    IndexedDB. Everything above this line is still server-rendered: the three
+    empty states need no browser and each sends somebody somewhere different.
+  */
+  return <RemoteRepositoryRows workspaceId={workspaceId} repositories={repositories} />;
 }

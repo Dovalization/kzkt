@@ -53,6 +53,8 @@ interface RepositoryRowProps {
   /** Passed down for the remembered branch on each design's link. */
   workspaceId: string;
   repository: WorkspaceRepository;
+  /** Where the row's name goes, for a list that has somewhere to send it. */
+  href?: string;
   /**
    * Absent where removal does not belong.
    *
@@ -106,15 +108,6 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
     return <WorkspaceListSkeleton label="Reading this browser’s storage" />;
   }
 
-  if (listing.repositories.length === 0) {
-    return (
-      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        Nothing yet. A repository appears here once you have opened a design in it — that is when a
-        copy of it is made in this browser.
-      </p>
-    );
-  }
-
   const forget = (id: string) => {
     void forgetRepository(workspaceId, id)
       .then((isGone) => {
@@ -145,9 +138,27 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
       });
   };
 
+  /*
+    **Only the ones with nowhere else to be.** Every repository with a remote is
+    listed under its host now, enriched with exactly these facts — so showing
+    them here too was the same row twice on one page, which is what the join
+    was for. What is left is the case nothing else covers: a repository that
+    exists in this browser and on no server, which is also the only kind whose
+    removal is irreversible.
+  */
+  const local = listing.repositories.filter((each) => each.repository.remote === undefined);
+  if (local.length === 0) {
+    return (
+      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
+        Nothing that lives only here. A design made in this browser stays in this section until you
+        publish it to a repository.
+      </p>
+    );
+  }
+
   return (
     <List>
-      {listing.repositories.map((each) => (
+      {local.map((each) => (
         <RepositoryRow
           key={each.repository.id}
           repository={each}
@@ -166,7 +177,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
  * things in both places, and a reader who has learned them once should not have
  * to learn a second vocabulary for the same facts.
  */
-export function RepositoryRow({ repository, onForget, workspaceId }: RepositoryRowProps) {
+export function RepositoryRow({ repository, onForget, workspaceId, href }: RepositoryRowProps) {
   const { designs, branch, uncommitted, unpushed, origin } = repository;
   const { name, remote } = repository.repository;
 
@@ -179,7 +190,22 @@ export function RepositoryRow({ repository, onForget, workspaceId }: RepositoryR
           <HardDrive aria-hidden className="size-4" />
         )
       }
-      title={<span className="truncate text-base">{name}</span>}
+      title={
+        /*
+          A link on the TITLE rather than on the row, and the row's own `href`
+          stays empty — a row whose second line is a set of design links cannot
+          also be one link, because the outer one would swallow them. Where
+          there is nothing inside to click, `repository-list.tsx` links the whole
+          row instead.
+        */
+        href === undefined ? (
+          <span className="truncate text-base">{name}</span>
+        ) : (
+          <Link href={href} className="truncate text-base underline-offset-4 hover:underline">
+            {name}
+          </Link>
+        )
+      }
       badges={
         <>
           {unpushed > 0 && (
@@ -257,7 +283,7 @@ export function RepositoryRow({ repository, onForget, workspaceId }: RepositoryR
  * lost it for good. A dead end no test could see, because the component was
  * doing exactly what it said.
  */
-function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
+export function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
   const { origin } = repository;
   /*
    * The remembered branch rides on the LINK, not on what a bare URL means.
@@ -316,7 +342,7 @@ function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
  * `confirmPhrase` is for: "requiring it is a judgement about what is
  * recoverable."
  */
-function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
+export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
   const { uncommitted, unpushed, designs } = repository;
   const { id, name, remote } = repository.repository;
 
