@@ -8,8 +8,8 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 
 import { Workspace } from "@/components/canvas/workspace";
-import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { BoardSkeleton } from "@/components/workspace/skeletons";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 
@@ -157,14 +157,7 @@ export function LocalDesign({
     };
   }, [workspaceId, repositoryId, design, author, wanted, router, pathname]);
 
-  if (opened.kind === "reading") {
-    return (
-      <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Spinner aria-hidden className="size-4" />
-        Opening {design}…
-      </div>
-    );
-  }
+  if (opened.kind === "reading") return <BoardSkeleton label={design} />;
 
   if (opened.kind === "missing") {
     return (

@@ -3,6 +3,7 @@
 // first solve.
 import "kzkt/registry/loader";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -16,6 +17,7 @@ import { RepositoryList } from "@/components/git-provider/repository-list";
 import { buttonVariants } from "@/components/ui/button";
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
+import { BoardSkeleton, RepositoryPageSkeleton } from "@/components/workspace/skeletons";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";
@@ -143,40 +145,87 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
 
   if (address.kind === "host") return <HostView host={address.host} />;
 
-  const reached = await reach(address.host, address.projectPath);
-  if (!reached) notFound();
-
-  if (address.kind === "repository") return <RepositoryView reached={reached} />;
-
-  const { repository, branch: defaultBranch } = reached;
-  const designPath = toDesignPath(address.design);
+  const author = {
+    name: session.user.name ?? "KZKT user",
+    email: session.user.email ?? "noreply@kzkt.dev",
+  };
 
   /*
-   * **The scene is assembled after mount, and this page contributes only what
-   * the browser cannot know.** Who you are, where the repository is, and what
-   * its default branch is called — the three facts that need a credential or a
-   * session. The design itself comes out of the clone, because a design's bytes
-   * having two sources is the sync problem the git-native arc exists to remove.
+   * **A boundary per depth, rather than one route-level loading file.**
    *
-   * `local-design.tsx` has done it this way since Phase 35 and paid the same
-   * cost: a moment of nothing before the board appears.
+   * This is a catch-all serving three shapes — a host, a repository, a design —
+   * and Next's route-level loading UI cannot see which one it is standing in
+   * for, so its one fallback would be wrong for two of them. Worse for the design: it would
+   * paint a page skeleton, then `RepositoryDesign` mounts and paints a BOARD
+   * skeleton, and the reader watches the layout change twice before any content
+   * arrives.
+   *
+   * The address is parsed from the URL with no await, so the depth is known
+   * here and the fallback can match what will land. `reach` is the wait, and it
+   * happens inside the boundary.
    */
+  if (address.kind === "repository") {
+    return (
+      <Suspense fallback={<RepositoryPageSkeleton projectPath={address.projectPath} />}>
+        <RepositoryView
+          host={address.host}
+          projectPath={address.projectPath}
+          workspaceId={session.user.id}
+          author={author}
+        />
+      </Suspense>
+    );
+  }
+
+  return (
+    <Suspense fallback={<BoardSkeleton label={address.design} />}>
+      <DesignView
+        host={address.host}
+        projectPath={address.projectPath}
+        design={address.design}
+        workspaceId={session.user.id}
+        author={author}
+      />
+    </Suspense>
+  );
+}
+
+interface DesignViewProps {
+  host: string;
+  projectPath: string;
+  design: string;
+  workspaceId: string;
+  author: { name: string; email: string };
+}
+
+/**
+ * A design in a repository.
+ *
+ * **This page contributes only what the browser cannot know**: who you are,
+ * where the repository is, and what its default branch is called — the three
+ * facts that need a credential or a session. The design itself comes out of the
+ * clone, because a design's bytes having two sources is the sync problem the
+ * git-native arc exists to remove.
+ */
+async function DesignView({ host, projectPath, design, workspaceId, author }: DesignViewProps) {
+  const reached = await reach(host, projectPath);
+  if (!reached) notFound();
+
+  const { repository, branch: defaultBranch } = reached;
+
   return (
     <RepositoryDesign
-      workspaceId={session.user.id}
+      workspaceId={workspaceId}
       repositoryId={toRepositoryId(repository)}
       origin={{
         gitProvider: repository.gitProvider,
         host: repository.host,
         projectPath: repository.projectPath,
       }}
-      designPath={designPath}
-      design={address.design}
+      designPath={toDesignPath(design)}
+      design={design}
       defaultBranch={defaultBranch}
-      author={{
-        name: session.user.name ?? "KZKT user",
-        email: session.user.email ?? "noreply@kzkt.dev",
-      }}
+      author={author}
       account={<AccountPanel />}
     />
   );
@@ -248,11 +297,18 @@ async function HostView({ host }: { host: string }) {
 }
 
 /** Every design in one repository, at its default branch. */
-async function RepositoryView({ reached }: { reached: Reached }) {
-  const { repository, branch } = reached;
+interface RepositoryViewProps {
+  host: string;
+  projectPath: string;
+  workspaceId: string;
+  author: { name: string; email: string };
+}
 
-  const session = await auth();
-  if (!session?.user?.id) redirect("/sign-in");
+async function RepositoryView({ host, projectPath, workspaceId, author }: RepositoryViewProps) {
+  const reached = await reach(host, projectPath);
+  if (!reached) notFound();
+
+  const { repository, branch } = reached;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-6 py-12">
@@ -268,12 +324,9 @@ async function RepositoryView({ reached }: { reached: Reached }) {
         </div>
 
         <NewDesignInRepository
-          workspaceId={session.user.id}
+          workspaceId={workspaceId}
           repositoryId={toRepositoryId(repository)}
-          author={{
-            name: session.user.name ?? "KZKT user",
-            email: session.user.email ?? "noreply@kzkt.dev",
-          }}
+          author={author}
           repository={repository}
           branch={branch}
         />
@@ -286,7 +339,7 @@ async function RepositoryView({ reached }: { reached: Reached }) {
         one provider call left on this route.
       */}
       <RepositoryDesigns
-        workspaceId={session.user.id}
+        workspaceId={workspaceId}
         repositoryId={toRepositoryId(repository)}
         origin={{
           gitProvider: repository.gitProvider,

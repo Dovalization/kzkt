@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { isDesignPath } from "kzkt/design/format/discover";
 
 import { DesignsInRepository } from "@/components/git-provider/designs-in-repository";
-import { Spinner } from "@/components/ui/spinner";
+import { DesignListSkeleton } from "@/components/workspace/skeletons";
 import { scanDesigns } from "@/git-provider/design-scan";
 import { readFile, workingPaths } from "@/workspace/storage/working-tree";
 import { openWorkingCopy } from "@/workspace/storage/workspace";
@@ -85,14 +85,7 @@ export function RepositoryDesigns({
     };
   }, [workspaceId, repositoryId, origin, defaultBranch]);
 
-  if (listing.kind === "reading") {
-    return (
-      <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-        <Spinner aria-hidden className="size-4" />
-        Reading {origin.projectPath}…
-      </p>
-    );
-  }
+  if (listing.kind === "reading") return <DesignListSkeleton label={origin.projectPath} />;
 
   if (listing.kind === "unreachable") {
     return (
