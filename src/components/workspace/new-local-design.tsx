@@ -7,6 +7,14 @@ import { HardDrive, TriangleAlert } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
@@ -61,6 +69,7 @@ interface NewLocalDesignProps {
 export function NewLocalDesign({ workspaceId, author, storage }: NewLocalDesignProps) {
   const router = useRouter();
   const persistentStorage = usePersistentStorage(storage);
+  const [isOpen, setIsOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
@@ -86,49 +95,67 @@ export function NewLocalDesign({ workspaceId, author, storage }: NewLocalDesignP
   };
 
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-          aria-label="Design name"
-          placeholder="Name it"
-          className="w-64"
-          onKeyDown={onKeyDown}
-        />
-        <Button variant="outline" onClick={create} isPending={isCreating} pendingLabel="Creating…">
-          <HardDrive aria-hidden data-icon="inline-start" />
-          New local design
-        </Button>
-      </div>
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        Kept in this browser, with no repository behind it. Nothing else has a copy until you
-        publish it — and clearing this browser&rsquo;s storage takes it with it.
-      </p>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>
+        <HardDrive aria-hidden data-icon="inline-start" />
+        New local design
+      </DialogTrigger>
 
-      {/*
-        Only on a denial. `undefined` is the answer still in flight, and
-        `granted` is the browser having agreed not to evict under space
-        pressure — neither is something to warn about. What the grant does NOT
-        cover is said where it is true rather than here: Safari deletes
-        script-writable storage after seven days of disuse whatever the
-        permission says, and a line about that on every browser would be a
-        warning most readers cannot act on.
-      */}
-      {persistentStorage === "denied" && (
-        <p
-          className={`flex items-start gap-2 text-sm leading-relaxed ${TEXT_TONE["status-saturated"]}`}
-        >
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>
-            This browser will not promise to keep it. It refused the storage permission, so it may
-            clear this design when it needs the space. Publish it to a repository to have a copy
-            anywhere else.
-          </span>
-        </p>
-      )}
-    </section>
+      <DialogContent className="flex flex-col gap-4">
+        <DialogHeader>
+          <DialogTitle>New design in this browser</DialogTitle>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-2">
+          <Input
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+            }}
+            aria-label="Design name"
+            placeholder="Name it"
+            autoFocus
+            onKeyDown={onKeyDown}
+          />
+          <p className="text-sm leading-snug text-muted-foreground">
+            Kept in this browser, with no repository behind it. Nothing else has a copy until you
+            publish it — and clearing this browser&rsquo;s storage takes it with it.
+          </p>
+
+          {/*
+            Only on a denial. `undefined` is the answer still in flight, and
+            `granted` is the browser having agreed not to evict under space
+            pressure — neither is something to warn about. What the grant does
+            NOT cover is said where it is true rather than here: Safari deletes
+            script-writable storage after seven days of disuse whatever the
+            permission says, and a line about that on every browser would be a
+            warning most readers cannot act on.
+
+            **In the dialog rather than on the page**, which is where a warning
+            about what you are ABOUT to make belongs: on the page it was a
+            standing red paragraph above a list, warning about designs that
+            already existed and could not be un-made.
+          */}
+          {persistentStorage === "denied" && (
+            <p
+              className={`flex items-start gap-2 text-sm leading-snug ${TEXT_TONE["status-saturated"]}`}
+            >
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>
+                This browser will not promise to keep it. It refused the storage permission, so it
+                may clear this design when it needs the space. Publish it to a repository to have a
+                copy anywhere else.
+              </span>
+            </p>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button onClick={create} isPending={isCreating} pendingLabel="Creating…">
+            Create
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

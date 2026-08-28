@@ -67,15 +67,26 @@ export default async function DesignsPage() {
       */}
       <RecentDesigns workspaceId={session.user.id} />
 
-      <PageSection title="In this browser">
-        <NewLocalDesign
-          workspaceId={session.user.id}
-          author={{
-            name: session.user.name ?? "KZKT user",
-            email: session.user.email ?? "noreply@kzkt.dev",
-          }}
-        />
-
+      {/*
+        The control sits beside the heading rather than above the list, which is
+        where the repository page already puts "New design". What was on the
+        page — a name field, a paragraph about what a local design is, and a
+        standing warning about storage — is in the dialog now: it is all about
+        the design you are ABOUT to make, and none of it was true of the ones
+        already listed underneath it.
+      */}
+      <PageSection
+        title="In this browser"
+        actions={
+          <NewLocalDesign
+            workspaceId={session.user.id}
+            author={{
+              name: session.user.name ?? "KZKT user",
+              email: session.user.email ?? "noreply@kzkt.dev",
+            }}
+          />
+        }
+      >
         <WorkspaceList workspaceId={session.user.id} />
       </PageSection>
 

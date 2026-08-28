@@ -119,6 +119,8 @@ interface PageSectionProps {
    * it.
    */
   href?: string;
+  /** A control belonging to the section, right of its heading. */
+  actions?: ReactNode;
   children: ReactNode;
 }
 
@@ -129,18 +131,21 @@ interface PageSectionProps {
  * "Servers" under a workspace listing — rather than every gap. `gap-6` is what
  * separates a heading from its list.
  */
-export function PageSection({ title, href, children }: PageSectionProps) {
+export function PageSection({ title, href, actions, children }: PageSectionProps) {
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-6">
-      <h2 className="text-base font-medium">
-        {href ? (
-          <Link href={href} className="underline-offset-4 hover:underline">
-            {title}
-          </Link>
-        ) : (
-          title
-        )}
-      </h2>
+      <div className="flex min-h-8 items-center justify-between gap-4">
+        <h2 className="text-base font-medium">
+          {href ? (
+            <Link href={href} className="underline-offset-4 hover:underline">
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </h2>
+        {actions}
+      </div>
       {children}
     </section>
   );
