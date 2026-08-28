@@ -1,7 +1,7 @@
-import Link from "next/link";
-
 import { sceneHref } from "@/app/scenes";
 import { buttonVariants } from "@/components/ui/button";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
 import { repositoryName, repositoryOwner } from "@/git-provider/repository";
 import { cn } from "@/shared/utils/cn";
 
@@ -112,28 +112,31 @@ export function RepositoryList({
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-border border-y border-border">
+    <List>
+      {/*
+        No `secondary` here, and that is the shape working rather than an
+        omission: a repository's full path IS its title, so a second line would
+        repeat it under itself. `list-row.tsx` has the argument.
+      */}
       {repositories.map((summary) => (
-        <li key={`${summary.repository.host}/${summary.repository.projectPath}`}>
-          <Link
-            href={sceneHref.repository(summary.repository.host, summary.repository.projectPath)}
-            className="flex items-baseline gap-2 px-3 py-3 transition-colors hover:bg-accent/40"
-          >
-            <span className="text-sm text-muted-foreground">
-              {repositoryOwner(summary.repository)}/
-            </span>
-            <span className="text-base underline-offset-4 hover:underline">
+        <ListRow
+          key={`${summary.repository.host}/${summary.repository.projectPath}`}
+          href={sceneHref.repository(summary.repository.host, summary.repository.projectPath)}
+          icon={<GitProviderMark gitProvider={summary.repository.gitProvider} className="size-4" />}
+          title={
+            <RowTitle>
+              <span className="text-muted-foreground">{repositoryOwner(summary.repository)}/</span>
               {repositoryName(summary.repository)}
-            </span>
-            {summary.isPrivate && (
+            </RowTitle>
+          }
+          badges={
+            summary.isPrivate ? (
               <span className="text-sm text-muted-foreground-subtle">Private</span>
-            )}
-            <span className="ml-auto font-mono text-sm text-muted-foreground-subtle">
-              {summary.defaultBranch}
-            </span>
-          </Link>
-        </li>
+            ) : undefined
+          }
+          meta={<RowMeta>{summary.defaultBranch}</RowMeta>}
+        />
       ))}
-    </ul>
+    </List>
   );
 }

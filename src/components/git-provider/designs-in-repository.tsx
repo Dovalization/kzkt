@@ -1,7 +1,6 @@
-import Link from "next/link";
-
 import { sceneHref } from "@/app/scenes";
 import { DesignIcon } from "@/components/ui/icons";
+import { List, ListRow, RowSecondary, RowTitle } from "@/components/ui/list-row";
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository } from "@/git-provider/repository";
@@ -40,42 +39,36 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
 
   return (
     <div className="flex flex-col gap-2">
-      <ul className="flex flex-col divide-y divide-border border-y border-border">
-        {scan.designs.map((design) => (
-          <li key={design.designPath}>
-            {design.broken ? (
-              // Not a link, because there is nothing to open. The path is the
-              // whole point of the row: it is what somebody needs to go fix.
-              <div className="flex flex-col gap-1 px-3 py-3">
-                <span className="flex items-center gap-2">
-                  <DesignIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="font-mono text-sm">{design.designPath}</span>
-                </span>
+      <List>
+        {scan.designs.map((design) =>
+          design.broken ? (
+            // Not a link, because there is nothing to open. The path is the
+            // whole point of the row: it is what somebody needs to go fix.
+            <ListRow
+              key={design.designPath}
+              icon={<DesignIcon aria-hidden className="size-4" />}
+              title={<span className="font-mono text-sm">{design.designPath}</span>}
+              secondary={
                 <span className="text-sm leading-snug text-destructive">
                   Claims to be a KZKT design and does not parse.
                 </span>
-              </div>
-            ) : (
-              <Link
-                href={sceneHref.repositoryDesign(
-                  repository.host,
-                  repository.projectPath,
-                  design.name,
-                )}
-                className="flex flex-col gap-1 px-3 py-3 transition-colors hover:bg-accent/40"
-              >
-                <span className="flex items-center gap-2">
-                  <DesignIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="text-base underline-offset-4 hover:underline">
-                    {design.title}
-                  </span>
-                </span>
-                <span className="font-mono text-sm text-muted-foreground">{design.designPath}</span>
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
+              }
+            />
+          ) : (
+            <ListRow
+              key={design.designPath}
+              href={sceneHref.repositoryDesign(
+                repository.host,
+                repository.projectPath,
+                design.name,
+              )}
+              icon={<DesignIcon aria-hidden className="size-4" />}
+              title={<RowTitle>{design.title}</RowTitle>}
+              secondary={<RowSecondary>{design.designPath}</RowSecondary>}
+            />
+          ),
+        )}
+      </List>
 
       {!scan.complete && (
         <p className="text-sm leading-snug text-muted-foreground">

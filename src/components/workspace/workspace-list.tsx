@@ -9,6 +9,8 @@ import { ArrowUp, GitBranch, HardDrive, Trash2 } from "lucide-react";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
+import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { List, ListRow, RowMeta } from "@/components/ui/list-row";
 import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { TEXT_TONE } from "@/shared/lib/colours";
@@ -129,7 +131,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
   };
 
   return (
-    <ul className="flex flex-col">
+    <List>
       {listing.repositories.map((each) => (
         <RepositoryRow
           key={each.repository.id}
@@ -138,7 +140,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
           workspaceId={workspaceId}
         />
       ))}
-    </ul>
+    </List>
   );
 }
 
@@ -150,64 +152,77 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
  * to learn a second vocabulary for the same facts.
  */
 function RepositoryRow({ repository, onForget, workspaceId }: RepositoryRowProps) {
-  const { designs, branch, uncommitted, unpushed } = repository;
+  const { designs, branch, uncommitted, unpushed, origin } = repository;
   const { name, remote } = repository.repository;
 
   return (
-    <li className="flex flex-col gap-2 border-b border-border py-4 last:border-b-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="font-mono text-base">{name}</span>
+    <ListRow
+      icon={
+        origin ? (
+          <GitProviderMark gitProvider={origin.gitProvider} className="size-4" />
+        ) : (
+          <HardDrive aria-hidden className="size-4" />
+        )
+      }
+      title={<span className="truncate text-base">{name}</span>}
+      badges={
+        <>
+          {unpushed > 0 && (
+            <span
+              className={`flex items-center gap-1 font-mono text-sm ${TEXT_TONE["status-queueing"]}`}
+            >
+              <ArrowUp aria-hidden className="size-3.5" />
+              {unpushed}
+            </span>
+          )}
 
-        {branch !== undefined && (
-          <span className="flex items-center gap-1.5 font-mono text-sm text-muted-foreground">
+          {/*
+            "No remote" is a LOUD state rather than a quiet one, which
+            `docs/MILESTONE-32.md`'s risk section asks for by name: a repository
+            with nowhere to push is the case where clearing this browser's
+            storage loses the work outright.
+          */}
+          {remote === undefined && (
+            <span
+              className={`flex items-center gap-1.5 text-sm ${TEXT_TONE["status-saturated"]}`}
+              title="Nothing outside this browser has a copy of this."
+            >
+              <HardDrive aria-hidden className="size-3.5" />
+              No remote
+            </span>
+          )}
+        </>
+      }
+      secondary={
+        designs.length === 0 ? (
+          <span className="text-sm text-muted-foreground">No designs in the working tree.</span>
+        ) : (
+          // The designs are LINKS, which is why this row has no `href` of its
+          // own: a row that navigated as a whole would swallow the clicks that
+          // are the most useful thing on this page.
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            {designs.map((design) => (
+              <DesignLink
+                key={design}
+                repository={repository}
+                design={design}
+                workspaceId={workspaceId}
+              />
+            ))}
+          </span>
+        )
+      }
+      meta={
+        branch !== undefined ? (
+          <RowMeta>
             <GitBranch aria-hidden className="size-3.5" />
             {branch}
             {uncommitted > 0 && "*"}
-          </span>
-        )}
-
-        {unpushed > 0 && (
-          <span
-            className={`flex items-center gap-1.5 font-mono text-sm ${TEXT_TONE["status-queueing"]}`}
-          >
-            <ArrowUp aria-hidden className="size-3.5" />
-            {unpushed}
-          </span>
-        )}
-
-        {/*
-          "No remote" is a LOUD state rather than a quiet one, which
-          `docs/MILESTONE-32.md`'s risk section asks for by name: a repository
-          with nowhere to push is the case where clearing this browser's storage
-          loses the work outright.
-        */}
-        {remote === undefined && (
-          <span
-            className={`flex items-center gap-1.5 text-sm ${TEXT_TONE["status-saturated"]}`}
-            title="Nothing outside this browser has a copy of this."
-          >
-            <HardDrive aria-hidden className="size-3.5" />
-            No remote
-          </span>
-        )}
-
-        <span className="ml-auto">
-          <ForgetRepository repository={repository} onForget={onForget} />
-        </span>
-      </div>
-
-      {designs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No designs in the working tree.</p>
-      ) : (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-          {designs.map((design) => (
-            <li key={design}>
-              <DesignLink repository={repository} design={design} workspaceId={workspaceId} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
+          </RowMeta>
+        ) : undefined
+      }
+      action={<ForgetRepository repository={repository} onForget={onForget} />}
+    />
   );
 }
 

@@ -5,6 +5,7 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
 import { PageHeading, PageSection, PageShell } from "@/components/ui/page-shell";
 import { NewLocalDesign } from "@/components/workspace/new-local-design";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
@@ -57,15 +58,17 @@ export default async function DesignsPage() {
         never share a disk. `session.user.id` is the same value the canvas
         threads through as `RepositoryHome.workspaceId`.
       */}
-      <NewLocalDesign
-        workspaceId={session.user.id}
-        author={{
-          name: session.user.name ?? "KZKT user",
-          email: session.user.email ?? "noreply@kzkt.dev",
-        }}
-      />
+      <PageSection title="In this browser">
+        <NewLocalDesign
+          workspaceId={session.user.id}
+          author={{
+            name: session.user.name ?? "KZKT user",
+            email: session.user.email ?? "noreply@kzkt.dev",
+          }}
+        />
 
-      <WorkspaceList workspaceId={session.user.id} />
+        <WorkspaceList workspaceId={session.user.id} />
+      </PageSection>
 
       <PageSection title="Servers">
         {connections.length === 0 ? (
@@ -77,30 +80,17 @@ export default async function DesignsPage() {
             to read designs out of a repository.
           </p>
         ) : (
-          <ul className="flex flex-col">
+          <List>
             {connections.map((connection) => (
-              <li key={`${connection.gitProvider}:${connection.host}`}>
-                {/* The mark carries the provider, so the name beside it went:
-                    `github.com  GitHub` was the same fact twice, the way
-                    `Dovalization/test-kzkt-repo  github.com` was on the
-                    repository page. It stays the accessible name, because an
-                    icon is not one. */}
-                <Link
-                  href={sceneHref.host(connection.host)}
-                  className="flex items-center gap-2 py-2 transition-colors hover:bg-accent/40"
-                  title={GIT_PROVIDER_NAME[connection.gitProvider]}
-                >
-                  <GitProviderMark
-                    gitProvider={connection.gitProvider}
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
-                  <span className="font-mono text-sm text-primary underline-offset-4 hover:underline">
-                    {connection.host}
-                  </span>
-                </Link>
-              </li>
+              <ListRow
+                key={`${connection.gitProvider}:${connection.host}`}
+                href={sceneHref.host(connection.host)}
+                icon={<GitProviderMark gitProvider={connection.gitProvider} className="size-4" />}
+                title={<RowTitle>{connection.host}</RowTitle>}
+                meta={<RowMeta>{GIT_PROVIDER_NAME[connection.gitProvider]}</RowMeta>}
+              />
             ))}
-          </ul>
+          </List>
         )}
 
         {/*

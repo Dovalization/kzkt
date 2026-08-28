@@ -166,13 +166,14 @@ export function DesignListSkeleton({ label }: DesignListSkeletonProps) {
       {[0, 1, 2].map((row) => (
         // The same `px-3 py-3` and the same two lines as a real row, so the
         // list does not resize when the designs arrive.
-        // 12 + 24 + 4 + 20 + 12 = 72px, which is what a real row measures.
-        <li key={row} className="flex flex-col gap-1 px-3 py-3">
-          <span className="flex items-center gap-2">
-            <Skeleton className="size-4 shrink-0 rounded" />
+        // `list-row.tsx`'s shape: the icon beside the column rather than above
+        // it, so 12 + 24 + 4 + 20 + 12 = 72px, which is what a real row measures.
+        <li key={row} className="flex items-start gap-3 px-3 py-3">
+          <Skeleton className="mt-0.5 size-4 shrink-0 rounded" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
             <TextSkeleton size="base" width="w-48" />
+            <TextSkeleton size="sm" width="w-64" />
           </span>
-          <TextSkeleton size="sm" width="w-64" />
         </li>
       ))}
     </ul>
@@ -233,9 +234,16 @@ export function RepositoryListSkeleton({ host }: RepositoryListSkeletonProps) {
       aria-label={`Reading repositories on ${host}`}
     >
       {[0, 1, 2, 3].map((row) => (
-        <li key={row} className="flex items-center gap-2 px-3 py-3">
-          <TextSkeleton size="base" width="w-56" />
-          <TextSkeleton size="sm" width="w-16" />
+        // One line, an icon and a right-hand meta — `list-row.tsx`'s shape for
+        // a row with nothing true to put on a second line.
+        <li key={row} className="flex items-start gap-3 px-3 py-3">
+          <Skeleton className="mt-0.5 size-4 shrink-0 rounded" />
+          <span className="flex-1">
+            <TextSkeleton size="base" width="w-56" />
+          </span>
+          <span className="mt-0.5">
+            <TextSkeleton size="sm" width="w-16" />
+          </span>
         </li>
       ))}
     </ul>
@@ -284,12 +292,21 @@ export function HostPageSkeleton({ host }: HostPageSkeletonProps) {
  */
 export function WorkspaceListSkeleton({ label }: WorkspaceListSkeletonProps) {
   return (
-    <ul className="flex flex-col" {...busy} aria-label={label}>
+    <ul
+      className="flex flex-col divide-y divide-border border-y border-border"
+      {...busy}
+      aria-label={label}
+    >
       {[0, 1].map((row) => (
-        <li key={row} className="flex flex-col gap-2 border-b border-border py-4 last:border-b-0">
-          <TextSkeleton size="base" width="w-64" />
-          <TextSkeleton size="sm" width="w-40" />
-          <TextSkeleton size="sm" width="w-52" />
+        <li key={row} className="flex items-start gap-3 px-3 py-3">
+          <Skeleton className="mt-0.5 size-4 shrink-0 rounded" />
+          <span className="flex flex-1 flex-col gap-1">
+            <TextSkeleton size="base" width="w-64" />
+            <TextSkeleton size="sm" width="w-52" />
+          </span>
+          <span className="mt-0.5">
+            <TextSkeleton size="sm" width="w-20" />
+          </span>
         </li>
       ))}
     </ul>
