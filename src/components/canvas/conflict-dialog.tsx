@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { isVisibleChange, signedFixed } from "@/shared/lib/format";
+import { isVisibleChange, plural, signedFixed } from "@/shared/lib/format";
 
 import { describeChanges } from "./describe-changes";
 import { useRepositoryBinding } from "./design-provider";
@@ -246,6 +246,31 @@ export function ConflictDialog() {
   const isDirty = changes.length > 0;
 
   /*
+   * **A clause per non-zero count**, which is a copy fix the merge base made
+   * visible rather than one it caused: the old sentence led with "0 nodes
+   * behave differently" whenever the only thing to report was a node one side
+   * had, and then said "1 are only in theirs".
+   */
+  const nodeClauses =
+    difference === undefined
+      ? []
+      : [
+          ...(difference.affected.length === 0
+            ? []
+            : [
+                `${plural(difference.affected.length, "node", "nodes")} behave${
+                  difference.affected.length === 1 ? "s" : ""
+                } differently`,
+              ]),
+          ...(difference.appeared.length === 0
+            ? []
+            : [`${plural(difference.appeared.length, "node", "nodes")} only in theirs`]),
+          ...(difference.disappeared.length === 0
+            ? []
+            : [`${plural(difference.disappeared.length, "node", "nodes")} only in yours`]),
+        ];
+
+  /*
    * **Replay is not always on offer, so the copy cannot always promise it.**
    * `rebase` replays the store's PENDING history, and nothing advances
    * `persistedThrough` on the git path — so after a reload that history is
@@ -345,18 +370,8 @@ export function ConflictDialog() {
               value={signedFixed(difference.errorRate * 100, "%", 1)}
               isWorse={difference.errorRate > 0 && isVisibleChange(difference.errorRate * 100, 1)}
             />
-            {difference.affected.length +
-              difference.appeared.length +
-              difference.disappeared.length >
-              0 && (
-              <p className="text-sm text-muted-foreground">
-                {difference.affected.length === 1
-                  ? "1 node behaves differently"
-                  : `${difference.affected.length.toString()} nodes behave differently`}
-                {difference.appeared.length + difference.disappeared.length > 0 &&
-                  `, ${difference.appeared.length.toString()} are only in theirs and ${difference.disappeared.length.toString()} only in yours`}
-                .
-              </p>
+            {nodeClauses.length > 0 && (
+              <p className="text-sm text-muted-foreground">{nodeClauses.join(", ")}.</p>
             )}
             {isIdentical && (
               <p className="text-sm text-muted-foreground">

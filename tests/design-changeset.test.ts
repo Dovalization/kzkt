@@ -152,6 +152,20 @@ describe("toChangeset reconstructs the far side", () => {
     });
   });
 
+  /**
+   * The namer is supplied because the good answer needs the registry, and the
+   * consequence of not having one is visible: a replayed edit's label reaches
+   * the commit-message draft, where a raw uuid names nothing on the board.
+   */
+  it("names a node through the caller's registry when one is given", () => {
+    const target = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
+    const named = toChangeset(CHAIN, target, (nodeId) =>
+      nodeId === "db" ? "Orders store" : nodeId,
+    );
+
+    expect(named[0]?.label).toBe("Orders store ×1 → ×4");
+  });
+
   it("labels an edit by the node's own name, not its id", () => {
     const named: Design = {
       ...CHAIN,

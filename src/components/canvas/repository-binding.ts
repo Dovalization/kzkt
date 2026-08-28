@@ -39,12 +39,15 @@ import { openWorkingCopy } from "@/workspace/storage/workspace";
 import { forgetRepository } from "@/workspace/storage/workspace";
 
 import { readDesignFile, writeDesignFile } from "./design-file";
+import { nodeLabel } from "./node-label";
+import { components } from "./registry";
 import { initialSnapshot } from "./repository-snapshot";
 
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DraftMessage } from "@/git-provider/commit-message";
 import type { RepositoryOrigin } from "@/workspace/repository";
+import type { NodeName } from "kzkt/design/changeset";
 import type { DesignStore } from "kzkt/design/store";
 
 export type { LocalRepositorySnapshot } from "./repository-snapshot";
@@ -715,6 +718,17 @@ export const bindRepository = (
   };
 
   /**
+   * What a replayed edit calls a node.
+   *
+   * **The label ends up in a commit message**, which is what makes the registry
+   * worth reaching for here: a node is unlabelled until somebody renames one,
+   * so without it the draft read `01e4c4a3-3baf-478e-bb79-4dfda00a58ce ×4 →
+   * ×7`. `toChangeset` takes the namer rather than the registry, the same way
+   * everything else in the engine takes definitions as arguments.
+   */
+  const name: NodeName = (nodeId, design) => nodeLabel(nodeId, design, components);
+
+  /**
    * Whether replaying would carry anything across.
    *
    * **The guard that turned out to matter**, and it asks a different question
@@ -729,7 +743,7 @@ export const bindRepository = (
     const base = readDesignFile(at.diverged?.base?.text);
     if (base === undefined) return pendingEntries(store).length > 0;
 
-    return toChangeset(base.design, store.getState().design).length > 0;
+    return toChangeset(base.design, store.getState().design, name).length > 0;
   };
 
   /*
@@ -775,7 +789,11 @@ export const bindRepository = (
       const { replayed, dropped } = base
         ? store
             .getState()
-            .replay(theirs.design, workload, toChangeset(base.design, store.getState().design))
+            .replay(
+              theirs.design,
+              workload,
+              toChangeset(base.design, store.getState().design, name),
+            )
         : store.getState().rebase(theirs.design, workload);
 
       return { replayed, dropped };

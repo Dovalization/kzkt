@@ -30,15 +30,21 @@ import type { LabelledCommand } from "./history";
  * to describe a disagreement about itself.
  */
 
-/** A node's own name, or its id — no registry here, so no component fallback. */
-const nodeName = (design: Design, nodeId: string): string =>
-  nodeById(design, nodeId)?.label ?? nodeId;
+/**
+ * What to call a node, on the side it exists.
+ *
+ * **Supplied rather than derived, because the good answer needs the registry.**
+ * A node is unlabelled until somebody renames one, so the honest name most of
+ * the time is what the registry calls its component — and the engine takes
+ * definitions as arguments rather than loading them, the same rule `solve` and
+ * `ruleContext` follow. The default here is the last resort on its own, which
+ * a caller with a registry should replace: found by watching a replayed edit
+ * reach the commit-message draft as `01e4c4a3-3baf-478e-… ×4 → ×7`, which names
+ * nothing a reader can find on the board.
+ */
+export type NodeName = (nodeId: string, design: Design) => string;
 
-const edgeName = (design: Design, edgeId: string): string => {
-  const edge = edgeById(design, edgeId);
-  if (!edge) return edgeId;
-  return `${nodeName(design, edge.from.node)} → ${nodeName(design, edge.to.node)}`;
-};
+const byIdOrLabel: NodeName = (nodeId, design) => nodeById(design, nodeId)?.label ?? nodeId;
 
 const stated = (value: unknown): string => (value === undefined ? "default" : String(value));
 
@@ -54,8 +60,18 @@ const stated = (value: unknown): string => (value === undefined ? "default" : St
  *   (`canonicalDesignForm` sorts), and a position from `after` means nothing in
  *   the document this replays onto.
  */
-export const toChangeset = (base: Design, after: Design): LabelledCommand[] => {
+export const toChangeset = (
+  base: Design,
+  after: Design,
+  nodeName: NodeName = byIdOrLabel,
+): LabelledCommand[] => {
   const diff = diffDesigns(base, after);
+
+  const edgeName = (design: Design, edgeId: string): string => {
+    const edge = edgeById(design, edgeId);
+    if (!edge) return edgeId;
+    return `${nodeName(edge.from.node, design)} → ${nodeName(edge.to.node, design)}`;
+  };
 
   const removals: LabelledCommand[] = [
     ...diff.edgesRemoved.map((edgeId) => ({
@@ -64,7 +80,7 @@ export const toChangeset = (base: Design, after: Design): LabelledCommand[] => {
     })),
     ...diff.nodesRemoved.map((nodeId) => ({
       command: { op: "removeNode" as const, nodeId },
-      label: `removed ${nodeName(base, nodeId)}`,
+      label: `removed ${nodeName(nodeId, base)}`,
     })),
     ...diff.groupsRemoved.map((groupId) => ({
       command: { op: "removeGroup" as const, groupId },
@@ -80,7 +96,7 @@ export const toChangeset = (base: Design, after: Design): LabelledCommand[] => {
     return [
       {
         command: { op: "addNode" as const, node, ...(layout ? { layout } : {}) },
-        label: `added ${nodeName(after, nodeId)}`,
+        label: `added ${nodeName(nodeId, after)}`,
       },
     ];
   });
@@ -88,7 +104,7 @@ export const toChangeset = (base: Design, after: Design): LabelledCommand[] => {
   const settings: LabelledCommand[] = [
     ...diff.replicasChanged.map(({ nodeId, from, to }) => ({
       command: { op: "setReplicas" as const, nodeId, replicas: to },
-      label: `${nodeName(after, nodeId)} ×${from.toString()} → ×${to.toString()}`,
+      label: `${nodeName(nodeId, after)} ×${from.toString()} → ×${to.toString()}`,
     })),
     ...diff.paramsChanged.map(({ nodeId, key, from, to }) => ({
       command:
@@ -97,7 +113,7 @@ export const toChangeset = (base: Design, after: Design): LabelledCommand[] => {
           : // The diff's own value, which came out of a sparse `params` record
             // and so is already one of the three a param can hold.
             ({ op: "setParam", nodeId, key, value: to as number | string | boolean } as const),
-      label: `${nodeName(after, nodeId)} ${key} ${stated(from)} → ${stated(to)}`,
+      label: `${nodeName(nodeId, after)} ${key} ${stated(from)} → ${stated(to)}`,
     })),
   ];
 
