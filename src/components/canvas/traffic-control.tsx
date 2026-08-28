@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { formatRps } from "@/shared/lib/format";
 
 import { useDesignStore } from "./design-provider";
+import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
@@ -46,6 +47,7 @@ export function TrafficControl() {
   const store = useDesignStore();
   const interaction = useInteractionStore();
   const trafficFactor = useInteraction((state) => state.trafficFactor);
+  const headroom = useHeadroom();
   const scenario = useScenario();
   const solution = useSolution();
   // The RESOLVED workload, so this reads the same claim `solve()` answered.
@@ -85,7 +87,7 @@ export function TrafficControl() {
         side="bottom"
         align="start"
         sideOffset={8}
-        className="w-80 flex-col gap-0 p-0"
+        className="w-96 flex-col gap-0 p-0"
       >
         {/* The scenario governs every field below, not just the split, so it
             heads the panel rather than sitting between two of them. */}
@@ -102,18 +104,28 @@ export function TrafficControl() {
               Traffic
               <span className="font-mono text-foreground">{formatFactor(trafficFactor)}</span>
             </span>
-            <input
-              type="range"
-              min={TRAFFIC.min}
-              max={TRAFFIC.max}
-              step={TRAFFIC.step}
-              value={trafficFactor}
-              onChange={(event) => {
-                interaction.getState().setTrafficFactor(event.target.valueAsNumber);
-              }}
-              className="h-1 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
-            />
+            {/* Positioned, so the headroom marks can sit in the track's own
+                coordinates rather than reimplementing the range input to draw
+                inside it. */}
+            <span className="relative block">
+              <input
+                type="range"
+                min={TRAFFIC.min}
+                max={TRAFFIC.max}
+                step={TRAFFIC.step}
+                value={trafficFactor}
+                onChange={(event) => {
+                  interaction.getState().setTrafficFactor(event.target.valueAsNumber);
+                }}
+                className="h-1 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+              />
+              {headroom.points && headroom.points.length > 0 && (
+                <HeadroomMarks points={headroom.points} max={TRAFFIC.max} />
+              )}
+            </span>
           </label>
+
+          <HeadroomPanel headroom={headroom} />
 
           {/* Disabled rather than absent on a scenario: the header says why, and
             the same widget shows the position it would if you could drag it. */}

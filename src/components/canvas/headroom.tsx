@@ -1,0 +1,265 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import { solve } from "kzkt/simulation/solver";
+import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
+
+import { Button } from "@/components/ui/button";
+import { BACKGROUND_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { formatUtilisation } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
+
+import { STATUS_VERB } from "./inspector/status";
+import { useInteractionStore } from "./interaction-provider";
+import { nodeLabel } from "./node-label";
+import { components } from "./registry";
+import { useSolveInput } from "./solution-provider";
+
+/**
+ * How much more traffic this design has in it, and what runs out first.
+ *
+ * **It lives on the traffic control because it is a fact about the slider.**
+ * `TRAFFIC_LADDER` tops out at exactly the slider's own maximum, so a breaking
+ * point is not a number to print beside the control — it is a POSITION on it.
+ * Rendered as prose in a panel, the reader had to map "gives way at 2x" onto a
+ * track showing 4x in their head; rendered as a mark, the gap between here and
+ * trouble is a distance, and dragging to it is how the claim gets checked.
+ *
+ * It was the inspector's empty state until then, on the argument that a
+ * selection-driven panel makes "nothing selected" a dead end worth filling.
+ * That was an argument about a vacancy rather than about fit — a whole-design
+ * answer in a per-selection panel — and the vacancy closed when the inspector
+ * started following the selection.
+ *
+ * **Still behind an ask.** The button was never a performance gate: the whole
+ * nine-rung ladder costs about three milliseconds. It is the pull half of
+ * `docs/DESIGN.md`'s "advisory must not nag" — the rules push what they
+ * noticed, this and `BlastRadius` answer when asked. Making it live would make
+ * it a third thing volunteering an opinion.
+ */
+
+export interface Headroom {
+  /** Absent until asked. Empty means nothing gives way anywhere on the ladder. */
+  points: BreakingPoint[] | undefined;
+  ask: () => void;
+}
+
+interface HeadroomPanelProps {
+  headroom: Headroom;
+}
+
+interface HeadroomBarProps {
+  label: string;
+  detail: string;
+  /** Where on the ladder it gives way, as a share of the ladder's top rung. */
+  fraction: number;
+  tone: (typeof STATUS_COLOUR)[keyof typeof STATUS_COLOUR];
+  value: string;
+  /** A node that never gives way — drawn as the ground the others read against. */
+  isQuiet?: boolean;
+}
+
+/**
+ * The sweep itself, ungated.
+ *
+ * Split out of `useHeadroom` so the transport can draw the same marks while a
+ * ramp runs without owning an ask of its own — by then somebody has asked, and
+ * a second `hasAsked` in a second component would answer "no" to a question
+ * already answered.
+ */
+export function useBreakingPoints(enabled: boolean): BreakingPoint[] | undefined {
+  const { design, workload, registryVersion } = useSolveInput();
+
+  /*
+   * `trafficFactor` is deliberately NOT a dependency. The sweep supplies its
+   * own ladder, so its answer does not depend on where the slider happens to
+   * be — and including it would re-run nine solves on every frame of a slider
+   * drag to produce the identical result. That matters more now than it did in
+   * a panel: playing the ladder moves the slider nine times.
+   *
+   * Once asked, it stays live: edit the design and the answer moves, which is
+   * the point. Add replicas to whatever gives way first and watch the marks
+   * slide right under you.
+   */
+  return useMemo(() => {
+    if (!enabled) return undefined;
+
+    return breakingPoints(
+      TRAFFIC_LADDER.map((trafficFactor) => ({
+        trafficFactor,
+        solution: solve({ design, workload, registryVersion, trafficFactor }, { components }),
+      })),
+    );
+  }, [enabled, design, workload, registryVersion]);
+}
+
+export function useHeadroom(): Headroom {
+  const [hasAsked, setHasAsked] = useState(false);
+
+  return {
+    points: useBreakingPoints(hasAsked),
+    ask: () => {
+      setHasAsked(true);
+    },
+  };
+}
+
+interface HeadroomMarksProps {
+  points: readonly BreakingPoint[];
+  /** The slider's own maximum, so a mark lands where the thumb would. */
+  max: number;
+}
+
+/**
+ * The breaking points as ticks on the track, in the slider's own coordinates.
+ *
+ * Buttons rather than decorations: a mark you can press takes the slider to the
+ * rung it names, which is what turns the answer into something checkable rather
+ * than something asserted. Absolutely positioned over the track, so the range
+ * input keeps its own behaviour and nothing here has to reimplement dragging.
+ */
+export function HeadroomMarks({ points, max }: HeadroomMarksProps) {
+  const interaction = useInteractionStore();
+  const { design } = useSolveInput();
+
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {points.map((point) => {
+        const tone = STATUS_COLOUR[point.status];
+        const named = nodeLabel(point.nodeId, design, components);
+        const label = `${formatFactor(point.atTrafficFactor)}, where ${named} ${STATUS_VERB[point.status]}`;
+
+        return (
+          <button
+            key={point.nodeId}
+            type="button"
+            aria-label={label}
+            title={label}
+            style={{ left: `${((point.atTrafficFactor / max) * 100).toString()}%` }}
+            onClick={() => {
+              interaction.getState().setTrafficFactor(point.atTrafficFactor);
+            }}
+            className={cn(
+              "pointer-events-auto absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-ring",
+              BACKGROUND_TONE[tone],
+            )}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The ask, the ordering, and the control that plays it.
+ *
+ * **Nodes that never give way are listed here**, which the answer itself still
+ * omits — `breakingPoints` returns only what breaks, on the argument that
+ * "padding it with everything that does not break would bury the one line worth
+ * reading". That reasoning was about a LIST, and this is not one: a full quiet
+ * bar is the background the short bright ones read against, so the ordering
+ * survives and "four of your seven never move" stops being invisible. The
+ * engine is unchanged; only the drawing is.
+ */
+export function HeadroomPanel({ headroom }: HeadroomPanelProps) {
+  const { design } = useSolveInput();
+  const { points } = headroom;
+  const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
+
+  if (points === undefined) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        onClick={() => {
+          headroom.ask();
+        }}
+      >
+        What breaks first?
+      </Button>
+    );
+  }
+
+  const broken = new Set(points.map((point) => point.nodeId));
+
+  // A client is a source, never a bottleneck — its own caveat says so — so
+  // listing one as holding is a row that could never have said anything else.
+  const holding = design.nodes.filter(
+    (node) => !broken.has(node.id) && components.get(node.component)?.archetype !== "client",
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm text-muted-foreground">
+          {points.length > 0
+            ? `Holds to ${formatFactor(points[0]?.atTrafficFactor ?? 0)}`
+            : `Nothing gives way up to ${formatFactor(ceiling)}`}
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        {points.map((point) => (
+          <HeadroomBar
+            key={point.nodeId}
+            label={nodeLabel(point.nodeId, design, components)}
+            detail={`${STATUS_VERB[point.status]} · ${formatUtilisation(point.utilisation)}`}
+            fraction={point.atTrafficFactor / ceiling}
+            tone={STATUS_COLOUR[point.status]}
+            value={formatFactor(point.atTrafficFactor)}
+          />
+        ))}
+
+        {holding.map((node) => (
+          <HeadroomBar
+            key={node.id}
+            label={nodeLabel(node.id, design, components)}
+            detail="holds"
+            fraction={1}
+            tone={STATUS_COLOUR.healthy}
+            value={`${formatFactor(ceiling)}+`}
+            isQuiet
+          />
+        ))}
+      </div>
+
+      <p className="text-sm leading-relaxed text-muted-foreground-subtle">
+        Turning up user traffic only. A segment with an absolute rate — a nightly batch — holds
+        still, here and on the slider.
+      </p>
+    </div>
+  );
+}
+
+function HeadroomBar({ label, detail, fraction, tone, value, isQuiet = false }: HeadroomBarProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span
+          className={cn("min-w-0 truncate", isQuiet ? "text-muted-foreground" : "text-foreground")}
+        >
+          {label} <span className="text-muted-foreground-subtle">{detail}</span>
+        </span>
+        <span
+          className={cn(
+            "shrink-0 font-mono",
+            isQuiet ? "text-muted-foreground-subtle" : TEXT_TONE[tone],
+          )}
+        >
+          {value}
+        </span>
+      </div>
+
+      <div className="h-1 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn("h-full rounded-full", BACKGROUND_TONE[tone], isQuiet && "opacity-25")}
+          style={{ width: `${(Math.min(1, fraction) * 100).toString()}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+const formatFactor = (factor: number): string => `${factor.toString()}×`;

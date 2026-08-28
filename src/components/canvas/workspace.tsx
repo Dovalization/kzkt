@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
 
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
@@ -8,6 +9,7 @@ import { BottomPanel, BottomPanelProvider } from "./bottom-panel";
 import { CanvasProviders } from "./canvas-providers";
 import { Inspector } from "./inspector";
 import { InspectorToggle } from "./inspector-toggle";
+import { useInteraction } from "./interaction-provider";
 import { StatusBar } from "./status-bar";
 import { TrafficBar } from "./traffic-bar";
 import { WorkspaceHeader } from "./workspace-header";
@@ -60,6 +62,10 @@ const SIDEBAR_STYLE = {
   "--sidebar-width": "calc(var(--inspector-width) + 1rem)",
 } as CSSProperties;
 
+interface SelectionDrivenSidebarProps {
+  children: ReactNode;
+}
+
 export function Workspace({ account, scene, provenance, readOnly = false }: WorkspaceProps) {
   return (
     <CanvasProviders scene={scene} readOnly={readOnly}>
@@ -72,7 +78,7 @@ export function Workspace({ account, scene, provenance, readOnly = false }: Work
         than a page that grows with its content, and a minimum taller than the
         viewport would scroll the whole thing.
       */}
-      <SidebarProvider style={SIDEBAR_STYLE} className="h-full min-h-0 flex-col">
+      <SelectionDrivenSidebar>
         <WorkspaceHeader account={account} readOnly={readOnly} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
@@ -127,7 +133,53 @@ export function Workspace({ account, scene, provenance, readOnly = false }: Work
             <StatusBar provenance={provenance} />
           </div>
         </BottomPanelProvider>
-      </SidebarProvider>
+      </SelectionDrivenSidebar>
     </CanvasProviders>
+  );
+}
+
+/**
+ * The inspector follows the selection — open when there is something to
+ * inspect, closed when there is not.
+ *
+ * **This is what lets the board's opening camera ignore the panel.** A design
+ * nobody has clicked has the whole width, so `fitToDesign` frames against what
+ * is actually visible rather than budgeting for a quarter of the board that is
+ * usually empty.
+ *
+ * Adjusted during render rather than in an effect, which is React's own
+ * "adjust state when something changes" pattern and the one `useTextBuffer`
+ * already uses here: an effect would paint the panel once at the old width and
+ * then correct it, and mirroring derived state in `useEffect` is what
+ * `check-code-style`'s ST002 exists to refuse.
+ *
+ * Keyed on WHETHER anything is selected rather than on what, so moving between
+ * two nodes does not reopen a panel somebody closed on purpose — and
+ * `onOpenChange` keeps the toggle in `InspectorToggle` working between changes.
+ */
+function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
+  const hasSelection = useInteraction(
+    (state) =>
+      state.selection.nodes.size + state.selection.edges.size + state.selection.groups.size > 0,
+  );
+  // Closed on arrival: nothing is selected, so there is nothing to show, and an
+  // empty panel over a quarter of the board is worse than no panel.
+  const [isOpen, setIsOpen] = useState(false);
+  const [lastSelection, setLastSelection] = useState(hasSelection);
+
+  if (lastSelection !== hasSelection) {
+    setLastSelection(hasSelection);
+    setIsOpen(hasSelection);
+  }
+
+  return (
+    <SidebarProvider
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      style={SIDEBAR_STYLE}
+      className="h-full min-h-0 flex-col"
+    >
+      {children}
+    </SidebarProvider>
   );
 }

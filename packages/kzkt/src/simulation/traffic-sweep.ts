@@ -7,8 +7,8 @@ import type { SolveResult } from "kzkt/simulation/output";
  *
  * `solve()` is pure, so a rung is a second call rather than a second engine.
  * Nothing here builds or mutates a `Design`; every function takes solves
- * already produced elsewhere (`inspector/traffic-sweep.tsx` is the one
- * caller) and asks what they have in common.
+ * already produced elsewhere (`components/canvas/headroom.tsx` is the
+ * one caller) and asks what they have in common.
  */
 
 /**

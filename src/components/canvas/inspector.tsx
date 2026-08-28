@@ -6,7 +6,6 @@ import { useDesign } from "./design-provider";
 import { EdgePanel } from "./inspector/edge-panel";
 import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
-import { TrafficSweep } from "./inspector/traffic-sweep";
 import { useInteraction } from "./interaction-provider";
 import { components } from "./registry";
 import { useSolution } from "./solution-provider";
@@ -20,6 +19,14 @@ import { useSolution } from "./solution-provider";
  * failure model lives on edges — fan-out, timeouts and retries are all edge
  * properties — and a tool that makes them harder to reach than a replica count
  * has quietly decided they matter less.
+ *
+ * **The empty state is a sentence now, and it is nearly unreachable.** It used
+ * to hold the traffic sweep, on the argument that "nothing selected" was a dead
+ * end and a question about the whole design was what belonged there. The panel
+ * opens on a selection and closes without one, so that empty state is no longer
+ * somewhere a reader lands — it is what they get for opening an empty panel by
+ * hand. The sweep went to the traffic control, where the slider it is about
+ * already draws the axis it answers on (`headroom.tsx`).
  */
 export function Inspector() {
   const selection = useInteraction((state) => state.selection);
@@ -54,5 +61,9 @@ export function Inspector() {
     );
   }
 
-  return <TrafficSweep />;
+  return (
+    <p className="p-4 text-sm leading-relaxed text-muted-foreground">
+      Select a node or an edge to see what it is doing.
+    </p>
+  );
 }
