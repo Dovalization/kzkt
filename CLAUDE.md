@@ -68,7 +68,7 @@ a number against reality.
 | `docs/MILESTONE-35.md`    | Phase 35 in detail — designs leave the table. Closed.                                             |
 | `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Closed.                            |
 | `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Two steps closed; the rest deferred.                    |
-| `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed, reopened for the branch.                   |
+| `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed; a branch, and a declined split.            |
 | `docs/MILESTONE-38.5.md`  | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                       |
 | `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Scoped, not built.                    |
 | `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Scoped, not built.      |
