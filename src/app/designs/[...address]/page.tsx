@@ -292,7 +292,10 @@ async function HostView({ host, workspaceId }: HostViewProps) {
         than fits the viewport there is no free space, so this does nothing and
         the layout is what it always was.
       */}
-      <div className="mt-auto border-t border-border pt-6 empty:hidden">
+      {/* No rule of its own: the list above closes itself, and a second line
+          under it doubles up the moment the list is long enough that `mt-auto`
+          has no free space to give. Only a `List` draws one. */}
+      <div className="mt-auto pt-6 empty:hidden">
         <StarterOffer gitProvider={connection.gitProvider} host={connection.host} />
       </div>
     </>

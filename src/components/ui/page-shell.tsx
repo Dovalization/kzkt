@@ -127,13 +127,18 @@ interface PageSectionProps {
 /**
  * A second thing on a page that already has one.
  *
- * The rule the pages disagreed about: a divider marks a change of subject —
- * "Servers" under a workspace listing — rather than every gap. `gap-6` is what
- * separates a heading from its list.
+ * **No rule of its own, because its list already draws one.** A section used to
+ * carry `border-t`, and a `List` is bounded top and bottom — so a list at the
+ * end of one section sat 24px above the next section's rule, and two lines that
+ * close a gap read as a double divider. Measured on `/designs`: one at y=339
+ * closing Recent, another at y=363 opening the host below it.
+ *
+ * What separates sections is the heading and the space above it. What bounds a
+ * list is the list.
  */
 export function PageSection({ title, href, actions, children }: PageSectionProps) {
   return (
-    <section className="flex flex-col gap-2 border-t border-border pt-6">
+    <section className="flex flex-col gap-2 pt-2">
       <div className="flex min-h-8 items-center justify-between gap-4">
         <h2 className="text-base font-medium">
           {href ? (
