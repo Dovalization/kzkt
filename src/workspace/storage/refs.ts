@@ -248,8 +248,18 @@ export const ensureOnBranch = async (
   const current = await readCurrentBranch(workspaceId, id);
   if (current === name) return "already";
 
-  const branches = await listBranches(workspaceId, id);
-  if (!branches.includes(name)) return "missing";
+  /*
+   * **The union, because a clone knows branches this copy has never been on.**
+   * Asking only for local branches would report `missing` for a branch the
+   * remote plainly has, which is a link that works for the person who created
+   * it and 404s for everybody else. `checkoutBranch` creates the local branch
+   * at the remote's commit when it gets there.
+   */
+  const [held, theirs] = await Promise.all([
+    listBranches(workspaceId, id),
+    remoteBranches(workspaceId, id),
+  ]);
+  if (!held.includes(name) && !theirs.includes(name)) return "missing";
 
   const { statusMatrix } = await git();
   const rows = await statusMatrix({

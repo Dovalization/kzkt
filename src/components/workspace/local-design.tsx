@@ -26,9 +26,16 @@ import type { ReactNode } from "react";
  * so building it here for one case is the cheap version of building it there
  * for all of them. `ROADMAP.md`
  *
- * The cost, named: a moment of nothing before the board appears, and no title
- * in the tab until it does. A remote-backed design pays neither, because its
- * page had the bytes before it rendered.
+ * The cost, named: a moment of nothing before the board appears.
+ *
+ * **A remote-backed design pays it too now, and that sentence used to say the
+ * opposite** — "its page had the bytes before it rendered." It did, over the
+ * provider's REST API, and Phase 39.5 removed that read rather than keeping it
+ * as a head start: the bytes it produced were already discarded whenever they
+ * disagreed with the working copy, because a page render that overwrote the
+ * tree destroyed uncommitted work once and reported "Pushed" over it. A design
+ * with two sources is the sync problem the git-native arc exists to remove.
+ * `repository-design.tsx` is the same shape as this file for the same reason.
  */
 
 interface LocalDesignProps {

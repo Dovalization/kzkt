@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
+
+import { Workspace } from "@/components/canvas/workspace";
+import { ProvenanceNote } from "@/components/git-provider/provenance-note";
+import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
+import { ensureOnBranch, readRemoteBase } from "@/workspace/storage/refs";
+import { readFile } from "@/workspace/storage/working-tree";
+import { openWorkingCopy } from "@/workspace/storage/workspace";
+
+import type { CanvasScene } from "@/app/scenes";
+import type { RepositoryOrigin } from "@/workspace/repository";
+import type { ReactNode } from "react";
+
+/**
+ * A design in a repository, on the canvas, read from the clone.
+ *
+ * **The server used to build this scene and no longer can.** Through Phase 39
+ * the page read the design file through the provider's REST API, parsed it
+ * server-side, and handed the board a finished scene — which was the only way
+ * to have any content at all, because the browser could not reach a repository.
+ * It can now, so there are two places a design's bytes could come from, and two
+ * is the sync-bug factory the whole git-native arc exists to avoid. The clone
+ * is the one that can be committed to, so the clone is the one that draws.
+ *
+ * **The cost, named, because `local-design.tsx` names the same one.** A moment
+ * of nothing before the board appears, and no title in the tab until it does.
+ * It is paid on a COLD open — a direct link to a design in a repository this
+ * browser has never seen — and browsing the repository first pays it there
+ * instead, which is the common path. `docs/MILESTONE-39.5.md` has the
+ * measurement that made that trade: 853 ms and 36 KB for a clone, against two
+ * provider round trips per design on every open, forever.
+ */
+
+interface RepositoryDesignProps {
+  workspaceId: string;
+  repositoryId: string;
+  origin: RepositoryOrigin;
+  /** The design's path in the repository, with its extension. */
+  designPath: string;
+  /** What a design is called — its path without the extension. §3 */
+  design: string;
+  defaultBranch: string;
+  author: { name: string; email: string };
+  /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
+  account: ReactNode;
+}
+
+/** What the read produced, or that it has not finished, or that there is none. */
+type Opened =
+  | { kind: "reading" }
+  | { kind: "opened"; scene: CanvasScene; provenance: ReactNode; readOnly: boolean }
+  | { kind: "missing" }
+  | { kind: "unreachable" };
+
+export function RepositoryDesign({
+  workspaceId,
+  repositoryId,
+  origin,
+  designPath,
+  design,
+  defaultBranch,
+  author,
+  account,
+}: RepositoryDesignProps) {
+  const [opened, setOpened] = useState<Opened>({ kind: "reading" });
+  const wanted = useSearchParams().get("branch");
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const mounted = { isCurrent: true };
+
+    /*
+     * **Omitting the query IS the default branch** — that is the rule, and it
+     * is why the default arrives as a prop rather than being assumed to be
+     * `main`. Consulting a remembered branch here would break it: the same URL
+     * would open different designs for two people. The memory lives one step
+     * earlier, on the LINKS into a design. `docs/MILESTONE-38.md`
+     */
+    const branch = wanted ?? defaultBranch;
+
+    const open = async (): Promise<void> => {
+      /*
+       * Clone when this browser has never seen the repository, and do nothing
+       * when it has. The migration of a pre-39.5 working copy is deliberately
+       * NOT here: it needs somewhere to put uncommitted work, which is the
+       * conflict dialog, which needs the board this function has not mounted
+       * yet. `repository-binding.ts` does it once the store exists.
+       */
+      await openWorkingCopy(workspaceId, repositoryId, origin, branch);
+
+      const arrival = await ensureOnBranch(workspaceId, repositoryId, branch).catch(
+        () => "missing" as const,
+      );
+      if (!mounted.isCurrent) return;
+
+      if (arrival === "missing") {
+        toast.add({
+          title: `No branch ${branch}`,
+          description: "Opened the default branch instead.",
+        });
+        router.replace(pathname, { scroll: false });
+      }
+      if (arrival === "dirty") {
+        toast.add({
+          title: "Staying on this branch",
+          description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
+        });
+      }
+
+      const on = arrival === "missing" ? defaultBranch : branch;
+      const [text, headSha] = await Promise.all([
+        readFile(workspaceId, repositoryId, designPath),
+        readRemoteBase(workspaceId, repositoryId, on),
+      ]);
+      if (!mounted.isCurrent) return;
+
+      if (text === undefined) {
+        setOpened({ kind: "missing" });
+        return;
+      }
+
+      const parsed = parseDesignText(text);
+      const scene: CanvasScene = {
+        name: "design",
+        design: {
+          id: `${origin.gitProvider}:${origin.host}:${origin.projectPath}:${designPath}`,
+          design: fromDesignDocument(parsed.document),
+          workload: toWorkload(parsed.document),
+          repository: {
+            repositoryId,
+            workspaceId,
+            designPath,
+            author,
+            remote: {
+              ...origin,
+              branch: on,
+              defaultBranch,
+              // A branch only this browser has is not a bad address — it is a
+              // branch nobody has pushed. The working copy is the only thing
+              // that can tell those apart, so the name travels with it.
+              ...(arrival === "missing" ? { unresolvedBranch: branch } : {}),
+              headSha: headSha ?? "",
+              text,
+            },
+          },
+        },
+      };
+
+      setOpened({
+        kind: "opened",
+        scene,
+        provenance: (
+          <ProvenanceNote
+            provenance={{
+              writtenBy: parsed.document.meta?.writtenBy,
+              migratedFrom: parsed.migratedFrom,
+            }}
+          />
+        ),
+        // A branch the remote has never had cannot be committed against with a
+        // parent, but it can be pushed — so read-only is for a repository that
+        // could not be opened at all, not for a local-only branch.
+        readOnly: false,
+      });
+    };
+
+    void open().catch(() => {
+      if (!mounted.isCurrent) return;
+      // A clone that could not be made, or a file that will not parse. Either
+      // way there is nothing to draw, and inventing an empty design would put a
+      // canvas in front of somebody that saves over nothing.
+      setOpened({ kind: "unreachable" });
+    });
+
+    return () => {
+      mounted.isCurrent = false;
+    };
+  }, [
+    workspaceId,
+    repositoryId,
+    origin,
+    designPath,
+    defaultBranch,
+    author,
+    wanted,
+    router,
+    pathname,
+  ]);
+
+  if (opened.kind === "reading") {
+    return (
+      <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Spinner aria-hidden className="size-4" />
+        Opening {design}…
+      </div>
+    );
+  }
+
+  if (opened.kind === "missing") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+        <p className="text-base">
+          {origin.projectPath} has no design called {design} on this branch.
+        </p>
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          It may live on another branch, or the link may have outlived it.
+        </p>
+      </div>
+    );
+  }
+
+  if (opened.kind === "unreachable") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+        <p className="text-base">{origin.projectPath} could not be read.</p>
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          The repository could not be fetched, or the design file could not be parsed.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <Workspace
+      scene={opened.scene}
+      account={account}
+      provenance={opened.provenance}
+      readOnly={opened.readOnly}
+    />
+  );
+}
