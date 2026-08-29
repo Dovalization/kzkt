@@ -113,13 +113,13 @@ starter:
   # See `checkout-fanout.yaml`: 240 is `FALLBACK_SPACING` and a multiple of the
   # grid step, so a starter opens already on the lattice it snaps to.
   layout:
-    client: { x: -480, y: 0 }
-    gateway: { x: -240, y: 0 }
+    client: { x: -576, y: 0 }
+    gateway: { x: -288, y: 0 }
     ingest: { x: 0, y: 0 }
-    events: { x: 240, y: 0 }
-    firehose: { x: 240, y: 168 }
-    rollups: { x: 480, y: 168 }
-    alerts: { x: 480, y: 336 }
+    events: { x: 288, y: 0 }
+    firehose: { x: 288, y: 168 }
+    rollups: { x: 576, y: 168 }
+    alerts: { x: 576, y: 336 }
 
 workload:
   rps: 5000

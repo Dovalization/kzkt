@@ -104,13 +104,13 @@ starter:
   # multiple of the 24-unit grid step. Rows at 168 rather than 240 because no
   # edge here runs diagonally past a column, so the tighter pitch costs nothing.
   layout:
-    client: { x: -480, y: 0 }
-    cdn: { x: -240, y: -168 }
-    edge: { x: -240, y: 0 }
+    client: { x: -576, y: 0 }
+    cdn: { x: -288, y: -168 }
+    edge: { x: -288, y: 0 }
     feed: { x: 0, y: 0 }
-    graph: { x: 240, y: -168 }
-    posts: { x: 240, y: 0 }
-    authors: { x: 240, y: 168 }
+    graph: { x: 288, y: -168 }
+    posts: { x: 288, y: 0 }
+    authors: { x: 288, y: 168 }
 
 workload:
   rps: 2000

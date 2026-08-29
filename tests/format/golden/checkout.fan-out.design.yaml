@@ -119,26 +119,26 @@ workload:
       kind: write
 layout:
   client:
-    x: -480
+    x: -576
     "y": 0
   edge:
-    x: -240
+    x: -288
     "y": 0
   history:
-    x: 240
+    x: 288
     "y": -240
   ledger:
-    x: 480
+    x: 576
     "y": -240
   mailer:
-    x: 480
+    x: 576
     "y": 240
   notify:
-    x: 240
+    x: 288
     "y": 240
   orders:
     x: 0
     "y": 0
   records:
-    x: 240
+    x: 288
     "y": 0
