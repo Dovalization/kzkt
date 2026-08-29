@@ -347,27 +347,21 @@ export const renderEdges = (
       .fill({ color: PALETTE.portOut, alpha: 0.85 });
 
     /*
-     * The arrowhead, INSET from the endpoint rather than sitting on it.
+     * The arrowhead sits ON the anchor, which is the card's own edge.
      *
-     * It used to be drawn at the port anchor exactly — which is where the port
-     * disc is, and `nodes` is added to the world after `edges`, so the arrow was
-     * underneath it on every edge on the board. It read as missing rather than
-     * as hidden, which is why removing it looked like a free simplification.
+     * It was briefly inset by a port radius, to clear a disc drawn at that
+     * point — and then the disc went, because an arrow and a dot at one end
+     * drew a circle with spikes. The inset outlived the thing it was clearing
+     * and read as an arrow floating short of the card it points at.
      *
-     * Pulled back along the path's last segment by the port's own radius, so the
-     * tip lands on the disc's edge instead of its centre. In SCREEN units,
-     * because it is clearing a disc that is itself drawn at screen scale.
+     * The original bug is still worth knowing: this used to be drawn here with
+     * the port disc STILL present, and `nodes` is added to the world after
+     * `edges`, so the arrow was underneath it on every edge on the board.
      */
     const approach = screenPath[screenPath.length - 2] ?? startScreen;
-    const inset = (PORT_RADIUS + 2) * projector.scaleAt(bowPoint);
-    const back = Math.hypot(endScreen.x - approach.x, endScreen.y - approach.y) || 1;
-    const tip = {
-      x: endScreen.x - ((endScreen.x - approach.x) / back) * inset,
-      y: endScreen.y - ((endScreen.y - approach.y) / back) * inset,
-    };
 
     renderArrowhead(graphics, {
-      tip,
+      tip: endScreen,
       // The path's final segment, which is its tangent at the tip for any shape.
       towards: approach,
       size: ARROWHEAD_SIZE * projector.scaleAt(bowPoint),
@@ -534,7 +528,14 @@ const renderEdgeBadge = (
     .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.6 * scale), alpha: 0.95 });
 };
 
-const ARROWHEAD_SIZE = 9;
+/**
+ * Length of the barbs, in world units.
+ *
+ * Was 9, chosen when the head was drawn under the port disc and so never seen
+ * at any zoom. Against a 192-unit card it read as a tick rather than as an
+ * arrow the moment it became visible.
+ */
+const ARROWHEAD_SIZE = 15;
 
 /**
  * Half-angle between the shaft and each barb. `π / 6` is 30°.
