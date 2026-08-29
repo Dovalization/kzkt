@@ -156,55 +156,47 @@ describe("a side that already emits", () => {
 
 describe("the card an edge is arriving at", () => {
   /*
-   * A queue receives on its left and nowhere else, so an edge from directly
-   * above has to reach a side its source does not face — and the run getting
-   * there dropped through the whole card before turning back out to the anchor.
+   * A pin is the only thing that can put an edge on a side its neighbour does
+   * not face, so it is also the only way to ask for this: the source sits
+   * directly above and the edge is aimed at the left. The run reaching that
+   * side dropped through the whole card before turning back out to the anchor.
    *
    * That is why the two cards an edge JOINS are obstacles like any other. The
    * stubs cannot avoid the card they start on and do not have to: a segment
    * leaving a boundary covers none of the box, so only the run is ever scored.
    */
-  const ontoAQueue: Record<string, Point> = { source: { x: -72, y: 330 }, queue: { x: 0, y: 0 } };
-
-  const lookup = (nodeId: string): EdgeEndpoint | undefined => {
-    const position = ontoAQueue[nodeId];
-    if (!position) return undefined;
-
-    return {
-      position,
-      component: { archetype: nodeId === "queue" ? "queue" : "service" } as ComponentDefinition,
-    };
-  };
+  const aimedLeft: Record<string, Point> = { source: { x: -72, y: 330 }, target: { x: 0, y: 0 } };
 
   const design: Design = {
     schema: "sdc/design@1",
     title: "arriving",
-    nodes: Object.keys(ontoAQueue).map((id) => ({
+    nodes: Object.keys(aimedLeft).map((id) => ({
       id,
       component: "compute.app_server",
       replicas: 1,
     })),
     edges: [
       {
-        id: "source-queue",
+        id: "source-target",
         from: { node: "source" },
-        to: { node: "queue" },
+        to: { node: "target" },
         mode: "sync",
         fanout: 1,
       },
     ],
     layout: Object.fromEntries(
-      Object.entries(ontoAQueue).map(([id, at]) => [id, { x: at.x, y: at.y }]),
+      Object.entries(aimedLeft).map(([id, at]) => [id, { x: at.x, y: at.y }]),
     ),
+    routes: { "source-target": { to: { side: "left" } } },
   };
 
   it("is not something that edge may cut through to reach its own anchor", () => {
-    const arriving = resolveEdgeAnchors(design, lookup).get("source-queue");
+    const arriving = resolveEdgeAnchors(design, lookupIn(aimedLeft)).get("source-target");
     if (!arriving) throw new Error("the edge lost its attachment");
 
     expect(arriving.toSide).toBe("left");
     expect(
-      intrusion(edgePath(arriving.from, arriving.to, arriving), ontoAQueue.queue as Point),
+      intrusion(edgePath(arriving.from, arriving.to, arriving), aimedLeft.target as Point),
     ).toBeLessThan(1);
   });
 });

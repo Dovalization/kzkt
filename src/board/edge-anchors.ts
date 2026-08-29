@@ -4,7 +4,6 @@ import { nodeBounds } from "./node-geometry";
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
 import type { Design, Edge } from "kzkt/design/design";
-import type { Archetype } from "kzkt/registry/component";
 
 /** The same lookup `edgeAnchors` takes, so every caller already holds one. */
 export type EndpointLookup = (nodeId: string) => EdgeEndpoint | undefined;
@@ -42,61 +41,34 @@ export interface EdgeAttachment extends EdgeSides {
 }
 
 /**
- * Which sides an archetype will attach on, per direction.
+ * The side of a card that faces a point, by whichever direction reaches furthest.
  *
- * **By archetype rather than by component** — invariant 9's rule that
- * contributors set numbers and never behaviour, applied to geometry. Seven
- * entries is a set small enough to tune by looking at a board; fourteen
- * components would be fourteen chances to drift.
+ * **Nothing overrides this, which is the whole of how a side gets chosen.** A
+ * table of which sides each archetype would attach on sat here and is gone: it
+ * could only ever act by CONTRADICTING the layout, because filtering the
+ * facing side out is the one case where the answer changes. When it agreed it
+ * was redundant, and it agreed everywhere in the corpus — swapping the queue and
+ * stream entries for all four sides moved not one anchor in any starter.
  *
- * **Uniform wherever uniform is right.** A proxy and a service both take
- * anything from anywhere, and making them differ would be difference for its
- * own sake. The two that constrain are `queue` and `stream`, and only because a
- * pipe that reads left to right is the shape carrying the meaning: a queue
- * drawn receiving from below stops looking like a buffer between two things.
+ * What it was defending was a queue reading left to right, and the board never
+ * drew a pipe to be consistent with: `render/` keys on archetype in two places,
+ * which figures a card shows and which icon it gets. The registry's own `ports`
+ * says how many ins and outs a component has, by name, and this file already
+ * argued that `ports` ranks the insertion menu rather than gating the geometry
+ * — `storage.sql` declares no `out` and must still be able to feed a search
+ * index. Invariant 7.
  *
- * **Every archetype can emit, including `datastore`.** `storage.sql` declares
- * `ports.out: []`, which today makes change-data-capture, replication and a
- * store feeding a search index inexpressible — on a board that already ships a
- * search index with no way to say how data reaches it. `ports` ranks the
- * insertion menu; it does not gate the geometry. Invariant 7.
+ * `left`/`right` lead so an exact diagonal takes a side rather than a corner.
  */
-const ALL_SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
-const PIPE = { in: ["left"] as const, out: ["right"] as const };
-
-export const ARCHETYPE_SIDES: Record<Archetype, { in: readonly Side[]; out: readonly Side[] }> = {
-  client: { in: ALL_SIDES, out: ALL_SIDES },
-  proxy: { in: ALL_SIDES, out: ALL_SIDES },
-  service: { in: ALL_SIDES, out: ALL_SIDES },
-  datastore: { in: ALL_SIDES, out: ALL_SIDES },
-  cache: { in: ALL_SIDES, out: ALL_SIDES },
-  queue: PIPE,
-  stream: PIPE,
-};
-
-/**
- * Every side of a card, ordered by how much the target lies in its direction.
- *
- * The first entry is the side that faces the target, and — this is the half that
- * was missing — **every fallback after it is the next best ACTUAL direction**
- * rather than a fixed second choice. A static table cannot know that: keyed only
- * on the winner, `top` had to name one of `left` and `right` as its runner-up
- * for every target above the card, so a source up and to the LEFT that found
- * `top` already taken arrived on the RIGHT, ran the whole width of the card
- * behind it, and turned back in.
- *
- * `left`/`right` first so an exact diagonal takes a horizontal side; the sort is
- * stable, so equal scores keep this order.
- */
-const sidesTowards = (from: Point, towards: Point): Side[] => {
+const facing = (from: Point, towards: Point): Side => {
   const dx = towards.x - from.x;
   // World y grows toward the top of the screen, so a target with greater y is
   // above and wants the `top` side.
   const dy = towards.y - from.y;
   const reach: Record<Side, number> = { right: dx, left: -dx, top: dy, bottom: -dy };
 
-  return (["right", "left", "top", "bottom"] as Side[]).sort(
-    (left, right) => reach[right] - reach[left],
+  return (["right", "left", "top", "bottom"] as Side[]).reduce((best, side) =>
+    reach[side] > reach[best] ? side : best,
   );
 };
 
@@ -175,12 +147,10 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
 
     const at = here.position;
     const towards = other.position;
-    const archetype: Archetype | undefined = here.component?.archetype;
-    const direction = end === "from" ? "out" : "in";
-    const allowed = archetype ? ARCHETYPE_SIDES[archetype][direction] : ALL_SIDES;
 
     /*
-     * A pinned side wins outright, including over the archetype's own list.
+     * A pin wins outright, and it is now the ONLY thing that can put an edge on
+     * a side its neighbour does not face.
      *
      * Somebody aimed this edge deliberately, and a generator quietly moving it
      * back is worse than a board that looks briefly odd — the override exists
@@ -188,15 +158,8 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
      * questionable shape is a rule's business, not this function's; invariant 7.
      */
     const pinned = design.routes?.[edge.id]?.[end]?.side;
-    const preferred = sidesTowards(at, towards).filter((side) => allowed.includes(side));
 
-    return {
-      edgeId: edge.id,
-      end,
-      nodeId,
-      side: pinned ?? preferred[0] ?? "right",
-      towards,
-    };
+    return { edgeId: edge.id, end, nodeId, side: pinned ?? facing(at, towards), towards };
   };
 
   return design.edges.flatMap((edge) => {
@@ -369,10 +332,16 @@ const clearTurns = (
  * while its existing edges demonstrably left from four. The dots contradicted
  * the lines beside them.
  *
- * One thing narrows the list: the archetype's own `out` sides, so a queue still
- * reads as a pipe and only offers its right. Sides already RECEIVING used to be
- * cut too, and that went with the side-wide direction rule — an edge may leave
- * a side another edge arrives on, because the two get different ports.
+ * **Nothing narrows the list any more, and two things that did are worth knowing
+ * went deliberately.** Sides already RECEIVING went with the side-wide direction
+ * rule: an edge may leave a side another edge arrives on, because the two get
+ * different ports. The archetype's own `out` sides went with the table itself.
+ *
+ * The tempting third is `component.ports.out`, and it is the one to leave alone.
+ * `storage.sql` declares none, so gating on it would make change-data-capture,
+ * replication and a store feeding a search index undrawable — on a board that
+ * ships a search index with no way to say how data reaches it. `ports` ranks the
+ * insertion menu; it does not gate the geometry. Invariant 7.
  */
 export const candidateAnchors = (
   lookup: EndpointLookup,
@@ -381,8 +350,8 @@ export const candidateAnchors = (
   const here = lookup(nodeId);
   if (!here) return [];
 
-  const archetype: Archetype | undefined = here.component?.archetype;
-  const allowed = archetype ? ARCHETYPE_SIDES[archetype].out : ALL_SIDES;
-
-  return allowed.map((side) => ({ side, point: pointOnSide(here.position, side, 0.5) }));
+  return (["top", "right", "bottom", "left"] as Side[]).map((side) => ({
+    side,
+    point: pointOnSide(here.position, side, 0.5),
+  }));
 };
