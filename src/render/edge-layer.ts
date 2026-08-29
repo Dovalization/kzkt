@@ -331,7 +331,9 @@ export const renderEdges = (
     graphics.stroke({ color: colour, width, alpha, cap: "round", join: "round" });
 
     /*
-     * A dot at each end, where this edge actually attaches.
+     * A dot where this edge LEAVES, and nothing where it arrives — the arrowhead
+     * is already the mark at that end, and a disc under it turned the pair into
+     * a circle with two spikes.
      *
      * Drawn per EDGE rather than per node, which is the only place the answer
      * exists: a side is chosen from where the other node sits and a slot from
@@ -340,16 +342,9 @@ export const renderEdges = (
      * the candidate ports during a drag, when a reader needs to see where an
      * edge COULD go rather than where the existing ones went.
      */
-    (
-      [
-        [startScreen, PALETTE.portOut],
-        [endScreen, PALETTE.portIn],
-      ] as const
-    ).forEach(([at, tone]) => {
-      graphics
-        .circle(at.x, at.y, Math.max(2, PORT_RADIUS * projector.scaleAt(bowPoint)))
-        .fill({ color: tone, alpha: 0.85 });
-    });
+    graphics
+      .circle(startScreen.x, startScreen.y, Math.max(2, PORT_RADIUS * projector.scaleAt(bowPoint)))
+      .fill({ color: PALETTE.portOut, alpha: 0.85 });
 
     /*
      * The arrowhead, INSET from the endpoint rather than sitting on it.
@@ -397,7 +392,17 @@ export const renderEdges = (
             track.offset * projector.scaleAt(bowPoint),
           ),
           {
-            phase: elapsedSeconds * FLOW_SPEED * track.speed,
+            /*
+             * NEGATIVE, so the dashes travel source → target.
+             *
+             * `strokeFlowDashes` places a dash at `index * period - phase`, so a
+             * rising phase walks every dash toward distance zero — the START of
+             * the path. The flow has therefore been animating BACKWARDS, and
+             * nothing on the board could contradict it: the arrowhead that
+             * disagrees was drawn at the port anchor, under the port disc, on
+             * every edge. Two bugs holding each other up.
+             */
+            phase: -elapsedSeconds * FLOW_SPEED * track.speed,
             color: track.colour,
             width: width * 1.35,
             ...(track.pattern ? { pattern: track.pattern } : {}),
@@ -531,8 +536,16 @@ const renderEdgeBadge = (
 
 const ARROWHEAD_SIZE = 9;
 
-/** Half-angle between the shaft and each barb. `π / 2.5` is 72°. */
-const ARROWHEAD_SPREAD = Math.PI / 2.5;
+/**
+ * Half-angle between the shaft and each barb. `π / 6` is 30°.
+ *
+ * It was `π / 2.5` — 72°, a 144° chevron so flat it reads as a wing rather than
+ * as a direction. That went unnoticed for as long as it did because the head was
+ * drawn AT the port anchor, under the port disc, on every edge on the board;
+ * nobody had seen one. Insetting it made the shape visible and the shape was
+ * wrong.
+ */
+const ARROWHEAD_SPREAD = Math.PI / 6;
 
 interface Arrowhead {
   tip: Point;
