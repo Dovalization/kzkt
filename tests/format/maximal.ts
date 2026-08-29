@@ -63,6 +63,12 @@ export const MAXIMAL: Design = {
     zeta: { x: 10, y: 20, layer: 2, collapsed: true, gridCell: "b2" },
     alpha: { x: 0, y: 0 },
   },
+  // Both halves of a route and neither: an edge with sides pinned, one with a
+  // waypoint, and one the generator still owns entirely.
+  routes: {
+    "alpha-zeta": { from: { side: "bottom" }, to: { side: "top" } },
+    "zeta-alpha": { via: [{ x: 48, y: -24 }] },
+  },
 };
 
 export const MAXIMAL_WORKLOAD: WorkloadInput = {

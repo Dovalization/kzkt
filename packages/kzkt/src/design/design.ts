@@ -216,6 +216,34 @@ export type Group = z.infer<typeof Group>;
  * notices. `SchemaFileBase` still requires `id` for the registry documents,
  * where ids are genuinely referenced.
  */
+/** Which side of a card an edge leaves or arrives on. */
+export const EdgeSide = z.enum(["top", "right", "bottom", "left"]);
+export type EdgeSide = z.infer<typeof EdgeSide>;
+
+/**
+ * One edge's drawn shape, every part of it optional.
+ *
+ * Absent means generated: no `from` and the side is chosen from where the other
+ * node sits, no `via` and the elbow is computed. That is what makes this
+ * shippable against every design that already exists — none of them has a
+ * `routes` key, and all of them draw.
+ */
+export const EdgeRoute = z.object({
+  from: z.object({ side: EdgeSide }).optional(),
+  to: z.object({ side: EdgeSide }).optional(),
+  /**
+   * Points the drawn path must pass through, in world coordinates.
+   *
+   * Coordinates and not sides, which is why they are the one part of a route
+   * that goes STALE: move either endpoint and a bend stays where it was put.
+   * The policy is to drop an edge's waypoints when either of its nodes moves —
+   * translating them proportionally sounds kinder and produces a route nobody
+   * chose. `docs/MILESTONE-45.md`
+   */
+  via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
+});
+export type EdgeRoute = z.infer<typeof EdgeRoute>;
+
 export const Design = SchemaFileBase.omit({ id: true }).extend({
   schema: z.literal("sdc/design@1"),
   title: z.string(),
@@ -224,6 +252,22 @@ export const Design = SchemaFileBase.omit({ id: true }).extend({
   groups: z.array(Group).optional(),
   /** Invariant 5: deleting this entirely must leave a valid, simulable design. */
   layout: z.record(z.string(), LayoutHint).optional(),
+  /**
+   * How each edge is drawn, keyed by edge id — the sidecar beside `layout`.
+   *
+   * **Its own key rather than entries in `layout`**, which means "where a node
+   * is" and is keyed by node id. Both ids come from one `crypto.randomUUID()`
+   * factory, so a shared record would work right up until it did not, and a
+   * collision between a node and an edge is a bug nobody could reproduce.
+   *
+   * Invariant 5 binds it exactly as it binds `layout`: delete `routes` and every
+   * edge falls back to the shape `resolveEdgeAnchors` generates, which is a
+   * valid, simulable, fully drawable design. Invariant 11 binds it too — it
+   * stays OUT of `canonicalDesignForm`, or aiming an edge would change what a
+   * design compares as and the diff would report a change to a document nobody
+   * altered.
+   */
+  routes: z.record(z.string(), EdgeRoute).optional(),
   /** Set when this design answers a Scenario. */
   scenarioId: z.string().optional(),
 });

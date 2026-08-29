@@ -57,7 +57,7 @@ describe("toChangeset reconstructs the far side", () => {
    * drift — the same guard `design-diff.test.ts` uses, and for the reason that
    * file learned the hard way: a hand-written list silently missed three arms.
    */
-  type LayoutOnlyOp = "move" | "unsetLayout";
+  type LayoutOnlyOp = "move" | "unsetLayout" | "setEdgeRoute" | "unsetEdgeRoute";
   type DiffableOp = Exclude<Command["op"], LayoutOnlyOp | "batch">;
 
   const EVERY_COMMAND: Record<DiffableOp, Command> = {
@@ -71,6 +71,7 @@ describe("toChangeset reconstructs the far side", () => {
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
     removeEdge: { op: "removeEdge", edgeId: "api-db" },
     patchEdge: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },
+    reverseEdge: { op: "reverseEdge", edgeId: "api-db" },
     setGroup: {
       op: "setGroup",
       group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },

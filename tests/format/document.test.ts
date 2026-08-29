@@ -97,9 +97,11 @@ describe("the document's shape", () => {
   });
 
   it("writes declared keys in declaration order, not alphabetically", () => {
-    // `layout` LAST, which is the one position in this order that was chosen
-    // rather than inherited: it is the generated half, and a rearranged board
-    // must not push a semantic hunk down the page.
+    // `layout` and `routes` LAST, which is the one position in this order that
+    // was chosen rather than inherited: they are the generated half, and a
+    // rearranged board must not push a semantic hunk down the page. `routes`
+    // follows `layout` because a route is read against the positions it was
+    // aimed between.
     expect(Object.keys(toDesignDocument(MAXIMAL, MAXIMAL_WORKLOAD))).toEqual([
       "schema",
       "meta",
@@ -110,6 +112,7 @@ describe("the document's shape", () => {
       "groups",
       "workload",
       "layout",
+      "routes",
     ]);
     // Alphabetical would put `carries` above `fanout` above `from`, which is
     // the ordering `docs/FORMAT.md` §4.2 exists to rule out.

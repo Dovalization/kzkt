@@ -2,7 +2,7 @@ import { NumericValue } from "kzkt/primitives";
 import { TrafficSegment } from "kzkt/simulation/workload";
 import { z } from "zod";
 
-import { Design, Edge, Group, LayoutHint, NodeInstance } from "../design";
+import { Design, Edge, EdgeRoute, Group, LayoutHint, NodeInstance } from "../design";
 import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
 
 import type { RetryPolicy } from "../design";
@@ -111,16 +111,19 @@ type DocumentMeta = z.infer<typeof DocumentMeta>;
  * `id` is not omitted here because `Design` no longer has one — a design is
  * identified by where it lives (§3).
  *
- * **`layout` is last, and that is the key order the emitter writes.** It is the
- * generated half of the file: a reader scanning a diff should reach the end of
- * what somebody designed before the coordinates start, and a rearranged board
- * should not push a semantic hunk down the page.
+ * **`layout` and `routes` are last, and that is the key order the emitter
+ * writes.** They are the generated half of the file: a reader scanning a diff
+ * should reach the end of what somebody designed before the coordinates start,
+ * and a rearranged board should not push a semantic hunk down the page.
+ * `routes` follows `layout` because a route is read against the positions it
+ * was aimed between.
  */
 export const DesignDocument = Design.omit({
   nodes: true,
   edges: true,
   groups: true,
   layout: true,
+  routes: true,
 }).extend({
   schema: z.literal(DESIGN_SCHEMA_LINE),
   meta: DocumentMeta.optional(),
@@ -129,6 +132,7 @@ export const DesignDocument = Design.omit({
   groups: z.record(z.string(), GroupValue).optional(),
   workload: WorkloadSection.optional(),
   layout: z.record(z.string(), LayoutHint).optional(),
+  routes: z.record(z.string(), EdgeRoute).optional(),
 });
 export type DesignDocument = z.infer<typeof DesignDocument>;
 
@@ -275,6 +279,25 @@ const layoutHintValue = (hint: LayoutHint): LayoutHint => {
   };
 };
 
+/**
+ * One edge's route, with its parts in the order they are read.
+ *
+ * Coordinates rounded, exactly as `layoutHintValue` rounds a position: a
+ * waypoint is a pixel a human dragged to, and sub-pixel precision in a file
+ * only ever produces a diff nobody caused.
+ *
+ * Unlike a layout hint this is NOT a loose object — a route has no
+ * renderer-specific extras to carry, so §4.6's ordinary rule applies and an
+ * unknown key is dropped like any other.
+ */
+const routeValue = (route: EdgeRoute): EdgeRoute => ({
+  ...(route.from === undefined ? {} : { from: route.from }),
+  ...(route.to === undefined ? {} : { to: route.to }),
+  ...(route.via === undefined
+    ? {}
+    : { via: route.via.map((point) => ({ x: Math.round(point.x), y: Math.round(point.y) })) }),
+});
+
 const segmentValue = (segment: TrafficSegment): SegmentValue => ({
   label: segment.label,
   source: segment.source,
@@ -340,6 +363,13 @@ export function toDesignDocument(design: Design, workload?: WorkloadInput): Desi
             Object.entries(design.layout).map(([id, hint]) => [id, layoutHintValue(hint)] as const),
           ),
         }),
+    ...(design.routes === undefined
+      ? {}
+      : {
+          routes: keyed(
+            Object.entries(design.routes).map(([id, route]) => [id, routeValue(route)] as const),
+          ),
+        }),
   };
 
   refuseNonFiniteNumbers(document);
@@ -368,6 +398,7 @@ export function fromDesignDocument(document: DesignDocument): Design {
       ? {}
       : { groups: listedById(document.groups, (id, value) => ({ id, ...value })) }),
     ...(document.layout === undefined ? {} : { layout: document.layout }),
+    ...(document.routes === undefined ? {} : { routes: document.routes }),
     ...(document.scenarioId === undefined ? {} : { scenarioId: document.scenarioId }),
   };
 }

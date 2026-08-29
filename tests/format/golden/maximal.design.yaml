@@ -119,3 +119,13 @@ layout:
     layer: 2
     collapsed: true
     gridCell: b2
+routes:
+  alpha-zeta:
+    from:
+      side: bottom
+    to:
+      side: top
+  zeta-alpha:
+    via:
+      - x: 48
+        "y": -24

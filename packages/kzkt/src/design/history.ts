@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Design, Edge, EdgePatch, Group, LayoutHint, NodeInstance } from "./design";
+import { Design, Edge, EdgePatch, EdgeRoute, Group, LayoutHint, NodeInstance } from "./design";
 
 /**
  * Every mutation is a serialisable command (invariant 8), which is what makes
@@ -54,6 +54,25 @@ export type Command =
   | { op: "removeGroup"; groupId: string }
   | { op: "move"; nodeId: string; to: LayoutHint }
   /**
+   * How an edge is drawn — its sides, its waypoints. The sidecar beside
+   * `layout`, and the same pair of operations: `setEdgeRoute` writes and
+   * `unsetEdgeRoute` returns the edge to the generated shape.
+   */
+  | { op: "setEdgeRoute"; edgeId: string; route: EdgeRoute }
+  | { op: "unsetEdgeRoute"; edgeId: string }
+  /**
+   * Swap an edge's ends. **Its own inverse**, which is the cheapest entry the
+   * inverse table can have.
+   *
+   * The port keys are dropped rather than swapped: they named a port chosen for
+   * one direction, both are optional, and a reversed edge pointing at a port
+   * that does not exist in the new direction is a rule's problem rather than a
+   * reason to refuse the command. It is a SEMANTIC change, not a drawing one —
+   * the flow really does go the other way afterwards — so unlike a route it
+   * belongs in the canonical form.
+   */
+  | { op: "reverseEdge"; edgeId: string }
+  /**
    * Drops a node's layout hint, returning it to the auto-layout row. `layout` is
    * sparse too, so the inverse of the FIRST drag on a node has to remove a key
    * rather than write one — and every node in an imported design is in exactly
@@ -105,6 +124,9 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("removeGroup"), groupId: z.string() }),
     z.object({ op: z.literal("move"), nodeId: z.string(), to: LayoutHint }),
     z.object({ op: z.literal("unsetLayout"), nodeId: z.string() }),
+    z.object({ op: z.literal("setEdgeRoute"), edgeId: z.string(), route: EdgeRoute }),
+    z.object({ op: z.literal("unsetEdgeRoute"), edgeId: z.string() }),
+    z.object({ op: z.literal("reverseEdge"), edgeId: z.string() }),
     z.object({ op: z.literal("setTitle"), title: z.string() }),
     z.object({ op: z.literal("batch"), label: z.string(), commands: z.array(Command) }),
   ]),

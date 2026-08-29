@@ -161,12 +161,24 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
     const direction = end === "from" ? "out" : "in";
     const allowed = archetype ? ARCHETYPE_SIDES[archetype][direction] : ALL_SIDES;
 
-    // Best allowed side that this node is not already using the other way.
+    /*
+     * A pinned side wins outright, including over the archetype's own list and
+     * over a side already taken the other way.
+     *
+     * Somebody aimed this edge deliberately, and a generator quietly moving it
+     * back is worse than a board that looks briefly odd — the override exists
+     * precisely for the cases the generator gets wrong. A pin that produces a
+     * questionable shape is a rule's business, not this function's; invariant 7.
+     */
+    const pinned = design.routes?.[edge.id]?.[end]?.side;
+
+    // Otherwise: the best allowed side this node is not already using the
+    // other way.
     const preferred = SIDE_ORDER[facing(at, towards)].filter((side) => allowed.includes(side));
     const free = preferred.find(
       (side) => (directionBySide.get(`${nodeId}:${side}`) ?? direction) === direction,
     );
-    const side = free ?? preferred[0] ?? "right";
+    const side = pinned ?? free ?? preferred[0] ?? "right";
 
     directionBySide.set(`${nodeId}:${side}`, direction);
 

@@ -149,11 +149,15 @@ describe("diffDesigns", () => {
  */
 describe("completeness against the canonical form", () => {
   /**
-   * The arms a diff is not expected to see. `move` and `unsetLayout` are layout,
-   * which the canonical form drops; `batch` only wraps arms already here. Both
-   * sets below are keyed by one of these, so neither can drift.
+   * The arms a diff is not expected to see. `move`, `unsetLayout`,
+   * `setEdgeRoute` and `unsetEdgeRoute` are all sidecar — `layout` and `routes`,
+   * both of which the canonical form drops; `batch` only wraps arms already
+   * here. Both sets below are keyed by one of these, so neither can drift.
+   *
+   * `reverseEdge` is deliberately NOT here: swapping an edge's ends changes
+   * where the traffic goes, so it is semantic and a diff must report it.
    */
-  type LayoutOnlyOp = "move" | "unsetLayout";
+  type LayoutOnlyOp = "move" | "unsetLayout" | "setEdgeRoute" | "unsetEdgeRoute";
 
   type DiffableOp = Exclude<Command["op"], LayoutOnlyOp | "batch">;
 
@@ -184,6 +188,7 @@ describe("completeness against the canonical form", () => {
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
     removeEdge: { op: "removeEdge", edgeId: "api-db" },
     patchEdge: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },
+    reverseEdge: { op: "reverseEdge", edgeId: "api-db" },
     setGroup: {
       op: "setGroup",
       group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
@@ -213,6 +218,8 @@ describe("completeness against the canonical form", () => {
     const layoutOnly: Record<LayoutOnlyOp, Command> = {
       move: { op: "move", nodeId: "db", to: { x: 99, y: 99 } },
       unsetLayout: { op: "unsetLayout", nodeId: "db" },
+      setEdgeRoute: { op: "setEdgeRoute", edgeId: "api-db", route: { from: { side: "bottom" } } },
+      unsetEdgeRoute: { op: "unsetEdgeRoute", edgeId: "api-db" },
     };
 
     Object.values(layoutOnly).forEach((command) => {

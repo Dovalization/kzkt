@@ -94,6 +94,7 @@ describe("what the emitter writes", () => {
       "edges",
       "groups",
       "layout",
+      "routes",
     ]);
   });
 });

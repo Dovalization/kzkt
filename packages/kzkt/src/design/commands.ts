@@ -619,6 +619,85 @@ const unsetLayout = (design: Design, command: CommandWithOp<"unsetLayout">): Com
 };
 
 /**
+ * How an edge is drawn. `layout`'s pair, one sidecar over.
+ *
+ * A route is not semantic — `canonicalDesignForm` drops it with `layout` — so
+ * this dirties the EDGE for redraw and changes nothing a diff would report.
+ */
+const setEdgeRoute = (design: Design, command: CommandWithOp<"setEdgeRoute">): CommandResult => {
+  requireEdge(design, "setEdgeRoute", command.edgeId);
+  const previous = design.routes?.[command.edgeId];
+
+  return {
+    design: { ...design, routes: { ...design.routes, [command.edgeId]: command.route } },
+    dirty: dirtySet({ edges: new Set([command.edgeId]) }),
+    // No previous route means the generator owned this edge, and putting it
+    // back means removing the key rather than pinning the shape it happened to
+    // have — the same reasoning `move` gives for `unsetLayout`.
+    inverse: previous
+      ? { op: "setEdgeRoute", edgeId: command.edgeId, route: previous }
+      : { op: "unsetEdgeRoute", edgeId: command.edgeId },
+  };
+};
+
+/** `setEdgeRoute`'s inverse for an edge the generator still owned. */
+const unsetEdgeRoute = (
+  design: Design,
+  command: CommandWithOp<"unsetEdgeRoute">,
+): CommandResult => {
+  requireEdge(design, "unsetEdgeRoute", command.edgeId);
+  const previous = design.routes?.[command.edgeId];
+
+  const routes = Object.fromEntries(
+    Object.entries(design.routes ?? {}).filter(([id]) => id !== command.edgeId),
+  );
+
+  return {
+    // The key goes entirely when it was the last one: an empty `routes: {}` is a
+    // section that says nothing, and the format writes no key for no routes.
+    design:
+      Object.keys(routes).length > 0
+        ? { ...design, routes }
+        : (({ routes: _dropped, ...rest }) => rest)(design),
+    dirty: dirtySet({ edges: new Set([command.edgeId]) }),
+    inverse: previous
+      ? { op: "setEdgeRoute", edgeId: command.edgeId, route: previous }
+      : { op: "unsetEdgeRoute", edgeId: command.edgeId },
+  };
+};
+
+/**
+ * Swap an edge's ends — its own inverse.
+ *
+ * SEMANTIC, unlike a route: the flow genuinely goes the other way afterwards,
+ * so this dirties everything downstream of both ends and a diff reports it.
+ *
+ * The port keys are dropped rather than swapped. They named a port chosen for
+ * the old direction, both are optional, and a reversed edge naming a port that
+ * does not exist that way round is a rule's business — invariant 7 says
+ * questionable topologies get a finding, not a refusal.
+ */
+const reverseEdge = (design: Design, command: CommandWithOp<"reverseEdge">): CommandResult => {
+  const edge = requireEdge(design, "reverseEdge", command.edgeId);
+
+  return {
+    design: {
+      ...design,
+      edges: design.edges.map((each) =>
+        each.id === command.edgeId
+          ? { ...each, from: { node: edge.to.node }, to: { node: edge.from.node } }
+          : each,
+      ),
+    },
+    dirty: dirtySet({
+      edges: new Set([command.edgeId]),
+      nodes: new Set([edge.from.node, edge.to.node]),
+    }),
+    inverse: { op: "reverseEdge", edgeId: command.edgeId },
+  };
+};
+
+/**
  * Apply one command to a design and hand back a new one.
  *
  * Pure and deterministic — ids arrive on the command rather than being minted
@@ -652,6 +731,12 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setGroup(design, command);
     case "removeGroup":
       return removeGroup(design, command);
+    case "setEdgeRoute":
+      return setEdgeRoute(design, command);
+    case "unsetEdgeRoute":
+      return unsetEdgeRoute(design, command);
+    case "reverseEdge":
+      return reverseEdge(design, command);
     case "move":
       return move(design, command);
     case "unsetLayout":

@@ -303,13 +303,21 @@ and this check enforces exactly that claim and no more. Text params never reach 
 | `groups`     | id-keyed map, §5.6 |     | @1    |
 | `workload`   | mapping, §7        |     | @2    |
 | `layout`     | mapping, §6        |     | @2    |
+| `routes`     | mapping, §6.1      |     | @2    |
 
 `nodes` and `edges` are required and MAY be empty mappings (`{}`). Every design is
 simulable (invariant 6); there is no completeness gate anywhere in this format.
 
-**`layout` is last, and a writer MUST emit it last.** It is the generated half of the
-file: a reader scanning a diff reaches the end of what somebody designed before the
-coordinates start, and a rearranged board does not push a semantic hunk down the page.
+**`layout` and `routes` are last, and a writer MUST emit them last, in that order.**
+They are the generated half of the file: a reader scanning a diff reaches the end of what
+somebody designed before the coordinates start, and a rearranged board does not push a
+semantic hunk down the page. `routes` follows `layout` because a route is read against the
+positions it was aimed between.
+
+**`routes` was added within `@2` rather than bumping the version**, and §4.6 is why that is
+safe: it is a sidecar, so a reader that does not know the key drops it and still has a valid
+design that draws — invariant 5 is exactly this property. **The version bumps when the
+SEMANTIC content changes, not when a droppable sidecar gains a key.**
 
 There is no `id` key (§3). There is no registry version, and there MUST NOT be one
 (§5.7).
@@ -499,6 +507,44 @@ A layout entry for a node id that does not exist is ignored. A node with no layo
 positioned by the reader however it likes.
 
 ---
+
+### 6.1 `routes`
+
+A mapping of **edge** id → route. Absent entirely when every edge is drawn by the
+generator, which is every design written before this key existed.
+
+| Key    | Type                   | Req | Meaning                                  |
+| ------ | ---------------------- | --- | ---------------------------------------- |
+| `from` | `{ side }`, below      |     | Which side of the source the edge leaves |
+| `to`   | `{ side }`, below      |     | Which side of the target it arrives at   |
+| `via`  | sequence of `{ x, y }` |     | Points the drawn path MUST pass through  |
+
+`side` is one of `top`, `right`, `bottom`, `left`.
+
+**Its own key rather than entries under `layout`.** `layout` means "where a node is" and is
+keyed by node id; both id spaces come from one generator and nothing enforces that they
+never collide. One record meaning two things is a bug that only appears once.
+
+**Every part is optional, and absent means generated.** No `from` and the side is chosen
+from where the other node sits; no `via` and the path is computed. A route MAY therefore be
+an empty mapping, though a writer SHOULD omit the entry instead.
+
+**A writer MUST round `via` coordinates to integers**, for the reason `layout` rounds its
+own (§6): a waypoint is a pixel somebody dragged to, and sub-pixel precision only ever
+produces a diff nobody caused.
+
+**Unlike `layout`, this mapping does NOT carry unknown keys.** A layout hint is a loose
+object because renderer-specific extras are its stated purpose; a route has no such purpose,
+so §4.6's ordinary rule applies and an unknown key is dropped.
+
+**A pinned side overrides everything**, including the archetype's own list of sides and a
+side already carrying the other direction. Somebody aimed the edge deliberately, and a
+generator quietly moving it back is worse than a board that looks briefly odd. A pin that
+produces a questionable shape is a rule's business, not the format's — invariant 7.
+
+**`via` goes stale and `from`/`to` do not.** A side survives its nodes moving; a coordinate
+does not. An editor SHOULD drop an edge's `via` when either endpoint moves rather than
+translating the points, which sounds kinder and produces a route nobody chose.
 
 ## 7. `workload`
 

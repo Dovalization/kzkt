@@ -285,6 +285,36 @@ describe("every command's inverse round-trips", () => {
     op: "unsetLayout",
     nodeId: "api",
   });
+
+  itRoundTrips("setEdgeRoute", design(), {
+    op: "setEdgeRoute",
+    edgeId: "api-db",
+    route: { from: { side: "bottom" }, to: { side: "top" } },
+  });
+
+  // Over a route that already existed, so the inverse restores rather than erases.
+  itRoundTrips(
+    "setEdgeRoute over an existing one",
+    design({ routes: { "api-db": { via: [{ x: 8, y: 8 }] } } }),
+    {
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { to: { side: "left" } },
+    },
+  );
+
+  itRoundTrips("unsetEdgeRoute", design({ routes: { "api-db": { from: { side: "right" } } } }), {
+    op: "unsetEdgeRoute",
+    edgeId: "api-db",
+  });
+
+  itRoundTrips("unsetEdgeRoute on an edge the generator owned", design(), {
+    op: "unsetEdgeRoute",
+    edgeId: "api-db",
+  });
+
+  // Its own inverse, which is what makes applying it twice a no-op.
+  itRoundTrips("reverseEdge", design(), { op: "reverseEdge", edgeId: "api-db" });
 });
 
 /**
@@ -374,6 +404,9 @@ describe("coverage", () => {
       removeGroup: true,
       move: true,
       unsetLayout: true,
+      setEdgeRoute: true,
+      unsetEdgeRoute: true,
+      reverseEdge: true,
       setTitle: true,
       batch: true,
     };

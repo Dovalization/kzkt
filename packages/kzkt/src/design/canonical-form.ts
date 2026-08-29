@@ -65,11 +65,14 @@ const canonicalise = (value: unknown): unknown => {
 export const canonicalJson = (value: unknown): string => JSON.stringify(canonicalise(value));
 
 /**
- * A design's semantic content as one comparable string, `layout` excluded —
+ * A design's semantic content as one comparable string, `layout` and `routes`
+ * excluded —
  * invariant 5's boundary made concrete, and why the solve cache hits across a
  * drag and the diff panel reports nothing for one.
  */
 export function canonicalDesignForm(design: Design): string {
-  const semantic = Object.fromEntries(Object.entries(design).filter(([key]) => key !== "layout"));
+  const semantic = Object.fromEntries(
+    Object.entries(design).filter(([key]) => key !== "layout" && key !== "routes"),
+  );
   return JSON.stringify(canonicalise(semantic));
 }
