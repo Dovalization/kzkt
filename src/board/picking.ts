@@ -1,5 +1,6 @@
 import { nodeById } from "kzkt/design/lookup";
 
+import { type DetailTier, drawsFigures } from "./detail-tier";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
@@ -79,7 +80,18 @@ export const boardShowing = (
   nodeStates: Readonly<Record<string, NodeState>>,
   nodeFindings: ReadonlyMap<string, Finding>,
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
+  /** How much the board is drawing, which decides how much is there to hit. */
+  tier: DetailTier,
 ): BoardShowing => {
+  /*
+   * Nothing but the cards themselves at `shape`, which is the whole reason this
+   * type is called what it is. The badges, the stepper plates and the edge marks
+   * are all undrawn there, and a hit test that still offered them would hand back
+   * a target for something invisible — the pointer disagreeing with the eye, which
+   * is exactly what `BoardShowing` exists to prevent.
+   */
+  if (!drawsFigures(tier)) return {};
+
   const addressed = new Set(selection.nodes);
   if (hoveredNode !== undefined) addressed.add(hoveredNode);
 
@@ -294,6 +306,9 @@ export function pickAt(
     groupAt(design, world)
   );
 }
+
+/** Which way a panel about an edge opens. */
+export type EdgeSide = "top" | "bottom" | "left" | "right";
 
 /**
  * A group's own region, checked last of all — groups draw BEHIND everything

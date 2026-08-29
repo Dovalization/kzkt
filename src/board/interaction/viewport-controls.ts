@@ -2,6 +2,7 @@ import { nodeById } from "kzkt/design/lookup";
 import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
+import { toDetailTier } from "@/board/detail-tier";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import { boardShowing, hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
@@ -105,6 +106,7 @@ export function attachViewportControls({
       solution()?.nodes ?? {},
       nodeFindings(),
       edgeMarks(),
+      toDetailTier(interaction.getState().camera.zoom),
     );
   };
 
