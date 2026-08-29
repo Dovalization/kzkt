@@ -1,4 +1,4 @@
-import { Text } from "pixi.js";
+import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { bodyRows, ROWS } from "@/board/node-figures";
@@ -27,6 +27,15 @@ import type { Container } from "pixi.js";
  */
 
 export interface NodeLabels {
+  /**
+   * A plate behind the name, so an edge passing under it stays readable.
+   *
+   * The name is the one piece of a node drawn OUTSIDE its card, on bare board —
+   * and since edges attach on four sides, a line leaving the top runs straight
+   * behind it. Very low opacity: enough to separate two greens, not enough to
+   * read as a second card.
+   */
+  plate: Graphics;
   name: Text;
   replicas: Text;
   /** `used / total`, on the meter. What a percentage never said it was OF. */
@@ -45,8 +54,38 @@ export interface NodeLabels {
 const body = (fill: number, size: number) =>
   new Text({ text: "", style: { fill, fontFamily: themeFont(), fontSize: size } });
 
+/** Padding around the name, in screen pixels, before the plate is drawn. */
+const PLATE_PADDING = { x: 5, y: 2 };
+
+/**
+ * The plate behind a node's name, sized from the name AFTER it is placed.
+ *
+ * Only then is the text measured and scaled, so this cannot be folded into
+ * `buildLabels`. `anchor` is left-middle, so the plate runs right from the
+ * name's x and is centred on its y.
+ *
+ * Drawn on BOTH paths, including `shape`, where the name is the one thing a
+ * card keeps — an edge leaving a node's top at that zoom runs behind exactly
+ * the label that is still there.
+ */
+const drawPlate = ({ plate, name }: NodeLabels): void => {
+  plate.clear();
+  if (!name.visible) return;
+
+  plate
+    .roundRect(
+      name.x - PLATE_PADDING.x,
+      name.y - name.height / 2 - PLATE_PADDING.y,
+      name.width + PLATE_PADDING.x * 2,
+      name.height + PLATE_PADDING.y * 2,
+      3,
+    )
+    .fill({ color: PALETTE.field, alpha: 0.85 });
+};
+
 const buildLabels = (): NodeLabels => {
   const labels: NodeLabels = {
+    plate: new Graphics(),
     name: new Text({
       text: "",
       style: {
@@ -132,6 +171,7 @@ export const renderLabels = (
     everyText(labels).forEach((text) => {
       text.destroy();
     });
+    labels.plate.destroy();
     pool.delete(id);
   });
 
@@ -146,7 +186,7 @@ export const renderLabels = (
     const labels = existing ?? buildLabels();
 
     if (!existing) {
-      container.addChild(...everyText(labels));
+      container.addChild(labels.plate, ...everyText(labels));
       pool.set(renderable.id, labels);
     }
 
@@ -189,6 +229,7 @@ export const renderLabels = (
         nameAnchor(position),
         renderable.label ?? renderable.component?.name ?? renderable.id,
       );
+      drawPlate(labels);
       return;
     }
 
@@ -204,6 +245,8 @@ export const renderLabels = (
       nameAnchor(position),
       renderable.label ?? renderable.component?.name ?? renderable.id,
     );
+
+    drawPlate(labels);
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
     place(labels.replicas, stepperLayout(position).count, `×${renderable.replicas.toString()}`);
