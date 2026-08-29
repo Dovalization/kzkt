@@ -11,6 +11,7 @@ import {
   DatabaseZap,
   FlagTriangleRight,
   Gauge,
+  Hourglass,
   Layers,
   Plug2,
   PowerOff,
@@ -538,3 +539,13 @@ export const findingIcon = (severity: Severity): ResolvedIcon => {
  */
 export const asyncIcon = (): ResolvedIcon =>
   badgeIcon("rotate-cw-fading-clock", RotateCwFadingClock as IconNode);
+
+/**
+ * An async edge the caller WAITS on, which is a different fact from async.
+ *
+ * An hourglass rather than the fading clock: the clock says "this happens later
+ * and nobody is holding on", and the whole point of `awaited` is that somebody
+ * is. The solver agrees — an awaited edge widens the latency walk exactly as a
+ * synchronous one does and can sit on the critical path.
+ */
+export const awaitedIcon = (): ResolvedIcon => badgeIcon("hourglass", Hourglass as IconNode);

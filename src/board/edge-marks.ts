@@ -27,7 +27,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * same thing by showing the writes MOVING — and can then colour that track by
  * how the writes themselves are faring, which no point mark can do.
  */
-export type EdgeMarkKind = "finding" | "async";
+export type EdgeMarkKind = "finding" | "async" | "awaited";
 
 /**
  * Which kinds of traffic are actually MOVING on an edge.
@@ -164,5 +164,16 @@ export const flowTracks = (state: EdgeState, writeSegmentIds: ReadonlySet<string
  */
 export const edgeMarkList = (edge: Edge, hasFinding: boolean): EdgeMarkKind[] => [
   ...(hasFinding ? (["finding"] as const) : []),
-  ...(edge.mode === "async" ? (["async"] as const) : []),
+  ...(edge.mode !== "async" ? [] : edge.awaited ? (["awaited"] as const) : (["async"] as const)),
 ];
+
+/*
+ * `awaited` is its own mark because the async one was a LIE about it.
+ *
+ * An async edge the caller genuinely waits on — request/reply over a queue —
+ * widens `DesignIndex.waitEligibleEdges` and is treated by the latency walk
+ * exactly as if it were synchronous. It can sit on the critical path. The async
+ * disc says "the caller hands this off and does not wait", which was the one
+ * place the board and the solver actively contradicted each other rather than
+ * merely omitting something.
+ */

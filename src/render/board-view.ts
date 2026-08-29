@@ -32,6 +32,7 @@ import { type NodeLabels, renderLabels } from "./node-labels";
 import { themeColour, waitForTheme } from "./theme";
 import {
   asyncIcon,
+  awaitedIcon,
   findingIcon,
   type PooledIcon,
   renderIcons,
@@ -443,7 +444,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       (badge) => [
         {
           slot: badge.kind,
-          icon: badge.kind === "finding" ? findingIcon(badge.severity ?? "info") : asyncIcon(),
+          icon:
+            badge.kind === "finding"
+              ? findingIcon(badge.severity ?? "info")
+              : badge.kind === "awaited"
+                ? awaitedIcon()
+                : asyncIcon(),
           centre: projector.project(badge.anchor),
           radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.scaleAt(badge.anchor)),
         },

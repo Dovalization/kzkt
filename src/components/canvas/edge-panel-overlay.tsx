@@ -5,7 +5,7 @@ import { type ReactNode, type RefObject } from "react";
 import { edgeById } from "kzkt/design/lookup";
 import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
-import { Eye, Pencil, RotateCwFadingClock } from "lucide-react";
+import { Eye, Hourglass, Pencil, RotateCwFadingClock } from "lucide-react";
 
 import { type EdgeDeclarationRow, edgeDeclarationRows } from "@/board/edge-declaration";
 import { type FlowTrack, flowTracks } from "@/board/edge-marks";
@@ -123,7 +123,8 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * line already draws it broken and `mode async` is a row below; volunteering
    * a paragraph on every async edge is the nagging `docs/DESIGN.md` rules out.
    */
-  const shouldExplainAsync = hovered.kind === "edgeBadge" && hovered.mark === "async";
+  const modeMark =
+    hovered.kind === "edgeBadge" && hovered.mark !== "finding" ? hovered.mark : undefined;
 
   // Gone between the hover and this render — a delete, most often.
   const edge = edgeById(design, subject.edgeId);
@@ -194,13 +195,23 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
         />
       )}
 
-      {shouldExplainAsync && edge.mode === "async" && (
+      {modeMark !== undefined && edge.mode === "async" && (
         <Verdict
           tone={MODE_COLOUR}
-          // The same icon `asyncIcon` draws on the board — see `type-icons.ts`.
-          icon={<RotateCwFadingClock aria-hidden className="size-4" />}
-          title="Asynchronous"
-          body="The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path."
+          // The same icons `asyncIcon` and `awaitedIcon` draw on the board.
+          icon={
+            modeMark === "awaited" ? (
+              <Hourglass aria-hidden className="size-4" />
+            ) : (
+              <RotateCwFadingClock aria-hidden className="size-4" />
+            )
+          }
+          title={modeMark === "awaited" ? "Asynchronous, awaited" : "Asynchronous"}
+          body={
+            modeMark === "awaited"
+              ? "The caller hands this off over a queue and then waits for the reply — so it sits on the latency budget exactly as a synchronous call does, and can be the thing the system's p99 is waiting on."
+              : "The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path."
+          }
         />
       )}
 
