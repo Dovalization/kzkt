@@ -1,3 +1,4 @@
+import { layeredLayout } from "../auto-layout";
 import { workloadComponentId } from "./component-mapping";
 import { inferEdges, workloadsForService } from "./edges";
 import { isK8sWorkload, parseManifests } from "./manifest";
@@ -107,12 +108,16 @@ export function importManifests(idFactory: () => string, manifestText: string): 
     return targetNodeId ? [passThroughEdge(idFactory, clientNodeId, targetNodeId)] : [];
   });
 
-  const design: Design = {
+  const placed: Design = {
     schema: "sdc/design@1",
     title: "Imported design",
     nodes: [{ id: clientNodeId, component: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
     edges: [...workloadEdges, ...entryEdges],
   };
+
+  // The same gap the trace importer had: no `layout` means every node lands in
+  // one row, which stops being readable at about six services.
+  const design: Design = { ...placed, layout: layeredLayout(placed) };
 
   return { design, skipped };
 }

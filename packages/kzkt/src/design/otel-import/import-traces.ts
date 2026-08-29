@@ -1,3 +1,4 @@
+import { layeredLayout } from "../auto-layout";
 import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
 import { entryServiceName, inferEdges } from "./edges";
@@ -106,12 +107,17 @@ export function importTraces(idFactory: () => string, traceJsonText: string): Im
     ? [passThroughEdge(idFactory, clientNodeId, entryNodeId)]
     : [];
 
-  const design: Design = {
+  const placed: Design = {
     schema: "sdc/design@1",
     title: "Imported from a trace export",
     nodes: [{ id: clientNodeId, component: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
     edges: [...edges, ...entryEdges],
   };
+
+  // Laid out from the topology the trace just described. Without this every
+  // imported design falls to `board/layout.ts`'s one-row safety net, which is
+  // unreadable past about six services.
+  const design: Design = { ...placed, layout: layeredLayout(placed) };
 
   return { design, skipped };
 }
