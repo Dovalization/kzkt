@@ -580,6 +580,26 @@ matches nothing enforces nothing, silently.
   LICENSE file on their side, or the permission in writing on ours; a verbal grant is worth
   exactly as much as the memory of whoever heard it.
 
+- **Do not remove the only thing that can contradict a visual channel.** The traffic
+  animation ran BACKWARDS — target to source — for 698 commits, from `f22b073` on
+  2026-07-31 until Phase 45. It survived because the one mark that states an edge's
+  direction independently, the arrowhead, was drawn at the port anchor with `nodes` added
+  to the world after `edges`, so it sat under the port disc on every edge, always. Two
+  errors, each hiding the evidence for the other.
+
+  No test could have caught it and that is not a gap: `strokeFlowDashes` is geometrically
+  correct, the dashes lie on the path, the spacing is right. Nothing was wrong except which
+  way time ran, and no assertion asks that — the story suite renders a frame, not a
+  sequence. A human found it by looking at a board where the arrowhead had become visible
+  for the first time.
+
+  **The reasoning that removed the arrowhead was circular**, and that is the shape this
+  mistake takes every time: "the animation already shows direction" is true only when the
+  animation is right, and the arrowhead was the sole check on whether it was. Redundancy
+  between two channels looks like waste right up until it is the only thing that catches
+  something. `docs/DESIGN.md`'s "advisory must not nag" argues for fewer marks; the marks
+  that can FALSIFY another channel are not the ones to cut. `docs/MILESTONE-45.md`
+
 - Do not let the LLM layer compute or adjust numbers. It explains and grades only
 - Do not hardcode components, rules or scenarios. Everything loads from the registry corpus
 - Do not put the engine or the registry behind a server round trip. Invariant 12

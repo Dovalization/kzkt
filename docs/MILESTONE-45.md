@@ -78,6 +78,42 @@ polyline for either shape and the stroke, the flow dashes, the apex and the hit 
 it, which killed `flow-dashes.ts`'s private second copy of `quadraticAt`. `EDGE_STYLE` sits
 at `"bezier"`, so the board is unchanged and the orthogonal arm is dormant until step 2.
 
+## The finding that outlives the phase: the flow ran backwards for 698 commits
+
+`strokeFlowDashes` places each dash at `index * period - phase`, so a rising phase walks
+every dash toward distance zero — the START of the path. **The traffic animation had been
+running target → source on every edge on the board since `f22b073`, 2026-07-31**, the commit
+that introduced flowing edges at all. 698 commits. Every phase from 1 to 44.
+
+**It survived because it was structurally unfalsifiable.** The only thing on the board that
+states an edge's direction independently is the arrowhead — and the arrowhead was drawn AT
+the port anchor, with `nodes` added to the world after `edges`, so it sat under the port
+disc on every edge, always. Two errors, each concealing the evidence for the other. Fix the
+occlusion and the direction error is visible in one glance; leave it and nothing on the
+board can disagree with the dashes.
+
+**No test could have caught it, and that is not a gap in the tests.** `strokeFlowDashes` is
+geometrically correct: the dashes lie on the path, the spacing is right, the phase advances
+smoothly. Nothing is wrong except which way time runs, and no assertion in 1709 tests asks
+that. The story suite renders a frame, not a sequence. It was found by a human looking at a
+board on which the arrowhead had become visible for the first time.
+
+### The rule it leaves behind
+
+**A visual channel that nothing else can contradict will stay wrong indefinitely.** Not
+"might" — the animation was wrong for a month in a project that re-derives its numbers by
+measurement and argues about five world units of mark placement.
+
+It is also a direct argument against a decision taken earlier in this same phase. The
+arrowhead was removed on the reasoning that the flow animation already carries direction,
+which is true only when the animation is right — and the arrowhead was the sole check on
+whether it was. **Removing the only cross-check on a channel because the channel says the
+same thing is circular**, and it is the shape the mistake takes every time: the redundancy
+looks like waste right up until the moment it is the only thing that catches something.
+
+The arrowhead stays, inset. `docs/DESIGN.md`'s "advisory must not nag" argues for fewer
+marks; this argues that the marks which can FALSIFY another channel are not the ones to cut.
+
 ## The model
 
 ### An anchor is a side, and a slot is derived
