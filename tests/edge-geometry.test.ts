@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { distanceToEdge, edgeApexPoint, edgeControlPoint } from "@/board/edge-geometry";
+import {
+  distanceToEdge,
+  EDGE_STYLE,
+  edgeApexPoint,
+  edgeControlPoint,
+  edgeMarkCentre,
+  edgePath,
+} from "@/board/edge-geometry";
 
 import type { Point } from "@/board/projection";
 
@@ -26,7 +33,15 @@ const SPANS: [string, Point, Point][] = [
   ["a backward edge", { x: 500, y: 100 }, { x: -300, y: 260 }],
 ];
 
-describe("edgeApexPoint", () => {
+/*
+ * These pin a property of the BOW: a quadratic's control point does not lie on
+ * its own curve, so the apex has to be sampled rather than taken from it. An
+ * orthogonal edge has no control point at all, so the block describes a style
+ * rather than an invariant and is skipped when that style is not the one
+ * drawn. `EDGE_STYLE` is a constant while orthogonal is an experiment; when it
+ * settles, one of these two blocks is the one that survives.
+ */
+describe.skipIf(EDGE_STYLE !== "bezier")("edgeApexPoint, as a bow", () => {
   it.each(SPANS)("lands on the drawn curve for %s", (_name, start, end) => {
     // Sampled at 24 points, so the oracle itself is only accurate to a fraction
     // of a world unit — well inside the width of the line being tested.
@@ -55,5 +70,51 @@ describe("edgeApexPoint", () => {
       expect(apexY).toBeLessThan(chordY);
       expect(apexY).toBeGreaterThan(edgeControlPoint(start, end).y);
     });
+  });
+});
+
+/**
+ * What has to hold for ANY path shape, and therefore what a style change must
+ * not break. `edgePath` is the one representation the stroke, the dashes, the
+ * apex and the hit test all read, so these are the properties every consumer
+ * is entitled to assume.
+ */
+describe("edgePath", () => {
+  const cases: [string, Point, Point][] = [
+    ["a forward hop", { x: 0, y: 0 }, { x: 300, y: 0 }],
+    ["a drop to a lower row", { x: 0, y: 0 }, { x: 300, y: -168 }],
+    ["a backward edge", { x: 400, y: 0 }, { x: 0, y: 40 }],
+  ];
+
+  it.each(cases)("starts and ends on its ports — %s", (_name, start, end) => {
+    const path = edgePath(start, end);
+
+    expect(path[0]).toEqual(start);
+    expect(path[path.length - 1]).toEqual(end);
+  });
+
+  /*
+   * The apex is what every mark, the panel and the hover anchor to. If it drifts
+   * off the line, all three point at empty board.
+   */
+  it.each(cases)("puts the apex ON the drawn line — %s", (_name, start, end) => {
+    expect(distanceToEdge(start, end, edgeApexPoint(start, end))).toBeLessThan(0.5);
+  });
+
+  it.each(cases)("finds every vertex to be on the line — %s", (_name, start, end) => {
+    edgePath(start, end).forEach((vertex) => {
+      expect(distanceToEdge(start, end, vertex)).toBeLessThan(0.5);
+    });
+  });
+
+  // Slot 0 is the apex itself, which is what keeps a lone mark where a lone
+  // mark has always sat regardless of how many join it.
+  it("anchors the mark row at the apex", () => {
+    const [start, end] = [
+      { x: 0, y: 0 },
+      { x: 300, y: -168 },
+    ];
+
+    expect(edgeMarkCentre(start, end, 0)).toEqual(edgeApexPoint(start, end));
   });
 });

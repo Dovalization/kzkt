@@ -3,11 +3,13 @@ import { type Graphics } from "pixi.js";
 import {
   EDGE_BADGE_RADIUS,
   edgeAnchors,
-  edgeControlPoint,
+  edgeApexPoint,
   type EdgeEndpoint,
   edgeMarkCentre,
+  edgePath,
 } from "@/board/edge-geometry";
 import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
+import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { mixColour, MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
@@ -187,13 +189,22 @@ const drawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTr
  * `strokeFlowDashes` to buy a difference of a pixel or two in the middle of an
  * edge.
  */
-const offsetTriple = (
-  points: [Point, Point, Point],
+/**
+ * A path shifted sideways, so two tracks on one edge run beside each other.
+ *
+ * Shifted along the CHORD's normal rather than each segment's own, which is
+ * exact for a bow and an approximation for an elbow — a corner's two tracks
+ * stay parallel instead of mitring. At this offset (a couple of world units)
+ * the difference is invisible, and mitring a polyline properly is a joinery
+ * problem this does not need to solve to draw a dash.
+ */
+const offsetPath = (
+  points: readonly Point[],
   start: Point,
   end: Point,
   offset: number,
-): [Point, Point, Point] => {
-  if (offset === 0) return points;
+): Point[] => {
+  if (offset === 0) return [...points];
 
   const dx = end.x - start.x;
   const dy = end.y - start.y;
@@ -202,11 +213,35 @@ const offsetTriple = (
   // the shift has to be too or it would scale with the zoom twice.
   const shift = { x: (-dy / span) * offset, y: (dx / span) * offset };
 
-  return points.map((point) => ({ x: point.x + shift.x, y: point.y + shift.y })) as [
-    Point,
-    Point,
-    Point,
-  ];
+  return points.map((point) => ({ x: point.x + shift.x, y: point.y + shift.y }));
+};
+
+/** How much a corner is rounded, in world units, before the zoom is applied. */
+const CORNER_RADIUS = 10;
+
+/**
+ * A polyline, with its corners rounded.
+ *
+ * `arcTo` takes the corner and the point after it and fits the largest arc of
+ * the given radius that touches both legs — so a short leg simply gets a
+ * tighter corner rather than an arc that overshoots into the next one, which is
+ * what a fixed `quadraticCurveTo` per vertex would do. A bow arrives here as 25
+ * near-collinear samples, where every arc degenerates to a line and the result
+ * is the curve it always was.
+ */
+const strokePath = (graphics: Graphics, points: readonly Point[], radius: number): void => {
+  const first = points[0];
+  if (!first) return;
+
+  graphics.moveTo(first.x, first.y);
+
+  points.slice(1, -1).forEach((corner, index) => {
+    const next = points[index + 2];
+    if (next) graphics.arcTo(corner.x, corner.y, next.x, next.y, radius);
+  });
+
+  const last = points[points.length - 1];
+  if (last) graphics.lineTo(last.x, last.y);
 };
 
 /**
@@ -248,11 +283,14 @@ export const renderEdges = (
     if (!span) return;
 
     const [startAnchor, endAnchor] = span;
-    const bowPoint = edgeControlPoint(startAnchor, endAnchor);
+    // The apex stands in for "the middle of this edge" wherever a single point
+    // is needed — the width, the track offsets — and it is on the path for both
+    // styles, which the bow's control point never was.
+    const bowPoint = edgeApexPoint(startAnchor, endAnchor);
 
-    const startScreen = projector.project(startAnchor);
-    const control = projector.project(bowPoint);
-    const endScreen = projector.project(endAnchor);
+    const screenPath = edgePath(startAnchor, endAnchor).map((point) => projector.project(point));
+    const startScreen = screenPath[0] ?? projector.project(startAnchor);
+    const endScreen = screenPath[screenPath.length - 1] ?? projector.project(endAnchor);
     const isSelected = selected.has(edge.id);
     const weight = isSelected
       ? EDGE_WIDTH.selected
@@ -285,10 +323,36 @@ export const renderEdges = (
      * DEAD edge, where no flow train covers it, and invisible on a live one.
      * `mode` is a boolean, and it is now a disc — see `edgeBadges`.
      */
-    graphics
-      .moveTo(startScreen.x, startScreen.y)
-      .quadraticCurveTo(control.x, control.y, endScreen.x, endScreen.y)
-      .stroke({ color: colour, width, alpha, cap: "round" });
+    strokePath(graphics, screenPath, CORNER_RADIUS * projector.scaleAt(bowPoint));
+    graphics.stroke({ color: colour, width, alpha, cap: "round", join: "round" });
+
+    /*
+     * The arrowhead, INSET from the endpoint rather than sitting on it.
+     *
+     * It used to be drawn at the port anchor exactly — which is where the port
+     * disc is, and `nodes` is added to the world after `edges`, so the arrow was
+     * underneath it on every edge on the board. It read as missing rather than
+     * as hidden, which is why removing it looked like a free simplification.
+     *
+     * Pulled back along the path's last segment by the port's own radius, so the
+     * tip lands on the disc's edge instead of its centre. In SCREEN units,
+     * because it is clearing a disc that is itself drawn at screen scale.
+     */
+    const approach = screenPath[screenPath.length - 2] ?? startScreen;
+    const inset = (PORT_RADIUS + 2) * projector.scaleAt(bowPoint);
+    const back = Math.hypot(endScreen.x - approach.x, endScreen.y - approach.y) || 1;
+    const tip = {
+      x: endScreen.x - ((endScreen.x - approach.x) / back) * inset,
+      y: endScreen.y - ((endScreen.y - approach.y) / back) * inset,
+    };
+
+    renderArrowhead(graphics, {
+      tip,
+      // The path's final segment, which is its tangent at the tip for any shape.
+      towards: approach,
+      size: ARROWHEAD_SIZE * projector.scaleAt(bowPoint),
+      colour,
+    });
 
     // The traffic, coloured by what kind of traffic it is — which is a fact
     // about the FLOW, not about the pipe. The line underneath keeps hue for
@@ -298,12 +362,15 @@ export const renderEdges = (
     // MUCH was here and left — `FLOW_SPEED` records the measurement that took it
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
-      const onCurve: [Point, Point, Point] = [startScreen, control, endScreen];
-
       drawnTracks(isSelected, flowTracks(state, writeSegmentIds)).forEach((track) => {
         strokeFlowDashes(
           graphics,
-          offsetTriple(onCurve, startScreen, endScreen, track.offset * projector.scaleAt(bowPoint)),
+          offsetPath(
+            screenPath,
+            startScreen,
+            endScreen,
+            track.offset * projector.scaleAt(bowPoint),
+          ),
           {
             phase: elapsedSeconds * FLOW_SPEED * track.speed,
             color: track.colour,
@@ -313,14 +380,6 @@ export const renderEdges = (
         );
       });
     }
-
-    renderArrowhead(graphics, {
-      tip: endScreen,
-      // The curve's final tangent, which for a quadratic is control-to-end.
-      towards: control,
-      size: Math.max(6, ARROWHEAD_SIZE * projector.scaleAt(endAnchor)),
-      colour,
-    });
   });
 
   // After every line, not inside the loop: one edge's disc must not end up under
@@ -421,12 +480,12 @@ export const edgeBadges = (
  * is the same division the status badge row under a card already uses, which
  * means it is one thing to learn rather than two.
  *
- * ── Why it sits after the arrowhead ──────────────────────────
+ * ── Why it sits last ────────────────────────────────────────
  *
  * One `Graphics`, so order is call order, and the mark has to cover the dash
  * train rather than have it run over the top. It is drawn per edge here instead
  * of in a second pass because at the middle of a curve nothing else lands: two
- * discs can only collide if two edges cross, which the arrowheads already do.
+ * discs can only collide if two edges cross.
  */
 const renderEdgeBadge = (
   graphics: Graphics,

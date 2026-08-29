@@ -80,6 +80,120 @@ export const edgeControlPoint = (start: Point, end: Point): Point => ({
   y: (start.y + end.y) / 2 - Math.abs(end.x - start.x) * 0.12 - 24,
 });
 
+/**
+ * Which shape an edge is drawn as, for as long as this is an experiment.
+ *
+ * A module constant rather than a document field or a preference, deliberately:
+ * the question being asked is whether the board READS better as wiring than as
+ * flow, and that is answered by looking at it, not by shipping a setting nobody
+ * has a reason to change yet. If orthogonal wins it becomes the only style and
+ * this goes; if it loses the whole branch does.
+ */
+export type EdgeStyle = "bezier" | "orthogonal";
+export const EDGE_STYLE = "bezier" as EdgeStyle;
+
+/** How far an orthogonal edge leaves its port before it may turn. One grid step. */
+const ORTHOGONAL_STUB = 24;
+
+/**
+ * The lane a backward edge takes to get around, when the target is to the LEFT
+ * of the source.
+ *
+ * A card is 120 tall, so this clears one — but nothing here knows where the
+ * OTHER cards are, which is the honest limit of a rendering experiment with no
+ * routing behind it. A backward edge on a dense board will still cross
+ * something; fixing that is what an actual router is for.
+ */
+const ORTHOGONAL_LANE = 84;
+
+/**
+ * Every edge as a polyline, whichever shape it is drawn in.
+ *
+ * **One representation, four readers.** The stroke, the flow dashes, the apex
+ * and the hit test all used to derive the curve separately — `flow-dashes.ts`
+ * carried its own private copy of `quadraticAt` — and a polyline is what three
+ * of the four were already reducing it to. It is also the shape a ROUTE has, so
+ * waypoints later insert points here rather than needing a fifth derivation.
+ *
+ * Ports decide the elbow: `portAnchors` puts every `in` on a card's left edge
+ * and every `out` on its right, so a forward edge is a Z — out, across, in —
+ * and only a backward one needs to go around.
+ */
+export const edgePath = (start: Point, end: Point): Point[] => {
+  if (EDGE_STYLE === "bezier") {
+    const control = edgeControlPoint(start, end);
+    return Array.from({ length: CURVE_SAMPLES + 1 }, (_, index) =>
+      quadraticAt(start, control, end, index / CURVE_SAMPLES),
+    );
+  }
+
+  // Room to turn between the two ports: a Z, with the vertical run halfway.
+  if (end.x - start.x >= ORTHOGONAL_STUB * 2) {
+    const turn = (start.x + end.x) / 2;
+    return [start, { x: turn, y: start.y }, { x: turn, y: end.y }, end];
+  }
+
+  // The target is behind the source, so the edge leaves right, runs back along
+  // a lane clear of both cards, and comes in from the left.
+  const lane = Math.min(start.y, end.y) - ORTHOGONAL_LANE;
+  return [
+    start,
+    { x: start.x + ORTHOGONAL_STUB, y: start.y },
+    { x: start.x + ORTHOGONAL_STUB, y: lane },
+    { x: end.x - ORTHOGONAL_STUB, y: lane },
+    { x: end.x - ORTHOGONAL_STUB, y: end.y },
+    end,
+  ];
+};
+
+/** Cumulative arc length at each vertex, so a fraction can be resolved to a point. */
+const arcLengths = (path: readonly Point[]): number[] =>
+  path.reduce<number[]>((lengths, point, index) => {
+    const previous = path[index - 1];
+    if (!previous) return [0];
+    const last = lengths[lengths.length - 1] ?? 0;
+    return [...lengths, last + Math.hypot(point.x - previous.x, point.y - previous.y)];
+  }, []);
+
+/**
+ * A point a given fraction along a path, by ARC LENGTH rather than by vertex.
+ *
+ * By length because an orthogonal path's segments differ wildly — a stub is 24
+ * units and the run across can be 400 — so the halfway vertex is nowhere near
+ * the halfway point, and the marks would bunch at whichever corner happened to
+ * be in the middle of the list.
+ */
+export const pointAlongPath = (path: readonly Point[], fraction: number): Point => {
+  const lengths = arcLengths(path);
+  const total = lengths[lengths.length - 1] ?? 0;
+  const target = total * fraction;
+
+  const index = lengths.findIndex((length) => length >= target);
+  const from = path[Math.max(0, index - 1)];
+  const to = path[index];
+  const before = lengths[Math.max(0, index - 1)] ?? 0;
+  const after = lengths[index] ?? 0;
+
+  if (!from || !to) return path[path.length - 1] ?? { x: 0, y: 0 };
+
+  const span = after - before;
+  const t = span > 0 ? (target - before) / span : 0;
+
+  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+};
+
+/** The unit direction of the segment a fraction along the path sits on. */
+export const tangentAlongPath = (path: readonly Point[], fraction: number): Point => {
+  const at = pointAlongPath(path, fraction);
+  const ahead = pointAlongPath(path, Math.min(1, fraction + 0.01));
+  const behind = pointAlongPath(path, Math.max(0, fraction - 0.01));
+  const dx = ahead.x - behind.x;
+  const dy = ahead.y - behind.y;
+  const span = Math.hypot(dx, dy) || 1;
+
+  return at === ahead ? { x: 1, y: 0 } : { x: dx / span, y: dy / span };
+};
+
 const quadraticAt = (start: Point, control: Point, end: Point, t: number): Point => {
   const inverse = 1 - t;
   return {
@@ -102,7 +216,23 @@ const quadraticAt = (start: Point, control: Point, end: Point, t: number): Point
  * same curve, which is exactly what this module exists to prevent.
  */
 export const edgeApexPoint = (start: Point, end: Point): Point =>
-  quadraticAt(start, edgeControlPoint(start, end), end, 0.5);
+  /*
+   * Two shapes, two meanings of "the middle", and they are not the same point.
+   *
+   * A bow's midpoint is PARAMETRIC — `quadraticAt` at t = 0.5 — which is where
+   * it has always been and what every mark on the board is placed relative to.
+   * Taking the arc-length midpoint instead moves it by five to eleven world
+   * units on an asymmetric span, which is most of a mark disc.
+   *
+   * An elbow has no parameter to take the middle of, and its segments differ by
+   * an order of magnitude — a stub is 24 units and the run across can be 400 —
+   * so the halfway VERTEX is nowhere near the halfway point and a row of marks
+   * anchored there would bunch at whichever corner happened to be in the middle
+   * of the list. Arc length is the only thing that reads as the middle.
+   */
+  EDGE_STYLE === "bezier"
+    ? quadraticAt(start, edgeControlPoint(start, end), end, 0.5)
+    : pointAlongPath(edgePath(start, end), 0.5);
 
 /**
  * The disc that marks a finding on an edge.
@@ -136,14 +266,14 @@ const MARK_SPACING = 3;
  */
 export const edgeMarkCentre = (start: Point, end: Point, index: number): Point => {
   const apex = edgeApexPoint(start, end);
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  // A zero-length chord is a self-edge drawn as a point; stack the row on it
-  // rather than dividing by zero.
-  const span = Math.hypot(dx, dy) || 1;
-  const along = index * (EDGE_BADGE_RADIUS * 2 + MARK_SPACING);
+  // Along the PATH's own direction where the row starts, not along the chord —
+  // an orthogonal edge turns, and a row laid out on the chord would walk off it.
+  // For a bow the two agree: a quadratic's tangent at its apex is parallel to
+  // the chord, which is why the row looked right before there was a path at all.
+  const along = tangentAlongPath(edgePath(start, end), 0.5);
+  const distance = index * (EDGE_BADGE_RADIUS * 2 + MARK_SPACING);
 
-  return { x: apex.x + (dx / span) * along, y: apex.y + (dy / span) * along };
+  return { x: apex.x + along.x * distance, y: apex.y + along.y * distance };
 };
 
 /**
@@ -155,19 +285,14 @@ export const edgeMarkCentre = (start: Point, end: Point, index: number): Point =
  * once it grew to seven.
  */
 export const edgePanelSide = (start: Point, end: Point): "top" | "bottom" | "left" | "right" => {
-  const apex = edgeApexPoint(start, end);
-  const control = edgeControlPoint(start, end);
-  const away = { x: apex.x - control.x, y: apex.y - control.y };
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
+  const path = edgePath(start, end);
+  const along = tangentAlongPath(path, 0.5);
 
-  // A steep edge puts its cards above and below, so the panel goes beside it.
-  if (Math.abs(dy) > Math.abs(dx)) return away.x >= 0 ? "right" : "left";
-
-  // World y grows toward the top of the screen, so away-from-bow is `top`.
-  return away.y >= 0 ? "top" : "bottom";
+  // Across whatever the edge is doing where the panel opens, not across the
+  // chord: an orthogonal edge's middle run is often perpendicular to the line
+  // between its endpoints, and a panel placed from the chord would open into it.
+  return Math.abs(along.y) > Math.abs(along.x) ? (along.y >= 0 ? "right" : "left") : "top";
 };
-
 /**
  * A mark's own box, for the hit test and for anchoring what a hover shows.
  *
@@ -197,16 +322,30 @@ const CURVE_SAMPLES = 24;
  * is testing — which is the only tolerance that matters for a pointer.
  */
 export function distanceToEdge(start: Point, end: Point, point: Point): number {
-  const control = edgeControlPoint(start, end);
+  const path = edgePath(start, end);
 
-  return Array.from({ length: CURVE_SAMPLES + 1 }, (_, index) => index / CURVE_SAMPLES).reduce(
-    (nearest, t) => {
-      const on = quadraticAt(start, control, end, t);
-      return Math.min(nearest, Math.hypot(on.x - point.x, on.y - point.y));
-    },
-    Number.POSITIVE_INFINITY,
-  );
+  return path.reduce((nearest, vertex, index) => {
+    const previous = path[index - 1];
+    if (!previous) return nearest;
+
+    return Math.min(nearest, distanceToSegment(previous, vertex, point));
+  }, Number.POSITIVE_INFINITY);
 }
+
+/** Perpendicular distance to a segment, clamped to its ends. */
+const distanceToSegment = (from: Point, to: Point, point: Point): number => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return Math.hypot(point.x - from.x, point.y - from.y);
+
+  const t = Math.max(
+    0,
+    Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared),
+  );
+
+  return Math.hypot(point.x - (from.x + dx * t), point.y - (from.y + dy * t));
+};
 
 /** How close the pointer has to be, in world units. Generous — edges are thin. */
 export const EDGE_HIT_DISTANCE = 26;

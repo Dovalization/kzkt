@@ -151,21 +151,22 @@ export interface DashStyle {
 }
 
 /**
- * Dashes along a quadratic, sampled to a polyline and walked by arc length.
+ * Dashes along a path, walked by arc length.
+ *
+ * **Takes the polyline rather than deriving one.** It used to be handed the
+ * quadratic's three control points and sample them here, with a private copy of
+ * `quadraticAt` to do it — a second derivation of a curve `edge-geometry`
+ * already owned, and one that could only ever draw a bow. `edgePath` produces
+ * the shape now, so a dash track follows whatever the edge actually is.
  *
  * Each dash draws as a chord between its endpoints, which is indistinguishable
- * from the curve at this dash length and saves re-deriving the curve twice per
- * dash.
+ * from the path at this dash length.
  */
 export const strokeFlowDashes = (
   graphics: Graphics,
-  [start, control, end]: [Point, Point, Point],
+  points: readonly Point[],
   style: DashStyle,
 ): void => {
-  const points = Array.from({ length: DASH.samples + 1 }, (_, index) =>
-    quadraticAt(start, control, end, index / DASH.samples),
-  );
-
   const cumulative = points.reduce<number[]>((lengths, point, index) => {
     const previous = points[index - 1];
     if (!previous) return [0];
@@ -204,18 +205,10 @@ export const strokeFlowDashes = (
     });
 };
 
-const quadraticAt = (start: Point, control: Point, end: Point, t: number): Point => {
-  const inverse = 1 - t;
-  return {
-    x: inverse * inverse * start.x + 2 * inverse * t * control.x + t * t * end.x,
-    y: inverse * inverse * start.y + 2 * inverse * t * control.y + t * t * end.y,
-  };
-};
-
 /** Linear interpolation into the sampled polyline at a given arc length. */
 const pointAtDistance = (
-  points: Point[],
-  cumulative: number[],
+  points: readonly Point[],
+  cumulative: readonly number[],
   distance: number,
 ): Point | undefined => {
   const index = cumulative.findIndex((length) => length >= distance);
