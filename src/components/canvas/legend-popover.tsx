@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
-import { ChevronDown, CircleHelp, Eye, Pencil } from "lucide-react";
+import { ChevronDown, CircleHelp, Eye } from "lucide-react";
 
 import { STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
@@ -64,15 +64,15 @@ export function LegendPopover() {
         <Separator />
 
         <LegendSection title="Traffic">
+          {/*
+            ONE row, because there is one weave. Reads and writes rode two
+            tracks with two densities until a single track replaced them; which
+            kinds an edge carries is stated in words in its panel now.
+          */}
           <LegendRow>
             <Eye aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="text-muted-foreground">Read</span>
-            <WeaveSwatch kind="read" />
-          </LegendRow>
-          <LegendRow>
-            <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="text-muted-foreground">Write</span>
-            <WeaveSwatch kind="write" />
+            <span className="text-muted-foreground">Moving</span>
+            <WeaveSwatch />
           </LegendRow>
         </LegendSection>
 

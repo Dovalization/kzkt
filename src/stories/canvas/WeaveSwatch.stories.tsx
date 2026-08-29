@@ -36,12 +36,8 @@ export const Kinds: Story = {
     <div className="flex flex-col">
       <Section title="At size" hint="34px wide, 3px tall — exactly as the legend draws it." stacked>
         <div className="flex items-center gap-3 text-muted-foreground">
-          <WeaveSwatch kind="read" />
-          <span className="text-sm">Reads — one long dash</span>
-        </div>
-        <div className="flex items-center gap-3 text-muted-foreground">
-          <WeaveSwatch kind="write" />
-          <span className="text-sm">Writes — a run of short ones</span>
+          <WeaveSwatch />
+          <span className="text-sm">Traffic moving — the one weave there is</span>
         </div>
       </Section>
 
@@ -52,12 +48,12 @@ export const Kinds: Story = {
       >
         <div className="flex items-center gap-4 text-muted-foreground">
           <span className="origin-left scale-[3]">
-            <WeaveSwatch kind="read" />
+            <WeaveSwatch />
           </span>
         </div>
         <div className="mt-6 flex items-center gap-4 text-muted-foreground">
           <span className="origin-left scale-[3]">
-            <WeaveSwatch kind="write" />
+            <WeaveSwatch />
           </span>
         </div>
       </Section>
@@ -68,15 +64,15 @@ export const Kinds: Story = {
         stacked
       >
         <div className="flex items-center gap-3 text-status-healthy">
-          <WeaveSwatch kind="read" />
+          <WeaveSwatch />
           <span className="text-sm">Healthy</span>
         </div>
         <div className="flex items-center gap-3 text-status-queueing">
-          <WeaveSwatch kind="read" />
+          <WeaveSwatch />
           <span className="text-sm">Degraded</span>
         </div>
         <div className="flex items-center gap-3 text-status-saturated">
-          <WeaveSwatch kind="write" />
+          <WeaveSwatch />
           <span className="text-sm">Failing</span>
         </div>
       </Section>

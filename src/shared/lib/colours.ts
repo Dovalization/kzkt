@@ -1,4 +1,5 @@
 import type { BadgeLevel } from "@/board/node-badges";
+import type { NodeStatus } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
 
 /**
@@ -171,6 +172,22 @@ export const MODE_COLOUR = STATUS_COLOUR.idle;
  * track are one colour. There is no neutral: a track is drawn only when traffic
  * is moving on it, so "nothing flowing" is already "no track".
  */
+/**
+ * A status with nothing to report, and therefore no colour to spend.
+ *
+ * `idle` was always this. `healthy` joined it once the edges stopped drawing
+ * green: green said "this is working" on every card of every working board, and
+ * a mark on everything marks nothing. Worse, it spent the channel that should
+ * mean "look here" on the case that never needs looking at — the same argument
+ * `statusBadgeGroups` already makes by drawing no badge at all when a node is
+ * fine.
+ *
+ * The board's rule is one line now, and it holds on both halves: **a status
+ * colour anywhere means something is wrong.** A healthy board carries none.
+ */
+export const isQuietStatus = (status: NodeStatus): boolean =>
+  status === "healthy" || status === "idle";
+
 export const TRACK_COLOUR = {
   healthy: STATUS_COLOUR.healthy,
   degraded: STATUS_COLOUR.queueing,

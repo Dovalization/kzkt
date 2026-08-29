@@ -13,21 +13,23 @@ import type { Graphics } from "pixi.js";
  */
 
 /**
- * The read track's weave, and the one every other pattern is measured against.
+ * The weave, and there is only one of it now.
  *
- * Exported because the workload panel is the LEGEND for it, and the legend draws
- * the real numbers rather than an impression of them — these are screen-space
- * units, so a swatch can render them 1:1 and be exactly what the board draws.
+ * Exported because the legend draws the real numbers rather than an impression
+ * of them — these are screen-space units, so a swatch renders them 1:1 and is
+ * exactly what the board draws.
  *
- * The mark doubled from 11 while the gap stayed at 12, which widens the contrast
- * with the write track rather than just scaling both: reads went from 48% ink to
- * 65% and read as a near-continuous stream, where writes are sparse ticks. Two
- * weaves that differ in DENSITY as well as in mark length are separable at a
- * glance and at a distance, which two similar dash patterns were not.
+ * **Dots, not dashes.** There used to be two weaves riding one edge — long
+ * dashes for reads, close ticks for writes — and they differed in DENSITY
+ * because that is what separates two patterns at a glance. With one track there
+ * is nothing to separate from, and the 65%-ink dash it inherited read as a
+ * near-continuous stream: on a thick edge it was almost a solid line, which says
+ * "a pipe" where the point is to say "things moving through a pipe". Sparse dots
+ * carry the motion and leave the line underneath visible.
  */
-export const READ_DASH = { length: 22, gap: 12 };
+export const FLOW_DASH = { length: 3, gap: 9 };
 
-const DASH = { ...READ_DASH, samples: 28 };
+const DASH = { ...FLOW_DASH, samples: 28 };
 
 /**
  * The pattern the WRITE track draws with — short ticks against the read track's
@@ -61,20 +63,7 @@ const DASH = { ...READ_DASH, samples: 28 };
  * Four units is a dot rather than a dash at the width these draw, which is the
  * point: the two tracks differ in KIND of mark, not merely in length.
  */
-const WRITE_MARK = 4;
-const WRITE_PERIOD = 12;
-const READ_PERIOD = DASH.length + DASH.gap;
-export const WRITE_DASH = { length: WRITE_MARK, gap: WRITE_PERIOD - WRITE_MARK };
-
-/**
- * How fast the write dots run against the read dashes.
- *
- * Not a ratio anyone should read a meaning into — it exists so the two trains
- * never settle into a fixed relationship. 0.85 is far enough off 1 to drift
- * visibly within the length of an edge and close enough that neither track looks
- * stalled beside the other.
- */
-export const WRITE_SPEED_FACTOR = 0.85;
+const FLOW_PERIOD = DASH.length + DASH.gap;
 
 /** Frames the pattern has to survive per second. */
 const FRAME_RATE = 60;
@@ -103,7 +92,7 @@ const SAFE_PERIOD_FRACTION = 0.4;
  * exercise. That headroom is why the flow ran at 85 px/s instead of the 116 the
  * clamp below asks for.
  */
-const TIGHTEST_TRACK = Math.min(READ_PERIOD, WRITE_PERIOD / WRITE_SPEED_FACTOR);
+const TIGHTEST_TRACK = FLOW_PERIOD;
 
 const MAX_DASH_SPEED = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE;
 

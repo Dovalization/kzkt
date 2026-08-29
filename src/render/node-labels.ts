@@ -5,7 +5,7 @@ import { bodyRows, ROWS } from "@/board/node-figures";
 import { nameAnchor } from "@/board/node-frame";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
-import { STATUS_COLOUR } from "@/shared/lib/colours";
+import { isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 
 import { PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
@@ -303,7 +303,9 @@ export const renderLabels = (
       // than asking a reader to decode the percentage against a threshold they cannot
       // see. Every other row stays neutral — this is the one figure that IS the status.
       value.style.fill =
-        row?.label === "usage" && state ? themeColour(STATUS_COLOUR[state.status]) : PALETTE.label;
+        row?.label === "usage" && state && !isQuietStatus(state.status)
+          ? themeColour(STATUS_COLOUR[state.status])
+          : PALETTE.label;
     });
   });
 };

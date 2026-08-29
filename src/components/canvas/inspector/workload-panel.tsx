@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 
 import { readWriteSegmentsFrom, toSimpleWorkload } from "kzkt/simulation/workload";
@@ -14,9 +13,9 @@ import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
-import { WeaveSwatch } from "../weave-swatch";
 import { FieldSelect } from "./field-select";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
+import { SegmentKindIcon } from "./segment-kind-icon";
 
 import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
 import type { SimpleWorkload } from "kzkt/simulation/workload";
@@ -349,11 +348,13 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
           same cyan: the old key implied a granularity the board never had.
           That map is deleted.
 
-          A sample of the actual weave says the true thing, at the true size.
-          `READ_DASH` and `WRITE_DASH` are screen-space units, so this renders
-          them 1:1 — what is in the swatch is what is on the curve.
+          An ICON, not a weave. A swatch used to sample the real dash pattern at
+          its real size, which was true while reads and writes drew two
+          different weaves; one track carries whatever an edge carries now, so
+          every swatch would be identical and say nothing. The eye and the
+          pencil are the same shorthand the edge panel uses.
         */}
-        <WeaveSwatch kind={trafficSegment.kind ?? "read"} />
+        <SegmentKindIcon kind={trafficSegment.kind ?? "read"} />
         <Input
           type="text"
           aria-label="Segment name"

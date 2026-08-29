@@ -196,6 +196,22 @@
   --canvas-port-in: var(--canvas-grid-major);
   --canvas-port-out: var(--canvas-node-selected);
   --canvas-edge: #5eb3d6;
+  /*
+   * Traffic that is fine.
+   *
+   * Not green: green said "this is working" on every edge of every working
+   * board, and a mark on everything marks nothing. Warm colour is reserved for
+   * trouble, so a healthy board carries none at all.
+   *
+   * Not white either, though that was the first try. `--foreground` is the TEXT
+   * register — node names, every figure on a card — and the brightest thing on
+   * the board belongs to what a reader reads. Traffic that is fine must not
+   * outrank a node's own name.
+   *
+   * Cyan keeps the flow inside the canvas family, one step brighter than the
+   * pipe it runs on so it reads ON the line rather than beside it.
+   */
+  --canvas-flow: var(--canvas-node-selected);
   --canvas-label: var(--foreground);
   --canvas-label-dim: var(--muted-foreground);
   --canvas-meter-track: var(--canvas-field);

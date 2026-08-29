@@ -1,8 +1,7 @@
 "use client";
-
 import { toSimpleWorkload } from "kzkt/simulation/workload";
 
-import { WeaveSwatch } from "../weave-swatch";
+import { SegmentKindIcon } from "./segment-kind-icon";
 
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
@@ -38,7 +37,7 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
             key={trafficSegment.id}
             className="flex items-center gap-2 rounded-sm border border-border/60 p-2"
           >
-            <WeaveSwatch kind={trafficSegment.kind ?? "read"} />
+            <SegmentKindIcon kind={trafficSegment.kind ?? "read"} />
             <span className="flex-1 text-sm">{trafficSegment.label}</span>
             <span className="text-sm text-muted-foreground">
               {sourceLabel(trafficSegment.source)}

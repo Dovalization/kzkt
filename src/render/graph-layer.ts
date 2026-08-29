@@ -17,7 +17,7 @@ import {
 import { type ScreenRect } from "@/board/picking";
 import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
-import { BADGE_LEVEL_COLOUR, STATUS_COLOUR } from "@/shared/lib/colours";
+import { BADGE_LEVEL_COLOUR, isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
 import { PALETTE, themeColour } from "./theme";
@@ -294,7 +294,7 @@ const drawCard = (
       ? PALETTE.nodeSelected
       : state && isFailing(state)
         ? PALETTE.error
-        : status && status !== "idle"
+        : status && !isQuietStatus(status)
           ? themeColour(STATUS_COLOUR[status])
           : PALETTE.nodeStroke;
 

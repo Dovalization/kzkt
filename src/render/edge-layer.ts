@@ -11,9 +11,9 @@ import {
 import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
-import { mixColour, MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
+import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
-import { FLOW_SPEED, strokeFlowDashes, WRITE_DASH, WRITE_SPEED_FACTOR } from "./flow-dashes";
+import { FLOW_SPEED, strokeFlowDashes } from "./flow-dashes";
 import { PALETTE, themeColour } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
@@ -42,23 +42,34 @@ import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";
 const AMPLIFICATION = { floor: 1.05, full: 2 };
 
 /**
- * Three widths, and the middle one is the first DATA ever on this channel.
+ * The width an edge is drawn at, from the rate it carries.
  *
- * Width used to mean selection and zoom and nothing else. It is the only
- * geometric channel an edge has that is not already spent — hue is
- * amplification, a broken line is `mode: async`, dash colour is the traffic
- * segment — and it is the one that survives the ticker being stopped, which
- * matters because the board spends most of its life paused in edit mode.
+ * **The first continuous quantity this channel has held**, and the argument is
+ * that it was the wrong tenant before. Width used to be three steps — base,
+ * critical path, selected — a boolean and a UI state in the only geometric
+ * channel an edge has. Meanwhile the most basic fact about a flow, and the one
+ * every other diagram encodes first, had no channel at all: how much goes down
+ * here was a number on hover.
  *
- * `critical` marks the chain the system's p99 is waiting on. A boolean is the
- * right tenant for a channel with three usable steps: the failure of the old
- * dash-speed encoding was an unbounded quantity in a bounded channel, and this
- * is the opposite of that mistake.
+ * **Why width can hold a rate when speed could not.** `flow-dashes.ts` records
+ * why the dash-speed encoding died: "speed can only ever carry a bounded
+ * quantity, and a request rate is unbounded", because past a fraction of a
+ * period per frame the pattern aliases backwards. Width has no such cliff — a
+ * log scale simply compresses, and an edge carrying ten times another is
+ * visibly thicker without either leaving the range.
  *
- * Selection still wins, because knowing what you are about to edit beats
- * knowing how it behaves — the same precedence `edgeColour` uses.
+ * The reference is the top of the band a real board sits in rather than a
+ * theoretical ceiling: past it every edge is already at full width, which is a
+ * true statement about a board that saturated.
  */
-const EDGE_WIDTH = { base: 2, critical: 3.2, selected: 3.8 };
+const EDGE_WIDTH = { min: 1.6, max: 6.5, reference: 50_000 };
+
+const edgeWidth = (state: EdgeState | undefined): number => {
+  const rate = state?.attemptedRps ?? 0;
+  const ramp = Math.log10(1 + rate) / Math.log10(1 + EDGE_WIDTH.reference);
+
+  return EDGE_WIDTH.min + (EDGE_WIDTH.max - EDGE_WIDTH.min) * Math.min(1, Math.max(0, ramp));
+};
 
 /**
  * How far along the amplification ramp an edge sits, `0` to `1`.
@@ -74,36 +85,39 @@ export const amplificationRamp = (state: EdgeState | undefined): number => {
 };
 
 /**
- * What colour an edge is, and the order of precedence is the argument.
+ * What colour an edge is: the pipe, and nothing else.
  *
- * Selection wins, because knowing what you are about to edit beats knowing how
- * it is behaving — the same reasoning `renderNodes` uses for its outline. Below
- * that, amplification ramps toward the error colour: retries are the Phase 2
- * payoff and were visible only as faster dashes, which reads as "more traffic"
- * rather than as "the same traffic, sent repeatedly".
+ * Selection wins — knowing what you are about to edit beats knowing what runs
+ * through it, the same reasoning `renderNodes` uses for its outline.
+ *
+ * Below that it is one neutral colour, and both things it USED to carry were
+ * taken away on evidence. It rode `amplification` toward red, which made health
+ * the fourth channel on an edge saying health — the stroke's hue, the stroke's
+ * opacity, the dash colour and the finding disc, all one subject. Health lives
+ * on the FLOW now, which is the honest home: amplification is a fact about the
+ * requests, not about the wire.
+ *
+ * Then it briefly carried the traffic's KIND, blue for reads and violet for
+ * writes, and that lasted about an hour. `carries` is sparse and absent means
+ * ALL, so a mixed edge is the DEFAULT — on any design nobody annotated, every
+ * edge is mixed and the hue is a constant either way. It read as informative
+ * only on `feed.read-path`, which annotates five of seven edges and is the
+ * least representative design in the corpus. Kind stays in the panel, where
+ * `carries` is stated in words.
  */
-const edgeColour = (isSelected: boolean, ramp: number): number =>
-  isSelected ? PALETTE.nodeSelected : mixColour(PALETTE.edge, PALETTE.error, ramp);
+const edgeColour = (isSelected: boolean): number =>
+  isSelected ? PALETTE.nodeSelected : PALETTE.edge;
 
 /**
  * How solid the edge's own line is.
  *
- * A solved edge dims so the flow dashes read ON it rather than fighting it —
- * and that dimming used to be flat, which put the most consequential thing an
- * edge can say at the weakest presentation the board has. Amplification is the
- * Phase 2 payoff; it was delivered at 0.45 alpha underneath a segment colour
- * drawn at 0.95 and 1.35× the width. The channel carrying the least important
- * fact was the loudest one on the object.
- *
- * So opacity now rides the same ramp as the hue: an ordinary edge stays quiet
- * and out of the dashes' way, and one sending everything twice comes up to full
- * strength and turns red at the same time. Salience matches severity instead of
- * working against it.
- *
- * An UNSOLVED edge is fully opaque because nothing is drawn over it yet.
+ * A solved edge dims so the flow reads ON it rather than fighting it. This used
+ * to ride the amplification ramp — quiet when ordinary, full strength when
+ * everything was being sent twice — which was the right instinct while hue
+ * carried health. Hue carries KIND now, so opacity riding a health ramp would
+ * be the one channel left saying something the colour beside it does not.
  */
-const edgeAlpha = (state: EdgeState | undefined, ramp: number): number =>
-  state ? 0.45 + 0.45 * ramp : 0.9;
+const edgeAlpha = (state: EdgeState | undefined): number => (state ? 0.6 : 0.9);
 
 /**
  * Where a track's colour comes off the ramp.
@@ -131,23 +145,27 @@ export const trackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
   return "healthy";
 };
 
-const trackColour = (track: FlowTrack): number => themeColour(TRACK_COLOUR[trackLevel(track)]);
-
 /**
- * How far a track sits off the curve, in world units.
+ * A track's colour, and healthy is NOT one.
  *
- * Reads run ON the line at zero, so a read-only edge is drawn exactly as it was
- * before there were tracks. Writes are the ones that appear.
+ * Green said "this is fine" on every edge of every working board, which is the
+ * same failure the status badges avoid by drawing nothing at all when nothing
+ * is wrong: a mark on everything marks nothing. Worse, it spent the one channel
+ * that should mean "look here" on the case that never needs looking at.
+ *
+ * A healthy flow is near-white — `--canvas-flow` — so the board's rule is one
+ * line: **warm means something is wrong, and nothing else does.** Any amber or
+ * red anywhere is worth walking toward, and a working board carries none.
  */
-const WRITE_TRACK_OFFSET = 7;
+const trackColour = (track: FlowTrack): number => {
+  const level = trackLevel(track);
+
+  return level === "healthy" ? PALETTE.flow : themeColour(TRACK_COLOUR[level]);
+};
 
 /** One dash track: what colour, how far off the curve, which weave, how fast. */
 interface DrawnTrack {
   colour: number;
-  offset: number;
-  pattern?: { length: number; gap: number };
-  /** Multiplies the shared flow rate. Only the write track differs. */
-  speed: number;
 }
 
 /**
@@ -162,20 +180,42 @@ interface DrawnTrack {
  * that colour means health rather than segment.
  */
 const drawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
-  if (isSelected) return [{ colour: PALETTE.nodeSelected, offset: 0, speed: 1 }];
+  if (isSelected) return [{ colour: PALETTE.nodeSelected }];
+  if (tracks.length === 0) return [];
 
-  return tracks.map((track) => ({
-    colour: trackColour(track),
-    offset: track.kind === "write" ? WRITE_TRACK_OFFSET : 0,
-    // Texture is what says WHICH track, because the other channels are spent —
-    // colour is health on both, and "the outer one is writes" is a convention a
-    // reader has to be told. A different weave they can just see.
-    //
-    // The speed difference is not a second encoding: it keeps the two trains
-    // from settling into a fixed relationship, which is what would make them
-    // group as one striped ribbon rather than read as two flows.
-    ...(track.kind === "write" ? { pattern: WRITE_DASH, speed: WRITE_SPEED_FACTOR } : { speed: 1 }),
-  }));
+  /*
+   * ONE track per edge, coloured by its worst kind.
+   *
+   * There used to be one per traffic kind, riding parallel: reads on the line
+   * and writes offset beside it, with their own weave and their own speed so
+   * the two trains never settled into a striped ribbon. That machinery existed
+   * because two edges between one pair were INDISTINGUISHABLE — true while
+   * every edge was a bow between the same two points, and false since anchors
+   * went to four sides.
+   *
+   * It cost more than it said. The offset gave the write track nowhere to end,
+   * so only the read track ever reached the arrowhead; tapering it back to the
+   * centre put a CURVE into an orthogonal edge, which is the one thing
+   * orthogonal exists to remove. An edge that carries both and wants to say so
+   * is two edges now, which `docs/MILESTONE-45.md` measured as costing the
+   * solver nothing at all.
+   *
+   * Worst-kind colouring keeps the one property the split had that mattered: a
+   * cache edge whose writes are timing out while its reads sail through still
+   * reads as troubled rather than reporting a blended average.
+   */
+  const worst = tracks.reduce((left, right) =>
+    LEVEL_RANK[trackLevel(right)] > LEVEL_RANK[trackLevel(left)] ? right : left,
+  );
+
+  return [{ colour: trackColour(worst) }];
+};
+
+/** Failing beats degraded beats healthy — the ranking the whole board paints with. */
+const LEVEL_RANK: Record<ReturnType<typeof trackLevel>, number> = {
+  healthy: 0,
+  degraded: 1,
+  failing: 2,
 };
 
 /**
@@ -189,82 +229,81 @@ const drawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTr
  * `strokeFlowDashes` to buy a difference of a pixel or two in the middle of an
  * edge.
  */
-/**
- * A path shifted sideways, so two tracks on one edge run beside each other.
- *
- * Shifted along the CHORD's normal rather than each segment's own, which is
- * exact for a bow and an approximation for an elbow — a corner's two tracks
- * stay parallel instead of mitring. At this offset (a couple of world units)
- * the difference is invisible, and mitring a polyline properly is a joinery
- * problem this does not need to solve to draw a dash.
- */
-const offsetPath = (
-  points: readonly Point[],
-  start: Point,
-  end: Point,
-  offset: number,
-  taper: number,
-): Point[] => {
-  if (offset === 0) return [...points];
-
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const span = Math.hypot(dx, dy) || 1;
-  // The chord's normal, in SCREEN space — these are already projected points, so
-  // the shift has to be too or it would scale with the zoom twice.
-  const shift = { x: (-dy / span) * offset, y: (dx / span) * offset };
-
-  /*
-   * The offset TAPERS to nothing over the last stretch, so a track riding beside
-   * the line arrives on it.
-   *
-   * Only the read track sits at offset zero, so only the read track met the
-   * arrowhead; the write track ran parallel and stopped in mid-air beside it,
-   * which reads as one flow terminating and another giving up. Both go to the
-   * same place, and funnelling them into the one head is what says so.
-   */
-  const lengths = points.reduce<number[]>((run, point, index) => {
-    const previous = points[index - 1];
-    if (!previous) return [0];
-    const last = run[run.length - 1] ?? 0;
-    return [...run, last + Math.hypot(point.x - previous.x, point.y - previous.y)];
-  }, []);
-  const total = lengths[lengths.length - 1] ?? 0;
-
-  return points.map((point, index) => {
-    const remaining = total - (lengths[index] ?? 0);
-    const fraction = taper > 0 ? Math.min(1, remaining / taper) : 1;
-
-    return { x: point.x + shift.x * fraction, y: point.y + shift.y * fraction };
-  });
-};
 
 /** How much a corner is rounded, in world units, before the zoom is applied. */
 const CORNER_RADIUS = 10;
 
+/** How many points approximate each rounded corner. */
+const CORNER_SAMPLES = 5;
+
 /**
- * A polyline, with its corners rounded.
+ * The same polyline with its corners rounded, as POINTS.
  *
- * `arcTo` takes the corner and the point after it and fits the largest arc of
- * the given radius that touches both legs — so a short leg simply gets a
- * tighter corner rather than an arc that overshoots into the next one, which is
- * what a fixed `quadraticCurveTo` per vertex would do. A bow arrives here as 25
- * near-collinear samples, where every arc degenerates to a line and the result
- * is the curve it always was.
+ * **One path, two readers, and that is the whole reason it exists.** The stroke
+ * used to round its corners with `arcTo` while the flow dashes walked the raw
+ * polyline — so the line curved through a turn and the dots cut it square, and
+ * at every corner on the board the traffic left the pipe it was supposedly
+ * inside. Two derivations of one shape, disagreeing exactly where the shape is
+ * interesting.
+ *
+ * A quadratic through each corner, sampled: the control point is the vertex
+ * itself, which is what makes the curve touch both legs tangentially. The radius
+ * is clamped to half of the shorter leg, so a short stub gets a tighter corner
+ * rather than an arc that overshoots into the next one.
+ *
+ * A bow arrives here as 25 near-collinear samples where every corner is
+ * effectively straight, so it comes back out as the curve it always was.
  */
-const strokePath = (graphics: Graphics, points: readonly Point[], radius: number): void => {
+const roundedPath = (points: readonly Point[], radius: number): Point[] => {
+  if (points.length < 3 || radius <= 0) return [...points];
+
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return [...points];
+
+  const corners = points.slice(1, -1).flatMap((corner, index) => {
+    const previous = points[index];
+    const next = points[index + 2];
+    if (!previous || !next) return [corner];
+
+    const into = { x: corner.x - previous.x, y: corner.y - previous.y };
+    const leaving = { x: next.x - corner.x, y: next.y - corner.y };
+    const intoLength = Math.hypot(into.x, into.y) || 1;
+    const leavingLength = Math.hypot(leaving.x, leaving.y) || 1;
+    const reach = Math.min(radius, intoLength / 2, leavingLength / 2);
+
+    const from = {
+      x: corner.x - (into.x / intoLength) * reach,
+      y: corner.y - (into.y / intoLength) * reach,
+    };
+    const to = {
+      x: corner.x + (leaving.x / leavingLength) * reach,
+      y: corner.y + (leaving.y / leavingLength) * reach,
+    };
+
+    return Array.from({ length: CORNER_SAMPLES + 1 }, (_, step) => {
+      const t = step / CORNER_SAMPLES;
+      const inverse = 1 - t;
+
+      return {
+        x: inverse * inverse * from.x + 2 * inverse * t * corner.x + t * t * to.x,
+        y: inverse * inverse * from.y + 2 * inverse * t * corner.y + t * t * to.y,
+      };
+    });
+  });
+
+  return [first, ...corners, last];
+};
+
+/** The path as a stroked line. Corners are already in the points. */
+const strokePath = (graphics: Graphics, points: readonly Point[]): void => {
   const first = points[0];
   if (!first) return;
 
   graphics.moveTo(first.x, first.y);
-
-  points.slice(1, -1).forEach((corner, index) => {
-    const next = points[index + 2];
-    if (next) graphics.arcTo(corner.x, corner.y, next.x, next.y, radius);
+  points.slice(1).forEach((point) => {
+    graphics.lineTo(point.x, point.y);
   });
-
-  const last = points[points.length - 1];
-  if (last) graphics.lineTo(last.x, last.y);
 };
 
 /**
@@ -313,22 +352,36 @@ export const renderEdges = (
     // styles, which the bow's control point never was.
     const bowPoint = edgeApexPoint(startAnchor, endAnchor);
 
-    const screenPath = edgePath(startAnchor, endAnchor, attachment).map((point) =>
-      projector.project(point),
+    const screenPath = roundedPath(
+      edgePath(startAnchor, endAnchor, attachment).map((point) => projector.project(point)),
+      CORNER_RADIUS * projector.scaleAt(bowPoint),
     );
     const startScreen = screenPath[0] ?? projector.project(startAnchor);
     const endScreen = screenPath[screenPath.length - 1] ?? projector.project(endAnchor);
     const isSelected = selected.has(edge.id);
-    const weight = isSelected
-      ? EDGE_WIDTH.selected
-      : criticalEdges.has(edge.id)
-        ? EDGE_WIDTH.critical
-        : EDGE_WIDTH.base;
-    const width = Math.max(1, weight * projector.scaleAt(bowPoint));
     const state = solution?.edges[edge.id];
-    const ramp = amplificationRamp(state);
-    const colour = edgeColour(isSelected, ramp);
-    const alpha = edgeAlpha(state, ramp);
+    const width = Math.max(1, edgeWidth(state) * projector.scaleAt(bowPoint));
+    const colour = edgeColour(isSelected);
+    const alpha = edgeAlpha(state);
+
+    /*
+     * A HALO for the critical path, and for selection.
+     *
+     * Both used to be widths, which is what evicted the rate from that channel.
+     * A halo is the right shape for a boolean: it is either there or it is not,
+     * it scales with whatever width the rate chose, and it cannot be confused
+     * with the line's own thickness because it sits outside it.
+     */
+    if (isSelected || criticalEdges.has(edge.id)) {
+      strokePath(graphics, screenPath);
+      graphics.stroke({
+        color: isSelected ? PALETTE.nodeSelected : PALETTE.edge,
+        width: width + Math.max(3, 5 * projector.scaleAt(bowPoint)),
+        alpha: isSelected ? 0.35 : 0.22,
+        cap: "round",
+        join: "round",
+      });
+    }
 
     /*
      * The line always draws, and it is always SOLID now. The flow dashes ride
@@ -350,7 +403,7 @@ export const renderEdges = (
      * DEAD edge, where no flow train covers it, and invisible on a live one.
      * `mode` is a boolean, and it is now a disc — see `edgeBadges`.
      */
-    strokePath(graphics, screenPath, CORNER_RADIUS * projector.scaleAt(bowPoint));
+    strokePath(graphics, screenPath);
     graphics.stroke({ color: colour, width, alpha, cap: "round", join: "round" });
 
     /*
@@ -378,35 +431,24 @@ export const renderEdges = (
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
       drawnTracks(isSelected, flowTracks(state, writeSegmentIds)).forEach((track) => {
-        strokeFlowDashes(
-          graphics,
-          offsetPath(
-            screenPath,
-            startScreen,
-            endScreen,
-            track.offset * projector.scaleAt(bowPoint),
-            TRACK_TAPER * projector.scaleAt(bowPoint),
-          ),
-          {
-            /*
-             * NEGATIVE, so the dashes travel source → target.
-             *
-             * `strokeFlowDashes` places a dash at `index * period - phase`, so a
-             * rising phase walks every dash toward distance zero — the START of
-             * the path. The flow has therefore been animating BACKWARDS, and
-             * nothing on the board could contradict it: the arrowhead that
-             * disagrees was drawn at the port anchor, under the port disc, on
-             * every edge. Two bugs holding each other up.
-             */
-            phase: -elapsedSeconds * FLOW_SPEED * track.speed,
-            color: track.colour,
-            width: width * 1.35,
-            // Clear of the arrowhead, which is drawn after this and is opaque.
-            // `cos` because the barbs reach back along the shaft, not across it.
-            trimEnd: ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD) * projector.scaleAt(bowPoint),
-            ...(track.pattern ? { pattern: track.pattern } : {}),
-          },
-        );
+        strokeFlowDashes(graphics, screenPath, {
+          /*
+           * NEGATIVE, so the dashes travel source → target.
+           *
+           * `strokeFlowDashes` places a dash at `index * period - phase`, so a
+           * rising phase walks every dash toward distance zero — the START of
+           * the path. The flow has therefore been animating BACKWARDS, and
+           * nothing on the board could contradict it: the arrowhead that
+           * disagrees was drawn at the port anchor, under the port disc, on
+           * every edge. Two bugs holding each other up.
+           */
+          phase: -elapsedSeconds * FLOW_SPEED,
+          color: track.colour,
+          width: width * 1.35,
+          // Clear of the arrowhead, which is drawn after this and is opaque.
+          // `cos` because the barbs reach back along the shaft, not across it.
+          trimEnd: ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD) * projector.scaleAt(bowPoint),
+        });
       });
     }
 
@@ -567,13 +609,6 @@ const renderEdgeBadge = (
  * at any zoom. Against a 192-unit card it read as a tick rather than as an
  * arrow the moment it became visible.
  */
-/**
- * How far before the end an offset track rejoins the centre line, in world
- * units. A little more than the arrowhead is long, so the merge has finished by
- * the time the head begins.
- */
-const TRACK_TAPER = 34;
-
 const ARROWHEAD_SIZE = 15;
 
 /**
