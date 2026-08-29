@@ -1,5 +1,6 @@
 import { Container, Graphics } from "pixi.js";
 
+import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { placedNodes } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
 import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
@@ -148,6 +149,15 @@ interface CardContext {
   isConnecting: boolean;
   /** The worst finding naming this node, or nothing on a design it never fired on. */
   finding: Finding | undefined;
+  /**
+   * What this zoom permits the card to say.
+   *
+   * The card, its outline colour, its meter and its type icon are drawn at every
+   * tier, because none of them is READ — they are a shape, a hue, a bar and a
+   * silhouette, and all four survive being forty pixels wide. Everything gated on
+   * this is something the eye has to resolve as a symbol or a word.
+   */
+  tier: DetailTier;
 }
 
 /**
@@ -167,6 +177,8 @@ export const renderNodes = (
   hoveredNode: string | undefined,
   isConnecting: boolean,
   nodeFindings: ReadonlyMap<string, Finding>,
+  /** How much a card says at this zoom. `shape` keeps only what survives being small. */
+  tier: DetailTier,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -206,6 +218,7 @@ export const renderNodes = (
       isAddressed: selected || hoveredNode === renderable.id,
       isConnecting,
       finding: nodeFindings.get(renderable.id),
+      tier,
     });
   });
 };
@@ -214,7 +227,7 @@ const drawCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state, replicas }: RenderableNode,
-  { selected, isAddressed, isConnecting, finding }: CardContext,
+  { selected, isAddressed, isConnecting, finding, tier }: CardContext,
 ): void => {
   graphics.clear();
 
@@ -243,23 +256,36 @@ const drawCard = (
     graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
   }
 
-  // The rule under the count, separating the one editable value from the readings.
-  const { divider } = cardBodyLayout(position);
-  const toRule = projector.project({ x: divider.minX, y: divider.y });
-  const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
+  /*
+   * The rule under the count, separating the one editable value from the
+   * readings — and the stepper pill that holds the count itself.
+   *
+   * Both are gated on the same tier because both are chrome for text. A rule
+   * divides two things; with the count above it hidden and the rows below it
+   * hidden, it divides nothing and the card reads as a panel that failed to
+   * load rather than as a component. The pill is the same argument: it is a
+   * container for a figure that is not being drawn.
+   *
+   * Selection counts alongside hover because a touch pointer has no hover at all.
+   */
+  if (drawsFigures(tier)) {
+    const { divider } = cardBodyLayout(position);
+    const toRule = projector.project({ x: divider.minX, y: divider.y });
+    const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
 
-  graphics
-    .moveTo(toRule.x, toRule.y)
-    .lineTo(ruleTo.x, ruleTo.y)
-    .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
+    graphics
+      .moveTo(toRule.x, toRule.y)
+      .lineTo(ruleTo.x, ruleTo.y)
+      .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
 
-  // The plates appear under the pointer or on selection, and the count is always there.
-  // Selection counts because a touch pointer has no hover at all.
-  renderStepper(graphics, projector, position, scale, isAddressed);
+    renderStepper(graphics, projector, position, scale, isAddressed);
+  }
 
   if (state) {
     renderUtilisationBar(graphics, projector, position, state, component, scale);
-    renderStatusBadges(graphics, projector, position, state, scale, finding);
+    if (drawsFigures(tier)) {
+      renderStatusBadges(graphics, projector, position, state, scale, finding);
+    }
   }
 
   // The outline goes on LAST, so nothing filled inside the card eats its inner

@@ -1,5 +1,6 @@
 import { Text } from "pixi.js";
 
+import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { bodyRows, ROWS } from "@/board/node-figures";
 import { nameAnchor } from "@/board/node-frame";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
@@ -118,7 +119,8 @@ export const renderLabels = (
   pool: Map<string, NodeLabels>,
   projector: Projector,
   renderables: RenderableNode[],
-  /** Who is holding each node — never this client itself. */
+  /** How much this zoom lets a card say. Nothing here is drawn at `shape`. */
+  tier: DetailTier,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -162,6 +164,33 @@ export const renderLabels = (
       text.position.set(screen.x, screen.y);
       text.scale.set(scale);
     };
+
+    /*
+     * At `shape`, the name and nothing else.
+     *
+     * The name survives because identity is the reason to zoom out at all: a
+     * board of anonymous cards can be counted and traced but not READ, and the
+     * type icon says which KIND a node is, never which one. It stays legible
+     * across the whole band — `scale` is floored, so 13 units of name is nine
+     * pixels at the top of it and never collapses below that.
+     *
+     * The figures go, and go before they are computed. This is the pass that
+     * runs over the most nodes, since `shape` is the tier a whole design is
+     * framed at, and each figure below costs a format call and a projection
+     * before `place` could decide it was invisible. The pool is left intact so
+     * zooming back in re-shows text already built and already correct.
+     */
+    if (!drawsFigures(tier)) {
+      everyText(labels).forEach((text) => {
+        text.visible = false;
+      });
+      place(
+        labels.name,
+        nameAnchor(position),
+        renderable.label ?? renderable.component?.name ?? renderable.id,
+      );
+      return;
+    }
 
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsise machinery this replaced existed only because the name had to stop short

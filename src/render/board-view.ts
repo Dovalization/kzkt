@@ -1,5 +1,6 @@
 import { Application, Container, Graphics } from "pixi.js";
 
+import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
@@ -58,6 +59,9 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
  */
 
 export { type PendingConnection } from "./graph-layer";
+
+/** Shared, because a fresh `Map` per frame would evict every pooled disc. */
+const EMPTY_EDGE_MARKS: ReadonlyMap<string, readonly EdgeMarkKind[]> = new Map();
 
 /**
  * Everything the board draws from — pushed in, never read from a store. That
@@ -222,6 +226,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * is the same bug one layer down.
    */
   const edgeIcons = new Container();
+
   const overlay = new Graphics();
   const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
@@ -300,6 +305,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // projection centre in the wrong place under autoDensity.
     const screen = { width: app.screen.width, height: app.screen.height };
     const projector = createProjector(loop.camera, screen);
+    /*
+     * How much this frame is allowed to say. Derived here rather than pushed in
+     * with the rest of the state: it is a pure function of the camera, which is
+     * already on `BoardViewState`, and pushing it would make a second field that
+     * can disagree with the first.
+     */
+    const tier = toDetailTier(loop.camera.zoom);
     renderBoard(board, projector, loop.camera, screen);
 
     if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroups);
@@ -318,7 +330,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         byId,
         loop.selectedEdges,
         loop.writeSegmentIds,
-        loop.edgeMarks,
+        // An empty row rather than a gated painter: `renderEdges` places the
+        // discs from this map, so emptying it is how "no marks" is said without
+        // the layer needing to know a tier exists.
+        drawsFigures(tier) ? loop.edgeMarks : EMPTY_EDGE_MARKS,
         loop.edgeFindings,
         loop.criticalEdges,
         loop.solution,
@@ -336,6 +351,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       hoveredNodeId(loop.hovered),
       loop.pending !== undefined,
       loop.nodeFindings,
+      tier,
     );
     const typeIcon = typeIconResolver("canvas-label-dim");
     renderIcons(nodeStage, iconPool, renderables, (renderable) => {
@@ -360,6 +376,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * were placed from, so an icon cannot land on the wrong disc.
      */
     renderIcons(nodeStage, badgePool, renderables, (renderable) => {
+      if (!drawsFigures(tier)) return [];
+
       const radius = Math.max(
         2.5,
         STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(renderable.position),
@@ -406,7 +424,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderIcons(
       () => edgeIcons,
       edgeBadgePool,
-      loop.design ? edgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings) : [],
+      loop.design && drawsFigures(tier)
+        ? edgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings)
+        : [],
       (badge) => [
         {
           slot: badge.kind,
@@ -426,6 +446,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * text is placed from, so an icon cannot end up beside the wrong word.
      */
     renderIcons(nodeStage, rowIconPool, renderables, (renderable) => {
+      if (!drawsFigures(tier)) return [];
+
       const layout = cardBodyLayout(renderable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(renderable.position));
 
@@ -439,7 +461,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         ];
       });
     });
-    renderLabels(nodeStage, labelPool, projector, renderables);
+    renderLabels(nodeStage, labelPool, projector, renderables, tier);
     renderOverlay(
       overlay,
       projector,

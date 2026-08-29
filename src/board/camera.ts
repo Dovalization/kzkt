@@ -20,7 +20,22 @@ import {
  * perspective is doing the most work.
  */
 
-export const ZOOM_RANGE = { min: 0.25, max: 4 };
+/**
+ * How far the camera may pull back and push in.
+ *
+ * Both ends are legibility bounds, and one of them is load-bearing beyond that.
+ * At the old floor of 0.25 a 192-unit card was 48px, which is below the size at
+ * which its status colour reads as a component rather than a speck; at the old
+ * ceiling of 4 that same card was 768px, so a laptop viewport held one node and
+ * a click had nothing to compare against.
+ *
+ * **The floor doubles as the largest framable design**, because `fitCamera`
+ * clamps what it computes — at 0.3 that is roughly 4200 world units across a
+ * 1400px canvas, comfortably past anything the corpus builds. Raising it
+ * further starts silently cropping big designs instead of framing them, which
+ * is why it is not simply set to where `shape` becomes readable.
+ */
+export const ZOOM_RANGE = { min: 0.3, max: 2.5 };
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max);
