@@ -1,6 +1,7 @@
 import { edgeById, nodeById } from "kzkt/design/lookup";
 
-import { edgeAnchors, edgeApexPoint, edgeMarkBounds, edgePanelSide } from "@/board/edge-geometry";
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { edgeApexPoint, edgeMarkBounds, edgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { type BoardShowing, type Hit, pickAt, toScreenRect } from "@/board/picking";
@@ -45,14 +46,15 @@ const edgeSpan = (
   if (!edge) return undefined;
 
   const positions = resolvePositions(design);
-
-  return edgeAnchors(edge, (nodeId) => {
+  const attachment = resolveEdgeAnchors(design, (nodeId) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
     const node = nodeById(design, nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
-  });
+  }).get(edgeId);
+
+  return attachment ? [attachment.from, attachment.to] : undefined;
 };
 
 /**

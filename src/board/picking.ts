@@ -1,7 +1,8 @@
 import { nodeById } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
-import { distanceToEdge, EDGE_HIT_DISTANCE, edgeAnchors, edgeMarkBounds } from "./edge-geometry";
+import { type EdgeAttachment, resolveEdgeAnchors } from "./edge-anchors";
+import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
@@ -296,13 +297,14 @@ export function pickAt(
   if (nearestNode) return nearestNode.hit;
 
   const positions = resolvePositions(design);
+  const attachments = toAttachments(design, components, positions);
 
   // A disc is drawn ON the line, so it takes the pointer from it. Without this
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
   return (
-    edgeMarkAt(design, components, positions, world, showing.edgeMarks) ??
-    nearestEdge(design, components, positions, world) ??
+    edgeMarkAt(design, world, showing.edgeMarks, attachments) ??
+    nearestEdge(design, world, attachments) ??
     groupAt(design, world)
   );
 }
@@ -331,20 +333,29 @@ const groupAt = (design: Design, world: Point): Hit | undefined => {
   return hit ? { kind: "group", groupId: hit.id } : undefined;
 };
 
-/** The endpoints an edge is drawn between, or nothing if either end is missing. */
-const edgeSpan = (
+/**
+ * The endpoints an edge is drawn between, and which sides it leaves and enters.
+ *
+ * Resolved for the WHOLE design rather than one edge, because a side depends on
+ * where the other node is and a slot depends on which other edges chose that
+ * side. Asked one edge at a time, every edge on a side would land on the same
+ * point — see `resolveEdgeAnchors`.
+ */
+const toAttachments = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   positions: ReadonlyMap<string, Point>,
-  edge: Design["edges"][number],
-): [Point, Point] | undefined =>
-  edgeAnchors(edge, (nodeId) => {
+): Map<string, EdgeAttachment> =>
+  resolveEdgeAnchors(design, (nodeId) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
     const node = nodeById(design, nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   });
+
+const toSpan = (attachment: EdgeAttachment | undefined): [Point, Point] | undefined =>
+  attachment ? [attachment.from, attachment.to] : undefined;
 
 /**
  * A disc on an edge under the pointer, and only where one is drawn.
@@ -361,10 +372,9 @@ const edgeSpan = (
  */
 const edgeMarkAt = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-  positions: ReadonlyMap<string, Point>,
   world: Point,
   edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]> | undefined,
+  attachments: Map<string, EdgeAttachment>,
 ): Hit | undefined => {
   if (!edgeMarks || edgeMarks.size === 0) return undefined;
 
@@ -374,7 +384,7 @@ const edgeMarkAt = (
     const kinds = edgeMarks.get(edge.id) ?? [];
     if (kinds.length === 0) return undefined;
 
-    const span = edgeSpan(design, components, positions, edge);
+    const span = toSpan(attachments.get(edge.id));
     if (!span) return undefined;
 
     const index = kinds.findIndex((_, slot) => containsPoint(edgeMarkBounds(...span, slot), world));
@@ -393,16 +403,18 @@ const edgeMarkAt = (
  */
 const nearestEdge = (
   design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-  positions: ReadonlyMap<string, Point>,
   world: Point,
+  attachments: Map<string, EdgeAttachment>,
 ): Hit | undefined => {
   const closest = design.edges.reduce<{ edgeId: string; distance: number } | undefined>(
     (nearest, edge) => {
-      const span = edgeSpan(design, components, positions, edge);
+      const span = toSpan(attachments.get(edge.id));
       if (!span) return nearest;
 
-      const distance = distanceToEdge(...span, world);
+      const distance = distanceToEdge(...span, world, {
+        fromSide: attachments.get(edge.id)?.fromSide ?? "right",
+        toSide: attachments.get(edge.id)?.toSide ?? "left",
+      });
       if (distance > EDGE_HIT_DISTANCE) return nearest;
 
       return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };

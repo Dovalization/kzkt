@@ -1,0 +1,239 @@
+import { nodeBounds } from "./node-geometry";
+
+import type { EdgeEndpoint } from "./edge-geometry";
+import type { Point } from "./projection";
+import type { Design, Edge } from "kzkt/design/design";
+import type { Archetype } from "kzkt/registry/component";
+
+/** The same lookup `edgeAnchors` takes, so every caller already holds one. */
+export type EndpointLookup = (nodeId: string) => EdgeEndpoint | undefined;
+
+/**
+ * Where each edge meets each card, and which way it leaves.
+ *
+ * Resolved for the WHOLE design at once, the way `resolvePositions` is, because
+ * neither half can be answered one edge at a time: a side is chosen from where
+ * the other node sits, and the slot along that side depends on which other
+ * edges chose it. An edge asked in isolation would land on top of its
+ * neighbours.
+ */
+
+export type Side = "top" | "right" | "bottom" | "left";
+
+/** Which side each end of an edge leaves and arrives on. */
+export interface EdgeSides {
+  fromSide: Side;
+  toSide: Side;
+}
+
+export interface EdgeAttachment extends EdgeSides {
+  from: Point;
+  to: Point;
+}
+
+/**
+ * Which sides an archetype will attach on, per direction.
+ *
+ * **By archetype rather than by component** — invariant 9's rule that
+ * contributors set numbers and never behaviour, applied to geometry. Seven
+ * entries is a set small enough to tune by looking at a board; fourteen
+ * components would be fourteen chances to drift.
+ *
+ * **Uniform wherever uniform is right.** A proxy and a service both take
+ * anything from anywhere, and making them differ would be difference for its
+ * own sake. The two that constrain are `queue` and `stream`, and only because a
+ * pipe that reads left to right is the shape carrying the meaning: a queue
+ * drawn receiving from below stops looking like a buffer between two things.
+ *
+ * **Every archetype can emit, including `datastore`.** `storage.sql` declares
+ * `ports.out: []`, which today makes change-data-capture, replication and a
+ * store feeding a search index inexpressible — on a board that already ships a
+ * search index with no way to say how data reaches it. `ports` ranks the
+ * insertion menu; it does not gate the geometry. Invariant 7.
+ */
+const ALL_SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
+const PIPE = { in: ["left"] as const, out: ["right"] as const };
+
+export const ARCHETYPE_SIDES: Record<Archetype, { in: readonly Side[]; out: readonly Side[] }> = {
+  client: { in: ALL_SIDES, out: ALL_SIDES },
+  proxy: { in: ALL_SIDES, out: ALL_SIDES },
+  service: { in: ALL_SIDES, out: ALL_SIDES },
+  datastore: { in: ALL_SIDES, out: ALL_SIDES },
+  cache: { in: ALL_SIDES, out: ALL_SIDES },
+  queue: PIPE,
+  stream: PIPE,
+};
+
+/** The side of a card that faces a point, by whichever axis dominates. */
+const facing = (from: Point, towards: Point): Side => {
+  const dx = towards.x - from.x;
+  const dy = towards.y - from.y;
+
+  // World y grows toward the top of the screen, so a target with greater y is
+  // above and wants the `top` side.
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+  return dy >= 0 ? "top" : "bottom";
+};
+
+/** How close a side is to the one actually wanted, so a fallback is the next best. */
+const SIDE_ORDER: Record<Side, Side[]> = {
+  right: ["right", "top", "bottom", "left"],
+  left: ["left", "bottom", "top", "right"],
+  top: ["top", "right", "left", "bottom"],
+  bottom: ["bottom", "left", "right", "top"],
+};
+
+/**
+ * A point on a card's perimeter: which side, and how far along it.
+ *
+ * `along` runs 0 to 1 from the side's own start — left to right on the
+ * horizontal sides, bottom to top on the vertical ones — so a slot is a
+ * fraction rather than an index and a side never runs out.
+ */
+const pointOnSide = (position: Point, side: Side, along: number): Point => {
+  /*
+   * The CARD, not the wider box the hit test uses.
+   *
+   * `nodeHitBounds` adds the name above and the badge band below, and anchoring
+   * there was tried: it keeps a top-side edge off the node's own label, and it
+   * leaves both endpoints floating in empty space — the line stops short of the
+   * card at both ends and reads as disconnected, which is a worse bug than the
+   * one it fixed.
+   *
+   * An edge touches the card and passes BEHIND whatever decorates it. That
+   * costs nothing, because the node layer draws over the edge layer already —
+   * the same reason a line crossing a card disappears under it rather than
+   * over it.
+   *
+   * The replica stack is the one thing this can no longer hide behind, and it
+   * moved: `renderReplicaStacks` draws the ghosts UNDER the edges, so a busy
+   * node no longer swallows the lines reaching it.
+   */
+  const box = nodeBounds(position);
+
+  switch (side) {
+    case "top":
+      return { x: box.minX + (box.maxX - box.minX) * along, y: box.maxY };
+    case "bottom":
+      return { x: box.minX + (box.maxX - box.minX) * along, y: box.minY };
+    case "left":
+      return { x: box.minX, y: box.minY + (box.maxY - box.minY) * along };
+    case "right":
+      return { x: box.maxX, y: box.minY + (box.maxY - box.minY) * along };
+  }
+};
+
+interface Claim {
+  edgeId: string;
+  end: "from" | "to";
+  nodeId: string;
+  side: Side;
+  /** Where the OTHER end of this edge is, which is what orders the slots. */
+  towards: Point;
+}
+
+/**
+ * Which side each end of each edge wants, with a node's two directions kept
+ * apart.
+ *
+ * **A side carries one direction, decided by whichever edge claims it first.**
+ * That is "a port cannot be both an input and an output", generalised to the
+ * thing that actually exists on a card. Several edges may converge on one input
+ * side; nothing may leave it. Ties break by edge order, which is stable because
+ * `canonicalDesignForm` sorts the array.
+ */
+const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
+  const directionBySide = new Map<string, "in" | "out">();
+
+  const claim = (
+    edge: Edge,
+    end: "from" | "to",
+    nodeId: string,
+    otherId: string,
+  ): Claim | undefined => {
+    const here = lookup(nodeId);
+    const other = lookup(otherId);
+    if (!here || !other) return undefined;
+
+    const at = here.position;
+    const towards = other.position;
+    const archetype: Archetype | undefined = here.component?.archetype;
+    const direction = end === "from" ? "out" : "in";
+    const allowed = archetype ? ARCHETYPE_SIDES[archetype][direction] : ALL_SIDES;
+
+    // Best allowed side that this node is not already using the other way.
+    const preferred = SIDE_ORDER[facing(at, towards)].filter((side) => allowed.includes(side));
+    const free = preferred.find(
+      (side) => (directionBySide.get(`${nodeId}:${side}`) ?? direction) === direction,
+    );
+    const side = free ?? preferred[0] ?? "right";
+
+    directionBySide.set(`${nodeId}:${side}`, direction);
+
+    return { edgeId: edge.id, end, nodeId, side, towards };
+  };
+
+  return design.edges.flatMap((edge) => {
+    const from = claim(edge, "from", edge.from.node, edge.to.node);
+    const to = claim(edge, "to", edge.to.node, edge.from.node);
+
+    return from && to ? [from, to] : [];
+  });
+};
+
+/**
+ * Every edge's two attachment points, sides chosen and slots spread.
+ *
+ * Slots are DERIVED rather than declared: the edges landing on one side share
+ * it evenly, ordered by where their far ends sit along that side's own axis, so
+ * two edges never cross on their way out and a side never fills up. Fixed
+ * anchor points were the alternative and fail in both directions at once — they
+ * run out on a busy node and draw empty sockets on a quiet one.
+ */
+export function resolveEdgeAnchors(
+  design: Design,
+  lookup: EndpointLookup,
+): Map<string, EdgeAttachment> {
+  const claims = claimSides(design, lookup);
+
+  const bySide = claims.reduce<Map<string, Claim[]>>((grouped, entry) => {
+    const key = `${entry.nodeId}:${entry.side}`;
+    return grouped.set(key, [...(grouped.get(key) ?? []), entry]);
+  }, new Map());
+
+  const placed = new Map<string, Point>();
+
+  bySide.forEach((sharing, key) => {
+    const side = sharing[0]?.side ?? "right";
+    // Along the side's own axis, so edges leaving toward higher ground attach
+    // higher and their lines do not cross between the card and the fan.
+    const ordered = [...sharing].sort((left, right) =>
+      side === "top" || side === "bottom"
+        ? left.towards.x - right.towards.x
+        : left.towards.y - right.towards.y,
+    );
+
+    ordered.forEach((entry, index) => {
+      const at = lookup(entry.nodeId)?.position;
+      if (!at) return;
+
+      placed.set(
+        `${entry.edgeId}:${entry.end}`,
+        pointOnSide(at, side, (index + 1) / (ordered.length + 1)),
+      );
+    });
+
+    // `key` is only the grouping identity; the side came off the claims.
+    void key;
+  });
+
+  return design.edges.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
+    const from = placed.get(`${edge.id}:from`);
+    const to = placed.get(`${edge.id}:to`);
+    const fromSide = claims.find((c) => c.edgeId === edge.id && c.end === "from")?.side;
+    const toSide = claims.find((c) => c.edgeId === edge.id && c.end === "to")?.side;
+    if (!from || !to || !fromSide || !toSide) return attachments;
+
+    return attachments.set(edge.id, { from, fromSide, to, toSide });
+  }, new Map());
+}

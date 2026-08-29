@@ -186,6 +186,20 @@ private second copy of `quadraticAt`. What remains:
 
 ## Open, and flagged rather than assumed
 
+- **The replica stack extends past the card, and ports do not.** `stackedCardBounds` shifts
+  each ghost card by `STACK.offset` of 4 world units, capped at 3, in **+x and −y** — so a
+  node with four or more replicas has a silhouette 12 units wider to the right and 12 lower
+  than `nodeBounds`. Ports sit on `nodeBounds`, so on a busy node the right-side port and the
+  arrowhead entering it appear to sit ON the stack rather than at the node's visible edge.
+
+  **The anchor cannot follow the stack**, which is what rules out the obvious fix: pressing
+  `+` would then slide every attached edge sideways, and an edge that moves when a number
+  changes is worse than one that sits a few units in. So the stack is what gives — either it
+  offsets in a direction no side attaches on (there is none, once anchors are on four sides),
+  or it stops extending the silhouette at all and reads as depth some other way. Live before
+  four-side anchors land, because `right` was the only side that mattered and now `bottom`
+  has the same problem.
+
 - **Two ways to see reads and writes.** An unsplit edge draws parallel dash tracks; a split
   pair draws two edges. Both are correct and both will exist. The decision taken is that the
   UI does NOT offer to split — it is already expressible and solver-neutral, and a second

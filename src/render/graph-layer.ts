@@ -226,7 +226,7 @@ export const renderNodes = (
 const drawCard = (
   graphics: Graphics,
   projector: Projector,
-  { position, component, state, replicas }: RenderableNode,
+  { position, component, state }: RenderableNode,
   { selected, isAddressed, isConnecting, finding, tier }: CardContext,
 ): void => {
   graphics.clear();
@@ -236,21 +236,9 @@ const drawCard = (
 
   const card = nodeBounds(position);
 
-  // The replica stack, behind. Drawn before the card's own fill so the card
-  // covers all but the sliver of each that makes it read as depth.
-  Array.from({ length: stackDepth(replicas) }, (_, index) => index)
-    .reverse()
-    .forEach((index) => {
-      if (!traceRect(graphics, projector, stackedCardBounds(position, index))) return;
-
-      graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
-        // Dimmer the further back, which is the only cue that says these are
-        // behind rather than beside.
-        color: PALETTE.nodeStroke,
-        width: Math.max(0.6, 1.2 * scale),
-        alpha: 0.75 / (index + 1),
-      });
-    });
+  // The replica stack is NOT drawn here. It belongs behind the edges — see
+  // `renderReplicaStacks` — so a line entering a busy node passes over the
+  // ghosts and under the card that is actually the node.
 
   if (traceRect(graphics, projector, card)) {
     graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
@@ -319,13 +307,16 @@ const drawCard = (
   // board for attention, and they are only actionable during a drag. Faded at
   // rest, full while you are on the node or already pulling an edge — which is
   // when you need to see every port, not just this node's.
-  const portAlpha = isConnecting || isAddressed ? 0.95 : 0.28;
+  // Only while a drag is possible. At rest the dots that matter are the ones
+  // `renderEdges` draws at each edge's real attachment; these are the CANDIDATE
+  // ports, and showing both at once is two vocabularies for one dot.
+  if (!isConnecting && !isAddressed) return;
 
   portAnchors(position, component).forEach((anchor) => {
     const centre = projector.project(anchor.point);
     graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
       color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
-      alpha: portAlpha,
+      alpha: 0.95,
     });
   });
 };
@@ -659,4 +650,43 @@ export const renderOverlay = (
   graphics
     .circle(pending.toScreen.x, pending.toScreen.y, 4)
     .fill({ color: PALETTE.nodeSelected, alpha: 0.9 });
+};
+
+/**
+ * The ghost cards behind a replicated node, on their own layer.
+ *
+ * **Behind the edges, where the card in front of them is not.** Drawn with the
+ * card, the stack covered any line that reached a node with more than one
+ * replica — and it extends 12 world units past the card's own right and bottom
+ * edges (`stackedCardBounds`), which is exactly where anchors now sit. An edge
+ * disappearing under a decoration that means "there are four of these" reads as
+ * a broken edge.
+ *
+ * One `Graphics` for every node's stack rather than one per node: nothing here
+ * is interactive, nothing is pooled by id, and a stack is three rectangles.
+ */
+export const renderReplicaStacks = (
+  graphics: Graphics,
+  projector: Projector,
+  renderables: RenderableNode[],
+): void => {
+  graphics.clear();
+
+  renderables.forEach(({ position, replicas }) => {
+    const scale = projector.scaleAt(position);
+
+    Array.from({ length: stackDepth(replicas) }, (_, index) => index)
+      .reverse()
+      .forEach((index) => {
+        if (!traceRect(graphics, projector, stackedCardBounds(position, index))) return;
+
+        graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
+          // Dimmer the further back, which is the only cue that says these are
+          // behind rather than beside.
+          color: PALETTE.nodeStroke,
+          width: Math.max(0.6, 1.2 * scale),
+          alpha: 0.75 / (index + 1),
+        });
+      });
+  });
 };

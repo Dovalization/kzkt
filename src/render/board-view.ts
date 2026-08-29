@@ -25,6 +25,7 @@ import {
   renderableNodes,
   renderNodes,
   renderOverlay,
+  renderReplicaStacks,
 } from "./graph-layer";
 import { highlightedNodeIds, renderGroups } from "./group-layer";
 import { type NodeLabels, renderLabels } from "./node-labels";
@@ -209,6 +210,16 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const world = new Container();
   const board = new Graphics();
   const groups = new Graphics();
+  /*
+   * The replica stacks, on their own layer BEHIND the edges.
+   *
+   * A node is drawn in two pieces at two depths: the ghost cards that say "there
+   * are four of these" sit under the wiring, and the card that is actually the
+   * node sits over it. Drawn together, the stack swallowed every line reaching a
+   * replicated node — it extends 12 world units past the card's own right and
+   * bottom edges, which is where anchors sit.
+   */
+  const stacks = new Graphics();
   const edges = new Graphics();
   /**
    * One child per node, each holding that node's card and every glyph on it.
@@ -243,7 +254,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
-  world.addChild(board, groups, edges, edgeIcons, nodes, overlay);
+  world.addChild(board, groups, stacks, edges, edgeIcons, nodes, overlay);
   app.stage.addChild(world);
 
   /**
@@ -321,6 +332,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ? renderableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
+
+    renderReplicaStacks(stacks, projector, renderables);
 
     if (loop.design) {
       renderEdges(

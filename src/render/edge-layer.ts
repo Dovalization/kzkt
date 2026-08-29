@@ -1,8 +1,8 @@
 import { type Graphics } from "pixi.js";
 
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import {
   EDGE_BADGE_RADIUS,
-  edgeAnchors,
   edgeApexPoint,
   type EdgeEndpoint,
   edgeMarkCentre,
@@ -278,17 +278,21 @@ export const renderEdges = (
       : undefined;
   };
 
-  design.edges.forEach((edge) => {
-    const span = edgeAnchors(edge, lookup);
-    if (!span) return;
+  const attachments = resolveEdgeAnchors(design, lookup);
 
-    const [startAnchor, endAnchor] = span;
+  design.edges.forEach((edge) => {
+    const attachment = attachments.get(edge.id);
+    if (!attachment) return;
+
+    const [startAnchor, endAnchor] = [attachment.from, attachment.to];
     // The apex stands in for "the middle of this edge" wherever a single point
     // is needed — the width, the track offsets — and it is on the path for both
     // styles, which the bow's control point never was.
     const bowPoint = edgeApexPoint(startAnchor, endAnchor);
 
-    const screenPath = edgePath(startAnchor, endAnchor).map((point) => projector.project(point));
+    const screenPath = edgePath(startAnchor, endAnchor, attachment).map((point) =>
+      projector.project(point),
+    );
     const startScreen = screenPath[0] ?? projector.project(startAnchor);
     const endScreen = screenPath[screenPath.length - 1] ?? projector.project(endAnchor);
     const isSelected = selected.has(edge.id);
@@ -325,6 +329,27 @@ export const renderEdges = (
      */
     strokePath(graphics, screenPath, CORNER_RADIUS * projector.scaleAt(bowPoint));
     graphics.stroke({ color: colour, width, alpha, cap: "round", join: "round" });
+
+    /*
+     * A dot at each end, where this edge actually attaches.
+     *
+     * Drawn per EDGE rather than per node, which is the only place the answer
+     * exists: a side is chosen from where the other node sits and a slot from
+     * which other edges chose that side, so a card cannot draw its own sockets
+     * without knowing about every edge in the design. `portAnchors` still draws
+     * the candidate ports during a drag, when a reader needs to see where an
+     * edge COULD go rather than where the existing ones went.
+     */
+    (
+      [
+        [startScreen, PALETTE.portOut],
+        [endScreen, PALETTE.portIn],
+      ] as const
+    ).forEach(([at, tone]) => {
+      graphics
+        .circle(at.x, at.y, Math.max(2, PORT_RADIUS * projector.scaleAt(bowPoint)))
+        .fill({ color: tone, alpha: 0.85 });
+    });
 
     /*
      * The arrowhead, INSET from the endpoint rather than sitting on it.
@@ -433,14 +458,16 @@ export const edgeBadges = (
       : undefined;
   };
 
+  const attachments = resolveEdgeAnchors(design, lookup);
+
   return design.edges.flatMap((edge) => {
     const badgeKinds = edgeMarks.get(edge.id) ?? [];
     if (badgeKinds.length === 0) return [];
 
-    const span = edgeAnchors(edge, lookup);
-    if (!span) return [];
+    const attachment = attachments.get(edge.id);
+    if (!attachment) return [];
 
-    const [startAnchor, endAnchor] = span;
+    const [startAnchor, endAnchor] = [attachment.from, attachment.to];
     const findingSeverity = findingByEdge.get(edge.id)?.severity;
 
     // The INDEX is the slot, and it comes from the position in this list rather

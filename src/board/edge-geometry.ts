@@ -1,5 +1,6 @@
 import { portAnchors } from "./port-geometry";
 
+import type { EdgeSides, Side } from "./edge-anchors";
 import type { Point, WorldRect } from "./projection";
 import type { Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -90,21 +91,10 @@ export const edgeControlPoint = (start: Point, end: Point): Point => ({
  * this goes; if it loses the whole branch does.
  */
 export type EdgeStyle = "bezier" | "orthogonal";
-export const EDGE_STYLE = "bezier" as EdgeStyle;
+export const EDGE_STYLE = "orthogonal" as EdgeStyle;
 
 /** How far an orthogonal edge leaves its port before it may turn. One grid step. */
 const ORTHOGONAL_STUB = 24;
-
-/**
- * The lane a backward edge takes to get around, when the target is to the LEFT
- * of the source.
- *
- * A card is 120 tall, so this clears one — but nothing here knows where the
- * OTHER cards are, which is the honest limit of a rendering experiment with no
- * routing behind it. A backward edge on a dense board will still cross
- * something; fixing that is what an actual router is for.
- */
-const ORTHOGONAL_LANE = 84;
 
 /**
  * Every edge as a polyline, whichever shape it is drawn in.
@@ -119,7 +109,7 @@ const ORTHOGONAL_LANE = 84;
  * and every `out` on its right, so a forward edge is a Z — out, across, in —
  * and only a backward one needs to go around.
  */
-export const edgePath = (start: Point, end: Point): Point[] => {
+export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] => {
   if (EDGE_STYLE === "bezier") {
     const control = edgeControlPoint(start, end);
     return Array.from({ length: CURVE_SAMPLES + 1 }, (_, index) =>
@@ -127,24 +117,69 @@ export const edgePath = (start: Point, end: Point): Point[] => {
     );
   }
 
-  // Room to turn between the two ports: a Z, with the vertical run halfway.
-  if (end.x - start.x >= ORTHOGONAL_STUB * 2) {
-    const turn = (start.x + end.x) / 2;
-    return [start, { x: turn, y: start.y }, { x: turn, y: end.y }, end];
+  // Absent sides is the pre-anchor shape: out of the right, in through the left.
+  const from = sides?.fromSide ?? "right";
+  const to = sides?.toSide ?? "left";
+
+  const leaving = step(start, from, ORTHOGONAL_STUB);
+  const arriving = step(end, to, ORTHOGONAL_STUB);
+
+  return dedupe([start, leaving, ...between(leaving, from, arriving, to), arriving, end]);
+};
+
+/** Which way a side points out of its card. */
+const OUTWARD: Record<Side, Point> = {
+  top: { x: 0, y: 1 },
+  bottom: { x: 0, y: -1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+const step = (from: Point, side: Side, distance: number): Point => ({
+  x: from.x + OUTWARD[side].x * distance,
+  y: from.y + OUTWARD[side].y * distance,
+});
+
+const isVertical = (side: Side): boolean => side === "top" || side === "bottom";
+
+/**
+ * The turns between two stubs, given the axis each one is travelling on.
+ *
+ * Three cases, and they are the whole of orthogonal routing without obstacles.
+ * Two stubs on the SAME axis meet at a midpoint on that axis — a Z. Two on
+ * DIFFERENT axes need exactly one corner, and which corner is decided by which
+ * stub owns which coordinate. Anything else is the obstacle problem, which this
+ * does not try to solve: `docs/MILESTONE-45.md` keeps lane assignment and
+ * card avoidance as later steps with their own triggers.
+ */
+const between = (from: Point, fromSide: Side, to: Point, toSide: Side): Point[] => {
+  if (isVertical(fromSide) === isVertical(toSide)) {
+    return isVertical(fromSide)
+      ? [
+          { x: from.x, y: (from.y + to.y) / 2 },
+          { x: to.x, y: (from.y + to.y) / 2 },
+        ]
+      : [
+          { x: (from.x + to.x) / 2, y: from.y },
+          { x: (from.x + to.x) / 2, y: to.y },
+        ];
   }
 
-  // The target is behind the source, so the edge leaves right, runs back along
-  // a lane clear of both cards, and comes in from the left.
-  const lane = Math.min(start.y, end.y) - ORTHOGONAL_LANE;
-  return [
-    start,
-    { x: start.x + ORTHOGONAL_STUB, y: start.y },
-    { x: start.x + ORTHOGONAL_STUB, y: lane },
-    { x: end.x - ORTHOGONAL_STUB, y: lane },
-    { x: end.x - ORTHOGONAL_STUB, y: end.y },
-    end,
-  ];
+  // The vertical stub keeps its x and the horizontal one keeps its y, so the
+  // single corner is the point where those two lines meet.
+  return isVertical(fromSide) ? [{ x: from.x, y: to.y }] : [{ x: to.x, y: from.y }];
 };
+
+/**
+ * Consecutive duplicates removed, because a corner that lands on its own stub
+ * is a zero-length segment — and `arcTo` given two identical points draws
+ * nothing at all, leaving a visible gap in the stroke.
+ */
+const dedupe = (points: readonly Point[]): Point[] =>
+  points.filter((point, index) => {
+    const previous = points[index - 1];
+    return !previous || Math.hypot(point.x - previous.x, point.y - previous.y) > 0.01;
+  });
 
 /** Cumulative arc length at each vertex, so a fraction can be resolved to a point. */
 const arcLengths = (path: readonly Point[]): number[] =>
@@ -321,8 +356,8 @@ const CURVE_SAMPLES = 24;
  * this scale the sampled one is wrong by less than the thickness of the line it
  * is testing — which is the only tolerance that matters for a pointer.
  */
-export function distanceToEdge(start: Point, end: Point, point: Point): number {
-  const path = edgePath(start, end);
+export function distanceToEdge(start: Point, end: Point, point: Point, sides?: EdgeSides): number {
+  const path = edgePath(start, end, sides);
 
   return path.reduce((nearest, vertex, index) => {
     const previous = path[index - 1];
