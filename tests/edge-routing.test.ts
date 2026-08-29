@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { edgePath } from "@/board/edge-geometry";
+import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
+
+import type { EdgeEndpoint } from "@/board/edge-geometry";
+import type { Point } from "@/board/projection";
+import type { Design } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
+
+/** A service, which offers every side in both directions. */
+const service = { archetype: "service" } as ComponentDefinition;
+
+const design = (positions: Record<string, Point>): Design => ({
+  schema: "sdc/design@1",
+  title: "routing",
+  nodes: Object.keys(positions).map((id) => ({ id, component: "compute.app_server", replicas: 1 })),
+  edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+  layout: Object.fromEntries(
+    Object.entries(positions).map(([id, at]) => [id, { x: at.x, y: at.y }]),
+  ),
+});
+
+const lookupIn =
+  (positions: Record<string, Point>) =>
+  (nodeId: string): EdgeEndpoint | undefined => {
+    const position = positions[nodeId];
+    return position ? { position, component: service } : undefined;
+  };
+
+/** How far into a card the drawn path reaches, in world units. */
+const intrusion = (path: readonly Point[], at: Point): number => {
+  const box = nodeBounds(at);
+
+  return path.reduce((deepest, point, index) => {
+    const previous = path[index - 1];
+    if (!previous) return deepest;
+
+    // Sampled rather than solved: a segment clipped by a box is a lot of algebra
+    // for a test whose question is only "does it go through the card".
+    const samples = Array.from({ length: 41 }, (_, step) => step / 40).map((t) => ({
+      x: previous.x + (point.x - previous.x) * t,
+      y: previous.y + (point.y - previous.y) * t,
+    }));
+
+    return samples.reduce((worst, sample) => {
+      const inside =
+        sample.x > box.minX && sample.x < box.maxX && sample.y > box.minY && sample.y < box.maxY;
+
+      return inside
+        ? Math.max(
+            worst,
+            Math.min(
+              sample.x - box.minX,
+              box.maxX - sample.x,
+              sample.y - box.minY,
+              box.maxY - sample.y,
+            ),
+          )
+        : worst;
+    }, deepest);
+  }, 0);
+};
+
+const pathBetween = (positions: Record<string, Point>): Point[] => {
+  const scene = design(positions);
+  const attachment = resolveEdgeAnchors(scene, lookupIn(positions)).get("a-b");
+  if (!attachment) throw new Error("no attachment");
+
+  return edgePath(attachment.from, attachment.to, attachment);
+};
+
+describe("routing around the cards", () => {
+  /*
+   * The configuration that failed on the board: a card dropped onto the middle
+   * of an already-good route. Neither side is wrong, so no side pin fixes it —
+   * only the run BETWEEN the sides can move.
+   */
+  it("moves the middle run off a card that sits in the way", () => {
+    const blocked = { a: { x: 0, y: 0 }, b: { x: 336, y: 480 }, blocker: { x: 168, y: 240 } };
+
+    expect(intrusion(pathBetween(blocked), blocked.blocker)).toBeLessThan(1);
+  });
+
+  // And it must not pay for that with a detour when nothing is in the way.
+  it("takes the midpoint when the span is clear", () => {
+    const clear = { a: { x: 0, y: 0 }, b: { x: 336, y: 480 } };
+    const middles = pathBetween(clear)
+      .map((point) => point.y)
+      .filter((y) => y > 120 && y < 360);
+
+    expect(middles.length).toBeGreaterThan(0);
+    middles.forEach((y) => {
+      expect(Math.abs(y - 240)).toBeLessThan(NODE_FOOTPRINT.height);
+    });
+  });
+
+  /*
+   * The limit, stated rather than discovered later. Two nodes on the same axis
+   * leave the middle run ZERO length — the Z degenerates to a straight line —
+   * so there is no free coordinate and nothing to search. Escaping would mean a
+   * different SHAPE, a detour out and back, which is what a waypoint or a real
+   * pathfinder would be for. `docs/MILESTONE-45.md` keeps both as open work.
+   */
+  it("cannot route around a card directly between two aligned nodes", () => {
+    const aligned = { a: { x: 0, y: 0 }, b: { x: 0, y: 480 }, blocker: { x: 0, y: 240 } };
+
+    expect(intrusion(pathBetween(aligned), aligned.blocker)).toBeGreaterThan(1);
+  });
+});

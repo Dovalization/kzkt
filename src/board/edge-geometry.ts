@@ -94,7 +94,7 @@ export type EdgeStyle = "bezier" | "orthogonal";
 export const EDGE_STYLE = "orthogonal" as EdgeStyle;
 
 /** How far an orthogonal edge leaves its port before it may turn. One grid step. */
-const ORTHOGONAL_STUB = 24;
+export const ORTHOGONAL_STUB = 24;
 
 /**
  * Every edge as a polyline, whichever shape it is drawn in.
@@ -124,7 +124,18 @@ export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] =
   const leaving = step(start, from, ORTHOGONAL_STUB);
   const arriving = step(end, to, ORTHOGONAL_STUB);
 
-  return dedupe([start, leaving, ...between(leaving, from, arriving, to), arriving, end]);
+  /*
+   * The turns come from the ROUTER when it has thought about them.
+   *
+   * `resolveEdgeAnchors` knows where every card is and picks a middle run that
+   * clears them; this function knows only two points and two sides. When it is
+   * asked without a route — a story, a test, a span with no design behind it —
+   * it falls back to the obvious turns, which are right whenever nothing is in
+   * the way.
+   */
+  const turns = sides?.via ?? between(leaving, from, arriving, to);
+
+  return dedupe([start, leaving, ...turns, arriving, end]);
 };
 
 /** Which way a side points out of its card. */
@@ -135,12 +146,12 @@ const OUTWARD: Record<Side, Point> = {
   right: { x: 1, y: 0 },
 };
 
-const step = (from: Point, side: Side, distance: number): Point => ({
+export const step = (from: Point, side: Side, distance: number): Point => ({
   x: from.x + OUTWARD[side].x * distance,
   y: from.y + OUTWARD[side].y * distance,
 });
 
-const isVertical = (side: Side): boolean => side === "top" || side === "bottom";
+export const isVertical = (side: Side): boolean => side === "top" || side === "bottom";
 
 /**
  * The turns between two stubs, given the axis each one is travelling on.
@@ -152,23 +163,53 @@ const isVertical = (side: Side): boolean => side === "top" || side === "bottom";
  * does not try to solve: `docs/MILESTONE-45.md` keeps lane assignment and
  * card avoidance as later steps with their own triggers.
  */
-const between = (from: Point, fromSide: Side, to: Point, toSide: Side): Point[] => {
+export const between = (from: Point, fromSide: Side, to: Point, toSide: Side): Point[] => {
   if (isVertical(fromSide) === isVertical(toSide)) {
-    return isVertical(fromSide)
-      ? [
-          { x: from.x, y: (from.y + to.y) / 2 },
-          { x: to.x, y: (from.y + to.y) / 2 },
-        ]
-      : [
-          { x: (from.x + to.x) / 2, y: from.y },
-          { x: (from.x + to.x) / 2, y: to.y },
-        ];
+    const isOnVerticalAxis = isVertical(fromSide);
+    const at = isOnVerticalAxis ? (from.y + to.y) / 2 : (from.x + to.x) / 2;
+
+    return zigZag(from, to, isOnVerticalAxis, at);
   }
 
   // The vertical stub keeps its x and the horizontal one keeps its y, so the
   // single corner is the point where those two lines meet.
   return isVertical(fromSide) ? [{ x: from.x, y: to.y }] : [{ x: to.x, y: from.y }];
 };
+
+/**
+ * Where a same-axis Z can put its middle run, nearest the midpoint first.
+ *
+ * The midpoint is the shape everyone expects, so it is tried first and wins
+ * whenever it is clear. The rest fan outward in both directions, and the last
+ * few sit BEYOND the two stubs — a detour rather than a Z, which is the only
+ * thing left when the whole span between them is occupied.
+ */
+export const turnCandidates = (from: number, to: number): number[] => {
+  const middle = (from + to) / 2;
+  const span = Math.abs(to - from) || ORTHOGONAL_STUB * 4;
+
+  return [
+    middle,
+    ...[0.15, 0.3, 0.42].flatMap((fraction) => [
+      middle + span * fraction,
+      middle - span * fraction,
+    ]),
+    middle + span * 0.85,
+    middle - span * 0.85,
+  ];
+};
+
+/** The two turns of a Z, given which coordinate its middle run sits on. */
+export const zigZag = (from: Point, to: Point, vertical: boolean, at: number): Point[] =>
+  vertical
+    ? [
+        { x: from.x, y: at },
+        { x: to.x, y: at },
+      ]
+    : [
+        { x: at, y: from.y },
+        { x: at, y: to.y },
+      ];
 
 /**
  * Consecutive duplicates removed, because a corner that lands on its own stub

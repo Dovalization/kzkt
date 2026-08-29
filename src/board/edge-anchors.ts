@@ -1,7 +1,15 @@
+import {
+  between,
+  isVertical,
+  ORTHOGONAL_STUB,
+  step,
+  turnCandidates,
+  zigZag,
+} from "./edge-geometry";
 import { nodeBounds } from "./node-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
-import type { Point } from "./projection";
+import type { Point, WorldRect } from "./projection";
 import type { Design, Edge } from "kzkt/design/design";
 import type { Archetype } from "kzkt/registry/component";
 
@@ -24,6 +32,15 @@ export type Side = "top" | "right" | "bottom" | "left";
 export interface EdgeSides {
   fromSide: Side;
   toSide: Side;
+  /**
+   * The turns between the two stubs, chosen with every card in view.
+   *
+   * On the attachment rather than computed in `edgePath`, because avoiding a
+   * card is a WHOLE-DESIGN question and that function knows two points. It is
+   * also what keeps the drawn line, the flow, the apex and the hit test on one
+   * answer: they all read the attachment.
+   */
+  via?: Point[];
 }
 
 export interface EdgeAttachment extends EdgeSides {
@@ -239,6 +256,14 @@ export function resolveEdgeAnchors(
     void key;
   });
 
+  // Every card, once. An edge routes around all of them except the two it joins.
+  const cards = new Map(
+    design.nodes.flatMap((node) => {
+      const at = lookup(node.id)?.position;
+      return at ? [[node.id, nodeBounds(at)] as const] : [];
+    }),
+  );
+
   return design.edges.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
     const from = placed.get(`${edge.id}:from`);
     const to = placed.get(`${edge.id}:to`);
@@ -246,9 +271,90 @@ export function resolveEdgeAnchors(
     const toSide = claims.find((c) => c.edgeId === edge.id && c.end === "to")?.side;
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    return attachments.set(edge.id, { from, fromSide, to, toSide });
+    const blocking = [...cards.entries()]
+      .filter(([nodeId]) => nodeId !== edge.from.node && nodeId !== edge.to.node)
+      .map(([, box]) => box);
+
+    return attachments.set(edge.id, {
+      from,
+      fromSide,
+      to,
+      toSide,
+      via: clearTurns(from, fromSide, to, toSide, blocking),
+    });
   }, new Map());
 }
+
+/** How much of a segment a rectangle covers, in world units along that segment. */
+const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
+  const isHorizontal = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
+  const along = isHorizontal ? [from.x, to.x] : [from.y, to.y];
+  const across = isHorizontal ? from.y : from.x;
+  const acrossSpan = isHorizontal ? [box.minY, box.maxY] : [box.minX, box.maxX];
+  const alongSpan = isHorizontal ? [box.minX, box.maxX] : [box.minY, box.maxY];
+
+  if (across < (acrossSpan[0] ?? 0) || across > (acrossSpan[1] ?? 0)) return 0;
+
+  const low = Math.max(Math.min(...along), alongSpan[0] ?? 0);
+  const high = Math.min(Math.max(...along), alongSpan[1] ?? 0);
+
+  return Math.max(0, high - low);
+};
+
+/**
+ * The turns between two stubs, picked so the run between them clears the cards.
+ *
+ * **This is the whole of obstacle avoidance, and it is deliberately small.** A
+ * same-axis pair leaves exactly one free number — where the middle run sits —
+ * so the search is over that one coordinate and nothing else. Candidates fan out
+ * from the midpoint, which is the shape a reader expects and which wins whenever
+ * nothing is in the way.
+ *
+ * Scored by how much card a route COVERS rather than by whether it is clear,
+ * for the reason the edge chip's placement search learned: on a dense board
+ * nothing is clear, and "take the first candidate" then parks the line
+ * somewhere absurd. Least-covered degrades into a near miss instead.
+ *
+ * A cross-axis pair has a single corner and no freedom at all, so it is returned
+ * as it is — going around would be a different SHAPE rather than a different
+ * number, and an L that clips a corner is a smaller wrong than a detour nobody
+ * asked for.
+ */
+const clearTurns = (
+  from: Point,
+  fromSide: Side,
+  to: Point,
+  toSide: Side,
+  obstacles: readonly WorldRect[],
+): Point[] => {
+  const leaving = step(from, fromSide, ORTHOGONAL_STUB);
+  const arriving = step(to, toSide, ORTHOGONAL_STUB);
+  const plain = between(leaving, fromSide, arriving, toSide);
+  if (isVertical(fromSide) !== isVertical(toSide) || obstacles.length === 0) return plain;
+
+  const isOnVerticalAxis = isVertical(fromSide);
+  const covered = (turns: Point[]): number =>
+    [leaving, ...turns, arriving].reduce((total, point, index, path) => {
+      const previous = path[index - 1];
+      if (!previous) return total;
+
+      return total + obstacles.reduce((run, box) => run + overlapAlong(previous, point, box), 0);
+    }, 0);
+
+  const scored = turnCandidates(
+    isOnVerticalAxis ? leaving.y : leaving.x,
+    isOnVerticalAxis ? arriving.y : arriving.x,
+  ).map((at) => {
+    const turns = zigZag(leaving, arriving, isOnVerticalAxis, at);
+    return { turns, covered: covered(turns) };
+  });
+
+  const best = scored.reduce((winner, candidate) =>
+    candidate.covered < winner.covered ? candidate : winner,
+  );
+
+  return best.turns;
+};
 
 /**
  * Which sides of a node an edge could be dragged FROM, and where each sits.
