@@ -346,28 +346,6 @@ export const renderEdges = (
       .circle(startScreen.x, startScreen.y, Math.max(2, PORT_RADIUS * projector.scaleAt(bowPoint)))
       .fill({ color: PALETTE.portOut, alpha: 0.85 });
 
-    /*
-     * The arrowhead sits ON the anchor, which is the card's own edge.
-     *
-     * It was briefly inset by a port radius, to clear a disc drawn at that
-     * point — and then the disc went, because an arrow and a dot at one end
-     * drew a circle with spikes. The inset outlived the thing it was clearing
-     * and read as an arrow floating short of the card it points at.
-     *
-     * The original bug is still worth knowing: this used to be drawn here with
-     * the port disc STILL present, and `nodes` is added to the world after
-     * `edges`, so the arrow was underneath it on every edge on the board.
-     */
-    const approach = screenPath[screenPath.length - 2] ?? startScreen;
-
-    renderArrowhead(graphics, {
-      tip: endScreen,
-      // The path's final segment, which is its tangent at the tip for any shape.
-      towards: approach,
-      size: ARROWHEAD_SIZE * projector.scaleAt(bowPoint),
-      colour,
-    });
-
     // The traffic, coloured by what kind of traffic it is — which is a fact
     // about the FLOW, not about the pipe. The line underneath keeps hue for
     // amplification and selection, so nothing has to share a channel: a pipe is
@@ -404,6 +382,33 @@ export const renderEdges = (
         );
       });
     }
+
+    /*
+     * The arrowhead sits ON the anchor, which is the card's own edge.
+     *
+     * It was briefly inset by a port radius, to clear a disc drawn at that
+     * point — and then the disc went, because an arrow and a dot at one end
+     * drew a circle with spikes. The inset outlived the thing it was clearing
+     * and read as an arrow floating short of the card it points at.
+     *
+     * **Drawn AFTER the flow**, which is the third thing to go wrong at this one
+     * spot: with the arrow before the dashes, the traffic painted straight over
+     * it and the line showed through the head. Two marks at one point, and
+     * whichever is drawn second wins — the arrow is the one that has to.
+     *
+     * The original bug is still worth knowing: this used to be drawn with the
+     * port disc STILL present, and `nodes` is added to the world after `edges`,
+     * so the arrow was underneath it on every edge on the board.
+     */
+    const approach = screenPath[screenPath.length - 2] ?? startScreen;
+
+    renderArrowhead(graphics, {
+      tip: endScreen,
+      // The path's final segment, which is its tangent at the tip for any shape.
+      towards: approach,
+      size: ARROWHEAD_SIZE * projector.scaleAt(bowPoint),
+      colour,
+    });
   });
 
   // After every line, not inside the loop: one edge's disc must not end up under
@@ -572,5 +577,8 @@ const renderArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arr
     .lineTo(left.x, left.y)
     .lineTo(right.x, right.y)
     .closePath()
-    .fill({ color: colour, alpha: 0.95 });
+    // Opaque. It sits on the busiest point of an edge — the dashes end here,
+    // the card starts here — and a mark that lets any of that through reads as
+    // a smudge rather than as a direction.
+    .fill({ color: colour, alpha: 1 });
 };
