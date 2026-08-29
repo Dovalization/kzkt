@@ -3,6 +3,7 @@
 import { edgeById, nodeById } from "kzkt/design/lookup";
 
 import { useDesign } from "./design-provider";
+import { ArrangePanel } from "./inspector/arrange-panel";
 import { EdgePanel } from "./inspector/edge-panel";
 import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
@@ -46,6 +47,11 @@ export function Inspector() {
   const group = useDesign((state) =>
     groupId ? state.design.groups?.find((each) => each.id === groupId) : undefined,
   );
+
+  // Several nodes have no shared numbers to report, so the panel answers the
+  // one question a SET can answer — where they sit. Ahead of the node case
+  // below, which would otherwise pick the first of them and answer about that.
+  if (selection.nodes.size > 1) return <ArrangePanel />;
 
   if (edge) return <EdgePanel edge={edge} state={solution.edges[edge.id]} />;
 
