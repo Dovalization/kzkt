@@ -1,11 +1,4 @@
-import {
-  between,
-  isVertical,
-  ORTHOGONAL_STUB,
-  step,
-  turnCandidates,
-  zigZag,
-} from "./edge-geometry";
+import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edge-geometry";
 import { nodeBounds } from "./node-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
@@ -263,13 +256,21 @@ export function resolveEdgeAnchors(
     void key;
   });
 
-  // Every card, once. An edge routes around all of them except the two it joins.
-  const cards = new Map(
-    design.nodes.flatMap((node) => {
-      const at = lookup(node.id)?.position;
-      return at ? [[node.id, nodeBounds(at)] as const] : [];
-    }),
-  );
+  /*
+   * Every card, once — **including the two this edge joins.**
+   *
+   * They were excluded, on the reading that a stub starting ON a card cannot
+   * avoid it. That is true of the stubs and false of the run between them: an
+   * edge arriving on a card's left, from a source directly above it, dropped
+   * through the whole card and turned back out to reach its own anchor. The
+   * stubs cost nothing to include, because `overlapAlong` measures a segment
+   * leaving a boundary as zero overlap — so only the run is ever scored, which
+   * is the part that could have gone elsewhere.
+   */
+  const cards = design.nodes.flatMap((node) => {
+    const at = lookup(node.id)?.position;
+    return at ? [nodeBounds(at)] : [];
+  });
 
   return design.edges.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
     const from = placed.get(`${edge.id}:from`);
@@ -278,16 +279,12 @@ export function resolveEdgeAnchors(
     const toSide = claims.find((c) => c.edgeId === edge.id && c.end === "to")?.side;
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const blocking = [...cards.entries()]
-      .filter(([nodeId]) => nodeId !== edge.from.node && nodeId !== edge.to.node)
-      .map(([, box]) => box);
-
     return attachments.set(edge.id, {
       from,
       fromSide,
       to,
       toSide,
-      via: clearTurns(from, fromSide, to, toSide, blocking),
+      via: clearTurns(from, fromSide, to, toSide, cards),
     });
   }, new Map());
 }
@@ -311,21 +308,22 @@ const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
 /**
  * The turns between two stubs, picked so the run between them clears the cards.
  *
- * **This is the whole of obstacle avoidance, and it is deliberately small.** A
- * same-axis pair leaves exactly one free number — where the middle run sits —
- * so the search is over that one coordinate and nothing else. Candidates fan out
- * from the midpoint, which is the shape a reader expects and which wins whenever
- * nothing is in the way.
+ * **This is the whole of obstacle avoidance, and it is deliberately small.** Both
+ * stub pairs leave exactly one free number, so the search is over that one
+ * coordinate and nothing else — a Z where the two stubs share an axis, and where
+ * they do not, the same two turns with the second one landing on the arriving
+ * stub's own line.
+ *
+ * **The single-corner L is a member of that family rather than a different
+ * shape**, which is what makes one search cover both: it is the candidate at the
+ * arriving stub's own coordinate, where `dedupe` folds the two turns into one.
+ * Reading it as its own case is what let an edge cut through the card it was
+ * arriving at — there was no freedom to search because the shape looked fixed.
  *
  * Scored by how much card a route COVERS rather than by whether it is clear,
  * for the reason the edge chip's placement search learned: on a dense board
  * nothing is clear, and "take the first candidate" then parks the line
  * somewhere absurd. Least-covered degrades into a near miss instead.
- *
- * A cross-axis pair has a single corner and no freedom at all, so it is returned
- * as it is — going around would be a different SHAPE rather than a different
- * number, and an L that clips a corner is a smaller wrong than a detour nobody
- * asked for.
  */
 const clearTurns = (
   from: Point,
@@ -336,10 +334,9 @@ const clearTurns = (
 ): Point[] => {
   const leaving = step(from, fromSide, ORTHOGONAL_STUB);
   const arriving = step(to, toSide, ORTHOGONAL_STUB);
-  const plain = between(leaving, fromSide, arriving, toSide);
-  if (isVertical(fromSide) !== isVertical(toSide) || obstacles.length === 0) return plain;
-
   const isOnVerticalAxis = isVertical(fromSide);
+  const along = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
+
   const covered = (turns: Point[]): number =>
     [leaving, ...turns, arriving].reduce((total, point, index, path) => {
       const previous = path[index - 1];
@@ -348,10 +345,13 @@ const clearTurns = (
       return total + obstacles.reduce((run, box) => run + overlapAlong(previous, point, box), 0);
     }, 0);
 
-  const scored = turnCandidates(
-    isOnVerticalAxis ? leaving.y : leaving.x,
-    isOnVerticalAxis ? arriving.y : arriving.x,
-  ).map((at) => {
+  // The expected shape first, so it wins whenever nothing is in the way and ties
+  // go to it: the midpoint for a Z, the plain corner for the other pair.
+  const spread = turnCandidates(along(leaving), along(arriving));
+  const candidates =
+    isVertical(fromSide) === isVertical(toSide) ? spread : [along(arriving), ...spread];
+
+  const scored = candidates.map((at) => {
     const turns = zigZag(leaving, arriving, isOnVerticalAxis, at);
     return { turns, covered: covered(turns) };
   });

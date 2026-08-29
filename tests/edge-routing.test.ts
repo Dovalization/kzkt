@@ -150,3 +150,49 @@ describe("choosing a side when the one it wants is taken", () => {
     expect(anchors.get("source-b")?.toSide).toBe("left");
   });
 });
+
+describe("the card an edge is arriving at", () => {
+  /*
+   * The board defect, and the one the cards-as-obstacles set was excluding by
+   * name. `b` already emits upward, so an edge from directly above arrives on a
+   * horizontal side — and the run reaching that side dropped through the whole
+   * card and turned back out to its own anchor.
+   *
+   * The stubs cannot avoid the card they start on and do not have to: a segment
+   * leaving a boundary covers none of the box, so only the run between them is
+   * ever scored.
+   */
+  const fromAbove: Record<string, Point> = {
+    source: { x: -72, y: 330 },
+    b: { x: 0, y: 0 },
+    above: { x: 214, y: 330 },
+  };
+
+  const design: Design = {
+    schema: "sdc/design@1",
+    title: "arriving",
+    nodes: Object.keys(fromAbove).map((id) => ({
+      id,
+      component: "compute.app_server",
+      replicas: 1,
+    })),
+    edges: [
+      { id: "b-above", from: { node: "b" }, to: { node: "above" }, mode: "sync", fanout: 1 },
+      { id: "source-b", from: { node: "source" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+    ],
+    layout: Object.fromEntries(
+      Object.entries(fromAbove).map(([id, at]) => [id, { x: at.x, y: at.y }]),
+    ),
+  };
+
+  it("is not something that edge may cut through to reach its own anchor", () => {
+    const anchors = resolveEdgeAnchors(design, lookupIn(fromAbove));
+    const arriving = anchors.get("source-b");
+    if (!arriving) throw new Error("the edge lost its attachment");
+
+    expect(arriving.toSide).toBe("left");
+    expect(
+      intrusion(edgePath(arriving.from, arriving.to, arriving), fromAbove.b as Point),
+    ).toBeLessThan(1);
+  });
+});
