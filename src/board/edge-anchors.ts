@@ -81,23 +81,30 @@ export const ARCHETYPE_SIDES: Record<Archetype, { in: readonly Side[]; out: read
   stream: PIPE,
 };
 
-/** The side of a card that faces a point, by whichever axis dominates. */
-const facing = (from: Point, towards: Point): Side => {
+/**
+ * Every side of a card, ordered by how much the target lies in its direction.
+ *
+ * The first entry is the side that faces the target, and — this is the half that
+ * was missing — **every fallback after it is the next best ACTUAL direction**
+ * rather than a fixed second choice. A static table cannot know that: keyed only
+ * on the winner, `top` had to name one of `left` and `right` as its runner-up
+ * for every target above the card, so a source up and to the LEFT that found
+ * `top` already taken arrived on the RIGHT, ran the whole width of the card
+ * behind it, and turned back in.
+ *
+ * `left`/`right` first so an exact diagonal takes a horizontal side; the sort is
+ * stable, so equal scores keep this order.
+ */
+const sidesTowards = (from: Point, towards: Point): Side[] => {
   const dx = towards.x - from.x;
-  const dy = towards.y - from.y;
-
   // World y grows toward the top of the screen, so a target with greater y is
   // above and wants the `top` side.
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
-  return dy >= 0 ? "top" : "bottom";
-};
+  const dy = towards.y - from.y;
+  const reach: Record<Side, number> = { right: dx, left: -dx, top: dy, bottom: -dy };
 
-/** How close a side is to the one actually wanted, so a fallback is the next best. */
-const SIDE_ORDER: Record<Side, Side[]> = {
-  right: ["right", "top", "bottom", "left"],
-  left: ["left", "bottom", "top", "right"],
-  top: ["top", "right", "left", "bottom"],
-  bottom: ["bottom", "left", "right", "top"],
+  return (["right", "left", "top", "bottom"] as Side[]).sort(
+    (left, right) => reach[right] - reach[left],
+  );
 };
 
 /**
@@ -191,7 +198,7 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
 
     // Otherwise: the best allowed side this node is not already using the
     // other way.
-    const preferred = SIDE_ORDER[facing(at, towards)].filter((side) => allowed.includes(side));
+    const preferred = sidesTowards(at, towards).filter((side) => allowed.includes(side));
     const free = preferred.find(
       (side) => (directionBySide.get(`${nodeId}:${side}`) ?? direction) === direction,
     );

@@ -109,3 +109,44 @@ describe("routing around the cards", () => {
     expect(intrusion(pathBetween(aligned), aligned.blocker)).toBeGreaterThan(1);
   });
 });
+
+describe("choosing a side when the one it wants is taken", () => {
+  /*
+   * The board defect: `b` already emits upward, so an edge arriving from above
+   * cannot also take `top` — a side carries one direction. The fallback has to
+   * be the next best DIRECTION, and the source here is up and to the left.
+   *
+   * The old static table named `right` as `top`'s runner-up for every target
+   * above the card, so this edge crossed the whole width of `b` behind it and
+   * turned back in from the far side.
+   */
+  const upAndLeft: Record<string, Point> = {
+    source: { x: -200, y: 500 },
+    b: { x: 0, y: 0 },
+    above: { x: 0, y: 400 },
+  };
+
+  const twoEdges: Design = {
+    schema: "sdc/design@1",
+    title: "sides",
+    nodes: Object.keys(upAndLeft).map((id) => ({
+      id,
+      component: "compute.app_server",
+      replicas: 1,
+    })),
+    edges: [
+      { id: "b-above", from: { node: "b" }, to: { node: "above" }, mode: "sync", fanout: 1 },
+      { id: "source-b", from: { node: "source" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+    ],
+    layout: Object.fromEntries(
+      Object.entries(upAndLeft).map(([id, at]) => [id, { x: at.x, y: at.y }]),
+    ),
+  };
+
+  it("falls back to the side the other node actually lies on", () => {
+    const anchors = resolveEdgeAnchors(twoEdges, lookupIn(upAndLeft));
+
+    expect(anchors.get("b-above")?.fromSide).toBe("top");
+    expect(anchors.get("source-b")?.toSide).toBe("left");
+  });
+});
