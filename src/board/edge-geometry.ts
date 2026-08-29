@@ -147,6 +147,28 @@ export const edgeMarkCentre = (start: Point, end: Point, index: number): Point =
 };
 
 /**
+ * Which side of the apex a panel about this edge should open on.
+ *
+ * Across the chord, away from the bow: the two nodes an edge connects sit at
+ * its ENDS, so the axis ALONG the chord is exactly where the cards are. A fixed
+ * `side="top"` was fine while the panel was two rows and buried a whole card
+ * once it grew to seven.
+ */
+export const edgePanelSide = (start: Point, end: Point): "top" | "bottom" | "left" | "right" => {
+  const apex = edgeApexPoint(start, end);
+  const control = edgeControlPoint(start, end);
+  const away = { x: apex.x - control.x, y: apex.y - control.y };
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+
+  // A steep edge puts its cards above and below, so the panel goes beside it.
+  if (Math.abs(dy) > Math.abs(dx)) return away.x >= 0 ? "right" : "left";
+
+  // World y grows toward the top of the screen, so away-from-bow is `top`.
+  return away.y >= 0 ? "top" : "bottom";
+};
+
+/**
  * A mark's own box, for the hit test and for anchoring what a hover shows.
  *
  * Derived from the same point the disc is drawn at, so painter and picker

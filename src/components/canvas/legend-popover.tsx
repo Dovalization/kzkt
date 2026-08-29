@@ -30,7 +30,7 @@ import { WeaveSwatch } from "./weave-swatch";
  *
  * Deliberately thin: no per-icon key (`StatusBadgeTooltip`'s own hover
  * already teaches that, with the actual number attached), and no
- * critical-path/finding/async row (`EdgePanel` and `EdgeStatusTooltip` state
+ * critical-path/finding/async row (`EdgePanel` and `EdgeOverlayPanel` state
  * those in words on contact, which teaches more than a legend line would).
  */
 interface StatusRowProps {

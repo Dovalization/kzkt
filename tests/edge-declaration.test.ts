@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+
+import { edgeDeclarationRows } from "@/board/edge-declaration";
+
+import type { Edge } from "kzkt/design/design";
+
+const edge = (extra: Partial<Edge> = {}): Edge => ({
+  id: "orders-records",
+  from: { node: "orders" },
+  to: { node: "records" },
+  mode: "sync",
+  fanout: 1,
+  ...extra,
+});
+
+const rowsBy = (subject: Edge) =>
+  Object.fromEntries(edgeDeclarationRows(subject).map((row) => [row.label, row]));
+
+describe("edgeDeclarationRows", () => {
+  /*
+   * The panel dims what is not set, so a column of `none`s stops competing with
+   * the one or two fields the author actually chose.
+   */
+  it("marks which rows the edge actually declares", () => {
+    const rows = rowsBy(edge({ fanout: 3, retry: { attempts: 3 } }));
+
+    expect(rows["fan-out"]?.isDeclared).toBe(true);
+    expect(rows["retry"]?.isDeclared).toBe(true);
+    expect(rows["share"]?.isDeclared).toBe(false);
+    expect(rows["timeout"]?.isDeclared).toBe(false);
+  });
+
+  // A retry with no bound on any attempt — what both headline rules are about.
+  it("flags a retry with no timeout as a hazard, and only then", () => {
+    expect(rowsBy(edge({ retry: { attempts: 3 } }))["timeout"]?.isHazard).toBe(true);
+    expect(rowsBy(edge())["timeout"]?.isHazard).toBeUndefined();
+    expect(
+      rowsBy(edge({ retry: { attempts: 3 }, timeoutMs: 64 }))["timeout"]?.isHazard,
+    ).toBeUndefined();
+  });
+
+  /*
+   * A fan-out below one is batching, not a share — `ingest.write-path` declares
+   * `fanout: 0.01` to mean a rollup job per hundred events. It has to read as
+   * itself rather than being rounded into `×0`.
+   */
+  it("spells a batching fan-out without padding it", () => {
+    expect(rowsBy(edge({ fanout: 0.01 }))["fan-out"]?.value).toBe("×0.01");
+  });
+
+  /*
+   * Picking a representative segment would be picking a segment to be honest
+   * about, which is the whole reason `bySegment` exists.
+   */
+  it("gives a range when segments disagree", () => {
+    const perSegment = edge({ fanout: { bySegment: { reads: 1, writes: 150 } } });
+    expect(rowsBy(perSegment)["fan-out"]?.value).toBe("×1–150");
+  });
+
+  // The inspector calls it a percentage, and so does this — the one place the
+  // two coefficients are told apart in words rather than by their row.
+  it("reads a share as a percentage and an absent one as all", () => {
+    expect(rowsBy(edge({ share: 0.2 }))["share"]?.value).toBe("20%");
+    expect(rowsBy(edge())["share"]?.value).toBe("all");
+  });
+
+  it("says when an async edge is awaited", () => {
+    expect(rowsBy(edge({ mode: "async" }))["mode"]?.value).toBe("async");
+    expect(rowsBy(edge({ mode: "async", awaited: true }))["mode"]?.value).toBe("async, awaited");
+  });
+
+  // Absent optional fields get no row at all, unlike the five that are always
+  // present — there is no useful "breaker: none" to state.
+  it("omits a breaker, fallback and carries that are not declared", () => {
+    const bare = edgeDeclarationRows(edge()).map((row) => row.label);
+    expect(bare).toEqual(["mode", "fan-out", "share", "retry", "timeout"]);
+
+    const full = edgeDeclarationRows(
+      edge({
+        circuitBreaker: { errorThreshold: 0.5, openMs: 1000 },
+        fallback: "shed",
+        carries: ["reads"],
+      }),
+    ).map((row) => row.label);
+    expect(full).toContain("breaker");
+    expect(full).toContain("fallback");
+    expect(full).toContain("carries");
+  });
+});

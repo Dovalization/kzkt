@@ -1,6 +1,6 @@
 import { edgeById, nodeById } from "kzkt/design/lookup";
 
-import { edgeAnchors, edgeApexPoint, edgeMarkBounds } from "@/board/edge-geometry";
+import { edgeAnchors, edgeApexPoint, edgeMarkBounds, edgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { type BoardShowing, type Hit, pickAt, toScreenRect } from "@/board/picking";
@@ -103,16 +103,33 @@ const resolve = (
   point: Point,
   showing: BoardShowing,
 ): Hovered => {
+  /*
+   * The apex, projected — a POINT rather than a box, matching the fallback
+   * `projectedRect` takes for a vanished subject. There is no drawn box to
+   * measure here the way a badge or a disc has one; the apex is the point on
+   * the curve every edge already has a name for (`edgeMarkCentre` starts its
+   * row there too), and it is what keeps the tooltip still while the pointer
+   * moves along the line.
+   */
+  /*
+   * The apex, projected — a POINT rather than a box, matching the fallback
+   * `projectedRect` takes for a vanished subject. There is no drawn box to
+   * measure here the way a badge has one; the apex is what every edge already
+   * names (`edgeMarkCentre` starts its row there too), and it keeps the panel
+   * still while the pointer runs along the curve.
+   */
   if (hit.kind === "edge") {
     const span = edgeSpan(design, components, hit.edgeId);
-    // The apex, projected — a POINT rather than a box, matching the fallback
-    // `projectedRect` takes for a vanished subject. There is no drawn box to
-    // measure here the way a badge or a disc has one; the apex is the point on
-    // the curve every edge already has a name for (`edgeMarkCentre` starts its
-    // row there too), and it is what keeps the tooltip still while the pointer
-    // moves along the line.
     const anchor = span ? projector.project(edgeApexPoint(...span)) : point;
-    return { kind: "edge", id: hit.edgeId, screen: toScreenRect(anchor, anchor) };
+
+    return {
+      kind: "edge",
+      id: hit.edgeId,
+      screen: toScreenRect(anchor, anchor),
+      // Across the chord, away from the bow: the cards sit at the edge's ENDS,
+      // so the along-chord axis is exactly where they are.
+      side: span ? edgePanelSide(...span) : "top",
+    };
   }
 
   if (hit.kind === "edgeBadge") {
@@ -126,6 +143,10 @@ const resolve = (
       id: hit.edgeId,
       mark: hit.mark,
       screen: projectedRect(projector, span && edgeMarkBounds(...span, Math.max(0, slot)), point),
+      // The same side the line's own panel opens on, because they are one panel
+      // now — pointing at a disc and pointing at its edge must not put the
+      // answer in two different places.
+      side: span ? edgePanelSide(...span) : "top",
     };
   }
 

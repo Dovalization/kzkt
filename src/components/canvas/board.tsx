@@ -26,8 +26,7 @@ import {
 
 import { BoardContextMenu } from "./board-context-menu";
 import { useDesignStore } from "./design-provider";
-import { EdgeHoverTooltip } from "./edge-hover-tooltip";
-import { EdgeStatusTooltip } from "./edge-status-tooltip";
+import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
 import { useInteractionStore } from "./interaction-provider";
@@ -415,8 +414,7 @@ export function Board() {
   return (
     <BoardContextMenu hostRef={hostRef}>
       <StatusBadgeTooltip hostRef={hostRef} />
-      <EdgeStatusTooltip hostRef={hostRef} />
-      <EdgeHoverTooltip hostRef={hostRef} />
+      <EdgeOverlayPanel hostRef={hostRef} />
       <ScenarioLog />
       {insertion && (
         <InsertionMenu

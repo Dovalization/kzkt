@@ -1,5 +1,5 @@
 import { type EdgeMarkKind } from "@/board/edge-marks";
-import { type ScreenRect } from "@/board/picking";
+import { type EdgeSide, type ScreenRect } from "@/board/picking";
 
 /**
  * What the pointer is over, and the two questions everything asks about it.
@@ -39,7 +39,19 @@ export type Hovered =
    * the pointer can enter this edge's generous tolerance from either side and
    * both have to land the tooltip in one place.
    */
-  | { kind: "edge"; id: string; screen: ScreenRect }
+  | {
+      kind: "edge";
+      id: string;
+      screen: ScreenRect;
+      /**
+       * Which way the panel should open, from the edge's own geometry.
+       *
+       * Carried rather than chosen by the component, because the component has
+       * no projector and must never hold one — the cost that killed the HTML
+       * overlay. `edgePanelSide` decides it where the geometry already lives.
+       */
+      side: EdgeSide;
+    }
   /** A badge in a node's status badge row, and the box it occupies. */
   | { kind: "badge"; id: string; index: number; screen: ScreenRect }
   /**
@@ -50,7 +62,7 @@ export type Hovered =
    * node's badge row is packed and only an index can say which fault the third
    * disc is.
    */
-  | { kind: "edgeBadge"; id: string; mark: EdgeMarkKind; screen: ScreenRect };
+  | { kind: "edgeBadge"; id: string; mark: EdgeMarkKind; screen: ScreenRect; side: EdgeSide };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.

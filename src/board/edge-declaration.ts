@@ -1,0 +1,138 @@
+import { declaredValues } from "kzkt/simulation/solver";
+
+import type { Edge, RetryPolicy } from "kzkt/design/design";
+
+/**
+ * What an edge was told to do, as label and value.
+ *
+ * **Panel content, not board content, and that distinction was expensive.** An
+ * earlier build drew these on the board as a per-edge chip, on
+ * `docs/DESIGN.md` §2's argument that "a reader who cannot see the fan-out
+ * cannot see why the design fails". It was built, measured against the corpus
+ * and dropped: 25 of 29 declared fan-outs are `1`, the rule that fires on a
+ * fan-out already states the fact with its repair attached, and the effect is
+ * drawn downstream anyway. `docs/MILESTONE-44.md` has the full accounting.
+ *
+ * What survived is the reading itself, in the one place it was always useful —
+ * the panel that opens on the edge you are pointing at.
+ */
+
+export interface EdgeDeclarationRow {
+  label: string;
+  value: string;
+  /**
+   * Whether the edge actually SETS this, as opposed to falling back.
+   *
+   * The panel dims what is unset, which is the rule the marks already follow —
+   * absence is half the encoding. Without it a column of bright `none`s reads
+   * as five equally weighted facts, and the one or two the author chose stop
+   * standing out at all.
+   */
+  isDeclared: boolean;
+  /**
+   * A retry with no timeout: a call that may be attempted N times with no bound
+   * on any one of them. `solve.retry-storm` and `sync.no-timeout-into-saturated`
+   * are both about this pairing, so it is marked rather than left looking like
+   * any other absence.
+   */
+  isHazard?: boolean;
+}
+
+/**
+ * Trailing zeroes dropped, because a fan-out below one is how batching is
+ * spelled — `0.01` means a hundred events per downstream job — and `×0.01`
+ * padded to a fixed width would read as a precision the field does not have.
+ */
+const format = (value: number): string =>
+  Number.isInteger(value) ? value.toString() : parseFloat(value.toFixed(2)).toString();
+
+/**
+ * A multiplier as it reads, collapsing the per-segment case to a range.
+ *
+ * A range rather than a representative value when segments disagree: picking
+ * one would be picking a segment to be honest about, and `bySegment` exists
+ * precisely because a timeline write fans out to every follower while the read
+ * of the same data does not.
+ */
+const describeMultiplier = (values: readonly number[]): string => {
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+
+  return low === high ? `×${format(low)}` : `×${format(low)}–${format(high)}`;
+};
+
+/**
+ * A share reads as a percentage, which is what the inspector calls it too — and
+ * it is where the two coefficients are told apart in words rather than by which
+ * row they happen to sit on. They are NOT one field: `edgeReach` reads `share`
+ * and deliberately not `fanout`, so the same number in each produces the same
+ * load and a different p99. `docs/MILESTONE-44.md`
+ */
+const describeShare = (values: readonly number[]): string => {
+  const low = Math.min(...values) * 100;
+  const high = Math.max(...values) * 100;
+
+  return low === high ? `${format(low)}%` : `${format(low)}–${format(high)}%`;
+};
+
+/**
+ * Every field this edge declares, one per row — including the ones it does not
+ * set, which is the opposite of what the board does with the same facts.
+ *
+ * A reader who opened this asked to be told everything. `timeout none` is the
+ * line the corpus's headline rules fire on, so an absence is a row here where
+ * on the board it would be silence.
+ */
+export const edgeDeclarationRows = (edge: Edge): EdgeDeclarationRow[] => {
+  const fanout = declaredValues<number>(edge.fanout);
+  const share = declaredValues<number>(edge.share);
+  const attempts = declaredValues<RetryPolicy>(edge.retry).map((policy) => policy.attempts);
+  const timeouts = declaredValues<number>(edge.timeoutMs);
+  const breaker = edge.circuitBreaker;
+  const hasRetries = attempts.some((value) => value > 1);
+  const hasFanOut = fanout.some((value) => value !== 1);
+
+  return [
+    {
+      label: "mode",
+      value: edge.mode === "async" && edge.awaited ? "async, awaited" : edge.mode,
+      isDeclared: true,
+    },
+    {
+      label: "fan-out",
+      value: hasFanOut ? describeMultiplier(fanout) : "×1",
+      isDeclared: hasFanOut,
+    },
+    {
+      label: "share",
+      value: share.length > 0 ? describeShare(share) : "all",
+      isDeclared: share.length > 0,
+    },
+    {
+      label: "retry",
+      value: hasRetries ? describeMultiplier(attempts) : "none",
+      isDeclared: hasRetries,
+    },
+    {
+      label: "timeout",
+      value: timeouts.length > 0 ? timeouts.map((value) => `${format(value)}ms`).join("–") : "none",
+      isDeclared: timeouts.length > 0,
+      ...(timeouts.length === 0 && hasRetries ? { isHazard: true } : {}),
+    },
+    ...(breaker === undefined
+      ? []
+      : [
+          {
+            label: "breaker",
+            value: `opens at ${format(breaker.errorThreshold * 100)}%`,
+            isDeclared: true,
+          },
+        ]),
+    ...(edge.fallback === undefined
+      ? []
+      : [{ label: "fallback", value: edge.fallback, isDeclared: true }]),
+    ...(edge.carries === undefined
+      ? []
+      : [{ label: "carries", value: edge.carries.join(", "), isDeclared: true }]),
+  ];
+};

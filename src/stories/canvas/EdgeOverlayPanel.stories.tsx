@@ -1,6 +1,6 @@
 import { expect, waitFor } from "storybook/test";
 
-import { EdgeHoverTooltip } from "@/components/canvas/edge-hover-tooltip";
+import { EdgeOverlayPanel } from "@/components/canvas/edge-panel-overlay";
 
 import { BoardHost, canvasHarness, designScene, EDGE, markAt } from "./harness";
 
@@ -26,7 +26,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * file could put in `args` that would be the live element.
  */
 const meta = {
-  title: "Canvas/EdgeHoverTooltip",
+  title: "Canvas/EdgeOverlayPanel",
   tags: ["autodocs"],
 } satisfies Meta;
 
@@ -34,7 +34,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const onBoard = () => <BoardHost>{(hostRef) => <EdgeHoverTooltip hostRef={hostRef} />}</BoardHost>;
+const onBoard = () => <BoardHost>{(hostRef) => <EdgeOverlayPanel hostRef={hostRef} />}</BoardHost>;
 
 /** The fan-out edge at rest. */
 export const Healthy: Story = {
@@ -50,7 +50,12 @@ export const Healthy: Story = {
   decorators: [
     canvasHarness({
       scene: designScene(),
-      hovered: { kind: "edge", id: EDGE.ordersToRecords, screen: markAt(320, 190) },
+      hovered: {
+        kind: "edge",
+        id: EDGE.ordersToRecords,
+        screen: markAt(320, 190),
+        side: "top",
+      },
     }),
   ],
   render: onBoard,
@@ -62,7 +67,12 @@ export const Failing: Story = {
     canvasHarness({
       scene: designScene(),
       trafficFactor: 12,
-      hovered: { kind: "edge", id: EDGE.ordersToRecords, screen: markAt(320, 190) },
+      hovered: {
+        kind: "edge",
+        id: EDGE.ordersToRecords,
+        screen: markAt(320, 190),
+        side: "top",
+      },
     }),
   ],
   render: onBoard,
