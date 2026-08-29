@@ -74,6 +74,7 @@ a number against reality.
 | `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.               |
 | `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Scoped.           |
 | `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Landing.        |
+| `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim: anchors, routes, orthogonal wiring. Scoped.           |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
