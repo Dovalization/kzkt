@@ -140,20 +140,31 @@ FIRST, and where effort goes when the two compete.
 explicitly and answered: the picture is the thing that has to be reachable by a stranger,
 and nothing about a sign-in wall stops a video being watched.
 
-Three consequences, none of them captured yet:
+Three consequences, ~~none of them captured yet~~ **all three settled at Phase 44
+(2026-08-29)** — and the first one was settled by being disproved:
 
-- **The board must be a view of the document, not a status display.** If a screenshot is the
-  wedge, the screenshot has to communicate the architecture — and today a fan-out of 3, a
-  retry policy, a timeout and a circuit breaker are all in the document and none of them are
-  drawn. `EdgeMarkKind` is `"finding" | "async"`, so what the board renders is mostly how
-  things are FARING rather than what was designed. A reader who cannot see the fan-out
-  cannot see why the design fails.
-- **The starter designs have no topological width.** Every registry scenario is close to a
-  chain, and a chain does not photograph as a system. This is the cheapest of the two to
-  fix: it is a file.
-- **The README still opens in the old order** — format, then gate, then canvas — which is
-  the funnel backwards on the page a stranger actually lands on. Reordering is not worth
-  doing until there is something moving to put at the top, so the two land together.
+- ~~**The board must be a view of the document, not a status display.**~~ — **the premise
+  did not survive being tested.** The claim was that "a reader who cannot see the fan-out
+  cannot see why the design fails", so the board had to draw `fanout`, `retry`, `timeoutMs`
+  and `circuitBreaker`. A chip naming an edge's declared fields was built to satisfy it and
+  is not shipping, on four pieces of evidence: **25 of the corpus's 29 `fanout` declarations
+  are `1`**, so it says nothing on 86% of edges; `fanout.into-loaded-dependency` already
+  states the same fact with its meaning and its repair attached, which a number cannot; the
+  EFFECT is already drawn, in the downstream meter and the edge's own rate; and **widening
+  the starters had already fixed it**, since a fan-out is topological before it is numeric
+  and three branches out of `orders` can be seen.
+
+  What replaces the bullet is a sharper rule: **anything worth seeing on an edge already
+  raises a rule**, so board-resident copies of the document's own values duplicate a surface
+  that explains them better. The one thing that SHOULD be drawn and is not is `Edge.label` —
+  already in the schema, authored, sparse, read in one place and rendered nowhere.
+  `docs/MILESTONE-44.md`
+
+- ~~**The starter designs have no topological width.**~~ — **done.** Four scenarios with
+  real branching, component coverage from 4 of 14 to 12 of 14, every figure re-measured.
+  This turned out to be the fix for the bullet above as well as for itself.
+- ~~**The README still opens in the old order.**~~ — **done**, canvas → files → gate, with a
+  recording at the top. The two landed together as this entry said they should.
 
 ### Rejected
 

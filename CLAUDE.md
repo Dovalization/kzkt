@@ -73,6 +73,7 @@ a number against reality.
 | `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Reopened, and the merge base built. |
 | `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.               |
 | `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Scoped.           |
+| `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Landing.        |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
@@ -563,8 +564,21 @@ matches nothing enforces nothing, silently.
   meter, status in words, five numbers — with no click to reveal them. A popover and a
   toggling card were both built and both removed; `node-geometry.ts` records why
 - Do not build discrete-event simulation. Closed-form propagation plus a fixed point
-- Do not copy code from `another project` — no LICENSE, all rights reserved.
-  The aesthetic and the architectural pattern are fine; the code is not
+- **`another project` may be read AND borrowed from — the author gave permission**,
+  recorded 2026-08-29. This line used to be a flat "do not copy", on the correct reading that
+  a repository with no LICENSE is all rights reserved by default: public visibility on GitHub
+  grants viewing and forking within GitHub, not a licence to copy into another project, and
+  building something non-competing is not a defence either. **The permission is what changes
+  it, not the repository being public** — worth spelling out so nobody re-derives the old rule
+  from the missing LICENSE and blocks on it, and so nobody generalises this to the next
+  unlicensed repository, where the permission does not exist.
+
+  Two things that stay true regardless. Borrowed code still gets **reimplemented against our
+  own types and invariants** — not because of the licence but because this codebase's fences,
+  purity rules and command model are the reason its parts compose. And the durable fix is a
+  LICENSE file on their side, or the permission in writing on ours; a verbal grant is worth
+  exactly as much as the memory of whoever heard it.
+
 - Do not let the LLM layer compute or adjust numbers. It explains and grades only
 - Do not hardcode components, rules or scenarios. Everything loads from the registry corpus
 - Do not put the engine or the registry behind a server round trip. Invariant 12
@@ -603,6 +617,29 @@ Don't resolve these silently — flag them.
   named alias at every position such a value could occupy precisely so this remains a
   one-line change. Re-ask when a component actually cannot be expressed by an archetype
   plus `affects`, not on a schedule. `docs/DESIGN.md` §3
+- **Edge routing, and the sidecar it needs.** Control over an edge's curve is wanted, and
+  the format is not shaped for it: `layout` is `Record<string, LayoutHint>` keyed by NODE
+  id, so waypoints need either edge ids in that same record — which quietly assumes node and
+  edge ids share one namespace — or a new sidecar field. `docs/FORMAT.md` is public API, so
+  this is a format decision before it is a canvas one. Invariant 5 still binds: delete the
+  sidecar and every edge falls back to the computed curve. It also changes what the board
+  should draw — a user who can route an edge routes around crowding themselves, and
+  user-styled edges compete with system-placed annotations for one surface.
+  `docs/MILESTONE-44.md`
+- **Whether a rule's verdict may share an object with the document's own values.** Asked at
+  Phase 44 and left open, because it stopped being a blocker the moment the edge chip was
+  dropped. The precedent is worth knowing before it is asked again: `node-badges.ts` already
+  puts `finding.title` in slot 0 of the same row as solver-derived status and faults, and
+  orders that row **by stability** — "everything after it comes and goes with the traffic
+  slider… at slot 0 it holds still." So the board's answer today is yes, most-stable first.
+- ~~Whether the board should draw the document's own values~~ — **asked and answered no
+  (2026-08-29).** An edge chip naming `fanout`, `retry` and a missing timeout was built and
+  dropped: 25 of the corpus's 29 `fanout` declarations are `1`, the rule that fires on it
+  already states the fact with its repair attached, the effect is drawn downstream anyway,
+  and widening the starters had already made fan-out visible topologically. The rule that
+  came out of it — **anything worth seeing on an edge already raises a rule** — is the one
+  to re-argue against, not the chip. What SHOULD be drawn and is not is `Edge.label`, which
+  is in the schema, authored, sparse, and rendered nowhere. `docs/MILESTONE-44.md`
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"` — **now load-bearing**: the
   git-native arc puts versioned files in user repos, where they live forever. Designed
