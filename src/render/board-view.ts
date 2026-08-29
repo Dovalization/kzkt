@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
+import { candidateAnchors, resolveEdgeAnchors } from "@/board/edge-anchors";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
@@ -41,7 +42,10 @@ import {
   typeIconResolver,
 } from "./type-icons";
 
+import type { EdgeEndpoint } from "@/board/edge-geometry";
 import type { EdgeMarkKind } from "@/board/edge-marks";
+import type { EdgeSide } from "@/board/picking";
+import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
@@ -329,6 +333,26 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroups);
     else groups.clear();
 
+    /*
+     * Which sides each node offers a drag from — resolved from the whole design,
+     * because a candidate depends on which sides that node's other edges already
+     * receive on. Lazy per node: only an addressed card draws them, and on a
+     * board of twenty nodes that is one.
+     */
+    const toCandidates = (nodeId: string): { side: EdgeSide; point: Point }[] => {
+      const design = loop.design;
+      if (!design) return [];
+
+      const lookup = (id: string): EdgeEndpoint | undefined => {
+        const renderable = byId.get(id);
+        return renderable
+          ? { position: renderable.position, component: renderable.component }
+          : undefined;
+      };
+
+      return candidateAnchors(design, lookup, nodeId, resolveEdgeAnchors(design, lookup));
+    };
+
     const renderables = loop.design
       ? renderableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
@@ -366,6 +390,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.pending !== undefined,
       loop.nodeFindings,
       tier,
+      toCandidates,
     );
     const typeIcon = typeIconResolver("canvas-label-dim");
     renderIcons(nodeStage, iconPool, renderables, (renderable) => {

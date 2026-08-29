@@ -4,7 +4,14 @@ import { type DesignStore } from "kzkt/design/store";
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
-import { boardShowing, hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
+import {
+  boardShowing,
+  type EdgeSide,
+  hitNodeId,
+  nodesInScreenRect,
+  pickAt,
+  toScreenRect,
+} from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
 import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/store";
 
@@ -136,6 +143,7 @@ export function attachViewportControls({
   const connect = (
     fromNode: string,
     fromPort: string,
+    fromSide: EdgeSide,
     toNode: string,
     toPort: string | undefined,
   ) => {
@@ -143,16 +151,35 @@ export function attachViewportControls({
     const target = nodeById(design.getState().design, toNode);
     const mode = (target ? components.get(target.component) : undefined)?.inboundEdgeMode;
 
+    const edgeId = crypto.randomUUID();
+
+    /*
+     * The edge and its pinned side land as ONE command, so connecting is one
+     * undo rather than two — and so an undo can never leave a route pointing at
+     * an edge that no longer exists.
+     *
+     * Only the side the drag STARTED from is pinned. Where it lands is a place
+     * the pointer happened to be, and the router picks the target's side from
+     * geometry better than a drop position does; the side pulled from is the
+     * one part of the gesture that was a decision.
+     */
     design.getState().dispatch(
       {
-        op: "addEdge",
-        edge: {
-          id: crypto.randomUUID(),
-          from: { node: fromNode, port: fromPort },
-          to: { node: toNode, ...(toPort ? { port: toPort } : {}) },
-          mode: mode ?? "sync",
-          fanout: 1,
-        },
+        op: "batch",
+        label: "connected",
+        commands: [
+          {
+            op: "addEdge",
+            edge: {
+              id: edgeId,
+              from: { node: fromNode, port: fromPort },
+              to: { node: toNode, ...(toPort ? { port: toPort } : {}) },
+              mode: mode ?? "sync",
+              fanout: 1,
+            },
+          },
+          { op: "setEdgeRoute", edgeId, route: { from: { side: fromSide } } },
+        ],
       },
       "connected",
     );
@@ -239,9 +266,13 @@ export function attachViewportControls({
     // the gesture: edges are pulled from the side that calls, and grabbing the
     // receiving end is how you miss a small target, not a second way to wire.
     if (hit.kind === "port" && hit.side === "out") {
-      interaction
-        .getState()
-        .setGesture({ kind: "connect", fromNode: hit.nodeId, fromPort: hit.port, toScreen: point });
+      interaction.getState().setGesture({
+        kind: "connect",
+        fromNode: hit.nodeId,
+        fromPort: hit.port,
+        fromSide: hit.anchorSide,
+        toScreen: point,
+      });
       return;
     }
 
@@ -374,6 +405,7 @@ export function attachViewportControls({
       connect(
         gesture.fromNode,
         gesture.fromPort,
+        gesture.fromSide,
         targetNode,
         target?.kind === "port" ? target.port : undefined,
       );

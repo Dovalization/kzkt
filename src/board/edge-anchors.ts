@@ -249,3 +249,45 @@ export function resolveEdgeAnchors(
     return attachments.set(edge.id, { from, fromSide, to, toSide });
   }, new Map());
 }
+
+/**
+ * Which sides of a node an edge could be dragged FROM, and where each sits.
+ *
+ * **The affordance has to match the board, and for a while it did not.** Ports
+ * were drawn on the left and right only — `portAnchors`, unchanged since before
+ * anchors went to four sides — so a card offered two places to start a drag
+ * while its existing edges demonstrably left from four. The dots contradicted
+ * the lines beside them.
+ *
+ * Two things narrow the list. The archetype's own `out` sides, so a queue still
+ * reads as a pipe and only offers its right. And any side already RECEIVING,
+ * because a side carries one direction: several edges may converge on an input,
+ * nothing may leave it. That rule lives here, in what the editor offers, rather
+ * than in the schema — `CLAUDE.md` forbids a validation gate, and invariant 7
+ * says a questionable topology gets a rule rather than a refusal, so a
+ * hand-written file that does this still loads, simulates and draws.
+ */
+export const candidateAnchors = (
+  design: Design,
+  lookup: EndpointLookup,
+  nodeId: string,
+  attachments: ReadonlyMap<string, EdgeAttachment>,
+): { side: Side; point: Point }[] => {
+  const here = lookup(nodeId);
+  if (!here) return [];
+
+  const archetype: Archetype | undefined = here.component?.archetype;
+  const allowed = archetype ? ARCHETYPE_SIDES[archetype].out : ALL_SIDES;
+
+  // Sides this node is already receiving on, which nothing may leave from.
+  const receiving = new Set(
+    design.edges.flatMap((edge) => {
+      const attachment = attachments.get(edge.id);
+      return attachment && edge.to.node === nodeId ? [attachment.toSide] : [];
+    }),
+  );
+
+  return allowed
+    .filter((side) => !receiving.has(side))
+    .map((side) => ({ side, point: pointOnSide(here.position, side, 0.5) }));
+};

@@ -1,16 +1,17 @@
 import { nodeById } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
-import { type EdgeAttachment, resolveEdgeAnchors } from "./edge-anchors";
+import { candidateAnchors, type EdgeAttachment, resolveEdgeAnchors } from "./edge-anchors";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
-import { portAnchors, portBounds } from "./port-geometry";
+import { PORT_RADIUS, portAnchors } from "./port-geometry";
 
-import type { Point, Projector } from "./projection";
+import type { EdgeEndpoint } from "./edge-geometry";
+import type { Point, Projector, WorldRect } from "./projection";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState } from "kzkt/simulation/output";
@@ -144,7 +145,16 @@ export type Hit =
    * only way the two cannot disagree.
    */
   | { kind: "badge"; nodeId: string; index: number }
-  | { kind: "port"; nodeId: string; port: string; side: "in" | "out" }
+  /**
+   * A place an edge can be dragged FROM.
+   *
+   * `port` is the semantic one the document names, `anchorSide` the geometry it
+   * leaves by. Both, because they answer different questions and the second is
+   * new: every component declares at most one port per direction, so `port` can
+   * only ever be "the out port", while the SIDE is a real choice the drag makes
+   * and the route remembers.
+   */
+  | { kind: "port"; nodeId: string; port: string; side: "in" | "out"; anchorSide: EdgeSide }
   /**
    * A disc on an edge's curve: its worst finding, or its mode.
    *
@@ -208,11 +218,29 @@ const hitWithin = (
   groupSizes: readonly number[],
   /** Whether this node is hovered or selected, which is when its plates are drawn. */
   isAddressed: boolean,
+  /** The sides this node offers a drag from, which is what it draws. */
+  candidates: readonly { side: EdgeSide; point: Point }[],
 ): Hit | undefined => {
-  const port = component
-    ? portAnchors(position, component).find((anchor) => containsPoint(portBounds(anchor), world))
+  /*
+   * The CANDIDATE sides, which is what the card draws. `portAnchors` supplies
+   * the semantic port name — there is only ever one per direction — while the
+   * side comes from the geometry the drag actually starts on.
+   */
+  const outPort = component
+    ? portAnchors(position, component).find((anchor) => anchor.side === "out")
     : undefined;
-  if (port) return { kind: "port", nodeId, port: port.key, side: port.side };
+  const candidate = candidates.find((anchor) =>
+    containsPoint(candidateBounds(anchor.point), world),
+  );
+  if (candidate && outPort) {
+    return {
+      kind: "port",
+      nodeId,
+      port: outPort.key,
+      side: "out",
+      anchorSide: candidate.side,
+    };
+  }
 
   /*
    * The plates, and only while they are DRAWN.
@@ -272,6 +300,24 @@ export function pickAt(
   const world = projector.unprojectGround(screenPoint);
   if (!world) return undefined;
 
+  /*
+   * Resolved BEFORE the node loop, because the candidate sides a card offers
+   * depend on which sides its edges already receive on — a whole-design answer.
+   * It used to sit below, with the edge hit tests that were its only readers,
+   * and moving the first reader above it turned every `pointermove` into a
+   * temporal-dead-zone throw.
+   */
+  const positions = resolvePositions(design);
+  const attachments = toAttachments(design, components, positions);
+
+  const endpointLookup = (nodeId: string): EdgeEndpoint | undefined => {
+    const position = positions.get(nodeId);
+    if (!position) return undefined;
+
+    const node = nodeById(design, nodeId);
+    return { position, component: node ? components.get(node.component) : undefined };
+  };
+
   const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
       const hit = hitWithin(
@@ -281,6 +327,10 @@ export function pickAt(
         world,
         showing.marks?.get(node.id) ?? [],
         showing.addressed?.has(node.id) ?? false,
+        // Only an ADDRESSED node draws candidates, so only one offers them.
+        showing.addressed?.has(node.id) === true
+          ? candidateAnchors(design, endpointLookup, node.id, attachments)
+          : [],
       );
       if (!hit) return nearest;
 
@@ -296,9 +346,6 @@ export function pickAt(
   // Nodes are drawn over edges, so they win the pointer over them too.
   if (nearestNode) return nearestNode.hit;
 
-  const positions = resolvePositions(design);
-  const attachments = toAttachments(design, components, positions);
-
   // A disc is drawn ON the line, so it takes the pointer from it. Without this
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
@@ -309,8 +356,16 @@ export function pickAt(
   );
 }
 
-/** Which way a panel about an edge opens. */
+/** Which way a panel about an edge opens, and which side an edge attaches on. */
 export type EdgeSide = "top" | "bottom" | "left" | "right";
+
+/** A candidate anchor's hit box. Generous, the way a port's always was. */
+const candidateBounds = (point: Point): WorldRect => ({
+  minX: point.x - PORT_RADIUS,
+  maxX: point.x + PORT_RADIUS,
+  minY: point.y - PORT_RADIUS,
+  maxY: point.y + PORT_RADIUS,
+});
 
 /**
  * A group's own region, checked last of all — groups draw BEHIND everything

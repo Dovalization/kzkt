@@ -15,13 +15,14 @@ import {
   utilisationFillBounds,
 } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
-import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
+import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 import { BADGE_LEVEL_COLOUR, isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
 import { PALETTE, themeColour } from "./theme";
 
+import type { EdgeSide } from "@/board/picking";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
@@ -158,6 +159,16 @@ interface CardContext {
    * this is something the eye has to resolve as a symbol or a word.
    */
   tier: DetailTier;
+  /**
+   * The sides this node offers a drag FROM, or none when it is not addressed.
+   *
+   * Passed in rather than derived: a candidate depends on which sides the
+   * node's other edges already receive on, which is a whole-design question and
+   * exactly the one `resolveEdgeAnchors` answers. A card cannot work it out
+   * alone, which is the same reason its edges' attachment points are decided
+   * elsewhere.
+   */
+  candidates: readonly { side: EdgeSide; point: Point }[];
 }
 
 /**
@@ -179,6 +190,8 @@ export const renderNodes = (
   nodeFindings: ReadonlyMap<string, Finding>,
   /** How much a card says at this zoom. `shape` keeps only what survives being small. */
   tier: DetailTier,
+  /** The sides a node offers a drag from — see `candidateAnchors`. */
+  toCandidates: (nodeId: string) => readonly { side: EdgeSide; point: Point }[],
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -219,6 +232,10 @@ export const renderNodes = (
       isConnecting,
       finding: nodeFindings.get(renderable.id),
       tier,
+      candidates:
+        selected || hoveredNode === renderable.id || isConnecting
+          ? toCandidates(renderable.id)
+          : [],
     });
   });
 };
@@ -227,7 +244,7 @@ const drawCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state }: RenderableNode,
-  { selected, isAddressed, isConnecting, finding, tier }: CardContext,
+  { selected, isAddressed, isConnecting, finding, tier, candidates }: CardContext,
 ): void => {
   graphics.clear();
 
@@ -303,21 +320,26 @@ const drawCard = (
 
   if (!component) return;
 
-  // Six bright dots per node were competing with every state channel on the
-  // board for attention, and they are only actionable during a drag. Faded at
-  // rest, full while you are on the node or already pulling an edge — which is
-  // when you need to see every port, not just this node's.
   // Only while a drag is possible. At rest the dots that matter are the ones
   // `renderEdges` draws at each edge's real attachment; these are the CANDIDATE
-  // ports, and showing both at once is two vocabularies for one dot.
+  // sides, and showing both at once is two vocabularies for one dot.
   if (!isConnecting && !isAddressed) return;
 
-  portAnchors(position, component).forEach((anchor) => {
-    const centre = projector.project(anchor.point);
-    graphics.circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale)).fill({
-      color: anchor.side === "out" ? PALETTE.portOut : PALETTE.portIn,
-      alpha: 0.95,
-    });
+  /*
+   * FOUR sides, or however many the archetype offers — not the left-and-right
+   * pair `portAnchors` draws.
+   *
+   * The affordance used to contradict the board: a card offered two places to
+   * start a drag while its own edges left from four, because `portAnchors` had
+   * not moved since before anchors did. What is offered here is what
+   * `candidateAnchors` decides and what `pickAt` hit-tests, so the dots, the
+   * targets and the routes are one answer.
+   */
+  candidates.forEach((candidate) => {
+    const centre = projector.project(candidate.point);
+    graphics
+      .circle(centre.x, centre.y, Math.max(2, PORT_RADIUS * scale))
+      .fill({ color: PALETTE.portOut, alpha: 0.95 });
   });
 };
 

@@ -4,6 +4,8 @@ import { GRID_STEP, type SnapStep } from "@/board/grid";
 import { type Hovered } from "@/board/hovered";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 
+import type { EdgeSide } from "@/board/picking";
+
 /**
  * Everything about how you are looking at the document, and nothing that is the
  * document.
@@ -46,7 +48,20 @@ export type Gesture =
    * Pulling an edge out of an output port. Held until release, which is what
    * decides whether it becomes a connection or an insertion.
    */
-  | { kind: "connect"; fromNode: string; fromPort: string; toScreen: Point }
+  | {
+      kind: "connect";
+      fromNode: string;
+      fromPort: string;
+      /**
+       * The side the drag started on, which the finished edge pins.
+       *
+       * Without it the router would choose a side from where the target ended
+       * up — and quietly overrule the one the user actually pulled from, which
+       * is the only part of a drag that is a decision rather than a gesture.
+       */
+      fromSide: EdgeSide;
+      toScreen: Point;
+    }
   | {
       kind: "marquee";
       fromScreen: Point;
