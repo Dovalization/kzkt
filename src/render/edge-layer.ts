@@ -203,6 +203,7 @@ const offsetPath = (
   start: Point,
   end: Point,
   offset: number,
+  taper: number,
 ): Point[] => {
   if (offset === 0) return [...points];
 
@@ -213,7 +214,29 @@ const offsetPath = (
   // the shift has to be too or it would scale with the zoom twice.
   const shift = { x: (-dy / span) * offset, y: (dx / span) * offset };
 
-  return points.map((point) => ({ x: point.x + shift.x, y: point.y + shift.y }));
+  /*
+   * The offset TAPERS to nothing over the last stretch, so a track riding beside
+   * the line arrives on it.
+   *
+   * Only the read track sits at offset zero, so only the read track met the
+   * arrowhead; the write track ran parallel and stopped in mid-air beside it,
+   * which reads as one flow terminating and another giving up. Both go to the
+   * same place, and funnelling them into the one head is what says so.
+   */
+  const lengths = points.reduce<number[]>((run, point, index) => {
+    const previous = points[index - 1];
+    if (!previous) return [0];
+    const last = run[run.length - 1] ?? 0;
+    return [...run, last + Math.hypot(point.x - previous.x, point.y - previous.y)];
+  }, []);
+  const total = lengths[lengths.length - 1] ?? 0;
+
+  return points.map((point, index) => {
+    const remaining = total - (lengths[index] ?? 0);
+    const fraction = taper > 0 ? Math.min(1, remaining / taper) : 1;
+
+    return { x: point.x + shift.x * fraction, y: point.y + shift.y * fraction };
+  });
 };
 
 /** How much a corner is rounded, in world units, before the zoom is applied. */
@@ -362,6 +385,7 @@ export const renderEdges = (
             startScreen,
             endScreen,
             track.offset * projector.scaleAt(bowPoint),
+            TRACK_TAPER * projector.scaleAt(bowPoint),
           ),
           {
             /*
@@ -377,6 +401,9 @@ export const renderEdges = (
             phase: -elapsedSeconds * FLOW_SPEED * track.speed,
             color: track.colour,
             width: width * 1.35,
+            // Clear of the arrowhead, which is drawn after this and is opaque.
+            // `cos` because the barbs reach back along the shaft, not across it.
+            trimEnd: ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD) * projector.scaleAt(bowPoint),
             ...(track.pattern ? { pattern: track.pattern } : {}),
           },
         );
@@ -540,6 +567,13 @@ const renderEdgeBadge = (
  * at any zoom. Against a 192-unit card it read as a tick rather than as an
  * arrow the moment it became visible.
  */
+/**
+ * How far before the end an offset track rejoins the centre line, in world
+ * units. A little more than the arrowhead is long, so the merge has finished by
+ * the time the head begins.
+ */
+const TRACK_TAPER = 34;
+
 const ARROWHEAD_SIZE = 15;
 
 /**

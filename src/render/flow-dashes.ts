@@ -148,6 +148,8 @@ export interface DashStyle {
   /** Defaults to the read track's weave; `WRITE_DASH` is the write track's. */
   pattern?: { length: number; gap: number };
   alpha?: number;
+  /** Distance to leave clear at the end of the path, in the path's own units. */
+  trimEnd?: number;
 }
 
 /**
@@ -174,7 +176,16 @@ export const strokeFlowDashes = (
     return [...lengths, last + Math.hypot(point.x - previous.x, point.y - previous.y)];
   }, []);
 
-  const total = cumulative[cumulative.length - 1] ?? 0;
+  /*
+   * Shortened at the far end, so the traffic stops where the arrowhead starts.
+   *
+   * A dash track is drawn wider than the line it rides — `width * 1.35` — so the
+   * last dash squeezed out around the head's barbs and read as the flow
+   * leaking through a solid mark. Trimming the WALK rather than the path keeps
+   * the geometry one polyline: every reader still sees the same shape, and only
+   * the dashes stop short.
+   */
+  const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEnd ?? 0);
   if (total <= 0) return;
 
   const pattern = style.pattern ?? DASH;
