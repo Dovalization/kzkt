@@ -110,59 +110,17 @@ describe("routing around the cards", () => {
   });
 });
 
-describe("choosing a side when the one it wants is taken", () => {
+describe("a side that already emits", () => {
   /*
-   * The board defect: `b` already emits upward, so an edge arriving from above
-   * cannot also take `top` — a side carries one direction. The fallback has to
-   * be the next best DIRECTION, and the source here is up and to the left.
+   * `b` emits upward and is also called from directly above. Both edges take
+   * `top`, because the thing that cannot be shared is a PORT and the slots
+   * along a side are derived one per edge — so the two never coincide.
    *
-   * The old static table named `right` as `top`'s runner-up for every target
-   * above the card, so this edge crossed the whole width of `b` behind it and
-   * turned back in from the far side.
+   * Enforcing it a side at a time was the wrong grain: the arriving edge was
+   * pushed onto a horizontal side and had to travel around the card to reach
+   * it, a detour for a constraint that was never about sides.
    */
-  const upAndLeft: Record<string, Point> = {
-    source: { x: -200, y: 500 },
-    b: { x: 0, y: 0 },
-    above: { x: 0, y: 400 },
-  };
-
-  const twoEdges: Design = {
-    schema: "sdc/design@1",
-    title: "sides",
-    nodes: Object.keys(upAndLeft).map((id) => ({
-      id,
-      component: "compute.app_server",
-      replicas: 1,
-    })),
-    edges: [
-      { id: "b-above", from: { node: "b" }, to: { node: "above" }, mode: "sync", fanout: 1 },
-      { id: "source-b", from: { node: "source" }, to: { node: "b" }, mode: "sync", fanout: 1 },
-    ],
-    layout: Object.fromEntries(
-      Object.entries(upAndLeft).map(([id, at]) => [id, { x: at.x, y: at.y }]),
-    ),
-  };
-
-  it("falls back to the side the other node actually lies on", () => {
-    const anchors = resolveEdgeAnchors(twoEdges, lookupIn(upAndLeft));
-
-    expect(anchors.get("b-above")?.fromSide).toBe("top");
-    expect(anchors.get("source-b")?.toSide).toBe("left");
-  });
-});
-
-describe("the card an edge is arriving at", () => {
-  /*
-   * The board defect, and the one the cards-as-obstacles set was excluding by
-   * name. `b` already emits upward, so an edge from directly above arrives on a
-   * horizontal side — and the run reaching that side dropped through the whole
-   * card and turned back out to its own anchor.
-   *
-   * The stubs cannot avoid the card they start on and do not have to: a segment
-   * leaving a boundary covers none of the box, so only the run between them is
-   * ever scored.
-   */
-  const fromAbove: Record<string, Point> = {
+  const bothWantTop: Record<string, Point> = {
     source: { x: -72, y: 330 },
     b: { x: 0, y: 0 },
     above: { x: 214, y: 330 },
@@ -170,8 +128,8 @@ describe("the card an edge is arriving at", () => {
 
   const design: Design = {
     schema: "sdc/design@1",
-    title: "arriving",
-    nodes: Object.keys(fromAbove).map((id) => ({
+    title: "sides",
+    nodes: Object.keys(bothWantTop).map((id) => ({
       id,
       component: "compute.app_server",
       replicas: 1,
@@ -181,18 +139,72 @@ describe("the card an edge is arriving at", () => {
       { id: "source-b", from: { node: "source" }, to: { node: "b" }, mode: "sync", fanout: 1 },
     ],
     layout: Object.fromEntries(
-      Object.entries(fromAbove).map(([id, at]) => [id, { x: at.x, y: at.y }]),
+      Object.entries(bothWantTop).map(([id, at]) => [id, { x: at.x, y: at.y }]),
+    ),
+  };
+
+  it("still receives, at a port of its own", () => {
+    const anchors = resolveEdgeAnchors(design, lookupIn(bothWantTop));
+    const leaving = anchors.get("b-above");
+    const arriving = anchors.get("source-b");
+
+    expect(leaving?.fromSide).toBe("top");
+    expect(arriving?.toSide).toBe("top");
+    expect(arriving?.to.x).not.toBe(leaving?.from.x);
+  });
+});
+
+describe("the card an edge is arriving at", () => {
+  /*
+   * A queue receives on its left and nowhere else, so an edge from directly
+   * above has to reach a side its source does not face — and the run getting
+   * there dropped through the whole card before turning back out to the anchor.
+   *
+   * That is why the two cards an edge JOINS are obstacles like any other. The
+   * stubs cannot avoid the card they start on and do not have to: a segment
+   * leaving a boundary covers none of the box, so only the run is ever scored.
+   */
+  const ontoAQueue: Record<string, Point> = { source: { x: -72, y: 330 }, queue: { x: 0, y: 0 } };
+
+  const lookup = (nodeId: string): EdgeEndpoint | undefined => {
+    const position = ontoAQueue[nodeId];
+    if (!position) return undefined;
+
+    return {
+      position,
+      component: { archetype: nodeId === "queue" ? "queue" : "service" } as ComponentDefinition,
+    };
+  };
+
+  const design: Design = {
+    schema: "sdc/design@1",
+    title: "arriving",
+    nodes: Object.keys(ontoAQueue).map((id) => ({
+      id,
+      component: "compute.app_server",
+      replicas: 1,
+    })),
+    edges: [
+      {
+        id: "source-queue",
+        from: { node: "source" },
+        to: { node: "queue" },
+        mode: "sync",
+        fanout: 1,
+      },
+    ],
+    layout: Object.fromEntries(
+      Object.entries(ontoAQueue).map(([id, at]) => [id, { x: at.x, y: at.y }]),
     ),
   };
 
   it("is not something that edge may cut through to reach its own anchor", () => {
-    const anchors = resolveEdgeAnchors(design, lookupIn(fromAbove));
-    const arriving = anchors.get("source-b");
+    const arriving = resolveEdgeAnchors(design, lookup).get("source-queue");
     if (!arriving) throw new Error("the edge lost its attachment");
 
     expect(arriving.toSide).toBe("left");
     expect(
-      intrusion(edgePath(arriving.from, arriving.to, arriving), fromAbove.b as Point),
+      intrusion(edgePath(arriving.from, arriving.to, arriving), ontoAQueue.queue as Point),
     ).toBeLessThan(1);
   });
 });

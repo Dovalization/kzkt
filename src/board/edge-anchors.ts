@@ -150,18 +150,19 @@ interface Claim {
 }
 
 /**
- * Which side each end of each edge wants, with a node's two directions kept
- * apart.
+ * Which side each end of each edge wants.
  *
- * **A side carries one direction, decided by whichever edge claims it first.**
- * That is "a port cannot be both an input and an output", generalised to the
- * thing that actually exists on a card. Several edges may converge on one input
- * side; nothing may leave it. Ties break by edge order, which is stable because
- * `canonicalDesignForm` sorts the array.
+ * **A port carries one direction; a side carries as many as it likes.** The
+ * exclusivity is real and it needs no bookkeeping, because a port IS a slot and
+ * `resolveEdgeAnchors` derives a distinct one per edge — an arrival and a
+ * departure sharing a side simply land at different fractions along it.
+ *
+ * It was enforced a side at a time and that was the wrong grain. A card whose
+ * top already emitted could not also receive from directly above, so the
+ * arriving edge was pushed onto a horizontal side and had to travel around to
+ * reach it — a detour to honour a constraint that was never about sides.
  */
 const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
-  const directionBySide = new Map<string, "in" | "out">();
-
   const claim = (
     edge: Edge,
     end: "from" | "to",
@@ -179,8 +180,7 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
     const allowed = archetype ? ARCHETYPE_SIDES[archetype][direction] : ALL_SIDES;
 
     /*
-     * A pinned side wins outright, including over the archetype's own list and
-     * over a side already taken the other way.
+     * A pinned side wins outright, including over the archetype's own list.
      *
      * Somebody aimed this edge deliberately, and a generator quietly moving it
      * back is worse than a board that looks briefly odd — the override exists
@@ -188,18 +188,15 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
      * questionable shape is a rule's business, not this function's; invariant 7.
      */
     const pinned = design.routes?.[edge.id]?.[end]?.side;
-
-    // Otherwise: the best allowed side this node is not already using the
-    // other way.
     const preferred = sidesTowards(at, towards).filter((side) => allowed.includes(side));
-    const free = preferred.find(
-      (side) => (directionBySide.get(`${nodeId}:${side}`) ?? direction) === direction,
-    );
-    const side = pinned ?? free ?? preferred[0] ?? "right";
 
-    directionBySide.set(`${nodeId}:${side}`, direction);
-
-    return { edgeId: edge.id, end, nodeId, side, towards };
+    return {
+      edgeId: edge.id,
+      end,
+      nodeId,
+      side: pinned ?? preferred[0] ?? "right",
+      towards,
+    };
   };
 
   return design.edges.flatMap((edge) => {
@@ -372,19 +369,14 @@ const clearTurns = (
  * while its existing edges demonstrably left from four. The dots contradicted
  * the lines beside them.
  *
- * Two things narrow the list. The archetype's own `out` sides, so a queue still
- * reads as a pipe and only offers its right. And any side already RECEIVING,
- * because a side carries one direction: several edges may converge on an input,
- * nothing may leave it. That rule lives here, in what the editor offers, rather
- * than in the schema — `CLAUDE.md` forbids a validation gate, and invariant 7
- * says a questionable topology gets a rule rather than a refusal, so a
- * hand-written file that does this still loads, simulates and draws.
+ * One thing narrows the list: the archetype's own `out` sides, so a queue still
+ * reads as a pipe and only offers its right. Sides already RECEIVING used to be
+ * cut too, and that went with the side-wide direction rule — an edge may leave
+ * a side another edge arrives on, because the two get different ports.
  */
 export const candidateAnchors = (
-  design: Design,
   lookup: EndpointLookup,
   nodeId: string,
-  attachments: ReadonlyMap<string, EdgeAttachment>,
 ): { side: Side; point: Point }[] => {
   const here = lookup(nodeId);
   if (!here) return [];
@@ -392,15 +384,5 @@ export const candidateAnchors = (
   const archetype: Archetype | undefined = here.component?.archetype;
   const allowed = archetype ? ARCHETYPE_SIDES[archetype].out : ALL_SIDES;
 
-  // Sides this node is already receiving on, which nothing may leave from.
-  const receiving = new Set(
-    design.edges.flatMap((edge) => {
-      const attachment = attachments.get(edge.id);
-      return attachment && edge.to.node === nodeId ? [attachment.toSide] : [];
-    }),
-  );
-
-  return allowed
-    .filter((side) => !receiving.has(side))
-    .map((side) => ({ side, point: pointOnSide(here.position, side, 0.5) }));
+  return allowed.map((side) => ({ side, point: pointOnSide(here.position, side, 0.5) }));
 };

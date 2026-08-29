@@ -1,7 +1,7 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
-import { candidateAnchors, resolveEdgeAnchors } from "@/board/edge-anchors";
+import { candidateAnchors } from "@/board/edge-anchors";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
@@ -333,12 +333,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroups);
     else groups.clear();
 
-    /*
-     * Which sides each node offers a drag from — resolved from the whole design,
-     * because a candidate depends on which sides that node's other edges already
-     * receive on. Lazy per node: only an addressed card draws them, and on a
-     * board of twenty nodes that is one.
-     */
+    // Which sides each node offers a drag from. Lazy per node: only an
+    // addressed card draws them, and on a board of twenty nodes that is one.
     const toCandidates = (nodeId: string): { side: EdgeSide; point: Point }[] => {
       const design = loop.design;
       if (!design) return [];
@@ -350,7 +346,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           : undefined;
       };
 
-      return candidateAnchors(design, lookup, nodeId, resolveEdgeAnchors(design, lookup));
+      return candidateAnchors(lookup, nodeId);
     };
 
     const renderables = loop.design

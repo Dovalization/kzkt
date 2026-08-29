@@ -328,9 +328,7 @@ export function pickAt(
         showing.marks?.get(node.id) ?? [],
         showing.addressed?.has(node.id) ?? false,
         // Only an ADDRESSED node draws candidates, so only one offers them.
-        showing.addressed?.has(node.id) === true
-          ? candidateAnchors(design, endpointLookup, node.id, attachments)
-          : [],
+        showing.addressed?.has(node.id) === true ? candidateAnchors(endpointLookup, node.id) : [],
       );
       if (!hit) return nearest;
 
