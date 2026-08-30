@@ -59,20 +59,6 @@ jobs:
       - name: kzkt check
         run: pnpm kzkt check kzkt --format github
 
-      # The same findings, again, as SARIF — a second run rather than a tee,
-      # because a report is a pure function of the design and running it twice
-      # is cheaper than plumbing two writers through one command.
-      - name: kzkt check --format sarif
-        if: always()
-        run: pnpm kzkt check kzkt --format sarif --fail-on never > kzkt.sarif
-
-      - name: Upload to code scanning
-        if: always()
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: kzkt.sarif
-          category: kzkt
-
       # Design files drift into hand-formatted variants that diff noisily
       # forever unless something says so. `terraform fmt -check`'s job.
       - name: kzkt fmt --check
@@ -91,7 +77,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           git worktree add ../base "origin/${{ github.base_ref }}"
-          pnpm kzkt diff ../base kzkt --format markdown | tee diff.md
+          # `--silent` for the reason the SARIF step needs it: the banner would
+          # otherwise be the first two lines of the comment body.
+          pnpm --silent kzkt diff ../base kzkt --format markdown | tee diff.md
 
       # `--edit-last` so nine pushes leave one comment rather than nine. A fork
       # PR gets a read-only token and this step cannot post at all, which is why
@@ -104,3 +92,31 @@ jobs:
         run: |
           gh pr comment "${{ github.event.number }}" --body-file diff.md --edit-last \
             || gh pr comment "${{ github.event.number }}" --body-file diff.md
+
+      # ── reporting, after every gate ────────────────────────────────────
+      #
+      # Last on purpose. These sat between `check` and `fmt --check`, and when
+      # the upload failed the two gates below it were SKIPPED rather than run —
+      # so the workflow reported a failure that said nothing about the designs,
+      # and the steps that would have said something never ran. A gate must not
+      # be hostage to the thing that reports it.
+      # The same findings, again, as SARIF — a second run rather than a tee,
+      # because a report is a pure function of the design and running it twice
+      # is cheaper than plumbing two writers through one command.
+      #
+      # `--silent`, and it is load-bearing rather than tidy: pnpm writes its
+      # `> pkg@version` lifecycle banner to STDOUT, so a redirect captures it and
+      # the file is no longer JSON. This workflow had never once passed — 27
+      # failures out of 30 runs, every one of them "Invalid SARIF. JSON syntax
+      # error: Unexpected token '>'". A gate that is always red is a gate nobody
+      # reads, which is the failure this repository exists to demonstrate against.
+      - name: kzkt check --format sarif
+        if: always()
+        run: pnpm --silent kzkt check kzkt --format sarif --fail-on never > kzkt.sarif
+
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: kzkt.sarif
+          category: kzkt
