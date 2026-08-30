@@ -4834,3 +4834,64 @@ turned up something better: `edgeAnchorPoint` and `edgeAnchors` were **dead in `
 alive by three tests that were therefore pinning a left/right placement the board does not
 draw — and passing, because both ends were wrong together. `portAnchors` is `outPortKey`
 now, which is what it had become. 183 lines deleted, and no skipped tests left in the suite.
+
+## Phase 40 — propose from the canvas, and the gate says what changed
+
+A branch stops being somewhere work sits and becomes something you can ask for. And the gate
+stops only saying what is wrong with a design, and starts saying what CHANGED about it — the
+one thing on a pull request that needs a solver to produce.
+
+### `kzkt diff <base>` is its own command, and CI decided that
+
+The scope left the choice to "the flag list once it exists". What settled it was not taste: a
+pull request from a fork gets a read-only token, so the step that POSTS a comment has to be
+skippable while the step that GATES must not be, and one command cannot be half-skipped.
+`check`'s exit code is its interface and means "your design is wrong"; a comparison has no
+verdict and returns OK unless it could not run.
+
+The base arrives as a DIRECTORY rather than a ref, which is what makes the scope's own wavering
+sentence true. `git worktree add` is one line in a workflow and the same line under GitLab CI;
+teaching the CLI to resolve a ref would put `child_process` into a package fenced against
+`node:*`, where `cli/` is exempt only for reading files. And `solveSource` is extracted from
+`checkDesign` so both go through one parse-and-solve — a comparison with its own would sit
+outside the guarantee that the CLI and the canvas agree on the golden corpus.
+
+### Three outcomes, because two had quietly become wrong
+
+`canonicalDesignForm` says whether the document changed; `compareSolves` says whether the
+numbers did. Those were nearly one question until Phase 44 named a node, Phase 45 named an edge,
+and `routes` arrived outside the canonical form. Measured against a worktree at `HEAD~1`:
+
+```
+replicas: 4 → 2      p99 +6.3ms
+label added          changed, and it moves nothing a solver can see
+routes added         unchanged
+```
+
+The middle one is why the command carries both comparisons rather than deriving one from the
+other. `p99 +0.00ms` on a rename is noise dressed as a finding; "nothing changed" on a visibly
+edited file is a bot contradicting the diff above it.
+
+### Proposing costs no permission, which is the same call `starter.ts` already made
+
+`POST /repos/{o}/{r}/pulls` needs `pull_requests: write`, declared on the App and granted at
+INSTALLATION — so adding it makes every existing installation re-consent before anything works,
+including everyone who installed this to store a file. A prefilled compare URL costs nothing,
+works on a self-hosted instance because the host is already a variable, and hands the person the
+provider's own review UI. What it costs is the pull request's identity, which Step 3 declines to
+pay for: they are one click from a page that shows all of it, updates without a poll and needs
+no permission.
+
+### The repository's own gate had never passed
+
+27 failures in 30 runs, zero successes, and this was the first pull request to look. `pnpm`
+writes its `> pkg@version` banner to STDOUT, so `> kzkt.sarif` captured it and the file was
+never valid JSON. I had introduced the identical bug — `| tee diff.md` would have opened every
+comment with two lines of it.
+
+Two layers sat behind that one. The SARIF upload sat BETWEEN `kzkt check` and `kzkt fmt --check`,
+so when it failed both the fmt gate and the new steps were **skipped**: the workflow reported a
+failure that said nothing about any design while the steps that would have said something never
+ran. That is why 30 red runs told nobody anything. And code scanning cannot be enabled on a
+private personal repository at all, so the upload is `continue-on-error` until this repository
+goes public — reporting must not turn a gate red, which is the same rule the reordering encodes.

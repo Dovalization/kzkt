@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import { canPropose, proposalUrl } from "@/git-provider/propose";
+
+import type { RepositoryOrigin } from "@/workspace/repository";
+
+/**
+ * The compare URL, and when a card offers one.
+ *
+ * **A string is the whole feature**, which is the point rather than a
+ * shortcut: opening a pull request through the API needs `pull_requests: write`
+ * on the App, granted at INSTALLATION, so every existing installation would
+ * have to re-consent before anything worked. `docs/MILESTONE-40.md` finding 3.
+ */
+
+const github: RepositoryOrigin = {
+  gitProvider: "github",
+  host: "github.com",
+  projectPath: "acme/designs",
+};
+
+const change = {
+  base: "main",
+  head: "sale-prep-2026",
+  title: "Add a read replica",
+  body: "Because the store is the bottleneck.",
+};
+
+describe("proposalUrl", () => {
+  it("opens GitHub's own form rather than the comparison view", () => {
+    const url = new URL(proposalUrl("github", github, change));
+
+    expect(url.pathname).toBe("/acme/designs/compare/main...sale-prep-2026");
+    // Without `expand`, this lands on a page with a button rather than on the
+    // thing the button opens.
+    expect(url.searchParams.get("expand")).toBe("1");
+    expect(url.searchParams.get("title")).toBe(change.title);
+    expect(url.searchParams.get("body")).toBe(change.body);
+  });
+
+  it("speaks GitLab's merge request form", () => {
+    const url = new URL(
+      proposalUrl("gitlab", { ...github, gitProvider: "gitlab", host: "gitlab.com" }, change),
+    );
+
+    expect(url.pathname).toBe("/acme/designs/-/merge_requests/new");
+    expect(url.searchParams.get("merge_request[source_branch]")).toBe(change.head);
+    expect(url.searchParams.get("merge_request[target_branch]")).toBe(change.base);
+    expect(url.searchParams.get("merge_request[title]")).toBe(change.title);
+  });
+
+  /*
+   * The host is a variable everywhere in this module for one reason: a
+   * self-hosted Enterprise Server or GitLab instance serves these paths on its
+   * own domain, and a link to github.com is not reachable from it.
+   */
+  it("stays on a self-hosted instance's own domain", () => {
+    const url = proposalUrl("github", { ...github, host: "git.acme.internal" }, change);
+
+    expect(url.startsWith("https://git.acme.internal/acme/designs/compare/")).toBe(true);
+  });
+
+  // Branch names take slashes, and a raw one would end the path segment early.
+  it("encodes a branch name that carries a slash", () => {
+    const url = proposalUrl("github", github, { ...change, head: "feat/read-replica" });
+
+    expect(url).toContain("compare/main...feat%2Fread-replica");
+  });
+});
+
+describe("canPropose", () => {
+  const ready = {
+    branch: "sale-prep-2026",
+    defaultBranch: "main",
+    isOnRemote: true,
+    unpushed: 0,
+  };
+
+  it("offers a pushed branch that is not the default", () => {
+    expect(canPropose(ready)).toBe(true);
+  });
+
+  it("says no on the default branch, where the work already is", () => {
+    expect(canPropose({ ...ready, branch: "main" })).toBe(false);
+  });
+
+  // A compare URL against a branch the provider does not have is an error page.
+  it("says no before the remote has ever seen the branch", () => {
+    expect(canPropose({ ...ready, isOnRemote: false })).toBe(false);
+  });
+
+  /*
+   * The worst of the three, because it looks like it worked: the form opens
+   * against a head that is missing the very work being proposed.
+   */
+  it("says no while commits sit here and nowhere else", () => {
+    expect(canPropose({ ...ready, unpushed: 2 })).toBe(false);
+  });
+});

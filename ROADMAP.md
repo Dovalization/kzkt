@@ -1862,6 +1862,35 @@ assume something to reconcile, so a deliberate "compare with remote" would be a 
 one of them is greyed. That is a different, read-only feature, scopeable when there is evidence
 rather than a guess.
 
+### Phase 40 — propose from the canvas, and the gate says what changed
+
+**Built 2026-08-30, landing.** Full breakdown in `docs/MILESTONE-40.md`. Steps 1 and 2 shipped;
+Step 3 declined at scoping and still declined. The Defend-versus-Discover concern it was scoped
+under cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's consequences.
+
+**`kzkt diff <base> [paths…]` is its own command**, and CI decided that rather than taste: a fork
+PR gets a read-only token, so the step that POSTS a comment must be skippable while the step that
+GATES must not be — and one command cannot be half-skipped. The base is a DIRECTORY, so
+`git worktree add` is the caller's one line and `child_process` stays out of a package fenced
+against `node:*`. `solveSource` is extracted from `checkDesign` so there is one parse-and-solve.
+
+**Three outcomes, because two had become wrong.** `layout`/`routes` sit outside the canonical
+form, `label` sits inside it and outside the solver, and everything else moves both — so the
+command carries the design comparison and the solve comparison rather than deriving one from the
+other. `p99 +0.00ms` on a rename is noise; "nothing changed" on an edited file contradicts the
+diff above it.
+
+**Proposing costs no permission**, the call `starter.ts` already made: `pull_requests: write` is
+granted at INSTALLATION, so adding it re-consents every existing install. A prefilled compare URL
+works on self-hosted and hands over the provider's own review UI; what it costs is the PR's
+identity, which Step 3 declines to pay for.
+
+**And it found that this repository's own gate had never passed** — 27 failures in 30 runs.
+`pnpm` writes its banner to stdout, so the SARIF redirect captured it; the upload then sat
+BETWEEN two gates and skipped them when it failed, which is why 30 red runs said nothing; and
+code scanning cannot be enabled on a private personal repo, so it is `continue-on-error` until
+this goes public.
+
 ### Phase 45 — an edge you can aim, and three rules that had to go
 
 **Built 2026-08-29, landing.** Full breakdown in `docs/MILESTONE-45.md`. An edge's shape is a

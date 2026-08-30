@@ -1,0 +1,105 @@
+import type { GitProvider } from "./identity";
+import type { RepositoryOrigin } from "@/workspace/repository";
+
+/**
+ * Where to send somebody to propose the branch they are on.
+ *
+ * **KZKT does not open the pull request through the API, and that is the
+ * decision rather than a limitation** — the same one `starter.ts` already made
+ * about creating a repository, for the same reason. `POST /repos/{o}/{r}/pulls`
+ * needs `pull_requests: write`, which on a GitHub App is declared on the App and
+ * granted at INSTALLATION: adding it means every existing installation has to
+ * approve a new permission before it takes effect, including everyone who
+ * installed this to store a file. GitLab is the same shape in different
+ * clothes — merge requests are the `api` scope, and `CONNECT_SCOPES.gitlab` is
+ * `read_user write_repository`, so it is a fresh consent there too.
+ *
+ * A prefilled compare URL costs no permission at all and hands the person the
+ * provider's own review UI, which is where they were going anyway. It works on
+ * a self-hosted Enterprise Server or GitLab instance because the host is
+ * already a variable here.
+ *
+ * **What it costs is the pull request's identity.** This app never learns the
+ * number, so nothing here can key on it — no "your proposal is open" on the
+ * board, no checks state, no merge button. That is the whole of the trade, and
+ * `docs/MILESTONE-40.md` Step 3 declines to pay it: the person is one click
+ * from the provider's own page, which shows all of it, updates without a poll
+ * and needs no permission. Re-ask when something in the app actually needs the
+ * number.
+ */
+
+/** What a proposal is FOR, in the two fields both providers prefill. */
+export interface ProposedChange {
+  base: string;
+  head: string;
+  title: string;
+  body: string;
+}
+
+/**
+ * The provider's own "open a pull request" form, prefilled.
+ *
+ * **Here rather than on `GitProviderPort`.** The port's test is "can git answer
+ * it?" — if yes it belongs in `workspace/storage/remote.ts` — and this fails a
+ * different test: **nothing is asked of anybody.** It is a string built from a
+ * host, a path and two branch names, with no credential and no network, so it
+ * sits beside `install.ts` and `starter.ts` rather than behind an interface
+ * with an adapter per provider.
+ *
+ * Branch names are encoded because they may contain slashes, and both providers
+ * accept `%2F` where a branch name goes.
+ */
+export const proposalUrl = (
+  gitProvider: GitProvider,
+  origin: RepositoryOrigin,
+  change: ProposedChange,
+): string => {
+  const base = encodeURIComponent(change.base);
+  const head = encodeURIComponent(change.head);
+
+  if (gitProvider === "gitlab") {
+    const parameters = new URLSearchParams({
+      "merge_request[source_branch]": change.head,
+      "merge_request[target_branch]": change.base,
+      "merge_request[title]": change.title,
+      "merge_request[description]": change.body,
+    });
+
+    return `https://${origin.host}/${origin.projectPath}/-/merge_requests/new?${parameters.toString()}`;
+  }
+
+  /*
+   * `expand=1` opens the form itself rather than the comparison view, which is
+   * the difference between landing on a page with a button and landing on the
+   * thing the button opens.
+   */
+  const parameters = new URLSearchParams({
+    expand: "1",
+    title: change.title,
+    body: change.body,
+  });
+
+  return `https://${origin.host}/${origin.projectPath}/compare/${base}...${head}?${parameters.toString()}`;
+};
+
+/**
+ * Whether there is anything to propose.
+ *
+ * Three facts, all of them already on `LocalRepositorySnapshot`, and each one
+ * is a different reason the answer is no:
+ *
+ * - **On the default branch.** There is no branch to propose; the work is
+ *   already where a proposal would land.
+ * - **The remote has never seen it.** A compare URL against a branch the
+ *   provider does not have renders an error page, so the honest order is push
+ *   first, and the panel already offers that.
+ * - **Commits sit here and nowhere else.** The form would open against a head
+ *   that is missing the very work being proposed — the worst of the three,
+ *   because it looks like it worked.
+ */
+export const canPropose = (state: {
+  branch: string;
+  defaultBranch: string | undefined;
+  isOnRemote: boolean;
+  unpushed: number;
+}): boolean => state.branch !== state.defaultBranch && state.isOnRemote && state.unpushed === 0;

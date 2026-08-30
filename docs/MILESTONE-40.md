@@ -6,9 +6,35 @@ is the one thing on a pull request that needs a solver to produce.
 
 ## Status
 
-**Scoped 2026-08-28, refreshed 2026-08-29. Not built.** The spine's next after Phase 39.
-The concern below cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's
-consequences; finding 4 is what Phases 44 and 45 added to it.
+**Scoped 2026-08-28, refreshed 2026-08-29, built 2026-08-30.** The spine's next after Phase 39.
+Steps 1 and 2 are shipped; Step 3 was declined at scoping and stays declined. The concern below
+cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's consequences; finding 4 is what
+Phases 44 and 45 added to it, and it turned out to be the shape of the report.
+
+**Two things the build settled that the scope left open.**
+
+**`--against` is its own command, `kzkt diff <base> [paths…]`.** The scope left the choice to
+"the flag list once it exists", and the argument that decided it is CI-shaped rather than
+aesthetic: a pull request from a fork gets a read-only token, so the step that POSTS a comment
+has to be skippable while the step that GATES must not be — and one command cannot be
+half-skipped. `check`'s exit code is its interface and means "your design is wrong"; a
+comparison has no verdict and returns OK unless it could not run.
+
+**The base is a DIRECTORY, not a ref.** The scope's own wording wavered — "takes a ref and the
+shell hands it the text" — and a directory is what makes that sentence true. `git worktree add`
+is one line in a workflow and the same line under GitLab CI; teaching the CLI to resolve a ref
+would put `child_process` into a package fenced against `node:*`, where `cli/` is exempt only
+for reading files.
+
+**And one thing the build found that had nothing to do with it.** The repository's own design
+gate had NEVER passed — 27 failures in 30 runs, zero successes — and this was the first pull
+request to look. `pnpm` writes its `> pkg@version` banner to stdout, so `> kzkt.sarif` captured
+it and the file was never valid JSON. Two more layers sat behind that one: the SARIF upload sat
+BETWEEN `kzkt check` and `kzkt fmt --check`, so its failure SKIPPED the gates below it — which
+is why 30 red runs told nobody anything — and code scanning cannot be enabled on a private
+personal repository at all, so the upload is `continue-on-error` until this repository goes
+public. A gate that is always red is a gate nobody reads, which is the failure this repository
+exists to demonstrate against.
 
 ## The number, because it collides
 

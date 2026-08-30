@@ -9,6 +9,7 @@ import {
   CloudUpload,
   GitBranch,
   GitBranchPlus,
+  GitPullRequestArrow,
   HardDrive,
   MoveDown,
   MoveUp,
@@ -37,6 +38,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { toBranchName } from "@/git-provider/commit-message";
+import { canPropose, proposalUrl } from "@/git-provider/propose";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { needsAttention } from "@/workspace/local-repository-state";
@@ -659,7 +661,45 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
  * and the bundle takes a package, which says "a file you keep".
  */
 function RemoteActions({ repository }: { repository: BoundRepository }) {
-  const { branch, hasRemote } = repository.snapshot;
+  const { branch, hasRemote, remoteBranches, unpushed } = repository.snapshot;
+  const { remote } = repository.home;
+
+  /*
+   * The provider's own form, prefilled — never a pull request opened through
+   * the API. `propose.ts` has the full argument; the short version is that
+   * `pull_requests: write` is granted at INSTALLATION, so adding it would make
+   * every existing installation re-consent before anything worked again.
+   *
+   * The subject and body come from `draftMessage()`, which is what the commit
+   * form already shows, so the sentence somebody wrote about their work travels
+   * with it rather than being asked for twice. Read during render the way
+   * `BranchActions` reads it, so it tracks the draft.
+   */
+  const draft = repository.draftMessage();
+  const gitProvider = remote?.gitProvider === "gitlab" ? "gitlab" : "github";
+  const proposal =
+    remote !== undefined &&
+    branch !== undefined &&
+    canPropose({
+      branch,
+      defaultBranch: remote.defaultBranch,
+      isOnRemote: remoteBranches.includes(branch),
+      unpushed,
+    })
+      ? proposalUrl(gitProvider, remote, {
+          base: remote.defaultBranch,
+          head: branch,
+          title: draft.subject,
+          body: draft.body,
+        })
+      : undefined;
+
+  const onPropose = () => {
+    if (proposal === undefined) return;
+    // `noopener` because this is a link to somewhere else wearing a button's
+    // clothes, and the opened tab has no business reaching back into this one.
+    window.open(proposal, "_blank", "noopener,noreferrer");
+  };
 
   /**
    * Hand the bundle over as a file.
@@ -700,6 +740,14 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
               label="Publish to a repository"
             />
           }
+        />
+      )}
+
+      {proposal !== undefined && (
+        <ActionRow
+          icon={<GitPullRequestArrow className="size-3.5" />}
+          label="Propose this branch"
+          onClick={onPropose}
         />
       )}
 
