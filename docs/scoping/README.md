@@ -25,3 +25,13 @@ package, while the file that does leave — `kzkt.config.yaml` — has no versio
 already dropping keys silently. It is here because an open item that points at the wrong
 subject costs the same research twice, and because the trigger it leaves behind (the day a
 user can author a component or a rule) is the thing to watch instead of the calendar.
+
+**`scope-solver-opportunities.md` is the fourth kind: an audit's own conclusions read back
+against the code.** Dated 2026-08-30, it scopes the ten opportunities a solver audit left and
+reorders them twice — a queue-drain finding turns out to need no engine change at all
+(`EdgePredicate` already carries `from`/`to`), and `queueingFactor` turns out to have a second
+consumer in `design/fix.ts`, so two items land in two places rather than one. It also found what
+the audit had walked past: `RetryPolicy.budget` is declared, persisted by the file format, named
+by `retry-storm`'s own advice as _"the thing that actually bounds it"_ — and read by nothing.
+Kept for the citations, and because an opportunity list ranked without reading the code is a
+plan for work nobody has sized.
