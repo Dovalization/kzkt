@@ -273,6 +273,40 @@ useful without it:
 actually needs the number — Phase 42's "design and infra in one pull request" is the first thing
 that plausibly does, because it has to put two changes in ONE PR and therefore has to know which.
 
+### The prefill that had to come out, found by opening the form
+
+Step 1 passed `draftCommitMessage`'s subject and body into the compare URL, on this document's
+own reasoning: _"the sentence somebody wrote about their work travels with it rather than being
+asked for twice."_ **It cannot, and the shape of the mistake is worth more than the fix.**
+
+`draftCommitMessage(pendingEntries(store))` describes UNCOMMITTED work. `canPropose` requires
+`unpushed === 0` — everything committed and pushed. Those are opposite ends of one cycle, so the
+prefill had two shapes and both were wrong:
+
+- **Clean tree**, which is the case the button is gated on: nothing pending, so the fallback
+  `Update design` — structurally, every time.
+- **Dirty tree**, after committing and starting again: a sentence about work that is NOT in the
+  proposal, which is worse than a generic one.
+
+`BranchActions` uses the same helper and is right to: naming a new branch happens WHILE work is
+pending. Proposing happens after it is gone.
+
+**The fix is a deletion, because the providers already do this and do it better.** Measured on a
+real two-commit branch: with `title=Update design` GitHub's form said "Update design"; with the
+parameter absent it said **"Sale prep 2026"** — the humanised branch name, its rule for several
+commits, and the single commit's own subject when there is one. So the sentence does travel with
+the work: it travels in the commit, and passing our own is what stopped it arriving.
+
+It also kills the alternative fix before it starts. Reading commits between the branch and the
+base to build a better title is real work through `workspace/storage/history.ts`, and it would
+have reimplemented — worse — what the page we are already sending people to does for free.
+
+**No test would have caught it**, and that is the part to keep. The unit tests passed a title
+through faithfully and never asked whether the title is ever worth passing; every one of them
+still passed with the wrong value in it. It took opening the form and looking. That is Phase 45's
+rule in a different costume: a value nothing can contradict stays wrong, and here the only thing
+that could contradict it was the provider's own default, which we had suppressed.
+
 ## What this is not
 
 **Not check runs authored by KZKT.** `createCheckRun` is named on the port as a different slice

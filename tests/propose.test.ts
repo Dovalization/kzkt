@@ -19,12 +19,7 @@ const github: RepositoryOrigin = {
   projectPath: "acme/designs",
 };
 
-const change = {
-  base: "main",
-  head: "sale-prep-2026",
-  title: "Add a read replica",
-  body: "Because the store is the bottleneck.",
-};
+const change = { base: "main", head: "sale-prep-2026" };
 
 describe("proposalUrl", () => {
   it("opens GitHub's own form rather than the comparison view", () => {
@@ -34,8 +29,26 @@ describe("proposalUrl", () => {
     // Without `expand`, this lands on a page with a button rather than on the
     // thing the button opens.
     expect(url.searchParams.get("expand")).toBe("1");
-    expect(url.searchParams.get("title")).toBe(change.title);
-    expect(url.searchParams.get("body")).toBe(change.body);
+  });
+
+  /*
+   * **The title is the provider's to write, and passing one made it worse.**
+   *
+   * `draftCommitMessage` was passed here at first, on the reasoning that the
+   * sentence somebody wrote about their work should travel with it. It cannot:
+   * that describes UNCOMMITTED work and this button requires everything pushed,
+   * so it is empty by construction — the form arrived saying `Update design`
+   * every time.
+   *
+   * Measured on a real two-commit branch: with the parameter, GitHub's form
+   * said "Update design"; without it, "Sale prep 2026". We were overriding a
+   * correct prefill with a worse one, so the fix was to pass neither.
+   */
+  it("leaves the title and body to the provider, which reads the commits", () => {
+    const url = new URL(proposalUrl("github", github, change));
+
+    expect(url.searchParams.get("title")).toBeNull();
+    expect(url.searchParams.get("body")).toBeNull();
   });
 
   it("speaks GitLab's merge request form", () => {
@@ -46,7 +59,8 @@ describe("proposalUrl", () => {
     expect(url.pathname).toBe("/acme/designs/-/merge_requests/new");
     expect(url.searchParams.get("merge_request[source_branch]")).toBe(change.head);
     expect(url.searchParams.get("merge_request[target_branch]")).toBe(change.base);
-    expect(url.searchParams.get("merge_request[title]")).toBe(change.title);
+    // Same reasoning as GitHub's: GitLab prefills from the commits too.
+    expect(url.searchParams.get("merge_request[title]")).toBeNull();
   });
 
   /*

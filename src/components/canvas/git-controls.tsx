@@ -665,17 +665,16 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
   const { remote } = repository.home;
 
   /*
-   * The provider's own form, prefilled — never a pull request opened through
-   * the API. `propose.ts` has the full argument; the short version is that
+   * The provider's own form — never a pull request opened through the API.
+   * `propose.ts` has the full argument; the short version is that
    * `pull_requests: write` is granted at INSTALLATION, so adding it would make
    * every existing installation re-consent before anything worked again.
    *
-   * The subject and body come from `draftMessage()`, which is what the commit
-   * form already shows, so the sentence somebody wrote about their work travels
-   * with it rather than being asked for twice. Read during render the way
-   * `BranchActions` reads it, so it tracks the draft.
+   * No title or body is passed, and that is deliberate: `draftMessage()`
+   * describes UNCOMMITTED work while this button requires everything pushed, so
+   * it is empty here by construction. Both providers prefill from the branch's
+   * own commits, which is where the sentence actually lives.
    */
-  const draft = repository.draftMessage();
   const gitProvider = remote?.gitProvider === "gitlab" ? "gitlab" : "github";
   const proposal =
     remote !== undefined &&
@@ -686,12 +685,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
       isOnRemote: remoteBranches.includes(branch),
       unpushed,
     })
-      ? proposalUrl(gitProvider, remote, {
-          base: remote.defaultBranch,
-          head: branch,
-          title: draft.subject,
-          body: draft.body,
-        })
+      ? proposalUrl(gitProvider, remote, { base: remote.defaultBranch, head: branch })
       : undefined;
 
   const onPropose = () => {

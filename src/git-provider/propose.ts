@@ -28,12 +28,13 @@ import type { RepositoryOrigin } from "@/workspace/repository";
  * number.
  */
 
-/** What a proposal is FOR, in the two fields both providers prefill. */
+/**
+ * Which branch is being proposed into which. Two names, and deliberately not a
+ * title or a body — see below.
+ */
 export interface ProposedChange {
   base: string;
   head: string;
-  title: string;
-  body: string;
 }
 
 /**
@@ -45,6 +46,28 @@ export interface ProposedChange {
  * host, a path and two branch names, with no credential and no network, so it
  * sits beside `install.ts` and `starter.ts` rather than behind an interface
  * with an adapter per provider.
+ *
+ * **No title and no body, which is a deletion rather than an omission.** Both
+ * were passed at first, from `draftCommitMessage` — the sentence the commit form
+ * shows — on the reasoning that what somebody wrote about their work should
+ * travel with it. It cannot: that helper describes UNCOMMITTED work, and
+ * `canPropose` requires everything committed and pushed, so the two are opposite
+ * ends of one cycle. The prefill had two shapes and both were wrong. A clean
+ * tree gave the fallback `Update design` — structurally, every time. A dirty one
+ * gave a sentence about work that is NOT in the proposal, which is worse.
+ *
+ * The fix is to pass neither, because **the providers already do this and do it
+ * better**. Verified on a two-commit branch: with `title=Update design` GitHub's
+ * form said "Update design", and with the parameter absent it said "Sale prep
+ * 2026" — the humanised branch name, which is its rule for several commits, and
+ * the single commit's own subject when there is one. GitLab prefills the same
+ * way. We were not adding a prefill; we were OVERRIDING a correct one.
+ *
+ * So the sentence does travel with the work. It travels in the commit, and the
+ * provider reads it there — passing our own is what stopped it arriving. It also
+ * kills the alternative fix before it starts: reading commits between the branch
+ * and the base to build a better title would have reimplemented, worse, what the
+ * page we are already sending people to does for free.
  *
  * Branch names are encoded because they may contain slashes, and both providers
  * accept `%2F` where a branch name goes.
@@ -61,8 +84,6 @@ export const proposalUrl = (
     const parameters = new URLSearchParams({
       "merge_request[source_branch]": change.head,
       "merge_request[target_branch]": change.base,
-      "merge_request[title]": change.title,
-      "merge_request[description]": change.body,
     });
 
     return `https://${origin.host}/${origin.projectPath}/-/merge_requests/new?${parameters.toString()}`;
@@ -73,13 +94,7 @@ export const proposalUrl = (
    * the difference between landing on a page with a button and landing on the
    * thing the button opens.
    */
-  const parameters = new URLSearchParams({
-    expand: "1",
-    title: change.title,
-    body: change.body,
-  });
-
-  return `https://${origin.host}/${origin.projectPath}/compare/${base}...${head}?${parameters.toString()}`;
+  return `https://${origin.host}/${origin.projectPath}/compare/${base}...${head}?expand=1`;
 };
 
 /**
