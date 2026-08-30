@@ -600,6 +600,14 @@ matches nothing enforces nothing, silently.
   something. `docs/DESIGN.md`'s "advisory must not nag" argues for fewer marks; the marks
   that can FALSIFY another channel are not the ones to cut. `docs/MILESTONE-45.md`
 
+  **It generalises past the canvas, and Phase 40 is where that showed.** Step 1 shipped four
+  defects in a row — a prefilled title that was generic by construction, "pull request" said to
+  a GitLab user, a euphemism on a control nobody could find, and an offer wired to an event that
+  never fires — and 1748 tests passed through all four. **A unit test checks that a value is
+  passed through faithfully; it never asks whether the value is worth passing.** Every one was
+  found by opening the app and using it. Where the only witness to a value is the running
+  product, budget for looking at it. `docs/MILESTONE-40.md`
+
 - Do not let the LLM layer compute or adjust numbers. It explains and grades only
 - Do not hardcode components, rules or scenarios. Everything loads from the registry corpus
 - Do not put the engine or the registry behind a server round trip. Invariant 12

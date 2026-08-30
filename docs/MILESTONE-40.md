@@ -193,8 +193,9 @@ An `ActionRow` beside "Create branch", offered when the branch is not the defaul
 it, and `unpushed === 0` — three facts already on `LocalRepositorySnapshot`. It opens
 `compareUrl(remote, base, head, title, body)` in a new tab.
 
-The title and body come from `draftCommitMessage`, which is what the commit form already shows —
-so the sentence somebody wrote about their work travels with it rather than being asked for twice.
+~~The title and body come from `draftCommitMessage`, which is what the commit form already shows —
+so the sentence somebody wrote about their work travels with it rather than being asked for twice.~~
+**Wrong, and the section below has why: no title and no body are passed at all.**
 
 **Where it lives is `git-provider/`, and it is not the port.** A compare URL is a string built
 from a host, a path and two branch names; it needs no credential and no network, so it belongs
@@ -306,6 +307,69 @@ through faithfully and never asked whether the title is ever worth passing; ever
 still passed with the wrong value in it. It took opening the form and looking. That is Phase 45's
 rule in a different costume: a value nothing can contradict stays wrong, and here the only thing
 that could contradict it was the provider's own default, which we had suppressed.
+
+### Three more, all found the same way
+
+The prefill was the first of four, and the other three came from the same place: opening the app
+and using it. **None of them was a bug a test could hold.** All 1748 passed throughout — through
+a generic title, through the wrong word for GitLab, through a euphemism on the button, and
+through an offer bound to an event that never fires.
+
+**A unit test checks that a value is passed through faithfully. It never asks whether the value
+is worth passing.** That is Phase 45's rule in a third costume — a channel nothing can contradict
+stays wrong indefinitely — and here the only thing that could contradict any of these was the
+running app.
+
+#### The control could not be found
+
+The button shipped where this scope put it: _"an `ActionRow` beside Create branch"_. That is a
+14px icon, in a popover, behind a status-bar chip, with no visible text — and the person it was
+built for could not find it while actively looking, having just read what it does.
+
+Following the instruction was the mistake. "Create branch" and "Download bundle" are things
+somebody goes looking for when they already want them; **proposing is the thing the tool should
+say is available at the moment it becomes available** — the branch just pushed, nothing is
+outstanding, there is now something to ask for.
+
+So the offer moved to where that happens, and the panel keeps its control for anyone who comes
+back later. A push had been SILENT until then, which is what made it the right place: four facts
+became true at once and nothing on screen said so.
+
+#### The verb is ours, the noun is theirs
+
+The button said "Propose" — neutral, a verb, and the word this arc's spine table uses. That was
+defensible only while nothing else branched on the provider. The moment the toast needed a noun it
+could not fake, the argument collapsed: **the map already existed, so using it in the label cost
+nothing**, and a label is what somebody reads before clicking.
+
+The noun cannot be neutral in the one place it matters. GitLab has merge requests, and the toast
+said "pull request" to a GitLab user until this was caught — wrong exactly where somebody checks
+our vocabulary against the page we just sent them to. `PROPOSAL_NOUN` is the shape
+`GIT_PROVIDER_NAME` already set, and `ActionRow`'s own docstring had settled the label question
+before any of this: _"The full phrase, because the icon is the only visible label."_
+
+Each surface now says the whole thing exactly once — `Open a pull request` on a control that is
+only an icon, `Open a pull request into main?` where there is room to name the target, and `Open`
+on the button under that line.
+
+#### Committing is what pushes, so the offer followed the wrong event
+
+The offer was wired to the sync button. It never fired. `BoundRepository.commit` has always
+pushed — `repository-binding.ts` runs `refresh()` then `sendUnpushed()` — so by the time anybody
+presses sync there is nothing left to send and `onSync` takes its `unpushed === 0` early return.
+Committing and pushing a real branch produced "Took the repository's newer version" and silence,
+with the commit already on the remote.
+
+**"You just pushed" is really "you just committed."** The offer follows the commit now; sync keeps
+its call for the case that remains, which is retrying a push that failed.
+
+That needed the binding to answer a question it was not answering. `commit()` and `push()` both
+returned `void`, so a caller could not tell whether work reached the REMOTE — and offering to open
+a pull request after a failed push is worse than not offering. Both return `boolean` now, which is
+`sync()`'s own shape and its own argument: _"The answer says what a caller should tell somebody,
+because 'nothing happened' has two meanings that must not look alike."_ The guard is that boolean
+and never the snapshot, which in scope was captured before the push and still says work is
+outstanding.
 
 ## What this is not
 

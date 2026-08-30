@@ -4895,3 +4895,41 @@ failure that said nothing about any design while the steps that would have said 
 ran. That is why 30 red runs told nobody anything. And code scanning cannot be enabled on a
 private personal repository at all, so the upload is `continue-on-error` until this repository
 goes public — reporting must not turn a gate red, which is the same rule the reordering encodes.
+
+### Four fixes to Step 1, and not one of them was a test failure
+
+The button shipped, and then four things came out of using it. All 1748 tests passed throughout.
+
+**The prefill was always generic, and structurally so.** The scope's own promise — _"the sentence
+somebody wrote about their work travels with it"_ — cannot hold: `draftCommitMessage` describes
+UNCOMMITTED work and the button requires everything pushed, so the two are opposite ends of one
+cycle. A clean tree gave `Update design` every time; a dirty one gave a sentence about work that
+is not in the proposal, which is worse. The fix was a deletion: measured on a two-commit branch,
+GitHub's form says "Sale prep 2026" when no title is passed and "Update design" when ours is. We
+were not adding a prefill, we were overriding a correct one. That also killed the fix I was about
+to build — reading commits between the branch and the base would have reimplemented, worse, what
+the page we already send people to does for free.
+
+**The control could not be found.** A 14px icon, in a popover, behind a status-bar chip, no
+visible text — in the phase called "propose from the canvas", and the person it was built for
+could not find it while looking for it. Following the scope's "an `ActionRow` beside Create
+branch" past the point where it made sense: those neighbours are things you go looking for, and
+proposing is the thing the tool should announce at the moment it becomes possible. A push had been
+silent until then, so there was an empty moment exactly where it belonged.
+
+**The verb is ours, the noun is theirs.** "Propose" was neutral and defensible only while nothing
+branched on the provider. The moment the toast needed a noun it could not fake, the label had no
+excuse — the map already existed, and a label is what somebody reads before clicking. The noun
+cannot be neutral where it counts: the toast said "pull request" to GitLab users, wrong exactly
+where somebody checks our vocabulary against the page we just sent them to.
+
+**Committing is what pushes.** The offer was wired to sync and never fired: `commit()` has always
+run `refresh()` then `sendUnpushed()`, so sync finds nothing to send and returns early. Found by
+committing a real branch and watching nothing happen while the commit sat on the remote. The offer
+follows the commit now, and `commit()`/`push()` return whether the work reached the REMOTE —
+`sync()`'s own shape, for `sync()`'s own reason, since offering to propose after a failed push is
+worse than not offering.
+
+**The rule the four share.** A unit test checks that a value is passed through faithfully; it never
+asks whether the value is worth passing. Phase 45's finding in a third costume — a channel nothing
+can contradict stays wrong — and here the only witness was the running app.

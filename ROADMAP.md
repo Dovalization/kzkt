@@ -1885,6 +1885,16 @@ granted at INSTALLATION, so adding it re-consents every existing install. A pref
 works on self-hosted and hands over the provider's own review UI; what it costs is the PR's
 identity, which Step 3 declines to pay for.
 
+**Step 1's four fixes came from using it, not from testing it**, and all 1748 tests passed through
+every one. The prefilled title was generic by construction — `draftCommitMessage` describes
+uncommitted work and the button requires everything pushed — and passing it OVERRODE a correct
+prefill the providers already build from the commits. The control could not be found by the person
+it was built for, so the offer moved to the moment a push makes it true. "Propose" lost to the
+provider's own noun, because a GitLab user was being offered a pull request. And the offer was
+bound to sync when `commit()` is what pushes, which is why `commit`/`push` now return whether the
+work reached the remote — `sync()`'s shape, for `sync()`'s reason. **A unit test checks that a
+value is passed through faithfully; it never asks whether the value is worth passing.**
+
 **And it found that this repository's own gate had never passed** — 27 failures in 30 runs.
 `pnpm` writes its banner to stdout, so the SARIF redirect captured it; the upload then sat
 BETWEEN two gates and skipped them when it failed, which is why 30 red runs said nothing; and
