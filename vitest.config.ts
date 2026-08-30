@@ -114,6 +114,29 @@ export default defineConfig({
         ],
         test: {
           name: "stories",
+          /*
+           * One file at a time, and it is the flake that bought this.
+           *
+           * The suite failed on two consecutive pull requests with the same
+           * signature: `Cannot connect to the iframe`, `Failed to fetch
+           * dynamically imported module`, **zero assertion failures**, and
+           * exactly 50 of 63 files completing both times. A number that stable
+           * is contention rather than chance — parallel files each want their
+           * own browser context, and a two-core runner cannot give them one.
+           *
+           * Measured on eight cores: 16.97s parallel against 21.88s serial, and
+           * setup collapses 27.15s -> 3.53s with import 29.65s -> 3.08s. That
+           * ratio IS the contention, and five seconds is what it costs to stop
+           * paying it. The suite is 58s of a 4m36s job either way; `pnpm check`
+           * is the rest, most of it the Next production build.
+           *
+           * The alternatives were worse. Local-only turns axe back off in
+           * practice — it was tightened from `todo` to `error` on purpose, and
+           * a gate nobody runs is not tightened. `continue-on-error` pays the
+           * whole minute and gates nothing. If this still flakes, `retry` is
+           * the next lever and keeps the gate; disabling does not.
+           */
+          fileParallelism: false,
           browser: {
             enabled: true,
             provider: playwright({}),
