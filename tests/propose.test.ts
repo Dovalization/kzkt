@@ -130,7 +130,21 @@ describe("toProposal", () => {
   const pushed = { branch: "sale-prep-2026", isOnRemote: true, unpushed: 0 };
 
   it("gives a URL when there is something to propose", () => {
-    expect(toProposal({ remote, ...pushed })).toContain("compare/main...sale-prep-2026");
+    expect(toProposal({ remote, ...pushed })?.url).toContain("compare/main...sale-prep-2026");
+  });
+
+  /*
+   * **The noun is the provider's, the verb is ours.** "Propose" is neutral and
+   * is what the button says; the noun cannot be, because GitLab has merge
+   * requests — and the toast said "pull request" to a GitLab user until this
+   * existed, which is wrong in the one place somebody checks our vocabulary
+   * against the page we just sent them to.
+   */
+  it("names a proposal the way the provider does", () => {
+    expect(toProposal({ remote, ...pushed })?.noun).toBe("pull request");
+    expect(toProposal({ remote: { ...remote, gitProvider: "gitlab" }, ...pushed })?.noun).toBe(
+      "merge request",
+    );
   });
 
   it("gives nothing on a branch with no commits behind it", () => {

@@ -689,7 +689,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
     if (proposal === undefined) return;
     // `noopener` because this is a link to somewhere else wearing a button's
     // clothes, and the opened tab has no business reaching back into this one.
-    window.open(proposal, "_blank", "noopener,noreferrer");
+    window.open(proposal.url, "_blank", "noopener,noreferrer");
   };
 
   /**
@@ -817,16 +817,18 @@ export function SyncItem() {
     const branch = repository?.snapshot.branch;
     if (remote === undefined) return;
 
-    const url = toProposal({ remote, branch, isOnRemote: true, unpushed: 0 });
-    if (url === undefined) return;
+    const proposal = toProposal({ remote, branch, isOnRemote: true, unpushed: 0 });
+    if (proposal === undefined) return;
 
     toast.add({
       title: `Pushed ${branch ?? "the branch"}`,
-      description: `Open a pull request into ${remote.defaultBranch}?`,
+      // The provider's own noun, because the page this opens uses it — and on
+      // GitLab a "pull request" is simply the wrong word.
+      description: `Open a ${proposal.noun} into ${remote.defaultBranch}?`,
       actionProps: {
         children: "Propose",
         onClick: () => {
-          window.open(url, "_blank", "noopener,noreferrer");
+          window.open(proposal.url, "_blank", "noopener,noreferrer");
         },
       },
     });

@@ -1,5 +1,6 @@
 import { GitProvider } from "./identity";
 
+import type { GitProvider as GitProviderId } from "./identity";
 import type { RepositoryOrigin } from "@/workspace/repository";
 
 /**
@@ -121,6 +122,31 @@ export const canPropose = (state: {
 }): boolean => state.branch !== state.defaultBranch && state.isOnRemote && state.unpushed === 0;
 
 /**
+ * What each provider calls one.
+ *
+ * **The noun is theirs, the verb is ours.** "Propose" is provider-neutral and is
+ * what the button says — it parallels "Create branch" beside it, and GitHub uses
+ * "Propose changes" in its own web editor, so it is not invented. The NOUN
+ * cannot be neutral in the same way: GitLab has merge requests, and a KZKT that
+ * called them pull requests would be wrong in the one place a user checks its
+ * vocabulary against the page it just sent them to.
+ *
+ * The shape `GIT_PROVIDER_NAME` already set, kept here rather than in
+ * `config.ts` because that file is about connecting — client ids, scopes,
+ * hosts — and this is this feature's own vocabulary.
+ */
+const PROPOSAL_NOUN: Record<GitProviderId, string> = {
+  github: "pull request",
+  gitlab: "merge request",
+};
+
+/** A branch that can be proposed: where to go, and what that provider calls it. */
+export interface Proposal {
+  url: string;
+  noun: string;
+}
+
+/**
  * The proposal for a branch, or `undefined` when there is nothing to propose.
  *
  * **One place, because there are two callers and they must not drift**: the
@@ -140,7 +166,7 @@ export const toProposal = (input: {
   branch: string | undefined;
   isOnRemote: boolean;
   unpushed: number;
-}): string | undefined => {
+}): Proposal | undefined => {
   const gitProvider = GitProvider.safeParse(input.remote.gitProvider);
   if (!gitProvider.success || input.branch === undefined) return undefined;
 
@@ -152,5 +178,10 @@ export const toProposal = (input: {
   });
   const change = { base: input.remote.defaultBranch, head: input.branch };
 
-  return isProposable ? proposalUrl(gitProvider.data, input.remote, change) : undefined;
+  return isProposable
+    ? {
+        url: proposalUrl(gitProvider.data, input.remote, change),
+        noun: PROPOSAL_NOUN[gitProvider.data],
+      }
+    : undefined;
 };
