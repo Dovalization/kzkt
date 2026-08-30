@@ -4,10 +4,16 @@ The designs in the table become designs in git repositories, with their history 
 
 ## Status
 
-**Built 2026-08-26, at the gate.** Steps 0 and 1 are done and all four designs replay;
-step 2 is a push, and which designs are worth keeping is the one judgement this phase
-deliberately does not make for you. Depends on Phase 31; **needs Postgres alive**, which is
-why it cannot be deferred past Phase 36.
+**Built 2026-08-26. Closed 2026-08-30, because its subject no longer exists.** Steps 0 and 1
+were done and all four designs replayed; step 2 was a push, and which designs were worth
+keeping is the one judgement this phase deliberately did not make for anybody.
+
+The status here read _"needs Postgres alive, which is why it cannot be deferred past Phase
+36"_ for four days after Phase 36 removed Postgres, the three databases, the migration step
+and the four Prisma packages. **A deadline that has passed is not an open item**, and a script
+whose source is gone cannot be run again: `scripts/` has no migration, and `package.json` has
+no `prisma` or `pg`. What survives is the finding below — that this was a script rather than a
+feature — which is the half worth keeping.
 
 **It is a script, not a feature**, and that is the decision that shaped everything else.
 Scoping it assumed a migration screen — a list, a destination per design, a Move button — and

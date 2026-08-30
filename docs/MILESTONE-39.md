@@ -5,8 +5,11 @@ simulate, and choosing between them is a thing the tool does rather than a thing
 
 ## Status
 
-**Built 2026-08-27, and reopened 2026-08-28** — Phase 39.5 falsified the constraint this phase was
-derived from, and the last section scopes what that opens. Everything below it stands.
+**Built 2026-08-27, reopened 2026-08-28, and closed 2026-08-30.** Phase 39.5 falsified the
+constraint this phase was derived from; the four steps that opened are all built. `findMergeBase`
+puts a base on `diverged`, `toChangeset` turns two documents into `Command`s (scoped here as
+`changesetFrom`), `replayOnto` derives its edits from the base and falls back to the session log
+without one, and `isDisjoint` is step 4's second provable sentence. Everything below stands.
 
 **Built 2026-08-27**, and verified against a real divergence on `Dovalization/test-kzkt-repo`:
 the remote moved twice, a local commit was rejected, sync opened the dialog, and replay produced

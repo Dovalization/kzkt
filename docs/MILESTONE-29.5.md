@@ -311,11 +311,14 @@ better place to learn a credential is dead, because it can say what failed.
 
 ## Still open
 
-- **How a GitHub connection reaches `repos`.** OAuth yields `identity`; repository access is
-  an App INSTALLATION, which is a second consent screen and needs the App's slug. Nothing
-  reads a repository until Phase 30, so the capability is recorded and displayed rather than
-  enforced — and the install link belongs to the phase that has something to install for.
-- **Whether GitLab's `write_repository` is the right ask.** It grants git-over-https push and
-  not the REST Repository Files API, which needs the much broader `api`. Which one is correct
-  follows from how Phase 30's port writes a commit, and is a Phase 43 question if it turns out
-  the two adapters need different answers.
+- ~~**How a GitHub connection reaches `repos`.**~~ — **answered by Phase 30, as this note
+  predicted.** The install link belonged to the phase that had something to install for, and
+  it landed there: `installUrl` is built in `git-provider/install.ts` and rendered by
+  `/connections`.
+- ~~**Whether GitLab's `write_repository` is the right ask.**~~ — **yes, and Phase 39.5 is what
+  settled it.** The question was whether the narrow scope would do, since it grants
+  git-over-https push and not the REST Repository Files API. It does, because **nothing writes
+  through REST any more**: 39.5 made the working copy a real clone, so a commit is a packfile
+  over the same protocol on both providers, and `GitProviderPort` is down to
+  `listRepositories`. The Phase 43 question this note reserved — whether the two adapters need
+  different answers — does not arise, because there is one method and git answers the rest.

@@ -1490,7 +1490,10 @@ which the magic link's retirement at Phase 25 left behind.
 
 ### Phase 34 — out of Postgres
 
-**Built 2026-08-26; step 2 waits for Phase 37.** Full breakdown in `docs/MILESTONE-34.md`. The
+**Built 2026-08-26. Closed 2026-08-30, because its subject went at Phase 36** — Postgres, the
+three databases, the migration step and the four Prisma packages, and with them the thing this
+script read from. A deadline that has passed is not an open item. Full breakdown in
+`docs/MILESTONE-34.md`. The
 designs in the table become designs in git repositories, with their history intact. All four
 replay exactly. One is worth a remote — `KZKT realtime path` — and it is held on disk rather
 than pushed, because a migrated design should be READ on the board before its history goes
@@ -1600,7 +1603,8 @@ machine, read off `docker compose ps` rather than the file.
 
 ### Phase 37 — the git surfaces, and the one that is missing
 
-**Both steps closed 2026-08-26; the rest deferred.** Full breakdown in `docs/MILESTONE-37.md`.
+**Both steps closed 2026-08-26; the deferred half shipped at Phase 38.5 four days later**, at
+the trigger this phase set for itself. Full breakdown in `docs/MILESTONE-37.md`.
 A repository-backed design has a Commits tab — message, author, when, short oid, and selecting
 one says what it changed and what that did to the numbers. And a design that is not on the branch
 HEAD is on says so, and offers the branches that hold it, instead of reporting a storage failure
@@ -1784,7 +1788,9 @@ out loud, protecting whatever was uncommitted at that moment.
 
 ### Phase 39 — a conflict is two designs you can run
 
-**Built 2026-08-27, reopened and rebuilt 2026-08-28.** The constraint below — "there is no merge
+**Built 2026-08-27, reopened 2026-08-28, rebuilt, and closed 2026-08-30** — all four steps of
+the reopened section are in the tree: `findMergeBase`, `toChangeset`, replay from the base, and
+`isDisjoint` for the second provable sentence. The constraint below — "there is no merge
 base and there cannot be" — was falsified by Phase 39.5, which is the phase that came after it: the
 working copy clones instead of snapshotting and the push sends a packfile instead of replaying, so
 the two histories share commits and `findMergeBase` returns one. `docs/MILESTONE-39.md`'s last

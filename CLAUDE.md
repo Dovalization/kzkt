@@ -61,16 +61,16 @@ a number against reality.
 | `docs/MILESTONE-29.5.md`  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.            |
 | `docs/MILESTONE-30.md`    | Phase 30 in detail — the provider port, and a repo you can read. Closed.                        |
 | `docs/MILESTONE-31.md`    | Phase 31 in detail — the draft repo, and a design that commits itself. Closed.                  |
-| `docs/MILESTONE-31.5.md`  | Phase 31.5 in detail — one file, and a design that is one. Built, at the gate.                  |
+| `docs/MILESTONE-31.5.md`  | Phase 31.5 in detail — one file, and a design that is one. Closed.                              |
 | `docs/MILESTONE-32.md`    | Phase 32 in detail — the working tree: git in the browser. Closed.                              |
 | `docs/MILESTONE-33.md`    | Phase 33 in detail — the workspace, and push. Closed.                                           |
-| `docs/MILESTONE-34.md`    | Phase 34 in detail — out of Postgres, as a script. Built, at the gate.                          |
+| `docs/MILESTONE-34.md`    | Phase 34 in detail — out of Postgres, as a script. Closed; its subject went at Phase 36.        |
 | `docs/MILESTONE-35.md`    | Phase 35 in detail — designs leave the table. Closed.                                           |
 | `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Closed.                          |
-| `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Two steps closed; the rest deferred.                  |
+| `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Closed; the deferred half shipped at 38.5.            |
 | `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed; a branch, and a declined split.          |
 | `docs/MILESTONE-38.5.md`  | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                     |
-| `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Reopened, and the merge base built. |
+| `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Closed; reopened once, then built.  |
 | `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.               |
 | `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Landing.          |
 | `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Landing.        |

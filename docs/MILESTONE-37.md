@@ -264,12 +264,16 @@ failure. The state it produces says what is true — this design is not on `<bra
 **Acceptance.** Opening a design that is not on the current branch says so and offers the
 branches that have it. Nothing reports a write that never happened.
 
-## Deferred, and what would bring it back
+## Deferred, and what brought it back
 
-**The decisions below are unchanged** — the gate settled them and they are still what should be
-built. What moved is when.
+**Shipped at Phase 38.5, 2026-08-26**, at the trigger this section named for itself. Left below
+as written, because the trigger firing within days of being set is the part worth keeping — and
+because what 38.5 built is not quite what this section describes: asked what actually separates
+Changes from Commits, the honest answer was `git status` versus `git log`, which is a division
+inside ONE subject rather than two. So they merged into one **History** panel, working tree above
+the commit log, and the Timeline became a section of it. `bottom-panel.tsx` says so at the import.
 
-### The Changes tab, and the popover
+### ~~The Changes tab, and the popover~~
 
 Branch row, message, changed files, commit, and a `⋯` menu for publish and bundle. The status bar
 keeps its marks and loses its controls. `repository-indicator.tsx` stops being 578 lines.
@@ -281,7 +285,7 @@ to, temporarily and knowingly. **The Timeline therefore stays** for now: retirin
 Changes exists would leave uncommitted work with no surface but the status bar's `*`.
 
 **Trigger.** Three tabs reading badly is the evidence, and it will be visible within a session of
-using the Commits tab.
+using the Commits tab. — **It was.** `docs/MILESTONE-38.5.md`
 
 ### ~~One door~~ — **done at Phase 38, 2026-08-26**
 
