@@ -85,6 +85,7 @@ starter:
     # No `carries`, so both segments traverse it: reading an order's history
     # touches the same several records that writing one did.
     - id: orders-records
+      label: fetch line items
       from: { node: orders }
       to: { node: records }
       mode: sync
@@ -108,6 +109,7 @@ starter:
     # different design with a different failure mode — and `cache.on-write-path`
     # would say so. A starter should be wrong in the ways its scenario is about.
     - id: orders-ledger
+      label: record the sale
       from: { node: orders }
       to: { node: ledger }
       mode: sync
@@ -116,6 +118,7 @@ starter:
       retry:
         attempts: 3
     - id: orders-notify
+      label: queue the receipt
       from: { node: orders }
       to: { node: notify }
       mode: async

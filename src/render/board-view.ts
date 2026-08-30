@@ -19,6 +19,7 @@ import { type ScreenRect } from "@/board/picking";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import { renderBoard } from "./board-layer";
+import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { edgeBadges, renderEdges } from "./edge-layer";
 import {
   type NodeStage,
@@ -236,6 +237,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    */
   const nodes = new Container();
   /**
+   * The names authored on EDGES. Over the lines so a name is never struck
+   * through by its own edge, under the discs so a mark is never covered by one,
+   * and under the cards because a node overlapping a label wins.
+   */
+  const edgeLabels = new Container();
+  /**
    * The badges on EDGES, which are not a node's and so cannot live on a node's
    * stage. Under `nodes` rather than over it, beside the discs `renderEdges`
    * drew for them — a glyph floating over a card whose disc is hidden behind it
@@ -246,6 +253,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const overlay = new Graphics();
   const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
+  const edgeLabelPool = new Map<string, EdgeLabel>();
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two badges, and this one changes with state.
   const badgePool = new Map<string, PooledIcon>();
@@ -259,7 +267,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
-  world.addChild(board, groups, stacks, edges, edgeIcons, nodes, overlay);
+  world.addChild(board, groups, stacks, edges, edgeLabels, edgeIcons, nodes, overlay);
   app.stage.addChild(world);
 
   /**
@@ -502,6 +510,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       });
     });
     renderLabels(nodeStage, labelPool, projector, renderables, tier);
+
+    if (loop.design) {
+      renderEdgeLabels(edgeLabels, edgeLabelPool, projector, loop.design, byId, tier);
+    }
     renderOverlay(
       overlay,
       projector,

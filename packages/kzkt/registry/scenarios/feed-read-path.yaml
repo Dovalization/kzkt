@@ -73,6 +73,7 @@ starter:
       fanout: 1
       carries: [read]
     - id: client-edge
+      label: publish a post
       from: { node: client }
       to: { node: edge }
       mode: sync

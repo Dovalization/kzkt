@@ -6,6 +6,7 @@ import {
   EDGE_STYLE,
   edgeApexPoint,
   edgeControlPoint,
+  edgeLabelAnchor,
   edgeMarkCentre,
   edgePath,
 } from "@/board/edge-geometry";
@@ -155,5 +156,54 @@ describe("reading an edge that is not drawn left to right", () => {
     expect(Math.hypot(drifted.x - onLine.x, drifted.y - onLine.y)).toBeGreaterThan(
       EDGE_BADGE_RADIUS,
     );
+  });
+});
+
+/**
+ * Where an edge's own name sits.
+ *
+ * Beside the line rather than on it, which is the placement decision and the
+ * one thing a test can hold still. The marks own the apex — slot 0 sits exactly
+ * there, so a lone disc stays where a lone disc has always been — and a name
+ * that shared the point would sit through whatever the edge is carrying.
+ */
+describe("edgeLabelAnchor", () => {
+  const cases: [string, Point, Point][] = [
+    ["a rightward edge", { x: 0, y: 0 }, { x: 300, y: 0 }],
+    ["a downward edge", { x: 0, y: 0 }, { x: 0, y: -300 }],
+    ["a diagonal", { x: 0, y: 0 }, { x: 300, y: -240 }],
+  ];
+
+  it.each(cases)("puts the name off the line — %s", (_name, start, end) => {
+    expect(distanceToEdge(start, end, edgeLabelAnchor(start, end))).toBeGreaterThan(
+      EDGE_BADGE_RADIUS,
+    );
+  });
+
+  it.each(cases)("keeps it clear of the mark row — %s", (_name, start, end) => {
+    const anchor = edgeLabelAnchor(start, end);
+
+    [0, 1, 2].forEach((slot) => {
+      const mark = edgeMarkCentre(start, end, slot);
+
+      expect(Math.hypot(anchor.x - mark.x, anchor.y - mark.y)).toBeGreaterThan(EDGE_BADGE_RADIUS);
+    });
+  });
+
+  /*
+   * And it does not hop across its own edge. The side is whichever normal points
+   * up on screen — a rule rather than a preference — so nudging a node a few
+   * units must not flip a name to the other side of the line it names.
+   */
+  it("keeps the same side of the line as an endpoint moves", () => {
+    const start = { x: 0, y: 0 };
+    const sides = [-2, -1, 0, 1, 2].map((nudge) => {
+      const end = { x: 300, y: nudge };
+      const apex = edgeApexPoint(start, end);
+
+      return Math.sign(edgeLabelAnchor(start, end).y - apex.y);
+    });
+
+    expect(new Set(sides).size).toBe(1);
   });
 });

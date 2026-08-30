@@ -59,6 +59,7 @@ edges:
     carries:
       - write
     fanout: 1
+    label: publish a post
   edge-feed:
     from:
       node: edge

@@ -84,6 +84,7 @@ edges:
     fanout: 1
     retry:
       attempts: 3
+    label: record the sale
   orders-notify:
     from:
       node: orders
@@ -93,6 +94,7 @@ edges:
     carries:
       - orders
     fanout: 1
+    label: queue the receipt
   orders-records:
     from:
       node: orders
@@ -102,6 +104,7 @@ edges:
     fanout: 3
     retry:
       attempts: 3
+    label: fetch line items
 workload:
   rps: 1200
   segments:

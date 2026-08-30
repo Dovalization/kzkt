@@ -239,6 +239,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
       <Separator />
       <section className="flex flex-col gap-3 p-4">
+        <EdgeNameField edge={edge} />
         <label className="flex flex-col gap-1">
           <span className="text-sm text-muted-foreground">Mode</span>
           <FieldSelect
@@ -387,6 +388,64 @@ function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldPro
         }}
       />
       <span className="text-sm text-muted-foreground-subtle">{field.hint}</span>
+    </label>
+  );
+}
+
+/**
+ * The name this edge carries on the board.
+ *
+ * `NodeNameField`'s shape, and the same reason for it: `label` is sparse, so an
+ * empty box means unnamed rather than named "". What differs is the
+ * PLACEHOLDER — a node falls back to its component's name, which is a real
+ * thing to show, and an edge falls back to a sentence built from the two nodes
+ * it joins. That sentence is already under the heading, so the box says what
+ * typing here would BUY rather than repeating it.
+ *
+ * Its own component because `useTextBuffer` is a hook and this is the field's
+ * state, not the panel's — a second selected edge has a different buffer, which
+ * the key on the panel already gives it.
+ */
+function EdgeNameField({ edge }: { edge: Edge }) {
+  const store = useDesignStore();
+  const { text, setText } = useTextBuffer(edge.label ?? "");
+
+  const commit = (raw: string): void => {
+    setText(raw);
+
+    const named = raw.trim();
+    /*
+     * `undefined` REMOVES the key rather than storing `""`. `patchEdge` reads a
+     * missing key back as `undefined` and `clearedBy` treats that as "clear it",
+     * so this needs no command of its own — and the inverse it generates
+     * restores the old name with no special case either.
+     */
+    store.getState().dispatch(
+      {
+        op: "patchEdge",
+        edgeId: edge.id,
+        patch: { label: named === "" ? undefined : named },
+      },
+      named === "" ? "cleared edge name" : `named edge ${named}`,
+      // Coalesced per edge, so typing a name is one undo step, not one per
+      // keystroke — `ParamField`'s bargain, for the same reason.
+      { coalesceKey: `label:${edge.id}` },
+    );
+  };
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">Name</span>
+      <Input
+        value={text}
+        placeholder="Unnamed"
+        onChange={(event) => {
+          commit(event.target.value);
+        }}
+      />
+      <span className="text-sm text-muted-foreground-subtle">
+        Drawn beside this edge on the board. Empty draws nothing.
+      </span>
     </label>
   );
 }
