@@ -43,9 +43,9 @@ import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { initialSnapshot } from "./repository-snapshot";
 
+import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
 import type { RepositoryHome } from "@/app/scenes";
-import type { DraftMessage } from "@/git-provider/commit-message";
 import type { RepositoryOrigin } from "@/workspace/repository";
 import type { NodeName } from "kzkt/design/changeset";
 import type { DesignStore } from "kzkt/design/store";
@@ -72,29 +72,9 @@ export { initialSnapshot } from "./repository-snapshot";
  * **There is no timer in this file, and the absence is the deliverable.**
  */
 
-export interface RepositoryBinding {
+export interface RepositoryBinding extends RepositoryActions {
+  /** Stop listening to the store. The binding outlives no design. */
   stop(): void;
-  /**
-   * Commit the working tree and push it, with a message somebody wrote.
-   *
-   * **Still one gesture, and Phase 33 did not split it.** A local commit nobody
-   * pushed is work that lives in one browser — the milestone's own risk section
-   * — and offering "commit" without "push" would make that the default outcome
-   * of the most common action. What changed is that push exists on its OWN as
-   * well, which costs that argument nothing: the risk was push being optional,
-   * not push being nameable. `docs/MILESTONE-33.md`
-   */
-  /** Commit and send it. `true` when the work reached the remote. */
-  commit(message: string): Promise<boolean>;
-  /**
-   * Send every commit the remote has not seen, and stop at the first refusal.
-   *
-   * The action `unpushed` had no way to reach before: `commit` was the only
-   * caller of the write path and it returns early when there is nothing to
-   * commit, so a push that failed could only be retried by inventing an edit.
-   */
-  /** `true` when the branch is on the remote with nothing left behind. */
-  push(): Promise<boolean>;
   /**
    * Take the remote's newer state, or say why it cannot be taken.
    *
@@ -104,91 +84,15 @@ export interface RepositoryBinding {
    * tracking refs still pointed where the old remote had been, and the local
    * commits were still counted as unpushed. The store learned and the
    * repository did not. `docs/MILESTONE-33.md`, defect 4.
+   *
+   * Not on `RepositoryActions` because no component calls it: `sync` is the
+   * button, and this is the half of it that takes bytes the caller already has.
    */
   pull(headSha: string): Promise<void>;
-  /**
-   * Ask the remote what it holds, then take it if there is nothing to lose.
-   *
-   * **`pull` with the fetch attached.** `pull` takes bytes somebody already
-   * has, which was fine while the only caller was the page handing over what it
-   * had read on load — and is exactly why pulling could not be a BUTTON. This
-   * is the same reconcile behind a request.
-   *
-   * The answer says what a caller should tell somebody, because "nothing
-   * happened" has two meanings that must not look alike: already current, and
-   * refused because there is local work. `failure` on the snapshot carries the
-   * reason for the second.
-   */
-  sync(): Promise<"current" | "updated" | "refused" | "unreachable">;
-  /**
-   * Take the remote's version of this design, on a branch that diverged.
-   *
-   * **Destroys more than it used to, and is refused in the same place.** While
-   * a push was a replay this could commit the remote's files on top of HEAD, so
-   * local commits survived as ancestors. Taking theirs is `git reset --hard
-   * origin/<branch>` now, which is what it always meant and what git calls it —
-   * local commits on this branch go with the uncommitted work. That is why
-   * `keepMine` exists beside it, and why a dirty tree is refused outright.
-   * `docs/MILESTONE-39.md`
-   */
-  takeTheirs(): Promise<boolean>;
-  /**
-   * Keep this copy's version on a branch of its own, and push it there.
-   *
-   * Named from the BRANCH — `main` becomes `main-local` — because in a conflict
-   * the work is already committed, so the commit-subject rule the Branch button
-   * uses has no draft to derive from. Returns the name it used.
-   */
-  keepMine(): Promise<string | undefined>;
-  /**
-   * Take theirs, then replay this session's edits onto it, then commit.
-   *
-   * **The composition of the other two answers rather than a third
-   * mechanism**, and the order is the whole of it: committing the replayed
-   * document WITHOUT taking theirs first would silently drop the remote's
-   * change while claiming to have merged it.
-   *
-   * **Only offered when there is something to replay.** `rebase` replays the
-   * store's pending history, and nothing advances `persistedThrough` on the git
-   * path — so that is the session's command log, which is empty after a reload.
-   * Replaying nothing onto theirs IS take-theirs, and would report
-   * `0 replayed, 0 dropped` while discarding a version somebody chose to keep.
-   * `hasReplayable` is what the caller checks first.
-   */
-  replayOntoTheirs(): Promise<{ replayed: string[]; dropped: string[] } | undefined>;
-  /** Whether this session has edits `replayOntoTheirs` could carry across. */
-  hasReplayable(): boolean;
-  /** The message a commit dialog opens with, drafted from what was done. */
-  draftMessage(): DraftMessage;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
   basedOn(): string;
-  /** Move to an existing branch, rewriting the working tree to match it. */
-  switchTo(name: string): Promise<void>;
-  /**
-   * Create a branch and move onto it.
-   *
-   * From HEAD by default, which carries uncommitted work along. Naming another
-   * `from` makes it a checkout, so it needs a clean tree — see `refs.ts`.
-   */
-  startBranch(name: string, from?: string): Promise<void>;
-  /**
-   * Delete a branch, taking any commits only it has with it.
-   *
-   * Refuses the branch HEAD is on, the way git does — see `refs.ts`. The
-   * caller confirms first: a local branch's commits may exist nowhere else.
-   */
-  dropBranch(name: string): Promise<boolean>;
   /** Resolves once the working copy exists and the first write has landed. */
   ready: Promise<void>;
-  /**
-   * Everything in this repository, as a file somebody can `git clone`.
-   *
-   * The escape hatch, and the answer to both risks `docs/MILESTONE-32.md`
-   * names: a browser can evict storage, and local work does not follow you to
-   * another machine. `undefined` before the first commit — there is nothing to
-   * carry, and `git` refuses an empty bundle rather than writing a useless one.
-   */
-  bundle(): Promise<Uint8Array | undefined>;
 }
 
 export const bindRepository = (

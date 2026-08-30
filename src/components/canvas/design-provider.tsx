@@ -16,10 +16,10 @@ import { env } from "@/shared/infra/env";
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
 
+import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
 import type { CanvasScene } from "@/app/scenes";
 import type { RepositoryHome } from "@/app/scenes";
-import type { DraftMessage } from "@/git-provider/commit-message";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
 
@@ -36,60 +36,20 @@ import type { ReactNode } from "react";
 const DesignStoreContext = createContext<DesignStore | null>(null);
 
 /**
- * Where a repository-backed design stands, and how to commit it now.
+ * Where a repository-backed design stands, and how to act on it now.
  *
- * `null` for a design that lives in Postgres, which is what the header reads to
- * decide whether there is anything to show at all — invariant 12's interim
- * clause says a design has exactly one home, so exactly one of the two save paths is
- * running and this is which.
+ * `null` for a design with no working copy — a scenario attempt, or a canvas
+ * opened before one exists — which is what the header reads to decide whether
+ * there is anything to show at all. It said "a design that lives in Postgres"
+ * until Phase 36 removed the last database, and then said it for four days.
+ *
+ * **The twelve actions come from `RepositoryActions`**, which this and
+ * `RepositoryBinding` both extend rather than both restate. What is added here
+ * is the two things a COMPONENT needs and the binding has no use for: where the
+ * repository stands, and where it lives.
  */
-export interface BoundRepository {
+export interface BoundRepository extends RepositoryActions {
   snapshot: LocalRepositorySnapshot;
-  /**
-   * Commit the working tree and push it, with a message somebody wrote.
-   *
-   * **The answer is whether the work reached the REMOTE**, not whether it was
-   * committed — committing here has always pushed, and what a caller has to say
-   * afterwards depends on where the work ended up. `sync` returns for the same
-   * reason: "nothing happened" has meanings that must not look alike.
-   */
-  commit: (message: string) => Promise<boolean>;
-  /**
-   * Send every commit the remote has not seen.
-   *
-   * Separate from `commit` so that work already committed has an action of its
-   * own: a push that failed used to be retriable only by making another edit.
-   */
-  push: () => Promise<boolean>;
-  /**
-   * Fetch what the remote holds and take it, when there is nothing to lose.
-   *
-   * Separate from `pull`, which takes bytes the caller already has — that was
-   * fine while the page was the only caller and is exactly why pulling could
-   * not be a button.
-   */
-  sync: () => Promise<"current" | "updated" | "refused" | "unreachable">;
-  /** Take the remote's version of a design whose branch moved. Phase 39. */
-  takeTheirs: () => Promise<boolean>;
-  /** Keep this copy's on a branch of its own, and push it there. */
-  keepMine: () => Promise<string | undefined>;
-  /** Take theirs, replay this session's edits onto it, commit. */
-  replayOntoTheirs: () => Promise<{ replayed: string[]; dropped: string[] } | undefined>;
-  /** Whether there is anything for `replayOntoTheirs` to carry across. */
-  hasReplayable: () => boolean;
-  /** This repository as a `git clone`-able file, or nothing before the first commit. */
-  bundle: () => Promise<Uint8Array | undefined>;
-  /** Move to an existing branch, rewriting the working tree to match it. */
-  switchTo: (name: string) => Promise<void>;
-  /** Start a branch here and move onto it, carrying uncommitted work along. */
-  startBranch: (name: string, from?: string) => Promise<void>;
-  /**
-   * Delete a branch, taking any commits only it has with it.
-   *
-   * Refuses the branch HEAD is on, the way git does — see `refs.ts`.
-   */
-  dropBranch: (name: string) => Promise<boolean>;
-  draftMessage: () => DraftMessage;
   /**
    * Where this design's working copy is, for the things that act on the
    * REPOSITORY rather than on the document — publishing one that has no remote.
