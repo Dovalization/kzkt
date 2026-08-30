@@ -291,7 +291,7 @@ const quadraticAt = (start: Point, control: Point, end: Point, t: number): Point
  * of it. The closed form is two lines and it would be a SECOND derivation of the
  * same curve, which is exactly what this module exists to prevent.
  */
-export const edgeApexPoint = (start: Point, end: Point): Point =>
+export const edgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Point =>
   /*
    * Two shapes, two meanings of "the middle", and they are not the same point.
    *
@@ -308,7 +308,7 @@ export const edgeApexPoint = (start: Point, end: Point): Point =>
    */
   EDGE_STYLE === "bezier"
     ? quadraticAt(start, edgeControlPoint(start, end), end, 0.5)
-    : pointAlongPath(edgePath(start, end), 0.5);
+    : pointAlongPath(edgePath(start, end, sides), 0.5);
 
 /**
  * The disc that marks a finding on an edge.
@@ -340,13 +340,18 @@ const MARK_SPACING = 3;
  * so the row lies on the line rather than drifting off a steep edge the way a
  * horizontal row would.
  */
-export const edgeMarkCentre = (start: Point, end: Point, index: number): Point => {
-  const apex = edgeApexPoint(start, end);
+export const edgeMarkCentre = (
+  start: Point,
+  end: Point,
+  index: number,
+  sides?: EdgeSides,
+): Point => {
+  const apex = edgeApexPoint(start, end, sides);
   // Along the PATH's own direction where the row starts, not along the chord —
   // an orthogonal edge turns, and a row laid out on the chord would walk off it.
   // For a bow the two agree: a quadratic's tangent at its apex is parallel to
   // the chord, which is why the row looked right before there was a path at all.
-  const along = tangentAlongPath(edgePath(start, end), 0.5);
+  const along = tangentAlongPath(edgePath(start, end, sides), 0.5);
   const distance = index * (EDGE_BADGE_RADIUS * 2 + MARK_SPACING);
 
   return { x: apex.x + along.x * distance, y: apex.y + along.y * distance };
@@ -360,8 +365,12 @@ export const edgeMarkCentre = (start: Point, end: Point, index: number): Point =
  * `side="top"` was fine while the panel was two rows and buried a whole card
  * once it grew to seven.
  */
-export const edgePanelSide = (start: Point, end: Point): "top" | "bottom" | "left" | "right" => {
-  const path = edgePath(start, end);
+export const edgePanelSide = (
+  start: Point,
+  end: Point,
+  sides?: EdgeSides,
+): "top" | "bottom" | "left" | "right" => {
+  const path = edgePath(start, end, sides);
   const along = tangentAlongPath(path, 0.5);
 
   // Across whatever the edge is doing where the panel opens, not across the
@@ -376,8 +385,13 @@ export const edgePanelSide = (start: Point, end: Point): "top" | "bottom" | "lef
  * cannot put a mark in two places — the one-way dependency `statusBadgeBounds`
  * has on `statusBadgeCentre`.
  */
-export const edgeMarkBounds = (start: Point, end: Point, index: number): WorldRect => {
-  const centre = edgeMarkCentre(start, end, index);
+export const edgeMarkBounds = (
+  start: Point,
+  end: Point,
+  index: number,
+  sides?: EdgeSides,
+): WorldRect => {
+  const centre = edgeMarkCentre(start, end, index, sides);
 
   return {
     minX: centre.x - EDGE_BADGE_RADIUS,

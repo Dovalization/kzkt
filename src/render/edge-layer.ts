@@ -349,8 +349,10 @@ export const renderEdges = (
     const [startAnchor, endAnchor] = [attachment.from, attachment.to];
     // The apex stands in for "the middle of this edge" wherever a single point
     // is needed — the width, the track offsets — and it is on the path for both
-    // styles, which the bow's control point never was.
-    const bowPoint = edgeApexPoint(startAnchor, endAnchor);
+    // styles, which the bow's control point never was. The ATTACHMENT goes with
+    // it: without one this walks the default right-to-left shape, which put
+    // `checkout.fan-out`'s `orders-ledger` marks 143 world units off their line.
+    const bowPoint = edgeApexPoint(startAnchor, endAnchor, attachment);
 
     const screenPath = roundedPath(
       edgePath(startAnchor, endAnchor, attachment).map((point) => projector.project(point)),
@@ -556,7 +558,7 @@ export const edgeBadges = (
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
       // set when this is not a finding badge, or the finding somehow carries no severity.
       ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),
-      anchor: edgeMarkCentre(startAnchor, endAnchor, index),
+      anchor: edgeMarkCentre(startAnchor, endAnchor, index, attachment),
     }));
   });
 };

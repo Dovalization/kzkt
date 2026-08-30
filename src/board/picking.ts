@@ -464,10 +464,10 @@ const nearestEdge = (
       const span = toSpan(attachments.get(edge.id));
       if (!span) return nearest;
 
-      const distance = distanceToEdge(...span, world, {
-        fromSide: attachments.get(edge.id)?.fromSide ?? "right",
-        toSide: attachments.get(edge.id)?.toSide ?? "left",
-      });
+      // The ATTACHMENT, not two sides rebuilt from it: `via` is part of the
+      // shape, so a hit test given only the sides walks a path the router
+      // already moved off the cards.
+      const distance = distanceToEdge(...span, world, attachments.get(edge.id));
       if (distance > EDGE_HIT_DISTANCE) return nearest;
 
       return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };

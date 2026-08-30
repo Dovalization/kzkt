@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   distanceToEdge,
+  EDGE_BADGE_RADIUS,
   EDGE_STYLE,
   edgeApexPoint,
   edgeControlPoint,
@@ -116,5 +117,43 @@ describe("edgePath", () => {
     ];
 
     expect(edgeMarkCentre(start, end, 0)).toEqual(edgeApexPoint(start, end));
+  });
+});
+
+/**
+ * The apex, the mark row, the hover anchor and the hit test all walk a path —
+ * and it has to be the path the renderer strokes.
+ *
+ * They took `(start, end)` and nothing else, so every one of them walked the
+ * pre-anchor shape: out of the right, in through the left. On an edge that
+ * leaves a card's TOP that is a different line, and the marks anchored to it
+ * float clear of the edge they belong to. Measured on `checkout.fan-out`'s
+ * `orders-ledger`: **143 world units**, further than a card is tall.
+ */
+describe("reading an edge that is not drawn left to right", () => {
+  const start = { x: 0, y: 0 };
+  const end = { x: 300, y: -300 };
+  const sides = { fromSide: "top", toSide: "right" } as const;
+
+  it("puts the apex on the line the sides actually describe", () => {
+    expect(distanceToEdge(start, end, edgeApexPoint(start, end, sides), sides)).toBeLessThan(0.5);
+  });
+
+  it("anchors the mark row there too", () => {
+    expect(edgeMarkCentre(start, end, 0, sides)).toEqual(edgeApexPoint(start, end, sides));
+  });
+
+  /*
+   * And the sides are what make the difference — the guard against this fix
+   * being a no-op that keeps passing. Without them the apex is somewhere else
+   * entirely, which is exactly what was on the board.
+   */
+  it("is a different point from the one the default shape gives", () => {
+    const drifted = edgeApexPoint(start, end);
+    const onLine = edgeApexPoint(start, end, sides);
+
+    expect(Math.hypot(drifted.x - onLine.x, drifted.y - onLine.y)).toBeGreaterThan(
+      EDGE_BADGE_RADIUS,
+    );
   });
 });
