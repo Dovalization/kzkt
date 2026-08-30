@@ -1862,6 +1862,53 @@ assume something to reconcile, so a deliberate "compare with remote" would be a 
 one of them is greyed. That is a different, read-only feature, scopeable when there is evidence
 rather than a guess.
 
+### Phase 45 — an edge you can aim, and three rules that had to go
+
+**Built 2026-08-29, landing.** Full breakdown in `docs/MILESTONE-45.md`. An edge's shape is a
+thing the design says now — automatic by default, overridable where it is wrong — and most of
+the work was **deleting** rules rather than adding them, one of which the scoping document had
+itself proposed.
+
+**Four-side anchors, derived slots, orthogonal wiring, and a `routes` sidecar.** A new
+top-level field beside `layout`, keyed by edge id, out of `canonicalDesignForm` — invariant 5
+holds, so deleting it leaves every edge drawing. `setEdgeRoute` / `unsetEdgeRoute` /
+`reverseEdge`, the last of which is **its own inverse**. This closes the "Edge routing, and the
+sidecar it needs" item `docs/DESIGN.md` and `CLAUDE.md` both carried open.
+
+**The flow had been running backwards for 698 commits** — target → source on every edge since
+`f22b073`, 2026-07-31, the commit that introduced flowing edges. It survived because the one
+mark that could contradict it, the arrowhead, was drawn under the port disc on every edge.
+No test could have caught it: the geometry is correct and nothing is wrong except which way
+time runs. **A visual channel that nothing else can contradict will stay wrong indefinitely**,
+and the argument that had removed the arrowhead was circular. Recorded in `CLAUDE.md`.
+
+**`ARCHETYPE_SIDES` was scoped, built and removed.** A table of which sides an archetype
+attaches on can only ever act by CONTRADICTING the layout — the side is `facing()` filtered by
+the list, so the answer changes if and only if the facing side is filtered out. Measured:
+swapping the queue and stream entries for all four sides moved **zero** anchors across all
+three starters. And the board never drew a pipe to be consistent with.
+
+**A port carries one direction, not a whole side** — the right rule at the wrong grain, which
+caused the defect it was meant to prevent. A port IS a slot and slots are derived one per edge,
+so the exclusivity needs no bookkeeping.
+
+**Waypoints were not the gap; obstacle avoidance was.** Settled by dragging: a card dropped
+onto an already-good route is crossed, and no side pin fixes it because neither side is wrong.
+`via` stays in the format, unbuilt. The search also found that the single-corner L is a member
+of the two-turn family, which is why it had appeared to have no freedom.
+
+**Ports were built into the anchor resolver and reverted.** Convergence and a compromise-where-
+edges-disagree are not separable from it, and with one port per direction the convergence says
+nothing the geometry does not. Kept from the investigation: **some ports are shared and some
+enumerated, and the registry cannot say which** — the split follows who initiates, not in/out.
+Trigger to revisit: a component declaring two ports of one direction.
+
+**Left open.** Lane assignment, with its trigger unchanged and unfired — build it when a corpus
+starter reads as a bus. Crossings are explicitly NOT that case: a card erases a line and a
+crossing does not, and scoring against other edges would make routing a fixed point rather
+than a search. `EDGE_STYLE` did not collapse as the scope predicted and both arms still
+compile. `portAnchors` still hardcodes left/right on a board where nothing draws through it.
+
 ### Phase 44 — the board reads at every distance, and a chip that did not earn its place
 
 **Built 2026-08-28/29, landing.** Full breakdown in `docs/MILESTONE-44.md`. Closes all three

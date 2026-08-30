@@ -1,82 +1,17 @@
-# Phase 45 — an edge you can aim: anchors, routes, and orthogonal wiring
+# Phase 45 — an edge you can aim, and three rules that had to go
 
-_Scoped 2026-08-29. Not built._
+_Scoped and built 2026-08-29._
 
-The board draws every edge as a bow between one fixed pair of points: `portAnchors` puts
-every `in` on a card's left edge and every `out` on its right, and `edgeControlPoint` bows
-the curve to separate two edges between the same pair. Nothing about that is authorable. A
-reader cannot aim an edge, and the tool cannot draw a system whose flow is not left to right.
+The board drew every edge as a bow between one fixed pair of points: `portAnchors` put every
+`in` on a card's left edge and every `out` on its right, and `edgeControlPoint` bowed the
+curve to separate two edges between the same pair. Nothing about that was authorable. A
+reader could not aim an edge, and the tool could not draw a system whose flow is not left to
+right.
 
-This phase makes an edge's shape a thing the design says, **automatic by default and
-overridable where it is wrong**.
-
-## Decided before scoping
-
-Taken in conversation, recorded so the scope is not re-argued from scratch:
-
-- **Orthogonal, not bezier.** Elbows read as wiring; bows read as flow. The experiment below
-  settled it for the spine and named what still fails.
-- **Automatic by default, user fine-tunes.** Pull an edge from a port to a port and the
-  route generates itself; adjust it only where the generated one is wrong.
-- **Anchors on four sides**, not just left and right.
-- **An anchor's direction is fixed by use.** In or out, never both. Several edges may
-  converge on one input.
-- **A selected edge can be reversed** — a button, and therefore a command.
-- **No per-edge styling.** Direction and shape only; width, hue and dash stay semantic.
-  `edge-layer.ts` records why: hue is amplification, a broken line is `mode: async`, dash
-  colour is the segment, and width is the last unspent channel.
-- **The arrowhead stays, inset.** It was removed on the reasoning that the flow animation
-  carries direction — and then turned out never to have been failing as a concept. It was
-  drawn at the port anchor exactly, and `nodes` is added to the world after `edges`, so it
-  sat UNDER the port disc on every edge on the board. It read as missing rather than as
-  hidden, which is what made removing it look free. Inset by the port's own radius, it is
-  visible, and the question of what a paused zero-traffic board shows does not arise.
-- **Everything gets outgoing anchors.** `storage.sql` declares `out: []` and so cannot
-  originate an edge at all today, which makes CDC, replication and a datastore feeding a
-  search index inexpressible — and `feed.read-path` HAS a search index with no way to say
-  how data reaches it. `ports` ranks the insertion menu rather than gating it, which is
-  invariant 7's rule ("`accepts` ranks, never forbids") applied to the field beside it. An
-  edge out of a datastore propagates load correctly already; if a topology is questionable
-  that is a rule's job.
-- **Port layout follows the ARCHETYPE, not the component.** Which sides a component offers,
-  and for which direction, is derived from its archetype rather than declared per component.
-  Invariant 9 is the reason — "contributors set numbers; they never write behaviour" — and
-  seven archetypes is a set small enough to tune by looking at it, where fourteen components
-  is fourteen chances to drift. **Uniform where uniform is right**: a service and a proxy
-  both want in-left/out-right, and there is no virtue in making them differ. The layouts
-  that should differ are the ones whose shape means something — a client that only emits, a
-  datastore that only receives, a queue that reads as a pipe. A per-component override stays
-  available as an escape hatch and is not built until an archetype default is actually wrong
-  for one.
-
-## Three findings that shape the design
-
-**Semantic ports are vestigial.** Every component in the registry declares at most one port
-per direction — nine are 1-in/1-out, the four datastores are 1-in/0-out, `client.browser` is
-0-in/1-out. So `Edge.from.port` can only ever name the single out-port, and the only thing
-`ports` actually says is **whether a direction exists at all**. There is no "which named
-port" question to answer, which is why the anchor model below is one layer rather than a
-geometric layer beneath a semantic one.
-
-**Splitting an edge by segment is solver-neutral.** Measured, on one system authored both
-ways — a single edge carrying reads and writes, against two edges carrying one each:
-identical system p99, error rate, downstream load, utilisation, node p99 and downstream
-wait. Six figures, no difference. So separating a read path from a write path costs nothing
-in the model and is purely an authoring and drawing choice. `feed.read-path` already does
-it where the paths genuinely diverge.
-
-**The orthogonal experiment already ran**, and its plumbing is committed (`d84e031`). The horizontal spine
-reads markedly better — it sits on the grid and a single line can be traced. The vertical
-branches read worse, and every case that fails does so because ports are stuck on left and
-right: an edge to a node BELOW has to leave rightward and Z, and a near-backward edge takes
-a long way round. **Orthogonal-with-two-sides is the worst version of this idea**, and it
-was the only version that was cheap. That is the argument for doing anchors and routing
-together rather than shipping the elbow alone.
-
-What landed from it is the representation rather than the look: `edgePath` produces a
-polyline for either shape and the stroke, the flow dashes, the apex and the hit test all read
-it, which killed `flow-dashes.ts`'s private second copy of `quadraticAt`. `EDGE_STYLE` sits
-at `"bezier"`, so the board is unchanged and the orthogonal arm is dormant until step 2.
+An edge's shape is a thing the design says now — **automatic by default, overridable where
+it is wrong.** What the phase did not expect is that most of its work would be **deleting**
+rules rather than adding them, and that one of the deletions would be a rule this same
+document had scoped four paragraphs in.
 
 ## The finding that outlives the phase: the flow ran backwards for 698 commits
 
@@ -111,32 +46,21 @@ whether it was. **Removing the only cross-check on a channel because the channel
 same thing is circular**, and it is the shape the mistake takes every time: the redundancy
 looks like waste right up until the moment it is the only thing that catches something.
 
-The arrowhead stays, inset. `docs/DESIGN.md`'s "advisory must not nag" argues for fewer
-marks; this argues that the marks which can FALSIFY another channel are not the ones to cut.
+The arrowhead stays. `docs/DESIGN.md`'s "advisory must not nag" argues for fewer marks; this
+argues that the marks which can FALSIFY another channel are not the ones to cut.
 
-## The model
+## What was built
 
 ### An anchor is a side, and a slot is derived
 
-An edge attaches at a **side** — `top`, `right`, `bottom`, `left`. It does not attach at a
-numbered port.
+An edge attaches at a **side** — `top`, `right`, `bottom`, `left` — chosen from where the
+other node sits. It does not attach at a numbered port.
 
-**Slots are computed, not declared.** Every edge landing on one side spreads evenly along
-it, ordered by where its far endpoint sits, so a side never fills up and there is no empty
-slot to look at. The alternative — two or three fixed anchor points per side — was
-considered and is worse in both directions: it runs out on a busy node, and it draws
-unused sockets on a quiet one.
-
-**A side has one direction, set by its first edge.** That is the rule that "a port cannot be
-both", generalised to the thing that actually exists. Several edges may converge on one
-input side; nothing may leave it.
-
-**And that rule lives in the interaction, not the schema.** `CLAUDE.md` forbids a
-"configure this before you can run" step, and invariant 7 says questionable topologies get a
-Rule finding rather than a hard stop. So: the editor will not let you drop an outgoing edge
-on a side already receiving, a hand-written file that does so still loads and simulates, and
-a rule reports it. Making it a schema constraint would be the first validation gate in the
-product.
+**Slots are computed, not declared.** Every edge landing on one side spreads evenly along it
+at `(i + 1) / (n + 1)`, ordered by where its far endpoint sits along that side's own axis,
+so two edges never cross between the card and the fan, and a side never fills up. The
+alternative — two or three fixed anchor points per side — is worse in both directions: it
+runs out on a busy node and draws unused sockets on a quiet one.
 
 ### A route is a sidecar
 
@@ -148,21 +72,18 @@ routes:
     via: [{ x: 288, y: -96 }] # omitted → the generated path
 ```
 
-**A new top-level field beside `layout`, not inside it.** `layout` means "where a node is",
-and it is keyed by node id; edge ids come from the same `crypto.randomUUID()` factory but
+**A new top-level field beside `layout`, not inside it.** `layout` means "where a node is"
+and is keyed by node id; edge ids come from the same `crypto.randomUUID()` factory but
 nothing enforces that the two never collide, and overloading one record to mean two things
 is how that becomes a bug nobody can reproduce.
 
-Two invariants bind it, and both are the same ones `layout` answers to:
+Two invariants bind it, both the ones `layout` answers to. **Invariant 5:** delete `routes`
+entirely and every edge falls back to the generated shape, which is also what made this
+shippable incrementally, since every existing design has none. **Invariant 11:** `routes`
+stays out of `canonicalDesignForm`, exactly as `layout` does, so aiming an edge does not
+change what a design compares as.
 
-- **Invariant 5.** Delete `routes` entirely and every edge falls back to the generated
-  shape. A design with no routes is a valid, simulable, fully drawable design — which is
-  also what makes this shippable incrementally, since every existing design already has none.
-- **Invariant 11.** `routes` stays OUT of `canonicalDesignForm`, exactly as `layout` does.
-  Aiming an edge must not change what a design compares as, or the diff reports a change to
-  a document that did not change.
-
-`docs/FORMAT.md` is public API and gets the field documented before any code writes one.
+`docs/FORMAT.md` documented the field before any code wrote one.
 
 ### Commands
 
@@ -170,82 +91,215 @@ Invariant 8: all mutations are serialisable `Command`s, so undo, diff and histor
 mechanism.
 
 - `setEdgeRoute` / `unsetEdgeRoute` — the pair `move`/`unsetLayout` already models.
-- `reverseEdge` — swaps `from` and `to`. **It is its own inverse**, which is the cheapest
-  possible entry in the inverse table. The port keys are dropped rather than swapped: they
-  were chosen for one direction, and both are optional.
+- `reverseEdge` — swaps `from` and `to`. **It is its own inverse**, the cheapest possible
+  entry in the inverse table. The port keys are dropped rather than swapped: they were
+  chosen for one direction, and both are optional.
 
-## What automatic routing has to do
+### Automatic routing, in three parts
 
-Three jobs, in rising order of cost:
+**Choosing the sides** is most of the visual win, and it is exactly what the orthogonal
+experiment could not do. `facing()` scores each side by how far the target lies in its
+direction and takes the furthest.
 
-**Choose the sides.** From the relative position of the two nodes — target above, leave from
-the top. Cheap, and it is most of the visual win, because it is exactly what the experiment
-could not do.
+**The elbow** is one search over one number. Two stubs on the same axis leave the middle run
+free; two on different axes leave the corner's position free. Candidates fan out from the
+expected shape — the midpoint for a Z, the plain corner for the other pair — and the first
+one wins whenever nothing is in the way.
 
-**Draw the elbow.** Already built and working on this branch: `edgePath` produces a polyline
-for either style, and the stroke, the flow dashes, the apex and the hit test all read it. It
-needs extending from "out right, in left" to "out of side A, in to side B", where the stub
-direction follows the side.
+**Obstacle avoidance** scores each candidate by how much card the route COVERS rather than
+by whether it is clear, for the reason the edge chip's placement search learned: on a dense
+board nothing is clear, and "take the first clear candidate" parks the line somewhere
+absurd. Least-covered degrades into a near miss instead.
 
-**Keep parallel edges apart.** Several edges sharing a corridor stack into a bus — visible
-in the experiment at Feed API's right, where three edges share one vertical lane. This is
-the expensive one and it is the honest candidate for deferral: a first version can ship
-without lane assignment and look good on a sparse board.
+Two things about it are worth keeping. **The single-corner L is a member of the two-turn
+family**, at the arriving stub's own coordinate, where `dedupe` folds the turns into one —
+reading it as its own shape is what let an edge cut through the card it was arriving at,
+because there appeared to be no freedom to search. And **the two cards an edge joins are
+obstacles like any other**: they were excluded by name, on the reading that a stub starting
+on a card cannot avoid it, which is true of the stubs and false of the run between them.
 
-**Obstacle avoidance is a fourth job, and there is a head start.** The edge chip's
-placement search — cards as obstacles, candidate positions scored by overlap area — is the
-same shape as a router's inner loop and is recoverable at `ec45614^` rather than lost.
+The limit is pinned by a test rather than left to be found. Two nodes on the same axis with
+a card between them leave the middle run zero length — the Z degenerates to a straight line,
+so there is no coordinate to search. Escaping needs a different SHAPE, out and back, which
+is what a waypoint or a real pathfinder would be for.
 
-## Blast radius
+## Three rules deleted, each on a measurement
 
-Every export in `edge-geometry.ts` takes `(start, end)` and assumes one shape. `edgePath`
-already absorbed most of that on this branch — `edgeApexPoint`, `distanceToEdge`,
-`edgeMarkCentre` and `edgePanelSide` now read the polyline, and `flow-dashes.ts` lost its
-private second copy of `quadraticAt`. What remains:
+### `ARCHETYPE_SIDES` — scoped in this document, built, and removed
 
-- `portAnchors` becomes position-aware: an anchor's side depends on where the other node is,
-  so it can no longer be computed from one node alone.
-- Port hit-testing and the drag-to-connect gesture follow the anchors to four sides.
-- The insertion menu's "drag from a port" affordance has four times as many origins.
+This file scoped it: _"Port layout follows the ARCHETYPE, not the component… a queue that
+reads as a pipe."_ It shipped as a table giving `queue` and `stream` left-in/right-out and
+everything else all four sides. It is gone, and the argument against it is one sentence:
 
-## Steps
+**a table like that can only ever act by CONTRADICTING the layout.** The side choice is
+`facing()` filtered by the allowed list, so the result differs from the plain facing side if
+and only if the facing side is filtered out. When it agrees it is redundant; when it
+disagrees it overrides where the user put the card. There is no third case — which also
+means there is no softer version, because a bias strong enough to matter IS the restriction.
 
-1. **`docs/FORMAT.md` first.** The field is public API; design it before anything writes it.
-2. **Anchors on four sides, chosen automatically.** No overrides, no waypoints, no commands
-   — just `portAnchors` becoming position-aware and the elbow following the side. This alone
-   is testable against the experiment's failures and is where most of the visual gain is.
-3. **The `routes` sidecar and its commands**, with side overrides only. Waypoints deferred
-   one step, because side choice is what fixes the common case.
-4. **`reverseEdge`**, which is independent of all of the above and cheap.
-5. **Waypoints**, and the drag affordance to place them.
-6. **Lane assignment**, if a real board still reads badly without it.
+Measured: swapping the `queue` and `stream` entries for all four sides moved **zero** anchors
+across all three starters. Both pipes are already laid out left to right.
 
-## Open, and flagged rather than assumed
+And what it was defending does not exist. The board never drew a pipe to be consistent
+with — `render/` keys on archetype in exactly two places, which figures a card shows and
+which icon it gets, so a queue is the same 192×120 rectangle as a service. The anchors were
+the only thing asserting a shape nothing draws.
 
-- **The replica stack extends past the card, and ports do not.** `stackedCardBounds` shifts
-  each ghost card by `STACK.offset` of 4 world units, capped at 3, in **+x and −y** — so a
-  node with four or more replicas has a silhouette 12 units wider to the right and 12 lower
-  than `nodeBounds`. Ports sit on `nodeBounds`, so on a busy node the right-side port and the
-  arrowhead entering it appear to sit ON the stack rather than at the node's visible edge.
+The file also already argued against itself, three paragraphs above the table: _"`ports`
+ranks the insertion menu; it does not gate the geometry. Invariant 7."_ That is the case for
+letting a `storage.sql` emit despite declaring `ports.out: []` — and then `queue` and
+`stream` had their geometry gated by a hardcoded table on the same page.
 
-  **The anchor cannot follow the stack**, which is what rules out the obvious fix: pressing
-  `+` would then slide every attached edge sideways, and an edge that moves when a number
-  changes is worse than one that sits a few units in. So the stack is what gives — either it
-  offsets in a direction no side attaches on (there is none, once anchors are on four sides),
-  or it stops extending the silhouette at all and reads as depth some other way. Live before
-  four-side anchors land, because `right` was the only side that mattered and now `bottom`
-  has the same problem.
+**The layout decides which side, and a pin is the only override.** That is also what keeps
+the obstacle work honest: the only thing that can now put an edge on a side its neighbour
+does not face is somebody having aimed it there deliberately.
 
-- **Two ways to see reads and writes.** An unsplit edge draws parallel dash tracks; a split
-  pair draws two edges. Both are correct and both will exist. The decision taken is that the
-  UI does NOT offer to split — it is already expressible and solver-neutral, and a second
-  authoring path for one thing is how modes accumulate. What is left open is whether the
-  corpus should prefer one form once anchors make split pairs legible.
-- **Lane assignment**, deferred with a named trigger: build it when a CORPUS STARTER reads as
-  a bus, not before. The experiment already put three edges in one corridor on a seven-node
-  board, so the trigger may fire early — but "may" is not a reason to build the expensive
-  half first.
-- **`EDGE_STYLE` collapses when this phase lands.** The constant, the bezier arm of
-  `edgeApexPoint` and the nine bow tests all go with it. Keeping both shapes as a setting was
-  rejected on the pitched camera's precedent: it was deleted rather than pinned, because a
-  field nobody can change is state that misleads.
+### "A side has one direction" — the right rule at the wrong grain
+
+Scoped as _"A side has one direction, set by its first edge… several edges may converge on
+one input side; nothing may leave it."_ It shipped as a `Map` of node-side → in/out that
+bumped any edge disagreeing with it.
+
+The grain was wrong. **A port carries one direction; a side carries as many as it likes** —
+and the exclusivity needs no bookkeeping at all, because a port IS a slot and the slots are
+derived one per edge, so an arrival and a departure sharing a side simply land at different
+fractions along it.
+
+Enforced a side at a time it caused the defect it was meant to prevent: a card whose top
+already emitted could not also receive from directly above, so the arriving edge was pushed
+onto a horizontal side and travelled around the card to reach it. A detour to honour a
+constraint that was never about sides.
+
+The deletion paid for itself elsewhere too. `candidateAnchors` had been filtering out "sides
+already receiving", which needed the whole design and a full `resolveEdgeAnchors` pass just
+to draw the drag dots on one hovered card; its signature is `(lookup, nodeId)` now.
+
+### Waypoints — replaced by obstacle avoidance, after trying it
+
+Step 5 was waypoints and the drag affordance to place them. Three drags on `feed.read-path`
+settled that they were not the gap:
+
+- A realistic move routes cleanly with no intervention.
+- Dropping a **third card onto an already-good route** sends the middle run through it — and
+  **no side pin fixes that**, because neither side is wrong.
+
+So the missing thing was mechanical rather than editorial, and mechanical work should not be
+handed to the user. `via` stays in the format and the schema, unbuilt, for the day a route
+needs a reason the router cannot know.
+
+## Ports: investigated, built, dropped
+
+The board has two port systems and they disagree. `port-geometry.portAnchors` reads the
+registry's declared ports and puts every `in` on the left and every `out` on the right;
+`edge-anchors.resolveEdgeAnchors` uses four sides and derived slots and reads no ports at
+all. Both are live — but `portAnchors` no longer draws anything. It survives as a **name
+lookup wearing a geometry function's shape**: `picking.ts` borrows the single out-port's key
+to stamp on a new edge, and `board.tsx` uses it for the rubber-band start point.
+`edgeAnchorPoint` is dead in `src` and called only from `tests/picking.test.ts`.
+
+So `Edge.from.port` travels from the registry into the document and stops. Every drawn edge
+carries one; nothing reads it back.
+
+**Making `resolveEdgeAnchors` read the ports was built and reverted.** It works — a port
+becomes the anchor, its side is the average direction of its edges, ports sharing a side
+spread along it — and the two consequences are not separable from it:
+
+- **Convergence.** `feed`'s three calls leave one dot instead of three. With one port per
+  direction that says nothing more than "this is the out side", which the geometry already
+  says.
+- **A compromise where edges disagree.** A port is one place, so two edges facing different
+  sides settle on an average and one travels around. Measured across the corpus, exactly one
+  port pays it — `feed.read-path`'s load balancer, called from its left and from directly
+  below — and that edge was clean before.
+
+Paying a detour to merge dots that were already fine is a bad trade, so anchors stay per
+edge. **Three lines out of a service means three dots**, which is the true statement: three
+distinct dependencies, each with its own `fanout`, `carries`, retry and timeout.
+
+### What the investigation is worth keeping
+
+**Some ports are shared and some are enumerated, and the registry cannot say which.** Across
+the corpus, seven node ends carry more than one edge:
+
+| End               | Port       | Reads as                         |
+| ----------------- | ---------- | -------------------------------- |
+| `ledger` ×2 in    | `queries`  | one query interface, two callers |
+| `edge` ×2 in      | `requests` | one ingress, two sources         |
+| `firehose` ×2 out | `consume`  | one topic, two subscribers       |
+| `orders` ×4 out   | `calls`    | four distinct dependencies       |
+| `feed` ×3 out     | `calls`    | three distinct dependencies      |
+| `ingest` ×2 out   | `calls`    | two distinct dependencies        |
+| `client` ×2 out   | `requests` | two distinct paths               |
+
+Convergence is TRUE for the first three and a flattening for the rest. The split does not
+follow in/out — `firehose.consume` is an output that behaves like an input — and the
+property underneath is **who initiates**: a store does not choose its callers and a stream
+does not choose its subscribers, but a service chooses its dependencies.
+
+**The trigger for revisiting any of this is specific: a component that declares two ports of
+one direction.** Nothing does. Until then `Edge.from.port` can only ever name the single
+port that direction has, so port identity carries no information and there is nothing for
+the geometry to read. The nearest real candidate is a store declaring `reads` and `writes`
+separately, which is `feed.read-path`'s lesson stated in the component rather than in a
+`carries` list on an edge.
+
+## What the marks settled
+
+**One flow track per edge.** An edge carrying reads and writes drew two parallel dash tracks
+in different hues; it draws one now. The split was measured to be solver-neutral — the same
+system authored as one edge carrying both, against two edges carrying one each, produced
+identical p99, error rate, downstream load, utilisation, node p99 and downstream wait, six
+figures with no difference — so the second track was a rendering of something the numbers do
+not distinguish. Hue-for-kind also failed on evidence: mixed edges are the DEFAULT, since
+`carries` is sparse and absent means all segments, so tinting mixed edges by their write half
+turned most of the board purple.
+
+**A healthy edge is neutral, not green.** `--canvas-flow` is the canvas cyan
+(`--canvas-node-selected`, written as one token reading another the way `globals.css`
+requires), and colour appears only where something is wrong. `isQuietStatus` names the
+healthy-or-idle case the board keeps quiet.
+
+**Width carries rate**, log-scaled between 1.6 and 6.5 world units against a 50 000 rps
+reference — the last unspent channel, and the one that does not compete with status.
+
+**The dashes are dots**, 3 long with a 9 gap, with rounded joins so a corner reads the same
+as the line under it.
+
+## Still open
+
+- **Lane assignment**, deferred with its trigger unchanged and unfired: build it when a
+  CORPUS STARTER reads as a bus. Several edges sharing a corridor at the same coordinate is
+  the case that is genuinely ambiguous, because you cannot tell where one line ends.
+  **Crossings are not that case and should not be added to obstacle avoidance** — a card
+  ERASES a line, and a crossing leaves both fully readable. It would also make routing a
+  fixed point rather than a search: edges move, so A routes, B avoids A, and A would now
+  prefer somewhere else. First-come-first-served would then reshuffle routes on the far side
+  of the board when one node moves, which is motion nothing on screen can explain.
+- **`via` waypoints** are in the format and the schema and nothing writes one. Deliberate,
+  per the step-5 finding above.
+- **`EDGE_STYLE` did not collapse.** The scope predicted the constant, the bezier arm of
+  `edgeApexPoint` and the bow tests would all go when this landed. `EDGE_STYLE` sits at
+  `"orthogonal"` and both arms are still compiled. A field nobody can change is state that
+  misleads — the pitched camera's precedent — so this is a debt rather than a design.
+- **`portAnchors` still hardcodes left and right**, and its docstring still says so, on a
+  board where nothing draws through it. It should become what it actually is: a port-name
+  lookup. `edgeAnchorPoint` should go with it, since only a test calls it.
+- **The drag dots and the anchors diverge.** `candidateAnchors` returns the centre of each
+  side; an edge lands at a derived slot. They agree while a side carries one edge and part
+  company at two.
+- **Two ways to see reads and writes.** An unsplit edge is one track; a split pair is two
+  edges. Both are correct and both exist. The UI does NOT offer to split — it is already
+  expressible and solver-neutral, and a second authoring path for one thing is how modes
+  accumulate. What is open is whether the corpus should prefer one form.
+
+## What this phase closed elsewhere
+
+`docs/DESIGN.md` and `CLAUDE.md` both carried **"Edge routing, and the sidecar it needs"** as
+open, on the grounds that `layout` is keyed by node id and waypoints would need either edge
+ids in that same record or a new sidecar field. Answered: a new top-level `routes`, keyed by
+edge id, out of the canonical form, with invariant 5 holding.
+
+The replica stack question is closed too. It extended the silhouette 12 units right and down
+while anchors sat on `nodeBounds`, so a busy node's port appeared to sit ON the stack. The
+stack gave: `renderReplicaStacks` draws the ghosts UNDER the edges, so a busy node no longer
+swallows the lines reaching it.

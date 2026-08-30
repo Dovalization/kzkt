@@ -74,7 +74,7 @@ a number against reality.
 | `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.               |
 | `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Scoped.           |
 | `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Landing.        |
-| `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim: anchors, routes, orthogonal wiring. Scoped.           |
+| `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim, and three rules that had to go. Landing.              |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
@@ -638,15 +638,25 @@ Don't resolve these silently — flag them.
   named alias at every position such a value could occupy precisely so this remains a
   one-line change. Re-ask when a component actually cannot be expressed by an archetype
   plus `affects`, not on a schedule. `docs/DESIGN.md` §3
-- **Edge routing, and the sidecar it needs.** Control over an edge's curve is wanted, and
-  the format is not shaped for it: `layout` is `Record<string, LayoutHint>` keyed by NODE
-  id, so waypoints need either edge ids in that same record — which quietly assumes node and
-  edge ids share one namespace — or a new sidecar field. `docs/FORMAT.md` is public API, so
-  this is a format decision before it is a canvas one. Invariant 5 still binds: delete the
-  sidecar and every edge falls back to the computed curve. It also changes what the board
-  should draw — a user who can route an edge routes around crowding themselves, and
-  user-styled edges compete with system-placed annotations for one surface.
-  `docs/MILESTONE-44.md`
+- ~~**Edge routing, and the sidecar it needs.**~~ — **resolved (2026-08-29): a new
+  top-level `routes`, keyed by edge id.** The question was where waypoints live, since
+  `layout` is `Record<string, LayoutHint>` keyed by NODE id and putting edge ids in it
+  quietly assumes one namespace. They get their own field, which both invariants then bind
+  the same way `layout` is bound: delete `routes` and every edge falls back to the generated
+  shape (invariant 5), and `routes` stays out of `canonicalDesignForm` so aiming an edge does
+  not change what a design compares as (invariant 11).
+
+  **What is built is side pinning; `via` is declared and nothing writes one.** That is the
+  half worth carrying forward, because it was settled by dragging rather than by argument: a
+  card dropped onto an already-good route gets crossed, and **no side pin fixes that**, since
+  neither side is wrong. The gap was mechanical, so the router avoids cards and the user is
+  not handed a job with no judgement in it. A waypoint is for the day a route needs a reason
+  the router cannot know.
+
+  The half of the old entry that did NOT survive is worth naming: it predicted that a user
+  who can route an edge would route around crowding themselves. They do not, and should not
+  have to. `docs/MILESTONE-45.md`
+
 - **Whether a rule's verdict may share an object with the document's own values.** Asked at
   Phase 44 and left open, because it stopped being a blocker the moment the edge chip was
   dropped. The precedent is worth knowing before it is asked again: `node-badges.ts` already
