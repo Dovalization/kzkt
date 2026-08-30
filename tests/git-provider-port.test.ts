@@ -11,10 +11,8 @@ import {
   repositoryOwner,
   repositoryUrl,
 } from "@/git-provider/repository";
-import { designCandidatePaths, scanForDesigns } from "@/git-provider/tree";
 
 import type { RepositorySnapshot } from "@/git-provider/port";
-import type { TreeListing } from "@/git-provider/port";
 
 /**
  * The pure half of the Git provider port.
@@ -67,48 +65,6 @@ describe("a repository as a value", () => {
     expect(ProjectPath.safeParse("/octocat/hello").success).toBe(false);
     expect(ProjectPath.safeParse("octocat/hello/").success).toBe(false);
     expect(ProjectPath.safeParse("octocat/hello").success).toBe(true);
-  });
-});
-
-describe("which paths in a tree are worth reading", () => {
-  const listing = (paths: string[], truncated = false): TreeListing => ({
-    truncated,
-    entries: paths.map((path) => ({ path, type: "blob" as const, sha: "abc" })),
-  });
-
-  it("finds a design at any depth, and at the root", () => {
-    expect(
-      designCandidatePaths(
-        listing(["checkout.design.yaml", "systems/ingest.design.yaml", "a/b/c/deep.design.yaml"]),
-      ),
-    ).toEqual(["a/b/c/deep.design.yaml", "checkout.design.yaml", "systems/ingest.design.yaml"]);
-  });
-
-  it("does not match a file that merely ends in the words", () => {
-    // A double extension is the whole point: `my-design.yaml` is somebody
-    // else's file, and a suffix check without the dot would claim it.
-    expect(
-      designCandidatePaths(listing(["my-design.yaml", "designs.yaml", ".design.yaml"])),
-    ).toEqual([]);
-  });
-
-  it("ignores trees, so a DIRECTORY called checkout.design.yaml is not a candidate", () => {
-    const withDirectory: TreeListing = {
-      truncated: false,
-      entries: [{ path: "weird/checkout.design.yaml", type: "tree", sha: "abc" }],
-    };
-
-    expect(designCandidatePaths(withDirectory)).toEqual([]);
-  });
-
-  it("reports truncation as incompleteness, not as an error", () => {
-    // The designs found are real designs. What truncation says is that the list
-    // is a FLOOR — rendering it as a failure tells somebody their repository is
-    // broken when the provider just stopped walking.
-    const scan = scanForDesigns(listing(["checkout.design.yaml"], true));
-
-    expect(scan.paths).toEqual(["checkout.design.yaml"]);
-    expect(scan.complete).toBe(false);
   });
 });
 

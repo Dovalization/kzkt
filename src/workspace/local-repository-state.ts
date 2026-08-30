@@ -30,13 +30,13 @@
 /**
  * What a push answered, in this context's own words.
  *
- * **Three values where Git provider's `CommitResult` has four, and the missing
- * one is the point.** `failed` and `rate-limited` are different facts about a
- * REMOTE — one is an error, the other a quota — and identical facts about a
- * working copy: the work is here and did not get there. Collapsing them at the
- * boundary is the translation doing its job. A four-value mirror would read as
- * duplication because half of it was, and the reader would rightly ask why two
- * types existed to say one thing.
+ * **Three values where the remote reports many, and the collapsing is the
+ * point.** An error, a quota and a dropped connection are different facts about
+ * a REMOTE and identical facts about a working copy: the work is here and did
+ * not get there. `unreachable` is all of them, because there is one remedy.
+ * The port carried a four-value `CommitResult` when a push was a REST write, and
+ * mirroring it here would have been duplication with a rename — `pushBranch`
+ * throws now, and this is where a thrown thing becomes something to render.
  *
  * `rejected` rather than `stale` for the same reason: `stale` describes the
  * parent sha the remote refused, which is the remote's account of it. Git's own

@@ -379,7 +379,7 @@ src/                                               ← AGPL-3.0
   components/    ALL React, by feature             ← ui/ canvas/ inspector/ scenarios/ designs/ auth/
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
-  git-provider/  the port — identity config port repository tree rate-limit
+  git-provider/  the port — identity config port repository rate-limit
                  install provenance starter design-path commit-message
                  design-scan  what a repository's files say — pure, no credential
                  storage/     github/ session connect-state connections

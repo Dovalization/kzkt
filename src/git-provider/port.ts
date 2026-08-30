@@ -3,113 +3,28 @@ import type { Repository } from "@/git-provider/repository";
 /**
  * What KZKT asks of a Git provider, and nothing more.
  *
- * **Read-only, because Phase 30 reads.** The write half is named at the bottom
- * of this file and deliberately not declared: `docs/GIT-NATIVE.md` says the port
- * is "the intersection, decorated per-provider", and an interface with members
- * nobody implements is worse than a small one — the second adapter has to
- * satisfy every member, so every speculative member is a bill GitLab pays.
+ * **One method, because git answers everything else.** This file declared eight
+ * and carried the types for a read/write API on top of them — a tree listing, a
+ * conditional file read, a commit request built from a parent sha. Phase 39.5
+ * made the working copy a real clone, so every one of those became something
+ * git already does over a protocol that is identical on GitHub and GitLab, and
+ * `workspace/storage/remote.ts` is where they live now.
  *
- * **KZKT never runs git.** No clone, no git binary, no hosted repositories.
- * Everything here is an API call, which is what makes the app runnable on a
- * serverless function and what makes the CLI — which DOES have a disk — a
- * different program rather than a subset of this one.
+ * The test for anything proposed here is that question — **can git answer it?**
+ * If yes, putting it on the port means writing it twice, once per provider.
+ * `listRepositories` survives because which repositories an installation grants
+ * is not a git concept, and no amount of cloning will answer it.
+ *
+ * `docs/MILESTONE-39.5.md`
  */
+
 /** A repository the caller may read, as the provider describes it. */
 export interface RepositorySnapshot {
   repository: Repository;
-  /** What `listTree` and `readFile` mean by "no ref given". */
+  /** Where a clone lands, and what a proposal targets. */
   defaultBranch: string;
   isPrivate: boolean;
 }
-
-export interface TreeEntry {
-  /** Relative to the repository root, no leading slash. */
-  path: string;
-  type: "blob" | "tree";
-  sha: string;
-}
-
-/**
- * A tree, and whether it is all of it.
- *
- * **`truncated` is not decoration.** GitHub's recursive tree call gives up on
- * large repositories and says so in the response; a caller that ignores the
- * flag silently lists fewer designs than exist, which is the worst failure this
- * port can have — it looks like an answer. Carrying it in the type is what
- * stops the adapter dropping it on the floor.
- */
-export interface TreeListing {
-  entries: TreeEntry[];
-  truncated: boolean;
-}
-
-/** A file's content, and the two things needed to read it again cheaply. */
-export interface FileContent {
-  text: string;
-  blobSha: string;
-  /**
-   * Sent back as `If-None-Match` on the next read.
-   *
-   * On the port from the first commit rather than added when the budget bites:
-   * a GitHub response of `304 Not Modified` **does not count against the rate
-   * limit**, so this is the difference between a browser that can be opened
-   * repeatedly and one that cannot. Threading it through every call site later
-   * is the expensive version — the same argument `docs/MILESTONE-19.md` makes
-   * about source positions.
-   */
-  etag: string | undefined;
-}
-
-/** Unchanged since the etag the caller sent. Distinct from absent. */
-export const NOT_MODIFIED = "not-modified";
-export type NotModified = typeof NOT_MODIFIED;
-
-/**
- * A read, or why there is nothing to read.
- *
- * Three outcomes rather than a nullable, because they need three different
- * things from the caller: use what you have, there is no such file, here is a
- * new one. Collapsing the first two makes a cache hit indistinguishable from a
- * deletion.
- */
-export type ReadResult = FileContent | NotModified | null;
-
-/** One file in a commit. Text only — a design is three YAML documents. */
-export interface CommitFile {
-  path: string;
-  text: string;
-}
-
-export interface CommitRequest {
-  /**
-   * The commit this write is built on. **The write is refused if the branch
-   * has moved past it**, which is what makes concurrent editing safe without a
-   * lock — the same shape as the `expectedTip` the Postgres path already uses.
-   *
-   * **`undefined` is git's own first commit: parentless.** A repository somebody
-   * just created has no commits at all — `default_branch` is declared and the
-   * branch does not exist — and that is the ordinary way to arrive here, not an
-   * edge. Found the first time this ran against a real repository, where every
-   * git-data call answered 409.
-   */
-  parentSha: string | undefined;
-  files: CommitFile[];
-  message: string;
-}
-
-/**
- * What a write did, and the four things it can do instead.
- *
- * `stale` is separate from `failed` because it is the only one with a recovery:
- * refresh, rebase, replay. The app already has that loop for a stale
- * `expectedTip`, and this gives it a second caller rather than a second
- * implementation.
- */
-export type CommitResult =
-  | { kind: "committed"; sha: string }
-  | { kind: "stale" }
-  | { kind: "rate-limited"; retryAfterMs: number }
-  | { kind: "failed"; reason: string };
 
 /**
  * What asking a provider for its repositories answered.
@@ -136,37 +51,3 @@ export interface GitProviderPort {
   /** Everything the credential can reach. Paginated by the adapter, not here. */
   listRepositories(): Promise<RepositoryListing>;
 }
-
-/**
- * Where this grows, written down so the shape does not foreclose it.
- *
- * - **`openPullRequest(...)`** — Phase 38.
- * - **`createCheckRun(...)` / `verifyWebhook(...)` / `parseEvent(...)`** — the CI
- *   and webhook slices.
- *
- * `resolveIdentity()` was on the scoping note's list and is NOT here. Nothing in
- * this phase reads who the token belongs to, and a member added for a caller
- * that does not exist yet is the decoration the rule above is about. It arrives
- * in Phase 31, with the commit author that needs it.
- */
-
-/**
- * Why a commit did not land, in the provider's own words.
- *
- * **One function where there were two.** `actions.ts` had `reasonFor` and
- * `repository-binding.ts` had `toFailure`, both turning this union into a
- * sentence, differing only in what they said when nothing was wrong. The
- * decision table is the provider's and belongs beside the provider's answer;
- * the fallback is the caller's, because "that design could not be created" and
- * an indicator showing nothing are different right answers.
- *
- * `undefined` for a commit that landed, and for `stale` — which is not a
- * failure but a race, and the caller that cares says so in its own words.
- */
-export const describeCommitFailure = (outcome: CommitResult): string | undefined => {
-  if (outcome.kind === "failed") return outcome.reason;
-  if (outcome.kind === "rate-limited") {
-    return `Rate limited by the provider — try again in ${Math.ceil(outcome.retryAfterMs / 1000)}s.`;
-  }
-  return undefined;
-};

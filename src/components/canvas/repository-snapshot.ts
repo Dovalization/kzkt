@@ -135,10 +135,10 @@ export interface LocalRepositorySnapshot {
   /**
    * Why the last push could not be made, in words somebody can read.
    *
-   * Translated here rather than carried as a `CommitResult`, for the same
-   * reason `PushStatus` exists: a retry delay in milliseconds and a provider's
-   * reason string are the remote context's shape, and a component drawing a
-   * sentence should not be the thing that knows how to phrase either.
+   * A sentence rather than the error it came from, for the same reason
+   * `PushStatus` exists: what `pushBranch` throws is the remote context's
+   * shape, and a component drawing a line of text should not be the thing that
+   * knows how to phrase a quota or a rejected ref.
    */
   failure: string | undefined;
 }

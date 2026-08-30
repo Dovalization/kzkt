@@ -1,0 +1,95 @@
+import {
+  claimsToBeADesign,
+  DESIGN_EXTENSION,
+  discoverDesigns,
+  isDesignPath,
+  toDesignName,
+  toDesignPath,
+} from "kzkt/design/format/discover";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Which files in a tree are designs. `docs/FORMAT.md` §2 and §3.
+ *
+ * **This file exists because the coverage was riding on a module that is gone.**
+ * `git-provider/tree.ts` prefiltered a provider's tree listing by name, and its
+ * test carried the only cases for the rule underneath — so when Phase 39.5 made
+ * the working copy a clone and nothing listed a provider tree any more, deleting
+ * the dead module would have quietly taken the name rule's tests with it. The
+ * rule has three live callers (`cli/main.ts`, `workspace.ts`,
+ * `repository-designs.tsx`) and now has a test of its own.
+ */
+
+describe("a path that names a design", () => {
+  it("matches at any depth, and at the root", () => {
+    expect(
+      ["checkout.design.yaml", "systems/ingest.design.yaml", "a/b/c/deep.design.yaml"].every(
+        isDesignPath,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not match a file that merely ends in the words", () => {
+    // A double extension is the whole point: `my-design.yaml` is somebody
+    // else's file, and a suffix check without the dot would claim it.
+    expect(["my-design.yaml", "designs.yaml", "design.yaml"].some(isDesignPath)).toBe(false);
+  });
+
+  it("does not match the extension alone, which would name the empty design", () => {
+    // Its identity would be `""`, and two of them in one repository would be
+    // one design. The `length >` guard is what stops that.
+    expect(isDesignPath(DESIGN_EXTENSION)).toBe(false);
+  });
+
+  it("is the exact inverse of the name, which is what lets a name be a URL", () => {
+    for (const name of ["checkout", "systems/ingest", "a/b/c/deep"]) {
+      expect(toDesignName(toDesignPath(name))).toBe(name);
+    }
+  });
+});
+
+describe("whether a file claims to be ours", () => {
+  const design = (body: string) => `schema: sdc/design@2\n${body}`;
+
+  it("reads the schema line rather than the extension", () => {
+    expect(claimsToBeADesign(design("title: Checkout\n"))).toBe(true);
+    expect(claimsToBeADesign("title: Checkout\n")).toBe(false);
+  });
+
+  it("accepts any version, so a newer file is ours and fails later by name", () => {
+    // Refusing it here would report somebody's design as a stranger's file,
+    // which is the one outcome `docs/FORMAT.md` §8 rule 2 exists to prevent.
+    expect(claimsToBeADesign("schema: sdc/design@9\n")).toBe(true);
+  });
+
+  it("is not fooled by the words appearing somewhere else in the file", () => {
+    expect(claimsToBeADesign("title: about sdc/design@2\n")).toBe(false);
+    expect(claimsToBeADesign("# schema: sdc/design@2\n")).toBe(false);
+  });
+
+  it("takes the line quoted or bare, and anywhere in the document", () => {
+    expect(claimsToBeADesign('title: Checkout\nschema: "sdc/design@2"\n')).toBe(true);
+    expect(claimsToBeADesign("title: Checkout\nschema: 'sdc/design@2'\n")).toBe(true);
+  });
+});
+
+describe("the designs in a listing", () => {
+  it("keeps the ones that claim to be ours and skips the rest in silence", () => {
+    const found = discoverDesigns([
+      { path: "checkout.design.yaml", text: "schema: sdc/design@2\n" },
+      { path: "theirs.design.yaml", text: "schema: other/thing@1\n" },
+    ]);
+
+    expect(found.map((each) => each.designPath)).toEqual(["checkout.design.yaml"]);
+  });
+
+  it("keeps a file that claims to be ours and does not parse, because that is a broken design", () => {
+    // The caller needs "not ours" and "ours and broken" to stay separate: one
+    // is somebody else's file and the other is something to go fix.
+    const found = discoverDesigns([
+      { path: "broken.design.yaml", text: "schema: sdc/design@2\nnodes: [[[\n" },
+    ]);
+
+    expect(found.map((each) => each.designPath)).toEqual(["broken.design.yaml"]);
+  });
+});
