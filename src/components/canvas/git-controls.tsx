@@ -737,7 +737,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
       {proposal !== undefined && (
         <ActionRow
           icon={<GitPullRequestArrow className="size-3.5" />}
-          label="Propose this branch"
+          label={`Open a ${proposal.noun}`}
           onClick={onPropose}
         />
       )}
@@ -826,7 +826,10 @@ export function SyncItem() {
       // GitLab a "pull request" is simply the wrong word.
       description: `Open a ${proposal.noun} into ${remote.defaultBranch}?`,
       actionProps: {
-        children: "Propose",
+        // Short, because the line above it already asks the whole question.
+        // The panel's own control carries the full phrase instead, since an
+        // icon with a `title` has nowhere else to say it.
+        children: "Open",
         onClick: () => {
           window.open(proposal.url, "_blank", "noopener,noreferrer");
         },

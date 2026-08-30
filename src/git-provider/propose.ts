@@ -124,12 +124,23 @@ export const canPropose = (state: {
 /**
  * What each provider calls one.
  *
- * **The noun is theirs, the verb is ours.** "Propose" is provider-neutral and is
- * what the button says — it parallels "Create branch" beside it, and GitHub uses
- * "Propose changes" in its own web editor, so it is not invented. The NOUN
- * cannot be neutral in the same way: GitLab has merge requests, and a KZKT that
- * called them pull requests would be wrong in the one place a user checks its
- * vocabulary against the page it just sent them to.
+ * **Segmenting once means segmenting everywhere.** The button said "Propose"
+ * at first — neutral, a verb, and the word `docs/GIT-NATIVE.md`'s spine table
+ * uses for this phase. That was defensible only while nothing else branched on
+ * the provider. The moment the toast needed a noun it could not fake, the
+ * argument for a neutral label collapsed: the map already exists, so using it
+ * in the label costs nothing, and a label is what somebody reads BEFORE
+ * clicking. "Propose this branch" was a euphemism for what actually happens,
+ * and the page it opens says "Open a pull request" in GitHub's own words.
+ *
+ * The one place this cannot be neutral is the only place it matters: GitLab has
+ * merge requests, and a tool that called them pull requests would be wrong
+ * exactly where somebody checks its vocabulary against the page it just sent
+ * them to.
+ *
+ * A NOUN rather than a whole phrase, because the two surfaces compose it
+ * differently — `Open a pull request` on a control that is only an icon, and
+ * `Open a pull request into main?` where there is room to name the target.
  *
  * The shape `GIT_PROVIDER_NAME` already set, kept here rather than in
  * `config.ts` because that file is about connecting — client ids, scopes,
