@@ -45,15 +45,22 @@ const DesignStoreContext = createContext<DesignStore | null>(null);
  */
 export interface BoundRepository {
   snapshot: LocalRepositorySnapshot;
-  /** Commit the working tree and push it, with a message somebody wrote. */
-  commit: (message: string) => Promise<void>;
+  /**
+   * Commit the working tree and push it, with a message somebody wrote.
+   *
+   * **The answer is whether the work reached the REMOTE**, not whether it was
+   * committed — committing here has always pushed, and what a caller has to say
+   * afterwards depends on where the work ended up. `sync` returns for the same
+   * reason: "nothing happened" has meanings that must not look alike.
+   */
+  commit: (message: string) => Promise<boolean>;
   /**
    * Send every commit the remote has not seen.
    *
    * Separate from `commit` so that work already committed has an action of its
    * own: a push that failed used to be retriable only by making another edit.
    */
-  push: () => Promise<void>;
+  push: () => Promise<boolean>;
   /**
    * Fetch what the remote holds and take it, when there is nothing to lose.
    *
@@ -419,8 +426,10 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   const boundRepository: BoundRepository | null = home
     ? {
         snapshot: repositoryAt,
-        commit: async (message) => binding.current?.commit(message),
-        push: async () => await binding.current?.push(),
+        // `?? false` the way `sync` and `takeTheirs` already do it: no binding
+        // means the work did not reach the remote, which is the honest answer.
+        commit: async (message) => (await binding.current?.commit(message)) ?? false,
+        push: async () => (await binding.current?.push()) ?? false,
         sync: async () => (await binding.current?.sync()) ?? "unreachable",
         takeTheirs: async () => (await binding.current?.takeTheirs()) ?? false,
         keepMine: async () => await binding.current?.keepMine(),

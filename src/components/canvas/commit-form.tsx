@@ -16,7 +16,11 @@ import type { DraftMessage } from "@/git-provider/commit-message";
 
 interface CommitFormProps {
   repository: BoundRepository;
-  onCommitted: () => void;
+  /**
+   * The commit landed. `reached` says whether it also got to the remote —
+   * committing here pushes, so the two are one action with two outcomes.
+   */
+  onCommitted: (reached: boolean) => void;
 }
 
 /**
@@ -44,9 +48,9 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
     setIsCommitting(true);
     void repository
       .commit(commitMessage(message))
-      .then(() => {
+      .then((reached) => {
         setDraft(null);
-        onCommitted();
+        onCommitted(reached);
       })
       .catch(() => {
         toast.add({ title: "Could not commit" });

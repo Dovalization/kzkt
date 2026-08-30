@@ -108,7 +108,8 @@ export interface ConflictContext {
   enqueue: (work: () => Promise<void>) => Promise<void>;
   clearDivergence: () => void;
   refresh: () => Promise<void>;
-  sendUnpushed: () => Promise<void>;
+  /** Whether the branch reached the remote. Ignored here — see `replay`. */
+  sendUnpushed: () => Promise<boolean>;
 }
 
 export interface ConflictAnswers {

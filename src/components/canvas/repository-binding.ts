@@ -84,7 +84,8 @@ export interface RepositoryBinding {
    * well, which costs that argument nothing: the risk was push being optional,
    * not push being nameable. `docs/MILESTONE-33.md`
    */
-  commit(message: string): Promise<void>;
+  /** Commit and send it. `true` when the work reached the remote. */
+  commit(message: string): Promise<boolean>;
   /**
    * Send every commit the remote has not seen, and stop at the first refusal.
    *
@@ -92,7 +93,8 @@ export interface RepositoryBinding {
    * caller of the write path and it returns early when there is nothing to
    * commit, so a push that failed could only be retried by inventing an edit.
    */
-  push(): Promise<void>;
+  /** `true` when the branch is on the remote with nothing left behind. */
+  push(): Promise<boolean>;
   /**
    * Take the remote's newer state, or say why it cannot be taken.
    *
@@ -493,8 +495,10 @@ export const bindRepository = (
    * failure modes are git's, so the only thing left to write down is what to
    * tell somebody when it does not land.
    */
-  const sendUnpushed = async () => {
-    if (remote === undefined || at.unpushed === 0) return;
+  /** Send what the remote has not seen. `true` when the branch is up there. */
+  const sendUnpushed = async (): Promise<boolean> => {
+    if (remote === undefined) return false;
+    if (at.unpushed === 0) return true; // Already up there, which is not a failure.
 
     try {
       await pushBranch(workspaceId, repositoryId, at.branch);
@@ -518,13 +522,14 @@ export const bindRepository = (
             ? error.message
             : `${at.branch} could not be pushed to the remote.`,
       });
-      return;
+      return false;
     }
 
     publish({ lastPush: "pushed", failure: undefined });
-    await refresh();
     // The branch may not have existed on the remote until just now, and the
     // panel marks branches `local` from this list.
+    await refresh();
+    return true;
   };
 
   /**
@@ -819,15 +824,15 @@ export const bindRepository = (
       const oid = await commit(workspaceId, repositoryId, message, author);
       // Nothing to commit is not a failure — the button should not have been
       // reachable, and saying so with an error would be worse than silence.
-      if (oid === undefined) return;
+      if (oid === undefined) return false;
 
       await refresh();
-      await sendUnpushed();
+      return sendUnpushed();
     },
 
     async push() {
       await ready;
-      await sendUnpushed();
+      return sendUnpushed();
     },
 
     hasReplayable: hasReplayableWork,

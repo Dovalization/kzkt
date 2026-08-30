@@ -158,6 +158,56 @@ interface GitSummaryProps {
   unpushed: number;
 }
 
+/**
+ * The moment a branch becomes proposable, said out loud.
+ *
+ * **Called from the COMMIT path as well as the sync one, and the commit path is
+ * the one that matters.** `BoundRepository.commit` has always pushed —
+ * `repository-binding.ts` runs `refresh()` then `sendUnpushed()` — so by the
+ * time anybody presses sync there is usually nothing left to send, and hooking
+ * only sync meant the offer never appeared in the ordinary flow. That was found
+ * by committing and pushing a real branch and watching nothing happen; the
+ * unit tests could not see it, because what they check is the URL.
+ *
+ * Sync keeps its call for the case that remains: a push that failed and is
+ * being retried, which `push()` is separate from `commit()` for.
+ *
+ * **Guarded on `reached`, never on the snapshot.** The one in scope here was
+ * captured before the push, so it still says work is outstanding — and a
+ * failed push must not be followed by an offer to propose what did not arrive.
+ */
+const offerToPropose = (repository: BoundRepository | null, reached: boolean) => {
+  const remote = repository?.home.remote;
+  if (!reached || remote === undefined) return;
+
+  const branch = repository?.snapshot.branch;
+  const proposal = toProposal({
+    remote,
+    branch,
+    // The push is the evidence: it landed, so the remote has this branch and
+    // nothing is left behind.
+    isOnRemote: true,
+    unpushed: 0,
+  });
+  if (proposal === undefined) return;
+
+  toast.add({
+    title: `Pushed ${branch ?? "the branch"}`,
+    // The provider's own noun, because the page this opens uses it — and on
+    // GitLab a "pull request" is simply the wrong word.
+    description: `Open a ${proposal.noun} into ${remote.defaultBranch}?`,
+    actionProps: {
+      // Short, because the line above it already asks the whole question. The
+      // panel's own control carries the full phrase instead, since an icon with
+      // a `title` has nowhere else to say it.
+      children: "Open",
+      onClick: () => {
+        window.open(proposal.url, "_blank", "noopener,noreferrer");
+      },
+    },
+  });
+};
+
 export function GitControls() {
   const repository = useRepositoryBinding();
   /*
@@ -219,9 +269,10 @@ export function GitControls() {
   const toAddress = useBranchAddress();
 
   /** A commit lands and the panel has said what it was for. */
-  const onCommitted = () => {
+  const onCommitted = (reached: boolean) => {
     setIsOpen(false);
     setIsListOpen(false);
+    offerToPropose(repository, reached);
   };
 
   if (!repository) return null;
@@ -797,46 +848,6 @@ export function SyncItem() {
   const repository = useRepositoryBinding();
   const [isSyncing, setIsSyncing] = useState(false);
 
-  /**
-   * The moment a branch becomes proposable, said out loud.
-   *
-   * **A push used to be silent**, which is the gap this fills: the four facts
-   * `canPropose` needs all become true at once here, and nothing on screen
-   * changed to say so. The panel keeps its own button for anyone who comes back
-   * later — this is the offer at the moment it starts being true, which is the
-   * only moment somebody is already thinking about it.
-   *
-   * **The push is the evidence for two of the three facts.** It succeeded, so
-   * the remote HAS this branch and nothing is left behind — and reading them off
-   * `repository.snapshot` would read the one captured before the push, which
-   * still says otherwise. What is left is whether this is the default branch,
-   * and a push cannot change that.
-   */
-  const offerToPropose = () => {
-    const { remote } = repository?.home ?? {};
-    const branch = repository?.snapshot.branch;
-    if (remote === undefined) return;
-
-    const proposal = toProposal({ remote, branch, isOnRemote: true, unpushed: 0 });
-    if (proposal === undefined) return;
-
-    toast.add({
-      title: `Pushed ${branch ?? "the branch"}`,
-      // The provider's own noun, because the page this opens uses it — and on
-      // GitLab a "pull request" is simply the wrong word.
-      description: `Open a ${proposal.noun} into ${remote.defaultBranch}?`,
-      actionProps: {
-        // Short, because the line above it already asks the whole question.
-        // The panel's own control carries the full phrase instead, since an
-        // icon with a `title` has nowhere else to say it.
-        children: "Open",
-        onClick: () => {
-          window.open(proposal.url, "_blank", "noopener,noreferrer");
-        },
-      },
-    });
-  };
-
   const onSync = () => {
     setIsSyncing(true);
     void repository
@@ -855,8 +866,7 @@ export function SyncItem() {
           return;
         }
 
-        await repository.push();
-        offerToPropose();
+        offerToPropose(repository, await repository.push());
       })
       .catch(() => {
         toast.add({ title: "Could not reach the repository", type: "error" });
