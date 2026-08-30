@@ -17,3 +17,11 @@ Phase 33 shipped, it audits claims made about code that now exists rather than p
 decomposition of code that does not. It is here for the same reason as the rest — the
 citations — plus one of its own: four of its seven claims were wrong, and the file records
 why, so the same research is not commissioned twice.
+
+**`scope-format-versions.md` is the third kind: an open item audited rather than a phase
+proposed.** Dated 2026-08-30, it went looking for the registry migration strategy `CLAUDE.md`
+had marked "now load-bearing" and found that the entry named files that never leave the
+package, while the file that does leave — `kzkt.config.yaml` — has no version at all and is
+already dropping keys silently. It is here because an open item that points at the wrong
+subject costs the same research twice, and because the trigger it leaves behind (the day a
+user can author a component or a rule) is the thing to watch instead of the calendar.

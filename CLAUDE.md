@@ -683,9 +683,27 @@ Don't resolve these silently — flag them.
   edge because it could and said nothing on 86% of them, where a name appears only where
   somebody typed one. `docs/MILESTONE-45.md`
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
-- Registry migration strategy for `schema: "sdc/thing@1"` — **now load-bearing**: the
-  git-native arc puts versioned files in user repos, where they live forever. Designed
-  first, in that arc's format slice. `docs/GIT-NATIVE.md`
+- ~~Registry migration strategy for `schema: "sdc/thing@1"`~~ — **investigated 2026-08-30, and
+  it named the wrong file.** `docs/scoping/scope-format-versions.md` has the evidence.
+
+  Components, rules and scenarios **never leave the package** — they compile to
+  `registry/generated.ts` and the CLI reads that module, so there is no user-supplied registry
+  and the package version IS the boundary. Their `z.literal("sdc/component@1")` is the right
+  shape for a file that ships inside the build reading it. **Revisit the day a user can author
+  a component or a rule**, and not before.
+
+  The design format was already finished — `design/format/migrate.ts` has the chain,
+  `oldestReadable`, `UnsupportedVersionError` and `migratedFrom`, with `FORMAT.md` §8 stating
+  the four rules.
+
+  **What is load-bearing and unversioned is `kzkt.config.yaml`**, which is in every adopting
+  repository and has no `schema:` line at all. `CliConfig` is a plain `z.object`, so it strips
+  what it does not know: `{ failOn: "warn", ignroe: [...] }` parses to `{ failOn: "warn" }` and
+  says nothing. That is the failure `cli/main.ts` already guards one level down — _"a typo'd
+  suppression that appears to work is how a gate stops gating"_ — with the guard put on the
+  values and not on the shape holding them. A typo and a file written by a newer `kzkt` cannot
+  be told apart without a version, which is what makes it a format question.
+
 - Canonicalisation spec — **narrowed, not closed.** `src/design/canonical-form.ts`
   settles it for the storage path: recursive key sort, `layout` excluded, non-finite
   numbers throw rather than compare inconsistently. What is still open is agreement
