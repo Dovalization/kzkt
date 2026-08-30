@@ -1,68 +1,40 @@
-import { nodeBounds } from "./node-geometry";
-
-import type { Point, WorldRect } from "./projection";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
- * Where a node's ports are, and how big a target each one is.
+ * What a port is on the board: how big its dot is, and what it is called.
  *
- * Separate from `node-geometry` because everything in there is about how a card
- * PRESENTS itself — a meter, a stepper, a label — while a port is part of the
- * GRAPH. Edges terminate on ports, `edge-geometry` reads them, and none of
- * it has anything to do with what the card looks like.
+ * **It used to place them, and it placed them wrongly.** `portAnchors` put every
+ * `in` on a card's left edge and every `out` on its right, spread along it — and
+ * kept saying so in its own docstring for a whole phase after `resolveEdgeAnchors`
+ * started choosing sides from where the other node sits. Nothing drew through it
+ * by the end: it survived as a NAME lookup wearing a geometry function's shape,
+ * which is how a stale claim goes unnoticed. `edgeAnchorPoint` and `edgeAnchors`,
+ * the two callers that did want points from it, were dead in `src` and went with
+ * it at Phase 45.
  *
- * Still derived from `nodeBounds`, because a port sits on the card's edge. That
- * import is the whole of the dependency, and it runs one way.
+ * What is left is the two things about a port that are still true. Where one
+ * SITS is `candidateAnchors`' answer now, in `edge-anchors`, alongside every
+ * other question about which side an edge meets a card on.
  */
 
 /**
- * Smaller than it was, because two ports on one edge have to clear each other. At
- * the old radius of 11 their discs overlapped.
+ * Smaller than it was, because two ports on one edge have to clear each other.
+ * At the old radius of 11 their discs overlapped.
  */
 export const PORT_RADIUS = 8;
 
-export interface PortAnchor {
-  key: string;
-  side: "in" | "out";
-  point: Point;
-}
-
 /**
- * Inputs on the left edge, outputs on the right, spread evenly along it.
+ * The key a new edge out of this node should carry.
  *
- * Left to right because that is how a request path reads, and because
- * drag-from-output is the primary way nodes get added.
+ * There is only ever one — every component in the registry declares exactly one
+ * port per direction — so this is a lookup with a single answer rather than a
+ * choice. It exists because the DOCUMENT records which port an edge leaves by,
+ * and the drag that creates one has to name it.
+ *
+ * `undefined` for a component that declares no `out` at all, which the four
+ * datastores do. An edge out of one is change-data-capture or replication and
+ * has to be drawable: `ports` ranks the insertion menu, it does not gate the
+ * geometry. Invariant 7.
  */
-export function portAnchors(position: Point, component: ComponentDefinition): PortAnchor[] {
-  const bounds = nodeBounds(position);
-  const spread = (index: number, count: number) =>
-    bounds.minY + ((index + 1) / (count + 1)) * (bounds.maxY - bounds.minY);
-
-  const inputs = component.ports.in ?? [];
-  const outputs = component.ports.out ?? [];
-
-  return [
-    ...inputs.map((port, index) => ({
-      key: port.key,
-      side: "in" as const,
-      point: { x: bounds.minX, y: spread(index, inputs.length) },
-    })),
-    ...outputs.map((port, index) => ({
-      key: port.key,
-      side: "out" as const,
-      point: { x: bounds.maxX, y: spread(index, outputs.length) },
-    })),
-  ];
-}
-
-/** A port's hit area, which is deliberately larger than the dot that badges it. */
-export const portBounds = (anchor: PortAnchor): WorldRect => {
-  const reach = PORT_RADIUS * 1.8;
-
-  return {
-    minX: anchor.point.x - reach,
-    maxX: anchor.point.x + reach,
-    minY: anchor.point.y - reach,
-    maxY: anchor.point.y + reach,
-  };
-};
+export const outPortKey = (component: ComponentDefinition | undefined): string | undefined =>
+  component?.ports.out?.[0]?.key;

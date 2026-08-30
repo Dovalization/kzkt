@@ -1,12 +1,12 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { edgeAnchors, edgeApexPoint } from "@/board/edge-geometry";
+import { candidateAnchors, resolveEdgeAnchors } from "@/board/edge-anchors";
+import { edgeApexPoint } from "@/board/edge-geometry";
 import { hoveredAt } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { pickAt } from "@/board/picking";
-import { portAnchors } from "@/board/port-geometry";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { BoardShowing } from "@/board/picking";
@@ -81,7 +81,9 @@ describe("what a hover resolves to", () => {
     const component = REGISTRY.get("compute.app_server");
     if (!component) throw new Error("fixture: no component");
 
-    const anchor = portAnchors(position, component)[0];
+    // The dots the card actually draws, which is `candidateAnchors` now —
+    // `portAnchors` answered this from a left/right placement nothing strokes.
+    const anchor = candidateAnchors(() => ({ position, component }), "left")[0];
     if (!anchor) throw new Error("fixture: no port");
 
     expect(hoverAt(design, PROJECTOR.project(anchor.point))).toEqual({ kind: "node", id: "left" });
@@ -124,13 +126,16 @@ describe("where a tooltip anchors", () => {
     const edge = design.edges[0];
     if (!edge) throw new Error("fixture: no edge");
 
-    const span = edgeAnchors(edge, (nodeId) => {
+    // The SAME resolution the board draws through. This read the deleted
+    // `edgeAnchors`, which put every `out` on a card's right — so the apex it
+    // computed was on a line nothing strokes.
+    const span = resolveEdgeAnchors(design, (nodeId) => {
       const position = positions.get(nodeId);
       return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
-    });
+    }).get(edge.id);
     if (!span) throw new Error("fixture: edge has no span");
 
-    const apex = PROJECTOR.project(edgeApexPoint(...span));
+    const apex = PROJECTOR.project(edgeApexPoint(span.from, span.to, span));
     // Deliberately NOT at the apex: hovering there would let "anchored on the
     // apex" and "anchored on the pointer" agree, and the point of the anchor is
     // that they do not.

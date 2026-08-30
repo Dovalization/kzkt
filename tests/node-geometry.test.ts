@@ -22,19 +22,11 @@ import {
   utilisationBarBounds,
   utilisationFillBounds,
 } from "@/board/node-geometry";
-import { PORT_RADIUS, portAnchors } from "@/board/port-geometry";
+import { PORT_RADIUS } from "@/board/port-geometry";
 
 const AT = { x: 0, y: 0 };
 
 const width = (rect: { minX: number; maxX: number }) => rect.maxX - rect.minX;
-
-const componentWith = (inputs: number, outputs: number) =>
-  ({
-    ports: {
-      in: Array.from({ length: inputs }, (_, index) => ({ key: `in${String(index)}` })),
-      out: Array.from({ length: outputs }, (_, index) => ({ key: `out${String(index)}` })),
-    },
-  }) as Parameters<typeof portAnchors>[1];
 
 /**
  * The card is a control row over a meter, with its label outside and above.
@@ -381,33 +373,24 @@ describe("the replicas row", () => {
 });
 
 describe("the ports", () => {
-  /**
-   * The radius came down from 11 with the strip, and this is why: 48 units tall
-   * puts two ports on one edge 16 apart, so at the old radius their discs
-   * overlapped each other and there was no telling which one a click meant.
+  /*
+   * Three tests lived here and all three pinned `portAnchors` — two inputs on
+   * the left edge 16 apart, inputs on `minX` and outputs on `maxX`, slots spread
+   * inside the face. Every one of them described a placement the board stopped
+   * using at Phase 45, when `resolveEdgeAnchors` began choosing sides from where
+   * the other node sits. They went with the function.
+   *
+   * `PORT_RADIUS` is what survives, and it is still 8 for the reason those tests
+   * were written to hold: two discs on one side of a card have to clear each
+   * other, and at the old radius of 11 they overlapped. `edge-routing.test.ts`
+   * is where a side's slots are pinned now.
    */
-  it("keeps two discs on one edge from overlapping", () => {
-    const inputs = portAnchors(AT, componentWith(2, 1)).filter((each) => each.side === "in");
-    const gap = Math.abs((inputs[1]?.point.y ?? 0) - (inputs[0]?.point.y ?? 0));
-
-    expect(gap).toBeGreaterThanOrEqual(PORT_RADIUS * 2);
-  });
-
-  it("puts inputs on the near edge and outputs on the far one", () => {
+  it("leaves room for two discs on one side of a card", () => {
     const node = nodeBounds(AT);
+    const side = node.maxY - node.minY;
 
-    portAnchors(AT, componentWith(1, 1)).forEach((anchor) => {
-      expect(anchor.point.x).toBe(anchor.side === "in" ? node.minX : node.maxX);
-    });
-  });
-
-  it("spreads them inside the face rather than on its corners", () => {
-    const node = nodeBounds(AT);
-
-    portAnchors(AT, componentWith(3, 2)).forEach((anchor) => {
-      expect(anchor.point.y).toBeGreaterThan(node.minY);
-      expect(anchor.point.y).toBeLessThan(node.maxY);
-    });
+    // Two edges on one side sit at 1/3 and 2/3 of it — `resolveEdgeAnchors`.
+    expect(side / 3).toBeGreaterThanOrEqual(PORT_RADIUS * 2);
   });
 });
 

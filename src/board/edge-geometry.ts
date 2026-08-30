@@ -1,8 +1,5 @@
-import { portAnchors } from "./port-geometry";
-
 import type { EdgeSides, Side } from "./edge-anchors";
 import type { Point, WorldRect } from "./projection";
-import type { Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
@@ -14,28 +11,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * caught by anything but a mouse.
  */
 
-/**
- * Where an edge leaves or arrives.
- *
- * The declared port when the edge names one, that side's first port otherwise,
- * and the node's centre as a last resort. An edge with no port is still a real
- * edge — `carries` and `fanout` are what the solver reads — so it has to draw
- * somewhere rather than vanish.
- */
-export function edgeAnchorPoint(
-  position: Point,
-  component: ComponentDefinition | undefined,
-  side: "in" | "out",
-  portKey: string | undefined,
-): Point {
-  if (!component) return position;
-
-  const anchors = portAnchors(position, component).filter((anchor) => anchor.side === side);
-  const named = portKey ? anchors.find((anchor) => anchor.key === portKey) : undefined;
-
-  return (named ?? anchors[0])?.point ?? position;
-}
-
 /** One end of an edge: where its node sits, and what kind of node it is. */
 export interface EdgeEndpoint {
   position: Point;
@@ -43,55 +18,21 @@ export interface EdgeEndpoint {
 }
 
 /**
- * Both ends of an edge, anchored — or nothing if either end is unresolvable.
+ * ~~Which shape an edge is drawn as~~ — orthogonal, and the switch is gone.
  *
- * Takes a lookup rather than a map because a missing node means different
- * things on either side of the renderer boundary, and neither caller can be
- * given the other's answer. The renderer looks through its renderable set, which
- * excludes nodes behind the camera: an edge to an off-screen node correctly
- * draws nothing. The hit test looks through the design, which is total: a miss
- * there is a stale reference to a deleted node. Both want "give up", so the
- * shared part is what happens AFTER the lookup — and only the caller can say
- * what a lookup even means.
- */
-export function edgeAnchors(
-  edge: Pick<Edge, "from" | "to">,
-  lookup: (nodeId: string) => EdgeEndpoint | undefined,
-): [Point, Point] | undefined {
-  const fromEndpoint = lookup(edge.from.node);
-  const toEndpoint = lookup(edge.to.node);
-  if (!fromEndpoint || !toEndpoint) return undefined;
-
-  return [
-    edgeAnchorPoint(fromEndpoint.position, fromEndpoint.component, "out", edge.from.port),
-    edgeAnchorPoint(toEndpoint.position, toEndpoint.component, "in", edge.to.port),
-  ];
-}
-
-/**
- * The control point of the quadratic the edge is drawn as.
+ * `EDGE_STYLE` sat here as `"bezier" | "orthogonal"` while the question was
+ * open, its own docstring promising that "if orthogonal wins it becomes the only
+ * style and this goes". It won at Phase 45 and outlived the question by a phase.
+ * A field nobody can change is state that misleads — the pitched camera's
+ * precedent for deleting rather than pinning — and `edgeControlPoint`, the bow
+ * it bent, went with it.
  *
- * Bowed toward the viewer — world y decreases toward the camera. A straight
- * line between two nodes on a plane reads correctly as a line on the plane, and
- * then two edges between the same pair sit exactly on top of each other. The
- * bow separates them and gives the arrowhead an unambiguous direction.
+ * **The old anchoring path went too.** `edgeAnchorPoint` and `edgeAnchors` put
+ * every `in` on a card's left edge and every `out` on its right;
+ * `resolveEdgeAnchors` has chosen sides from where the other node sits since
+ * Phase 45, so both were dead in `src` and reachable only from a test — which
+ * was therefore pinning a shape the board does not draw. `docs/MILESTONE-45.md`
  */
-export const edgeControlPoint = (start: Point, end: Point): Point => ({
-  x: (start.x + end.x) / 2,
-  y: (start.y + end.y) / 2 - Math.abs(end.x - start.x) * 0.12 - 24,
-});
-
-/**
- * Which shape an edge is drawn as, for as long as this is an experiment.
- *
- * A module constant rather than a document field or a preference, deliberately:
- * the question being asked is whether the board READS better as wiring than as
- * flow, and that is answered by looking at it, not by shipping a setting nobody
- * has a reason to change yet. If orthogonal wins it becomes the only style and
- * this goes; if it loses the whole branch does.
- */
-export type EdgeStyle = "bezier" | "orthogonal";
-export const EDGE_STYLE = "orthogonal" as EdgeStyle;
 
 /** How far an orthogonal edge leaves its port before it may turn. One grid step. */
 export const ORTHOGONAL_STUB = 24;
@@ -110,13 +51,6 @@ export const ORTHOGONAL_STUB = 24;
  * and only a backward one needs to go around.
  */
 export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] => {
-  if (EDGE_STYLE === "bezier") {
-    const control = edgeControlPoint(start, end);
-    return Array.from({ length: CURVE_SAMPLES + 1 }, (_, index) =>
-      quadraticAt(start, control, end, index / CURVE_SAMPLES),
-    );
-  }
-
   // Absent sides is the pre-anchor shape: out of the right, in through the left.
   const from = sides?.fromSide ?? "right";
   const to = sides?.toSide ?? "left";
@@ -270,45 +204,26 @@ export const tangentAlongPath = (path: readonly Point[], fraction: number): Poin
   return at === ahead ? { x: 1, y: 0 } : { x: dx / span, y: dy / span };
 };
 
-const quadraticAt = (start: Point, control: Point, end: Point, t: number): Point => {
-  const inverse = 1 - t;
-  return {
-    x: inverse * inverse * start.x + 2 * inverse * t * control.x + t * t * end.x,
-    y: inverse * inverse * start.y + 2 * inverse * t * control.y + t * t * end.y,
-  };
-};
-
 /**
- * The middle of the drawn curve — where a mark ON an edge belongs.
+ * The middle of the drawn line — where a mark ON an edge belongs.
  *
- * NOT `edgeControlPoint`, which is the tempting one and is wrong: a quadratic's
- * control point does not lie on its curve. It sits a full bow off the chord
- * where the curve reaches only half of one, so a disc placed there would float
- * clear of its own edge by `bow / 2` — twelve world units on a short edge and
- * forty-eight on a wide one, since the bow grows with the span.
+ * **Arc length, not the halfway vertex.** An elbow's segments differ by an order
+ * of magnitude — a stub is 24 units and the run across can be 400 — so the
+ * middle VERTEX is nowhere near the middle of the line, and a row of marks
+ * anchored there would bunch at whichever corner happened to be in the middle
+ * of the list.
  *
- * `quadraticAt` at the halfway point rather than the closed form that falls out
- * of it. The closed form is two lines and it would be a SECOND derivation of the
- * same curve, which is exactly what this module exists to prevent.
+ * **The SIDES are half of what decides the shape**, so a caller holding them has
+ * to pass them. Without them this walks the pre-anchor path — out of the right,
+ * in through the left — which put `checkout.fan-out`'s `orders-ledger` marks 143
+ * world units off their own line, further than a card is tall.
+ *
+ * A bow was the other case until Phase 45, and its apex was PARAMETRIC rather
+ * than arc-length — `quadraticAt` at t = 0.5, which differs by five to eleven
+ * world units on an asymmetric span. Both arms went with `EDGE_STYLE`.
  */
 export const edgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Point =>
-  /*
-   * Two shapes, two meanings of "the middle", and they are not the same point.
-   *
-   * A bow's midpoint is PARAMETRIC — `quadraticAt` at t = 0.5 — which is where
-   * it has always been and what every mark on the board is placed relative to.
-   * Taking the arc-length midpoint instead moves it by five to eleven world
-   * units on an asymmetric span, which is most of a mark disc.
-   *
-   * An elbow has no parameter to take the middle of, and its segments differ by
-   * an order of magnitude — a stub is 24 units and the run across can be 400 —
-   * so the halfway VERTEX is nowhere near the halfway point and a row of marks
-   * anchored there would bunch at whichever corner happened to be in the middle
-   * of the list. Arc length is the only thing that reads as the middle.
-   */
-  EDGE_STYLE === "bezier"
-    ? quadraticAt(start, edgeControlPoint(start, end), end, 0.5)
-    : pointAlongPath(edgePath(start, end, sides), 0.5);
+  pointAlongPath(edgePath(start, end, sides), 0.5);
 
 /**
  * The disc that marks a finding on an edge.
@@ -435,9 +350,6 @@ export const edgeMarkBounds = (
     maxY: centre.y + EDGE_BADGE_RADIUS,
   };
 };
-
-/** Enough to be within a few world units of the true curve at any zoom. */
-const CURVE_SAMPLES = 24;
 
 /**
  * Closest approach from a world point to the drawn curve.

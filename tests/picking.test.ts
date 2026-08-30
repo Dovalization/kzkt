@@ -1,7 +1,8 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { edgeAnchorPoint, edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 import { hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
@@ -45,6 +46,18 @@ const CAMERAS: { name: string; camera: Camera }[] = [
   { name: "zoomed out", camera: { ...DEFAULT_CAMERA, zoom: 0.3 } },
   { name: "off-centre focus", camera: { ...DEFAULT_CAMERA, focusX: -820, focusY: 640 } },
 ];
+
+/** One edge's resolved attachment, the way every reader of an edge gets one. */
+const attachmentIn = (design: Design, edgeId: string) => {
+  const positions = resolvePositions(design);
+  const attachment = resolveEdgeAnchors(design, (nodeId) => {
+    const position = positions.get(nodeId);
+    return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+  }).get(edgeId);
+  if (!attachment) throw new Error("the fixture lost an edge");
+
+  return attachment;
+};
 
 describe("pickNodeAt", () => {
   it("finds each node under its own projected centre, from every camera", () => {
@@ -267,22 +280,18 @@ describe("the finding disc on an edge", () => {
     ],
   });
 
-  /** The disc's own centre, projected — the pixel a pointer would be on. */
+  /**
+   * The disc's own centre, projected — the pixel a pointer would be on.
+   *
+   * Through `resolveEdgeAnchors`, which is what `pickAt` walks. It used to build
+   * the two points with `edgeAnchorPoint`, the left/right placement the board
+   * stopped drawing at Phase 45 — so the test was aiming at a line the code
+   * under test does not use, and passing because both ends were wrong together.
+   */
   const discPixel = (design: Design, projector: Projector) => {
-    const positions = resolvePositions(design);
-    const edge = design.edges[0];
-    const from = positions.get(edge?.from.node ?? "");
-    const to = positions.get(edge?.to.node ?? "");
-    if (!from || !to) throw new Error("the fixture lost an endpoint");
+    const attachment = attachmentIn(design, design.edges[0]?.id ?? "");
 
-    const component = REGISTRY.get("compute.app_server");
-
-    return projector.project(
-      edgeApexPoint(
-        edgeAnchorPoint(from, component, "out", undefined),
-        edgeAnchorPoint(to, component, "in", undefined),
-      ),
-    );
+    return projector.project(edgeApexPoint(attachment.from, attachment.to, attachment));
   };
 
   it("takes the pointer from the line it sits on, at every camera", () => {
@@ -335,20 +344,9 @@ describe("the mode disc on an edge", () => {
   });
 
   const markPixel = (design: Design, projector: Projector, slot: number) => {
-    const positions = resolvePositions(design);
-    const from = positions.get("left");
-    const to = positions.get("right");
-    if (!from || !to) throw new Error("the fixture lost an endpoint");
+    const attachment = attachmentIn(design, "left-right");
 
-    const component = REGISTRY.get("compute.app_server");
-
-    return projector.project(
-      edgeMarkCentre(
-        edgeAnchorPoint(from, component, "out", undefined),
-        edgeAnchorPoint(to, component, "in", undefined),
-        slot,
-      ),
-    );
+    return projector.project(edgeMarkCentre(attachment.from, attachment.to, slot, attachment));
   };
 
   it("is there on an async edge, with nothing else told to the pointer", () => {

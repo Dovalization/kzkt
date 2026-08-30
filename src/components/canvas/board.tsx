@@ -8,6 +8,7 @@ import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
+import { candidateAnchors } from "@/board/edge-anchors";
 import { edgeMarkList } from "@/board/edge-marks";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import {
@@ -16,7 +17,6 @@ import {
 } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
-import { portAnchors } from "@/board/port-geometry";
 import {
   type BoardView,
   type BoardViewState,
@@ -75,8 +75,15 @@ const pendingConnection = (
   const component = node ? components.get(node.component) : undefined;
   if (!position || !component) return undefined;
 
-  const anchor = portAnchors(position, component).find(
-    (each) => each.side === "out" && each.key === gesture.fromPort,
+  /*
+   * The dot the drag actually STARTED from, which is a thing it did not used to
+   * be. `portAnchors` answered this from the port's key, and put every `out` on
+   * the card's right — so pulling from a node's top drew a rubber band that
+   * jumped to its right edge first. `candidateAnchors` is what drew the dot, so
+   * asking it is what keeps the line under the pointer.
+   */
+  const anchor = candidateAnchors(() => ({ position, component }), gesture.fromNode).find(
+    (each) => each.side === gesture.fromSide,
   );
 
   return { fromWorld: anchor?.point ?? position, toScreen: gesture.toScreen };

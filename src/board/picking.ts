@@ -8,7 +8,7 @@ import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
-import { PORT_RADIUS, portAnchors } from "./port-geometry";
+import { outPortKey, PORT_RADIUS } from "./port-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, Projector, WorldRect } from "./projection";
@@ -222,24 +222,17 @@ const hitWithin = (
   candidates: readonly { side: EdgeSide; point: Point }[],
 ): Hit | undefined => {
   /*
-   * The CANDIDATE sides, which is what the card draws. `portAnchors` supplies
-   * the semantic port name — there is only ever one per direction — while the
-   * side comes from the geometry the drag actually starts on.
+   * The CANDIDATE sides, which is what the card draws, and the port NAME from
+   * the registry — two different questions that used to come from one function.
+   * Where the drag starts is geometry; what the new edge records having left by
+   * is the component's own vocabulary.
    */
-  const outPort = component
-    ? portAnchors(position, component).find((anchor) => anchor.side === "out")
-    : undefined;
+  const port = outPortKey(component);
   const candidate = candidates.find((anchor) =>
     containsPoint(candidateBounds(anchor.point), world),
   );
-  if (candidate && outPort) {
-    return {
-      kind: "port",
-      nodeId,
-      port: outPort.key,
-      side: "out",
-      anchorSide: candidate.side,
-    };
+  if (candidate && port !== undefined) {
+    return { kind: "port", nodeId, port, side: "out", anchorSide: candidate.side };
   }
 
   /*
