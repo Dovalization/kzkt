@@ -157,10 +157,37 @@ const designSources = (root: string, paths: readonly string[]): DesignSource[] =
   });
 };
 
+/** Every key this build reads, so a refusal can name the alternatives. */
+const configKeys = (): string => Object.keys(CliConfig.shape).sort().join("`, `");
+
 const loadConfig = (root: string): CliConfig => {
   const text = readIfPresent(join(root, CONFIG_FILE));
   if (text === undefined) return {};
-  return CliConfig.parse(parseYaml(text) ?? {});
+
+  const parsed = CliConfig.safeParse(parseYaml(text) ?? {});
+  if (parsed.success) return parsed.data;
+
+  /*
+   * Named, not dumped. A `ZodError`'s own message is a JSON array of issues,
+   * and this one is read by somebody whose build just failed on a file they
+   * hand-wrote — the same audience `checkDesign` formats for, in the same shape.
+   */
+  const unknown = parsed.error.issues.flatMap((issue) =>
+    issue.code === "unrecognized_keys" ? issue.keys : [],
+  );
+
+  if (unknown.length > 0) {
+    throw new UsageError(
+      `${CONFIG_FILE} sets \`${unknown.join("`, `")}\`, which this build does not read. ` +
+        `It reads \`${configKeys()}\` — an unknown key is a typo, or one that needs a newer kzkt.`,
+    );
+  }
+
+  throw new UsageError(
+    `${CONFIG_FILE}: ${parsed.error.issues
+      .map((issue) => `\`${issue.path.join(".")}\`: ${issue.message}`)
+      .join("; ")}`,
+  );
 };
 
 // ── commands ──

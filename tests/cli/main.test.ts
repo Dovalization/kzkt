@@ -157,6 +157,47 @@ describe("kzkt check, configured", () => {
     expect(written()).toContain("which no rule declares");
   });
 
+  /*
+   * The same failure one level UP, and the one that was live: the guard was on
+   * an `ignore` entry's CONTENTS while the key holding it could be misspelt
+   * freely. `z.object` strips what it does not know and every member here is
+   * optional, so `ignroe:` parsed to `{}` — the gate then blocked on everything
+   * with nothing to say about why.
+   */
+  it("refuses a key it does not read, and names what it does", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    configure("failOn: warn\nignroe:\n  - retry.without-timeout\n");
+
+    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("`ignroe`");
+    expect(written()).toContain("`failOn`, `gateProfiles`, `ignore`");
+  });
+
+  /*
+   * A key from a NEWER kzkt fails the same way, and that is the correct half.
+   * Honouring what it can and ignoring the rest would run a weaker gate than
+   * the file asks for — silently. `UNUSABLE` says the tool could not do its
+   * job, which is the distinction this CLI opens with.
+   */
+  it("refuses a key that needs a newer build, rather than running a weaker gate", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    configure("requireTimeouts: true\n");
+
+    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("needs a newer kzkt");
+  });
+
+  // A ZodError's own message is a JSON array of issues, and the reader here
+  // hand-wrote the file that failed.
+  it("names the field when a value is wrong, rather than dumping issues", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    configure("failOn: banana\n");
+
+    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("`failOn`");
+    expect(written()).not.toContain("[");
+  });
+
   it("takes `failOn` from the config, and lets a flag override it", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("failOn: never\n");

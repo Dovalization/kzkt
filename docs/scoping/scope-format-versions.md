@@ -94,6 +94,25 @@ issues, because the reader is somebody whose colleague upgraded first.
 So the config needs a version line, and it needs one before the first breaking change rather than
 during it.
 
+### Fixed 2026-08-30, and the version line was not needed to do it
+
+`CliConfig` is a `z.strictObject` now, and `loadConfig` turns the refusal into a sentence rather
+than a `ZodError`'s JSON:
+
+```
+kzkt: kzkt.config.yaml sets `ignroe`, which this build does not read. It reads `failOn`,
+`gateProfiles`, `ignore` — an unknown key is a typo, or one that needs a newer kzkt.
+```
+
+**A newer file fails the same way, and that is the correct half rather than the cost.** Honouring
+what this build understands and ignoring the rest runs a weaker gate than the file asks for,
+silently, which is the whole defect. The exit code carries the difference already: `UNUSABLE`
+rather than `FOUND` — the TOOL could not do its job, not "your design is wrong".
+
+What is still missing is only the MESSAGE's ability to tell a typo from a future key, which is
+what the version line below would buy. The one sentence covers both cases honestly in the
+meantime.
+
 ## 5. What that implies for the shape
 
 Sketched rather than decided; the numbers below are the constraints, not a design.
