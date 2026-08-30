@@ -34,6 +34,11 @@ jobs:
       # For the SARIF upload below, which is what puts a finding in the
       # repository's security tab rather than only in a log.
       security-events: write
+      # And `actions: read` with it, which is not optional on a PRIVATE
+      # repository: `upload-sarif` reads the workflow run's own metadata, and
+      # without this that call is "Resource not accessible by integration" — the
+      # second reason this workflow had never passed, hiding behind the first.
+      actions: read
 
     steps:
       - uses: actions/checkout@v5
