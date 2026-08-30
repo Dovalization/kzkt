@@ -6,7 +6,9 @@ is the one thing on a pull request that needs a solver to produce.
 
 ## Status
 
-**Scoped 2026-08-28. Not built.** The spine's next after Phase 39.
+**Scoped 2026-08-28, refreshed 2026-08-29. Not built.** The spine's next after Phase 39.
+The concern below cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's
+consequences; finding 4 is what Phases 44 and 45 added to it.
 
 ## The number, because it collides
 
@@ -37,6 +39,14 @@ authors check runs and receives webhooks — is the version this scope declines,
 for reasons that have nothing to do with the funnel. What is left is small enough to sit beside
 the wedge work rather than in front of it.
 
+**The collision cleared the next day (2026-08-29), which is worth recording rather than quietly
+dropping.** Phase 44 closed all three consequences: the starters gained real topological width,
+detail arrives with distance so a board reads at every zoom, and the README opens on the canvas.
+`docs/DESIGN.md` §2's bullets are struck through. So this phase no longer runs against that
+document's tie-breaker, and the caveat above is history rather than a live concern. **Nothing
+about the scope changes** — it was small on its own merits, and the argument for keeping it small
+was never the collision.
+
 ## What already exists
 
 | Piece                                     | Where                                       | State                     |
@@ -51,7 +61,7 @@ the wedge work rather than in front of it.
 | **proposing**                             | —                                           | **to build**              |
 | **the gate saying what changed**          | —                                           | **to build**              |
 
-## Three findings that shape it
+## Four findings that shape it
 
 ### 1. The port already drew the line, and it is not where the arc's title puts it
 
@@ -101,6 +111,36 @@ were going anyway.
 **What it costs is the PR's identity.** This app never learns the number, so nothing here can
 key on it. That is the whole of the trade, and Step 3 is where it gets paid or declined.
 
+### 4. A design diff and a solve diff are different questions, and the corpus now straddles the line
+
+**Added 2026-08-29**, because two fields landed after this was scoped and both sit in the gap.
+
+`compareSolves` reports what a change did to the NUMBERS — p99, error rate, availability, total
+rps, nodes that appeared or vanished. `canonicalDesignForm` reports whether the DOCUMENT changed.
+Those were nearly the same question when this was written. They are three now:
+
+| Class                            | Fields                                                                      | `differs` | Metrics |
+| -------------------------------- | --------------------------------------------------------------------------- | --------- | ------- |
+| outside the canonical form       | `layout`, **`routes`**                                                      | no        | same    |
+| in the form, never in the solver | **`Edge.label`**, **`NodeInstance.label`**, text params                     | yes       | same    |
+| in both                          | `replicas`, `fanout`, `retry`, `timeoutMs`, params that `affects` something | yes       | changed |
+
+The middle row is the new one. Invariant 10 already named it — _"text params never reach the
+solver"_ — but it was obscure until Phase 44 gave a node a name and Phase 45 gave an edge one.
+Renaming an edge to `fetch line items` is a real, reviewable, intentional change that moves no
+number at all.
+
+The top row is new too, and it is invariant 11 working exactly as designed: aiming an edge must
+not change what a design compares as, so a pull request that only re-routes edges produces a file
+diff a reviewer can see and a `differs` of `false`.
+
+**What this costs Step 2 is one sentence and one guard.** The comment has to be able to say three
+things rather than two, and the two failure modes are symmetric: reporting `p99 +0.00ms` on a
+rename is noise dressed as a finding, and saying _"no change"_ about a pull request that visibly
+edited a design file is a bot contradicting the diff above it. Neither is hard; both are only
+avoidable if the command knows the difference, which means **`--against` reports the canonical
+comparison alongside the solve comparison rather than deriving one from the other.**
+
 ## The shape
 
 **Two halves, and only one of them is about the App.**
@@ -145,7 +185,22 @@ installation, and a repository connected before this phase needs no re-consent.
 `kzkt check --against <ref>` reads each design as it stands at that ref, solves both, and reports
 `compareSolves` beside the findings. `--format markdown` renders a comment body.
 
-Three things this must not become:
+It reports **both** comparisons, per finding 4: whether the canonical form differs at all, and
+what the solve did. Three outcomes, and the middle one is the one that did not exist when this
+was first scoped:
+
+| The document                       | The comment says                                    |
+| ---------------------------------- | --------------------------------------------------- |
+| identical (`layout`/`routes` only) | nothing changed about this design                   |
+| differs, metrics identical         | this design changed; it does not move p99 or errors |
+| differs, metrics moved             | the deltas                                          |
+
+Four things this must not become:
+
+- **Not a bot that contradicts the diff above it.** Saying "no change" on a pull request that
+  visibly edited a design file is worse than saying nothing, and reporting `p99 +0.00ms` on a
+  rename is noise dressed as a finding. Both are avoided by reporting the two comparisons rather
+  than deriving one from the other.
 
 - **Not a network client.** `cli/` is "the ONE place allowed to touch a disk"; adding an HTTP
   client to the Apache package to post a comment would put a provider dependency in the half of
