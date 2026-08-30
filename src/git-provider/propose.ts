@@ -1,4 +1,5 @@
-import type { GitProvider } from "./identity";
+import { GitProvider } from "./identity";
+
 import type { RepositoryOrigin } from "@/workspace/repository";
 
 /**
@@ -118,3 +119,38 @@ export const canPropose = (state: {
   isOnRemote: boolean;
   unpushed: number;
 }): boolean => state.branch !== state.defaultBranch && state.isOnRemote && state.unpushed === 0;
+
+/**
+ * The proposal for a branch, or `undefined` when there is nothing to propose.
+ *
+ * **One place, because there are two callers and they must not drift**: the
+ * panel's button decides whether to render from this, and the toast after a
+ * push decides whether to offer it. A URL built twice is a URL that is right
+ * once.
+ *
+ * `GitProvider.safeParse` rather than a `=== "gitlab"` ternary, which is what
+ * both call sites had. A remote's `gitProvider` is a `string` — it comes off a
+ * route segment — and coercing an unrecognised one to GitHub would build a
+ * confident link to the wrong host. This is the narrowing the rest of the app
+ * already uses (`identity.ts`, the three `connect/` routes), and an unknown
+ * provider correctly yields no offer at all.
+ */
+export const toProposal = (input: {
+  remote: { gitProvider: string; host: string; projectPath: string; defaultBranch: string };
+  branch: string | undefined;
+  isOnRemote: boolean;
+  unpushed: number;
+}): string | undefined => {
+  const gitProvider = GitProvider.safeParse(input.remote.gitProvider);
+  if (!gitProvider.success || input.branch === undefined) return undefined;
+
+  const isProposable = canPropose({
+    branch: input.branch,
+    defaultBranch: input.remote.defaultBranch,
+    isOnRemote: input.isOnRemote,
+    unpushed: input.unpushed,
+  });
+  const change = { base: input.remote.defaultBranch, head: input.branch };
+
+  return isProposable ? proposalUrl(gitProvider.data, input.remote, change) : undefined;
+};

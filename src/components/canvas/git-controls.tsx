@@ -38,7 +38,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { PublishDialog } from "@/components/workspace/publish-dialog";
 import { toBranchName } from "@/git-provider/commit-message";
-import { canPropose, proposalUrl } from "@/git-provider/propose";
+import { toProposal } from "@/git-provider/propose";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 import { needsAttention } from "@/workspace/local-repository-state";
@@ -675,18 +675,15 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
    * it is empty here by construction. Both providers prefill from the branch's
    * own commits, which is where the sentence actually lives.
    */
-  const gitProvider = remote?.gitProvider === "gitlab" ? "gitlab" : "github";
   const proposal =
-    remote !== undefined &&
-    branch !== undefined &&
-    canPropose({
-      branch,
-      defaultBranch: remote.defaultBranch,
-      isOnRemote: remoteBranches.includes(branch),
-      unpushed,
-    })
-      ? proposalUrl(gitProvider, remote, { base: remote.defaultBranch, head: branch })
-      : undefined;
+    remote === undefined
+      ? undefined
+      : toProposal({
+          remote,
+          branch,
+          isOnRemote: branch !== undefined && remoteBranches.includes(branch),
+          unpushed,
+        });
 
   const onPropose = () => {
     if (proposal === undefined) return;
@@ -800,6 +797,41 @@ export function SyncItem() {
   const repository = useRepositoryBinding();
   const [isSyncing, setIsSyncing] = useState(false);
 
+  /**
+   * The moment a branch becomes proposable, said out loud.
+   *
+   * **A push used to be silent**, which is the gap this fills: the four facts
+   * `canPropose` needs all become true at once here, and nothing on screen
+   * changed to say so. The panel keeps its own button for anyone who comes back
+   * later — this is the offer at the moment it starts being true, which is the
+   * only moment somebody is already thinking about it.
+   *
+   * **The push is the evidence for two of the three facts.** It succeeded, so
+   * the remote HAS this branch and nothing is left behind — and reading them off
+   * `repository.snapshot` would read the one captured before the push, which
+   * still says otherwise. What is left is whether this is the default branch,
+   * and a push cannot change that.
+   */
+  const offerToPropose = () => {
+    const { remote } = repository?.home ?? {};
+    const branch = repository?.snapshot.branch;
+    if (remote === undefined) return;
+
+    const url = toProposal({ remote, branch, isOnRemote: true, unpushed: 0 });
+    if (url === undefined) return;
+
+    toast.add({
+      title: `Pushed ${branch ?? "the branch"}`,
+      description: `Open a pull request into ${remote.defaultBranch}?`,
+      actionProps: {
+        children: "Propose",
+        onClick: () => {
+          window.open(url, "_blank", "noopener,noreferrer");
+        },
+      },
+    });
+  };
+
   const onSync = () => {
     setIsSyncing(true);
     void repository
@@ -819,6 +851,7 @@ export function SyncItem() {
         }
 
         await repository.push();
+        offerToPropose();
       })
       .catch(() => {
         toast.add({ title: "Could not reach the repository", type: "error" });

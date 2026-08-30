@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canPropose, proposalUrl } from "@/git-provider/propose";
+import { canPropose, proposalUrl, toProposal } from "@/git-provider/propose";
 
 import type { RepositoryOrigin } from "@/workspace/repository";
 
@@ -109,5 +109,45 @@ describe("canPropose", () => {
    */
   it("says no while commits sit here and nowhere else", () => {
     expect(canPropose({ ...ready, unpushed: 2 })).toBe(false);
+  });
+});
+
+/**
+ * The one place both callers go through.
+ *
+ * The panel's button and the toast after a push each decide whether there is
+ * anything to offer, and each built the URL itself — including a
+ * `=== "gitlab" ? …` narrowing that coerced every unrecognised provider to
+ * GitHub. A URL built twice is a URL that is right once.
+ */
+describe("toProposal", () => {
+  const remote = {
+    gitProvider: "github",
+    host: "github.com",
+    projectPath: "acme/designs",
+    defaultBranch: "main",
+  };
+  const pushed = { branch: "sale-prep-2026", isOnRemote: true, unpushed: 0 };
+
+  it("gives a URL when there is something to propose", () => {
+    expect(toProposal({ remote, ...pushed })).toContain("compare/main...sale-prep-2026");
+  });
+
+  it("gives nothing on a branch with no commits behind it", () => {
+    expect(toProposal({ remote, ...pushed, branch: undefined })).toBeUndefined();
+  });
+
+  it("gives nothing when there is nothing to propose", () => {
+    expect(toProposal({ remote, ...pushed, unpushed: 3 })).toBeUndefined();
+  });
+
+  /*
+   * A remote's `gitProvider` is a `string` — it comes off a route segment — and
+   * the ternary this replaced would have built a confident GitHub link for it.
+   */
+  it("offers nothing for a provider it does not recognise", () => {
+    expect(
+      toProposal({ remote: { ...remote, gitProvider: "bitbucket" }, ...pushed }),
+    ).toBeUndefined();
   });
 });
