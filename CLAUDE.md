@@ -669,8 +669,11 @@ Don't resolve these silently — flag them.
   already states the fact with its repair attached, the effect is drawn downstream anyway,
   and widening the starters had already made fan-out visible topologically. The rule that
   came out of it — **anything worth seeing on an edge already raises a rule** — is the one
-  to re-argue against, not the chip. What SHOULD be drawn and is not is `Edge.label`, which
-  is in the schema, authored, sparse, and rendered nowhere. `docs/MILESTONE-44.md`
+  to re-argue against, not the chip. What SHOULD be drawn was `Edge.label` — in the schema,
+  authored, sparse, and rendered nowhere — and it **draws now**, beside the line rather than
+  on it, since the marks own the apex. Authored is the whole argument: the chip drew on every
+  edge because it could and said nothing on 86% of them, where a name appears only where
+  somebody typed one. `docs/MILESTONE-45.md`
 - Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
 - Registry migration strategy for `schema: "sdc/thing@1"` — **now load-bearing**: the
   git-native arc puts versioned files in user repos, where they live forever. Designed

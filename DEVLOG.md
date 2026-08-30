@@ -4800,3 +4800,37 @@ enumerated, and the registry cannot say which.** `ledger.queries` is one interfa
 callers; `orders.calls` is four dependencies. The split follows _who initiates_ rather than
 in/out — `firehose.consume` is an output that behaves like an input. The trigger for
 revisiting it is a component that declares two ports of one direction, which nothing does.
+
+### And three things that landed after the phase was written up
+
+**Everything reading an edge was walking a different line from the one drawn.** The apex,
+the mark row, the panel side and the mark bounds all took `(start, end)` and nothing else,
+so they computed the pre-anchor shape — out of the right, in through the left — while the
+renderer stroked the routed one. On `checkout.fan-out`'s `orders-ledger` that is a drift of
+**143 world units**, further than a card is tall: every disc and hover target on that edge
+pointed at empty board. The hit test had it half right, passing the two sides rebuilt into a
+fresh object, which dropped `via` and walked the pre-avoidance path.
+
+The fix is one shape — stop reducing `EdgeAttachment` to two points. `hover-target`'s
+`edgeSpan` was resolving the whole attachment and returning `[from, to]`, throwing away
+exactly what it needed.
+
+It is the third instance of this phase's own rule and the cleanest. Nothing on the board
+contradicts a mark's position, so it stayed wrong until somebody looked. The guard against
+the fix silently becoming a no-op is a test asserting the apex is more than a badge radius
+from where the default shape puts it.
+
+**An edge can be named.** `Edge.label` was Phase 44's answer to the chip it dropped — in the
+schema, authored, sparse, drawn nowhere. It draws beside the line rather than on it, because
+the marks own the apex. Authored is the whole argument: the chip drew on every edge because
+it could and said nothing on 86% of them, while a name appears only where somebody typed
+one. The golden diff was exactly four lines — the emitter already knew how to write `label`,
+nothing had ever set one. No new command either: `patchEdge` with `undefined` clears a key,
+and the inverse restores it with no special case.
+
+**`EDGE_STYLE` collapsed, and took the old anchoring path with it.** The constant sat at
+`"orthogonal"` with both arms compiling and nine bow tests permanently skipped. Deleting it
+turned up something better: `edgeAnchorPoint` and `edgeAnchors` were **dead in `src`**, kept
+alive by three tests that were therefore pinning a left/right placement the board does not
+draw — and passing, because both ends were wrong together. `portAnchors` is `outPortKey`
+now, which is what it had become. 183 lines deleted, and no skipped tests left in the suite.

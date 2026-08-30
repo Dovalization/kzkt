@@ -156,8 +156,9 @@ Three consequences, ~~none of them captured yet~~ **all three settled at Phase 4
 
   What replaces the bullet is a sharper rule: **anything worth seeing on an edge already
   raises a rule**, so board-resident copies of the document's own values duplicate a surface
-  that explains them better. The one thing that SHOULD be drawn and is not is `Edge.label` —
-  already in the schema, authored, sparse, read in one place and rendered nowhere.
+  that explains them better. The one thing that SHOULD be drawn was `Edge.label` — already in
+  the schema, authored, sparse, read in one place and rendered nowhere — and it draws now.
+  `docs/MILESTONE-45.md`
   `docs/MILESTONE-44.md`
 
 - ~~**The starter designs have no topological width.**~~ — **done.** Four scenarios with

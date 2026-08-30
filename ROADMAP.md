@@ -1903,6 +1903,15 @@ nothing the geometry does not. Kept from the investigation: **some ports are sha
 enumerated, and the registry cannot say which** — the split follows who initiates, not in/out.
 Trigger to revisit: a component declaring two ports of one direction.
 
+**Three things landed after the record was first written.** Everything reading an edge — the
+apex, the mark row, the panel side — took `(start, end)` and walked the PRE-ANCHOR shape while
+the renderer stroked the routed one: 143 world units of drift on `checkout.fan-out`'s
+`orders-ledger`, so every disc on it pointed at empty board. Third instance of this phase's own
+rule, and the cleanest. **`Edge.label` draws**, closing what Phase 44 named as the thing that
+should be on an edge instead of a chip. And **`EDGE_STYLE` collapsed**, which turned up that
+`edgeAnchorPoint` and `edgeAnchors` were dead in `src`, kept alive by three tests pinning a
+placement the board does not draw. 183 lines deleted; no skipped tests left.
+
 **Left open.** Lane assignment, with its trigger unchanged and unfired — build it when a corpus
 starter reads as a bus. Crossings are explicitly NOT that case: a card erases a line and a
 crossing does not, and scoring against other edges would make routing a fixed point rather

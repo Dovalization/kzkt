@@ -265,6 +265,73 @@ reference — the last unspent channel, and the one that does not compete with s
 **The dashes are dots**, 3 long with a 9 gap, with rounded joins so a corner reads the same
 as the line under it.
 
+## Three things that landed after this was first written
+
+### Everything reading an edge was walking a different line from the one drawn
+
+`edgeApexPoint`, `edgeMarkCentre`, `edgeMarkBounds` and `edgePanelSide` all took
+`(start, end)` and nothing else, so they walked `edgePath`'s DEFAULT shape — out of the
+right, in through the left — while the renderer stroked the routed one. Measured across the
+corpus:
+
+```
+checkout.fan-out  orders-ledger:  drift 143u   drawn(389,-15)  mark(288,-116)
+```
+
+**143 world units, further than a card is tall.** Every disc, hover target and panel anchor
+on that edge pointed at empty board. `distanceToEdge` had it half right — the hit test was
+passing `fromSide`/`toSide` rebuilt into a fresh object, which silently dropped `via`, so it
+walked the pre-avoidance path too.
+
+**The fix is one shape: stop reducing `EdgeAttachment` to two points.** `hover-target`'s
+`edgeSpan` was resolving the whole attachment and then returning `[from, to]`, throwing away
+exactly what it needed. `EdgeAttachment extends EdgeSides`, so once it returns the
+attachment every call site passes it straight through.
+
+**It is the third instance of this phase's own rule**, and the cleanest one. Nothing on the
+board contradicts a mark's position — there is no second channel saying where a disc belongs
+— so it was wrong for as long as it took a person to notice. The guard is a test asserting
+the apex is MORE than a badge radius from the default shape's, which is what stops the fix
+quietly becoming a no-op.
+
+### An edge can be named
+
+`Edge.label` was `docs/MILESTONE-44.md`'s answer to the chip it dropped — already in the
+schema, authored, sparse, read in one place as an inspector heading and drawn nowhere. It
+draws now, beside the line rather than on it: the marks own the apex, so a name sharing that
+point would sit through whatever the edge is carrying.
+
+**Authored is the whole argument.** The chip drew on every edge because it could, and said
+nothing on 86% of them. A name appears only where somebody typed one — the density control a
+derived annotation cannot have — and no rule will ever produce `fetch line items`. The
+corpus names four edges, and the golden diff was exactly four added lines: the emitter
+already knew how to write `label`, nothing had ever set one.
+
+**No new command.** `patchEdge` with `{ label: undefined }` removes the key, because
+`clearedBy` treats a missing value as "clear it" and the inverse restores the old name with
+no special case. Invariant 8 for free.
+
+### `EDGE_STYLE` collapsed, and took the old anchoring path with it
+
+The constant sat at `"orthogonal"` with both arms compiling and nine bow tests permanently
+`skipIf`'d — a field nobody can change, which is the pitched camera's precedent for deleting
+rather than pinning. Gone, along with `edgeControlPoint`, the private `quadraticAt`,
+`CURVE_SAMPLES` and the skipped block.
+
+**`edgeAnchorPoint` and `edgeAnchors` went with it**, and that is the part worth recording:
+both were DEAD in `src`. They put every `in` on a card's left and every `out` on its right,
+`resolveEdgeAnchors` replaced them at this phase, and what kept them alive was three tests —
+which were therefore pinning a shape the board does not draw, and passing because both ends
+were wrong together. Those tests resolve through `resolveEdgeAnchors` now, the way the code
+under test does.
+
+`portAnchors` is `outPortKey` now, which is what it had become: a name lookup wearing a
+geometry function's shape. `PORT_RADIUS` is the only geometry left in that file. And the
+rubber band while dragging a new edge starts from the dot actually grabbed —
+`candidateAnchors` is what drew it — instead of jumping to the card's right edge first.
+
+Net: **183 lines deleted**, and the suite has no skipped tests left in it.
+
 ## Still open
 
 - **Lane assignment**, deferred with its trigger unchanged and unfired: build it when a
@@ -277,13 +344,8 @@ as the line under it.
   of the board when one node moves, which is motion nothing on screen can explain.
 - **`via` waypoints** are in the format and the schema and nothing writes one. Deliberate,
   per the step-5 finding above.
-- **`EDGE_STYLE` did not collapse.** The scope predicted the constant, the bezier arm of
-  `edgeApexPoint` and the bow tests would all go when this landed. `EDGE_STYLE` sits at
-  `"orthogonal"` and both arms are still compiled. A field nobody can change is state that
-  misleads — the pitched camera's precedent — so this is a debt rather than a design.
-- **`portAnchors` still hardcodes left and right**, and its docstring still says so, on a
-  board where nothing draws through it. It should become what it actually is: a port-name
-  lookup. `edgeAnchorPoint` should go with it, since only a test calls it.
+- ~~**`EDGE_STYLE` did not collapse.**~~ and ~~**`portAnchors` still hardcodes left and
+  right**~~ — both closed, and the section below has what came out with them.
 - **The drag dots and the anchors diverge.** `candidateAnchors` returns the centre of each
   side; an edge lands at a derived slot. They agree while a side carries one edge and part
   company at two.
