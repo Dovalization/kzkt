@@ -119,8 +119,21 @@ jobs:
         if: always()
         run: pnpm --silent kzkt check kzkt --format sarif --fail-on never > kzkt.sarif
 
+      # **Allowed to fail, because it reports rather than gates.** Code scanning
+      # is not enabled here and cannot be: on a PRIVATE repository it needs
+      # GitHub Advanced Security, which a personal account cannot buy. It starts
+      # working the day this repository goes public, which is already the
+      # decided direction (`ROADMAP.md`, open everything, split-licensed).
+      #
+      # The findings are not lost meanwhile — `kzkt check` above already emitted
+      # them as annotations on the diff and already failed the build on them.
+      # The security tab is a nicer surface for the same information, and a
+      # nicer surface being unavailable must not turn a gate red. That is the
+      # rule the step ORDER above encodes; this is the same rule applied to a
+      # step that cannot succeed at all yet.
       - name: Upload to code scanning
         if: always()
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: kzkt.sarif
