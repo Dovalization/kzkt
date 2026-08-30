@@ -9,6 +9,8 @@ import { parse as parseYaml } from "yaml";
 
 import { checkDesign, ConfiguredProfileMissing } from "./check";
 import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
+import { diffDesigns } from "./diff";
+import { type DiffFormat, formatDiff } from "./diff-report";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
 
 import type { DesignSource } from "./check";
@@ -41,14 +43,20 @@ const VERSION = "0.1.0";
 
 const USAGE = `kzkt ${VERSION}
 
-  kzkt check [paths…]   Solve every design found and report what the rules say
-  kzkt fmt [paths…]     Rewrite designs in canonical form
-  kzkt version          Print the engine, registry and rules versions
+  kzkt check [paths…]      Solve every design found and report what the rules say
+  kzkt diff <base> [paths…] Say what changed, against the same paths under <base>
+  kzkt fmt [paths…]        Rewrite designs in canonical form
+  kzkt version             Print the engine, registry and rules versions
 
 Options
-  --format human|sarif|github   Default: github under GITHUB_ACTIONS, human otherwise
+  --format human|sarif|github   check: github under GITHUB_ACTIONS, human otherwise
+  --format human|markdown       diff: markdown under GITHUB_ACTIONS, human otherwise
   --fail-on error|warn|never    Default: error, or kzkt.config.yaml
   --check                       fmt only: report what would change, write nothing
+
+diff takes a DIRECTORY holding the base version of the tree, not a ref, so it
+needs no git of its own. In CI: git worktree add ../base origin/$BASE_REF
+It never fails a build — check is the command with a verdict.
 `;
 
 interface Args {
@@ -233,6 +241,56 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
   return isBlocking ? FOUND : OK;
 };
 
+const toDiffFormat = (flags: Args["flags"]): DiffFormat => {
+  const asked = flags.get("format");
+  if (asked === "markdown" || asked === "human") return asked;
+  if (asked !== undefined) throw new UsageError(`unknown --format \`${String(asked)}\``);
+  return process.env["GITHUB_ACTIONS"] === "true" ? "markdown" : "human";
+};
+
+/**
+ * What a change did, against the same paths under a base directory.
+ *
+ * **A directory rather than a ref**, which is what keeps git out of a package
+ * fenced against `node:*` everywhere but here. `git worktree add` is one line in
+ * a workflow and the same line under GitLab CI; teaching this command to resolve
+ * a ref would be a second implementation of something the caller already has.
+ *
+ * **It returns OK unless it could not run.** A comparison has no verdict —
+ * `check` is the command that fails a build, and this one exists to be readable
+ * on a pull request that passed.
+ */
+const runDiff = (root: string, args: Args, write: (text: string) => void): number => {
+  const [baseRoot, ...paths] = args.paths;
+  if (baseRoot === undefined) {
+    throw new UsageError("diff needs a base directory: `kzkt diff <base> [paths…]`");
+  }
+
+  const base = resolve(root, baseRoot);
+  if (!statSync(base).isDirectory()) {
+    throw new UsageError(`\`${baseRoot}\` is not a directory`);
+  }
+
+  const format = toDiffFormat(args.flags);
+  const config = loadConfig(root);
+  const options = {
+    components: COMPONENT_REGISTRY,
+    rules: RULES,
+    gateProfiles: config.gateProfiles,
+  };
+
+  // The same paths on both sides, so `kzkt diff ../base kzkt` means "compare the
+  // designs under `kzkt` with the ones at the same places over there".
+  write(
+    formatDiff(
+      diffDesigns(designSources(base, paths), designSources(root, paths), options),
+      format,
+    ),
+  );
+
+  return OK;
+};
+
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
   const sources = designSources(root, args.paths);
@@ -268,6 +326,7 @@ export function run(argv: readonly string[], write: (text: string) => void): num
 
   try {
     if (args.command === "check") return runCheck(root, args, write);
+    if (args.command === "diff") return runDiff(root, args, write);
     if (args.command === "fmt") return runFmt(root, args, write);
     if (args.command === "version") {
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);

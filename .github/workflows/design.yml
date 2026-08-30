@@ -27,12 +27,20 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      # For the comment below, and nothing more. Reading a pull request's state
+      # or authoring a check run would each be a new permission on every
+      # existing installation — `docs/MILESTONE-40.md` finding 3.
+      pull-requests: write
       # For the SARIF upload below, which is what puts a finding in the
       # repository's security tab rather than only in a log.
       security-events: write
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          # `kzkt diff` compares against a base worktree, so the history has to
+          # be here. The default depth of 1 has no base ref to add one from.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -69,3 +77,30 @@ jobs:
       # forever unless something says so. `terraform fmt -check`'s job.
       - name: kzkt fmt --check
         run: pnpm kzkt fmt --check kzkt
+
+      # What the change DID, which is the one thing on a pull request that needs
+      # a solver to produce. A separate step from `check` on purpose: that one
+      # has a verdict and must never be skipped, and this one is a comment that
+      # a fork's read-only token cannot post.
+      #
+      # A worktree rather than a ref the CLI resolves: `packages/kzkt/**` is
+      # fenced against `node:*` and `cli/` is exempt only for reading files, so
+      # teaching it git would be a second implementation of one line of shell —
+      # and this line is the same under GitLab CI.
+      - name: kzkt diff
+        if: github.event_name == 'pull_request'
+        run: |
+          git worktree add ../base "origin/${{ github.base_ref }}"
+          pnpm kzkt diff ../base kzkt --format markdown | tee diff.md
+
+      # `--edit-last` so nine pushes leave one comment rather than nine. A fork
+      # PR gets a read-only token and this step cannot post at all, which is why
+      # it is allowed to fail: the gate above already ran and already blocks.
+      - name: Comment what changed
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment "${{ github.event.number }}" --body-file diff.md --edit-last \
+            || gh pr comment "${{ github.event.number }}" --body-file diff.md

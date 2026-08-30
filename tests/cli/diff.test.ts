@@ -1,0 +1,134 @@
+import { run } from "kzkt/cli/main";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+/**
+ * `kzkt diff <base>`, end to end, against two real directories.
+ *
+ * **Three outcomes, not two**, which is the whole reason this command carries
+ * two comparisons rather than deriving one from the other. `layout` and
+ * `routes` sit outside the canonical form, `label` sits inside it and outside
+ * the solver, and everything else moves both — so a report built on either
+ * answer alone gets one of the three wrong. `docs/MILESTONE-40.md` finding 4.
+ *
+ * `process.chdir` for the same reason `main.test.ts` does it: this is invoked
+ * from a working directory in every CI step that will ever run it.
+ */
+
+const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
+const OK = 0;
+const UNUSABLE = 2;
+
+const sandbox = { root: "", cwd: "" };
+const output: string[] = [];
+const write = (text: string) => {
+  output.push(text);
+};
+const written = () => output.join("");
+
+/** The same design in both trees, each side optionally edited. */
+const plant = (side: "base" | "head", mutate?: (text: string) => string) => {
+  const directory = join(sandbox.root, side, "kzkt");
+  mkdirSync(directory, { recursive: true });
+  const text = readFileSync(join(GOLDEN, "checkout.fan-out.design.yaml"), "utf8");
+  writeFileSync(join(directory, "checkout.design.yaml"), mutate ? mutate(text) : text, "utf8");
+};
+
+beforeEach(() => {
+  sandbox.root = mkdtempSync(join(tmpdir(), "kzkt-diff-"));
+  sandbox.cwd = process.cwd();
+  mkdirSync(join(sandbox.root, "head"), { recursive: true });
+  process.chdir(join(sandbox.root, "head"));
+  output.length = 0;
+});
+
+afterEach(() => {
+  process.chdir(sandbox.cwd);
+  rmSync(sandbox.root, { recursive: true, force: true });
+});
+
+const diff = (...argv: string[]) => run(["diff", join("..", "base"), ...argv], write);
+
+describe("kzkt diff", () => {
+  it("never fails a build, because it has no verdict to reach", () => {
+    plant("base");
+    plant("head", (text) => text.replace("replicas: 4", "replicas: 2"));
+
+    // `check` is the command with an exit code that means something. This one
+    // exists to be readable on a pull request that already passed.
+    expect(diff("--format=human")).toBe(OK);
+  });
+
+  it("reports what a capacity change did to the numbers", () => {
+    plant("base");
+    plant("head", (text) => text.replace("replicas: 4", "replicas: 2"));
+
+    diff("--format=human");
+
+    expect(written()).toContain("kzkt/checkout.design.yaml");
+    expect(written()).toMatch(/p99 [+-]\d/);
+  });
+
+  /*
+   * The middle state, and the one that did not exist before Phase 44 named a
+   * node and Phase 45 named an edge. Reporting `p99 +0.00ms` on a rename is
+   * noise dressed as a finding.
+   */
+  it("says a rename changed the design and moved nothing", () => {
+    plant("base");
+    plant("head", (text) =>
+      text.replace("  client-edge:\n", "  client-edge:\n    label: place an order\n"),
+    );
+
+    diff("--format=human");
+
+    expect(written()).toContain("moves nothing a solver can see");
+    expect(written()).not.toMatch(/p99/);
+  });
+
+  /*
+   * And the top state. `routes` is outside the canonical form by invariant 11,
+   * so aiming an edge must not change what a design compares as — a file the
+   * reviewer can see differ, reported as the same design.
+   */
+  it("treats a re-aimed edge as no change at all", () => {
+    plant("base");
+    plant(
+      "head",
+      (text) => `${text.trimEnd()}\nroutes:\n  client-edge:\n    from:\n      side: bottom\n`,
+    );
+
+    diff("--format=human");
+
+    expect(written()).toContain("unchanged");
+  });
+
+  it("says so rather than reporting nothing when the base has no designs", () => {
+    mkdirSync(join(sandbox.root, "base"), { recursive: true });
+    plant("head");
+
+    diff("--format=human");
+
+    expect(written()).toContain("Nothing to compare against");
+  });
+
+  it("refuses a base that is not a directory", () => {
+    plant("base");
+    plant("head");
+
+    expect(run(["diff"], write)).toBe(UNUSABLE);
+    expect(written()).toContain("base directory");
+  });
+
+  it("renders a comment body under GITHUB_ACTIONS", () => {
+    plant("base");
+    plant("head", (text) => text.replace("replicas: 4", "replicas: 2"));
+
+    diff("--format=markdown");
+
+    expect(written()).toContain("### What this changes");
+    expect(written()).toContain("- kzkt/checkout.design.yaml");
+  });
+});

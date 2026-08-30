@@ -11,7 +11,7 @@ import type { Design } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
-import type { Finding } from "kzkt/simulation/output";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -100,6 +100,59 @@ const findingsAt = (
 ): readonly Finding[] => {
   const solution = solve({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
   return collectFindings(rules, ruleContext(design, solution, components, workload));
+};
+
+/** A design read, held together and solved — or the reason it was neither. */
+export type SolvedSource =
+  | { kind: "solved"; design: Design; workload: WorkloadInput; solution: SolveResult }
+  | { kind: "rejected"; reason: string }
+  | { kind: "unsupported"; reason: string };
+
+/**
+ * Text in, one solved design out — the steps every reader of a design file
+ * shares, in one place so there cannot be two of them.
+ *
+ * `checkDesign` runs this and then asks the rules; `diffDesigns` runs it twice
+ * and subtracts. **That is the point.** `tests/cli/check.test.ts` asserts the
+ * CLI and the canvas agree on the golden corpus, and a comparison built on its
+ * own parse-and-solve would sit outside that guarantee — free to drift into
+ * reporting a difference the board would not show.
+ *
+ * The DECLARED workload, never a profile. A profile is a gate concept — "run it
+ * again at Black Friday" — and a comparison is about what the edit did, which
+ * means holding traffic still. Invariant 4 says the workload is a pinned input
+ * to `solve`, and this is what pinning it looks like from outside.
+ */
+export const solveSource = (source: DesignSource, options: CheckOptions): SolvedSource => {
+  try {
+    const parsed = parseDesignText(source.designText);
+
+    const workload = toWorkload(parsed.document);
+    if (workload === undefined) return { kind: "rejected", reason: MISSING_WORKLOAD };
+
+    const design = fromDesignDocument(parsed.document);
+
+    const problems = findIntegrityProblems(design, options.components);
+    const firstProblem = problems[0];
+    if (firstProblem !== undefined) {
+      return { kind: "rejected", reason: `${firstProblem.subject}: ${firstProblem.detail}` };
+    }
+
+    return {
+      kind: "solved",
+      design,
+      workload,
+      solution: solve(
+        { design, workload, registryVersion: REGISTRY_VERSION },
+        { components: options.components },
+      ),
+    };
+  } catch (error) {
+    if (error instanceof UnsupportedVersionError) {
+      return { kind: "unsupported", reason: error.message };
+    }
+    return { kind: "rejected", reason: error instanceof Error ? error.message : String(error) };
+  }
 };
 
 export function checkDesign(source: DesignSource, options: CheckOptions): CheckResult {
