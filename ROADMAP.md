@@ -1870,7 +1870,7 @@ rather than a guess.
 
 ### Phase 40 — propose from the canvas, and the gate says what changed
 
-**Built 2026-08-30, landing.** Full breakdown in `docs/MILESTONE-40.md`. Steps 1 and 2 shipped;
+**Built and closed 2026-08-30.** Full breakdown in `docs/MILESTONE-40.md`. Steps 1 and 2 shipped;
 Step 3 declined at scoping and still declined. The Defend-versus-Discover concern it was scoped
 under cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's consequences.
 
@@ -1909,7 +1909,7 @@ this goes public.
 
 ### Phase 45 — an edge you can aim, and three rules that had to go
 
-**Built 2026-08-29, landing.** Full breakdown in `docs/MILESTONE-45.md`. An edge's shape is a
+**Built 2026-08-29. Closed 2026-08-30.** Full breakdown in `docs/MILESTONE-45.md`. An edge's shape is a
 thing the design says now — automatic by default, overridable where it is wrong — and most of
 the work was **deleting** rules rather than adding them, one of which the scoping document had
 itself proposed.
@@ -1965,7 +1965,7 @@ compile. `portAnchors` still hardcodes left/right on a board where nothing draws
 
 ### Phase 44 — the board reads at every distance, and a chip that did not earn its place
 
-**Built 2026-08-28/29, landing.** Full breakdown in `docs/MILESTONE-44.md`. Closes all three
+**Built 2026-08-28/29. Closed 2026-08-30.** Full breakdown in `docs/MILESTONE-44.md`. Closes all three
 consequences `docs/DESIGN.md` §2 had marked _"none of them captured yet"_ — and the first of
 them by disproving its own premise.
 

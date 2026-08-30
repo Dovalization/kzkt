@@ -1,6 +1,6 @@
 # Phase 45 — an edge you can aim, and three rules that had to go
 
-_Scoped and built 2026-08-29._
+_Scoped and built 2026-08-29. Closed 2026-08-30._
 
 The board drew every edge as a bow between one fixed pair of points: `portAnchors` put every
 `in` on a card's left edge and every `out` on its right, and `edgeControlPoint` bowed the

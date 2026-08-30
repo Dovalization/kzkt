@@ -6,7 +6,8 @@ is the one thing on a pull request that needs a solver to produce.
 
 ## Status
 
-**Scoped 2026-08-28, refreshed 2026-08-29, built 2026-08-30.** The spine's next after Phase 39.
+**Scoped 2026-08-28, refreshed 2026-08-29, built and closed 2026-08-30.** The spine's next after
+Phase 39.
 Steps 1 and 2 are shipped; Step 3 was declined at scoping and stays declined. The concern below
 cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's consequences; finding 4 is what
 Phases 44 and 45 added to it, and it turned out to be the shape of the report.

@@ -1,6 +1,6 @@
 # Phase 44 — the board reads at every distance, and a chip that did not earn its place
 
-_Scoped and built 2026-08-28/29._
+_Scoped and built 2026-08-28/29. Closed 2026-08-30._
 
 **The number records when it was scoped, not where it sits in the arc.** 41, 42 and 43 are
 taken by the git-native arc (`docs/GIT-NATIVE.md`), and this work outranks Phase 40 by
