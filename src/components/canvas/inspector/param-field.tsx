@@ -1,12 +1,15 @@
 "use client";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 
+import type { ProvenanceSource } from "@/components/ui/icons";
 import type { Param } from "kzkt/registry/component";
 import type { ReactNode } from "react";
 
@@ -16,7 +19,95 @@ interface ParamFieldProps {
   spec: Param;
   /** Absent means the registry default is in force — sparseness made visible. */
   value: ParamValue | undefined;
+  /**
+   * Where this number came from, when the design says.
+   *
+   * The whole of `ROADMAP.md`'s sizing claim rests on the difference: on
+   * registry defaults the tool reasons, and on measured figures it sizes. That
+   * makes the claim per-FIGURE rather than a mode — a design whose store was
+   * measured and whose app server was guessed can size the store — and a
+   * per-figure claim only means something if a reader can see which is which.
+   */
+  provenance: ProvenanceSource | undefined;
   onChange: (value: ParamValue) => void;
+}
+
+/**
+ * What each source is worth saying, in the fewest words that stay honest.
+ *
+ * `derived` is not a weaker `measured` — it is the tool having back-computed a
+ * number from something observed, so the observation is real and the arithmetic
+ * on top of it is ours. Naming them the same would be the overclaim the schema's
+ * enum exists to prevent, so the two sentences say different things rather than
+ * one hedging the other.
+ *
+ * The short word is the accessible name and the line is the tooltip: a screen
+ * reader gets "measured" where a pointer gets what it contrasts with, and
+ * neither has to guess at an unlabelled mark. One line each, because a tooltip
+ * on a mark beside a label is read in passing — the argument for the
+ * distinction belongs in `ROADMAP.md`, not in a hover.
+ */
+const PROVENANCE_NOTE: Record<ProvenanceSource, { label: string; explains: string }> = {
+  measured: { label: "measured", explains: "From your own system, not the registry." },
+  derived: { label: "derived", explains: "Back-computed from something measured." },
+};
+
+export function ParamField({ spec, value, provenance, onChange }: ParamFieldProps) {
+  // The union is narrowed by `kind`, but the lookup table cannot prove to the
+  // compiler that it picked the matching renderer, so this is asserted once
+  // here rather than repeated as a cast in each arm above.
+  const Field = FIELDS[spec.kind] as (props: {
+    spec: Param;
+    value: ParamValue | undefined;
+    onChange: (value: ParamValue) => void;
+  }) => ReactNode;
+
+  // Beside the label rather than inside the field: `type="number"` draws native
+  // spinners at its right edge, and a suffix positioned there collides with
+  // them at a width that differs per browser.
+  const unit = spec.kind === "number" && spec.unit ? UNIT_SUFFIX[spec.unit] : undefined;
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
+        <span className="flex items-baseline gap-2">
+          {spec.label}
+          {provenance && <ProvenanceMark source={provenance} />}
+        </span>
+        {unit && <span className="font-mono text-muted-foreground-subtle">{unit}</span>}
+      </span>
+      <Field spec={spec} value={value} onChange={onChange} />
+      {spec.help && <span className="text-sm text-muted-foreground-subtle">{spec.help}</span>}
+    </label>
+  );
+}
+
+/**
+ * The mark that says where this field's number came from.
+ *
+ * Focusable on purpose. A tooltip is the only place the sentence lives, so a
+ * trigger nobody can reach with a keyboard would hide it from exactly the
+ * readers who cannot hover — and `tabIndex` is what makes an inert span
+ * reachable.
+ */
+function ProvenanceMark({ source }: { source: ProvenanceSource }) {
+  const { label, explains } = PROVENANCE_NOTE[source];
+  const Icon = PROVENANCE_ICON[source];
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger
+          render={<span className="inline-flex text-muted-foreground" tabIndex={0} />}
+        >
+          {/* 14px, not 12: a ruler's tick marks turn to a smudge at `size-3`. */}
+          <Icon className="size-3.5" aria-hidden />
+          <span className="sr-only">{label}</span>
+        </TooltipTrigger>
+        <TooltipContent>{explains}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 }
 
 type NumberParam = Extract<Param, { kind: "number" }>;
@@ -80,33 +171,6 @@ const FIELDS: {
     />
   ),
 };
-
-export function ParamField({ spec, value, onChange }: ParamFieldProps) {
-  // The union is narrowed by `kind`, but the lookup table cannot prove to the
-  // compiler that it picked the matching renderer, so this is asserted once
-  // here rather than repeated as a cast in each arm above.
-  const Field = FIELDS[spec.kind] as (props: {
-    spec: Param;
-    value: ParamValue | undefined;
-    onChange: (value: ParamValue) => void;
-  }) => ReactNode;
-
-  // Beside the label rather than inside the field: `type="number"` draws native
-  // spinners at its right edge, and a suffix positioned there collides with
-  // them at a width that differs per browser.
-  const unit = spec.kind === "number" && spec.unit ? UNIT_SUFFIX[spec.unit] : undefined;
-
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-        {spec.label}
-        {unit && <span className="font-mono text-muted-foreground-subtle">{unit}</span>}
-      </span>
-      <Field spec={spec} value={value} onChange={onChange} />
-      {spec.help && <span className="text-sm text-muted-foreground-subtle">{spec.help}</span>}
-    </label>
-  );
-}
 
 function NumberField({
   spec,

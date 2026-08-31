@@ -5,12 +5,15 @@ import {
   DatabaseZap,
   Layers,
   Radio,
+  Ruler,
   Server,
+  Sigma,
   Users,
   Waypoints,
 } from "lucide-react";
 
 import type { TypeIconName } from "@/shared/lib/component-icons";
+import type { NodeInstance } from "kzkt/design/design";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -60,4 +63,26 @@ export const TYPE_ICON: Record<TypeIconName, LucideIcon> = {
   layers: Layers,
   radio: Radio,
   boxes: Boxes,
+};
+
+/** The two things a design can say about where one of its numbers came from. */
+export type ProvenanceSource = NonNullable<NodeInstance["provenance"]>[string]["source"];
+
+/**
+ * Where a number came from, as a mark small enough to sit beside a field label.
+ *
+ * The pair has to read as a pair, because the distinction is the whole of
+ * `ROADMAP.md`'s sizing claim: on registry defaults the tool reasons, and on
+ * measured figures it sizes. A ruler is an observation and a sigma is a
+ * calculation, which is exactly what the schema's own comment says separates
+ * them — `derived` is the tool having back-computed a number from something
+ * observed, and "calling that `measured` would be a lie."
+ *
+ * Both survive `size-3.5`, which is the constraint that ruled out the closer
+ * fits. Neither collides with an archetype mark above: a provenance icon that
+ * looked like a component would read as a second node on the field.
+ */
+export const PROVENANCE_ICON: Record<ProvenanceSource, LucideIcon> = {
+  measured: Ruler,
+  derived: Sigma,
 };

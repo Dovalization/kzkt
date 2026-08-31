@@ -94,13 +94,13 @@ const TEXT: Param = {
   placeholder: "Runtime, framework, connection pool sizing...",
 };
 
-export const Number: Story = { args: { spec: NUMBER, value: undefined } };
-export const Enum: Story = { args: { spec: ENUM, value: undefined } };
-export const Boolean: Story = { args: { spec: BOOLEAN, value: true } };
-export const Text: Story = { args: { spec: TEXT, value: undefined } };
+export const Number: Story = { args: { spec: NUMBER, value: undefined, provenance: undefined } };
+export const Enum: Story = { args: { spec: ENUM, value: undefined, provenance: undefined } };
+export const Boolean: Story = { args: { spec: BOOLEAN, value: true, provenance: undefined } };
+export const Text: Story = { args: { spec: TEXT, value: undefined, provenance: undefined } };
 
 export const EveryKind: Story = {
-  args: { spec: NUMBER, value: undefined },
+  args: { spec: NUMBER, value: undefined, provenance: undefined },
   render: (args) => (
     <div className="flex flex-col gap-4">
       <ParamField {...args} spec={NUMBER} value={undefined} />
@@ -118,7 +118,7 @@ export const EveryKind: Story = {
  * a hand-written sample that agrees with itself.
  */
 export const FromTheCorpus: Story = {
-  args: { spec: NUMBER, value: undefined },
+  args: { spec: NUMBER, value: undefined, provenance: undefined },
   render: (args) => (
     <div className="flex flex-col">
       {[...components.values()]
@@ -131,6 +131,26 @@ export const FromTheCorpus: Story = {
             ))}
           </Section>
         ))}
+    </div>
+  ),
+};
+
+/**
+ * The badge that makes the sizing claim per-figure rather than a mode.
+ *
+ * `ROADMAP.md`: on registry defaults the tool reasons, and on measured figures
+ * it sizes. A reader who cannot tell one field from the other has to take the
+ * whole design on trust, which is the mode this replaced — so the two sources
+ * are drawn beside the label, and an unsourced field says nothing rather than
+ * claiming to be a guess.
+ */
+export const WhereTheNumberCameFrom: Story = {
+  args: { spec: NUMBER, value: undefined, provenance: undefined },
+  render: (args) => (
+    <div className="flex flex-col gap-4">
+      <ParamField {...args} spec={NUMBER} value={5} provenance="measured" />
+      <ParamField {...args} spec={NUMBER} value={800} provenance="derived" />
+      <ParamField {...args} spec={NUMBER} value={undefined} provenance={undefined} />
     </div>
   ),
 };

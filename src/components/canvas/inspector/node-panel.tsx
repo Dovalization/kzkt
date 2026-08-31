@@ -89,6 +89,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
                 // the next write would densify a design that is meant to stay
                 // sparse.
                 value={node.params?.[spec.key]}
+                provenance={node.provenance?.[spec.key]?.source}
                 onChange={(value) => {
                   store
                     .getState()
