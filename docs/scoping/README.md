@@ -47,3 +47,14 @@ nobody had named — `layout.tsx` declares no `openGraph` and there is no `openg
 a shared link previews as text, which is EARLIER in the funnel than the landing page is. Kept
 for the two hazards it names in the code, for the asset measurements that decided the loading
 strategy, and for the argument it makes against itself in §6.
+
+**`scope-sharding.md` is the sixth kind: a question about one rule's wording, followed until it
+reached the solver.** Dated 2026-08-31. It went looking for why `cache.on-write-path` overclaimed
+and ended in `toCapacity`, one step at a time, each visible only once the one before it was
+measured: a cache with nothing behind it, a component that did not exist, a default that binds at
+four replicas, and a capacity formula that hands a hot partition a fraction of a machine instead
+of the machine it lives on. Kept for three things — the measurement that killed the obvious repair
+(raising the shard default breaks `feed.read-path`, which is the only shipped design that sets
+`keySkew`), the exact blast radius of the formula correction (one node in the entire corpus, and it
+is the one the affected scenario is about), and a rule that was proposed and withdrawn because it
+would have blamed a design for a limitation of ours. Nothing in it has been built.
