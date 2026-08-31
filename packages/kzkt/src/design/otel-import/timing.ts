@@ -10,13 +10,17 @@ import type { OtelSpan } from "./trace";
  * states what one really took. `docs/scoping/` has the sizing argument; this is
  * the measurement half of it.
  *
- * It reports rather than writes. A measured pair cannot be put on a node today
- * — the `serviceTimeMs` param takes ONE number, the p50, and `scaleServiceTime`
- * imposes the registry's own p99/p50 ratio on top of it — so handing the model
- * a measured median would make it invent a tail. Measured tails run flatter
- * than the registry's shapes, so that invention is not small: a service whose
- * real ratio is 1.5 gets the app server's 3.75. Until a pair is settable, the
- * honest thing is to show the reader both numbers and let them decide.
+ * **It reports, and `import-traces.ts` writes.** The split is the registry: this
+ * file reads spans and nothing else, so it has no assumed pair to compare
+ * against and no component to attribute a measurement to.
+ *
+ * Both were reported and neither was written until the pair became settable —
+ * the `serviceTimeMs` param took ONE number, the p50, and the resolver imposed
+ * the registry's own p99/p50 ratio on top of it, so handing the model a
+ * measured median made it invent a tail. Measured tails run flatter than
+ * generic shapes, so the invention was not small: a service whose real ratio is
+ * 1.5 got the app server's 3.75. The report survives the writing, because the
+ * comparison is what tells a reader whether the registry was close.
  */
 
 /**

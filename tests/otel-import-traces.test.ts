@@ -2,6 +2,7 @@ import { assertDesignIntegrity } from "kzkt/design/integrity";
 import { importTraces } from "kzkt/design/otel-import/import-traces";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
+import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -222,5 +223,149 @@ describe("importTraces", () => {
 
     expect(first.design.nodes).toEqual(second.design.nodes);
     expect(first.design.edges).toEqual(second.design.edges);
+  });
+});
+
+describe("the measured pair, written onto the design", () => {
+  /**
+   * The condition the sizing claim is conditional on. An import is somebody
+   * supplying measured figures from spans their own system emitted, and until
+   * the pair was settable the importer read both quantiles and threw the tail
+   * away — the `serviceTimeMs` param took one number and the registry's ratio
+   * invented the other.
+   */
+  const NANOS_PER_MS = 1_000_000;
+
+  /** `count` traces of gateway → orders, the gateway's own work being `ownMs`. */
+  const fleet = (count: number, ownMs: (index: number) => number): string =>
+    traceExport(
+      Array.from({ length: count }, (_, index) => {
+        const n = String(index);
+        const timed = (start: number, end: number) => ({
+          startTimeUnixNano: String(start * NANOS_PER_MS),
+          endTimeUnixNano: String(end * NANOS_PER_MS),
+        });
+
+        return [
+          resource("gateway", [{ spanId: `root-${n}`, ...timed(0, ownMs(index) + 20) }]),
+          resource("orders", [{ spanId: `call-${n}`, parentSpanId: `root-${n}`, ...timed(0, 20) }]),
+        ];
+      }).flat(),
+    );
+
+  it("writes both halves, and says they were measured", () => {
+    // Four hundred traces: 5ms of own work, with the slowest one percent at 41.
+    const { design } = importTraces(
+      createIdFactory(),
+      fleet(400, (index) => (index >= 396 ? 41 : 5)),
+      COMPONENTS,
+    );
+    const gateway = nodeByLabel(design, "gateway");
+
+    expect(gateway?.params).toMatchObject({ serviceTimeP50Ms: 5, serviceTimeP99Ms: 41 });
+    expect(gateway?.provenance).toMatchObject({
+      serviceTimeP50Ms: { source: "measured" },
+      serviceTimeP99Ms: { source: "measured" },
+    });
+  });
+
+  it("keeps the median but withholds a tail taken from too few spans", () => {
+    /*
+     * Below a hundred samples the "p99" is the largest thing observed — the
+     * maximum of a small draw, which understates a tail because the slow one
+     * percent has not happened yet. Understating is the flattering direction,
+     * and flattering is the one failure this tool cannot afford.
+     */
+    const { design } = importTraces(
+      createIdFactory(),
+      fleet(20, () => 5),
+      COMPONENTS,
+    );
+    const gateway = nodeByLabel(design, "gateway");
+
+    expect(gateway?.params?.["serviceTimeP50Ms"]).toBe(5);
+    expect(gateway?.params?.["serviceTimeP99Ms"]).toBeUndefined();
+    expect(gateway?.provenance?.["serviceTimeP99Ms"]).toBeUndefined();
+  });
+
+  it("writes nothing at all when the export carried no timings", () => {
+    // CLEAN_BUNDLE's spans have no timestamps. Sparse per invariant 3: a
+    // measurement that is not there is not a measurement of zero.
+    const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE, COMPONENTS);
+
+    design.nodes.forEach((node) => {
+      expect(node.params?.["serviceTimeP50Ms"]).toBeUndefined();
+      expect(node.params?.["serviceTimeP99Ms"]).toBeUndefined();
+    });
+  });
+
+  it("writes nothing for a service whose own work measured zero", () => {
+    /*
+     * Zero here is the absence of a measurement, not a measurement of zero. It
+     * arises from ordinary cross-host clock skew — a child that appears to
+     * outlast its parent, clamped to zero by `selfTimesByService` — and writing
+     * it would state that a service does no work at all, which is a stronger
+     * claim than the registry's guess and a worse one.
+     *
+     * Sub-millisecond work does NOT land here: durations are taken in BigInt
+     * nanoseconds, so a 400µs span reports 0.4 and is written.
+     */
+    const skewed = traceExport(
+      Array.from({ length: 200 }, (_, index) => {
+        const n = String(index);
+        const timed = (start: number, end: number) => ({
+          startTimeUnixNano: String(start * NANOS_PER_MS),
+          endTimeUnixNano: String(end * NANOS_PER_MS),
+        });
+
+        return [
+          resource("gateway", [{ spanId: `root-${n}`, ...timed(0, 10) }]),
+          resource("orders", [{ spanId: `call-${n}`, parentSpanId: `root-${n}`, ...timed(0, 14) }]),
+        ];
+      }).flat(),
+    );
+
+    const { design } = importTraces(createIdFactory(), skewed, COMPONENTS);
+
+    expect(nodeByLabel(design, "gateway")?.params?.["serviceTimeP50Ms"]).toBeUndefined();
+    // The service that WAS measured is untouched by its caller's bad clock.
+    expect(nodeByLabel(design, "orders")?.params?.["serviceTimeP50Ms"]).toBe(14);
+  });
+
+  it("still produces a design that passes integrity and solves", () => {
+    // Invariant 6, through the new params: an unknown or wrongly-typed param
+    // key is an integrity problem now, so writing them has to stay legal.
+    const { design } = importTraces(
+      createIdFactory(),
+      fleet(400, (index) => (index >= 396 ? 41 : 5)),
+      COMPONENTS,
+    );
+
+    expect(() => {
+      assertDesignIntegrity(design, COMPONENTS);
+    }).not.toThrow();
+    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const solved = solve(
+      { design, workload, registryVersion: "t", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+    expect(solved.system.p99).toBeGreaterThan(0);
+  });
+
+  it("uses the measured tail rather than the registry's ratio", () => {
+    /*
+     * The point of the whole change, asserted end to end. `compute.app_server`
+     * ships 12/45 — a ratio of 3.75 — and the trace says 5/41, a ratio of 8.2.
+     * Scaling the shipped ratio from a 5ms median would have produced 18.75.
+     */
+    const { design } = importTraces(
+      createIdFactory(),
+      fleet(400, (index) => (index >= 396 ? 41 : 5)),
+      COMPONENTS,
+    );
+    const gateway = nodeByLabel(design, "gateway");
+    const resolved = resolveCapacity(gateway as NodeInstance, COMPONENTS.get("compute.app_server"));
+
+    expect(resolved.serviceTimeMs).toEqual({ p50: 5, p99: 41 });
   });
 });

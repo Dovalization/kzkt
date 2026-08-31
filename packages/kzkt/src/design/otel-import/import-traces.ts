@@ -129,9 +129,84 @@ export function importTraces(
   // imported design falls to `board/layout.ts`'s one-row safety net, which is
   // unreadable past about six services.
   const design: Design = { ...placed, layout: layeredLayout(placed) };
+  const observed = observedTimings(spans, design, components);
 
-  return { design, skipped, observed: observedTimings(spans, design, components) };
+  return { design: withMeasuredServiceTimes(design, observed), skipped, observed };
 }
+
+/**
+ * How many spans a tail needs before it is one.
+ *
+ * Nearest-rank puts the p99 at `floor(n × 0.99)`, so below a hundred samples
+ * the "p99" IS the largest thing observed — the maximum of a small draw, which
+ * systematically understates a tail because the slow one percent has not
+ * happened yet. Understating a tail is the flattering direction, and flattering
+ * is the specific failure this tool cannot afford: somebody checks one number
+ * against production, finds it optimistic, and never opens it again.
+ *
+ * The median has no such bias, so it carries no threshold. A median of nine
+ * spans is a weak median; a p99 of nine spans is not a p99.
+ *
+ * Exported because the import preview has to SAY which rows were withheld and
+ * why, and a second `100` in the UI is the drift this codebase keeps finding.
+ */
+export const TAIL_SAMPLE_FLOOR = 100;
+
+/**
+ * The measured pair written onto the nodes it was measured from.
+ *
+ * **This is the condition the whole sizing claim is conditional on.** `ROADMAP.md`:
+ * "supply measured figures and the same arithmetic sizes" — and an import is
+ * precisely somebody supplying them, from spans their own system emitted. Until
+ * the pair was settable the importer read both quantiles out of the export and
+ * then threw the tail away, because `serviceTimeMs` took one number and the
+ * registry's ratio invented the other.
+ *
+ * Sparse, per invariant 3: a quantile that measured zero is not written, since
+ * zero here means the spans carried no usable time rather than that the work
+ * was free. The two halves are written independently for the same reason — a
+ * service with a real tail and a sub-millisecond median states the tail alone,
+ * and keeps the registry's median rather than claiming to be instantaneous.
+ *
+ * `provenance` says which figures these are, which is what makes the claim
+ * per-figure rather than a mode: a design where the store was measured and the
+ * app server was guessed can size the store and say so. The field has been in
+ * the schema since `@1` and written by both importers; this is the first thing
+ * that writes it beside a number a reader would act on.
+ */
+const withMeasuredServiceTimes = (
+  design: Design,
+  observed: readonly ObservedNodeTiming[],
+): Design => {
+  const measuredByNodeId = new Map(observed.map((timing) => [timing.nodeId, timing]));
+  if (measuredByNodeId.size === 0) return design;
+
+  return {
+    ...design,
+    nodes: design.nodes.map((node) => {
+      const timing = measuredByNodeId.get(node.id);
+      if (!timing) return node;
+
+      const stated: Record<string, number> = {
+        ...(timing.measured.p50Ms > 0 ? { serviceTimeP50Ms: timing.measured.p50Ms } : {}),
+        ...(timing.measured.p99Ms > 0 && timing.samples >= TAIL_SAMPLE_FLOOR
+          ? { serviceTimeP99Ms: timing.measured.p99Ms }
+          : {}),
+      };
+      const keys = Object.keys(stated);
+      if (keys.length === 0) return node;
+
+      return {
+        ...node,
+        params: { ...node.params, ...stated },
+        provenance: {
+          ...node.provenance,
+          ...Object.fromEntries(keys.map((key) => [key, { source: "measured" as const }])),
+        },
+      };
+    }),
+  };
+};
 
 /**
  * The measured pair beside the assumed one, for every service the export timed.

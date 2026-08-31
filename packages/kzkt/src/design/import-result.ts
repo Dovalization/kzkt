@@ -21,6 +21,13 @@ import type { Design } from "./design";
  * registry is a `rule_of_thumb` for a generic component; a trace states what
  * one instance of the real thing actually took, and the distance between them
  * is the only honest basis for a claim about somebody's own system.
+ *
+ * The measured half is now WRITTEN onto the node as well as reported, so this
+ * is a record of what the import did rather than an offer. It still earns its
+ * place: the assumed half is the only thing that tells a reader whether the
+ * registry was close, and `samples` is the only thing that says why a tail was
+ * sometimes withheld — a p99 from too few spans is the sample's maximum, and
+ * `import-traces.ts` declines to write one.
  */
 export interface ObservedNodeTiming {
   nodeId: string;

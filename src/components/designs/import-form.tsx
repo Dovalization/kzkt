@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/import-traces";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
@@ -312,9 +313,10 @@ function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPre
       {preview.observed.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-sm text-muted-foreground">
-            What the trace measured, against what the component assumed. Nothing here has been
-            applied — a node takes one service time, its median, and the tail comes from the
-            component.
+            What the trace measured, against what the component assumed — and the measured half is
+            what these nodes now carry, marked as measured. A tail taken from fewer than{" "}
+            {TAIL_SAMPLE_FLOOR} spans is left to the component instead: below that it is the slowest
+            span you happened to catch, which reads faster than the real one.
           </p>
           <ul className="flex flex-col gap-1 font-mono text-xs text-muted-foreground">
             {preview.observed.map((timing) => (
@@ -331,6 +333,9 @@ function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPre
                 <span>
                   from {timing.samples} span{timing.samples === 1 ? "" : "s"}
                 </span>
+                {timing.samples < TAIL_SAMPLE_FLOOR && (
+                  <span className="text-muted-foreground-subtle">tail not applied</span>
+                )}
               </li>
             ))}
           </ul>
