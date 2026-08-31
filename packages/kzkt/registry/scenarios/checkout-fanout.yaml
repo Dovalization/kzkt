@@ -41,10 +41,12 @@ starter:
     - id: edge
       component: net.load_balancer
       replicas: 2
+      autoscale: { maxReplicas: 12 }
     - id: orders
       label: Checkout API
       component: compute.app_server
       replicas: 4
+      autoscale: { maxReplicas: 40 }
     - id: records
       label: Order records
       component: storage.nosql
@@ -71,6 +73,7 @@ starter:
       label: Receipt mailer
       component: compute.worker
       replicas: 3
+      autoscale: { maxReplicas: 30 }
   edges:
     - id: client-edge
       from: { node: client }

@@ -1,4 +1,4 @@
-schema: sdc/design@2
+schema: sdc/design@5
 title: "Every event, written twice"
 scenarioId: ingest.write-path
 nodes:
@@ -6,6 +6,8 @@ nodes:
     component: compute.worker
     label: Threshold alerts
     replicas: 2
+    autoscale:
+      maxReplicas: 20
   client:
     component: traffic.client
     label: Device fleet
@@ -22,14 +24,20 @@ nodes:
     component: net.api_gateway
     label: Device gateway
     replicas: 2
+    autoscale:
+      maxReplicas: 16
   ingest:
     component: compute.app_server
     label: Ingest API
     replicas: 6
+    autoscale:
+      maxReplicas: 48
   rollups:
     component: compute.worker
     label: Rollups
     replicas: 2
+    autoscale:
+      maxReplicas: 20
 edges:
   client-gateway:
     from:

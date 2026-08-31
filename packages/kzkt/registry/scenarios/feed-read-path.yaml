@@ -38,6 +38,7 @@ starter:
     - id: edge
       component: net.load_balancer
       replicas: 2
+      autoscale: { maxReplicas: 12 }
     # Eight, and the number is the scenario rather than a detail of it. At four
     # the app server is 12,000 rps against a store that cannot fall below
     # 12,000 — so IT gives way first and the hot partition never gets to be the
@@ -49,6 +50,7 @@ starter:
       label: Feed API
       component: compute.app_server
       replicas: 8
+      autoscale: { maxReplicas: 64 }
     - id: graph
       label: Follow graph
       component: storage.nosql

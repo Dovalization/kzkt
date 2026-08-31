@@ -116,11 +116,8 @@ describe("a metric solve() does not report", () => {
   });
 
   it("grades once a rate turns costUnits into a currency", () => {
-    // The starter's fleet is fixed regardless of `trafficFactor` — see
-    // `tests/solve.test.ts`'s "cost" describe block — so both attempts here
-    // cost the same and the objective passes or fails identically for either.
     const verdict = toVerdict(
-      [attemptAt(1, 1_000), attemptAt(8, 2_000)],
+      [attemptAt(1, 1_000), attemptAt(1, 2_000)],
       costOnly,
       COMPONENTS,
       1_000_000, // absurdly high, so the budget of 100 is unmistakably failed
@@ -129,6 +126,30 @@ describe("a metric solve() does not report", () => {
 
     expect(verdict.latest.gradable).toBe(1);
     expect(verdict.latest.met).toBe(0);
+    // Same traffic on both attempts, so the same fleet and the same bill.
     expect(sloDelta("costMonthly", verdict)).toBe(0);
+  });
+
+  it("moves the bill when the traffic moves, now that a fleet can grow", () => {
+    /*
+     * This assertion used to be `toBe(0)` at 1x against 8x, on a comment
+     * reading "the starter's fleet is fixed regardless of `trafficFactor`" —
+     * which was true of every design in the corpus and is the thing
+     * `Node.autoscale` exists to stop being true. A cost objective that could
+     * not respond to load was a budget nobody could bust by growing.
+     *
+     * `checkout.fan-out` autoscales its load balancer, its API tier and its
+     * mailer, so eight times the traffic buys machines and the delta is what
+     * they cost.
+     */
+    const verdict = toVerdict(
+      [attemptAt(1, 1_000), attemptAt(8, 2_000)],
+      costOnly,
+      COMPONENTS,
+      1_000_000,
+    );
+    if (!verdict) throw new Error("two attempts should produce a verdict");
+
+    expect(sloDelta("costMonthly", verdict)).toBeGreaterThan(0);
   });
 });

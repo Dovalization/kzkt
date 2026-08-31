@@ -1,4 +1,4 @@
-schema: sdc/design@2
+schema: sdc/design@5
 title: "The feed, under load"
 scenarioId: feed.read-path
 nodes:
@@ -17,10 +17,14 @@ nodes:
   edge:
     component: net.load_balancer
     replicas: 2
+    autoscale:
+      maxReplicas: 12
   feed:
     component: compute.app_server
     label: Feed API
     replicas: 8
+    autoscale:
+      maxReplicas: 64
   graph:
     component: storage.nosql
     label: Follow graph

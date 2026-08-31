@@ -1,4 +1,4 @@
-schema: sdc/design@2
+schema: sdc/design@5
 title: The checkout that retries itself down
 scenarioId: checkout.fan-out
 nodes:
@@ -9,6 +9,8 @@ nodes:
   edge:
     component: net.load_balancer
     replicas: 2
+    autoscale:
+      maxReplicas: 12
   history:
     component: cache.redis
     label: History cache
@@ -21,6 +23,8 @@ nodes:
     component: compute.worker
     label: Receipt mailer
     replicas: 3
+    autoscale:
+      maxReplicas: 30
   notify:
     component: queue.broker
     label: Receipts
@@ -29,6 +33,8 @@ nodes:
     component: compute.app_server
     label: Checkout API
     replicas: 4
+    autoscale:
+      maxReplicas: 40
   records:
     component: storage.nosql
     label: Order records
