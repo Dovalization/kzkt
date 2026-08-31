@@ -149,6 +149,14 @@ describe("residual failure", () => {
  * at one and a half attempts' worth of traffic.
  */
 describe("a retry budget", () => {
+  /** Float slack for the property checks below — these compare derived values. */
+  const EPSILON = 1e-9;
+
+  /** Swept rather than sampled: the properties below hold everywhere or nowhere. */
+  const RATES = Array.from({ length: 201 }, (_, step) => step / 200);
+  const COARSE_RATES = Array.from({ length: 51 }, (_, step) => step / 50);
+  const ATTEMPT_COUNTS = [1, 2, 3, 4, 5, 8, 13, 50];
+
   it("changes nothing when absent — every existing figure is this arm", () => {
     expect(attemptMultiplier(0.5, 3, undefined)).toBe(attemptMultiplier(0.5, 3));
     expect(residualFailure(0.5, 3, undefined)).toBe(residualFailure(0.5, 3));
@@ -185,6 +193,68 @@ describe("a retry budget", () => {
     expect(unbudgeted).toBeCloseTo(0.125, 9);
     expect(budgeted).toBeGreaterThan(unbudgeted);
     expect(budgeted).toBeLessThan(residualFailure(0.5, 1));
+  });
+
+  it("is bit-identical to no budget at all, across the whole input space", () => {
+    // The identity the change rests on, checked as a property rather than at
+    // the three points somebody thought of. `Object.is`, not `toBeCloseTo`:
+    // `1 + f(m − 1)` has to reproduce `m` exactly at `f = 1`, or every design
+    // in the corpus drifts in its last bits for a feature none of them use.
+    const drift = RATES.flatMap((probability) =>
+      ATTEMPT_COUNTS.flatMap((attempts) => [
+        ...(Object.is(
+          attemptMultiplier(probability, attempts, undefined),
+          attemptMultiplier(probability, attempts),
+        )
+          ? []
+          : [`multiplier at p=${probability} n=${attempts}`]),
+        ...(Object.is(
+          residualFailure(probability, attempts, undefined),
+          residualFailure(probability, attempts),
+        )
+          ? []
+          : [`residual at p=${probability} n=${attempts}`]),
+      ]),
+    );
+
+    expect(drift).toEqual([]);
+  });
+
+  it("never escapes its own bounds, at any budget", () => {
+    // Three properties that have to hold everywhere, not just where the
+    // examples above land: the multiplier stays between one attempt and the
+    // unbudgeted series, it never exceeds `1 + budget`, and the residual stays
+    // between the fully-retried `p^N` and the un-retried `p`. A budget can only
+    // move both numbers toward "did not retry".
+    const violationsAt = (probability: number, attempts: number, budget: number): string[] => {
+      const multiplier = attemptMultiplier(probability, attempts, budget);
+      const residual = residualFailure(probability, attempts, budget);
+      const unbudgetedMultiplier = attemptMultiplier(probability, attempts);
+      const unbudgetedResidual = residualFailure(probability, attempts);
+      const at = `p=${probability} n=${attempts} b=${budget}`;
+
+      return [
+        ...(multiplier < 1 - EPSILON ? [`multiplier under 1 — ${at}`] : []),
+        ...(multiplier > unbudgetedMultiplier + EPSILON
+          ? [`multiplier over the unbudgeted series — ${at}`]
+          : []),
+        ...(multiplier > 1 + budget + EPSILON ? [`multiplier over 1+budget — ${at}`] : []),
+        ...(residual < unbudgetedResidual - EPSILON ? [`residual under p^N — ${at}`] : []),
+        ...(residual > Math.max(probability, unbudgetedResidual) + EPSILON
+          ? [`residual over p — ${at}`]
+          : []),
+      ];
+    };
+
+    const violations = COARSE_RATES.flatMap((probability) =>
+      [1, 2, 3, 5, 10].flatMap((attempts) =>
+        [0, 0.001, 0.1, 0.5, 1, 3, 100].flatMap((budget) =>
+          violationsAt(probability, attempts, budget),
+        ),
+      ),
+    );
+
+    expect(violations).toEqual([]);
   });
 
   it("weighs the two populations with the SAME fraction on both sides", () => {
