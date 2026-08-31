@@ -1,0 +1,472 @@
+import { forSegmentOr, type SegmentRates, totalRateAt } from "./by-segment";
+import {
+  attenuateResidual,
+  breakerOpenFraction,
+  combineFailures,
+  edgeAttempts,
+  edgeFailureRate,
+  edgeReach,
+  edgeRetryBudget,
+  edgeWaitMs,
+  fanoutAmplifiedFailure,
+  maxOfN,
+  residualFailure,
+} from "./edge";
+import { queueingFactor } from "./node";
+
+import type { DesignIndex } from "./design-index";
+import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
+
+/**
+ * One round's answer: every node, every segment, walked once.
+ *
+ * **Split from `graph.ts` when that file crossed its line budget, and the seam
+ * was the one its own module doc already named** — it said it tied the pieces
+ * together "across the whole graph AND across rounds", which is two jobs. This
+ * is the first: what one pass over the graph derives, given a fixed offered
+ * load. `graph.ts` keeps the second, the iteration that decides what that load
+ * should be.
+ *
+ * The walk is post-order — children before parents — because at each node both
+ * latency and failure are pure functions of children already final. They are
+ * computed together rather than in two passes: `edgeTimeoutRate` needs only the
+ * target's latency, `edgeFailureRate` needs that plus the target's own failure
+ * rate, and `residualFailure` feeds the CALLER's failure one level up, so
+ * sequencing them as two walks would need a second pass with a circular
+ * dependency between them.
+ */
+
+/**
+ * One node, for one segment, in one round: its nodeP99 latency and failure rate,
+ * folded together with the downstream services it waits on.
+ *
+ * A node's failure rate is the LAST thing computed at it, not the first —
+ * `edgeTimeoutRate` needs only the target's latency, `edgeFailureRate` needs
+ * that plus the target's nodeP99 failure rate, and `residualFailure` feeds the
+ * CALLER's failure rate one level up. Latency and failure are computed
+ * together in one post-order walk (children before parent) because at each
+ * node both are pure functions of children already final — sequencing them
+ * as two separate walks would need a second pass with a circular dependency
+ * between them.
+ *
+ * Latency is per-segment, matching the schema: `carries` zeroes an edge's
+ * reach when a segment does not use it, and `timeoutMs`/`retry`/`fanout` are
+ * all `BySegment`, so two segments can walk different waits through the
+ * same node. `NodeState.latencyMs` still shows one number — the worst
+ * segment's, taken in `solve.ts` — because the board has one line, not
+ * because the walk is segment-blind.
+ *
+ * Memoized on `(nodeId, segmentId)`, but only when the walk did not hit its nodeP99
+ * cycle guard — caching a truncated result would make a cyclic design's answer
+ * depend on which path reached a node first, rather than being the same
+ * regardless of path.
+ *
+ * Everything fixed for the whole round travels in `RoundWalk`, so the recursive
+ * call carries only what actually varies down the graph: which node, which
+ * segment, and what is already on the stack.
+ */
+interface WalkResult {
+  latencyMs: number;
+  /**
+   * Where `latencyMs` went, and it SUMS to `latencyMs` by construction rather
+   * than by a reconciliation step — every term is one of the two already on the
+   * line that computes it.
+   *
+   * Emitted because "343ms" alone cannot answer the question a reader actually
+   * has, which is whether this node is slow or merely WAITING on something slow.
+   * A client with no service time of its nodeP99 reads 100% downstream, which is the
+   * honest reading of a source that only forwards.
+   */
+  breakdown: LatencySplit;
+  /**
+   * The same walk on the registry's stated p50.
+   *
+   * Carried rather than scaled from `latencyMs`, because `serviceTimeMs.p50` is
+   * a number a contributor supplied and the alternative was a constant. The
+   * declared pairs are not exponential — 45/12, 18/3, 4/1, against the 6.64 an
+   * exponential demands — so no single ratio derives one from the other, and
+   * `system.p50` was `p99 × 0.35` with nothing behind the 0.35.
+   *
+   * Walking both costs one more `max` per node and keeps the two consistent by
+   * construction: same queueing factor, same timeout truncation, same expected
+   * attempts.
+   */
+  latencyP50Ms: number;
+  /**
+   * The p50's downstream half, alone.
+   *
+   * `breakdown` splits the p99 and there is no p50 split — the card shows one
+   * attribution — but `CycleSeed` needs both tracks' downstream terms, so the
+   * one the split does not carry is carried here.
+   */
+  downstreamP50Ms: number;
+  failureRate: number;
+  /** Where `failureRate` came from — see `ErrorBreakdown`. Combines rather than sums. */
+  failureBreakdown: ErrorBreakdown;
+  /**
+   * True if this result, or any child's, re-entered a node already on the walk
+   * stack — the signature of a synchronous cycle.
+   *
+   * It reports a fact about the WALK rather than a defect in the answer. The
+   * seed the re-entry reads is last round's, so a cycle's latency converges
+   * over rounds the way its load does; what this drives is the check that it
+   * actually did.
+   */
+  enteredCycle: boolean;
+}
+
+/**
+ * What a cycle re-enters into: last round's answer for the part of a node's
+ * cost that lies BEYOND it.
+ *
+ * Its own service and queueing are recomputed from this round's load rather
+ * than carried, because those are functions of load and load has already
+ * moved. Only the downstream terms are self-referential, so only they need a
+ * previous value — and seeding with all zeros is exactly the truncation this
+ * replaced, which is what makes round one, and every acyclic design, identical
+ * to before.
+ */
+export interface CycleSeed {
+  downstreamP99Ms: number;
+  downstreamP50Ms: number;
+  inheritedFailureRate: number;
+  breakerRejectedRate: number;
+}
+
+interface RoundWalk {
+  designIndex: DesignIndex;
+  offered: ReadonlyMap<string, SegmentRates>;
+  served: ReadonlyMap<string, SegmentRates>;
+  /**
+   * Last round's downstream terms, or nothing on the first round.
+   *
+   * **This is the whole of the change that puts latency into the fixed
+   * point.** `walkNode` used to answer a re-entry with the node's own latency
+   * and no downstream term at all, which under-reported latency — therefore
+   * timeout rate, therefore retries — in exactly the topology most likely to
+   * have a storm, and said so in a finding. Reading last round's value instead
+   * makes latency iterate alongside load: a cycle whose wait is bounded (by a
+   * timeout, or by the drain plateau) settles, and one that is genuinely
+   * unbounded is reported as unbounded rather than as a floor.
+   */
+  previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
+  /** Shared across every node and segment in the round; see the note above. */
+  memo: Map<string, WalkResult>;
+}
+
+function walkNode(
+  round: RoundWalk,
+  nodeId: string,
+  segmentId: string,
+  visiting: ReadonlySet<string>,
+): WalkResult {
+  const { designIndex, offered, served, memo } = round;
+
+  const memoKey = `${nodeId} ${segmentId}`;
+  const cached = memo.get(memoKey);
+  if (cached) return cached;
+
+  const entry = designIndex.nodes.get(nodeId);
+  const offeredTotal = totalRateAt(offered, nodeId);
+  const servedTotal = totalRateAt(served, nodeId);
+
+  // The SERVED rate sets the operating point, not the offered one. A shedder
+  // refuses work before saturation precisely so the requests it accepts see a
+  // bounded queue — `servedFraction`'s nodeP99 rationale — and dividing offered by
+  // capacity here meant the survivors were charged the full clamp anyway, as
+  // if the admission control they paid for did nothing. Served can never
+  // exceed `effectiveRps × shedAbove`, so the congestion a shedding node shows
+  // plateaus at its nodeP99 declared threshold with no extra clamp: 10× for a 0.9,
+  // 20× for a 0.95, and the old behaviour exactly for a `shedAbove: 1` node,
+  // whose served rate runs all the way to capacity.
+  const utilisation =
+    entry && entry.capacity.effectiveRps > 0 ? servedTotal / entry.capacity.effectiveRps : 0;
+  // Both quantiles inflate by the same queueing factor, which is exact rather
+  // than convenient: M/M/1 sojourn time is exponential, so a queue stretches
+  // every quantile of it by 1/(1-ρ) — not just the mean, and not just the tail.
+  const congestion = queueingFactor(utilisation);
+
+  // A bounded queue cannot hold more wait than its nodeP99 drain time. At the
+  // ceiling, a request's worst case is the whole declared queue ahead of it,
+  // which drains at the node's full service rate: `queueDepth × replicas ÷
+  // effectiveRps`. So the latency plateau past saturation is a number the
+  // contributor stated rather than the arbitrary end of the 1/(1−ρ) clamp —
+  // and identical latency at 133% and 533% is what a bounded queue actually
+  // does: past full, latency saturates and what grows is loss. An undeclared
+  // queue resolves to `Infinity` and keeps the clamp as its only ceiling.
+  const queueSlots =
+    entry && entry.node.replicas > 0 ? entry.resolved.queueDepth * entry.node.replicas : 0;
+  const drainMs =
+    entry && entry.capacity.effectiveRps > 0
+      ? (queueSlots / entry.capacity.effectiveRps) * 1000
+      : Infinity;
+
+  const serviceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
+  const serviceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;
+  const nodeP99 = Math.min(serviceP99 * congestion, serviceP99 + drainMs);
+  const nodeP50 = Math.min(serviceP50 * congestion, serviceP50 + drainMs);
+
+  const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
+  const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
+
+  if (visiting.has(nodeId)) {
+    // The guard still stops the recursion — walking on would not terminate —
+    // but the wait beyond this node is no longer invented as zero. It is what
+    // the last round found, which is the same relationship `advanceRound` has
+    // to load: this round's answer is a function of the last one's.
+    const seed = round.previous?.get(nodeId)?.get(segmentId);
+    const downstreamMs = seed?.downstreamP99Ms ?? 0;
+    const inheritedRate = seed?.inheritedFailureRate ?? 0;
+
+    return {
+      latencyMs: nodeP99 + downstreamMs,
+      breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
+      latencyP50Ms: nodeP50 + (seed?.downstreamP50Ms ?? 0),
+      downstreamP50Ms: seed?.downstreamP50Ms ?? 0,
+      failureRate: combineFailures(nodeFailureRate, inheritedRate),
+      failureBreakdown: {
+        nodeRate: nodeFailureRate,
+        inheritedRate,
+        breakerRejectedRate: seed?.breakerRejectedRate ?? 0,
+      },
+      enteredCycle: true,
+    };
+  }
+
+  const seen = new Set(visiting).add(nodeId);
+
+  // Each child's edge failure rate is computed once, up front, because both
+  // halves of this node's answer need it: the wait, because it decides how many
+  // attempts actually happen, and the residual, because it is what survives
+  // them. Deriving it twice would let latency and failure disagree about how
+  // often the same call failed.
+  const children = (designIndex.waitEligibleEdges.get(nodeId) ?? []).map((edge) => {
+    const result = walkNode(round, edge.to.node, segmentId, seen);
+    return {
+      edge,
+      // What fraction of this node's requests, for this segment, actually make
+      // the call down this edge: the node's nodeP99 forwarded fraction (a cache
+      // sends only its misses), times the edge's share, and zero outright when
+      // `carries` excludes the segment. One number drives both halves below,
+      // because the wait a request might suffer and the failure it might
+      // inherit are both conditional on the same event — the request actually
+      // going down the edge.
+      reach: edgeReach(
+        edge,
+        segmentId,
+        entry?.component,
+        entry?.resolved,
+        designIndex.writeSegmentIds.has(segmentId),
+      ),
+      result,
+      edgeFailure: edgeFailureRate(
+        edge,
+        segmentId,
+        { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
+        result.failureRate,
+      ),
+    };
+  });
+
+  // The slowest synchronous child decides the wait, per quantile — but only
+  // among the children enough requests actually visit. The q-quantile of a
+  // mixture cannot live on a path fewer than 1−q of requests take, so each
+  // track keeps a child only when its reach clears that bar. Behind an
+  // 85%-hit cache the store stays in the p99 (15% of requests miss, far more
+  // than 1%) and leaves the p50 — the median request is a hit and never goes
+  // downstream, which is the latency a cache buys and the walk previously
+  // never showed. Which child is slowest can still differ between tracks; a
+  // p50 path is not the p99 path scaled down. This is a two-point reading of
+  // the mixture, and its one sharp edge is stated rather than hidden: a reach
+  // crossing 1−q moves that track in a step, not a slide.
+  //
+  // A fanned-out edge waits for the slowest of its N parallel calls, so the
+  // target's latency is widened through `maxOfN` — its nodeP99 two walked
+  // quantiles, requantiled at q^(1/N) — before the timeout truncates it.
+  // The timeout side stays per call, deliberately: each of the N calls races
+  // the timeout on its nodeP99, and what fan-out multiplies about FAILURE is
+  // already `fanoutAmplifiedFailure`'s to say.
+  const waitOn = (q: number): number =>
+    Math.max(
+      0,
+      ...children
+        .filter(({ reach }) => reach > 1 - q)
+        .map(({ edge, result, edgeFailure }) => {
+          const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
+          const widened = maxOfN(result.latencyP50Ms, result.latencyMs, q, fanout);
+          return edgeWaitMs(edge, segmentId, widened, edgeFailure);
+        }),
+    );
+
+  const downstreamMs = waitOn(0.99);
+  const downstreamP50Ms = waitOn(0.5);
+  const latencyMs = nodeP99 + downstreamMs;
+  const latencyP50Ms = nodeP50 + downstreamP50Ms;
+
+  const residuals = children.map(({ edge, reach, edgeFailure }) => {
+    if (reach <= 0) return 0;
+
+    // A declared breaker's nodeP99 guaranteed rejection is combined in BEFORE
+    // `attenuateResidual`, so a fallback declared alongside it also catches
+    // what the breaker itself rejects. `combineFailures` reads as "two
+    // independent chances the same attempt fails", but its algebra —
+    // `f + r − fr` — is exactly "certain failure with probability f, else r"
+    // too: conditioning on whether the breaker rejected the call collapses to
+    // the same expression either way, so this is not a coincidental reuse.
+    const residual = attenuateResidual(
+      combineFailures(
+        breakerOpenFraction(edge),
+        residualFailure(
+          edgeFailure,
+          edgeAttempts(edge, segmentId),
+          edgeRetryBudget(edge, segmentId),
+        ),
+      ),
+      edge.fallback,
+    );
+    const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
+    // Weighted by reach — law of total probability, since only the requests
+    // that made the call can inherit its failure. This is the line that stops
+    // a dead store failing the 85% of reads its cache never sent there.
+    return reach * fanoutAmplifiedFailure(residual, fanout);
+  });
+
+  // The SAME shape as `residuals` above, isolating just the breaker's nodeP99
+  // guaranteed-fail share — `ErrorBreakdown.breakerRejectedRate`'s working. No
+  // `fanoutAmplifiedFailure` here: a breaker gates the logical request once,
+  // not each of its fanned-out calls independently, so the probability this
+  // request was rejected does not compound with fan-out the way a genuine
+  // per-call failure does.
+  const breakerResiduals = children.map(({ edge, reach }) => {
+    const openFraction = breakerOpenFraction(edge);
+    if (reach <= 0 || openFraction <= 0) return 0;
+
+    return reach * attenuateResidual(openFraction, edge.fallback);
+  });
+
+  // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
+  const inheritedFailureRate = combineFailures(...residuals);
+  const failureRate = combineFailures(nodeFailureRate, inheritedFailureRate);
+  const hasEnteredCycle = children.some(({ result }) => result.enteredCycle);
+
+  const walkResult: WalkResult = {
+    latencyMs,
+    breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
+    latencyP50Ms,
+    downstreamP50Ms,
+    failureRate,
+    failureBreakdown: {
+      nodeRate: nodeFailureRate,
+      inheritedRate: inheritedFailureRate,
+      breakerRejectedRate: combineFailures(...breakerResiduals),
+    },
+    enteredCycle: hasEnteredCycle,
+  };
+  // Still not memoised through a cycle: whether the guard fires at all depends
+  // on the path that reached this node, so caching one path's answer would make
+  // the round depend on traversal order rather than on the design.
+  if (!hasEnteredCycle) memo.set(memoKey, walkResult);
+
+  return walkResult;
+}
+
+export interface RoundFacts {
+  latencyByNodeSegment: Map<string, Map<string, number>>;
+  /**
+   * Per node per segment, so the split shown beside a node's `latencyMs`
+   * comes from the SAME segment that produced it. Collapsing to the worst
+   * segment here instead would let one segment's total carry another's
+   * attribution.
+   */
+  latencySplitByNodeSegment: Map<string, Map<string, LatencySplit>>;
+  /** The same walk on the registry's stated p50 — see `WalkResult`. */
+  latencyP50ByNodeSegment: Map<string, Map<string, number>>;
+  failureByNodeSegment: Map<string, Map<string, number>>;
+  /** Per node per segment, same reasoning as `latencySplitByNodeSegment`. */
+  failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
+  /**
+   * Nodes whose walk, this round, re-entered a node already on the stack — the
+   * signature of a genuine synchronous cycle.
+   *
+   * A fact about the TOPOLOGY, not a defect in the answer. It used to be both:
+   * the guard truncated, so these numbers were a floor. They iterate now, and
+   * what this set drives is the question that replaces the old caveat — whether
+   * the iteration actually settled. `Flow.unboundedCycleNodeIds` is that
+   * answer.
+   */
+  cycleNodeIds: readonly string[];
+  /**
+   * What the NEXT round's re-entries read: the downstream half of each node's
+   * answer, per segment.
+   *
+   * Recorded for every node rather than only for those on a cycle, because a
+   * re-entry lands on whichever node the stack came back to and that set is not
+   * known until the walk runs.
+   */
+  cycleSeeds: Map<string, Map<string, CycleSeed>>;
+}
+
+/** Writes into a node→segment→value table, creating the inner map on first use. */
+const record = <T>(
+  table: Map<string, Map<string, T>>,
+  nodeId: string,
+  segmentId: string,
+  value: T,
+): void => {
+  const forNode = table.get(nodeId) ?? new Map<string, T>();
+  forNode.set(segmentId, value);
+  table.set(nodeId, forNode);
+};
+
+/** Every node, every segment, walked once — the derived facts one round produces. */
+export function resolveRoundFacts(
+  designIndex: DesignIndex,
+  offered: ReadonlyMap<string, SegmentRates>,
+  served: ReadonlyMap<string, SegmentRates>,
+  segmentIds: readonly string[],
+  previous?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
+): RoundFacts {
+  const round: RoundWalk = {
+    designIndex,
+    offered,
+    served,
+    previous,
+    memo: new Map<string, WalkResult>(),
+  };
+  const latencyByNodeSegment = new Map<string, Map<string, number>>();
+  const latencySplitByNodeSegment = new Map<string, Map<string, LatencySplit>>();
+  const latencyP50ByNodeSegment = new Map<string, Map<string, number>>();
+  const failureByNodeSegment = new Map<string, Map<string, number>>();
+  const failureBreakdownByNodeSegment = new Map<string, Map<string, ErrorBreakdown>>();
+  const cycleNodeIds = new Set<string>();
+  const cycleSeeds = new Map<string, Map<string, CycleSeed>>();
+
+  designIndex.nodes.forEach((_entry, nodeId) => {
+    segmentIds.forEach((segmentId) => {
+      const result = walkNode(round, nodeId, segmentId, new Set());
+      if (result.enteredCycle) cycleNodeIds.add(nodeId);
+
+      record(latencyByNodeSegment, nodeId, segmentId, result.latencyMs);
+      record(latencySplitByNodeSegment, nodeId, segmentId, result.breakdown);
+      record(latencyP50ByNodeSegment, nodeId, segmentId, result.latencyP50Ms);
+      record(failureByNodeSegment, nodeId, segmentId, result.failureRate);
+      record(failureBreakdownByNodeSegment, nodeId, segmentId, result.failureBreakdown);
+      record(cycleSeeds, nodeId, segmentId, {
+        downstreamP99Ms: result.breakdown.downstreamMs,
+        downstreamP50Ms: result.downstreamP50Ms,
+        inheritedFailureRate: result.failureBreakdown.inheritedRate,
+        breakerRejectedRate: result.failureBreakdown.breakerRejectedRate,
+      });
+    });
+  });
+
+  return {
+    latencyByNodeSegment,
+    latencySplitByNodeSegment,
+    latencyP50ByNodeSegment,
+    failureByNodeSegment,
+    failureBreakdownByNodeSegment,
+    cycleNodeIds: [...cycleNodeIds],
+    cycleSeeds,
+  };
+}

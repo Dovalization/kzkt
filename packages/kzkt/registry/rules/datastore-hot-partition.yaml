@@ -46,6 +46,7 @@ supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-settling
+  - solve.sync-cycle-latency-unbounded
 
 # Capacity clears `utilisation`, never `skewPenalty` — that one reduces to
 # `1 + keySkew × (shardCount − 1)`, independent of `replicas` entirely.

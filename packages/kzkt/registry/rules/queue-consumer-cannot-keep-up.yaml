@@ -59,6 +59,7 @@ supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-settling
+  - solve.sync-cycle-latency-unbounded
 # No `fix`, deliberately. The repair is consumer capacity and the three
 # capacity value sources cannot prove it here: `capacityForUtilisation` needs a
 # NODE subject and this names an edge, while `capacityForTimeoutRate` and

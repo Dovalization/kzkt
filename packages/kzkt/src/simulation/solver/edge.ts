@@ -1,6 +1,7 @@
 import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
 
-import type { DesignIndex, Flow } from "./graph";
+import type { DesignIndex } from "./design-index";
+import type { Flow } from "./graph";
 import type { ResolvedCapacity } from "./node";
 import type { Edge, RetryPolicy } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";

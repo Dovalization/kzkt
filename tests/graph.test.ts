@@ -1,10 +1,6 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import {
-  buildDesignIndex,
-  classifyStalledOutcome,
-  divergenceAt,
-  isOscillating,
-} from "kzkt/simulation/solver/graph";
+import { buildDesignIndex } from "kzkt/simulation/solver/design-index";
+import { classifyStalledOutcome, divergenceAt, isOscillating } from "kzkt/simulation/solver/graph";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";

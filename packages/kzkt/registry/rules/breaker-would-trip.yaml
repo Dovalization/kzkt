@@ -48,6 +48,7 @@ supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-settling
+  - solve.sync-cycle-latency-unbounded
 
 # Provably correct only when the downstream service's own latency explains the
 # whole timeout rate — one that itself waits on something further downstream

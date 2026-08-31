@@ -40,6 +40,7 @@ supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-settling
+  - solve.sync-cycle-latency-unbounded
 
 # Same value source as retry.without-timeout, for the same reason — the
 # downstream service's own declared p99 is its healthy latency, independent

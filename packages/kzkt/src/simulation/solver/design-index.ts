@@ -1,0 +1,160 @@
+import { toSegmentEntryRates } from "../workload";
+import { addSegmentRate, type SegmentRates, totalRate } from "./by-segment";
+import { type Capacity, resolveCapacity, type ResolvedCapacity, toCapacity } from "./node";
+
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
+import type { SolveInput } from "kzkt/simulation/output";
+
+/**
+ * The design, resolved once — and where load enters it.
+ *
+ * Its own file because both halves of the solve read it and neither owns it:
+ * `walk.ts` walks it, `graph.ts` iterates over it, and importing one from the
+ * other to reach a type they share would put a cycle between them for no
+ * reason.
+ */
+
+/**
+ * One node, resolved once per `solve()` call rather than once per round.
+ *
+ * Before this, `propagate`'s closures each did `design.nodes.find(...)` —
+ * O(V) — and re-ran `resolveCapacity` fresh every call, even though a node's
+ * resolved capacity never changes mid-solve. Called from inside a round that
+ * itself runs once per node per edge, that was O(V²) per round.
+ */
+export interface DesignIndexEntry {
+  node: NodeInstance;
+  component: ComponentDefinition | undefined;
+  resolved: ResolvedCapacity;
+  capacity: Capacity;
+}
+
+export interface DesignIndex {
+  nodes: ReadonlyMap<string, DesignIndexEntry>;
+  edges: readonly Edge[];
+  /**
+   * The post-order walk's recursion set, grouped by source: every edge
+   * eligible to set the CALLER's wait — every `sync` edge, plus an `async`
+   * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s nodeP99
+   * local `waitOn` reads its children from exactly this set. Load never
+   * reads it; `advanceRound` walks `edges` directly.
+   */
+  waitEligibleEdges: ReadonlyMap<string, readonly Edge[]>;
+  /**
+   * The one thing here that comes from the workload rather than the design.
+   *
+   * It rides along because every consumer of it already holds this index and
+   * would otherwise need the workload threaded beside it — a second parameter
+   * following the first through the walk, the round and the edge readings, to
+   * answer one question. Ids only, so no language-layer field reaches the
+   * solver (invariant 10).
+   */
+  writeSegmentIds: ReadonlySet<string>;
+}
+
+export function buildDesignIndex(
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  writeSegmentIds: ReadonlySet<string>,
+): DesignIndex {
+  const nodes = new Map<string, DesignIndexEntry>(
+    design.nodes.map((node) => {
+      const component = components.get(node.component);
+      const resolved = resolveCapacity(node, component);
+      const capacity = toCapacity(node, resolved);
+      return [node.id, { node, component, resolved, capacity }];
+    }),
+  );
+
+  const waitEligibleEdges = design.edges
+    .filter((edge) => edge.mode === "sync" || edge.awaited === true)
+    .reduce((byNode, edge) => {
+      byNode.set(edge.from.node, [...(byNode.get(edge.from.node) ?? []), edge]);
+      return byNode;
+    }, new Map<string, Edge[]>());
+
+  return { nodes, edges: design.edges, waitEligibleEdges, writeSegmentIds };
+}
+
+/**
+ * How much of what arrived actually gets served.
+ *
+ * Two zeroes that mean opposite things, and conflating them was a real bug.
+ * `Capacity.effectiveRps` is `0` both for a client — which declares no
+ * `rpsPerReplica` and is a traffic source rather than a server — and for a node
+ * that declares capacity but has been scaled to zero replicas. The original
+ * guard was `effectiveRps > 0`, which read both as "no ceiling" and served
+ * everything, so a node the solver reported as `down` passed 100% of its load
+ * with no errors.
+ *
+ * Nothing caught it because nothing produced a dead node: `toStatus` has
+ * returned `down` since Milestone 1 and had no caller until the `withNodeDown`
+ * counterfactual (`blast-radius.tsx`) gave it one. A declared-and-never-driven
+ * branch agreeing with the rest of the model turns out to be a coincidence.
+ *
+ * `resolved.rpsPerReplica` is the discriminator, exactly as it is in
+ * `toStatus` — whether this thing has a throughput limit at all is a property
+ * of the component, not of how many copies are running.
+ */
+const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: number): number => {
+  if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
+
+  const effectiveRps = entry.capacity.effectiveRps;
+  if (effectiveRps <= 0) return 0;
+
+  // The operating ceiling, not the physical one. `shedAbove` is described by
+  // `DeclaredCapacity` as "utilisation at which it begins shedding rather than
+  // queueing" — a behavioural claim, and until now nothing behaved: a store
+  // declaring `shedAbove: 0.9` reported `shedding` from 90% while serving
+  // every request, so the word on the board meant nothing.
+  //
+  // A load shedder refuses work BEFORE saturation, on purpose, to keep latency
+  // bounded and the queue finite. So the rate it will accept is its shed
+  // threshold, and offering more than that gets the excess refused rather than
+  // queued. `shedAbove` defaults to 1, which is exactly the old behaviour —
+  // shedding only once capacity is genuinely gone.
+  const acceptedRps = effectiveRps * entry.resolved.shedAbove;
+
+  // Proportional: a node under pressure drops segments evenly rather than
+  // choosing between them. Picking which segment to sacrifice is a real
+  // feature (priority shedding) and a different one.
+  return offeredTotal > acceptedRps ? acceptedRps / offeredTotal : 1;
+};
+
+export const servedRates = (
+  offered: ReadonlyMap<string, SegmentRates>,
+  designIndex: DesignIndex,
+): Map<string, SegmentRates> =>
+  new Map(
+    [...offered.entries()].map(([nodeId, rates]) => {
+      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalRate(rates));
+
+      return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
+    }),
+  );
+
+/**
+ * Where each segment enters, and at what rate.
+ *
+ * A share scales with the traffic slider and an absolute rate does not, which
+ * is the correct behaviour rather than a simplification: turning up user
+ * traffic does not speed up your nightly batch job. That rule lives in
+ * `../workload` because the reading above the canvas quotes the same
+ * numbers; this only groups them by the node they arrive at.
+ */
+export const entryRates = (input: SolveInput): Map<string, SegmentRates> => {
+  const entries = new Map<string, SegmentRates>();
+
+  toSegmentEntryRates(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
+    const atSource = entries.get(entry.source) ?? new Map<string, number>();
+    addSegmentRate(atSource, entry.segmentId, entry.rps);
+    entries.set(entry.source, atSource);
+  });
+
+  return entries;
+};
+
+/** Every traffic segment id the workload declares, in declaration order. */
+export const toSegmentIds = (input: SolveInput): readonly string[] =>
+  input.workload.segments.map((each) => each.id);

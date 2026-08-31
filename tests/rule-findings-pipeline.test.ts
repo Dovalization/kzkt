@@ -189,14 +189,16 @@ describe("ranking", () => {
 
   it("interleaves solver findings with rule findings by severity", () => {
     // Both lists reach one surface through one comparator. The solver's are
-    // concatenated FIRST in the merge, so a rule error coming out ahead of a
-    // solver warning is the evidence they are ranked rather than appended.
+    // concatenated FIRST in the merge, so a rule finding coming out ahead of a
+    // solver one is the evidence they are ranked rather than appended. Both are
+    // errors here, so the tie falls to insertion order — which is the rule
+    // list, appended second.
     const loaded = contextFor(CYCLIC, 1);
     const findings = collectFindings([rule("a-error", "error", anyNode)], loaded);
 
     expect(findings.map((each) => each.ruleId)).toEqual([
       "a-error",
-      "solve.sync-cycle-latency-truncated",
+      "solve.sync-cycle-latency-unbounded",
     ]);
   });
 });
@@ -232,16 +234,16 @@ describe("supersededBy", () => {
     // Cross-mechanism, and load-bearing rather than incidental: the shipped
     // `solve.retry-storm` rule reproduces its old settled-only guard entirely
     // through this, by deferring to the three outcomes that mean "not settled".
-    // A latency claim is worth nothing when the walk that produced the latency
-    // was truncated, so this one stands down the same way.
+    // A latency claim is worth nothing when the latency it reads never settled,
+    // so this one stands down the same way.
     const loaded = contextFor(CYCLIC, 1);
 
     const latencyClaim = rule("latency.slow", "warn", anyNode, {
-      supersededBy: ["solve.sync-cycle-latency-truncated"],
+      supersededBy: ["solve.sync-cycle-latency-unbounded"],
     });
 
     expect(loaded.solution.findings.map((each) => each.ruleId)).toContain(
-      "solve.sync-cycle-latency-truncated",
+      "solve.sync-cycle-latency-unbounded",
     );
     expect(collectFindings([latencyClaim], loaded).map((each) => each.ruleId)).not.toContain(
       "latency.slow",

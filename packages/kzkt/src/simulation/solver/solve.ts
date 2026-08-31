@@ -1,7 +1,8 @@
 import { toWriteSegmentIds } from "../workload";
 import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
+import { buildDesignIndex, entryRates, toSegmentIds } from "./design-index";
 import { edgeStates, interpolateP95 } from "./edge";
-import { buildDesignIndex, entryRates, type Flow, propagate, toSegmentIds } from "./graph";
+import { type Flow, propagate } from "./graph";
 import {
   chargedForUtilisation,
   contributorsTo,
@@ -373,20 +374,26 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       `The solve hit its iteration cap while still closing in on a fixed point.${worstClause(facts)}`,
     explain:
       "Round-over-round movement was small and shrinking, not growing or cycling — this is an unfinished sum at the cap, not a finding about the design. The numbers below are close to settled rather than exact.",
-    when: ({ flow }) => flow.outcome === "unfinished",
+    // Stands down for `solve.sync-cycle-latency-unbounded`, which reaches the
+    // cap the same way and says something sharper about why. Load movement
+    // genuinely was small in that case — the LATENCY is what kept climbing —
+    // so both are true at once and "close to settled" would be the half a
+    // reader acts on. `supersededBy` is the registry's spelling of this; the
+    // solver's own findings are a hardcoded list, so it is spelled in `when`.
+    when: ({ flow }) => flow.outcome === "unfinished" && flow.unsettledCycleNodeIds.length === 0,
     subjects: divergentNode,
   },
   {
-    ruleId: "solve.sync-cycle-latency-truncated",
-    severity: "warn",
-    title: "Latency here is a floor",
-    // Nothing to quote: the subjects ARE the answer, and a count would just
-    // restate what the panel already shows beside the row.
-    message: () => "A synchronous cycle truncates the latency walk here — the numbers are a floor.",
+    ruleId: "solve.sync-cycle-latency-unbounded",
+    severity: "error",
+    title: "This wait never ends",
+    // Nothing to quote: the subjects ARE the answer, and a number would be the
+    // last pass of something that has no last pass.
+    message: () => "These services wait on each other synchronously, and nothing caps how long.",
     explain:
-      "The cycle guard returns a node's own latency on re-entry rather than walking the services it calls again, which under-reports latency, therefore timeout rate, therefore retries — in exactly the topology most likely to have a storm. What is shown is a lower bound, not a settled figure.",
-    when: ({ flow }) => flow.truncatedCycleNodeIds.length > 0,
-    subjects: ({ flow }) => nodeSubjects(flow.truncatedCycleNodeIds),
+      "A synchronous cycle means a caller waits for a callee that is waiting for the caller. The solver iterates that wait the same way it iterates load, and here it does not settle — each pass adds another trip round the loop, so the honest answer is that the latency is unbounded rather than any figure this shows. Two things bound it in practice and either is a real repair: a timeout on one of the edges in the loop, which caps the wait at the timeout, or breaking the cycle so the call goes one way. The numbers below are the last pass, not an answer.",
+    when: ({ flow }) => flow.unsettledCycleNodeIds.length > 0,
+    subjects: ({ flow }) => nodeSubjects(flow.unsettledCycleNodeIds),
   },
 ];
 

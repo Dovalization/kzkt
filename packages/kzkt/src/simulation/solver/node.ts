@@ -3,7 +3,8 @@ import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 import { ratesAt, type SegmentRates } from "./by-segment";
 import { edgeContribution, toMean } from "./edge";
 
-import type { DesignIndex, Flow } from "./graph";
+import type { DesignIndex } from "./design-index";
+import type { Flow } from "./graph";
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type {
   Archetype,

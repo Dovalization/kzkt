@@ -430,8 +430,34 @@ describe("solver parity — a cache in front of the store", () => {
   });
 });
 
+/**
+ * ── The one case latency-in-the-fixed-point moved, and it moved on purpose ──
+ *
+ * ── Not a number move. Every figure below is the one it always was ──
+ *
+ * `api` and `db` call each other synchronously and no edge on the loop declares
+ * a timeout, so the caller waits for a callee waiting for the caller: there is
+ * no fixed point for the wait to reach. Latency joining the iteration is what
+ * lets the solver SAY that — `outcome` is no longer `settled` and
+ * `solve.sync-cycle-latency-unbounded` replaces a warning that called the
+ * numbers "a floor".
+ *
+ * **The numbers stay the floor, deliberately.** Reporting the iteration's last
+ * pass instead was tried and reverted: it is `MAX_ITERATIONS` multiplied by one
+ * trip round the loop, so it doubled to 52,644 when the cap doubled and read as
+ * a measurement of nothing. One trip is at least a quantity — a lower bound —
+ * and `propagate` drops the seeds for the final walk when the cycle did not
+ * settle, which is what produces it. Load and latency are decoupled in exactly
+ * this case, so nothing is inconsistent: a cycle diverges only when no edge on
+ * it has a timeout, and with no timeout latency cannot reach load at all.
+ *
+ * Where the iteration DOES change a number is a cycle that converges, and there
+ * it corrects an under-report rather than inflating one — see
+ * `tests/solve.test.ts`, "walks the whole loop once the wait is bounded", where
+ * a three-hop ring goes from 280.6ms to 509.5ms.
+ */
 describe("solver parity — the capped cycle", () => {
-  it("settles into mutual saturation", () => {
+  it("settles its load, and reports its wait as unbounded", () => {
     const loop: Design = {
       ...chain(),
       edges: [
@@ -443,7 +469,10 @@ describe("solver parity — the capped cycle", () => {
 
     const result = solve(at(1, loop), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isSettled(result)).toBe(false);
+    expect(result.findings.map((each) => each.ruleId)).toContain(
+      "solve.sync-cycle-latency-unbounded",
+    );
     assertNode(result.nodes.client, {
       offeredRps: 2000,
       servedRps: 2000,

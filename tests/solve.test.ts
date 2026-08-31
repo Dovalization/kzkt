@@ -792,33 +792,110 @@ describe("a cache in front of the store", () => {
 });
 
 describe("a cycle", () => {
-  it("settles into mutual saturation when both ends have a ceiling", () => {
-    // Not what I expected writing this, and the model is right: each node can
-    // only serve what it can serve, so the loop is bounded by capacity and
-    // reaches a fixed point. A bad one — both ends pinned — but a real answer
-    // rather than a runaway. Genuine non-convergence needs retry amplification,
-    // which multiplies *attempts* past any capacity ceiling, and that is
-    // Phase 2.
-    const loop: Design = {
-      ...chain(),
+  const mutualLoop = (apiToDb: Partial<Edge> = {}): Design => ({
+    ...chain(),
+    edges: [
+      edge("client-api", "client", "api"),
+      { ...edge("api-db", "api", "db", 2), ...apiToDb },
+      edge("db-api", "db", "api", 2),
+    ],
+  });
+
+  it("saturates both ends on LOAD, which settles", () => {
+    // Each node can only serve what it can serve, so the loop is bounded by
+    // capacity and load reaches a fixed point. A bad one — both ends pinned —
+    // but a real answer rather than a runaway.
+    const result = solve(at(1, mutualLoop()), components);
+
+    expect(result.nodes.api?.status).toBe("saturated");
+    expect(result.nodes.db?.status).toBe("saturated");
+    expect(result.nodes.api?.utilisation).toBeCloseTo(1.3111111111111111, 12);
+    expect(result.nodes.db?.utilisation).toBeCloseTo(2.85, 12);
+  });
+
+  it("reports the WAIT as unbounded, because nothing on the loop caps it", () => {
+    // Load settles and latency does not, which is why they are two questions.
+    // `api` waits for `db`, which waits for `api`; with no timeout anywhere,
+    // each pass round the loop adds another trip and there is no fixed point
+    // for the wait to reach.
+    //
+    // The numbers stay the one-trip floor they always were — see the note in
+    // `solver-parity.test.ts`. What changed is that the solver now says the
+    // wait is unbounded instead of calling the floor a settled answer.
+    const result = solve(at(1, mutualLoop()), components);
+    expect(result.nodes.client?.latencyMs).toBeCloseTo(552.0532543504302, 9);
+
+    expect(isSettled(result)).toBe(false);
+    expect(result.findings.map((finding) => finding.ruleId)).toContain(
+      "solve.sync-cycle-latency-unbounded",
+    );
+    // Named, so the panel can select them.
+    const unbounded = result.findings.find(
+      (each) => each.ruleId === "solve.sync-cycle-latency-unbounded",
+    );
+    expect(unbounded?.subjects.map((each) => each.id).sort()).toEqual(["api", "client", "db"]);
+  });
+
+  it("settles the same loop the moment one leg declares a timeout", () => {
+    // The repair the finding names, and the evidence it is a real one rather
+    // than advice: 120ms on ONE edge of the loop bounds the whole wait, the
+    // iteration converges in single-digit rounds, and nothing is reported.
+    // The floor warning used to fire here too, on a cycle that was always
+    // perfectly well-defined.
+    const result = solve(at(1, mutualLoop({ timeoutMs: 120 })), components);
+
+    expect(isSettled(result)).toBe(true);
+    expect(result.iterations).toBeLessThan(10);
+    expect(result.findings).toEqual([]);
+    expect(result.nodes.client?.latencyMs ?? 0).toBeCloseTo(335.66666666666663, 9);
+
+    // The load figures are the untimed loop's, to the last bit — a timeout
+    // changes what the caller waits, not what the callee is asked for.
+    expect(result.nodes.db?.utilisation).toBe(
+      solve(at(1, mutualLoop()), components).nodes.db?.utilisation,
+    );
+  });
+
+  it("walks the whole loop once the wait is bounded, instead of stopping at one hop", () => {
+    /*
+     * The case the iteration is FOR, and the one a two-node loop cannot show.
+     * `a -> b -> c -> a`, with the only timeout on the return leg, so the cycle
+     * is bounded but not in a single step — `c` waits on `a`, which waits on
+     * `b`, which waits on `c`.
+     *
+     * The old walk answered `c`'s re-entry into `a` with `a`'s own service time
+     * and no downstream at all, so the entry node reported 280.6ms. Iterating
+     * the wait gives 509.5ms: the floor was low by 81%, on a three-hop ring
+     * with one timeout. This is the under-report the audit predicted, measured.
+     */
+    const ring: Design = {
+      schema: "sdc/design@1",
+      title: "Ring",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "a", component: "compute.app_server", replicas: 40 },
+        { id: "b", component: "compute.app_server", replicas: 40 },
+        { id: "c", component: "compute.app_server", replicas: 40 },
+      ],
       edges: [
-        edge("client-api", "client", "api"),
-        edge("api-db", "api", "db", 2),
-        edge("db-api", "db", "api", 2),
+        edge("client-a", "client", "a"),
+        edge("a-b", "a", "b"),
+        edge("b-c", "b", "c"),
+        { ...edge("c-a", "c", "a"), timeoutMs: 300 },
       ],
     };
 
-    const result = solve(at(1, loop), components);
+    const result = solve(at(1, ring), components);
 
-    expect(isSettled(result)).toBe(true);
-    expect(result.outcome).toBe("settled");
-    expect(result.nodes.api?.status).toBe("saturated");
-    expect(result.nodes.db?.status).toBe("saturated");
-    // A genuine synchronous cycle — api and db call each other — so the
-    // latency walk's cycle guard bites, and the finding says so.
-    expect(result.findings.map((finding) => finding.ruleId)).toContain(
-      "solve.sync-cycle-latency-truncated",
-    );
+    expect(result.nodes.a?.latencyMs ?? 0).toBeCloseTo(509.51417004048585, 9);
+    expect(result.nodes.b?.latencyMs ?? 0).toBeCloseTo(438.46153846153845, 9);
+    expect(result.nodes.c?.latencyMs ?? 0).toBeCloseTo(369.2307692307692, 9);
+
+    // Each hop is strictly more than the one it waits on, which the truncated
+    // walk could not produce: it charged `c` nothing for the trip back into the
+    // ring, so the three came out nearly equal (280.6 / 278.7 / 278.7).
+    expect(result.nodes.a?.latencyMs ?? 0).toBeGreaterThan(result.nodes.b?.latencyMs ?? 0);
+    expect(result.nodes.b?.latencyMs ?? 0).toBeGreaterThan(result.nodes.c?.latencyMs ?? 0);
   });
 
   it("gives up rather than hanging when nothing in the loop has a ceiling", () => {
@@ -1001,8 +1078,14 @@ describe("retries and timeouts", () => {
 
     const result = solve(at(1, loop), components);
 
-    expect(isSettled(result)).toBe(true);
-    expect(result.iterations).toBeLessThan(20);
+    // Bounded in LOAD — the retry multiplier is capped by the attempt budget,
+    // so the cycle cannot amplify past it. The wait is a different question and
+    // this loop declares no timeout, so it has the same unbounded answer as the
+    // one above; what this asserts is the half the test was written for.
+    expect(result.nodes.api?.utilisation).toBeCloseTo(1.3111111111111111, 12);
+    // 1.9994, not 2: the multiplier is the geometric series at this edge's
+    // actual failure rate, which is just under 1 rather than at it.
+    expect(result.edges["api-db"]?.amplification).toBeCloseTo(1.9994075828997033, 9);
   });
 
   it("converges on a design with single-digit total traffic", () => {
