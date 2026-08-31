@@ -1,5 +1,5 @@
 import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
-import { clampRate, EPSILON, exceedance, maxOfN } from "./lognormal";
+import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { isRetried, retriedWaitMs } from "./retry-wait";
 
 import type { DesignIndex } from "./design-index";
@@ -237,8 +237,8 @@ export const forwardedFraction = (
  * NOT multiplied by `fanout`: reach is the probability a request takes this
  * path, and a request that fans out to 150 calls still took the path once.
  *
- * Extracted verbatim from the walk's own `reachOf`, which is the only reason
- * the arithmetic is written in this order. Two readers now — the latency walk,
+ * Extracted verbatim from the walk, where it was inline — which is the only
+ * reason the arithmetic is written in this order. Two readers now — the latency walk,
  * which uses it to decide whether a child can hold a quantile, and
  * `edgeStates`, which uses it to decide which sibling sets the caller's wait.
  * They have to agree or the number an edge reports and the number its caller
@@ -419,10 +419,6 @@ export const edgeWaitMs = (
 };
 
 // ── Shaping the public EdgeState ────────────────────────────────────
-
-/** Both quantile tracks the walk reads. Named so a caller cannot swap them. */
-const TRACKS = { p50: 0.5, p99: 0.99 } as const;
-type Track = keyof typeof TRACKS;
 
 /** What one segment costs one edge: what it asked for, what it actually sent. */
 interface EdgeSegmentLoad {

@@ -126,24 +126,6 @@ const clampToSolverFieldDomain = (field: SolverField, value: number): number => 
 };
 
 /**
- * Every default the solver used to restate at its call sites, in one list.
- *
- * The clamps live here too, and they are the last line rather than the only
- * one: this is the single point both sources of a number pass through — the
- * registry's own `capacity`, and a user's `params` override merged over it by
- * `overriddenCapacity` — so one clamp here defends against both.
- *
- * The bounds come from `SOLVER_FIELD_DOMAIN` rather than being spelled here.
- * They used to be spelled here, for `shardCount` and `keySkew` only, and that
- * was exactly the problem: the clamp knew `keySkew` was a fraction and the
- * registry did not, so `event-stream.yaml` authored a 1–20 ratio that silently
- * pinned to 1 and cost the component 92% of its throughput. Now the clamp and
- * the registry check read the same table and cannot disagree.
- *
- * `shedAbove` and `costUnits` stay unclamped: no `SolverField` maps to either,
- * so no param can reach them and the registry is their only author.
- */
-/**
  * The arrival rate a bounded-concurrency component can sustain, when it states
  * a ceiling in slots rather than in requests.
  *
@@ -167,28 +149,51 @@ const rateFromConcurrency = (capacity: DeclaredCapacity): number | undefined => 
   return capacity.concurrency / (holdMs / 1000);
 };
 
-const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => ({
-  rpsPerReplica: clampToSolverFieldDomain(
-    "rpsPerReplica",
-    capacity.rpsPerReplica ?? rateFromConcurrency(capacity) ?? 0,
-  ),
-  ceilingFromConcurrency:
-    capacity.rpsPerReplica === undefined && rateFromConcurrency(capacity) !== undefined,
-  serviceTimeMs: {
-    p50: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p50 ?? 0),
-    p99: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p99 ?? 0),
-  },
-  concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
-  queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
-  shedAbove: capacity.shedAbove ?? 1,
-  baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
-  hitRate: clampToSolverFieldDomain("hitRate", capacity.hitRate ?? 0),
-  costUnits: capacity.costUnits ?? 0,
-  sharding: {
-    shardCount: clampToSolverFieldDomain("shardCount", capacity.sharding?.shardCount ?? 1),
-    keySkew: clampToSolverFieldDomain("keySkew", capacity.sharding?.keySkew ?? 0),
-  },
-});
+/**
+ * Every default the solver used to restate at its call sites, in one list.
+ *
+ * The clamps live here too, and they are the last line rather than the only
+ * one: this is the single point both sources of a number pass through — the
+ * registry's own `capacity`, and a user's `params` override merged over it by
+ * `overriddenCapacity` — so one clamp here defends against both.
+ *
+ * The bounds come from `SOLVER_FIELD_DOMAIN` rather than being spelled here.
+ * They used to be spelled here, for `shardCount` and `keySkew` only, and that
+ * was exactly the problem: the clamp knew `keySkew` was a fraction and the
+ * registry did not, so `event-stream.yaml` authored a 1–20 ratio that silently
+ * pinned to 1 and cost the component 92% of its throughput. Now the clamp and
+ * the registry check read the same table and cannot disagree.
+ *
+ * `shedAbove` and `costUnits` stay unclamped: no `SolverField` maps to either,
+ * so no param can reach them and the registry is their only author.
+ */
+const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
+  // Read once: the resolved rate and the flag saying where it came from are two
+  // readings of one decision, and computing it twice invites them to disagree.
+  const derivedRate = rateFromConcurrency(capacity);
+
+  return {
+    rpsPerReplica: clampToSolverFieldDomain(
+      "rpsPerReplica",
+      capacity.rpsPerReplica ?? derivedRate ?? 0,
+    ),
+    ceilingFromConcurrency: capacity.rpsPerReplica === undefined && derivedRate !== undefined,
+    serviceTimeMs: {
+      p50: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p50 ?? 0),
+      p99: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p99 ?? 0),
+    },
+    concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
+    queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
+    shedAbove: capacity.shedAbove ?? 1,
+    baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
+    hitRate: clampToSolverFieldDomain("hitRate", capacity.hitRate ?? 0),
+    costUnits: capacity.costUnits ?? 0,
+    sharding: {
+      shardCount: clampToSolverFieldDomain("shardCount", capacity.sharding?.shardCount ?? 1),
+      keySkew: clampToSolverFieldDomain("keySkew", capacity.sharding?.keySkew ?? 0),
+    },
+  };
+};
 
 /**
  * One `SolverField` landing on the `DeclaredCapacity` it actually feeds.
@@ -413,7 +418,7 @@ export const queueingFactor = (utilisation: number): number =>
  * has grown enough branches to need explaining, an instrumented re-run explains
  * a computation that has already drifted from the one that produced the number.
  */
-export function utilisationDerivation(
+function utilisationDerivation(
   settled: SettledNode,
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {

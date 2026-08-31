@@ -48,9 +48,9 @@ import type { Divergence, ErrorBreakdown, LatencySplit, SolveStatus } from "kzkt
  * combined factor. Shedding happens once, at the SOURCE, baked into `served`
  * before an edge is even considered — admission control: "I refuse to try."
  * Retrying happens AT THE EDGE, on top of that already-shed value —
- * "I tried, it didn't land, I try again." Because a shedding node's nodeP99
+ * "I tried, it didn't land, I try again." Because a shedding node's own
  * failure rate feeds every caller's edge failure rate and therefore that
- * caller's nodeP99 multiplier, a saturated node's rejections cause MORE retried
+ * caller's own multiplier, a saturated node's rejections cause MORE retried
  * load to land back on it next round — the loop that makes cascading
  * failure and retry storms emergent rather than scripted.
  *
@@ -59,7 +59,7 @@ import type { Divergence, ErrorBreakdown, LatencySplit, SolveStatus } from "kzkt
  * publish is real load — sourced from `resolveRoundFacts`, which computes a
  * result for every node regardless of how (or whether) it's walk-reachable.
  * What keeps an UNAWAITED async edge out of the caller's latency and failure
- * rate is `DesignIndex.waitEligibleEdges` excluding it from the walk's nodeP99
+ * rate is `DesignIndex.waitEligibleEdges` excluding it from the walk's own
  * recursion, not a check here. `awaited: true` puts it back in that set —
  * see `Edge.awaited` — and this function needs no change to honour that,
  * because it was never looking at `mode` to begin with.
@@ -153,6 +153,9 @@ const MAX_ITERATIONS = 64;
 const RELATIVE_CONVERGENCE_EPSILON = 0.0001;
 const CONVERGENCE_FLOOR_RPS = 0.001;
 
+/** The same job `CONVERGENCE_FLOOR_RPS` does, in the unit latency is measured in. */
+const CONVERGENCE_FLOOR_MS = 0.001;
+
 const hasConverged = (
   before: ReadonlyMap<string, SegmentRates>,
   after: ReadonlyMap<string, SegmentRates>,
@@ -212,9 +215,6 @@ const latencyHasSettled = (
   });
 };
 
-/** The same job `CONVERGENCE_FLOOR_RPS` does, in the unit latency is measured in. */
-const CONVERGENCE_FLOOR_MS = 0.001;
-
 /**
  * Damping state, threaded through the recursion so detection history and the
  * current factor ride along without growing `settle`'s parameter list.
@@ -222,7 +222,7 @@ const CONVERGENCE_FLOOR_MS = 0.001;
  * `alpha` starts at 1 (no damping) and only ever ratchets down. Every
  * feedback signal in this model is a function of node totals and every stage
  * is non-decreasing, so started from the minimum state a design that never
- * oscillates reaches a non-decreasing, convergent sequence on its nodeP99 —
+ * oscillates reaches a non-decreasing, convergent sequence on its own —
  * damping exists only for the one non-monotonicity this model has:
  * per-segment `fanout`/`share`/`carries` combined with proportional
  * shedding, where one segment's growth can push another's served share down
@@ -372,14 +372,14 @@ export const classifyStalledOutcome = (
 ): Exclude<SolveStatus, "settled"> => {
   if (alpha < 1) return "oscillating";
 
-  const totalFromfered = nodeIds.reduce((sum, nodeId) => sum + totalRateAt(offered, nodeId), 0);
+  const totalOffered = nodeIds.reduce((sum, nodeId) => sum + totalRateAt(offered, nodeId), 0);
   // Net per node — the growth question is about load still arriving, and a
   // per-segment rebalance that cancels within a node is not growth.
   const totalDelta = previousDelta
     ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalRate(deltas)), 0)
     : 0;
 
-  return totalFromfered > 0 && totalDelta / totalFromfered > GROWTH_THRESHOLD_RATIO
+  return totalOffered > 0 && totalDelta / totalOffered > GROWTH_THRESHOLD_RATIO
     ? "growing"
     : "unfinished";
 };
@@ -404,7 +404,7 @@ const highestScoring = (
 /**
  * The worst node to name when the iteration did not settle.
  *
- * Furthest past its nodeP99 ceiling, when any node has one. That measure reads `0`
+ * Furthest past its own ceiling, when any node has one. That measure reads `0`
  * for every capacity-less node, so a cycle where NOTHING declares a ceiling —
  * the design that most often reaches this function — scores zero everywhere and
  * picks nobody; the finding used to ship naming no node at all. The fallback
@@ -412,7 +412,7 @@ const highestScoring = (
  * load, and how fast that load is still moving.
  *
  * The two answers are different quantities, so `Divergence` is a union and each
- * arm names its nodeP99. See the note there.
+ * arm names its own. See the note there.
  */
 export const divergenceAt = (
   designIndex: DesignIndex,
@@ -450,7 +450,7 @@ export const divergenceAt = (
 };
 
 /**
- * Where the iteration stopped, and why. All `settle` can answer on its nodeP99:
+ * Where the iteration stopped, and why. All `settle` can answer on its own:
  * everything derived FROM the fixed point — served rates, latency, failure —
  * is walked once afterwards, by `propagate`.
  */

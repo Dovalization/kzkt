@@ -36,7 +36,7 @@ export interface DesignIndex {
   /**
    * The post-order walk's recursion set, grouped by source: every edge
    * eligible to set the CALLER's wait — every `sync` edge, plus an `async`
-   * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s nodeP99
+   * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s own
    * local `waitOn` reads its children from exactly this set. Load never
    * reads it; `advanceRound` walks `edges` directly.
    */

@@ -210,14 +210,7 @@ export interface SimpleWorkload {
   writeShare: number;
 }
 
-const READ_SEGMENT_ID = "read";
-const WRITE_SEGMENT_ID = "write";
-
 const FLOAT_TOLERANCE = 1e-6;
-
-/** Narrows a segment to its share, ruling out the absolute-rate arm of `rate`. */
-const toShare = (trafficSegment: TrafficSegment): number | undefined =>
-  "share" in trafficSegment.rate ? trafficSegment.rate.share : undefined;
 
 /**
  * Detected from shape rather than carried as its own field on `WorkloadInput` —
@@ -235,28 +228,29 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
   if (segments.length < 1 || segments.length > 2) return undefined;
 
   const source = segments[0]?.source;
-  if (source === undefined || segments.some((each) => each.source !== source)) return undefined;
-
-  if (segments.length === 1) {
-    const [only] = segments;
-    if (!only) return undefined;
-    const share = toShare(only);
-    if (share === undefined || Math.abs(share - 1) > FLOAT_TOLERANCE) return undefined;
-    return { source, writeShare: (only.kind ?? "read") === "write" ? 1 : 0 };
+  if (source === undefined || segments.some((segment) => segment.source !== source)) {
+    return undefined;
   }
 
-  const [first, second] = segments;
-  if (!first || !second) return undefined;
-  const firstKind = first.kind ?? "read";
-  const secondKind = second.kind ?? "read";
-  if (firstKind === secondKind) return undefined;
+  // An absolute-rate segment yields nothing, so the count coming out is short —
+  // which is how a batch job gets rejected rather than read as a missing half.
+  const segmentShares = segments.flatMap((segment) =>
+    "share" in segment.rate ? [{ kind: segment.kind ?? "read", share: segment.rate.share }] : [],
+  );
+  if (segmentShares.length !== segments.length) return undefined;
 
-  const firstShare = toShare(first);
-  const secondShare = toShare(second);
-  if (firstShare === undefined || secondShare === undefined) return undefined;
-  if (Math.abs(firstShare + secondShare - 1) > FLOAT_TOLERANCE) return undefined;
+  // At most one of each kind, which rejects two reads or two writes without the
+  // one- and two-segment cases needing separate arms. One segment is then the
+  // degenerate pair whose other half is absent, and a missing write is a
+  // `writeShare` of zero, which is what the one-read case always meant.
+  const writes = segmentShares.filter((each) => each.kind === "write");
+  const reads = segmentShares.filter((each) => each.kind === "read");
+  if (writes.length > 1 || reads.length > 1) return undefined;
 
-  return { source, writeShare: firstKind === "write" ? firstShare : secondShare };
+  const declaredShare = segmentShares.reduce((sum, each) => sum + each.share, 0);
+  if (Math.abs(declaredShare - 1) > FLOAT_TOLERANCE) return undefined;
+
+  return { source, writeShare: writes[0]?.share ?? 0 };
 };
 
 /**
@@ -268,6 +262,6 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
  * full editor.
  */
 export const readWriteSegmentsFrom = (source: string, writeShare: number): TrafficSegment[] => [
-  { id: READ_SEGMENT_ID, label: "Reads", source, kind: "read", rate: { share: 1 - writeShare } },
-  { id: WRITE_SEGMENT_ID, label: "Writes", source, kind: "write", rate: { share: writeShare } },
+  { id: "read", label: "Reads", source, kind: "read", rate: { share: 1 - writeShare } },
+  { id: "write", label: "Writes", source, kind: "write", rate: { share: writeShare } },
 ];

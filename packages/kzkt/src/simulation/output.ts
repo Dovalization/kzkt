@@ -361,7 +361,7 @@ export interface EdgeState {
    * reading would be invented. This is the whole wait, for this one edge,
    * as if it were the only child.
    *
-   * What an edge does to latency is TRANSFORM it. `waitMsFor` widens the
+   * What an edge does to latency is TRANSFORM it. `edgeWaitMs` widens the
    * target's tail for fan-out, truncates it at `timeoutMs`, and multiplies by
    * the attempts the failure rate provokes — so a slow target behind a tight
    * timeout waits less than the target takes, and a flaky one behind three

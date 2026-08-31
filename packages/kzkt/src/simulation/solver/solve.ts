@@ -92,21 +92,6 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     }),
   );
 
-  // The worst segment's walk is the node's one number. Latency is
-  // per-segment in the ways the schema is — `carries` zeroes a segment's
-  // reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
-  // `BySegment` — so segments can walk different waits through the same
-  // node, and `NodeState.latencyMs` has one line to show for it. The maximum
-  // is the honest single answer: a face that showed the first-declared
-  // segment's latency would go green the moment the slow traffic was
-  // declared second.
-  const worstSegmentValue = (
-    byNodeSegment: ReadonlyMap<string, SegmentRates>,
-    nodeId: string,
-  ): number => Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
-
-  const nodeLatency = (nodeId: string) => worstSegmentValue(flow.latencyByNodeSegment, nodeId);
-
   /**
    * The split belonging to the segment that PRODUCED `latencyMs`, not a split
    * collapsed on its own.
@@ -130,14 +115,12 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 
     return worst ? splits.get(worst.segmentId) : undefined;
   };
-  const nodeLatencyP50 = (nodeId: string) =>
-    worstSegmentValue(flow.latencyP50ByNodeSegment, nodeId);
 
   const nodes: Record<string, NodeState> = Object.fromEntries(
     [...settledNodes].map(([nodeId, settled]) => [
       nodeId,
       toNodeState(settled, {
-        latencyMs: nodeLatency(nodeId),
+        latencyMs: worstSegmentValue(flow.latencyByNodeSegment, nodeId),
         latencySplit: nodeLatencySplit(nodeId),
         failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
@@ -156,10 +139,25 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
     edges,
-    system: systemMetrics(nodes, entries, nodeLatencyP50, flow.failureByNodeSegment),
+    system: systemMetrics(nodes, entries, flow.latencyP50ByNodeSegment, flow.failureByNodeSegment),
     findings: solveFindings(flow),
   };
 }
+
+/**
+ * The worst segment's walk, as the node's one number.
+ *
+ * Latency is per-segment in the ways the schema is — `carries` zeroes a
+ * segment's reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
+ * `BySegment` — so segments can walk different waits through the same node, and
+ * `NodeState.latencyMs` has one line to show for it. The maximum is the honest
+ * single answer: a face that showed the first-declared segment's latency would
+ * go green the moment the slow traffic was declared second.
+ */
+const worstSegmentValue = (
+  byNodeSegment: ReadonlyMap<string, SegmentRates>,
+  nodeId: string,
+): number => Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
 
 /**
  * The headline: one throughput, one latency curve, one availability —
@@ -169,7 +167,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
 const systemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
-  entryLatencyP50: (nodeId: string) => number,
+  latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
   failureByNodeSegment: ReadonlyMap<string, SegmentRates>,
 ): SolveResult["system"] => {
   const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalRate(rates), 0);
@@ -193,7 +191,10 @@ const systemMetrics = (
   // not overclaim. A real decision, not an oversight.
   const entryIds = [...entries.keys()];
   const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
-  const p50 = Math.max(0, ...entryIds.map(entryLatencyP50));
+  const p50 = Math.max(
+    0,
+    ...entryIds.map((nodeId) => worstSegmentValue(latencyP50ByNodeSegment, nodeId)),
+  );
 
   // The chance a request that ENTERED the system ultimately failed — the
   // walked failure rate at each entry point, weighted by how much traffic

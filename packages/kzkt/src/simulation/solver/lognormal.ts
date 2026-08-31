@@ -116,10 +116,23 @@ export function normalQuantile(probability: number): number {
 const Z95 = normalQuantile(0.95);
 const Z99 = normalQuantile(0.99);
 
+/**
+ * The two quantiles the walk carries, everywhere it carries them.
+ *
+ * Named so a caller cannot swap them — and here rather than beside either
+ * reader, because both `edge.ts` and `walk.ts` work in these two levels and a
+ * literal spelled in one of them is a level the other would not follow. That
+ * was live: this pair lived in `edge.ts` while the walk itself wrote `0.5` and
+ * `0.99` bare in four places, so a third track added to one would have left
+ * the other answering two.
+ */
+export const TRACKS = { p50: 0.5, p99: 0.99 } as const;
+export type Track = keyof typeof TRACKS;
+
 /** `p99 = mean × ln(100)` for an exponential — the fallback tail's calibration. */
 const P99_OVER_MEAN_EXPONENTIAL = Math.log(100);
 
-export const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 > p50;
+const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 > p50;
 
 export const toSigma = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
 
