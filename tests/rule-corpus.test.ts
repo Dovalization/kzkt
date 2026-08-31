@@ -136,6 +136,29 @@ const READ_WRITE: WorkloadInput = {
 
 const BREAKER = { errorThreshold: 0.5, openMs: 5000 };
 
+/**
+ * A buffer with a consumer behind it: client to app server, handed over async,
+ * consumed by a worker whose replica count is the variable.
+ *
+ * `async` on both hops because that is what a queue is for — and because
+ * `queue.broker` declares `inboundEdgeMode: async`, so a sync edge into one
+ * would be arguing with the component rather than using it.
+ */
+const queueChain = (workerReplicas: number): Design =>
+  design(
+    [
+      CLIENT,
+      api(8),
+      { id: "q", component: "queue.broker", replicas: 2 },
+      { id: "worker", component: "compute.worker", replicas: workerReplicas },
+    ],
+    [
+      edge("client-api", "client", "api"),
+      edge("api-q", "api", "q", { mode: "async" }),
+      edge("q-worker", "q", "worker", { mode: "async" }),
+    ],
+  );
+
 const CASES: RuleCase[] = [
   {
     /*
@@ -413,11 +436,34 @@ const CASES: RuleCase[] = [
       trafficFactor: 0,
     },
   },
+  {
+    ruleId: "queue.consumer-cannot-keep-up",
+    /*
+     * Measured, not guessed. `compute.worker` serves 500 rps a replica against
+     * the default workload's 2,000, so three replicas sit at 133% — saturated
+     * on the first rung, with no traffic multiplier needed to get there — and
+     * eight sit at 50%.
+     *
+     * The buffer in front reads `healthy` at 3% in BOTH designs, which is the
+     * whole reason the rule exists: the node that looks fine is the one the eye
+     * goes to, and before this rule fired, a worker at 16x its ceiling serving
+     * 475 of 8,000 raised nothing at all.
+     */
+    repair: "scale the consumer, because a deeper queue holds a backlog it still cannot drain",
+    trips: {
+      design: queueChain(3),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: queueChain(8),
+      trafficFactor: 1,
+    },
+  },
 ];
 
 describe("the shipped corpus", () => {
-  it("ships fourteen rules, not sixty", () => {
-    expect(RULES).toHaveLength(14);
+  it("ships fifteen rules, not sixty", () => {
+    expect(RULES).toHaveLength(15);
   });
 
   it("tests every rule it ships", () => {

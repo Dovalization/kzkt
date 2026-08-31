@@ -1,0 +1,67 @@
+schema: sdc/rule@1
+id: queue.consumer-cannot-keep-up
+severity: error
+title: The consumer cannot keep up
+
+message: >-
+  Work is arriving faster than the consumer behind this buffer can do it.
+  What is queued is growing, and nothing here bounds how far.
+
+explain: >-
+  A queue turns a rejection into a delay, and that is the whole of what it
+  does — it does not make the consumer faster. So a consumer that cannot
+  serve its arrival rate does not fail loudly; it falls behind quietly, and
+  the wait is what grows. `queue.broker` says this about itself: a backlog
+  that never drains is unbounded latency, not resilience.
+
+  This is hard to see on the board, which is why it is a finding. The buffer
+  in front reads healthy — brokers absorb tens of thousands of messages a
+  second and are almost never the bottleneck — so the one node that looks
+  fine is the one the eye goes to, while the component actually in trouble
+  is the one behind it.
+
+  The repair is consumer capacity, not queue depth. A deeper queue buys time
+  and spends it on latency; it holds more of a backlog it still cannot drain.
+  Scale the consumer, make its work cheaper, or send it less.
+
+  One thing this solver does not model, stated because the difference
+  matters: it has no clock, so it cannot say how deep the backlog gets or
+  how long it takes to clear. What it reports at the consumer is the
+  surplus as loss. A real broker holds that surplus instead, and hands you
+  the same problem as lag.
+
+# Both archetypes, because the shape is the same and `compute.worker`'s own
+# caveats already name both: work does not "get faster by adding replicas if
+# what feeds it is the actual bottleneck — check the queue or stream in front
+# of it first."
+#
+# `saturated` and not `shedding`. Saturation is `utilisation >= 1` — offered
+# exceeds what the fleet can serve — which is exactly and only the condition
+# where the backlog grows. `shedding` is the band a component declares it will
+# refuse work in BEFORE that (`shedAbove`), which is a graceful state rather
+# than a losing one, and firing there would make this rule noisy on a
+# component behaving as designed.
+match:
+  kind: edge
+  where:
+    edge:
+      from:
+        node:
+          archetype: [queue, stream]
+      to:
+        node:
+          status: saturated
+
+# The consumer's status is a solved-state field, so this claim is about a
+# number still in flight at an unsettled solve — the same reasoning
+# `sync.no-timeout-into-saturated` and `solve.retry-storm` apply to theirs.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
+# No `fix`, deliberately. The repair is consumer capacity and the three
+# capacity value sources cannot prove it here: `capacityForUtilisation` needs a
+# NODE subject and this names an edge, while `capacityForTimeoutRate` and
+# `capacitySearch` invert a numeric boundary this rule does not state — it
+# matches on `status`, which is a word. A rule that named a number it could not
+# prove would be worse than one that says what to do in a sentence.
