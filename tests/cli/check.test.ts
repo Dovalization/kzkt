@@ -24,13 +24,11 @@ import type { DesignSource } from "kzkt/cli/check";
 
 const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
 
-const CORPUS = [
-  "checkout.fan-out",
-  "collab.live-room",
-  "feed.read-path",
-  "ingest.write-path",
-  "maximal",
-];
+/**
+ * The four the registry recognises. `maximal` is deliberately not among them —
+ * see below.
+ */
+const CORPUS = ["checkout.fan-out", "collab.live-room", "feed.read-path", "ingest.write-path"];
 
 const sourceFor = (name: string): DesignSource => {
   const directory = `kzkt/${name}`;
@@ -74,6 +72,30 @@ describe("kzkt check against the golden corpus", () => {
 
       expect(outcome.profiles).toHaveLength(1);
       expect(outcome.profiles[0]?.findings).toEqual(asTheAppWould(name));
+    });
+
+    it("rejects `maximal`, which is a format document rather than a design", () => {
+      /*
+       * The layering `docs/FORMAT.md` §5.3 states outright: _"A design whose
+       * component id no reader recognises still parses; it is an integrity
+       * problem, reported by the checker, not a parse failure."_ Param keys are
+       * registry references by the same table (§4.3), so the same sentence covers
+       * them.
+       *
+       * `maximal` exists to carry EVERY field at once, and its params are the only
+       * place a boolean one appears anywhere — no component in the registry
+       * declares one, so the format's `number|string|bool` has no valid design
+       * that can exercise its third arm. That makes `maximal` a format fixture and
+       * not a design, and the two things are checked by two different layers.
+       *
+       * Asserted rather than skipped, because "the checker rejects this" is the
+       * claim worth pinning: it went unmade until `paramProblems` existed, and
+       * `note` sat in this file as a typo for `notes` the whole time.
+       */
+      const outcome = checked("maximal");
+
+      expect(outcome.kind).toBe("rejected");
+      expect(outcome.kind === "rejected" && outcome.reason).toContain("does not declare");
     });
 
     it(`says the same thing twice for ${name}`, () => {

@@ -169,3 +169,68 @@ describe("reporting", () => {
     expect(() => assertDesignIntegrity(base(), REGISTRY)).not.toThrow();
   });
 });
+
+describe("a param that resolves to nothing", () => {
+  const withParams = (params: Record<string, number | string | boolean>): Design => ({
+    ...base(),
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "cache", component: "cache.redis", replicas: 2, params },
+    ],
+    edges: [
+      {
+        id: "client-cache",
+        from: { node: "client" },
+        to: { node: "cache" },
+        mode: "sync",
+        fanout: { bySegment: { default: 1 } },
+      },
+    ],
+  });
+
+  it("accepts the params the component actually declares", () => {
+    // `cache.redis` declares exactly these two, and both are the right kind.
+    expect(problems(withParams({ hitRate: 0.9, notes: "warmed on deploy" }))).toEqual([]);
+  });
+
+  it("names a key the component does not declare", () => {
+    /*
+     * The case that motivated the check. A `keySkew` on a cache reads as a hot
+     * partition and is nothing: `cache.redis` declares no `sharding`, so
+     * `applyField` drops the override deliberately rather than fabricating a
+     * block to hold it — and until now that deliberate silence was total.
+     */
+    const found = problems(withParams({ keySkew: 0.72 }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.subject).toBe("cache");
+    expect(found[0]?.detail).toContain("keySkew");
+    expect(found[0]?.detail).toContain("cache.redis");
+  });
+
+  it("names a value of the wrong kind, which is just as inert", () => {
+    // `overriddenCapacity` guards on `spec.kind !== "number" || typeof value
+    // !== "number"`, so a string here is dropped exactly as an unknown key is.
+    const found = problems(withParams({ hitRate: "high" }));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.detail).toContain("declared as a number");
+  });
+
+  it("reports every one, not the first", () => {
+    expect(problems(withParams({ keySkew: 0.72, shardCount: 8, hitRate: "high" }))).toHaveLength(3);
+  });
+
+  it("stays quiet on a node whose component is not in the registry", () => {
+    // `nodeProblems` already names that, and one problem per param would bury
+    // the one worth reading.
+    const found = problems({
+      ...base(),
+      nodes: [{ id: "ghost", component: "nope.missing", replicas: 1, params: { anything: 1 } }],
+      edges: [],
+    });
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.detail).toContain("not in the registry");
+  });
+});

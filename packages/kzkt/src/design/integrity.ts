@@ -1,7 +1,7 @@
 import { nodeById } from "./lookup";
 
 import type { Design } from "./design";
-import type { ComponentDefinition } from "kzkt/registry/component";
+import type { ComponentDefinition, Param } from "kzkt/registry/component";
 
 /**
  * The invariants `applyCommand` maintains, checked rather than assumed.
@@ -95,6 +95,74 @@ const portProblems = (
   );
 };
 
+/** What a `Param` of each kind will accept, so the message can name it. */
+const PARAM_VALUE_TYPE: Record<Param["kind"], string> = {
+  number: "number",
+  enum: "string",
+  boolean: "boolean",
+  text: "string",
+};
+
+/**
+ * A param a node sets that its component does not declare, or declares as
+ * something else.
+ *
+ * **The same shape as `portProblems`, and it is here for the same reason:**
+ * both are references into the registry that resolve to nothing, and both are
+ * silent everywhere else. `params` is the only open key space in the format, so
+ * no schema reaches it — `format/checks.ts` says so where it walks the same
+ * record looking for secrets, and it is the one thing that walk is for.
+ *
+ * What made it worth writing is how completely nothing said otherwise. A design
+ * setting `keySkew` on a `cache.redis` — which declares `hitRate` and `notes`
+ * and no sharding at all — parsed, passed integrity, passed `kzkt check`, and
+ * solved to numbers identical in every digit to the same design without it.
+ * `applyField` leaves such a param inert ON PURPOSE, because fabricating a
+ * `sharding` block to hold it would hide a registry bug; the half that was
+ * missing is the part where somebody is told.
+ *
+ * The kind is checked as well as the key, because `overriddenCapacity` guards
+ * on `spec.kind !== "number" || typeof value !== "number"` and drops anything
+ * that fails it — so `hitRate: "high"` is exactly as inert as a key that does
+ * not exist, and exactly as quiet.
+ *
+ * A node whose component is not in the registry raises nothing here.
+ * `nodeProblems` already names that, and a second problem per param would bury
+ * the one worth reading.
+ */
+const paramProblems = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): IntegrityProblem[] =>
+  design.nodes.flatMap((node) => {
+    const component = components.get(node.component);
+    if (!component) return [];
+
+    const declared = new Map(component.params.map((spec) => [spec.key, spec]));
+
+    return Object.entries(node.params ?? {}).flatMap(([key, value]) => {
+      const spec = declared.get(key);
+      if (spec === undefined) {
+        return [
+          {
+            subject: node.id,
+            detail: `sets \`${key}\`, which \`${node.component}\` does not declare — so nothing reads it`,
+          },
+        ];
+      }
+
+      const wanted = PARAM_VALUE_TYPE[spec.kind];
+      if (typeof value === wanted) return [];
+
+      return [
+        {
+          subject: node.id,
+          detail: `sets \`${key}\` to a ${typeof value}, but it is declared as a ${spec.kind} — so nothing reads it`,
+        },
+      ];
+    });
+  });
+
 const edgeProblems = (design: Design): IntegrityProblem[] => {
   const nodeIds = new Set(design.nodes.map((node) => node.id));
 
@@ -147,6 +215,7 @@ export function findIntegrityProblems(
     ...nodeProblems(design, components),
     ...edgeProblems(design),
     ...portProblems(design, components),
+    ...paramProblems(design, components),
     ...groupProblems(design),
   ];
 }

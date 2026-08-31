@@ -368,6 +368,15 @@ makes git merge work on §4.3's maps.
 component id no reader recognises still parses; it is an integrity problem, reported by the
 checker, not a parse failure.
 
+**The keys of `params` are registry references too** (§4.3), and the same sentence covers
+them: a key the named component does not declare — or a value of the wrong kind for the one
+it does — parses, and the checker reports it. Both are silently inert at solve time by
+design, since `applyField` drops an override the component has nowhere to put rather than
+fabricating somewhere to put it; the checker is what stops that silence reaching a reader
+who thinks they have set something. This is also why `params` cannot be closed by the
+schema: the reader's registry is the only thing that knows what the keys mean, and a
+document written against a richer registry has to survive the trip.
+
 ### 5.4 `edges`
 
 Keyed by edge id. Each value:
