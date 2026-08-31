@@ -35,6 +35,10 @@ params:
     scale: log
     default: 4
     affects: [shardCount]
+    help: >-
+      How many shards the index is cut into. Queries are not bounded by it —
+      every replica holding a shard can answer from it — but indexing is: each
+      shard has one writer, so this is the ceiling on write throughput.
 
   - key: keySkew
     label: Key skew

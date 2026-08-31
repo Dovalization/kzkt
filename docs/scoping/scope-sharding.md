@@ -193,4 +193,23 @@ Steps 1–4 are one change and cannot land apart.
 3. `datastore-hot-partition.yaml`: correct the comment, re-derive the threshold.
 4. Re-pin `scenario-solve.test.ts`, the golden file, and the parity header.
 5. **Then** the `shardCount` defaults are safe to revisit — the cliff they cause is mostly §3.
-6. `help` and `confidence` on `shardCount`; reword `keySkew`'s per §6.
+6. ~~`help` and `confidence` on `shardCount`; reword `keySkew`'s per §6.~~ — **done
+   2026-08-31, and two of its three items did not survive being checked.**
+
+   `confidence` cannot key a sharding field, and that is argued rather than missing:
+   `CITED_CAPACITY_FIELDS` covers `rpsPerReplica`, `serviceTimeMs`, `hitRate` and
+   `costUnits` on the stated grounds that "structural fields (`sharding`, `shedAbove`)
+   describe configuration rather than measured behaviour", and the reverse check would
+   REJECT a citation for a field the component does not set at the top level. §1's table
+   read the absence as an oversight; it is a decision.
+
+   `keySkew`'s label survived too. `storage.nosql`, `storage.search` and `storage.vector`
+   already said "fraction of traffic landing on the hottest shard beyond an even split",
+   which is accurate — the vague one was `storage.keyvalue`'s, written in this same
+   investigation.
+
+   What was real: `shardCount` had no `help` on `storage.nosql` or `storage.search`, and
+   all eight dials say what they bound now — writes, not reads, which is the split's whole
+   content. Two promises had also gone stale with it. `nosql`'s keySkew help said "turn
+   this up and watch adding replicas stop helping", true only below the shard count; and
+   `vector`'s shardCount help said what the dial IS without saying what it bounds.

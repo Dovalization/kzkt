@@ -50,9 +50,9 @@ params:
     default: 0
     affects: [keySkew]
     help: >-
-      How unevenly traffic lands across partitions. At 0 every partition takes
-      an equal share; at 1 one partition takes all of it, and replicas cannot
-      reach it.
+      Fraction of traffic landing on the hottest partition beyond an even
+      split. At 0 every partition takes the same share; at 1 one partition takes
+      all of it, and only the machines holding THAT partition can serve it.
 
   - key: notes
     label: Implementation notes

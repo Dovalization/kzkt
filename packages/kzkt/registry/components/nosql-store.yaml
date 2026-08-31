@@ -31,6 +31,11 @@ params:
     scale: log
     default: 4
     affects: [shardCount]
+    help: >-
+      How many partitions the keyspace is cut into. This is the WRITE ceiling:
+      each partition has one leader, so the fleet sustains this many machines'
+      worth of writes however large it grows. Reads are not bounded by it —
+      every machine holding a copy of a partition can answer for it.
 
   - key: keySkew
     label: Key skew
@@ -42,7 +47,9 @@ params:
     affects: [keySkew]
     help: >-
       Fraction of traffic landing on the hottest shard beyond an even split.
-      Turn this up and watch adding replicas stop helping.
+      Turn this up and watch adding replicas stop helping — until the fleet
+      passes the shard count, where each partition gets a second copy and they
+      start counting again.
 
   - key: strategy
     label: Partitioning strategy

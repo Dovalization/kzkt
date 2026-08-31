@@ -37,8 +37,10 @@ params:
     default: 4
     affects: [shardCount]
     help: >-
-      Vector indexes are commonly sharded across nodes for scale the same
-      way a document store is — this is that dial, not a recall setting.
+      Vector indexes are commonly sharded across nodes for scale the same way a
+      document store is — this is that dial, not a recall setting. It bounds
+      index writes rather than queries: every node holding a shard can search
+      it, and one node per shard takes the updates.
 
   - key: keySkew
     label: Key skew
