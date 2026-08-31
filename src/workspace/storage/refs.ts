@@ -160,11 +160,19 @@ export const checkoutBranch = async (
 export const revertCommit = async (
   workspaceId: string,
   id: RepositoryId,
-  oid: string,
-  path: string,
-  message: string,
-  author: { name: string; email: string },
+  // The leading pair stays positional, as it is on every function in this file.
+  // What follows it was three bare strings a caller could transpose (CS015).
+  reversal: {
+    /** The commit being undone. */
+    oid: string;
+    /** The one file to restore, since a design is one file. */
+    path: string;
+    /** What the reversing commit says. */
+    message: string;
+    author: { name: string; email: string };
+  },
 ): Promise<string | undefined> => {
+  const { oid, path, message, author } = reversal;
   const { readBlob, readCommit } = await git();
   const fs = workspaceFilesystem(workspaceId);
   const dir = repositoryRoot(id);

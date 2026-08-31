@@ -38,7 +38,9 @@ describe("a callback that belongs to this session", () => {
   it("is accepted, and yields the intent it was minted for", () => {
     const { nonce, cookie } = mintConnectState(INTENT, NONCE, SECRET);
 
-    expect(verifyConnectState(cookie, nonce, "gitlab", SECRET)).toEqual(INTENT);
+    expect(
+      verifyConnectState({ cookie: cookie, state: nonce, gitProvider: "gitlab", secret: SECRET }),
+    ).toEqual(INTENT);
   });
 
   it("carries the host the user asked for, not one from the URL", () => {
@@ -51,7 +53,10 @@ describe("a callback that belongs to this session", () => {
       SECRET,
     );
 
-    expect(verifyConnectState(cookie, nonce, "github", SECRET)?.host).toBe("ghe.acme.test");
+    expect(
+      verifyConnectState({ cookie: cookie, state: nonce, gitProvider: "github", secret: SECRET })
+        ?.host,
+    ).toBe("ghe.acme.test");
   });
 
   it("normalises the host on the way in, because it becomes half a key", () => {
@@ -61,7 +66,10 @@ describe("a callback that belongs to this session", () => {
       SECRET,
     );
 
-    expect(verifyConnectState(cookie, nonce, "gitlab", SECRET)?.host).toBe("git.acme.test");
+    expect(
+      verifyConnectState({ cookie: cookie, state: nonce, gitProvider: "gitlab", secret: SECRET })
+        ?.host,
+    ).toBe("git.acme.test");
   });
 });
 
@@ -71,19 +79,39 @@ describe("a callback that does not", () => {
     // session never minted.
     const { cookie } = mintConnectState(INTENT, NONCE, SECRET);
 
-    expect(verifyConnectState(cookie, "some-other-nonce", "gitlab", SECRET)).toBeUndefined();
+    expect(
+      verifyConnectState({
+        cookie: cookie,
+        state: "some-other-nonce",
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
+    ).toBeUndefined();
   });
 
   it("is refused when there is no state at all", () => {
     const { cookie } = mintConnectState(INTENT, NONCE, SECRET);
 
-    expect(verifyConnectState(cookie, null, "gitlab", SECRET)).toBeUndefined();
-    expect(verifyConnectState(cookie, "", "gitlab", SECRET)).toBeUndefined();
+    expect(
+      verifyConnectState({ cookie: cookie, state: null, gitProvider: "gitlab", secret: SECRET }),
+    ).toBeUndefined();
+    expect(
+      verifyConnectState({ cookie: cookie, state: "", gitProvider: "gitlab", secret: SECRET }),
+    ).toBeUndefined();
   });
 
   it("is refused when there is no cookie, which is the flow never having started", () => {
-    expect(verifyConnectState(undefined, NONCE, "gitlab", SECRET)).toBeUndefined();
-    expect(verifyConnectState("", NONCE, "gitlab", SECRET)).toBeUndefined();
+    expect(
+      verifyConnectState({
+        cookie: undefined,
+        state: NONCE,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
+    ).toBeUndefined();
+    expect(
+      verifyConnectState({ cookie: "", state: NONCE, gitProvider: "gitlab", secret: SECRET }),
+    ).toBeUndefined();
   });
 
   it("is refused when the cookie was signed with another secret", () => {
@@ -92,7 +120,12 @@ describe("a callback that does not", () => {
     const { nonce, cookie } = mintConnectState(INTENT, NONCE, SECRET);
 
     expect(
-      verifyConnectState(cookie, nonce, "gitlab", "a-different-secret-entirely"),
+      verifyConnectState({
+        cookie: cookie,
+        state: nonce,
+        gitProvider: "gitlab",
+        secret: "a-different-secret-entirely",
+      }),
     ).toBeUndefined();
   });
 
@@ -106,7 +139,14 @@ describe("a callback that does not", () => {
       JSON.stringify({ gitProvider: "gitlab", host: "attacker.test", nonce }),
     ).toString("base64url");
 
-    expect(verifyConnectState(`${forged}.${signature}`, nonce, "gitlab", SECRET)).toBeUndefined();
+    expect(
+      verifyConnectState({
+        cookie: `${forged}.${signature}`,
+        state: nonce,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
+    ).toBeUndefined();
   });
 
   it("is refused when replayed onto a different provider's route", () => {
@@ -115,15 +155,38 @@ describe("a callback that does not", () => {
     // client, which is a failure — but a confusing one rather than a refusal.
     const { nonce, cookie } = mintConnectState(INTENT, NONCE, SECRET);
 
-    expect(verifyConnectState(cookie, nonce, "github", SECRET)).toBeUndefined();
+    expect(
+      verifyConnectState({ cookie: cookie, state: nonce, gitProvider: "github", secret: SECRET }),
+    ).toBeUndefined();
   });
 
   it("is refused when the cookie is not a signed payload at all", () => {
     // Malformed base64, malformed JSON and a missing separator are refusals
     // rather than crashes — this runs on a GET anybody can call.
-    expect(verifyConnectState("not-a-cookie", NONCE, "gitlab", SECRET)).toBeUndefined();
-    expect(verifyConnectState(".signature-only", NONCE, "gitlab", SECRET)).toBeUndefined();
-    expect(verifyConnectState("!!!not-base64!!!.sig", NONCE, "gitlab", SECRET)).toBeUndefined();
+    expect(
+      verifyConnectState({
+        cookie: "not-a-cookie",
+        state: NONCE,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
+    ).toBeUndefined();
+    expect(
+      verifyConnectState({
+        cookie: ".signature-only",
+        state: NONCE,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
+    ).toBeUndefined();
+    expect(
+      verifyConnectState({
+        cookie: "!!!not-base64!!!.sig",
+        state: NONCE,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
+    ).toBeUndefined();
   });
 
   it("is refused when the payload parses but is not an intent", () => {
@@ -137,28 +200,32 @@ describe("a callback that does not", () => {
     // loudly, and it is the only way to assert that a cookie we would accept as
     // authentic is still refused for saying something we cannot act on.
     expect(
-      verifyConnectState(
-        validlySigned({ gitProvider: "bitbucket", host: "x.test", nonce: NONCE }),
-        NONCE,
-        "gitlab",
-        SECRET,
-      ),
+      verifyConnectState({
+        cookie: validlySigned({ gitProvider: "bitbucket", host: "x.test", nonce: NONCE }),
+        state: NONCE,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
     ).toBeUndefined();
     expect(
-      verifyConnectState(
-        validlySigned({ gitProvider: "gitlab", nonce: NONCE }),
-        NONCE,
-        "gitlab",
-        SECRET,
-      ),
+      verifyConnectState({
+        cookie: validlySigned({ gitProvider: "gitlab", nonce: NONCE }),
+        state: NONCE,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
     ).toBeUndefined();
     expect(
-      verifyConnectState(
-        validlySigned({ gitProvider: "gitlab", host: "https://git.acme.test/x", nonce: NONCE }),
-        NONCE,
-        "gitlab",
-        SECRET,
-      ),
+      verifyConnectState({
+        cookie: validlySigned({
+          gitProvider: "gitlab",
+          host: "https://git.acme.test/x",
+          nonce: NONCE,
+        }),
+        state: NONCE,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
     ).toBeUndefined();
   });
 });

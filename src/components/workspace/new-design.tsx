@@ -113,14 +113,18 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
     setIsCreating(true);
 
     const started = chosen
-      ? createDesignInRepository(
+      ? createDesignInRepository({
           workspaceId,
-          { gitProvider: chosen.gitProvider, host: chosen.host, projectPath: chosen.projectPath },
-          chosen.defaultBranch,
-          designPathForTitle(title),
+          origin: {
+            gitProvider: chosen.gitProvider,
+            host: chosen.host,
+            projectPath: chosen.projectPath,
+          },
+          branch: chosen.defaultBranch,
+          designPath: designPathForTitle(title),
           title,
           author,
-        ).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
+        }).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
       : createScratchDesign(workspaceId, { title, author, id: () => crypto.randomUUID() }).then(
           ({ repositoryId, design }) => sceneHref.localDesign(repositoryId, design),
         );

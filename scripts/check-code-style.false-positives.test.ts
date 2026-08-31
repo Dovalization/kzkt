@@ -720,3 +720,139 @@ describe("BD003 — allow-listed paths that exist", () => {
     expect(missing.some((message) => message.includes("session.ts"))).toBe(false);
   });
 });
+
+describe("CS015 — transposable parameter lists", () => {
+  it("keeps a long list whose parameters the compiler can already tell apart", () => {
+    /*
+     * The shape that killed the first draft of this rule. Length alone flags
+     * `renderEdges`, whose eleven parameters are eleven distinct object types:
+     * every transposition is a type error, so nothing here needs a name the
+     * compiler is not already supplying.
+     */
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/render/edge-layer.ts",
+      [
+        "export function renderEdges(",
+        "  stage: Stage,",
+        "  design: Design,",
+        "  solution: SolveResult,",
+        "  camera: Camera,",
+        "  projector: Projector,",
+        "  theme: Theme,",
+        "): void {",
+        "  return;",
+        "}",
+      ].join("\n"),
+    );
+
+    expect(findingsAt(repoRoot, "CS015")).toEqual([]);
+  });
+
+  it("keeps three of a type, where the order is the convention", () => {
+    // `clamp`, `lerp` and thirteen `edge(id, from, to)` test helpers all sit
+    // here. Measured across this repo, three flags 55 functions and most are
+    // correct code — which is why the budget is three rather than two.
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/board/camera.ts",
+      [
+        "export const clamp = (value: number, min: number, max: number): number =>",
+        "  Math.min(Math.max(value, min), max);",
+        "",
+        "export const edge = (id: string, from: string, to: string) => ({ id, from, to });",
+      ].join("\n"),
+    );
+
+    expect(findingsAt(repoRoot, "CS015")).toEqual([]);
+  });
+
+  it("keeps a list already split into a subject and a named object", () => {
+    // The fixed version must not trip the rule as loudly as the broken one,
+    // which is the tell every proxy in this checker failed.
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/workspace/storage/refs.ts",
+      [
+        "export const revertCommit = async (",
+        "  workspaceId: string,",
+        "  id: RepositoryId,",
+        "  reversal: { oid: string; path: string; message: string },",
+        "): Promise<void> => {",
+        "  return;",
+        "};",
+      ].join("\n"),
+    );
+
+    expect(findingsAt(repoRoot, "CS015")).toEqual([]);
+  });
+
+  it("flags four of one type, and names them", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/workspace/storage/last-branch.ts",
+      [
+        "export const rememberBranch = (",
+        "  workspaceId: string,",
+        "  repositoryId: string,",
+        "  designPath: string,",
+        "  branch: string,",
+        "): void => {",
+        "  return;",
+        "};",
+      ].join("\n"),
+    );
+
+    const [only, ...rest] = findingsAt(repoRoot, "CS015");
+
+    expect(rest).toEqual([]);
+    expect(only?.context).toMatchObject({
+      functionName: "rememberBranch",
+      primitive: "string",
+      transposable: ["workspaceId", "repositoryId", "designPath", "branch"],
+    });
+  });
+
+  it("counts an optional primitive, which is as transposable as a required one", () => {
+    // `timeoutMs: number | undefined` beside three other numbers is four a
+    // caller can reorder — the optionality changes nothing about the hazard.
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/simulation/solver/retry-wait.ts",
+      [
+        "export const retriedWaitMs = (",
+        "  target: LatencyPair,",
+        "  timeoutMs: number | undefined,",
+        "  failureRate: number,",
+        "  attempts: number,",
+        "  quantile: number,",
+        "): number => 0;",
+      ].join("\n"),
+    );
+
+    expect(findingsAt(repoRoot, "CS015")).toHaveLength(1);
+  });
+
+  it("does not count a union of two real types, which cannot be swapped silently", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/shared/lib/format.ts",
+      [
+        "export const describe = (",
+        "  first: string,",
+        "  second: string,",
+        "  third: string,",
+        "  fourth: string | number,",
+        "): string => `${first}${second}${third}${String(fourth)}`;",
+      ].join("\n"),
+    );
+
+    expect(findingsAt(repoRoot, "CS015")).toEqual([]);
+  });
+});

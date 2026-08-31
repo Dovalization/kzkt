@@ -235,14 +235,14 @@ export const ACommitTheRemoteHasNotSeen: Story = {
       const { repositoryId, workspaceId, designPath, remote } = scene.design.repository;
       if (!remote) return {};
 
-      await asCloned(
+      await asCloned({
         workspaceId,
         repositoryId,
-        remote.branch,
+        branch: remote.branch,
         designPath,
-        remote.text,
-        remote.projectPath,
-      );
+        text: remote.text,
+        projectPath: remote.projectPath,
+      });
 
       // A second commit, which the tracking ref is NOT moved to: work that has
       // been made here and has not travelled.

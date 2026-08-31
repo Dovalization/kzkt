@@ -478,13 +478,13 @@ describe("exceedance", () => {
 
 describe("max of N", () => {
   it("is the identity at N = 1, on both tracks", () => {
-    expect(maxOfN(3, 18, 0.5, 1)).toBe(3);
-    expect(maxOfN(3, 18, 0.99, 1)).toBe(18);
+    expect(maxOfN(3, 18, { quantile: 0.5, parallelCalls: 1 })).toBe(3);
+    expect(maxOfN(3, 18, { quantile: 0.99, parallelCalls: 1 })).toBe(18);
   });
 
   it("widens with N, and more at the tail than at the median in absolute terms", () => {
-    const p50Widened = maxOfN(3, 18, 0.5, 3);
-    const p99Widened = maxOfN(3, 18, 0.99, 3);
+    const p50Widened = maxOfN(3, 18, { quantile: 0.5, parallelCalls: 3 });
+    const p99Widened = maxOfN(3, 18, { quantile: 0.99, parallelCalls: 3 });
 
     expect(p50Widened).toBeGreaterThan(3);
     expect(p99Widened).toBeGreaterThan(18);
@@ -492,18 +492,18 @@ describe("max of N", () => {
   });
 
   it("does not widen a point mass — N identical calls finish together", () => {
-    expect(maxOfN(18, 18, 0.99, 4)).toBe(18);
-    expect(maxOfN(18, 18, 0.5, 4)).toBe(18);
+    expect(maxOfN(18, 18, { quantile: 0.99, parallelCalls: 4 })).toBe(18);
+    expect(maxOfN(18, 18, { quantile: 0.5, parallelCalls: 4 })).toBe(18);
   });
 
   it("matches the exponential closed form when only the tail is stated", () => {
     // ln(1 − 0.99^(1/2)) / ln(0.01) ≈ 1.15 — fanout 2 widens an exponential
     // p99 by about 15%.
-    expect(maxOfN(0, 100, 0.99, 2)).toBeCloseTo(115, 0);
+    expect(maxOfN(0, 100, { quantile: 0.99, parallelCalls: 2 })).toBeCloseTo(115, 0);
   });
 
   it("is monotone in N", () => {
-    const swept = [1, 2, 4, 8].map((n) => maxOfN(3, 18, 0.99, n));
+    const swept = [1, 2, 4, 8].map((n) => maxOfN(3, 18, { quantile: 0.99, parallelCalls: n }));
 
     swept.slice(1).forEach((widened, index) => {
       expect(widened).toBeGreaterThan(swept[index] ?? Infinity);
@@ -522,7 +522,9 @@ const P99 = 0.99;
 
 describe("edgeWaitMs", () => {
   it("collapses to the target's full latency with no timeout and no retry", () => {
-    expect(edgeWaitMs(edge(), "default", flat(200), 0, P99)).toBe(200);
+    expect(
+      edgeWaitMs(edge(), "default", { target: flat(200), failureRate: 0, quantile: P99 }),
+    ).toBe(200);
   });
 
   it("charges nothing extra for a retry policy nothing is triggering", () => {
@@ -531,7 +533,13 @@ describe("edgeWaitMs", () => {
     // downstream service costs one attempt, not three. Charging the budget made
     // the tool report a bounded retry policy — the fix for a storm — as a
     // threefold latency regression.
-    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", flat(200), 0, P99)).toBe(200);
+    expect(
+      edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
+        target: flat(200),
+        failureRate: 0,
+        quantile: P99,
+      }),
+    ).toBe(200);
   });
 
   it("charges the whole budget once every attempt is certain to fail", () => {
@@ -540,10 +548,13 @@ describe("edgeWaitMs", () => {
     // which is four orders inside the tenth of a millisecond latency is read
     // at. Demanding more than the estimator claims would be pinning the search
     // rather than the answer.
-    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", flat(200), 1, P99)).toBeCloseTo(
-      600,
-      4,
-    );
+    expect(
+      edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
+        target: flat(200),
+        failureRate: 1,
+        quantile: P99,
+      }),
+    ).toBeCloseTo(600, 4);
   });
 
   it("puts the TAIL of the attempt count in the tail, not the mean of it", () => {
@@ -561,23 +572,41 @@ describe("edgeWaitMs", () => {
      */
     const retried = edge({ retry: { attempts: 3 } });
 
-    expect(edgeWaitMs(retried, "default", flat(200), 0.5, P99)).toBeCloseTo(600, 4);
-    expect(edgeWaitMs(retried, "default", flat(200), 0.5, 0.5)).toBeCloseTo(200, 4);
+    expect(
+      edgeWaitMs(retried, "default", { target: flat(200), failureRate: 0.5, quantile: P99 }),
+    ).toBeCloseTo(600, 4);
+    expect(
+      edgeWaitMs(retried, "default", { target: flat(200), failureRate: 0.5, quantile: 0.5 }),
+    ).toBeCloseTo(200, 4);
   });
 
   it("truncates each attempt at the timeout before summing them", () => {
     // A timed-out attempt has spent the timeout, not the downstream service's
     // full latency, so three certain failures cost 3 × 50 rather than 3 × 200.
     expect(
-      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", flat(200), 1, P99),
+      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", {
+        target: flat(200),
+        failureRate: 1,
+        quantile: P99,
+      }),
     ).toBeCloseTo(150, 4);
     expect(
-      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", flat(200), 0, P99),
+      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", {
+        target: flat(200),
+        failureRate: 0,
+        quantile: P99,
+      }),
     ).toBe(50);
   });
 
   it("leaves the wait alone when the timeout is looser than the target's own latency", () => {
-    expect(edgeWaitMs(edge({ timeoutMs: 500 }), "default", flat(200), 0, P99)).toBe(200);
+    expect(
+      edgeWaitMs(edge({ timeoutMs: 500 }), "default", {
+        target: flat(200),
+        failureRate: 0,
+        quantile: P99,
+      }),
+    ).toBe(200);
   });
 
   it("reads a per-segment timeout and retry policy independently", () => {
@@ -586,9 +615,15 @@ describe("edgeWaitMs", () => {
       retry: { bySegment: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
     });
 
-    expect(edgeWaitMs(withBySegment, "reads", flat(200), 1, P99)).toBeCloseTo(20, 4);
-    expect(edgeWaitMs(withBySegment, "reads", flat(200), 0, P99)).toBe(10);
-    expect(edgeWaitMs(withBySegment, "writes", flat(200), 1, P99)).toBe(100);
+    expect(
+      edgeWaitMs(withBySegment, "reads", { target: flat(200), failureRate: 1, quantile: P99 }),
+    ).toBeCloseTo(20, 4);
+    expect(
+      edgeWaitMs(withBySegment, "reads", { target: flat(200), failureRate: 0, quantile: P99 }),
+    ).toBe(10);
+    expect(
+      edgeWaitMs(withBySegment, "writes", { target: flat(200), failureRate: 1, quantile: P99 }),
+    ).toBe(100);
   });
 
   it("discounts the wait by the breaker's asserted open fraction", () => {
@@ -598,7 +633,9 @@ describe("edgeWaitMs", () => {
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
     });
 
-    expect(edgeWaitMs(withBreaker, "default", flat(200), 0, P99)).toBeCloseTo(150, 9);
+    expect(
+      edgeWaitMs(withBreaker, "default", { target: flat(200), failureRate: 0, quantile: P99 }),
+    ).toBeCloseTo(150, 9);
   });
 
   it("pays nothing once the breaker is asserted open 100% of the time", () => {
@@ -607,15 +644,21 @@ describe("edgeWaitMs", () => {
       retry: { attempts: 3 },
     });
 
-    expect(edgeWaitMs(alwaysOpen, "default", flat(200), 1, P99)).toBe(0);
+    expect(
+      edgeWaitMs(alwaysOpen, "default", { target: flat(200), failureRate: 1, quantile: P99 }),
+    ).toBe(0);
   });
 
   it("is unaffected when the breaker declares no open fraction", () => {
     const declaredNoFraction = edge({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000 } });
 
-    expect(edgeWaitMs(declaredNoFraction, "default", flat(200), 0.5, P99)).toBe(
-      edgeWaitMs(edge(), "default", flat(200), 0.5, P99),
-    );
+    expect(
+      edgeWaitMs(declaredNoFraction, "default", {
+        target: flat(200),
+        failureRate: 0.5,
+        quantile: P99,
+      }),
+    ).toBe(edgeWaitMs(edge(), "default", { target: flat(200), failureRate: 0.5, quantile: P99 }));
   });
 
   it("stays between one attempt and the whole budget, whatever the inputs", () => {
@@ -630,7 +673,11 @@ describe("edgeWaitMs", () => {
     cases.forEach(({ failure, attempts, timeoutMs }) => {
       const target = { p50Ms: 60, p99Ms: 200 };
       const retried = edge({ retry: { attempts }, ...(timeoutMs ? { timeoutMs } : {}) });
-      const wait = edgeWaitMs(retried, "default", target, failure, P99);
+      const wait = edgeWaitMs(retried, "default", {
+        target: target,
+        failureRate: failure,
+        quantile: P99,
+      });
       const one = timeoutMs === undefined ? target.p99Ms : Math.min(target.p99Ms, timeoutMs);
 
       expect(wait).toBeGreaterThan(0);

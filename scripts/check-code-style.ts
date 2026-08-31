@@ -970,6 +970,129 @@ function functionLineBudgetFindings(file: SourceFile): Finding[] {
   });
 }
 
+/**
+ * Four arguments of one type is where the names stop reaching the call site.
+ *
+ * A threshold rather than a derivation, and set from a measurement rather than
+ * from taste. Across 941 functions in this repo: at three, the rule flags
+ * `clamp(value, min, max)`, `lerp(from, to, t)` and thirteen `edge(id, from,
+ * to)` test helpers, where the order IS the convention — 55 hits, most of them
+ * correct code. At four it flags nine, of which eight are functions nobody can
+ * call from memory. The ninth is `maxOfN(p50, p99, q, n)`, whose notation its
+ * own module doc defines and which is a genuine hazard anyway: transposing `q`
+ * and `n` compiles.
+ */
+const TRANSPOSABLE_PARAMETER_BUDGET = 3;
+
+/**
+ * The primitive a parameter reduces to, or nothing.
+ *
+ * `number | undefined` counts as a number: an optional does not stop a caller
+ * transposing it with the required number beside it, which is the whole
+ * hazard. A union of two real types does not reduce, and is not counted —
+ * nothing else in the signature can be swapped with it silently.
+ */
+function transposablePrimitive(node: ts.TypeNode | undefined): string | undefined {
+  if (!node) return undefined;
+
+  if (ts.isUnionTypeNode(node)) {
+    const stated = node.types.filter(
+      (arm) => arm.kind !== ts.SyntaxKind.UndefinedKeyword && arm.getText() !== "null",
+    );
+    const [only] = stated;
+    return stated.length === 1 ? transposablePrimitive(only) : undefined;
+  }
+
+  switch (node.kind) {
+    case ts.SyntaxKind.NumberKeyword:
+      return "number";
+    case ts.SyntaxKind.StringKeyword:
+      return "string";
+    case ts.SyntaxKind.BooleanKeyword:
+      return "boolean";
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A transposition the compiler cannot object to.
+ *
+ * Written against the thing rather than a proxy for it, which is what decides
+ * every part of the predicate. It counts parameters SHARING ONE TYPE, not
+ * primitives: a `string` beside a `number` cannot be swapped silently, so
+ * `edgeContribution(edge, segmentId, rate, component, resolved, isWrite)` —
+ * two strings and a number — is a long list rather than an ambiguous one, and
+ * the compiler is doing its job. It counts them anywhere in the list rather
+ * than adjacent, because a caller writes the whole list at once and nothing
+ * about a parameter in the middle protects the two either side of it. And it
+ * has no arity clause, because at four-of-a-type the arity is already at least
+ * four; adding one would be a second number to defend for no coverage.
+ *
+ * Length alone was the shape rejected first: it flags `renderEdges`, whose
+ * eleven parameters are eleven distinct object types, so every transposition
+ * is a type error already. So was the call-site reading — three adjacent bare
+ * literals — which finds 322 sites in this repo and is almost entirely
+ * `cn(…)`, `join(…)` and `resolve(…)`, where positional strings are the point.
+ *
+ * The fix is an object for the interchangeable half, not for everything: the
+ * subject a function is ABOUT stays positional, so a function keeps reading
+ * like its siblings.
+ */
+function positionalParameterFindings(file: SourceFile): Finding[] {
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (
+      !ts.isFunctionDeclaration(node) &&
+      !ts.isArrowFunction(node) &&
+      !ts.isFunctionExpression(node) &&
+      !ts.isMethodDeclaration(node)
+    ) {
+      return [];
+    }
+
+    const perType = new Map<string, string[]>();
+    node.parameters.forEach((parameter) => {
+      const primitive = transposablePrimitive(parameter.type);
+      if (primitive === undefined) return;
+      perType.set(primitive, [...(perType.get(primitive) ?? []), parameter.name.getText()]);
+    });
+
+    const worst = [...perType].reduce<[string, string[]] | undefined>(
+      (widest, entry) => (widest && widest[1].length >= entry[1].length ? widest : entry),
+      undefined,
+    );
+    if (!worst || worst[1].length <= TRANSPOSABLE_PARAMETER_BUDGET) return [];
+
+    const [primitive, names] = worst;
+    const name = declaredFunctionName(node) ?? "This function";
+
+    return [
+      finding({
+        ruleId: "CS015",
+        severity: "error" as const,
+        path: file.path,
+        line: lineForNode(file, node),
+        message: `\`${name}\` takes ${names.length} \`${primitive}\` parameters — ${names.join(", ")} — so a caller can transpose two and still compile. Take them as one object.`,
+        context: { functionName: name, primitive, transposable: names },
+      }),
+    ];
+  });
+}
+
+/** Whatever the function is called, however it was declared. */
+function declaredFunctionName(node: ts.Node): string | undefined {
+  if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) return node.name?.text;
+  if (ts.isMethodDeclaration(node) && ts.isIdentifier(node.name)) return node.name.text;
+  if (
+    ts.isArrowFunction(node) &&
+    ts.isVariableDeclaration(node.parent) &&
+    ts.isIdentifier(node.parent.name)
+  ) {
+    return node.parent.name.text;
+  }
+  return undefined;
+}
+
 function hookTupleReturnFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
@@ -2026,6 +2149,12 @@ const codeShapeRules: Rule[] = [
     description:
       "Names finish themselves: no trailing prepositions, abbreviations or mechanism words.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(namingFindings),
+  },
+  {
+    id: "CS015",
+    family: "CS",
+    description: "Four parameters of one primitive type take an object instead.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(positionalParameterFindings),
   },
 ];
 

@@ -51,12 +51,12 @@ export const useBranchAddress = () => {
      * answers that for it by never holding one.
      */
     if (branch === impliedBranch(home)) {
-      forgetBranch(workspaceId, repositoryId, designPath);
+      forgetBranch({ workspaceId, repositoryId, designPath });
       router.replace(pathname, { scroll: false });
       return;
     }
 
-    rememberBranch(workspaceId, repositoryId, designPath, branch);
+    rememberBranch({ workspaceId, repositoryId, designPath }, branch);
     router.replace(`${pathname}?branch=${encodeURIComponent(branch)}`, { scroll: false });
   };
 };

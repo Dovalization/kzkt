@@ -312,10 +312,20 @@ function walkNode(
           // total over the whole distribution rather than scaling one quantile,
           // so it needs the shape and not just the point at `q`.
           const widened = {
-            p50Ms: maxOfN(result.latencyP50Ms, result.latencyMs, TRACKS.p50, fanout),
-            p99Ms: maxOfN(result.latencyP50Ms, result.latencyMs, TRACKS.p99, fanout),
+            p50Ms: maxOfN(result.latencyP50Ms, result.latencyMs, {
+              quantile: TRACKS.p50,
+              parallelCalls: fanout,
+            }),
+            p99Ms: maxOfN(result.latencyP50Ms, result.latencyMs, {
+              quantile: TRACKS.p99,
+              parallelCalls: fanout,
+            }),
           };
-          return edgeWaitMs(edge, segmentId, widened, edgeFailure, q);
+          return edgeWaitMs(edge, segmentId, {
+            target: widened,
+            failureRate: edgeFailure,
+            quantile: q,
+          });
         }),
     );
 

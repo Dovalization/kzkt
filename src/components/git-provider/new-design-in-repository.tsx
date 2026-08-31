@@ -71,7 +71,7 @@ export function NewDesignInRepository({
       };
 
       try {
-        await createDesignInRepository(workspaceId, origin, branch, designPath, title, author);
+        await createDesignInRepository({ workspaceId, origin, branch, designPath, title, author });
       } catch (error) {
         setFailure(error instanceof Error ? error.message : "That design could not be created.");
         return;

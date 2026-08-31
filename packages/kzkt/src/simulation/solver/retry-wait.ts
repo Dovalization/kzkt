@@ -142,13 +142,14 @@ const BISECTION_STEPS = 32;
  * fixed, the step count is fixed, and there is no convergence test to make the
  * answer depend on where it started (invariant 1).
  */
-export const retriedWaitMs = (
-  target: { p50Ms: number; p99Ms: number },
-  timeoutMs: number | undefined,
-  failureRate: number,
-  attempts: number,
-  quantile: number,
-): number => {
+export const retriedWaitMs = (call: {
+  target: { p50Ms: number; p99Ms: number };
+  timeoutMs: number | undefined;
+  failureRate: number;
+  attempts: number;
+  quantile: number;
+}): number => {
+  const { target, timeoutMs, failureRate, attempts, quantile } = call;
   const { mean, variance } = attemptMoments(target.p50Ms, target.p99Ms, timeoutMs);
   if (mean <= 0) return 0;
 

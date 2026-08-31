@@ -134,14 +134,12 @@ describe("reverting a commit", () => {
     await writeFile(workspace, repo, DESIGN, "replicas: 9\n");
     const scaled = await commit(workspace, repo, "scale up", AUTHOR);
 
-    const reverted = await revertCommit(
-      workspace,
-      repo,
-      scaled ?? "",
-      DESIGN,
-      "Revert scale up",
-      AUTHOR,
-    );
+    const reverted = await revertCommit(workspace, repo, {
+      oid: scaled ?? "",
+      path: DESIGN,
+      message: "Revert scale up",
+      author: AUTHOR,
+    });
 
     // Forward, never backward: the history keeps what happened AND what undid
     // it, which is what makes a git revert different from Phase 15's.
@@ -157,7 +155,12 @@ describe("reverting a commit", () => {
     // A root commit has no parent, so there is no earlier state to restore —
     // `undefined` rather than inventing an empty file.
     expect(
-      await revertCommit(workspace, repo, first?.oid ?? "", DESIGN, "Revert", AUTHOR),
+      await revertCommit(workspace, repo, {
+        oid: first?.oid ?? "",
+        path: DESIGN,
+        message: "Revert",
+        author: AUTHOR,
+      }),
     ).toBeUndefined();
   });
 });

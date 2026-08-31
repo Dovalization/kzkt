@@ -96,12 +96,18 @@ export const mintConnectState = (
  * callback cannot be replayed onto a different provider's route with a state
  * minted for this one.
  */
-export const verifyConnectState = (
-  cookie: string | undefined,
-  state: string | null,
-  providerFromPath: string,
-  secret: string,
-): ConnectIntent | undefined => {
+export const verifyConnectState = ({
+  cookie,
+  state,
+  gitProvider,
+  secret,
+}: {
+  cookie: string | undefined;
+  state: string | null;
+  /** The one the callback route was reached at, checked against the cookie's. */
+  gitProvider: string;
+  secret: string;
+}): ConnectIntent | undefined => {
   if (!cookie || !state) return undefined;
 
   const separator = cookie.lastIndexOf(".");
@@ -113,7 +119,7 @@ export const verifyConnectState = (
   const parsed = SignedIntent.safeParse(decodePayload(payload));
   if (!parsed.success) return undefined;
   if (!equals(parsed.data.nonce, state)) return undefined;
-  if (parsed.data.gitProvider !== providerFromPath) return undefined;
+  if (parsed.data.gitProvider !== gitProvider) return undefined;
 
   return { gitProvider: parsed.data.gitProvider, host: parsed.data.host };
 };

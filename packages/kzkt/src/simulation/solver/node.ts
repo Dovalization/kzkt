@@ -507,13 +507,16 @@ export interface SettledNode {
   concurrencyLimit: number;
 }
 
-export const toStatus = (
-  offeredRps: number,
-  utilisation: number,
-  inFlightRatio: number,
-  resolved: ResolvedCapacity,
-  replicas: number,
-): NodeState["status"] => {
+/**
+ * Takes the settled node rather than five of its readings, because four of the
+ * five were already fields of it — and unpacked, `offeredRps` and `utilisation`
+ * and `replicas` are three bare numbers a caller can transpose (CS015). Only
+ * `inFlightRatio` is derived at the call site, so only it travels alone.
+ */
+export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState["status"] => {
+  const { offeredRps, utilisation, resolved } = settled;
+  const { replicas } = settled.node;
+
   // A source has no ceiling, so it is never anything but idle or healthy.
   const hasCapacity = resolved.rpsPerReplica > 0;
 
@@ -811,13 +814,7 @@ export const toNodeState = (
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureBySegment),
     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
-    status: toStatus(
-      settled.offeredRps,
-      settled.utilisation,
-      inFlightRatio,
-      settled.resolved,
-      settled.node.replicas,
-    ),
+    status: toStatus(settled, inFlightRatio),
     // On the archetype, not on the number being non-zero: a cache configured to miss
     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
     // reading it can produce.

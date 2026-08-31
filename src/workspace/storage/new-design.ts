@@ -24,14 +24,23 @@ import { openWorkingCopy } from "@/workspace/storage/workspace";
  * picks one from a list, and both end up here.
  */
 
-export const createDesignInRepository = async (
-  workspaceId: string,
-  origin: RepositoryOrigin,
-  branch: string,
-  designPath: string,
-  title: string,
-  author: { name: string; email: string },
-): Promise<{ design: string }> => {
+export const createDesignInRepository = async ({
+  workspaceId,
+  origin,
+  branch,
+  designPath,
+  title,
+  author,
+}: {
+  workspaceId: string;
+  origin: RepositoryOrigin;
+  branch: string;
+  /** Where the new design's file goes. */
+  designPath: string;
+  /** What it is called on the canvas. */
+  title: string;
+  author: { name: string; email: string };
+}): Promise<{ design: string }> => {
   const repositoryId = toRepositoryId(origin);
 
   // Clones when this browser has never seen it, and does nothing when it has.

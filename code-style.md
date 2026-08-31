@@ -249,6 +249,30 @@ const logPosition = base.length + 1;
 
 Prefer keeping a number in the base its source hands you rather than converting for tidiness. `logPosition` stays 1-based partly because Phase 17 sources it from a Redis `INCR`, which returns 1 on its first call.
 
+### Name Interchangeable Parameters
+
+Four parameters of one primitive type take an object. Below four, the order is something a reader holds; at four it is something only the signature knows, and every transposition of them compiles.
+
+```ts
+// The compiler accepts any of the 24 orderings, and 23 of them are wrong.
+rememberBranch(workspaceId, repositoryId, designPath, branch);
+
+// One of them, now.
+rememberBranch({ workspaceId, repositoryId, designPath }, branch);
+```
+
+**Same type, not "primitive".** A `string` beside a `number` cannot be swapped silently, so the count is per type. `edgeContribution(edge, segmentId, rate, component, resolved, isWrite)` is a long list rather than an ambiguous one, and the compiler is already doing the checking.
+
+**Anywhere in the list, not adjacent.** A caller writes the whole list at once, and nothing about a parameter in the middle protects the two either side of it.
+
+**The subject stays positional.** The fix is an object for the interchangeable half, not for everything — `revertCommit(workspaceId, id, { oid, path, message, author })` keeps the leading pair every function in `refs.ts` takes, and `edgeWaitMs(edge, segmentId, { … })` still reads like the four siblings that take `(edge, segmentId, …)`.
+
+**Four is a measurement, not a preference.** Across 941 functions in this repo, three flags 55 — `clamp(value, min, max)`, `lerp(from, to, t)`, thirteen `edge(id, from, to)` test helpers — where the order IS the convention. Four flags nine, of which eight are functions nobody can call from memory.
+
+Two shapes were tried and rejected, and the reasoning is the useful part. **Length alone** flags `renderEdges`, whose eleven parameters are eleven distinct object types, so every transposition is already a type error. **The call-site reading** — three or more adjacent bare literals — finds 322 sites here and is almost entirely `cn(…)`, `join(…)` and `resolve(…)`, where positional strings are the point.
+
+Enforcement: Test/script-enforced, `CS015`.
+
 ### Name Complex Conditions
 
 Name complex booleans before JSX or branching.
@@ -1416,6 +1440,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Exported helper signatures           | Test/script-enforced | `CS006`, `CS007`                   |
 | File size budget                     | Test/script-enforced | `CS011`                            |
 | Function length                      | Reported at `info`   | `CS012`                            |
+| Interchangeable parameter lists      | Test/script-enforced | `CS015`                            |
 | Comment path references resolve      | Test/script-enforced | `CS013`                            |
 | Predicate-shaped booleans            | Test/script-enforced | `PR002`, `PR003`                   |
 | Complex JSX conditions               | Test/script-enforced | `PR004`                            |
@@ -1435,17 +1460,17 @@ Do not imply a rule is automated when it is only a review preference.
 
 `pnpm check:style-rules` is the project-specific Oracle-style checker. It covers rules that are too semantic for stock ESLint:
 
-| Family | Scope                                                                                                |
-| ------ | ---------------------------------------------------------------------------------------------------- |
-| `CS`   | assertions, exported helper signatures, Result shape, comments, literals, branch shape, size budgets |
-| `RC`   | exported component declarations, file order, form conventions, motion conventions                    |
-| `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape                       |
-| `ST`   | Zustand selector shape, derived state, pending UI state, hook return shape                           |
-| `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                   |
-| `ZD`   | raw JSON and static JSON boundary parsing                                                            |
-| `AX`   | clickable semantics, image alt text, icon-button names                                               |
-| `BD`   | the server/client boundary ESLint cannot see                                                         |
-| `PU`   | context purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see   |
+| Family | Scope                                                                                                                 |
+| ------ | --------------------------------------------------------------------------------------------------------------------- |
+| `CS`   | assertions, exported helper signatures, Result shape, comments, literals, branch shape, size budgets, parameter lists |
+| `RC`   | exported component declarations, file order, form conventions, motion conventions                                     |
+| `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape                                        |
+| `ST`   | Zustand selector shape, derived state, pending UI state, hook return shape                                            |
+| `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                                    |
+| `ZD`   | raw JSON and static JSON boundary parsing                                                                             |
+| `AX`   | clickable semantics, image alt text, icon-button names                                                                |
+| `BD`   | the server/client boundary ESLint cannot see                                                                          |
+| `PU`   | context purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see                    |
 
 Use `pnpm check:style-rules --family RC` to run one family while iterating, and
 `--quiet` to print only failures — which is what the pre-commit hook does.

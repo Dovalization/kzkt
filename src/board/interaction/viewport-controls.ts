@@ -140,13 +140,15 @@ export function attachViewportControls({
       .dispatch({ op: "setReplicas", nodeId, replicas }, `scaled to ${String(replicas)}`);
   };
 
+  // Two ends rather than five strings: `connect(fromPort, fromNode, …)`
+  // compiles and draws an edge between the wrong things (CS015). `from` takes
+  // the gesture's own field names so the live gesture passes straight in.
   const connect = (
-    fromNode: string,
-    fromPort: string,
-    fromSide: EdgeSide,
-    toNode: string,
-    toPort: string | undefined,
+    from: { fromNode: string; fromPort: string; fromSide: EdgeSide },
+    to: { node: string; port: string | undefined },
   ) => {
+    const { fromNode, fromPort, fromSide } = from;
+    const { node: toNode, port: toPort } = to;
     // The thing being connected TO decides, per `ComponentDefinition.inboundEdgeMode`.
     const target = nodeById(design.getState().design, toNode);
     const mode = (target ? components.get(target.component) : undefined)?.inboundEdgeMode;
@@ -402,13 +404,10 @@ export function attachViewportControls({
     // connection.
     const targetNode = hitNodeId(target);
     if (targetNode !== undefined && targetNode !== gesture.fromNode) {
-      connect(
-        gesture.fromNode,
-        gesture.fromPort,
-        gesture.fromSide,
-        targetNode,
-        target?.kind === "port" ? target.port : undefined,
-      );
+      connect(gesture, {
+        node: targetNode,
+        port: target?.kind === "port" ? target.port : undefined,
+      });
       return;
     }
 

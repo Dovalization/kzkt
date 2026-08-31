@@ -32,7 +32,20 @@ import "client-only";
  * branch that crossed between them would point one account's canvas at the
  * other's history.
  */
-const key = (workspaceId: string, repositoryId: string, designPath: string): string =>
+/**
+ * What a remembered branch is filed under — one design, in one browser.
+ *
+ * One argument rather than three, because three interchangeable strings is a
+ * call a transposition survives (CS015): `rememberBranch(repositoryId,
+ * workspaceId, …)` compiles and files the branch under a key nothing reads.
+ */
+export interface BranchKey {
+  workspaceId: string;
+  repositoryId: string;
+  designPath: string;
+}
+
+const key = ({ workspaceId, repositoryId, designPath }: BranchKey): string =>
   `kzkt.branch.${workspaceId}.${repositoryId}.${designPath}`;
 
 /**
@@ -43,43 +56,30 @@ const key = (workspaceId: string, repositoryId: string, designPath: string): str
  * default IS still build a correct link. `DesignLink` is that caller: it has a
  * repository row, not a `RepositoryHome`, and cannot ask.
  */
-export const forgetBranch = (
-  workspaceId: string,
-  repositoryId: string,
-  designPath: string,
-): void => {
+export const forgetBranch = (branchKey: BranchKey): void => {
   try {
-    localStorage.removeItem(key(workspaceId, repositoryId, designPath));
+    localStorage.removeItem(key(branchKey));
   } catch {
     return;
   }
 };
 
-export const rememberBranch = (
-  workspaceId: string,
-  repositoryId: string,
-  designPath: string,
-  branch: string,
-): void => {
+export const rememberBranch = (branchKey: BranchKey, branch: string): void => {
   /*
    * Swallowed, because a browser can refuse this and none of it is worth a
    * failed action: Safari's private mode throws on write, and a full quota
    * throws too. The cost of losing it is opening on the default branch.
    */
   try {
-    localStorage.setItem(key(workspaceId, repositoryId, designPath), branch);
+    localStorage.setItem(key(branchKey), branch);
   } catch {
     return;
   }
 };
 
-export const recallBranch = (
-  workspaceId: string,
-  repositoryId: string,
-  designPath: string,
-): string | undefined => {
+export const recallBranch = (branchKey: BranchKey): string | undefined => {
   try {
-    return localStorage.getItem(key(workspaceId, repositoryId, designPath)) ?? undefined;
+    return localStorage.getItem(key(branchKey)) ?? undefined;
   } catch {
     return undefined;
   }

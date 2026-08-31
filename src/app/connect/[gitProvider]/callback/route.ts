@@ -39,12 +39,12 @@ export async function GET(
   const fromPath = GitProvider.safeParse((await params).gitProvider);
   if (!fromPath.success) return spent(connectionsWith(request, "unknown-provider"));
 
-  const intent = verifyConnectState(
-    request.cookies.get(CONNECT_COOKIE)?.value,
-    request.nextUrl.searchParams.get("state"),
-    fromPath.data,
-    env.AUTH_SECRET ?? "",
-  );
+  const intent = verifyConnectState({
+    cookie: request.cookies.get(CONNECT_COOKIE)?.value,
+    state: request.nextUrl.searchParams.get("state"),
+    gitProvider: fromPath.data,
+    secret: env.AUTH_SECRET ?? "",
+  });
   if (!intent) return spent(connectionsWith(request, "state"));
 
   const code = request.nextUrl.searchParams.get("code");

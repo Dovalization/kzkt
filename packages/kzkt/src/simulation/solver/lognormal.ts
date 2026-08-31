@@ -203,12 +203,31 @@ export function exceedance(p50: number, p99: number, thresholdMs: number): numbe
  * no-p50 fallback widens the exponential tail instead —
  * `ln(1 − q^(1/N)) / ln(1 − q)` applied to the track's own value.
  */
-export function maxOfN(p50: number, p99: number, q: number, n: number): number {
-  const single = q <= 0.5 ? p50 : p99;
-  if (n <= 1 || single <= 0) return single;
+/**
+ * Which quantile is being read, and across how many calls made at once.
+ *
+ * Named because the pair before it is two numbers too — `maxOfN(p50, p99, q,
+ * n)` was four in a row, and any transposition of them compiles (CS015). The
+ * fitted pair stays positional, as it is on `toSigma`, `toMean`, `exceedance`
+ * and `interpolateP95`; this is the half with nothing to tell it apart.
+ */
+export interface ParallelQuantile {
+  quantile: number;
+  /** `1` is a single call, and returns the track value exactly. */
+  parallelCalls: number;
+}
+
+export function maxOfN(
+  p50: number,
+  p99: number,
+  { quantile, parallelCalls }: ParallelQuantile,
+): number {
+  const single = quantile <= 0.5 ? p50 : p99;
+  if (parallelCalls <= 1 || single <= 0) return single;
   if (p99 <= p50) return single;
 
-  if (p50 <= 0) return single * (Math.log(1 - q ** (1 / n)) / Math.log(1 - q));
+  const level = quantile ** (1 / parallelCalls);
+  if (p50 <= 0) return single * (Math.log(1 - level) / Math.log(1 - quantile));
 
-  return p50 * Math.exp(toSigma(p50, p99) * normalQuantile(q ** (1 / n)));
+  return p50 * Math.exp(toSigma(p50, p99) * normalQuantile(level));
 }

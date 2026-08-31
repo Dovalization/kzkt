@@ -387,10 +387,9 @@ export const edgeFailureRate = (
 export const edgeWaitMs = (
   edge: Edge,
   segmentId: string,
-  target: LatencyPair,
-  failureRate: number,
-  quantile: number,
+  call: { target: LatencyPair; failureRate: number; quantile: number },
 ): number => {
+  const { target, failureRate, quantile } = call;
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   const attempts = edgeAttempts(edge, segmentId);
   const retryBudget = edgeRetryBudget(edge, segmentId);
@@ -401,7 +400,7 @@ export const edgeWaitMs = (
   // identical to the bit.
   const singleWaitMs = quantile <= 0.5 ? target.p50Ms : target.p99Ms;
   const attemptedWaitMs = isRetried(attempts, failureRate)
-    ? retriedWaitMs(target, timeoutMs, failureRate, attempts, quantile)
+    ? retriedWaitMs({ target, timeoutMs, failureRate, attempts, quantile })
     : timeoutMs === undefined
       ? singleWaitMs
       : Math.min(singleWaitMs, timeoutMs);
@@ -475,10 +474,11 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
       // Both tracks widened before the wait is read, because the retried total
       // is a distribution now and needs a pair rather than one point of one.
       const widened = {
-        p50Ms: maxOfN(target.p50Ms, target.p99Ms, TRACKS.p50, fanout),
-        p99Ms: maxOfN(target.p50Ms, target.p99Ms, TRACKS.p99, fanout),
+        p50Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: TRACKS.p50, parallelCalls: fanout }),
+        p99Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: TRACKS.p99, parallelCalls: fanout }),
       };
-      const waitAt = (q: number) => edgeWaitMs(edge, segmentId, widened, failure, q);
+      const waitAt = (quantile: number) =>
+        edgeWaitMs(edge, segmentId, { target: widened, failureRate: failure, quantile });
 
       return {
         segmentId,

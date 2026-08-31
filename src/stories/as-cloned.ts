@@ -20,26 +20,39 @@ import { initRepository, writeFile } from "@/workspace/storage/working-tree";
  * what a clone leaves behind and what every "is this pushed" question is
  * answered from, so a fixture without it would show every commit as unpushed.
  */
-export const asCloned = async (
-  workspaceId: string,
-  id: string,
-  branch: string,
-  designPath: string,
-  text: string,
-  projectPath: string,
-): Promise<string | undefined> => {
-  await initRepository(workspaceId, id);
-  await recordOrigin(workspaceId, id, { gitProvider: "github", host: "github.com", projectPath });
-  await writeFile(workspaceId, id, designPath, text);
+export const asCloned = async ({
+  workspaceId,
+  repositoryId,
+  branch,
+  designPath,
+  text,
+  projectPath,
+}: {
+  workspaceId: string;
+  repositoryId: string;
+  branch: string;
+  /** Where the design file sits in the repository. */
+  designPath: string;
+  /** What that file holds. */
+  text: string;
+  projectPath: string;
+}): Promise<string | undefined> => {
+  await initRepository(workspaceId, repositoryId);
+  await recordOrigin(workspaceId, repositoryId, {
+    gitProvider: "github",
+    host: "github.com",
+    projectPath,
+  });
+  await writeFile(workspaceId, repositoryId, designPath, text);
 
-  const oid = await commit(workspaceId, id, "Add checkout", {
+  const oid = await commit(workspaceId, repositoryId, "Add checkout", {
     name: "Ada Lovelace",
     email: "ada@example.com",
   });
 
   await writeRef({
     fs: workspaceFilesystem(workspaceId),
-    dir: `/${id}`,
+    dir: `/${repositoryId}`,
     ref: `refs/remotes/origin/${branch}`,
     value: oid ?? "",
     force: true,
@@ -67,13 +80,13 @@ export const seededRepository = (workspaceId: string) => async () => {
   const { repositoryId, designPath, remote } = scene.design.repository;
   if (!remote) return {};
 
-  const oid = await asCloned(
+  const oid = await asCloned({
     workspaceId,
     repositoryId,
-    remote.branch,
+    branch: remote.branch,
     designPath,
-    remote.text,
-    remote.projectPath,
-  );
+    text: remote.text,
+    projectPath: remote.projectPath,
+  });
   return { oid };
 };

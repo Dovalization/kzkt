@@ -50,7 +50,12 @@ export const useDesignHref = (
    */
   const remembered = useSyncExternalStore(
     subscribeToNothing,
-    () => recallBranch(workspaceId, repository.repository.id, toDesignPath(design)),
+    () =>
+      recallBranch({
+        workspaceId,
+        repositoryId: repository.repository.id,
+        designPath: toDesignPath(design),
+      }),
     () => undefined,
   );
 
