@@ -37,6 +37,21 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **A hot shard's ceiling became the machine it lives on (2026-08-31), and
+ * nothing here moved.** `toCapacity` took one shard's ceiling as
+ * `evenKeyRps / shardCount` — the fleet's throughput split evenly among
+ * partitions — which is the same number wherever the leader bound binds and
+ * wrong wherever there are more partitions than machines. This corpus is
+ * untouched for the reason it was untouched by `writeCostMultiplier`: it holds
+ * no sharded datastore with a skewed key, so `hottestShardShare` is 1 at every
+ * node in it and both forms reduce to `evenKeyRps`.
+ *
+ * What DID move is one node in the registry — `feed.read-path`'s `posts`, from
+ * 6,761 to 13,521 rps — and the scenario around it, because its lesson had been
+ * resting on the store being reported at half strength. The full derivation,
+ * the blast radius across every starter and golden file, and the two repairs
+ * ruled out on the way are in `docs/scoping/scope-sharding.md`.
+ *
  * **Nothing here moved for the retried-wait convolution (2026-08-31), and that
  * is the fixture rather than the change.** `edgeWaitMs` stopped multiplying a
  * mean attempt count by a quantile and now inverts the mixture of per-attempt

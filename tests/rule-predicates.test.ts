@@ -234,39 +234,47 @@ describe("matchesNode", () => {
     // over its ceiling BECAUSE of skew from one that is simply busy, and the
     // old `hottestShardUtilisation` was algebraically `utilisation`, so it
     // could not either.
+    // TWO replicas, and the number is load-bearing since 2026-08-31: a hot
+    // partition on a single machine costs nothing, because one machine is all
+    // you had either way. `skewPenalty` is bounded by `min(replicas, shards)`
+    // now — you can only waste the machines you have — so a one-replica store
+    // reads 1.00 and this fixture had no skew to separate from load at all.
+    // `docs/scoping/scope-sharding.md` §3.
     const skewed = design(
-      [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.8 } }],
+      [{ id: "db", component: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } }],
       [],
     );
     const skewIsTheCause: NodePredicate = {
       node: { utilisation: { gte: 1 }, evenlyDistributedUtilisation: { lt: 1 } },
     };
 
-    // 4×: over its ceiling at 227%, but only 67% of what an even key could
+    // 8×: over its ceiling at 113%, but only 67% of what an even key could
     // serve. The skew is what put it over, so the rule has something to say.
-    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 4))).toBe(true);
+    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 8))).toBe(true);
     expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 0))).toBe(false);
 
-    // 8×: over even on the counterfactual, so the two-bound form stands down —
+    // 16×: over even on the counterfactual, so the two-bound form stands down —
     // at exactly the load where the skew is costing the most. That blind spot
     // is why the shipped rule matches `skewPenalty`, the RATIO, instead.
-    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 8))).toBe(false);
+    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 16))).toBe(false);
   });
 
   it("keeps the skew penalty matchable however overloaded the baseline is", () => {
-    // The ratio is load-independent — shardCount × hottestShardShare, a
-    // property of the key — so "over its ceiling AND skew costs half again"
-    // fires at 4× and still at 8×, where the two-bound form above went quiet.
+    // The ratio is load-independent — it is a property of the key and the
+    // fleet, not of the traffic — so "over its ceiling AND skew costs half
+    // again" fires at 8× and still at 16×, where the two-bound form above went
+    // quiet. It is no longer independent of REPLICAS, which it was until the
+    // ceiling became one machine rather than a share of the fleet.
     const skewed = design(
-      [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.8 } }],
+      [{ id: "db", component: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } }],
       [],
     );
     const skewCostsPlenty: NodePredicate = {
       node: { utilisation: { gte: 1 }, skewPenalty: { gte: 1.5 } },
     };
 
-    expect(matchesNode(nodeIn(skewed, "db"), skewCostsPlenty, contextFor(skewed, 4))).toBe(true);
     expect(matchesNode(nodeIn(skewed, "db"), skewCostsPlenty, contextFor(skewed, 8))).toBe(true);
+    expect(matchesNode(nodeIn(skewed, "db"), skewCostsPlenty, contextFor(skewed, 16))).toBe(true);
     expect(matchesNode(nodeIn(skewed, "db"), skewCostsPlenty, contextFor(skewed, 0))).toBe(false);
   });
 

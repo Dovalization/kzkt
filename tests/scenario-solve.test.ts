@@ -35,10 +35,10 @@ describe("solving the feed scenario", () => {
       { components: COMPONENTS },
     );
 
-    // 2,000 rps declared, and all of it arrives. A `source` that stopped
+    // 4,000 rps declared, and all of it arrives. A `source` that stopped
     // matching the starter's entry node would read as 0 here rather than as an
     // error anywhere.
-    expect(result.system.totalRps).toBe(2000);
+    expect(result.system.totalRps).toBe(4000);
     // The base-rate floor of the components on the path, not a design fault:
     // nothing is over capacity at 1x. It was exactly zero while this scenario
     // seeded a lone client, which had no path to have a floor.
@@ -48,12 +48,12 @@ describe("solving the feed scenario", () => {
 
   it("splits it 95/5, which is what the panel and the solver both read", () => {
     // The shares the YAML declares, resolved through the same helper the bar
-    // uses. 0.95 x 2000 and 0.05 x 2000 — the arithmetic is the point.
+    // uses. 0.95 x 4000 and 0.05 x 4000 — the arithmetic is the point.
     const entries = toSegmentEntryRates(scenario.workload, 1);
 
     expect(entries.map((entry) => [entry.kind, entry.rps])).toEqual([
-      ["read", 1900],
-      ["write", 100],
+      ["read", 3800],
+      ["write", 200],
     ]);
     expect(entries.every((entry) => entry.source === SCENARIO_ENTRY_NODE_ID)).toBe(true);
   });
@@ -64,9 +64,9 @@ describe("solving the feed scenario", () => {
       { components: COMPONENTS },
     );
 
-    expect(result.system.totalRps).toBe(8000);
+    expect(result.system.totalRps).toBe(16000);
     expect(toSegmentEntryRates(scenario.workload, 4).map((entry) => entry.rps)).toEqual([
-      7600, 400,
+      15200, 800,
     ]);
   });
 
@@ -131,7 +131,7 @@ const statuses = (readings: ReturnType<typeof gradeSlos>) =>
 describe.each([
   { id: "ingest.write-path", rps: 5000, split: [4850, 150] },
   { id: "checkout.fan-out", rps: 1200, split: [780, 420] },
-  { id: "feed.read-path", rps: 2000, split: [1900, 100] },
+  { id: "feed.read-path", rps: 4000, split: [3800, 200] },
 ])("$id's declared load", ({ id, rps, split }) => {
   const scenario = scenarioOrThrow(id);
 

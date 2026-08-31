@@ -20,7 +20,7 @@ nodes:
   feed:
     component: compute.app_server
     label: Feed API
-    replicas: 4
+    replicas: 8
   graph:
     component: storage.nosql
     label: Follow graph
@@ -93,7 +93,7 @@ edges:
     mode: sync
     fanout: 1
 workload:
-  rps: 2000
+  rps: 4000
   segments:
     read:
       label: Reads

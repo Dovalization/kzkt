@@ -38,10 +38,17 @@ starter:
     - id: edge
       component: net.load_balancer
       replicas: 2
+    # Eight, and the number is the scenario rather than a detail of it. At four
+    # the app server is 12,000 rps against a store that cannot fall below
+    # 12,000 — so IT gives way first and the hot partition never gets to be the
+    # problem this scenario is named after. The old capacity formula hid that
+    # by reporting the store at half its strength (2026-08-31,
+    # `docs/scoping/scope-sharding.md`); with the store reported honestly, the
+    # front end has to be big enough for the store to be the story.
     - id: feed
       label: Feed API
       component: compute.app_server
-      replicas: 4
+      replicas: 8
     - id: graph
       label: Follow graph
       component: storage.nosql
@@ -113,8 +120,13 @@ starter:
     posts: { x: 288, y: 0 }
     authors: { x: 288, y: 168 }
 
+# 4,000 rather than 2,000, for the same reason `feed` is eight rather than four:
+# at the old figure the hot partition tops out at 84% across the whole slider,
+# so the design never reaches the state the brief describes. This is the rate at
+# which it holds to 4x and gives way at 8x — the shape it always had, now
+# produced by the design rather than by an under-reported store.
 workload:
-  rps: 2000
+  rps: 4000
   segments:
     - id: read
       label: Reads

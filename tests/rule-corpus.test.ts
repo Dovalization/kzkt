@@ -257,18 +257,30 @@ const CASES: RuleCase[] = [
   },
   {
     ruleId: "datastore.hot-partition",
-    // Replicas relieve skew only up to the leader bound — one machine per
-    // shard. This repair works because the store started at one replica;
-    // past `shardCount` of them the lever stops moving, which is the claim
-    // the component's own `caveats` makes.
-    repair: "scale the store, which relieves skew until the leader bound",
+    /*
+     * **Re-keying, because scaling stopped working on 2026-08-31.** The repair
+     * here used to be "scale the store, which relieves skew until the leader
+     * bound", and it worked because the hot shard's ceiling was a share of the
+     * fleet — so a bigger fleet meant a bigger share. It is the machine the
+     * shard lives on now, and adding machines does not add machines to one
+     * partition: this store reads the same utilisation at two replicas and at
+     * twenty-four.
+     *
+     * Which is the thing `docs/SCHEMA.md` says `keySkew` exists for. The
+     * repair that is left is the real one — spread the key.
+     *
+     * Two replicas rather than one, and that is load-bearing too: a hot
+     * partition on a single machine costs nothing, because one machine is all
+     * there ever was. `skewPenalty` reads exactly 1.00 at one replica now.
+     */
+    repair: "re-key so the load spreads, which is the only lever left",
     trips: {
-      design: design([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
-      trafficFactor: 4,
+      design: design([CLIENT, store(2, { keySkew: 0.8 })], [edge("client-db", "client", "db")]),
+      trafficFactor: 8,
     },
     repaired: {
-      design: design([CLIENT, store(6, { keySkew: 0.6 })], [edge("client-db", "client", "db")]),
-      trafficFactor: 4,
+      design: design([CLIENT, store(2, { keySkew: 0.3 })], [edge("client-db", "client", "db")]),
+      trafficFactor: 8,
     },
   },
   {
@@ -688,11 +700,11 @@ describe("what the rules deliberately do not say", () => {
     // the loads where the skew does the most damage. The penalty RATIO does
     // not care how overloaded the baseline is.
     const compounded = design(
-      [CLIENT, store(1, { keySkew: 0.6 })],
+      [CLIENT, store(2, { keySkew: 0.8 })],
       [edge("client-db", "client", "db")],
     );
 
-    expect(firedOn(compounded, 8)).toContain("datastore.hot-partition");
+    expect(firedOn(compounded, 16)).toContain("datastore.hot-partition");
   });
 
   it("hot-partition: nothing about a store that is only leader-bound", () => {

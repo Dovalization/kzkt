@@ -310,6 +310,29 @@ export interface Capacity {
  * At `keySkew` 0 the hottest shard takes `1/shardCount`. At 1 it takes
  * everything, and the effective capacity is a single shard's.
  *
+ * **What a single shard's is, is the machine it lives on.** This divided
+ * `evenKeyRps` by `shardCount` instead — the fleet's throughput split evenly
+ * among partitions — which is the same number exactly where the leader bound
+ * binds, because there `evenKeyRps / shardCount` IS `rpsPerReplica`. Where it
+ * does not bind, which is every deployment with more partitions than machines,
+ * it handed the hot partition a slice of the fleet: a four-shard store on two
+ * replicas gave its hot shard 6,000 rps when the box it sits on can serve
+ * 12,000. A partition lives on one machine, and a partition taking most of the
+ * traffic gets most of that machine — the others sharing the box are, by the
+ * definition of a hot key, quiet.
+ *
+ * So the ceiling is `rpsPerReplica`, and `min` against `evenKeyRps` keeps the
+ * fleet's own total as the other bound. The two forms agree at every point the
+ * old one was right and part company only where it gave a shard less than a
+ * box, which is the evidence for the change rather than the claim: a
+ * replacement agreeing nowhere would be a different model, and one agreeing
+ * everywhere would be a no-op. `docs/scoping/scope-sharding.md` §3.
+ *
+ * One consequence to know before reading `skewPenalty`: it used to reduce to
+ * `1 + keySkew × (shardCount − 1)`, independent of `replicas` entirely, and it
+ * no longer does. It grows with replicas now — add machines a hot partition
+ * cannot reach and the unreachable share genuinely grows.
+ *
  * A shard is also a unit of serialisation, and that is the leader bound: one
  * partition's traffic lands on one replica's worth of machine, so a single
  * shard can never serve more than `rpsPerReplica` no matter how many replicas
@@ -335,12 +358,17 @@ export function toCapacity(node: NodeInstance, resolved: ResolvedCapacity): Capa
   const evenKeyRps =
     shardCount > 1 ? Math.min(nominalRps, shardCount * resolved.rpsPerReplica) : nominalRps;
 
+  // An unsharded store's single "shard" is the whole keyspace and lives on
+  // EVERY replica, which is why it takes the fleet's total rather than one
+  // machine — the same reading that keeps the leader bound off it above.
+  const oneShardCeiling = shardCount > 1 ? resolved.rpsPerReplica : nominalRps;
+
   return {
     nominalRps,
     evenKeyRps,
     shardCount,
     hottestShardShare,
-    effectiveRps: evenKeyRps / (shardCount * hottestShardShare),
+    effectiveRps: Math.min(evenKeyRps, oneShardCeiling / hottestShardShare),
     costUnits: resolved.costUnits * node.replicas,
   };
 }

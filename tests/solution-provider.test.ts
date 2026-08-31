@@ -83,8 +83,8 @@ describe("solving a scenario-seeded design", () => {
       { components: REGISTRY },
     );
 
-    // 95% of 2000, not 999,999 — the decoy never reaches solve().
-    expect(result.nodes[SCENARIO_ENTRY_NODE_ID]?.offeredRps).toBeCloseTo(2000, 6);
+    // 4,000 from the scenario, not 999,999 — the decoy never reaches solve().
+    expect(result.nodes[SCENARIO_ENTRY_NODE_ID]?.offeredRps).toBeCloseTo(4000, 6);
   });
 
   it("still reflects an ordinary edit, the same as any other design", () => {

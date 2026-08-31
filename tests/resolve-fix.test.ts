@@ -334,38 +334,39 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
-  it("datastore.hot-partition: bumps replicas alone, below the leader bound", () => {
-    // storage.nosql: rpsPerReplica 12000, default shardCount 4. At keySkew
-    // 0.6, hottestShardShare is 0.7, so one replica reaches only ~4286rps —
-    // trafficFactor 4 offers 8000, well within what two replicas can serve
-    // without shardCount needing to move at all.
+  it("datastore.hot-partition: replicas alone never clears it, at any count", () => {
+    /*
+     * **This used to be "bumps replicas alone, below the leader bound"**, and
+     * that branch became unreachable for this rule on 2026-08-31. The hot
+     * shard's ceiling is the machine it lives on now, so once the partition
+     * binds, utilisation stops moving with the fleet: the store below reads the
+     * same percentage at two replicas and at twenty-four.
+     *
+     * The two clauses cannot both be satisfied any other way. `skewPenalty` is
+     * `evenKeyRps / effectiveRps`, so a penalty above 1 IS the statement that
+     * capacity is pinned by the hot shard rather than by the fleet — and a
+     * lever that only grows the fleet cannot touch it.
+     *
+     * Asserted rather than deleted, because "replicas do not fix a hot
+     * partition" is the claim `docs/SCHEMA.md` has made for `keySkew` since day
+     * one and the model only started honouring here.
+     */
     const rule = ruleFor("datastore.hot-partition");
-    const design: Design = {
+    const withReplicas = (replicas: number): Design => ({
       schema: "sdc/design@1",
-      title: "Hot key, room to grow",
+      title: "Hot key, more machines",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.6 } },
+        { id: "db", component: "storage.nosql", replicas, params: { keySkew: 0.8 } },
       ],
       edges: [edge("client-db", "client", "db")],
-    };
-    const { input, solution } = solveDesign(design, 4);
+    });
 
-    const [finding] = findingsAt(rule, design, 4);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
-    expect(subject).toEqual({ kind: "node", id: "db" });
-
-    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 2 },
-    ]);
-
-    const repaired = applyFix(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS, solution, input),
-    );
-    expect(findingsAt(rule, repaired, 4)).toEqual([]);
+    [2, 4, 8, 24].forEach((replicas) => {
+      expect(findingsAt(rule, withReplicas(replicas), 8).map((each) => each.ruleId)).toEqual([
+        "datastore.hot-partition",
+      ]);
+    });
   });
 
   it("datastore.hot-partition: raises shardCount too, past the leader bound", () => {
@@ -589,7 +590,7 @@ describe("resolveFix", () => {
       title: "Hot key, no fix reachable",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0.6 } },
+        { id: "db", component: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } },
       ],
       edges: [edge("client-db", "client", "db")],
     };
