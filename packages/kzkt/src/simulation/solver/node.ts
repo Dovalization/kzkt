@@ -789,9 +789,18 @@ export const toNodeState = (
     ...(settled.resolved.ceilingFromConcurrency && settled.concurrencyLimit > 0
       ? { occupancy: { inFlight, limit: settled.concurrencyLimit } }
       : {}),
-    // One number for two populations: the requests that get served wait this
-    // long, the ones shed above fail fast. Splitting them needs a second
-    // latency field, and nothing reads one yet.
+    // The SERVED population's wait. A request shed at the door fails fast and
+    // is not in this number, which is the right reading rather than a gap: the
+    // alternative is an average over two populations, one of which waited
+    // essentially nothing, and that describes neither.
+    //
+    // This once said the split "needs a second latency field, and nothing reads
+    // one yet". It does not. The shed population is already published, and by
+    // the field that means it — `shedRate` combines into `nodeFailureRate`, so
+    // `errorBreakdown.nodeRate` IS the share refused here, separated from what
+    // this node inherited. A store at 4x reports 55% and `nodeRate` carries all
+    // of it. A second latency field would report roughly zero for requests that
+    // never entered, which is a number with nothing in it.
     latencyMs,
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureBySegment),

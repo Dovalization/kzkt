@@ -246,3 +246,124 @@ describe("per-segment timeout rate", () => {
     });
   });
 });
+
+/**
+ * The per-segment wait and critical-path flag on `EdgeState.bySegment`.
+ *
+ * Computed by `edgeSegmentLoads` since the walk gained two tracks, then
+ * discarded at `worstWaitAt`'s collapse because nothing could read them. A
+ * board has room for one number; the edge panel has room for the rest.
+ *
+ * The asymmetry is the whole reason the vector exists, so the test makes it
+ * real rather than asserting on a corpus design where reads and writes happen
+ * to wait the same amount: one timeout per segment, and the two diverge.
+ */
+describe("per-segment wait", () => {
+  const READ_WRITE: SolveInput["workload"] = {
+    rps: 2000,
+    segments: [
+      { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.5 } },
+      { id: "write", label: "Writes", source: "client", kind: "write", rate: { share: 0.5 } },
+    ],
+  };
+
+  /** Reads truncate at 8ms, writes at 400 — so the same edge waits two amounts. */
+  const splitTimeout = designOf(
+    [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "api", component: "compute.app_server", replicas: 6 },
+      { id: "db", component: "storage.nosql", replicas: 4 },
+    ],
+    [
+      edge("client-api", "client", "api"),
+      edge("api-db", "api", "db", {
+        timeoutMs: { bySegment: { read: 8, write: 400 } },
+      }),
+    ],
+  );
+
+  const solved = () =>
+    solve(
+      { design: splitTimeout, workload: READ_WRITE, registryVersion: "test", trafficFactor: 1 },
+      components,
+    ).edges["api-db"];
+
+  it("says what each segment waits, where the headline says one thing", () => {
+    const state = solved();
+    const read = state?.bySegment?.read;
+    const write = state?.bySegment?.write;
+
+    // The store answers in 18.8ms, so the 8ms timeout truncates reads and the
+    // 400ms one leaves writes alone. One edge, two waits, and the headline
+    // above can only report one of them.
+    expect(read?.waitMs?.p99 ?? 0).toBeCloseTo(8, 9);
+    expect(write?.waitMs?.p99 ?? 0).toBeCloseTo(18.782608695652172, 9);
+  });
+
+  it("keeps the headline as the worst segment's, not an average of them", () => {
+    const state = solved();
+    const perSegment = Object.values(state?.bySegment ?? {}).flatMap((each) =>
+      each.waitMs ? [each.waitMs.p99] : [],
+    );
+
+    expect(state?.callerWaitMs?.p99).toBe(Math.max(...perSegment));
+  });
+
+  it("is absent on an unawaited async edge, exactly as the headline is", () => {
+    // Outside the caller's budget entirely, so there is no wait rather than a
+    // wait of zero — the same reasoning `EdgeState.callerWaitMs` gives.
+    const fireAndForget = designOf(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "q", component: "queue.broker", replicas: 2 },
+      ],
+      [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
+    );
+    const state = solve(at(fireAndForget, 1), components).edges["api-q"];
+
+    expect(state?.callerWaitMs).toBeUndefined();
+    Object.values(state?.bySegment ?? {}).forEach((each) => {
+      expect(each.waitMs).toBeUndefined();
+      expect(each.setsCallerWait).toBeUndefined();
+    });
+  });
+
+  it("marks the critical path per segment, so a sibling can win for one only", () => {
+    /*
+     * Two children of one caller, and a timeout that reverses which is slower
+     * depending on the segment: `slow` is capped at 30ms for writes, so for
+     * writes the otherwise-quicker `fast` sets the wait instead.
+     */
+    const reversing = designOf(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 8 },
+        { id: "slow", component: "storage.sql", replicas: 4 },
+        { id: "fast", component: "cache.redis", replicas: 4 },
+      ],
+      [
+        edge("client-api", "client", "api"),
+        edge("api-slow", "api", "slow", { timeoutMs: { bySegment: { write: 3 } } }),
+        edge("api-fast", "api", "fast"),
+      ],
+    );
+    const solution = solve(
+      { design: reversing, workload: READ_WRITE, registryVersion: "test", trafficFactor: 1 },
+      components,
+    );
+
+    const slow = solution.edges["api-slow"]?.bySegment;
+    const fast = solution.edges["api-fast"]?.bySegment;
+
+    // Reads: the store is slower and sets the wait.
+    expect(slow?.read?.setsCallerWait?.p99).toBe(true);
+    expect(fast?.read?.setsCallerWait?.p99).toBe(false);
+
+    // Writes: the 3ms timeout puts the store under the cache, and the flag
+    // follows — which the headline alone could never have said, because it
+    // reports one segment's answer for the whole edge.
+    expect(slow?.write?.setsCallerWait?.p99).toBe(false);
+    expect(fast?.write?.setsCallerWait?.p99).toBe(true);
+  });
+});

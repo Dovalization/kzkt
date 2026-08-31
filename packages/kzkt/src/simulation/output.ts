@@ -320,8 +320,36 @@ export interface EdgeState {
    *
    * `amplification` is not repeated here because it already falls out —
    * `attemptedRps / baseRps` for the segment is the segment's amplification.
+   *
+   * `waitMs` and `setsCallerWait` joined it once there was somewhere to read
+   * them: the edge panel breaks the segments out, where the board keeps one
+   * line. They were computed per segment and discarded at the collapse for
+   * three phases, which is the same shape as a bound nothing enforces.
    */
-  bySegment?: Record<string, { attemptedRps: number; baseRps: number; timeoutRate: number }>;
+  bySegment?: Record<
+    string,
+    {
+      attemptedRps: number;
+      baseRps: number;
+      timeoutRate: number;
+      /**
+       * What the caller waits on this edge FOR THIS SEGMENT, and whether this
+       * edge is the one it waits on.
+       *
+       * Absent together, and on the same terms as their headline
+       * counterparts: an unawaited async edge is outside the caller's budget,
+       * so there is no wait to report rather than a wait of zero.
+       *
+       * The headline keeps the worst segment's, which is one number because a
+       * board has room for one. These are what that collapse discards — and
+       * the asymmetry is the reason the vector exists: behind a cache, reads
+       * are absorbed and writes go through, so the two can wait wildly
+       * different amounts on the same edge and be critical for different ones.
+       */
+      waitMs?: { p50: number; p99: number };
+      setsCallerWait?: { p50: boolean; p99: boolean };
+    }
+  >;
   amplification: number; // attempted / base — the retry-storm number
   timeoutRate: number;
   /**

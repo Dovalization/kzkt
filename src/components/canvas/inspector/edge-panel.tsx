@@ -61,6 +61,28 @@ const MODE_OPTIONS = [
 const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefined : Number(raw));
 
 /**
+ * Which segment this edge is critical FOR, when that is not all of them.
+ *
+ * The sentence above it is true of the edge and vague about the traffic:
+ * `setsCallerWait` on the headline is the worst segment's answer, so an edge
+ * that sets the wait for writes and not for reads has always said "this is the
+ * call it is waiting on" without saying which call. Per-segment flags make the
+ * qualifier available, and it is added only when it narrows something —
+ * naming every segment would be the same sentence with a list stapled on.
+ */
+const criticalSegmentLabel = (
+  state: EdgeState,
+  segments: readonly TrafficSegment[],
+): string | undefined => {
+  const critical = segments.filter(
+    (each) => state.bySegment?.[each.id]?.setsCallerWait?.p99 === true,
+  );
+  if (critical.length === 0 || critical.length === segments.length) return undefined;
+
+  return ` for ${critical.map((each) => each.label).join(" and ")}`;
+};
+
+/**
  * Edges are first-class here.
  *
  * Fan-out is the field that moves the numbers most, and the one people reach
@@ -378,6 +400,49 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       )}
 
       {/*
+        The same readings, per segment — where the headline above is a collapse.
+
+        This is what the vector is FOR. Behind a cache, reads are absorbed and
+        writes go through untouched, so one edge can be quiet for one segment
+        and timing out on another, and the blended figure above describes
+        neither. The solver has always computed these and thrown them away at
+        the collapse; there was nowhere to put them until here.
+
+        Only past one segment, because with one the headline IS the segment and
+        a second copy of it would read as a second measurement.
+      */}
+      {state?.bySegment && segments.length > 1 && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-3 p-4">
+            {segments.map((trafficSegment) => {
+              const reading = state.bySegment?.[trafficSegment.id];
+              if (!reading) return null;
+
+              return (
+                <div key={trafficSegment.id} className="flex flex-col gap-1">
+                  <h3 className="text-sm text-foreground">{trafficSegment.label}</h3>
+                  <Reading label="carries" value={`${formatRps(reading.baseRps)} rps`} />
+                  <Reading label="attempted" value={`${formatRps(reading.attemptedRps)} rps`} />
+                  <Reading
+                    label="timeout rate"
+                    value={`${(reading.timeoutRate * 100).toFixed(1)}%`}
+                  />
+                  {reading.waitMs && (
+                    <Reading
+                      label="caller waits"
+                      value={`${reading.waitMs.p99.toFixed(1)}ms p99`}
+                      isWorse={reading.setsCallerWait?.p99 === true}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
+
+      {/*
         The critical path, stated in words rather than as a number, because it
         is a claim about which SIBLING the caller is actually blocked on — and a
         boolean printed as `true` beside four figures reads as a fifth figure.
@@ -388,7 +453,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <section className="p-4">
             <p className="text-sm leading-relaxed text-muted-foreground">
               This is the call {nodeLabel(edge.from.node, design, components)} is waiting on. Of
-              everything it calls synchronously, this one sets its p99.
+              everything it calls synchronously, this one sets its p99
+              {criticalSegmentLabel(state, segments) ?? ""}.
             </p>
           </section>
         </>

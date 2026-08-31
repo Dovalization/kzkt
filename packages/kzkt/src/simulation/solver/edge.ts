@@ -690,10 +690,12 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
  * caller waits on" is a coherent sentence about one segment, where mixing the
  * two would be a sentence about none.
  *
- * The cost is stated rather than hidden: an edge that sets the critical path
- * for a quiet segment, while a louder segment waits longer on it and loses to
- * a sibling, reports `false`. Per-segment waits would say both; `bySegment`
- * does not carry them yet, and one number is what a board has room for.
+ * The cost used to be stated and unpayable: an edge that sets the critical
+ * path for a quiet segment, while a louder segment waits longer on it and
+ * loses to a sibling, reports `false` — and there was nowhere to read the
+ * other answer. `bySegment` carries `waitMs` and `setsCallerWait` per segment
+ * now, so the headline is a collapse rather than the only figure. One number
+ * is still what a BOARD has room for; a panel has room for the rest.
  */
 const worstWaitAt = (
   loads: readonly EdgeSegmentLoad[],
@@ -816,6 +818,20 @@ const toEdgeState = (
           // `attemptWeightedTimeoutRate`. Published rather than recomputed, so
           // the per-segment figure and the total cannot disagree about one segment.
           timeoutRate: load.timeoutRate,
+          // The same two, on the same terms the headline takes them: absent on
+          // an unawaited async edge, because a caller outside the budget waits
+          // no amount rather than zero. `worstWaitAt` keeps ONE segment for the
+          // headline and this is what it discards — the wait every other
+          // segment pays, and which of them this edge is actually critical for.
+          ...(isWaitEligible(edge)
+            ? {
+                waitMs: load.waitMs,
+                setsCallerWait: {
+                  p50: critical.has(criticalKey(edge.id, load.segmentId, "p50")),
+                  p99: critical.has(criticalKey(edge.id, load.segmentId, "p99")),
+                },
+              }
+            : {}),
         },
       ]),
     ),

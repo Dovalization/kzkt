@@ -61,19 +61,19 @@ opportunity is harder than the audit said; both are wider.
 
 ## 1. The ranking, after reading the code
 
-| #      | Opp | What                           | Engine change | Numbers move | Effort | Files                           |
-| ------ | --- | ------------------------------ | ------------- | ------------ | ------ | ------------------------------- |
-| **1**  | O7  | Queue-drain finding            | **none (v1)** | no           | XS     | one `.yaml`                     |
-| **2**  | O6a | Honour `retry.budget`          | yes           | only if set  | S      | `edge.ts`, inspector            |
-| **3**  | O2  | Latency into the fixed point   | yes           | yes ↑        | M      | `graph.ts`, `solve.ts`          |
-| **4**  | O8  | Publish what is computed       | no            | no           | S      | `output.ts`, `edge.ts`, panels  |
-| **5**  | O1  | Mixture quantiles              | yes           | yes          | M      | `graph.ts`, `edge.ts`           |
-| **6**  | O4  | Retried-call tails             | yes           | yes ↑        | M      | `edge.ts`                       |
-| **7**  | O5  | Fleet-aware queueing           | yes           | yes ↓        | S      | `node.ts`, **`fix.ts`**         |
-| ~~8~~  | O3  | Tail widening under load       | —             | —            | —      | **closed 2026-08-31 — see §4**  |
-| **9**  | O9  | Priority shedding              | yes           | yes          | M      | `graph.ts`, schema              |
-| **10** | O10 | Decline again                  | none          | no           | —      | done, `docs` only               |
-| —      | O6b | A time deadline (`deadlineMs`) | yes           | only if set  | M      | schema — **stays a discussion** |
+| #      | Opp | What                           | Engine change | Numbers move | Effort | Files                                           |
+| ------ | --- | ------------------------------ | ------------- | ------------ | ------ | ----------------------------------------------- |
+| **1**  | O7  | Queue-drain finding            | **none (v1)** | no           | XS     | one `.yaml`                                     |
+| **2**  | O6a | Honour `retry.budget`          | yes           | only if set  | S      | `edge.ts`, inspector                            |
+| **3**  | O2  | Latency into the fixed point   | yes           | yes ↑        | M      | `graph.ts`, `solve.ts`                          |
+| ~~4~~  | O8  | Publish what is computed       | no            | no           | S      | **built 2026-08-31 — half of it was not a gap** |
+| **5**  | O1  | Mixture quantiles              | yes           | yes          | M      | `graph.ts`, `edge.ts`                           |
+| **6**  | O4  | Retried-call tails             | yes           | yes ↑        | M      | `edge.ts`                                       |
+| **7**  | O5  | Fleet-aware queueing           | yes           | yes ↓        | S      | `node.ts`, **`fix.ts`**                         |
+| ~~8~~  | O3  | Tail widening under load       | —             | —            | —      | **closed 2026-08-31 — see §4**                  |
+| **9**  | O9  | Priority shedding              | yes           | yes          | M      | `graph.ts`, schema                              |
+| **10** | O10 | Decline again                  | none          | no           | —      | done, `docs` only                               |
+| —      | O6b | A time deadline (`deadlineMs`) | yes           | only if set  | M      | schema — **stays a discussion**                 |
 
 ## 2. Each one, against the code
 
@@ -182,6 +182,25 @@ Two gaps, both plumbing:
   already knows the split.
 
 Both are additive optional fields. No settled number moves; the panels grow a row.
+
+**Built 2026-08-31, and the second half turned out not to be a gap.** The shed population is
+already published, by the field that means it: `shedRate` combines into `nodeFailureRate`, so
+`errorBreakdown.nodeRate` IS the refused share, separated from what the node inherited. Measured
+on a store at 4x — 55% offered but not served, 55% `errorRate`, all of it `nodeRate`. A second
+latency field would report roughly zero for requests that never entered. The comment claiming the
+gap is corrected instead.
+
+The first half was real and one thing more: `EdgeState.bySegment` now carries `waitMs` AND
+`setsCallerWait`, since `criticalEdges` was already keyed by `(edge, segment, track)` and
+throwing two thirds of that away. Both are absent on an unawaited async edge, on the same terms
+as their headline counterparts.
+
+**And the surface came with it, deliberately.** `bySegment` has live readers on the board
+(`edge-marks.ts` builds its flow tracks from it) but nothing rendered the per-segment figures, so
+adding a field and stopping would have been the shape this project keeps finding — a value
+computed, published, and read by nothing. The edge panel breaks the segments out past one, and
+the critical-path sentence gains the qualifier it could not previously make: "this one sets its
+p99 **for Writes**".
 
 ### O1 — mixture quantiles
 
