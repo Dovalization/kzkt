@@ -1,0 +1,231 @@
+schema: sdc/design@2
+title: A feed with a hot partition
+nodes:
+  readers:
+    component: traffic.client
+    label: Readers
+    replicas: 1
+  authorsclient:
+    component: traffic.client
+    label: Posters
+    replicas: 1
+
+  cdn:
+    component: cache.cdn
+    label: Media CDN
+    replicas: 1
+  edge:
+    component: net.load_balancer
+    replicas: 4
+  gateway:
+    component: net.api_gateway
+    label: API gateway
+    replicas: 4
+
+  feed:
+    component: compute.app_server
+    label: Feed API
+    replicas: 8
+  timeline:
+    component: cache.redis
+    label: Timeline cache
+    replicas: 3
+  posts:
+    component: storage.nosql
+    label: Posts
+    replicas: 6
+    # A handful of accounts own most of the reads, so one partition takes far
+    # more than its share and extra replicas cannot reach it.
+    params:
+      keySkew: 0.7
+  authors:
+    component: storage.sql
+    label: Author profiles
+    replicas: 6
+  ranking:
+    component: storage.vector
+    label: Ranking model
+    replicas: 4
+  discovery:
+    component: storage.search
+    label: Search
+    replicas: 3
+
+  publish:
+    component: compute.app_server
+    label: Publish API
+    replicas: 3
+  media:
+    component: compute.worker
+    label: Media transcode
+    replicas: 4
+  fanoutq:
+    component: queue.broker
+    label: Fan-out queue
+    replicas: 4
+  fanoutw:
+    component: compute.worker
+    label: Fan-out workers
+    replicas: 12
+  notifications:
+    component: stream.log
+    label: Notification stream
+    replicas: 3
+  pushers:
+    component: compute.worker
+    label: Push senders
+    replicas: 4
+
+edges:
+  readers-cdn:
+    from: { node: readers }
+    to: { node: cdn }
+    mode: sync
+    fanout: 1
+    carries: [scroll]
+  cdn-edge:
+    from: { node: cdn }
+    to: { node: edge }
+    mode: sync
+    fanout: 1
+    carries: [scroll]
+  posters-edge:
+    from: { node: authorsclient }
+    to: { node: edge }
+    mode: sync
+    fanout: 1
+    carries: [post]
+  edge-gateway:
+    from: { node: edge }
+    to: { node: gateway }
+    mode: sync
+    fanout: 1
+
+  gateway-feed:
+    from: { node: gateway }
+    to: { node: feed }
+    mode: sync
+    fanout: 1
+    carries: [scroll]
+  gateway-publish:
+    from: { node: gateway }
+    to: { node: publish }
+    mode: sync
+    fanout: 1
+    carries: [post]
+
+  # A single logical timeline read, against a cache whose keys are not even —
+  # the busiest shard takes most of it, and adding replicas does not help.
+  feed-timeline:
+    label: timeline slice
+    from: { node: feed }
+    to: { node: timeline }
+    mode: sync
+    fanout: 1
+    carries: [scroll]
+  timeline-posts:
+    label: hydrate on miss
+    from: { node: timeline }
+    to: { node: posts }
+    mode: sync
+    fanout: 20
+    carries: [scroll]
+  feed-authors:
+    from: { node: feed }
+    to: { node: authors }
+    mode: sync
+    fanout: 1
+    carries: [scroll]
+  feed-ranking:
+    from: { node: feed }
+    to: { node: ranking }
+    mode: sync
+    fanout: 1
+    carries: [scroll]
+    share: 0.5
+    timeoutMs: 120
+    fallback: default_value
+  feed-discovery:
+    from: { node: feed }
+    to: { node: discovery }
+    mode: sync
+    fanout: 1
+    carries: [scroll]
+    share: 0.12
+
+  publish-posts:
+    label: store the post
+    from: { node: publish }
+    to: { node: posts }
+    mode: sync
+    fanout: 1
+    carries: [post]
+  publish-media:
+    from: { node: publish }
+    to: { node: media }
+    mode: async
+    fanout: 1
+    carries: [post]
+  publish-fanoutq:
+    from: { node: publish }
+    to: { node: fanoutq }
+    mode: async
+    fanout: 1
+    carries: [post]
+  fanoutq-fanoutw:
+    from: { node: fanoutq }
+    to: { node: fanoutw }
+    mode: async
+    fanout: 1
+  # The write side pushes into the same cache the read side is straining.
+  fanoutw-timeline:
+    label: push to followers
+    from: { node: fanoutw }
+    to: { node: timeline }
+    mode: sync
+    fanout: 30
+  fanoutw-notifications:
+    from: { node: fanoutw }
+    to: { node: notifications }
+    mode: async
+    fanout: 1
+  notifications-pushers:
+    from: { node: notifications }
+    to: { node: pushers }
+    mode: async
+    fanout: 1
+
+layout:
+  readers: { x: -1152, y: -240 }
+  cdn: { x: -864, y: -240 }
+  authorsclient: { x: -1152, y: 480 }
+  edge: { x: -576, y: 0 }
+  gateway: { x: -288, y: 0 }
+
+  feed: { x: 0, y: -240 }
+  timeline: { x: 288, y: -240 }
+  posts: { x: 576, y: -240 }
+  authors: { x: 288, y: -480 }
+  ranking: { x: 288, y: -720 }
+  discovery: { x: 0, y: -720 }
+
+  publish: { x: 0, y: 480 }
+  media: { x: 288, y: 720 }
+  fanoutq: { x: 288, y: 480 }
+  fanoutw: { x: 576, y: 480 }
+  notifications: { x: 864, y: 480 }
+  pushers: { x: 864, y: 720 }
+
+workload:
+  rps: 15000
+  segments:
+    scroll:
+      label: Scrolling
+      source: readers
+      kind: read
+      rate: { share: 0.97 }
+    post:
+      label: Posting
+      source: authorsclient
+      kind: write
+      rate: { share: 0.03 }

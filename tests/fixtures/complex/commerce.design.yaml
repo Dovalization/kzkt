@@ -1,0 +1,311 @@
+schema: sdc/design@2
+title: Storefront on a peak day
+nodes:
+  shoppers:
+    component: traffic.client
+    label: Shoppers
+    replicas: 1
+  cdn:
+    component: cache.cdn
+    label: CDN
+    replicas: 1
+  edge:
+    component: net.load_balancer
+    replicas: 3
+  gateway:
+    component: net.api_gateway
+    label: API gateway
+    replicas: 3
+
+  catalog:
+    component: compute.app_server
+    label: Catalog
+    replicas: 6
+  catalog_cache:
+    component: cache.redis
+    label: Catalog cache
+    replicas: 3
+  products:
+    component: storage.nosql
+    label: Products
+    replicas: 4
+
+  discovery:
+    component: compute.app_server
+    label: Search API
+    replicas: 3
+  index:
+    component: storage.search
+    label: Product index
+    replicas: 4
+  similar:
+    component: storage.vector
+    label: Similar items
+    replicas: 3
+
+  cart:
+    component: compute.app_server
+    label: Cart
+    replicas: 4
+  carts:
+    component: cache.redis
+    label: Cart store
+    replicas: 3
+
+  checkout:
+    component: compute.app_server
+    label: Checkout
+    replicas: 4
+  orders:
+    component: storage.sql
+    label: Order ledger
+    replicas: 2
+  payments:
+    component: compute.app_server
+    label: Payments
+    replicas: 3
+  inventory:
+    component: compute.app_server
+    label: Inventory
+    replicas: 3
+  stock:
+    component: storage.sql
+    label: Stock levels
+    replicas: 2
+
+  accounts:
+    component: compute.app_server
+    label: Accounts
+    replicas: 2
+  users:
+    component: storage.sql
+    label: Users
+    replicas: 2
+
+  events:
+    component: queue.broker
+    label: Order events
+    replicas: 3
+  fulfilment:
+    component: compute.worker
+    label: Fulfilment
+    replicas: 4
+  mailer:
+    component: compute.worker
+    label: Mailer
+    replicas: 3
+  firehose:
+    component: stream.log
+    label: Clickstream
+    replicas: 3
+  warehouse:
+    component: storage.nosql
+    label: Analytics store
+    replicas: 3
+
+edges:
+  # Browsing goes through the CDN. Checkout does not — a cache in front of a
+  # write path absorbs nothing and `cache.on-write-path` says so.
+  shoppers-cdn:
+    from: { node: shoppers }
+    to: { node: cdn }
+    mode: sync
+    fanout: 1
+    carries: [browse]
+  shoppers-edge:
+    label: checkout bypasses the edge cache
+    from: { node: shoppers }
+    to: { node: edge }
+    mode: sync
+    fanout: 1
+    carries: [buy]
+  cdn-edge:
+    from: { node: cdn }
+    to: { node: edge }
+    mode: sync
+    fanout: 1
+    carries: [browse]
+  edge-gateway:
+    from: { node: edge }
+    to: { node: gateway }
+    mode: sync
+    fanout: 1
+
+  gateway-catalog:
+    from: { node: gateway }
+    to: { node: catalog }
+    mode: sync
+    fanout: 1
+    carries: [browse]
+    share: 0.55
+  gateway-discovery:
+    from: { node: gateway }
+    to: { node: discovery }
+    mode: sync
+    fanout: 1
+    carries: [browse]
+    share: 0.2
+  gateway-cart:
+    from: { node: gateway }
+    to: { node: cart }
+    mode: sync
+    fanout: 1
+    carries: [browse, buy]
+    share: 0.15
+  gateway-checkout:
+    from: { node: gateway }
+    to: { node: checkout }
+    mode: sync
+    fanout: 1
+    carries: [buy]
+  gateway-accounts:
+    from: { node: gateway }
+    to: { node: accounts }
+    mode: sync
+    fanout: 1
+    carries: [browse]
+    share: 0.1
+
+  catalog-cache:
+    label: read through
+    from: { node: catalog }
+    to: { node: catalog_cache }
+    mode: sync
+    fanout: 1
+    carries: [browse]
+  cache-products:
+    from: { node: catalog_cache }
+    to: { node: products }
+    mode: sync
+    fanout: 1
+    carries: [browse]
+
+  discovery-index:
+    from: { node: discovery }
+    to: { node: index }
+    mode: sync
+    fanout: 1
+    retry:
+      attempts: 2
+    timeoutMs: 250
+  discovery-similar:
+    label: more like this
+    from: { node: discovery }
+    to: { node: similar }
+    mode: sync
+    fanout: 1
+    share: 0.4
+
+  cart-carts:
+    from: { node: cart }
+    to: { node: carts }
+    mode: sync
+    fanout: 1
+
+  checkout-orders:
+    label: record the sale
+    from: { node: checkout }
+    to: { node: orders }
+    mode: sync
+    fanout: 1
+    carries: [buy]
+  checkout-payments:
+    from: { node: checkout }
+    to: { node: payments }
+    mode: sync
+    fanout: 1
+    carries: [buy]
+    retry:
+      attempts: 3
+  checkout-inventory:
+    from: { node: checkout }
+    to: { node: inventory }
+    mode: sync
+    fanout: 2
+    carries: [buy]
+  inventory-stock:
+    from: { node: inventory }
+    to: { node: stock }
+    mode: sync
+    fanout: 1
+  accounts-users:
+    from: { node: accounts }
+    to: { node: users }
+    mode: sync
+    fanout: 1
+
+  checkout-events:
+    label: order placed
+    from: { node: checkout }
+    to: { node: events }
+    mode: async
+    fanout: 1
+    carries: [buy]
+  events-fulfilment:
+    from: { node: events }
+    to: { node: fulfilment }
+    mode: async
+    fanout: 1
+  events-mailer:
+    from: { node: events }
+    to: { node: mailer }
+    mode: async
+    fanout: 1
+
+  gateway-firehose:
+    label: page views
+    from: { node: gateway }
+    to: { node: firehose }
+    mode: async
+    fanout: 1
+  firehose-warehouse:
+    from: { node: firehose }
+    to: { node: warehouse }
+    mode: async
+    fanout: 1
+
+layout:
+  shoppers: { x: -1152, y: 0 }
+  cdn: { x: -864, y: -240 }
+  edge: { x: -576, y: 0 }
+  gateway: { x: -288, y: 0 }
+
+  catalog: { x: 0, y: -480 }
+  catalog_cache: { x: 288, y: -480 }
+  products: { x: 576, y: -480 }
+
+  discovery: { x: 0, y: -240 }
+  index: { x: 288, y: -240 }
+  similar: { x: 576, y: -240 }
+
+  cart: { x: 0, y: 0 }
+  carts: { x: 288, y: 0 }
+
+  checkout: { x: 0, y: 240 }
+  orders: { x: 288, y: 240 }
+  payments: { x: 288, y: 480 }
+  inventory: { x: 576, y: 240 }
+  stock: { x: 864, y: 240 }
+
+  accounts: { x: 0, y: -720 }
+  users: { x: 288, y: -720 }
+
+  events: { x: 0, y: 720 }
+  fulfilment: { x: 288, y: 720 }
+  mailer: { x: 288, y: 960 }
+  firehose: { x: -288, y: 720 }
+  warehouse: { x: -576, y: 720 }
+
+workload:
+  rps: 8000
+  segments:
+    browse:
+      label: Browsing
+      source: shoppers
+      kind: read
+      rate: { share: 0.92 }
+    buy:
+      label: Checkout
+      source: shoppers
+      kind: write
+      rate: { share: 0.08 }
