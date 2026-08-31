@@ -69,11 +69,11 @@ So the arithmetic was never the limit; the defaults are. The claim:
 > reasons — ratios, orderings, what gives way first, and none of those need an
 > accurate absolute. Supply measured figures and the same arithmetic sizes.
 
-The mechanism for saying which is which already exists in the schema and is
-unread: `provenance: { source: "measured" | "derived" }` on a node's params,
-written by both importers and consumed by nothing. It makes the claim per-figure
-rather than a global mode — a design where the store was measured and the app
-server guessed can size the store.
+The mechanism for saying which is which was already in the schema and unread:
+`provenance: { source: "measured" | "derived" }` on a node's params, written by
+both importers and consumed by nothing. **It is read now** — see the pair's entry
+below. It makes the claim per-figure rather than a global mode: a design where
+the store was measured and the app server guessed can size the store.
 
 **Three things it must never claim, and they are measured rather than
 suspected.** `p50` is overstated 15–73% by the M/M/1 factor, recorded in
@@ -109,10 +109,19 @@ number against reality, find it off by 40%, and never open it again."_ Under a
 sizing claim the first numbers anyone checks are latency and cost, and both are
 currently wrong in the flattering direction — too fast, too cheap. So the claim
 is sequenced rather than announced: ~~network latency on an edge first, because it
-falsifies something already promised~~ (**built 2026-08-31**); a settable
-`serviceTimeMs` pair second, because a measured tail has nowhere to go today;
-load-dependent cost third. Until those land, the conditional claim is the whole
-claim, and "reasoning" is what the tool says on registry defaults.
+falsifies something already promised~~ (**built 2026-08-31**); ~~a settable
+`serviceTimeMs` pair second, because a measured tail has nowhere to go today~~
+(**built 2026-08-31**); load-dependent cost third. Until that lands, the
+conditional claim is the whole claim, and "reasoning" is what the tool says on
+registry defaults.
+
+**The pair also made `provenance` real, which the paragraph above had called the
+mechanism for saying which figures are which.** It was declared, written by both
+importers and read by nothing. A trace import now writes the measured pair onto
+the nodes it measured, marks both as `measured`, and the inspector draws a mark
+beside the field — so a design where the store was measured and the app server
+was guessed says so on the face of it, per figure. That was the condition the
+whole claim rests on and it had no user-visible half at all.
 
 `docs/scoping/scope-sharding.md` and the DEVLOG entry for 2026-08-31 carry the
 measurements.

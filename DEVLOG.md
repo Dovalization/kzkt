@@ -5329,3 +5329,83 @@ pairing that cannot work rather than a heuristic. Driving it: 70ms on one edge o
 and the scenario from 2/2 to 1/2, because the segment that edge carries is 35% of the traffic
 and all of it now fails. Undo worked without being written, since a network cost is an
 ordinary `patchEdge` (invariant 8).
+
+## A measured tail gets somewhere to go, and a rename that had to reach old files
+
+Second of the three the sizing claim was sequenced behind. The tool read both quantiles out
+of an OTLP export and could write neither: the `serviceTimeMs` param took ONE number, and
+the resolver scaled the registry's own p99/p50 ratio on top of it. So a measured median made
+the model invent a tail — and measured tails run flatter than generic shapes, so a service
+whose real ratio is 1.5 was handed the app server's 3.75.
+
+### The four cases, and the one that keeps every old design still
+
+`serviceTimeP50Ms` and `serviceTimeP99Ms`, resolved together:
+
+| stated  | p50              | p99                       |
+| ------- | ---------------- | ------------------------- |
+| neither | registry default | registry default          |
+| p50     | as stated        | scaled, keeping the ratio |
+| p99     | registry default | as stated                 |
+| both    | as stated        | as stated                 |
+
+The second row is the old behaviour, unchanged and still right — somebody tuning a leaner
+handler shifts the whole curve. What changed is that a **stated** p99 replaces the ratio
+rather than being scaled by it, because a measurement is not a correction to an assumption.
+
+**The order-independence is structural rather than a convention to remember.** Params fold in
+registry-declared order, so a component listing its p99 above its p50 would have had the
+p50's scaling overwrite a stated tail. The fix was to collect every override before applying
+any, and give both fields ONE arm that rebuilds the whole pair — whichever runs last computes
+the same answer. A comment would have been the other option and would have rotted.
+
+### The rename, and why the format owns it
+
+`serviceTimeMs` meant the p50 and never said so, which is the confusion that let all of the
+above happen quietly. Renaming it is a REGISTRY change — `FORMAT.md` §5.3 says param keys are
+registry references and the format does not enumerate them — but it lands in files somebody
+wrote last year, and `assertDesignIntegrity` reports a key nothing resolves while the solver
+quietly substitutes the component's default. A design left at the old spelling means less
+than it did.
+
+So the format owns it: `sdc/design@4`, with a migration that renames the key under `params`
+and under `provenance`. Missing the second would have been worse than losing the claim — a
+`measured` source stranded on a param that no longer exists reports a measurement for a
+number the registry supplied.
+
+**And it is the first step in the chain that actually transforms a document**, which is what
+made yesterday's `Migration` contract earn itself immediately. `@2 → @3` is identity; this one
+moves a document that named the key and returns its argument for every document that did not.
+The two get different answers from §8.4: one loses its positions and reports `migratedFrom`,
+the other keeps both. I wrote the step wrong the first time — rebuilding unconditionally — and
+every `@2` file in the world would have lost its `kzkt check` annotations.
+
+### The importer writes it now, and `provenance` stops being decorative
+
+An import is somebody supplying measured figures from spans their own system emitted, which
+is precisely the condition `ROADMAP.md` makes the sizing claim conditional on. It writes both
+halves and marks them `measured`.
+
+Two guards, and both are about the flattering direction. A quantile that measured **zero** is
+not written — zero here is clock skew clamped, or a span nobody timed, and claiming a service
+does no work is a stronger claim than the registry's guess and a worse one. And a **p99 from
+fewer than a hundred spans** is not written either: nearest-rank puts it at `floor(n × 0.99)`,
+so below a hundred it is the slowest span you happened to catch, which reads faster than the
+real tail. The median has no such bias and carries no threshold.
+
+`provenance` has been in the schema since `@1`, written by both importers, and read by
+nothing — `ROADMAP.md` called it "the mechanism for saying which is which" while it had no
+user-visible half at all. The inspector draws a mark beside the field now, so a design where
+the store was measured and the app server was guessed says so per figure, which is the only
+form the conditional claim can take.
+
+### What looking at it was worth
+
+Driven rather than only asserted. A 400-trace export of `gateway → orders` plus an `audit`
+service appearing in twelve of them: gateway comes back 5/41ms against the registry's 12/45,
+audit's median is measured and its tail is not — and the preview says `tail not applied` on
+that row rather than leaving a reader to work out why two rows behaved differently.
+
+Two things only the running product could have told me. The first mark was a `size-3` ruler
+and it was a smudge; the second was a text badge and read as a label rather than a source.
+Neither is something a test asks about.
