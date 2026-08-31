@@ -145,6 +145,27 @@ plausibility from leaking into your numbers.
 **`keySkew` on sharded datastores.** The parameter that makes "just add replicas"
 visibly fail to fix a hot partition. Worth having on day one.
 
+**Rule predicates are local, and `hasDownstream` is the second exception.** Every clause
+on `NodePredicate`/`EdgePredicate` asks about one node or one edge — a document field, or
+a figure the solver put on it. Two ask about a relationship: `crossesGroup`, which
+compares the groups its two endpoints belong to, and `hasDownstream`, which asks whether
+a node has an outgoing edge at all.
+
+`crossesGroup` reads a document field, so it never touches the graph. `hasDownstream`
+does, and it is the one predicate about SHAPE — which is why it is a boolean rather than
+the `outDegree` a generaliser would reach for. Nothing has asked for the number; what the
+asks after a number would be are reachability and path length, and the matcher is set
+algebra over the design in document order (`matcher.ts`), not a traversal. Phase 6
+declined the same widening for group nesting, on the same reasoning: untested machinery
+answering a question nobody has asked.
+
+It exists because one rule could not be said without it. `cache.on-write-path` promised
+every reader that "every one of those writes still reaches the datastore behind it", and
+on a cache with nothing behind it that is false — the writes reach nothing, because the
+cache is where the data lives. That is `cache.is-the-store`, a different finding with a
+different repair, and `Rule.message` is a plain string on purpose, so one rule cannot say
+both. **Widen it when a rule needs the number, not because a number is more general.**
+
 **Groups carry tags.** An open set — `deployment`, `trust_zone`, `ownership` and
 `logical` are suggested starters (`SUGGESTED_GROUP_TAGS`), not an exhaustive enum, the
 same open/closed split `TrafficSegment.id`/`kind` already draws. A group can carry

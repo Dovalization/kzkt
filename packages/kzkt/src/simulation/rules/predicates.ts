@@ -145,7 +145,10 @@ export const matchesNode = (
     ifStated(
       where.inGroup,
       (want) => toGroup(node.id, want.tag, context.design.groups ?? []) !== undefined,
-    )
+    ) &&
+    // Topology rather than solved state, so an unreached node still answers
+    // with the edges it was drawn with — see `NodePredicate.hasDownstream`.
+    ifStated(where.hasDownstream, (want) => context.nodesWithDownstream.has(node.id) === want)
   );
 };
 

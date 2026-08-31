@@ -98,6 +98,18 @@ export const NodePredicate = z.object({
 
     /** Matches if the node belongs to a group carrying this tag. */
     inGroup: z.object({ tag: z.string() }).optional(),
+
+    /**
+     * Whether anything sits behind this node — does it have an outgoing edge.
+     *
+     * The one predicate about graph SHAPE, and a boolean rather than a degree
+     * on purpose. `docs/SCHEMA.md` has the argument, including what would have
+     * to be true before widening it.
+     *
+     * Reads the DESIGN rather than the solution, so a node the solver never
+     * reached still answers with the edges it was drawn with.
+     */
+    hasDownstream: z.boolean().optional(),
   }),
 });
 export type NodePredicate = z.infer<typeof NodePredicate>;

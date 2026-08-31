@@ -1,0 +1,35 @@
+schema: sdc/rule@1
+id: cache.is-the-store
+severity: warn
+title: Writes with nowhere behind them
+
+message: >-
+  This edge writes into a cache that nothing sits behind, so the cache IS
+  where this data lives. Modelled as a cache, its hit rate is absorbing reads
+  into a miss path that goes nowhere.
+
+explain: >-
+  A cache is defined by what it sits in front of. With nothing behind it there
+  is no miss to forward, no store to be authoritative, and no staleness to
+  reason about — what you have drawn is a store that happens to be in memory.
+  That is a real and common thing to run: sessions, carts, counters, locks and
+  rate limits all live this way.
+  The board is answering the wrong question about it. A cache absorbs reads at
+  its hit rate and passes writes through, so the figures here describe traffic
+  being filtered on its way to somewhere, and there is no somewhere.
+  Two repairs, and which one is right is a question about your system rather
+  than about the model. If this data has a durable home, draw the edge to it —
+  the cache then earns its hit rate and this reads as a cache. If it does not,
+  the component is `storage.keyvalue`: same engine, same latency, no hit rate,
+  and its caveats say the thing this design most needs said, which is that
+  nothing here models the data existing in one place only.
+
+match:
+  kind: edge
+  where:
+    edge:
+      carriesKind: write
+      to:
+        node:
+          archetype: cache
+          hasDownstream: false

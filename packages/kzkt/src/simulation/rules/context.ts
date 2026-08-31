@@ -34,6 +34,18 @@ export interface RuleContext {
    * from data.
    */
   segmentKinds: ReadonlyMap<string, TrafficSegmentKind>;
+  /**
+   * Which nodes have something behind them, for `NodePredicate.hasDownstream`.
+   *
+   * Built once per evaluation, like `nodesById`, because the alternative is a
+   * scan of every edge per node per predicate — and the matcher runs its
+   * clauses over the whole design for each operand of an `all`.
+   *
+   * A SET rather than a count: the predicate is a boolean on purpose, and
+   * carrying the number here would be the first half of widening it by
+   * accident. See `NodePredicate.hasDownstream`.
+   */
+  nodesWithDownstream: ReadonlySet<string>;
 }
 
 export const ruleContext = (
@@ -47,4 +59,5 @@ export const ruleContext = (
   components,
   nodesById: new Map(design.nodes.map((node) => [node.id, node])),
   segmentKinds: toSegmentKinds(workload),
+  nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.node)),
 });

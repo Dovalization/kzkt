@@ -309,6 +309,59 @@ describe("matchesNode", () => {
     );
   });
 
+  describe("hasDownstream", () => {
+    /*
+     * `CHAIN` is client -> api -> db, so it carries all three answers: the
+     * client and the api have something behind them and `db` is where it ends.
+     */
+    const chainContext = contextFor(CHAIN);
+
+    it("matches a node with an outgoing edge", () => {
+      expect(
+        matchesNode(nodeIn(CHAIN, "api"), { node: { hasDownstream: true } }, chainContext),
+      ).toBe(true);
+    });
+
+    it("matches the end of the chain when asked for false", () => {
+      expect(
+        matchesNode(nodeIn(CHAIN, "db"), { node: { hasDownstream: false } }, chainContext),
+      ).toBe(true);
+    });
+
+    it("does not match the end of the chain when asked for true", () => {
+      expect(
+        matchesNode(nodeIn(CHAIN, "db"), { node: { hasDownstream: true } }, chainContext),
+      ).toBe(false);
+    });
+
+    it("reads the design rather than the solve, so an unreached node still answers", () => {
+      // The whole reason it is topology: `hasDownstream` is about the edges a
+      // node was drawn with, and a node the walk never visited still has them.
+      // Every other node-state clause reads `context.solution` and goes silent
+      // on a node the solver did not reach.
+      const unreached = design(
+        [
+          { id: "client", component: "traffic.client", replicas: 1 },
+          { id: "orphan", component: "compute.app_server", replicas: 1 },
+          { id: "behind", component: "storage.nosql", replicas: 1 },
+        ],
+        [edge("orphan-behind", "orphan", "behind")],
+      );
+
+      expect(
+        matchesNode(
+          nodeIn(unreached, "orphan"),
+          { node: { hasDownstream: true } },
+          contextFor(unreached),
+        ),
+      ).toBe(true);
+    });
+
+    it("says nothing when the clause is absent", () => {
+      expect(matchesNode(nodeIn(CHAIN, "db"), { node: {} }, chainContext)).toBe(true);
+    });
+  });
+
   describe("inGroup", () => {
     // Direct-membership only, per `toGroup`'s own doc comment — none of
     // these fixtures nest a group inside another, so that boundary is not

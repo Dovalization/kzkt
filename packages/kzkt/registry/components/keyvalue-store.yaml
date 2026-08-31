@@ -1,0 +1,92 @@
+schema: sdc/component@1
+id: storage.keyvalue
+name: Key-value store
+archetype: datastore
+category: Storage
+summary: >-
+  In-memory key-value store holding data that lives nowhere else — sessions,
+  carts, counters, locks, rate limits. Same engine as the cache; a different
+  job, because nothing sits behind it to be authoritative.
+
+caveats:
+  - Does NOT absorb reads the way a cache does — there is no hit rate, because there is no miss to forward
+  - Does NOT model durability, so "this data exists only here" is a fact about your design the board cannot show you
+  - Does NOT model eviction, and an eviction here is data loss rather than a miss
+  - Does NOT get its write cost from the wire — writes are charged against every replica, because a replicated store applies them everywhere
+
+icon: database
+
+ports:
+  in:
+    - key: operations
+      label: Reads and writes
+      required: true
+      accepts: [service, proxy, queue]
+
+params:
+  - key: shardCount
+    label: Partitions
+    kind: number
+    min: 1
+    max: 4096
+    step: 1
+    scale: log
+    default: 1
+    affects: [shardCount]
+    help: >-
+      How many partitions the keyspace is split across. One is a single
+      instance holding everything.
+
+  - key: keySkew
+    label: Key skew
+    kind: number
+    min: 0
+    max: 1
+    step: 0.05
+    default: 0
+    affects: [keySkew]
+    help: >-
+      How unevenly traffic lands across partitions. At 0 every partition takes
+      an equal share; at 1 one partition takes all of it, and replicas cannot
+      reach it.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Engine, persistence mode, eviction policy...
+
+# The cache's numbers, because it is the same engine doing the same lookup. What
+# differs is the archetype: `cache` absorbs reads at a hit rate and forwards the
+# misses, and there is nothing here to forward to. `costUnits` is higher than the
+# cache's 0.8 for the reason `cache.yaml` gives for being cheap — it is "the
+# smaller instance of the two" — and a store holding the record is not sized to
+# be the smaller instance of anything.
+capacity:
+  rpsPerReplica: 50000
+  serviceTimeMs:
+    p50: 1
+    p99: 4
+  concurrency: 4096
+  queueDepth: 2048
+  shedAbove: 0.95
+  baseErrorRate: 0.0001
+  costUnits: 1.0
+  sharding:
+    strategy: hash
+    shardCount: 1
+    keySkew: 0
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        In-memory point lookups on a warm dataset, the same figure
+        `cache.redis` carries and for the same reason.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: In-memory lookup latency, network round trip included.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Memory-bound, and sized to hold a working set that cannot be evicted —
+        so provisioned above the cache running the same engine.

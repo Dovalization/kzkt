@@ -278,6 +278,24 @@ const CASES: RuleCase[] = [
     repaired: { design: chain(6, 1, { fanout: 1 }), trafficFactor: 8 },
   },
   {
+    ruleId: "cache.is-the-store",
+    // The repair the split exists for. `cache.on-write-path`'s is "route the
+    // writes past the cache", and there is nothing here to route them past —
+    // so the repair is a store to be authoritative, which is the other half of
+    // what a cache with nothing behind it is missing.
+    repair: "give the cache something to be a cache in front of",
+    trips: {
+      design: design([CLIENT, cache(3)], [edge("client-cache", "client", "cache")]),
+      trafficFactor: 1,
+      workload: READ_WRITE,
+    },
+    repaired: {
+      design: cachedStore(cache(3)),
+      trafficFactor: 1,
+      workload: READ_WRITE,
+    },
+  },
+  {
     ruleId: "cache.on-write-path",
     // A real repair and not a differently-shaped design: the cache is still
     // there, still fronting the store, still taking every read. Only the
@@ -462,8 +480,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships fifteen rules, not sixty", () => {
-    expect(RULES).toHaveLength(15);
+  it("ships sixteen rules, not sixty", () => {
+    expect(RULES).toHaveLength(16);
   });
 
   it("tests every rule it ships", () => {
@@ -561,6 +579,36 @@ describe("what the rules deliberately do not say", () => {
     const dangling = design([CLIENT, cache(1)], [edge("client-cache", "client", "cache")]);
 
     expect(firedOn(dangling, 1)).not.toContain("cache.single-instance");
+  });
+
+  it("cache.on-write-path: nothing about a cache with nothing behind it", () => {
+    /*
+     * The split. This rule's message promises that "every one of those writes
+     * still reaches the datastore behind it", and on a terminal cache the
+     * writes reach nothing — the cache is where the data lives.
+     * `cache.is-the-store` is that finding, and the two must not both fire on
+     * one edge or the reader gets two repairs for one drawing.
+     */
+    const terminal = design([CLIENT, cache(3)], [edge("client-cache", "client", "cache")]);
+
+    expect(firedOn(terminal, 1, READ_WRITE)).not.toContain("cache.on-write-path");
+  });
+
+  it("cache.is-the-store: nothing about a cache that has a store behind it", () => {
+    // The other direction of the same split.
+    expect(firedOn(cachedStore(cache(3)), 1, READ_WRITE)).not.toContain("cache.is-the-store");
+  });
+
+  it("cache.is-the-store: nothing about a terminal store, which is not a cache", () => {
+    // What the repair points at. `storage.keyvalue` is the same engine with the
+    // same numbers and a `datastore` archetype, so writes landing in it are
+    // writes landing where they live.
+    const keyvalue = design(
+      [CLIENT, { id: "kv", component: "storage.keyvalue", replicas: 3 }],
+      [edge("client-kv", "client", "kv")],
+    );
+
+    expect(firedOn(keyvalue, 1, READ_WRITE)).not.toContain("cache.is-the-store");
   });
 
   it("cache.on-write-path: nothing about writes going to a store", () => {
