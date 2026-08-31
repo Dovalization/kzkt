@@ -1,16 +1,21 @@
 import "server-only";
 
-import { isRateLimited, retryAfterMs, toBudget } from "@/git-provider/rate-limit";
-
-import type { RateBudget } from "@/git-provider/rate-limit";
+import { isRateLimited, retryAfterMs } from "@/git-provider/rate-limit";
 
 /**
  * The first outbound HTTP client in this codebase, and it is the first for a
  * reason worth stating: everything before it either talked to Postgres through
- * Prisma or sent one email. **So conditional requests, rate-limit accounting and
- * the 403-means-two-things trap all arrive here at once**, and they arrive in
- * one module so the adapter above can be about GitHub's shapes rather than
- * about HTTP.
+ * Prisma or sent one email. So the 403-means-two-things trap arrives here
+ * rather than in the adapter, which gets to be about GitHub's shapes.
+ *
+ * **One method, because Phase 39.5 left one.** It had `get`, `send` and
+ * conditional requests, and all three served the seven port methods that phase
+ * deleted — a commit is a packfile over git's own protocol now, not a REST
+ * write against a budget of 500 an hour. Nothing outside this file has read an
+ * etag, a `not-modified`, a `not-found` or a `RateBudget` since; the adapter
+ * branches on `ok` and on a 401, and that is the whole of it.
+ *
+ * What survives is the paginated read, which is what listing repositories is.
  *
  * `server-only` is load-bearing rather than decorative: this holds a credential,
  * and the way one reaches a browser is never on purpose. `check-code-style.ts`
@@ -28,30 +33,11 @@ import type { RateBudget } from "@/git-provider/rate-limit";
  * also what `check-code-style.ts`'s ZD001 asks for, and it caught the draft.
  */
 export type GitHubResult<T> =
-  | { outcome: "ok"; data: T; etag: string | undefined; budget: RateBudget | undefined }
-  | { outcome: "not-modified"; budget: RateBudget | undefined }
-  | { outcome: "not-found" }
+  | { outcome: "ok"; data: T }
   | { outcome: "rate-limited"; retryAfterMs: number }
   | { outcome: "failed"; status: number; message: string };
 
 export interface GitHubClient {
-  get(path: string, options?: { etag?: string | undefined }): Promise<GitHubResult<unknown>>;
-  /**
-   * A write. **Every call is one of the 500 an hour** GitHub allows for
-   * content-generating requests — see `docs/MILESTONE-31.md`, where the cadence
-   * arithmetic is per request rather than per commit because an atomic
-   * three-file commit is three of these.
-   */
-  /**
-   * `body` is optional because `DELETE` carries none — GitHub rejects a
-   * `Content-Type: application/json` with no body on some endpoints, so the
-   * header goes with it.
-   */
-  send(
-    method: "POST" | "PATCH" | "PUT" | "DELETE",
-    path: string,
-    body?: unknown,
-  ): Promise<GitHubResult<unknown>>;
   /**
    * Follows `Link: rel="next"` to the end. Every page is a fresh request.
    *
@@ -102,95 +88,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
   const now = options.now ?? Date.now;
   const base = options.apiBaseUrl.replace(/\/$/, "");
 
-  const request = async (url: string, etag: string | undefined): Promise<GitHubResult<unknown>> => {
-    const answer = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${options.accessToken}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": API_VERSION,
-        "User-Agent": USER_AGENT,
-        ...(etag === undefined ? {} : { "If-None-Match": etag }),
-      },
-      // Next caches `fetch` by default in a Server Component, and a cached
-      // conditional request is a conditional request that never happens — the
-      // etag would be answered from a store that cannot know the file changed.
-      cache: "no-store",
-    });
-
-    // Before any other reading of the response: a 403 is a permission problem
-    // OR an exhausted budget, and treating the second as the first tells
-    // somebody to fix their installation when they should wait.
-    if (isRateLimited(answer.status, answer.headers, now())) {
-      return { outcome: "rate-limited", retryAfterMs: retryAfterMs(answer.headers, now()) ?? 0 };
-    }
-
-    const budget = toBudget(answer.headers);
-
-    // The whole point of sending an etag. This response body is empty and this
-    // request did not count against the limit.
-    if (answer.status === 304) return { outcome: "not-modified", budget };
-    if (answer.status === 404) return { outcome: "not-found" };
-
-    if (!answer.ok) {
-      return { outcome: "failed", status: answer.status, message: answer.statusText };
-    }
-
-    return {
-      outcome: "ok",
-      data: await answer.json(),
-      etag: answer.headers.get("etag") ?? undefined,
-      budget,
-    };
-  };
-
-  const get = (path: string, forRequest?: { etag?: string | undefined }) =>
-    request(path.startsWith("http") ? path : `${base}${path}`, forRequest?.etag);
-
   return {
-    get,
-
-    async send(method, path, body) {
-      const answer = await fetch(`${base}${path}`, {
-        method,
-        headers: {
-          Authorization: `Bearer ${options.accessToken}`,
-          Accept: "application/vnd.github+json",
-          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-          "X-GitHub-Api-Version": API_VERSION,
-          "User-Agent": USER_AGENT,
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        cache: "no-store",
-      });
-
-      if (isRateLimited(answer.status, answer.headers, now())) {
-        return { outcome: "rate-limited", retryAfterMs: retryAfterMs(answer.headers, now()) ?? 0 };
-      }
-      if (answer.status === 404) return { outcome: "not-found" };
-
-      if (!answer.ok) {
-        /*
-         * The message rather than the status alone, because on a write the two
-         * are not interchangeable: a 422 from a ref update is "somebody else
-         * committed" and a 422 from a tree is a malformed request, and only the
-         * body says which. Read as text so a non-JSON error page cannot throw
-         * on a path that is already failing.
-         */
-        return {
-          outcome: "failed",
-          status: answer.status,
-          message: (await answer.text().catch(() => "")) || answer.statusText,
-        };
-      }
-
-      return {
-        outcome: "ok",
-        data: await answer.json(),
-        etag: undefined,
-        budget: toBudget(answer.headers),
-      };
-    },
-
     async getAll<T>(path: string, itemsOf: (body: unknown) => T[]): Promise<GitHubResult<T[]>> {
       const collected: T[] = [];
       // A page is a URL, not a number: GitHub's `Link` header is authoritative
@@ -200,8 +98,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
       const walk = async (url: string): Promise<GitHubResult<T[]>> => {
         // A provider that returned a `next` pointing at a page already seen
         // would otherwise be an infinite loop in a request handler.
-        if (pages.has(url))
-          return { outcome: "ok", data: collected, etag: undefined, budget: undefined };
+        if (pages.has(url)) return { outcome: "ok", data: collected };
         pages.add(url);
 
         const answer = await fetch(url, {
@@ -211,16 +108,21 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
             "X-GitHub-Api-Version": API_VERSION,
             "User-Agent": USER_AGENT,
           },
+          // Next caches `fetch` by default in a Server Component, and a listing
+          // answered from that cache is a listing that cannot notice a
+          // repository was granted or revoked.
           cache: "no-store",
         });
 
+        // Before any other reading of the response: a 403 is a permission
+        // problem OR an exhausted budget, and treating the second as the first
+        // tells somebody to fix their installation when they should wait.
         if (isRateLimited(answer.status, answer.headers, now())) {
           return {
             outcome: "rate-limited",
             retryAfterMs: retryAfterMs(answer.headers, now()) ?? 0,
           };
         }
-        if (answer.status === 404) return { outcome: "not-found" };
         if (!answer.ok) {
           return { outcome: "failed", status: answer.status, message: answer.statusText };
         }
@@ -228,14 +130,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         collected.push(...itemsOf(await answer.json()));
 
         const next = toNextPage(answer.headers.get("link"));
-        if (next) return walk(next);
-
-        return {
-          outcome: "ok",
-          data: collected,
-          etag: undefined,
-          budget: toBudget(answer.headers),
-        };
+        return next ? walk(next) : { outcome: "ok", data: collected };
       };
 
       return walk(path.startsWith("http") ? path : `${base}${path}`);
