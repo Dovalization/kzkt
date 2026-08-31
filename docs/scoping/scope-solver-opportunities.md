@@ -436,3 +436,69 @@ watching rather than the calendar. A pair narrower than about `p99/p50 = 3.7` or
 about `9.9` leaves the bracket.
 
 The docstring that called this "exact" has been corrected in place: `solver/walk.ts`.
+
+## 5. Re-ranked 2026-08-31, after O3 — two items demoted by evidence
+
+The §1 ranking was made before the tail-widening derivation existed. That derivation changed
+what is known about the p50 and the p99, and two of the remaining items depend on exactly that.
+
+### O1 falls, because its cliff lives on the wrong track
+
+`waitOn` gates a child out of a quantile track when its `reach` drops below `1 − q`, which snaps
+a number in a step rather than sliding it. Measured against the corpus, edge by edge and segment
+by segment:
+
+| edge                      | reach     | p50 gate (`> 0.5`)      | p99 gate (`> 0.01`) |
+| ------------------------- | --------- | ----------------------- | ------------------- |
+| `checkout/history-ledger` | 0.150     | out                     | in                  |
+| `feed/cdn-edge`           | **0.400** | out — 0.1 from the gate | in                  |
+
+**Nothing is near the p99 gate.** The lowest reach in the whole corpus is 0.15, fifteen times
+above `0.01`. The cliff is a p50-track phenomenon in practice: `cdn-edge` sits at 0.400 because
+`cache.cdn` declares a 0.6 hit rate, so tuning that to 0.45 would snap the entire downstream path
+into the p50 in one step — on a slider somebody would actually move.
+
+That is real, and it is second-order against what §4 measured on the same number: the p50 is
+overstated by 15–73% by the congestion factor. Smoothing the mixture gate on a track that carries
+a 73% scale error is refining the wrong end of one figure. **O1 becomes worth doing after the p50's
+larger problem is worth doing, and §4 concluded that one is not.**
+
+### O5 becomes riskier rather than cheapest, and this is the load-bearing part
+
+§4's conclusion is that the p99 is accurate **because two errors cancel** — the M/M/1 factor
+overstates delay for service less variable than exponential, by as much as the fixed tail width
+understates it.
+
+O5 replaces that factor with a fleet-aware one, which is SMALLER for large fleets. That changes
+the scale error and **breaks the cancellation**, on the one track everything downstream trusts.
+So O5 can no longer be judged on its own terms: it needs §4's derivation redone for M/M/c before
+it is safe to attempt, or it silently degrades the p99 while appearing to improve the model. The
+audit called it "the cheapest of the five"; it is not, and the reason is not effort.
+
+### What that leaves at the top: O4
+
+- It improves the **p99**, which §4 established is the well-calibrated track and the one
+  `exceedance` keys off.
+- Timeouts key off the p99 and timeouts drive retries, so it sharpens the mechanism the tool is
+  built around, on exactly the edges where failure is high and retries are firing.
+- Small blast radius — few corpus edges declare a retry at all.
+- A clean identity the parity suite can prove before any number is argued: `attempts: 1` collapses
+  to `targetLatencyMs` term for term.
+- Its own docstring's excuse has expired: _"the p99 of a retried call is a convolution of
+  quantiles, and this has one quantile and no distribution"_ — it has had a distribution since the
+  log-normal fit landed.
+
+**The caveat, stated before the work rather than after.** The current expression is a
+mean-flavoured quantity reported on a p99 track, so correcting it makes retried edges SLOWER —
+more timeouts, more retries. That is an understatement being corrected, which is the unsafe
+direction, so it takes the same measure-then-sign-off treatment O2 took.
+
+### The ranking as it now stands
+
+| #     | Opp | Status                                                             |
+| ----- | --- | ------------------------------------------------------------------ |
+| **1** | O4  | Retried-call tails — next                                          |
+| 2     | O6b | A time deadline — schema decision, less urgent now O6a has shipped |
+| 3     | O9  | Priority shedding — scoping note first                             |
+| 4     | O1  | Mixture quantiles — behind the p50's scale error                   |
+| 5     | O5  | Fleet-aware queueing — needs §4 redone for M/M/c first             |
