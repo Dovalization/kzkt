@@ -180,18 +180,21 @@ because every card is 192×120 and diverge the moment they do not.
 
 ## Open, and deliberately
 
-**Edge routing, and the sidecar it needs.** Control over an edge's curve is wanted, and it
-changes the premise this phase built against: the chip's placement search exists because the
-apex is computed and has to dodge cards it did not know about. A user who can route an edge
-routes around the crowding themselves, which deletes the problem rather than solving it. It
-also means user-styled edges and system-placed annotations compete for one surface — a second
-argument for keeping system marks reserved for verdicts.
+~~**Edge routing, and the sidecar it needs.**~~ — **answered by Phase 45
+(`docs/MILESTONE-45.md`): a new top-level `routes`, keyed by edge id, outside the canonical
+form, with invariant 5 holding.** The format question posed here was the real one — `layout` is
+keyed by node id, and putting edge ids in it assumes one namespace — and the answer was the
+third option: its own field.
 
-The format question is real and unresolved: `layout` is `Record<string, LayoutHint>` keyed by
-node id, and waypoints need either edge ids in that same record — which quietly assumes node
-and edge ids share a namespace — or a new sidecar field. `docs/FORMAT.md` is public API.
-Invariant 5 still has to hold: delete the sidecar and every edge falls back to the computed
-curve.
+One prediction here did NOT survive, and it is the more interesting half. This said a user who
+can route an edge "routes around the crowding themselves, which deletes the problem rather than
+solving it". They do not, and should not have to: Phase 45 found by dragging that a card dropped
+onto an already-good route gets crossed, and no side pin fixes that because neither side is
+wrong. The gap was mechanical, so the router avoids cards and the user is not handed a job with
+no judgement in it.
+
+The original text is kept above rather than rewritten, because a phase record that quietly
+loses a wrong prediction is worth less than one that keeps it.
 
 **Whether a rule's verdict may share an object with the document's own values.** Asked during
 this phase and left open, because it stopped being the blocker once the chip was dropped. The
@@ -200,12 +203,13 @@ precedent exists and is worth recording: `node-badges.ts` already puts `finding.
 _"everything after it comes and goes with the traffic slider… at slot 0 it holds still."_ So
 the board's answer today is yes, they may share, most-stable first.
 
-## What is still to do
+## What was still to do, and is done
 
-The chip is built and in the tree. Removing it — `board/edge-chip.ts`, `render/edge-chips.ts`,
-their placement geometry and the `edgeChip` hit arm — is the first task of landing this phase,
-along with folding `edge-status-tooltip.tsx` into the merged edge panel so a disc and a line
-raise one panel rather than two.
+_Written while the chip was in the tree; every line of it landed before the phase closed._
+
+The chip was removed — `board/edge-chip.ts`, `render/edge-chips.ts`, their placement geometry
+and the `edgeChip` hit arm are all gone — and `edge-status-tooltip.tsx` was folded into the
+merged edge panel, so a disc and a line raise one panel rather than two.
 
 The merged panel itself stays: it took the flow tracks and the declaration into one surface,
 fixed a ring that showed green on an edge with two findings, and put the panel on the side

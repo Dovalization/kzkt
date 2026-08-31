@@ -387,13 +387,19 @@ a permission the App may not hold and which the invitee must accept. Phase 26 si
 this by deleting sharing outright; if sharing is instead meant to survive translated, the
 arc should say which API call it becomes.
 
-**R3 — scenario continuity has no stated home.** `getScenarioProgress` /
+**R3 — scenario continuity has no stated home.** ~~`getScenarioProgress` /
 `saveScenarioProgress` write a **`Design` row** with `scenario_id` set
-(`designs.ts:458–489`). The arc resolves attempts and says nothing about progress. It is
-Design data, so under invariant 12 v3 it must live in a repo or be deleted — and putting
-every half-finished scenario in a user's draft repo is exactly the forge-pollution
-`GIT-NATIVE.md:174` flags as the trigger for drafts shape B. **Needs a decision before
-Phase 28.**
+(`designs.ts:458–489`).~~ **Answered by deletion, and no decision is owed.** The note asked
+this to be settled before Phase 28; Phase 28 is still unbuilt, so the instruction was live and
+pointing at nothing — struck 2026-08-31.
+
+Both functions are gone, along with the row they wrote and the table it sat in: Phase 26 made
+a scenario attempt die with the tab, and Phase 36 took the database. What replaced them is
+`src/scenario/storage/attempt.ts` — a file in a scratch repository, which is neither a `Design`
+row nor a commit in the user's own repo, so the forge-pollution this note feared never arose.
+The original text is kept because the REASONING still binds: Design data lives in a repository
+or it is deleted, and "half-finished scenario in somebody's draft repo" remains the wrong
+answer if the question is ever reopened.
 
 **R4 — `revertCommandFor` is server-side on purpose, and loses its server.**
 `designs/actions.ts:265–270` computes reverts server-side "because a client holds only a

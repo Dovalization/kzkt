@@ -653,14 +653,24 @@ on the assumption that it is.
 All three prototype-blocking decisions are resolved (traffic segments, sparse params,
 insertion affordance). What's left is answerable better with something running.
 
+_**The 30 July list, kept whole and struck as it was answered** — the same treatment §5 gets,
+and for the same reason: a rationale document that quietly loses its history stops being one.
+`CLAUDE.md`'s "Open, deliberately" is the LIVE list; this is where these started. Read a struck
+line for what it was asked about, not for what is open now._
+
 **Schema**
 
-- Migration strategy for `schema: "sdc/thing@1"` — free now, expensive once contributed
-  files exist in the wild.
-- Registry validator: `confidence` coverage across capacity fields can't be type-enforced.
-  Needs a CI check before contributions open.
-- Canonicalisation spec: key ordering, number normalisation, float handling. Unpinned,
-  hashes won't agree across implementations.
+- ~~Migration strategy for `schema: "sdc/thing@1"`~~ — **investigated 2026-08-30, and it named
+  the wrong file.** Components, rules and scenarios never leave the package, so their literal is
+  the right shape for a file shipping inside the build that reads it. The design format was
+  already finished. What is load-bearing and unversioned is `kzkt.config.yaml`, which is in every
+  adopting repository. `docs/scoping/scope-format-versions.md`.
+- ~~Registry validator~~ — **resolved, as schema checks rather than a separate script.** A
+  malformed component fails at build naming the file and field, where a contributor sees it,
+  rather than in review.
+- Canonicalisation spec: key ordering, number normalisation, float handling. **Narrowed, not
+  closed** — `design/canonical-form.ts` settles the storage path, and what is still open is
+  agreement across independent implementations, which the CLI and the app now are.
 - ~~Async latency~~ — **resolved.** `Edge.awaited` puts a genuinely-waited-on async edge
   back on the caller's budget, widening the walk's own recursion set rather than adding a
   second mechanism next to it. `docs/MILESTONE-7.md`.
@@ -669,15 +679,21 @@ insertion affordance). What's left is answerable better with something running.
 
 **Product**
 
-- Name.
-- Do scenarios survive as onboarding and demo material? _(Argued yes — they cost nothing,
-  and they solve cold-start, onboarding and solver test fixtures. Not ruled.)_
+- ~~Name.~~ — **KZKT, 2026-08-10.** `CLAUDE.md` has why the vowels are missing.
+- ~~Do scenarios survive as onboarding and demo material?~~ — **yes, scoped narrower than
+  "onboarding" implies.** Phase 4 shipped `Scenario` as a loadable problem; Phase 4.5 added the
+  withhold-until-submit gate. `docs/MILESTONE-4.md`.
 - Does team mode ever import from anywhere — repo, IaC, OTel? Shapes the roadmap story
-  more than the v1 code.
-- Where does cost modelling sit: day one, or after the solver settles?
+  more than the v1 code. _(Half-answered by events: Phases 8 and 10 shipped Kubernetes and OTel
+  import for everyone, so the question is now only about team mode's own story.)_
+- ~~Where does cost modelling sit: day one, or after the solver settles?~~ — **Phase 5, as
+  dimensionless units rather than currency.** `solve()` never sees a currency; `scenario/slo.ts`
+  converts. `docs/MILESTONE-5.md`.
 
 **Housekeeping**
 
-- Ask another project about the another project licence.
+- ~~Ask another project about the another project licence.~~ — **asked, and permission given**, recorded
+  2026-08-29. `CLAUDE.md`'s "Do not" section has what the permission does and does not license,
+  including that borrowed code is still reimplemented against our own types.
 - Watch the `Chaos` / `QUICK CHAOS` section of the another project video — it may already close the
   failure-analysis gap this bets on.
