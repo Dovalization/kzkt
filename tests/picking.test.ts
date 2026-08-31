@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { NODE_FOOTPRINT, stepperLayout } from "@/board/node-geometry";
 import { hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
@@ -433,5 +433,48 @@ describe("group hit-testing", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
     expect(pickNodeAt(design, projector, projector.project({ x: -160, y: -100 }))).toBeUndefined();
+  });
+});
+
+describe("an autoscaled node's count is a reading", () => {
+  /**
+   * The card offers a stepper on exactly one row, and on an autoscaled node the
+   * number that row shows is the fleet the solver RAN — where the stepper would
+   * move `replicas`, the floor, which is not on the card at all. Two numbers,
+   * one control, one of them invisible.
+   *
+   * So the plate goes and the count stays. `graph-layer.ts` gates the drawing
+   * on the same condition; ungated here, a tap on a touch screen would step a
+   * number with no control in sight, which is the failure the addressed gate
+   * was already written to stop.
+   */
+  const withPolicy = (design: Design): Design => ({
+    ...design,
+    nodes: design.nodes.map((node) =>
+      node.id === "middle" ? { ...node, autoscale: { maxReplicas: 20 } } : node,
+    ),
+  });
+
+  const stepperHit = (design: Design) => {
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const position = resolvePositions(design).get("middle");
+    if (!position) throw new Error("middle should be placed");
+    const { plus } = stepperLayout(position);
+
+    return pickAt(
+      design,
+      REGISTRY,
+      projector,
+      projector.project({ x: (plus.minX + plus.maxX) / 2, y: (plus.minY + plus.maxY) / 2 }),
+      { addressed: new Set(["middle"]) },
+    );
+  };
+
+  it("steps a fixed fleet", () => {
+    expect(stepperHit(board())).toEqual({ kind: "replicas", nodeId: "middle", delta: 1 });
+  });
+
+  it("selects an autoscaled one rather than stepping it", () => {
+    expect(stepperHit(withPolicy(board()))).toEqual({ kind: "node", nodeId: "middle" });
   });
 });

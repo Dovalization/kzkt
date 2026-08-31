@@ -69,7 +69,19 @@ export interface RenderableNode {
    */
   label: string | undefined;
   component: ComponentDefinition | undefined;
+  /**
+   * The fleet that RAN, which is the declared count unless a policy grew it.
+   * See `NodeState.replicas`.
+   */
   replicas: number;
+  /**
+   * Whether that count is a reading rather than the design's own number.
+   *
+   * The card offers a stepper on exactly one row, and on an autoscaled node the
+   * number it shows is not the number a stepper would move — the floor is, and
+   * the floor is not on the card. So the control goes and the count stays.
+   */
+  autoscales: boolean;
   depth: number;
   /**
    * The solver's answer for this node, absent before the first solve. Handed
@@ -103,7 +115,10 @@ export const renderableNodes = (
         position,
         label: node.label,
         component: components.get(node.component),
-        replicas: node.replicas,
+        // The SETTLED count, so a card never shows four while the solver ran
+        // forty-eight. Falls back to the declared one before a solve exists.
+        replicas: solution?.nodes[node.id]?.replicas ?? node.replicas,
+        autoscales: node.autoscale !== undefined,
         depth: projector.depthAt(position),
         state: solution?.nodes[node.id],
       }))
@@ -146,6 +161,12 @@ interface CardContext {
   selected: boolean;
   /** Selected or under the pointer — what reveals the stepper plates and the ports. */
   isAddressed: boolean;
+  /**
+   * Addressed AND running a fixed fleet, which is when the count on the card is
+   * the number a stepper would move. `picking.ts` gates on the same condition —
+   * a plate nobody can see must not be hittable either.
+   */
+  isStepperShown: boolean;
   /** True while an edge is being pulled, which is when every port matters. */
   isConnecting: boolean;
   /** The worst finding naming this node, or nothing on a design it never fired on. */
@@ -229,6 +250,7 @@ export const renderNodes = (
       // now only about the ports — but hover still matters for them, and selection
       // still counts because a touch pointer has no hover at all.
       isAddressed: selected || hoveredNode === renderable.id,
+      isStepperShown: (selected || hoveredNode === renderable.id) && !renderable.autoscales,
       isConnecting,
       finding: nodeFindings.get(renderable.id),
       tier,
@@ -244,7 +266,7 @@ const drawCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state }: RenderableNode,
-  { selected, isAddressed, isConnecting, finding, tier, candidates }: CardContext,
+  { selected, isAddressed, isStepperShown, isConnecting, finding, tier, candidates }: CardContext,
 ): void => {
   graphics.clear();
 
@@ -283,7 +305,7 @@ const drawCard = (
       .lineTo(ruleTo.x, ruleTo.y)
       .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
 
-    renderStepper(graphics, projector, position, scale, isAddressed);
+    renderStepper(graphics, projector, position, scale, isStepperShown);
   }
 
   if (state) {

@@ -216,8 +216,17 @@ const hitWithin = (
   world: Point,
   /** The group sizes this node's band is drawing, so only drawn runs are hittable. */
   groupSizes: readonly number[],
-  /** Whether this node is hovered or selected, which is when its plates are drawn. */
-  isAddressed: boolean,
+  /**
+   * Whether this node's stepper is drawn: hovered or selected, AND running a
+   * fixed fleet.
+   *
+   * An autoscaled node's count is a reading like every other row, because the
+   * number on the card is what the solver ran and the stepper would set the
+   * FLOOR — two different numbers, one of them invisible. The card's own rule
+   * is that exactly one row is a control; a stepper that moved a number the
+   * card does not show would break it in the direction that misleads.
+   */
+  isStepperShown: boolean,
   /** The sides this node offers a drag from, which is what it draws. */
   candidates: readonly { side: EdgeSide; point: Point }[],
 ): Hit | undefined => {
@@ -242,7 +251,7 @@ const hitWithin = (
    * first row whether or not anything is showing there, so a tap on a touch screen —
    * where there is no hover at all — would step the count with no control in sight.
    */
-  if (isAddressed) {
+  if (isStepperShown) {
     const stepper = stepperLayout(position);
     if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
     if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
@@ -319,7 +328,7 @@ export function pickAt(
         components.get(node.component),
         world,
         showing.marks?.get(node.id) ?? [],
-        showing.addressed?.has(node.id) ?? false,
+        (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
         // Only an ADDRESSED node draws candidates, so only one offers them.
         showing.addressed?.has(node.id) === true ? candidateAnchors(endpointLookup, node.id) : [],
       );
