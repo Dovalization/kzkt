@@ -73,6 +73,7 @@ a number against reality.
 | `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Closed; reopened once, then built.  |
 | `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.               |
 | `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Closed.           |
+| `docs/MILESTONE-43.md`    | Phase 43 in detail — the second provider adapter. Closed; sized L, built as S.                  |
 | `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Closed.         |
 | `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim, and three rules that had to go. Closed.               |
 | `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
@@ -382,8 +383,8 @@ src/                                               ← AGPL-3.0
   git-provider/  the port — identity config port repository rate-limit
                  install provenance starter design-path commit-message
                  design-scan  what a repository's files say — pure, no credential
-                 storage/     github/ session connect-state connections
-                              provider-port
+                 storage/     github/ gitlab/ session connect-state
+                              connections connection-repositories provider-port
                                                      ← impure: fetch, next/headers
                  ONE port method: listRepositories. See below.
   workspace/     git in the browser — repository workspace status
@@ -401,8 +402,7 @@ src/                                               ← AGPL-3.0
 .storybook/      main.ts preview.tsx stubs/ — see below
 ```
 
-**`GitProviderPort` has one method, and that is the shape rather than an
-accident.** It had eight, and seven were git operations wearing a provider's clothes —
+**`GitProviderPort` has one method, and both providers implement it.** It had eight, and seven were git operations wearing a provider's clothes —
 `readFile`, `readHead`, `listTree`, `listBranches`, `createBranch`, `deleteBranch`,
 `writeCommit`. Phase 39.5 made the working copy a real clone, so every one of them became
 something git already does, over a protocol that is identical on GitHub and GitLab. What

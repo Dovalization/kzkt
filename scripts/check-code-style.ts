@@ -152,20 +152,33 @@ const ROUTE_HANDLER_NAMES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "H
  * and reads as though it protects something. Same failure as a glob matching
  * nothing, and found the same way: by adding the first new entry in a year.
  */
-const JSON_BOUNDARY_MODULES = new Set<string>(["src/git-provider/storage/github/client.ts"]);
+const JSON_BOUNDARY_MODULES = new Set<string>([
+  "src/git-provider/storage/github/client.ts",
+  "src/git-provider/storage/gitlab/client.ts",
+]);
 
+/**
+ * Holds a Git provider credential or calls out to the network. The fence
+ * exempts every context's `storage/` folder from purity; nothing there makes
+ * the marker mandatory, so BD002 does.
+ *
+ * **Four of these named files that no longer existed**, found at Phase 43:
+ * `shared/infra/prisma.ts` went with the database at Phase 36, `port-for.ts`
+ * was renamed `provider-port.ts`, and `read-design.ts`/`write-design.ts` went
+ * when Phase 39.5 made a design's reads and writes git's job. So half this
+ * check was pointed at nothing while reading as enforced — the failure
+ * `CLAUDE.md` records about a glob that matches nothing, inside the checker
+ * that exists to catch it. `BD003` below is the guard that stops it recurring.
+ */
 const SERVER_ONLY_MODULES = new Set<string>([
-  "src/shared/infra/prisma.ts",
-  // Holds a Git provider credential and calls out to the network. The fence
-  // exempts `src/*/storage/**` from purity; nothing there makes the marker
-  // mandatory, so BD002 does.
   "src/git-provider/storage/github/client.ts",
   "src/git-provider/storage/github/adapter.ts",
-  "src/git-provider/storage/port-for.ts",
+  "src/git-provider/storage/gitlab/client.ts",
+  "src/git-provider/storage/gitlab/adapter.ts",
+  "src/git-provider/storage/provider-port.ts",
+  "src/git-provider/storage/connection-repositories.ts",
   "src/git-provider/storage/session.ts",
   "src/git-provider/storage/connections.ts",
-  "src/git-provider/storage/read-design.ts",
-  "src/git-provider/storage/write-design.ts",
 ]);
 /**
  * Raised from 500 once `simulation/solver/`'s 17-file split proved the
@@ -2348,6 +2361,49 @@ const boundaryRules: Rule[] = [
             path: file.path,
             message:
               'Start this module with `import "server-only";` — a build error if it ever reaches a client component, which is stronger than a lint rule.',
+          }),
+        ),
+  },
+  {
+    id: "BD003",
+    family: "BD",
+    description: "The path allow-lists above name files that exist.",
+    /*
+     * The guard on the guard, and it earned itself: `SERVER_ONLY_MODULES` was
+     * carrying four paths to deleted files, so BD002 read as covering eight
+     * modules and covered four. A list of paths degrades silently — nothing
+     * fails, the check just quietly stops checking — which is the same shape as
+     * an ESLint glob matching nothing, and worse here because the checker is
+     * what the repo trusts to catch that.
+     *
+     * Both sets, because they fail the same way for the same reason.
+     */
+    run: ({ repoRoot }) =>
+      [...SERVER_ONLY_MODULES, ...JSON_BOUNDARY_MODULES]
+        .filter((listed) => {
+          /*
+           * The filesystem rather than `sourceFiles`, which walks `src` and
+           * `packages/kzkt/src` only — a list could name something outside
+           * those and this rule would call it missing.
+           *
+           * And skipped entirely when the tree the entry lives in is absent,
+           * because then the repository being scanned is not the one the list
+           * describes. Without that, every fixture in
+           * `check-code-style.false-positives.test.ts` would report eight of
+           * these, which is the crying-wolf failure this rule exists to
+           * prevent, committed by the rule itself.
+           */
+          const tree = listed.split("/").slice(0, 2).join("/");
+          if (!existsSync(path.resolve(repoRoot, tree))) return false;
+
+          return !existsSync(path.resolve(repoRoot, listed));
+        })
+        .map((listed) =>
+          finding({
+            ruleId: "BD003",
+            severity: "error",
+            path: "scripts/check-code-style.ts",
+            message: `\`${listed}\` is allow-listed here and does not exist. Delete the entry — a list naming a deleted file reads as enforcement and is not.`,
           }),
         ),
   },

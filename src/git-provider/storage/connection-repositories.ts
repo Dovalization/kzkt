@@ -31,16 +31,17 @@ export interface ConnectionRepositories {
    * consent, and on a deployment that registered an OAuth App.
    */
   installUrl: string | undefined;
-  /**
-   * A connection this app cannot yet read, which is not a broken one. Phase 43
-   * is GitLab's adapter.
-   */
-  isReadable: boolean;
 }
 
 export async function readConnectionRepositories(
   connection: GitProviderConnection,
 ): Promise<ConnectionRepositories> {
+  /*
+   * No port means no ACTIVE credential, since Phase 43 gave every provider an
+   * adapter — so the honest answer is the one a rejected credential gets. It
+   * used to mean two things, and the second is what `isReadable` carried: a
+   * provider this app could not speak to yet.
+   */
   const port = gitProviderPort(connection);
   const listing: RepositoryListing = port
     ? await port.listRepositories()
@@ -53,6 +54,5 @@ export async function readConnectionRepositories(
     listing: listing.kind,
     capability: port ? toCapability(repositories) : connection.capability,
     installUrl: connection.gitProvider === "github" ? installUrl(env, connection.host) : undefined,
-    isReadable: port !== undefined,
   };
 }

@@ -1,28 +1,35 @@
 import "server-only";
 
 import { githubPort } from "@/git-provider/storage/github/adapter";
+import { gitlabPort } from "@/git-provider/storage/gitlab/adapter";
 
-import type { GitProviderConnection } from "@/git-provider/identity";
+import type { GitProvider, GitProviderConnection } from "@/git-provider/identity";
 import type { GitProviderPort } from "@/git-provider/port";
 
 /**
  * The one place a connection becomes a client.
  *
- * **Returns nothing rather than throwing for a provider with no adapter.** A
- * GitLab connection is a thing this app can legitimately hold — Phase 29.5
- * built that on purpose — and speaking GitLab's API is Phase 43. So "connected
- * and not yet readable" is an ordinary state with an honest answer, not an
- * exception to catch. The surface says "reading GitLab repositories is not
- * built yet" and the connection stays exactly as valid as it was.
+ * **Both providers, since Phase 43.** This returned nothing for GitLab and said
+ * so honestly — "connected and not yet readable" was an ordinary state, because
+ * Phase 29.5 built the connection on purpose and speaking the API was a later
+ * slice. That slice is built; the surface it apologised to now gets rows.
  *
- * It also returns nothing for a dead credential, which is the same shape of
- * answer for a different reason: an expired connection needs reconnecting, and
- * a port built on it would fail on its first call with a 401 nobody could
- * explain.
+ * It still returns nothing for a dead credential, which was always the other
+ * half of the answer and is unrelated to the provider: a port built on an
+ * expired connection would fail on its first call with a 401 nobody could
+ * explain, where the absence sends somebody to reconnect.
+ *
+ * A `Record` rather than a chain of `if`s, so a third provider is a key that
+ * fails to compile until it has an adapter — the same shape `TEXT_TONE` uses
+ * for the same reason.
  */
+const ADAPTERS: Record<GitProvider, (connection: GitProviderConnection) => GitProviderPort> = {
+  github: githubPort,
+  gitlab: gitlabPort,
+};
+
 export const gitProviderPort = (connection: GitProviderConnection): GitProviderPort | undefined => {
   if (connection.credential.status !== "active") return undefined;
-  if (connection.gitProvider !== "github") return undefined;
 
-  return githubPort(connection);
+  return ADAPTERS[connection.gitProvider](connection);
 };

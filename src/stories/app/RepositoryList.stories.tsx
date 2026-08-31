@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  *
  * Nothing has three causes and each sends somebody somewhere else: a GitHub
  * connection that never installed needs the second consent screen, a provider
- * with no adapter needs Phase 43, and an installation granted on zero
+ * whose credential was rejected needs signing in again, and one granted on zero
  * repositories needs somebody to go back and pick some. A single "no
  * repositories" would answer none of them.
  */
@@ -53,7 +53,6 @@ export const Default: Story = {
     ],
     capability: "repos",
     installUrl: INSTALL_URL,
-    isReadable: true,
     providerName: "GitHub",
   },
 };
@@ -98,7 +97,6 @@ export const NeedsInstall: Story = {
     repositories: [],
     capability: "identity",
     installUrl: INSTALL_URL,
-    isReadable: true,
     providerName: "GitHub",
   },
   play: async ({ canvas }) => {
@@ -121,7 +119,6 @@ export const InstalledOnNothing: Story = {
     repositories: [],
     capability: "repos",
     installUrl: INSTALL_URL,
-    isReadable: true,
     providerName: "GitHub",
   },
   play: async ({ canvas }) => {
@@ -129,44 +126,6 @@ export const InstalledOnNothing: Story = {
   },
 };
 
-/**
- * A connection this app cannot read yet, which is not a broken connection.
- *
- * Holding a GitLab credential is a thing Phase 29.5 built on purpose; speaking
- * GitLab's API is Phase 43. The sentence has to say that without implying the
- * user did something wrong.
- */
-export const NoAdapterYet: Story = {
-  args: {
-    workspaceId: "story",
-    listing: "listed",
-    repositories: [],
-    capability: "repos",
-    installUrl: undefined,
-    isReadable: false,
-    providerName: "GitLab",
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText(/not built yet/i)).toBeVisible();
-    // No install button: there is nothing about this state a consent screen fixes.
-    expect(canvas.queryByRole("link")).toBeNull();
-  },
-};
-
-/**
- * The credential itself was refused, which is NOT "you granted nothing".
- *
- * This state had no story and no distinct rendering until 2026-08-25, and the
- * absence cost a real session: a GitHub App user token was revoked, the adapter
- * turned the 401 into an empty list, and the page told somebody to complete a
- * consent screen they had already completed correctly. They went and did it
- * again, and it could not have helped.
- *
- * The remedy is different from every other empty state here, which is the whole
- * reason it renders differently: an App with expiring user tokens turned off
- * issues no refresh token, so nothing renews in the background and signing in
- * again is the entire fix.
- */
 export const CredentialRejected: Story = {
   args: {
     workspaceId: "story",
@@ -174,7 +133,6 @@ export const CredentialRejected: Story = {
     repositories: [],
     capability: "repos",
     installUrl: "https://github.com/apps/kzkt-dev/installations/new",
-    isReadable: true,
     providerName: "GitHub",
   },
   play: async ({ canvas }) => {
@@ -199,7 +157,6 @@ export const ProviderUnavailable: Story = {
     repositories: [],
     capability: "repos",
     installUrl: "https://github.com/apps/kzkt-dev/installations/new",
-    isReadable: true,
     providerName: "GitHub",
   },
   play: async ({ canvas }) => {

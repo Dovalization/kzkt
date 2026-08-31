@@ -10,10 +10,18 @@ import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port"
  *
  * **Three empty states, because nothing has three different causes** and each
  * sends somebody somewhere different. A GitHub connection that never installed
- * needs the second consent screen. A connection whose provider has no adapter
- * yet needs to wait for Phase 43. A connection that installed on zero
- * repositories needs to go back and pick some — and telling that person
- * "connected" full stop would be telling them they are done.
+ * needs the second consent screen. A rejected credential needs signing in
+ * again. A connection that installed on zero repositories needs to go back and
+ * pick some — and telling that person "connected" full stop would be telling
+ * them they are done.
+ *
+ * **A fourth went at Phase 43, and it had been answering for two situations.**
+ * `isReadable` meant "this provider has an adapter", which was false for
+ * GitLab and ALSO false for any connection whose credential had expired —
+ * because both arrived here as an absent port. It was checked first, so a
+ * GitHub user whose token died was told that reading GitHub repositories was
+ * not built yet. Every provider has an adapter now, so the flag has one
+ * meaning left, and that meaning already had a better sentence below.
  *
  * A Server Component: it renders links and holds no state, so making it a
  * client one would ship JavaScript to draw a list.
@@ -35,8 +43,6 @@ interface RepositoryListProps {
   listing: RepositoryListing["kind"];
   /** Absent when there is nothing to install — GitLab, or an OAuth App. */
   installUrl: string | undefined;
-  /** False for a provider whose adapter is not built. */
-  isReadable: boolean;
   providerName: string;
 }
 
@@ -46,18 +52,8 @@ export function RepositoryList({
   capability,
   listing,
   installUrl,
-  isReadable,
   providerName,
 }: RepositoryListProps) {
-  if (!isReadable) {
-    return (
-      <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        Reading {providerName} repositories is not built yet. The connection is fine — nothing here
-        can use it.
-      </p>
-    );
-  }
-
   /*
    * A rejected credential is answered FIRST, and with a different remedy.
    *

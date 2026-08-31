@@ -356,28 +356,35 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 
 ### The spine
 
-| #    | Phase                                            | Size | Depends on                    |
-| ---- | ------------------------------------------------ | ---- | ----------------------------- |
-| 19   | the file format, which is public API             | L    | —                             |
-| 20   | multiplayer comes out                            | L    | —                             |
-| 21   | the document forgets the room                    | M    | 20                            |
-| 22   | the engine moves into a package of its own       | M    | 19 · cheaper after 21         |
-| 23   | `kzkt check`, and the engine ships               | L    | 22                            |
-| 29   | the provider identity — tokens, scopes, refresh  | S    | — (additive)                  |
-| 29.5 | a second provider, and the flow that connects it | M    | 29                            |
-| 30   | the provider port, and a repo you can read       | M    | 19, 29.5                      |
-| 31   | the draft repo, and a design that commits itself | L    | 30 · wants 21                 |
-| 31.5 | **one file** — the three become one              | M    | 31 · before 32                |
-| 32   | **the working tree** — git in the browser        | L    | 31.5                          |
-| 33   | **the workspace** — several repos, and push      | L    | 32                            |
-| 34   | out of Postgres: migration, and retarget-on-push | L    | 31 · **needs Postgres alive** |
-| 35   | designs leave the table                          | L    | 34                            |
-| 36   | Postgres goes, and the container with it         | M    | 35, 25, 26, 27                |
-| 37   | the panel reads git                              | M    | 33, 31                        |
-| 38   | propose from the canvas, and the PR answers back | L    | 19, 23, 31, 32                |
-| 39   | a conflict is two designs you can run            | L    | 38                            |
-| 42   | design and infra in one pull request             | S    | 38, 41                        |
-| 43   | the provider port grows its second adapter       | L    | 38                            |
+| #    | Phase                                            | Size        | Depends on                    |
+| ---- | ------------------------------------------------ | ----------- | ----------------------------- |
+| 19   | the file format, which is public API             | L           | —                             |
+| 20   | multiplayer comes out                            | L           | —                             |
+| 21   | the document forgets the room                    | M           | 20                            |
+| 22   | the engine moves into a package of its own       | M           | 19 · cheaper after 21         |
+| 23   | `kzkt check`, and the engine ships               | L           | 22                            |
+| 29   | the provider identity — tokens, scopes, refresh  | S           | — (additive)                  |
+| 29.5 | a second provider, and the flow that connects it | M           | 29                            |
+| 30   | the provider port, and a repo you can read       | M           | 19, 29.5                      |
+| 31   | the draft repo, and a design that commits itself | L           | 30 · wants 21                 |
+| 31.5 | **one file** — the three become one              | M           | 31 · before 32                |
+| 32   | **the working tree** — git in the browser        | L           | 31.5                          |
+| 33   | **the workspace** — several repos, and push      | L           | 32                            |
+| 34   | out of Postgres: migration, and retarget-on-push | L           | 31 · **needs Postgres alive** |
+| 35   | designs leave the table                          | L           | 34                            |
+| 36   | Postgres goes, and the container with it         | M           | 35, 25, 26, 27                |
+| 37   | the panel reads git                              | M           | 33, 31                        |
+| 38   | propose from the canvas, and the PR answers back | L           | 19, 23, 31, 32                |
+| 39   | a conflict is two designs you can run            | L           | 38                            |
+| 42   | design and infra in one pull request             | S           | 38, 41                        |
+| 43   | the provider port grows its second adapter       | ~~L~~ **S** | 39.5 — see below              |
+
+**Phase 43 was sized `L` and is `S`, and the table is the last place that still said so.**
+The estimate was made when `GitProviderPort` had eight methods, so a second provider meant a
+second implementation of reading files, listing trees, creating branches and writing commits.
+Phase 39.5 turned every one of those into something git already does over a protocol identical on
+both providers, and `docs/MILESTONE-29.5.md` recorded the consequence at the time — _"there is one
+method and git answers the rest."_ Built 2026-08-31; see `docs/MILESTONE-43.md`.
 
 ### Runs in parallel
 

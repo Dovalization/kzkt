@@ -682,3 +682,41 @@ export function materialiseDesign(): void {}
     );
   });
 });
+
+describe("BD003 — allow-listed paths that exist", () => {
+  it("stays quiet on a repository that does not carry the tree at all", () => {
+    /*
+     * The rule reads a hardcoded list of this repo's own paths, and every
+     * fixture here is a fresh temp directory that has none of them. Reporting
+     * eight missing files against a repository the list was never about is
+     * exactly the crying-wolf failure the rule exists to catch, committed by
+     * the rule itself — so an absent TREE means "not this repository" rather
+     * than "these files were deleted".
+     */
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/app/page.tsx",
+      "export default function Page() {\n  return null;\n}\n",
+    );
+
+    expect(findingsAt(repoRoot, "BD003")).toEqual([]);
+  });
+
+  it("flags an entry whose tree is present and whose file is gone", () => {
+    // The case it is for: `src/git-provider/storage/` exists, so this IS the
+    // repository the list describes, and a listed file that is not there is a
+    // check pointed at nothing.
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/git-provider/storage/session.ts",
+      'import "server-only";\n\nexport const session = null;\n',
+    );
+
+    const missing = findingsAt(repoRoot, "BD003").map((each) => each.message);
+
+    expect(missing.length).toBeGreaterThan(0);
+    expect(missing.some((message) => message.includes("session.ts"))).toBe(false);
+  });
+});
