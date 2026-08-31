@@ -76,11 +76,14 @@ below. It makes the claim per-figure rather than a global mode: a design where
 the store was measured and the app server guessed can size the store.
 
 **Three things it must never claim, and they are measured rather than
-suspected.** `p50` is overstated 15–73% by the M/M/1 factor, recorded in
+suspected.** _(All three are fixed as of 2026-08-31; kept as written, with what
+landed recorded under each.)_ `p50` is overstated 15–73% by the M/M/1 factor, recorded in
 `walk.ts` and accepted there because it feeds occupancy rather than the timeout
-rate. `costUnits` is invariant to load — 16.0 at 1x and at 16x — so the traffic
+rate. ~~`costUnits` is invariant to load — 16.0 at 1x and at 16x — so the traffic
 slider moves latency and errors and never the bill, which is the opposite of how
-an autoscaled system answers traffic. And a network hop was priced at zero: a
+an autoscaled system answers traffic.~~ — **built 2026-08-31 as `Node.autoscale`,
+and the entry named the symptom rather than the cause: see the sequencing note
+above.** And a network hop was priced at zero: a
 Dublin-to-Virginia sync chain reported 93.7ms, and so did the same chain in one
 rack.
 
@@ -111,9 +114,22 @@ currently wrong in the flattering direction — too fast, too cheap. So the clai
 is sequenced rather than announced: ~~network latency on an edge first, because it
 falsifies something already promised~~ (**built 2026-08-31**); ~~a settable
 `serviceTimeMs` pair second, because a measured tail has nowhere to go today~~
-(**built 2026-08-31**); load-dependent cost third. Until that lands, the
-conditional claim is the whole claim, and "reasoning" is what the tool says on
-registry defaults.
+(**built 2026-08-31**); ~~load-dependent cost third~~ (**built 2026-08-31**).
+All three have landed, so the conditional claim now rests on numbers rather than
+on a promise to fix them.
+
+**The third one was not the change its own entry described.** "`costUnits` is
+invariant to load" was true and the number was RIGHT — a fixed fleet's bill does
+not move with traffic. What was missing was the other mode: every node in every
+design was a fixed fleet, answering a spike by shedding, where most deployments
+answer one by growing. `Node.autoscale` is that mode, opt-in, and the bill
+follows the fleet as a readout — so `docs/MILESTONE-5.md`'s "cost gets no
+opinion about the physics" is untouched.
+
+What it buys is not better numbers. It is that the tier which CANNOT grow stops
+hiding behind the one that can: at 9.5× `ingest.write-path` grows its gateway
+×2→×5 and its API tier ×6→×23, both comfortable, and the single red figure left
+on the board is the event store on the one replica it will always have.
 
 **The pair also made `provenance` real, which the paragraph above had called the
 mechanism for saying which figures are which.** It was declared, written by both

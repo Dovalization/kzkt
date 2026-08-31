@@ -5409,3 +5409,73 @@ that row rather than leaving a reader to work out why two rows behaved different
 Two things only the running product could have told me. The first mark was a `size-3` ruler
 and it was a smudge; the second was a text badge and read as a label rather than a source.
 Neither is something a test asks about.
+
+## A fleet that answers the traffic, and the wall it stops hiding
+
+Third of the three the sizing claim was sequenced behind, and the only one where the fix was
+not the thing the entry named. `ROADMAP.md` complained that `costUnits` never moved with
+load — but a fixed fleet's bill genuinely does not move, so the number was right and the
+MODEL was missing a mode. Every node in every design was a fixed fleet, answering a spike by
+shedding, which is the opposite of how most deployments answer one.
+
+`Node.autoscale` is opt-in and absent means fixed, so the whole corpus is bit-identical
+until a design says otherwise.
+
+### What the scaler is not allowed to see
+
+`scaledReplicas` sizes for the offered load against a per-replica rate at a target
+utilisation — a planner's arithmetic. It does NOT read the shard-penalised `effectiveRps`
+that `toCapacity` computes, and that blindness is the load-bearing decision:
+
+- Feeding the penalised figure back would scale to the ceiling forever, chasing a
+  utilisation more machines cannot lower. Neither what an autoscaler does nor anything
+  anyone would recognise.
+- Sizing for the traffic instead means a hot-partition store scales to a sensible count and
+  **still saturates**, which is what actually happens to people and keeps the finding.
+
+Offered rather than served, for a symmetrical reason: a shedding fleet serves less than it
+is asked for, so scaling on served would hold the shedding steady — the thing that would
+justify more machines is exactly what the shedding suppresses.
+
+### The wall stops hiding behind the tier in front of it
+
+This is what the feature is worth, and it is not that the numbers improve. Driving
+`ingest.write-path` to 9.5× on the board: the gateway grows ×2 → ×5 and the API tier ×6 →
+×23, both comfortable, and the single red figure on the whole board is the event store at
+384% on the one replica it will always have. At a fixed fleet every one of those tiers is
+red and the reader has to guess which to touch.
+
+The chain fixture says the same thing in one assertion: **you can pay 24% more for 24% less
+latency and not fix a single error**, because `db` is one replica behind a fan-out of three.
+A decision somebody can act on, where two saturated tiers was a shrug.
+
+### The retune, and the number that got worse
+
+All three starters with a fleet now autoscale their stateless tiers. Every pinned assertion
+in `scenario-solve.test.ts` survived untouched, which was not luck: the lessons live at
+1×–4×, where the fleets sit at their floor and the arithmetic is the one it always was.
+
+What did move is past that, and one of them moved the wrong way. `checkout.fan-out` at 16×
+goes from 86.1% errors to **96.5%** — because `orders` was at 160% and shedding, so it had
+been an accidental load shedder, and scaling it sends `records` from 76k to 149k offered.
+Removing a bottleneck and finding the next one worse is a real and well-documented thing to
+do to a system; the scenario is called "the checkout that retries itself down", so a bigger
+storm is its own lesson rather than a contradiction of it. Recorded because a shipped
+scenario reading worse at high traffic is the kind of thing that looks like a defect later.
+
+### Two things found by using it
+
+`tests/verdict.test.ts` asserted a cost delta of exactly zero between 1× and 8×, on a comment
+reading _"the starter's fleet is fixed regardless of `trafficFactor`"_. True of every design
+in the corpus, and precisely what this removes. It is two tests now — one pinning that the
+same traffic bills the same, one pinning that different traffic does not.
+
+And the card's stepper. The face shows the fleet that RAN, because a card reading ×6 while
+the solver charged for ×23 is the UI implying something the model does not say — but the
+stepper sets `replicas`, the floor, which is then not on the card at all. One control, two
+numbers, one of them invisible. The stepper is suppressed on an autoscaled node and the
+count stays a reading, which is the card's own rule about exactly one editable row.
+
+`node.ts` crossed its 1000-line budget on the way and was split at the section marker it had
+already drawn: capacity on one side, the settled answer on the other, `SettledNode` the whole
+of the contract between them.
