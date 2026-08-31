@@ -18,68 +18,68 @@ a number against reality.
 
 ## Documents
 
-| File                      | Authority                                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `docs/strategic-ddd.md`   | **Canonical for structure.** Contexts, subdomains, context map, glossary.                       |
-| the context folders       | **Canonical for the schema.** Each context owns its types; there is no barrel.                  |
-| `docs/SCHEMA.md`          | How the schema works and why. Read before changing the types.                                   |
-| `docs/FORMAT.md`          | **The file format, normatively.** Public API — read before changing what a file says.           |
-| `docs/DESIGN.md`          | Product rationale, competitive context, rejected options.                                       |
-| `ROADMAP.md`              | **Sequencing and status.** Phases, and what is locked.                                          |
-| `DEVLOG.md`               | Narrative log, one entry per phase. Written as it happens.                                      |
-| `docs/MILESTONE-1.md`     | Phase 1 in detail — tasks and acceptance criteria. Closed.                                      |
-| `docs/MILESTONE-2.md`     | Phase 2 in detail — retries and the fixed point. Closed.                                        |
-| `docs/MILESTONE-3.md`     | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                  |
-| `docs/MILESTONE-4.md`     | Phase 4 in detail — a scenario as a loadable problem. Closed.                                   |
-| `docs/MILESTONE-4.5.md`   | Phase 4.5 in detail — the submission gate and an exercise set. Closed.                          |
-| `docs/MILESTONE-5.md`     | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                                      |
-| `docs/MILESTONE-6.md`     | Phase 6 in detail — group authoring. Closed.                                                    |
-| `docs/MILESTONE-7.md`     | Phase 7 in detail — async latency semantics. Closed.                                            |
-| `docs/MILESTONE-8.md`     | Phase 8 in detail — import from Kubernetes manifests. Closed.                                   |
-| `docs/MILESTONE-9.md`     | Phase 9 in detail — account required, end of local-only mode. Closed.                           |
-| `docs/MILESTONE-10.md`    | Phase 10 in detail — import from OpenTelemetry traces. Closed.                                  |
-| `docs/MILESTONE-11.md`    | Phase 11 in detail — a richer registry, and the first free rule. Closed.                        |
-| `docs/MILESTONE-12.md`    | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.               |
-| `docs/MILESTONE-13.md`    | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed. |
-| `docs/MILESTONE-14.md`    | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                   |
-| `docs/MILESTONE-15.md`    | Phase 15 in detail — undo becomes an inverse command. Closed.                                   |
-| `docs/MILESTONE-16.md`    | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                 |
-| `docs/MILESTONE-17.md`    | Phase 17 in detail — presence, cursors, one editor per node. Closed.                            |
-| `docs/MILESTONE-18.md`    | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                             |
-| `docs/GIT-NATIVE.md`      | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.         |
-| `docs/BROWSER-GIT.md`     | Git in the browser, re-examined — 2026-08-26. **Superseded**: the sha is true now.              |
-| `docs/REAL-GIT.md`        | **Spike, 2026-08-27: the sha CAN be made true.** Falsifies BROWSER-GIT's §4. Built as 39.5.     |
-| `docs/MILESTONE-19.md`    | Phase 19 in detail — the file format, which is public API. Closed.                              |
-| `docs/MILESTONE-20.md`    | Phase 20 in detail — multiplayer comes out. Closed.                                             |
-| `docs/MILESTONE-21.md`    | Phase 21 in detail — the document forgets the room. Closed.                                     |
-| `docs/MILESTONE-22.md`    | Phase 22 in detail — the engine moves into a package. Closed.                                   |
-| `docs/MILESTONE-23.md`    | Phase 23 in detail — `kzkt check`, and the engine ships. Built, short of `npm publish`.         |
-| `docs/MILESTONE-25.md`    | Phase 25 in detail — the magic link retires. Closed.                                            |
-| `docs/MILESTONE-26.md`    | Phase 26 in detail — an attempt dies with the tab, and needs an account. Closed.                |
-| `docs/MILESTONE-27.md`    | Phase 27 in detail — sharing retires, and a design is one person's. Closed.                     |
-| `docs/MILESTONE-29.md`    | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                |
-| `docs/MILESTONE-29.5.md`  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.            |
-| `docs/MILESTONE-30.md`    | Phase 30 in detail — the provider port, and a repo you can read. Closed.                        |
-| `docs/MILESTONE-31.md`    | Phase 31 in detail — the draft repo, and a design that commits itself. Closed.                  |
-| `docs/MILESTONE-31.5.md`  | Phase 31.5 in detail — one file, and a design that is one. Closed.                              |
-| `docs/MILESTONE-32.md`    | Phase 32 in detail — the working tree: git in the browser. Closed.                              |
-| `docs/MILESTONE-33.md`    | Phase 33 in detail — the workspace, and push. Closed.                                           |
-| `docs/MILESTONE-34.md`    | Phase 34 in detail — out of Postgres, as a script. Closed; its subject went at Phase 36.        |
-| `docs/MILESTONE-35.md`    | Phase 35 in detail — designs leave the table. Closed.                                           |
-| `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Closed.                          |
-| `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Closed; the deferred half shipped at 38.5.            |
-| `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed; a branch, and a declined split.          |
-| `docs/MILESTONE-38.5.md`  | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                     |
-| `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Closed; reopened once, then built.  |
-| `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.               |
-| `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Closed.           |
-| `docs/MILESTONE-43.md`    | Phase 43 in detail — the second provider adapter. Closed; sized L, built as S.                  |
-| `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Closed.         |
-| `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim, and three rules that had to go. Closed.               |
-| `docs/scoping/`           | Investigator notes per arc slice — evidence behind the sequence, not decisions.                 |
-| `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                               |
-| `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                              |
-| `docs/pixi-notes.md`      | Pixi v8 traps found here. Not an API reference — use `context7`.                                |
+| File                      | Authority                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `docs/strategic-ddd.md`   | **Canonical for structure.** Contexts, subdomains, context map, glossary.                                            |
+| the context folders       | **Canonical for the schema.** Each context owns its types; there is no barrel.                                       |
+| `docs/SCHEMA.md`          | How the schema works and why. Read before changing the types.                                                        |
+| `docs/FORMAT.md`          | **The file format, normatively.** Public API — read before changing what a file says.                                |
+| `docs/DESIGN.md`          | Product rationale, competitive context, rejected options.                                                            |
+| `ROADMAP.md`              | **Sequencing and status.** Phases, and what is locked.                                                               |
+| `DEVLOG.md`               | Narrative log, one entry per phase. Written as it happens.                                                           |
+| `docs/MILESTONE-1.md`     | Phase 1 in detail — tasks and acceptance criteria. Closed.                                                           |
+| `docs/MILESTONE-2.md`     | Phase 2 in detail — retries and the fixed point. Closed.                                                             |
+| `docs/MILESTONE-3.md`     | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                                       |
+| `docs/MILESTONE-4.md`     | Phase 4 in detail — a scenario as a loadable problem. Closed.                                                        |
+| `docs/MILESTONE-4.5.md`   | Phase 4.5 in detail — the submission gate and an exercise set. Closed.                                               |
+| `docs/MILESTONE-5.md`     | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                                                           |
+| `docs/MILESTONE-6.md`     | Phase 6 in detail — group authoring. Closed.                                                                         |
+| `docs/MILESTONE-7.md`     | Phase 7 in detail — async latency semantics. Closed.                                                                 |
+| `docs/MILESTONE-8.md`     | Phase 8 in detail — import from Kubernetes manifests. Closed.                                                        |
+| `docs/MILESTONE-9.md`     | Phase 9 in detail — account required, end of local-only mode. Closed.                                                |
+| `docs/MILESTONE-10.md`    | Phase 10 in detail — import from OpenTelemetry traces. Closed.                                                       |
+| `docs/MILESTONE-11.md`    | Phase 11 in detail — a richer registry, and the first free rule. Closed.                                             |
+| `docs/MILESTONE-12.md`    | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.                                    |
+| `docs/MILESTONE-13.md`    | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed.                      |
+| `docs/MILESTONE-14.md`    | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                                        |
+| `docs/MILESTONE-15.md`    | Phase 15 in detail — undo becomes an inverse command. Closed.                                                        |
+| `docs/MILESTONE-16.md`    | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                                      |
+| `docs/MILESTONE-17.md`    | Phase 17 in detail — presence, cursors, one editor per node. Closed.                                                 |
+| `docs/MILESTONE-18.md`    | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                                                  |
+| `docs/GIT-NATIVE.md`      | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.                              |
+| `docs/BROWSER-GIT.md`     | Git in the browser, re-examined — 2026-08-26. **Superseded**: the sha is true now.                                   |
+| `docs/REAL-GIT.md`        | **Spike, 2026-08-27: the sha CAN be made true.** Falsifies BROWSER-GIT's §4. Built as 39.5.                          |
+| `docs/MILESTONE-19.md`    | Phase 19 in detail — the file format, which is public API. Closed.                                                   |
+| `docs/MILESTONE-20.md`    | Phase 20 in detail — multiplayer comes out. Closed.                                                                  |
+| `docs/MILESTONE-21.md`    | Phase 21 in detail — the document forgets the room. Closed.                                                          |
+| `docs/MILESTONE-22.md`    | Phase 22 in detail — the engine moves into a package. Closed.                                                        |
+| `docs/MILESTONE-23.md`    | Phase 23 in detail — `kzkt check`, and the engine ships. Built, short of `npm publish`.                              |
+| `docs/MILESTONE-25.md`    | Phase 25 in detail — the magic link retires. Closed.                                                                 |
+| `docs/MILESTONE-26.md`    | Phase 26 in detail — an attempt dies with the tab, and needs an account. Closed.                                     |
+| `docs/MILESTONE-27.md`    | Phase 27 in detail — sharing retires, and a design is one person's. Closed.                                          |
+| `docs/MILESTONE-29.md`    | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                                     |
+| `docs/MILESTONE-29.5.md`  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.                                 |
+| `docs/MILESTONE-30.md`    | Phase 30 in detail — the provider port, and a repo you can read. Closed.                                             |
+| `docs/MILESTONE-31.md`    | Phase 31 in detail — the draft repo, and a design that commits itself. Closed.                                       |
+| `docs/MILESTONE-31.5.md`  | Phase 31.5 in detail — one file, and a design that is one. Closed.                                                   |
+| `docs/MILESTONE-32.md`    | Phase 32 in detail — the working tree: git in the browser. Closed.                                                   |
+| `docs/MILESTONE-33.md`    | Phase 33 in detail — the workspace, and push. Closed.                                                                |
+| `docs/MILESTONE-34.md`    | Phase 34 in detail — out of Postgres, as a script. Closed; its subject went at Phase 36.                             |
+| `docs/MILESTONE-35.md`    | Phase 35 in detail — designs leave the table. Closed.                                                                |
+| `docs/MILESTONE-36.md`    | Phase 36 in detail — Postgres goes, and the container with it. Closed.                                               |
+| `docs/MILESTONE-37.md`    | Phase 37 in detail — the panel reads git. Closed; the deferred half shipped at 38.5.                                 |
+| `docs/MILESTONE-38.md`    | Phase 38 in detail — one address for a design. Closed; a branch, and a declined split.                               |
+| `docs/MILESTONE-38.5.md`  | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                                          |
+| `docs/MILESTONE-39.md`    | Phase 39 in detail — a conflict is two designs you can run. Closed; reopened once, then built.                       |
+| `docs/MILESTONE-39.5.md`  | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.                                    |
+| `docs/MILESTONE-40.md`    | Phase 40 in detail — propose from the canvas, and the gate says what changed. Closed.                                |
+| `docs/MILESTONE-43.md`    | Phase 43 in detail — the second provider adapter. Closed; sized L, built as S.                                       |
+| `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Closed.                              |
+| `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim, and three rules that had to go. Closed.                                    |
+| `docs/scoping/`           | Working notes — evidence, and the measurements that changed a plan. Not decisions. Six kinds; its README says which. |
+| `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                                                    |
+| `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                                                   |
+| `docs/pixi-notes.md`      | Pixi v8 traps found here. Not an API reference — use `context7`.                                                     |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
 were considered and rejected. If something looks arbitrary, the rationale is in there —

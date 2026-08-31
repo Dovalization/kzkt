@@ -143,7 +143,18 @@ the maths ignores it. Keeping that boundary sharp is what stops the LLM's
 plausibility from leaking into your numbers.
 
 **`keySkew` on sharded datastores.** The parameter that makes "just add replicas"
-visibly fail to fix a hot partition. Worth having on day one.
+visibly fail to fix a hot partition. Worth having on day one, and **true in the range
+anyone is actually in rather than universally** — a correction the model only became
+able to express on 2026-08-31.
+
+A partition is readable from every machine holding a copy of it, and copies are
+`replicas / shardCount`. So on a four-partition store the second, third and fourth
+machine do nothing for the hot one — the claim above, exactly — and the eighth is the
+first that gives it a second copy, from which capacity scales linearly. What never
+scales is the WRITE: one leader per partition, charged as `writeCostMultiplier`.
+Two formulas preceded this one and neither could say the difference: the first let
+replicas relieve skew all the way, the second let them relieve it not at all.
+`docs/scoping/scope-sharding.md`.
 
 **Rule predicates are local, and `hasDownstream` is the second exception.** Every clause
 on `NodePredicate`/`EdgePredicate` asks about one node or one edge — a document field, or

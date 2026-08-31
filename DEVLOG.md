@@ -5034,3 +5034,205 @@ error and breaks the cancellation the p99 depends on.
 
 `docs/scoping/scope-solver-opportunities.md` carries the measurements, the cost of each road not
 taken, and triggers instead of dates.
+
+## Phase 43 — the provider port grows its second adapter
+
+Built and closed 2026-08-31. GitLab repositories list, and the phase the arc sized `L` that came
+in `S`.
+
+### It was small because Phase 39.5 made it small
+
+`docs/GIT-NATIVE.md`'s spine table sized this in 2026-08-19 and was right then: `GitProviderPort`
+had eight methods, so a second provider meant a second implementation of `readFile`, `readHead`,
+`listTree`, `listBranches`, `createBranch`, `deleteBranch` and `writeCommit`, each against a
+different API with different error bodies. Phase 39.5 deleted seven of them — once the working
+copy became a real clone, every one became something git already does over a protocol identical
+on both providers.
+
+`docs/MILESTONE-29.5.md` recorded the consequence the day it landed: _"there is one method and
+git answers the rest."_ Nobody re-sized the table. That is the same shape as the stale statuses
+swept the day before — an estimate describing a codebase that no longer exists, sitting where
+somebody would plan from it.
+
+### `isReadable` meant two things, and one of them told a user the wrong story
+
+`readConnectionRepositories` set `isReadable: port !== undefined`. That was false for GitLab,
+which had no adapter — and **also** false for any connection whose credential had expired,
+because both arrive as an absent port. So a GitHub user whose token had died was told:
+
+> Reading GitHub repositories is not built yet. The connection is fine — nothing here can use it.
+
+Both halves wrong, and the remedy on offer was nothing. Nothing filters expired credentials
+upstream, so the path was live rather than theoretical. It is the same failure the
+`listing: "unauthorized"` work of 2026-08-25 fixed one layer down — that fix added the right
+sentence and left a flag that short-circuits past it. Giving GitLab an adapter is what made the
+flag's two meanings collapse into one, and the one it kept already had a better sentence below it.
+
+### And the checker had lost half its coverage
+
+`SERVER_ONLY_MODULES` names the modules `BD002` requires an `import "server-only"` on. Four of
+its eight entries named files that do not exist — `shared/infra/prisma.ts` went with the database
+at Phase 36, `port-for.ts` was renamed, `read-design.ts`/`write-design.ts` went at 39.5 — while
+`provider-port.ts` and `connection-repositories.ts` carry the marker and were not listed.
+
+That is precisely `CLAUDE.md`'s "a glob that matches nothing enforces nothing, silently", inside
+the checker that exists to catch it. `BD003` is the guard against a repeat: an allow-listed path
+that does not exist is now an error naming itself, verified by mutation rather than assumed.
+
+## A quality pass, and the two renames that corrupted what they were auditing
+
+Not a phase. `packages/kzkt/src/simulation` read for readability rather than for behaviour, and
+the findings were mostly about prose — which turned out to be where the damage was.
+
+### Twenty sentences, and the commit that broke them said it had not
+
+`1c23c92` — "retire `own`, and name the ref lookup it hid" — renamed the walk's local `own` to
+`nodeP99`, correctly, and closed with _"Prose is untouched. 627 uses of 'own' as ordinary English
+are doing real work."_ It was not. The replacement ran across comments too, so the solver's
+densest documentation read "furthest past its nodeP99 ceiling", "a shedding node's nodeP99 failure
+rate", "All `settle` can answer on its nodeP99".
+
+`e3a8713`, another naming audit, left `totalOffered` spelled `totalFromfered` — an `Of`→`From`
+sweep that caught the middle of a word. Both survived because nothing reads a comment or a
+local's spelling, which is the gap a readability pass exists for and the reason it cannot be a
+lint rule.
+
+### CS015, and a threshold that was measured rather than chosen
+
+Two functions in the audit's own work had five parameters with three bare numbers among them, and
+generalising that into a rule took three attempts. Measured across 941 functions: counting
+PRIMITIVES flags `smallestClearingCapacity`, whose lone number cannot be swapped with anything;
+counting adjacency flags `clamp(value, min, max)`; counting arity flags `renderEdges`, whose
+eleven parameters are eleven distinct object types the compiler already checks. **Four parameters
+sharing one type** flags nine, of which eight are functions nobody can call from memory.
+
+Both rejected shapes are recorded in the rule's own docstring, because _why not length_ is the
+part somebody would otherwise re-derive wrong.
+
+### A param the component does not declare is read by nothing, silently
+
+Found by building a 17-node design whose title said "a hot partition" and whose `keySkew` the
+model ignored. Mutation-checked: `shardCount: 64`, `keySkew: 1` and a key called `nonsenseKey`
+produced numbers identical in every digit across five rungs of the traffic ladder.
+
+`cache.redis` declares exactly `hitRate` and `notes`. The design parsed, passed
+`findIntegrityProblems`, passed `kzkt check`, and drew a board with no mark on it. `applyField`
+drops an override the component has nowhere to put ON PURPOSE — fabricating a `sharding` block to
+hold one would hide a registry bug — and the half that was missing was the part where somebody is
+told. `paramProblems` is `portProblems` with a different noun, and it found three real problems in
+the golden corpus, one of them a singular-for-plural typo (`note` for `notes`) that had been
+sitting in a golden file.
+
+## Sharding — a question about one rule's wording, followed down to `toCapacity`
+
+Not a phase. It began with `cache.on-write-path` telling a reader that "every one of those writes
+still reaches the datastore behind it" on a cache with nothing behind it, and ended two breaking
+solver changes later. Four steps, and each was only visible once the one before it had been
+measured rather than argued. `docs/scoping/scope-sharding.md` carries the evidence.
+
+### The first answer was that the registry could not say what the user meant
+
+A cache with nothing behind it is not a cache — it is a store, and writes into it have nowhere to
+go. The rule observed the shape correctly; what was incomplete was its repair, which said "route
+writes straight at the store" and assumed the thing a cache normally has.
+
+`cache.yaml`'s own fourth caveat had said so since it was written: _"Does NOT model the same engine
+used for locks, counters or sessions — that load is all misses, and putting it here hides most of
+it behind the hit rate."_ The registry knew, documented it, and offered nowhere to go. So
+`storage.keyvalue` — the cache's numbers with a `datastore` archetype and no hit rate — and
+`NodePredicate.hasDownstream`, the one predicate about graph SHAPE, deliberately a boolean rather
+than a degree. `cache.is-the-store` takes the terminal case with the repair the first rule could
+not give.
+
+### Then a reservation that turned out to be an identity
+
+The write multiplier charges each write against every replica, which reads as a device producing
+the right capacity through a ratio describing no actual machine. It is not one:
+
+```
+(reads + writes × N) / (N × rpsPerReplica)  =  (writes + reads / N) / rpsPerReplica
+```
+
+The right-hand side is the one box that takes every write plus its 1/N share of the reads. So
+`utilisation` on an unsharded store is the BUSIEST replica's, exactly — identical to twelve
+decimal places at every fleet size and every mix. `tests/node.test.ts` pins it now, because an
+algebraic identity nobody has checked is one somebody later simplifies away.
+
+### The obvious repair was wrong, and measuring is what showed it
+
+`shardCount: 4` binds at four replicas, so raise the default — except `feed.read-path` is the only
+shipped design that sets `keySkew`, it is tuned against that 4, and at 64 shards it reports 243ms
+and 23% errors AT REST. The cliff was not the number's fault.
+
+### It was the formula's, and the fix is one line
+
+`effectiveRps = evenKeyRps / (shardCount × hottestShardShare)` took one shard's ceiling as the
+fleet's throughput split evenly among partitions. That is right exactly where the leader bound
+binds, because there `evenKeyRps / shardCount` IS `rpsPerReplica` — and wrong wherever there are
+more partitions than machines, which is the ordinary deployment.
+
+Worked by hand on the design that found it: 2 machines, 4 partitions, 12,000/s each, 88.75% of
+traffic on one partition. That partition shares its box with one quiet one, so the busy machine
+does 92.5% of the work and the store saturates near **12,973/s**. The shipped model said **6,761**
+— 48% low. `min(evenKeyRps, rpsPerReplica / hottestShardShare)` says 13,521, 4% high, because it
+credits the hot partition with the whole box rather than the box minus its co-tenant.
+
+**One node in the entire corpus moved**, and it was the one `feed.read-path` is about. Its lesson
+had been resting on the store being under-reported: at 6,761 the store was weaker than the app
+server in front of it and gave way first. Reported honestly, `feed` — 4 replicas, 12,000 rps — is
+the design's actual bottleneck, saturating and shedding before the hot partition can bind. The old
+formula was hiding where that design really broke. It is re-derived rather than re-pinned: `feed`
+to 8 replicas, 2,000 rps to 4,000, `keySkew` untouched.
+
+### And then the same reading applied to reads, which it should never have been
+
+Eight machines over one partition reach 96,000/s; over two, 24,000; over four, 48,000; over eight,
+96,000 again. **Splitting a store into two partitions quartered its read capacity.** Two readings
+of who serves a read lived in one function — leader-only for sharded stores, any-replica for
+unsharded ones — and the exemption is where the discontinuity lived.
+
+It unifies on `copiesPerShard = replicas / shardCount`. A partition is readable from all its
+copies, so the read ceiling is `copies × rpsPerReplica`; a write is applied to all of them, so the
+write multiplier IS `copies`. The same number read in opposite directions, which is why the
+`shardCount === 1` special case existed twice, in `writeCostMultiplier` and `toCapacity`, pointing
+opposite ways — and now exists nowhere. `Capacity.evenKeyRps` went with it: without a leader bound
+on reads, what an even key can reach IS the fleet's own total.
+
+Measured before it was taken, and the measurement is the argument: **write capacity does not move
+at any combination of replicas, shards and skew**. Purely a read-side correction, 2 of 31
+datastores across every shipped design, both in the at-scale fixtures, all three shipped scenarios
+identical to the digit.
+
+### Three things it found on the way
+
+**A live defect, mine, one commit old.** `design/fix.ts` carried a second copy of the capacity
+formula and the first change had not updated it — so the fix resolver and the solver disagreed
+about capacity, which is the one thing a resolver must not do: it searches for a replica count
+that clears a finding the solver raised. Every fixture happened to sit where the two forms agree.
+It calls `toCapacity` now, and there is one formula.
+
+**A better lesson than either formula before it.** Replicas relieve a hot partition only once
+there are more of them than partitions: on a four-partition store the second, third and fourth
+machine do nothing for the hot one, and the eighth is the first that gives it a second copy.
+`docs/SCHEMA.md` says `keySkew` "makes 'just add replicas' visibly fail" — true in the range
+anyone is in, false past it, and neither earlier formula could express the difference. I asserted
+both unqualified versions during the day before the measurement caught up.
+
+**A fixture whose premise was wrong.** `edge-caller-wait`'s fan-out case ran a 24-replica store at
+200% utilisation and called its congested 180ms "fast", because the leader bound was ignoring
+twenty of its machines. The reversal it demonstrated was real and its stated reason was not. Both
+stores are healthy in it now, and the fan-out does the work alone — which is the claim the test
+was always making.
+
+### And two complaints that did not survive being checked
+
+The scoping note said `shardCount` and `keySkew` lacked confidence tiers. `confidence` cannot key
+a sharding field, and that is argued rather than missing — `CITED_CAPACITY_FIELDS` covers the four
+measured numbers on the grounds that "structural fields describe configuration rather than measured
+behaviour", and the reverse check would REJECT a citation for a field the component does not set at
+the top level.
+
+It also said `keySkew`'s label reads as _how uneven_ while meaning _what share the worst one takes_.
+Three of the four components already said "fraction of traffic landing on the hottest shard beyond
+an even split", which is exactly right. The vague one was `storage.keyvalue`'s — written earlier in
+this same investigation.

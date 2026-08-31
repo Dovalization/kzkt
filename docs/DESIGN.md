@@ -328,7 +328,10 @@ Notable decisions:
 - **Text params never touch the solver.** Implementation notes bridge the deterministic
   layer and the language layer. The grader reads them; the maths ignores them. Keeping
   that boundary sharp stops LLM plausibility leaking into the numbers.
-- **`keySkew`** on sharded datastores — makes "just add replicas" visibly fail.
+- **`keySkew`** on sharded datastores — makes "just add replicas" visibly fail, up to
+  the shard count. Past it each partition gains a copy and machines start counting
+  again; `docs/SCHEMA.md` has the correction and why two earlier formulas could not
+  express it.
 - **Groups carry tags** (`deployment`, `trust_zone`, `ownership`, `logical` suggested,
   never exhaustive). An untagged group is a rectangle. Half the interesting checks need
   this and it can't be inferred later.

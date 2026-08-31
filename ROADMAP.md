@@ -1907,6 +1907,37 @@ BETWEEN two gates and skipped them when it failed, which is why 30 red runs said
 code scanning cannot be enabled on a private personal repo, so it is `continue-on-error` until
 this goes public.
 
+### Phase 43 — the provider port grows its second adapter
+
+**Built and closed 2026-08-31.** Full breakdown in `docs/MILESTONE-43.md`. GitLab repositories
+list. **The arc sized this `L` and it came in `S`**, because the thing it was large for stopped
+existing two phases earlier: `docs/GIT-NATIVE.md`'s spine table was written when
+`GitProviderPort` had eight methods, and Phase 39.5 deleted seven of them. Nobody re-sized the
+table — the same shape as the stale statuses swept a day before it, an estimate describing a
+codebase that no longer exists, sitting where somebody would plan from it.
+
+**Three decisions, and the first is where GitLab and GitHub genuinely differ.**
+`min_access_level=30` rather than `membership=true` alone: GitHub lists what the INSTALLATION
+grants, and GitLab has no such object, so the equivalent question is "which projects does this
+person hold at least Developer on". Membership alone lists Reporter and Guest projects — rows
+that appear and then fail on the first push. A nullable `default_branch`, where GitHub's never
+is, resolved to `main`. And a second client file rather than a shared one, at the rule of three.
+
+**It found a live defect one layer up.** `isReadable` meant two things — "no adapter for this
+provider" and "this credential expired" — because both arrive as an absent port. So a GitHub
+user whose token had died was told _"Reading GitHub repositories is not built yet. The
+connection is fine — nothing here can use it."_ Both halves wrong, remedy nothing. Giving GitLab
+an adapter is what made it visible, and the flag is gone.
+
+**And `SERVER_ONLY_MODULES` had lost half its coverage** — four of its eight entries named files
+that do not exist, while two files carrying the marker were unlisted. That is `CLAUDE.md`'s own
+"a glob that matches nothing enforces nothing, silently", inside the checker that exists to catch
+it. `BD003` is the guard against a repeat.
+
+**Not verified against a live GitLab account.** The shapes are read from the documented v4 API
+and parsed narrowly, so a changed field fails naming itself. `docs/MILESTONE-40.md`'s rule
+applies: where the only witness to a value is the running product, budget for looking at it.
+
 ### Phase 45 — an edge you can aim, and three rules that had to go
 
 **Built 2026-08-29. Closed 2026-08-30.** Full breakdown in `docs/MILESTONE-45.md`. An edge's shape is a
