@@ -11,6 +11,7 @@ summary: >-
 caveats:
   - Does NOT absorb reads the way a cache does — there is no hit rate, because there is no miss to forward
   - Does NOT model durability, so "this data exists only here" is a fact about your design the board cannot show you
+  - Does NOT model replication lag, and it spreads reads across replicas — so a read here is served from a copy that may be behind the write that made it
   - Does NOT model eviction, and an eviction here is data loss rather than a miss
   - Does NOT get its write cost from the wire — writes are charged against every replica, because a replicated store applies them everywhere
 
@@ -35,7 +36,10 @@ params:
     affects: [shardCount]
     help: >-
       How many partitions the keyspace is split across. One is a single
-      instance holding everything.
+      instance holding everything — and leaving it at one asserts a single
+      writer, so writes will not get faster however many replicas you add.
+      Running a clustered deployment? Set this to the number of partitions,
+      and writes scale with it.
 
   - key: keySkew
     label: Key skew

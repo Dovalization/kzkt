@@ -1,4 +1,9 @@
-import { resolveCapacity, toCapacity, writeCostMultiplier } from "kzkt/simulation/solver/node";
+import {
+  chargedForUtilisation,
+  resolveCapacity,
+  toCapacity,
+  writeCostMultiplier,
+} from "kzkt/simulation/solver/node";
 import { describe, expect, it } from "vitest";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -315,5 +320,46 @@ describe("resolveCapacity", () => {
   it("ignores a keySkew override when the component declares no sharding block", () => {
     const resolved = resolveCapacity(nodeWith("test.unsharded", { keySkew: 0.5 }), unsharded);
     expect(resolved.sharding).toEqual({ shardCount: 1, keySkew: 0 });
+  });
+});
+
+describe("what the charged rate turns out to be", () => {
+  /*
+   * Charging every write against an inflated fleet pool READS as a device: the
+   * capacity answer comes out right through a ratio that seems to describe no
+   * actual machine. It is not a device. Pinned because an algebraic identity
+   * nobody checked is one somebody later "simplifies" — and because the shape
+   * of the argument for it was, first time round, a reservation about the
+   * model rather than a proof about it.
+   */
+  const RPS_PER_REPLICA = 50_000;
+
+  const modelled = (reads: number, writes: number, replicas: number): number =>
+    chargedForUtilisation(reads + writes, writes, replicas) / (replicas * RPS_PER_REPLICA);
+
+  /** Every write, plus this box's 1/N share of the reads, over one box. */
+  const busiestReplica = (reads: number, writes: number, replicas: number): number =>
+    (writes + reads / replicas) / RPS_PER_REPLICA;
+
+  it("is the busiest replica's occupancy, at every fleet size and every mix", () => {
+    [1, 2, 3, 6, 12, 40].forEach((replicas) => {
+      [0, 0.1, 0.5, 0.8, 1].forEach((writeShare) => {
+        const writes = 10_000 * writeShare;
+        const reads = 10_000 - writes;
+
+        expect(modelled(reads, writes, replicas)).toBeCloseTo(
+          busiestReplica(reads, writes, replicas),
+          12,
+        );
+      });
+    });
+  });
+
+  it("leaves write capacity flat as the fleet grows, which is the point of it", () => {
+    // The claim a single-writer store makes about itself: replicas buy reads
+    // and buy nothing at all for writes.
+    const allWrites = [1, 3, 6, 12].map((replicas) => modelled(0, 10_000, replicas));
+
+    allWrites.forEach((utilisation) => expect(utilisation).toBeCloseTo(allWrites[0] ?? 0, 12));
   });
 });

@@ -387,6 +387,21 @@ export const writeCostMultiplier = (
  * dividing a second thing into it would put two different notions of capacity
  * in one number. What a caller offered is unchanged — `offeredRps` stays the
  * real rate, because that is what the face reports.
+ *
+ * **The number that comes out is the PRIMARY's occupancy, exactly**, which is
+ * worth stating because it does not look like it. Charging every write against
+ * an inflated fleet pool reads as a device that produces the right capacity
+ * through a ratio describing no actual machine, and it is not one:
+ *
+ *     (reads + writes × N) / (N × rpsPerReplica)
+ *   = (writes + reads / N) / rpsPerReplica
+ *
+ * The right-hand side is the one box that takes every write plus its 1/N share
+ * of the reads, over one box's capacity. So `utilisation` on an unsharded store
+ * is the busiest replica's, which is the only reading a capacity figure should
+ * be — the others are idler, and no ceiling is about them. `tests/node.test.ts`
+ * pins the identity, because an algebraic coincidence nobody checked is one
+ * somebody later "fixes".
  */
 export const chargedForUtilisation = (
   offeredRps: number,
