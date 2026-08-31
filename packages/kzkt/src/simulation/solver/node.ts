@@ -285,12 +285,6 @@ export interface Capacity {
   effectiveRps: number;
   /** The whole fleet's throughput: every replica, key distribution ignored. */
   nominalRps: number;
-  /**
-   * What a perfectly even key could actually reach. Below `nominalRps` once
-   * `replicas` exceeds `shardCount` — see the leader bound in `toCapacity`.
-   * Equal to it everywhere else, including every unsharded component.
-   */
-  evenKeyRps: number;
   /** Share of traffic landing on the busiest shard. `1` when unsharded. */
   hottestShardShare: number;
   shardCount: number;
@@ -333,18 +327,21 @@ export interface Capacity {
  * no longer does. It grows with replicas now — add machines a hot partition
  * cannot reach and the unreachable share genuinely grows.
  *
- * A shard is also a unit of serialisation, and that is the leader bound: one
- * partition's traffic lands on one replica's worth of machine, so a single
- * shard can never serve more than `rpsPerReplica` no matter how many replicas
- * the fleet has. Fleet-wide that caps an even key at
- * `shardCount × rpsPerReplica` — replicas help linearly up to one machine per
- * shard and then stop. Before this bound, `effectiveRps` scaled with
- * `replicas` at ANY skew, and the registry's own copy — "does NOT get faster
- * by adding replicas when one partition is hot" — was a promise the
- * arithmetic broke. Only a sharded component (`shardCount > 1`) carries the
- * bound: one "shard" that is really the whole keyspace is what every
- * unsharded, horizontally-scaled service is, and those scale with replicas by
- * definition.
+ * **A shard is a unit of serialisation for WRITES, and only for writes.** That
+ * used to be a bound on the fleet's whole throughput — an even key capped at
+ * `shardCount × rpsPerReplica`, replicas helping only up to one machine per
+ * shard — and it was applied to reads as well, while the unsharded case was
+ * exempted from it entirely. Two readings of who serves a read, in one
+ * function: splitting a store into two partitions quartered its read capacity
+ * and splitting it into sixteen gave the capacity back.
+ *
+ * A partition is readable from every machine holding a copy of it, so reads
+ * scale with `replicas` and nothing here subtracts for partitioning. What one
+ * leader serialises is the write, and `writeCostMultiplier` charges that — as
+ * `copiesPerShard`, because a write is applied to every copy. The two are the
+ * same quantity read in opposite directions, which is why the old
+ * `shardCount === 1` special case existed twice and now exists nowhere.
+ * `docs/scoping/scope-sharding.md` §8.
  */
 export function toCapacity(node: NodeInstance, resolved: ResolvedCapacity): Capacity {
   const nominalRps = resolved.rpsPerReplica * node.replicas;
@@ -355,20 +352,25 @@ export function toCapacity(node: NodeInstance, resolved: ResolvedCapacity): Capa
   const evenShare = 1 / shardCount;
   const hottestShardShare = evenShare + keySkew * (1 - evenShare);
 
-  const evenKeyRps =
-    shardCount > 1 ? Math.min(nominalRps, shardCount * resolved.rpsPerReplica) : nominalRps;
+  /**
+   * How many machines hold each partition, which is the one quantity the rest
+   * of this reduces to.
+   *
+   * `replicas / shardCount`, floored at one: four partitions on two machines
+   * puts two partitions on each, so each partition has exactly one copy and a
+   * fractional answer would be a machine that does not exist.
+   */
+  const copiesPerShard = Math.max(1, node.replicas / shardCount);
 
-  // An unsharded store's single "shard" is the whole keyspace and lives on
-  // EVERY replica, which is why it takes the fleet's total rather than one
-  // machine — the same reading that keeps the leader bound off it above.
-  const oneShardCeiling = shardCount > 1 ? resolved.rpsPerReplica : nominalRps;
+  // The hot partition can use every machine that holds a copy of it, and
+  // `nominalRps` is the other bound — a store cannot beat its own fleet.
+  const oneShardCeiling = copiesPerShard * resolved.rpsPerReplica;
 
   return {
     nominalRps,
-    evenKeyRps,
     shardCount,
     hottestShardShare,
-    effectiveRps: Math.min(evenKeyRps, oneShardCeiling / hottestShardShare),
+    effectiveRps: Math.min(nominalRps, oneShardCeiling / hottestShardShare),
     costUnits: resolved.costUnits * node.replicas,
   };
 }
@@ -404,8 +406,7 @@ export const writeCostMultiplier = (
   archetype: Archetype | undefined,
   node: NodeInstance,
   capacity: Capacity,
-): number =>
-  archetype === "datastore" && capacity.shardCount === 1 ? Math.max(node.replicas, 1) : 1;
+): number => (archetype === "datastore" ? Math.max(1, node.replicas / capacity.shardCount) : 1);
 
 /**
  * Offered load with each write charged what it actually costs the fleet.
@@ -467,7 +468,6 @@ function utilisationDerivation(
 ): Derivation {
   const { offeredRps, writeRps, capacity, node, resolved } = settled;
   const isSkewed = capacity.shardCount > 1 && capacity.hottestShardShare > 1 / capacity.shardCount;
-  const isLeaderBound = capacity.evenKeyRps < capacity.nominalRps;
 
   const writeCost = writeCostMultiplier(settled.archetype, node, capacity);
   const isReplicationBound = writeCost > 1 && writeRps > 0;
@@ -477,11 +477,10 @@ function utilisationDerivation(
   // clause appears only when it moves the number, so an untouched store still
   // reads as one product.
   const offeredTerm = isReplicationBound ? "(reads + writes × writeCost)" : "offered";
-  const replicasTerm = isLeaderBound ? "min(replicas, shards)" : "replicas";
   const skewTerm = isSkewed ? " ÷ (shards × hottestShardShare)" : "";
 
   return {
-    equation: `utilisation = ${offeredTerm} / (${replicasTerm} × rpsPerReplica${skewTerm})`,
+    equation: `utilisation = ${offeredTerm} / (replicas × rpsPerReplica${skewTerm})`,
     terms: [
       ...(isReplicationBound
         ? [
@@ -492,7 +491,7 @@ function utilisationDerivation(
         : [{ label: "offered", value: offeredRps, unit: "rps" as const }]),
       { label: "replicas", value: node.replicas, unit: "count" },
       { label: "rpsPerReplica", value: resolved.rpsPerReplica, unit: "rps" },
-      ...(isLeaderBound || isSkewed
+      ...(isSkewed
         ? [{ label: "shards", value: capacity.shardCount, unit: "count" as const }]
         : []),
       ...(isSkewed
@@ -625,14 +624,17 @@ export const contributorsTo = (
  * `utilisation` divides by `effectiveRps`, which already has the penalty folded
  * in. The distance between the two is the penalty, and that distance is the
  * only thing about a hot partition that a rule can match on without also
- * matching every store that is merely busy. `evenKeyRps` rather than
- * `nominalRps`, deliberately: past the leader bound an even key could not
- * reach the fleet total either, and measuring the counterfactual against a
- * capacity no key could reach would let a hot-partition rule fire on a store
- * that is merely leader-bound.
+ * matching every store that is merely busy.
+ *
+ * `nominalRps` is the counterfactual, and it used to be a separate
+ * `evenKeyRps` that sat below it once replicas passed the shard count. That
+ * field is gone: the leader bound applied to READS was what pushed it down, and
+ * a partition is readable from every machine holding a copy of it, so an even
+ * key reaches the fleet's own total and the two numbers were always going to
+ * converge on one.
  */
 const toEvenlyDistributedUtilisation = (capacity: Capacity, offeredRps: number): number =>
-  capacity.evenKeyRps > 0 ? offeredRps / capacity.evenKeyRps : 0;
+  capacity.nominalRps > 0 ? offeredRps / capacity.nominalRps : 0;
 
 /**
  * One failure rate for a node that has one per segment, weighted by how much
@@ -869,13 +871,13 @@ export const toNodeState = (
             settled.capacity,
             settled.offeredRps,
           ),
-          // `evenKeyRps / effectiveRps` — algebraically the ratio of the two
+          // `nominalRps / effectiveRps` — algebraically the ratio of the two
           // utilisations, computed from capacities so it stays meaningful at
           // zero load, where a rule still wants "this key is skewed" to be
           // false only because nothing is being asked, not NaN.
           skewPenalty:
             settled.capacity.effectiveRps > 0
-              ? settled.capacity.evenKeyRps / settled.capacity.effectiveRps
+              ? settled.capacity.nominalRps / settled.capacity.effectiveRps
               : 1,
         }
       : {}),

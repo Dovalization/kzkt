@@ -183,14 +183,22 @@ describe("what a write costs once replication is counted", () => {
   });
 
   /**
-   * Not caution — the leader bound in `toCapacity` already stops replicas
-   * past one-per-shard adding capacity for ANYTHING, writes included. Charging
-   * again on top double-counts one constraint, and the symptom was a four-shard
-   * store going from 83% to 100% utilisation when replicas went 4 -> 8, under
-   * load that had not changed.
+   * **A write goes to every COPY of its partition**, and `replicas / shardCount`
+   * is how many copies there are. Eight machines over four partitions is two
+   * copies each, so a write costs two — where an unsharded store's every
+   * replica is a copy and the multiplier is the whole fleet.
+   *
+   * This used to return 1 for anything sharded, because `toCapacity` carried a
+   * leader bound that already stopped replicas adding capacity for ANYTHING,
+   * writes included, and charging on top would have double-counted it. That
+   * bound applied to reads too and was wrong for them, so it is gone; the write
+   * half it was doing is here, where it can be charged without also taxing the
+   * reads. `docs/scoping/scope-sharding.md` §8.
    */
-  it("leaves a sharded store to the leader bound", () => {
-    expect(costFor("datastore", 8, 4)).toBe(1);
+  it("charges a sharded store per copy of the partition", () => {
+    expect(costFor("datastore", 8, 4)).toBe(2);
+    expect(costFor("datastore", 4, 4)).toBe(1);
+    expect(costFor("datastore", 32, 4)).toBe(8);
   });
 
   it("leaves anything that is not a datastore alone", () => {

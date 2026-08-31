@@ -159,11 +159,30 @@ things: the hot-partition denominator, the write-multiplier, and the leader boun
 means "machines" and is asked to imply "copies per partition". §7's rule is blocked on this and
 so is any honest answer to "what does 6 replicas over 4 shards mean".
 
-**The read/write split.** Today an unsharded store gets unbounded read scaling while a 4-shard
-store caps at four — so sharding a database makes reads slower. Splitting the bound by operation
-(reads scale with replicas, writes with shard count) collapses the `shardCount === 1` special
-case that currently lives in both `writeCostMultiplier` and `toCapacity`, and removes that
-incoherence. Not measured. Bigger than §3 and downstream of it.
+~~**The read/write split.**~~ — **built 2026-08-31, and it was smaller than this entry
+guessed.** Measured before it was taken: write capacity does not move at ANY combination of
+replicas, shards and skew, so it is purely a read-side correction, and it touched 2 of 31
+datastores across every shipped design, fixture and golden file — both in the at-scale fixtures,
+none in a scenario, none in the parity corpus.
+
+It unified on one quantity. `copiesPerShard = replicas / shardCount` is how many machines hold
+each partition; a partition is readable from all of them, and a write is applied to all of them.
+So the read ceiling is `copies × rpsPerReplica` and the write multiplier IS `copies` — the same
+number read in opposite directions, which is why the `shardCount === 1` special case existed
+twice and now exists nowhere. `Capacity.evenKeyRps` went with it: without a leader bound on
+reads, what an even key can reach IS the fleet's own total.
+
+**It also found a live defect.** `design/fix.ts` carried a second copy of the capacity formula
+and §3's change had not updated it, so the fix resolver and the solver disagreed about capacity —
+which is the one thing a resolver must not do, since it searches for a number that clears a
+finding the solver raised. Every fixture happened to sit where the two forms agree, so nothing
+caught it. It calls `toCapacity` now.
+
+And it produced a better lesson than either formula before it. Replicas relieve a hot partition
+only once there are more of them than partitions: on a four-partition store the second, third and
+fourth machine do nothing for the hot one, and the eighth is the first that gives it a second
+copy. `docs/SCHEMA.md`'s claim for `keySkew` — "makes 'just add replicas' visibly fail" — is true
+in the range anyone is in and false past it, and neither earlier formula could say that.
 
 ## 9. Sequence, if this is taken
 

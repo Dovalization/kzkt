@@ -633,40 +633,54 @@ describe("a cache on the read path", () => {
   });
 });
 
-describe("the leader bound", () => {
-  // A shard is a unit of serialisation: one partition's traffic lands on one
-  // replica's worth of machine, so replicas help a sharded store only up to
-  // one machine per shard. This is the arithmetic behind the registry's own
-  // "does NOT get faster by adding replicas when one partition is hot" —
-  // which, before the bound, the solver contradicted at every skew.
+describe("reads and partitions", () => {
+  /*
+   * **A shard serialises WRITES, and this block used to say it serialised
+   * everything.** Until 2026-08-31 replicas helped a sharded store only up to
+   * one machine per shard, on reads as well — while an unsharded store was
+   * exempted from the same bound. Two readings of who serves a read in one
+   * function, and the consequence was that splitting a store into two
+   * partitions quartered its read capacity and splitting it into sixteen gave
+   * the capacity back.
+   *
+   * A partition is readable from every machine holding a copy of it, so reads
+   * scale with `replicas` and partitioning does not subtract. What one leader
+   * serialises is charged as `writeCostMultiplier` instead — see the block
+   * below on writes. `docs/scoping/scope-sharding.md` §8.
+   */
   const utilisationAt = (dbReplicas: number, dbParams?: Record<string, number>) =>
     solve(at(8, chain({ api: 20, db: dbReplicas }, dbParams)), components).nodes.db?.utilisation ??
     0;
 
-  it("lets replicas help linearly up to one machine per shard", () => {
+  it("lets replicas help linearly, with no ceiling from the shard count", () => {
     expect(utilisationAt(2)).toBeCloseTo(utilisationAt(4) * 2, 6);
+    expect(utilisationAt(8)).toBeCloseTo(utilisationAt(4) / 2, 6);
+    expect(utilisationAt(64)).toBeCloseTo(utilisationAt(4) / 16, 6);
   });
 
-  it("stops replicas helping past the shard count", () => {
-    expect(utilisationAt(8)).toBeCloseTo(utilisationAt(4), 6);
-    expect(utilisationAt(64)).toBeCloseTo(utilisationAt(4), 6);
+  it("does not change what reads can reach when the shard count moves", () => {
+    // Partitioning is a write-side decision. The same eight machines answer the
+    // same reads whether the keyspace is cut into four pieces or eight.
+    expect(utilisationAt(8, { shardCount: 8 })).toBeCloseTo(utilisationAt(8), 6);
+    expect(utilisationAt(8, { shardCount: 64 })).toBeCloseTo(utilisationAt(8), 6);
   });
 
-  it("moves the ceiling with shards, not replicas, once the bound binds", () => {
-    expect(utilisationAt(8, { shardCount: 8 })).toBeCloseTo(utilisationAt(8) / 2, 6);
-  });
-
-  it("never binds an unsharded component — a stateless service scales with replicas", () => {
+  it("scales a stateless service with replicas too, which it always did", () => {
     const few = solve(at(8, chain({ api: 6, db: 1 })), components);
     const many = solve(at(8, chain({ api: 12, db: 1 })), components);
 
     expect(many.nodes.api?.utilisation).toBeCloseTo((few.nodes.api?.utilisation ?? 0) / 2, 6);
   });
 
-  it("names the bound in the derivation when it is doing the capping", () => {
+  it("names no shard term in the derivation for an evenly-keyed store", () => {
+    // `min(replicas, shards)` is gone from the equation entirely: there is no
+    // bound left for it to describe, and a term that never moves the number is
+    // a term that misdescribes it.
     const bound = solve(at(8, chain({ api: 20, db: 10 })), components);
 
-    expect(bound.nodes.db?.trace?.equation).toContain("min(replicas, shards)");
+    expect(bound.nodes.db?.trace?.equation).toBe(
+      "utilisation = offered / (replicas × rpsPerReplica)",
+    );
   });
 });
 
@@ -1720,9 +1734,21 @@ describe("writes do not scale with read replicas", () => {
     expect(utilisationOf("storage.sql", 9, 4_000, 1)).toBeCloseTo(1, 10);
   });
 
-  it("leaves a sharded store to the leader bound it already had", () => {
+  it("caps a sharded store's writes at one machine per partition", () => {
+    // The leader bound, which is a WRITE bound since 2026-08-31. Write-only
+    // load against four partitions sustains four machines' worth however large
+    // the fleet — 4 x 12,000 — because a write goes to one leader and then to
+    // every copy of it.
+    expect(utilisationOf("storage.nosql", 4, 48_000, 1)).toBeCloseTo(1, 10);
+    expect(utilisationOf("storage.nosql", 8, 48_000, 1)).toBeCloseTo(1, 10);
+    expect(utilisationOf("storage.nosql", 32, 48_000, 1)).toBeCloseTo(1, 10);
+  });
+
+  it("still lets replicas take the reads on a sharded store", () => {
+    // And the other half, which the old leader bound taxed along with the
+    // writes: eight machines answer twice the reads four do.
     expect(utilisationOf("storage.nosql", 4, 40_000, 0.2)).toBeCloseTo(5 / 6, 10);
-    expect(utilisationOf("storage.nosql", 8, 40_000, 0.2)).toBeCloseTo(5 / 6, 10);
+    expect(utilisationOf("storage.nosql", 8, 40_000, 0.2)).toBeCloseTo(0.5, 10);
   });
 
   /**

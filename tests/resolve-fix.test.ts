@@ -334,22 +334,25 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
-  it("datastore.hot-partition: replicas alone never clears it, at any count", () => {
+  it("datastore.hot-partition: replicas do nothing until they pass the shard count", () => {
     /*
-     * **This used to be "bumps replicas alone, below the leader bound"**, and
-     * that branch became unreachable for this rule on 2026-08-31. The hot
-     * shard's ceiling is the machine it lives on now, so once the partition
-     * binds, utilisation stops moving with the fleet: the store below reads the
-     * same percentage at two replicas and at twenty-four.
+     * The nuance the split made expressible, and it is the one worth pinning:
+     * machines relieve a hot partition only once there are more of them than
+     * partitions.
      *
-     * The two clauses cannot both be satisfied any other way. `skewPenalty` is
-     * `evenKeyRps / effectiveRps`, so a penalty above 1 IS the statement that
-     * capacity is pinned by the hot shard rather than by the fleet — and a
-     * lever that only grows the fleet cannot touch it.
+     * `replicas / shardCount` is how many copies each partition has, and a hot
+     * partition is readable from every copy of it. Four machines over four
+     * partitions is one copy each, so the hot one is confined to a single box
+     * and a second, third and fourth machine do nothing for it. The eighth
+     * machine is the first that gives it a second copy — and from there
+     * capacity scales linearly.
      *
-     * Asserted rather than deleted, because "replicas do not fix a hot
-     * partition" is the claim `docs/SCHEMA.md` has made for `keySkew` since day
-     * one and the model only started honouring here.
+     * `docs/SCHEMA.md` says `keySkew` is "the parameter that makes 'just add
+     * replicas' visibly fail to fix a hot partition". It is right in the range
+     * anyone is actually in (machines at or below the partition count), and
+     * stops being right past it — which is a better lesson than either
+     * unqualified version, and neither of the two formulas before this one
+     * could say it.
      */
     const rule = ruleFor("datastore.hot-partition");
     const withReplicas = (replicas: number): Design => ({
@@ -362,10 +365,17 @@ describe("resolveFix", () => {
       edges: [edge("client-db", "client", "db")],
     });
 
-    [2, 4, 8, 24].forEach((replicas) => {
+    // storage.nosql declares four partitions, so two and four machines are one
+    // copy apiece and read the same.
+    [2, 4].forEach((replicas) => {
       expect(findingsAt(rule, withReplicas(replicas), 8).map((each) => each.ruleId)).toEqual([
         "datastore.hot-partition",
       ]);
+    });
+
+    // Eight is the first that gives the hot partition a second copy.
+    [8, 16].forEach((replicas) => {
+      expect(findingsAt(rule, withReplicas(replicas), 8)).toEqual([]);
     });
   });
 

@@ -258,28 +258,23 @@ const CASES: RuleCase[] = [
   {
     ruleId: "datastore.hot-partition",
     /*
-     * **Re-keying, because scaling stopped working on 2026-08-31.** The repair
-     * here used to be "scale the store, which relieves skew until the leader
-     * bound", and it worked because the hot shard's ceiling was a share of the
-     * fleet — so a bigger fleet meant a bigger share. It is the machine the
-     * shard lives on now, and adding machines does not add machines to one
-     * partition: this store reads the same utilisation at two replicas and at
-     * twenty-four.
+     * **Two to eight, and the jump is the lesson.** `storage.nosql` declares
+     * four partitions, so two machines and four machines both give the hot one
+     * a single copy and read identically — scaling inside that range does
+     * nothing at all. Eight is the first fleet that gives it a second copy, and
+     * from there capacity scales linearly.
      *
-     * Which is the thing `docs/SCHEMA.md` says `keySkew` exists for. The
-     * repair that is left is the real one — spread the key.
-     *
-     * Two replicas rather than one, and that is load-bearing too: a hot
+     * Two replicas rather than one to trip it, and that is load-bearing: a hot
      * partition on a single machine costs nothing, because one machine is all
-     * there ever was. `skewPenalty` reads exactly 1.00 at one replica now.
+     * there ever was. `skewPenalty` reads exactly 1.00 at one replica.
      */
-    repair: "re-key so the load spreads, which is the only lever left",
+    repair: "scale past the partition count, where the machines start counting",
     trips: {
       design: design([CLIENT, store(2, { keySkew: 0.8 })], [edge("client-db", "client", "db")]),
       trafficFactor: 8,
     },
     repaired: {
-      design: design([CLIENT, store(2, { keySkew: 0.3 })], [edge("client-db", "client", "db")]),
+      design: design([CLIENT, store(8, { keySkew: 0.8 })], [edge("client-db", "client", "db")]),
       trafficFactor: 8,
     },
   },

@@ -113,40 +113,51 @@ describe("callerWaitMs", () => {
      * The measurement that justifies the whole field, and it is counterintuitive
      * enough to be worth pinning: a caller can wait LONGER on the faster store.
      *
-     * `heavy` has 24 replicas and answers in 180 ms; `starved` has one and takes
-     * 103 ms. But the edge into `heavy` fans out to 8 parallel calls, and a
+     * `wide` has 24 replicas and answers in 27 ms; `narrow` has two and takes
+     * 36 ms. But the edge into `wide` fans out to 8 parallel calls, and a
      * request needing all 8 waits for the slowest — `maxOfN` requantiles at
-     * q^(1/8) — so the caller waits 307.6 ms on it against 103.3 ms on the
-     * starved one. Reading the target's own latency off the two nodes would have
-     * ranked them the other way round.
+     * q^(1/8) — so the caller waits 46.1 ms on it against 36.0 ms on the slower
+     * one. Reading the target's own latency off the two nodes would have ranked
+     * them the other way round.
      *
      * This is why an edge needs a number of its own rather than borrowing its
      * target's, and it is the argument for `callerWaitMs` over any per-node
      * reading.
+     *
+     * **Both stores are healthy here, and until 2026-08-31 neither was.** The
+     * fixture used to run a 24-replica store at 200% utilisation, because the
+     * leader bound capped it at four machines' worth and its "answers in 180 ms"
+     * was congestion rather than speed. The reversal it demonstrated was real
+     * and the reason for it was not: `wide` was not the faster store, it was the
+     * more overloaded one. With reads no longer leader-bound it is genuinely
+     * fast, and the fan-out has to do the work on its own — which is the claim
+     * this test was always making.
      */
     const design = designOf(
       [
         { id: "client", component: "traffic.client", replicas: 1 },
         { id: "api", component: "compute.app_server", replicas: 6 },
-        { id: "heavy", component: "storage.nosql", replicas: 24 },
-        { id: "starved", component: "storage.nosql", replicas: 1 },
+        { id: "wide", component: "storage.nosql", replicas: 24 },
+        { id: "narrow", component: "storage.nosql", replicas: 2 },
       ],
       [
         edge("client-api", "client", "api"),
-        edge("api-heavy", "api", "heavy", { fanout: 8 }),
-        edge("api-starved", "api", "starved"),
+        edge("api-wide", "api", "wide", { fanout: 8 }),
+        edge("api-narrow", "api", "narrow"),
       ],
     );
     const result = solve(at(design, 6), components);
 
-    const heavyWait = result.edges["api-heavy"]?.callerWaitMs?.p99 ?? 0;
-    const starvedWait = result.edges["api-starved"]?.callerWaitMs?.p99 ?? 0;
+    const wideWait = result.edges["api-wide"]?.callerWaitMs?.p99 ?? 0;
+    const narrowWait = result.edges["api-narrow"]?.callerWaitMs?.p99 ?? 0;
 
-    expect(heavyWait).toBeGreaterThan(result.nodes.heavy?.latencyMs ?? 0);
-    expect(heavyWait).toBeGreaterThan(starvedWait);
+    // The faster node, and the longer wait — which is the whole point.
+    expect(result.nodes.wide?.latencyMs ?? 0).toBeLessThan(result.nodes.narrow?.latencyMs ?? 0);
+    expect(wideWait).toBeGreaterThan(result.nodes.wide?.latencyMs ?? 0);
+    expect(wideWait).toBeGreaterThan(narrowWait);
     // And the flag follows the WAIT, not the target's own latency.
-    expect(result.edges["api-heavy"]?.setsCallerWait?.p99).toBe(true);
-    expect(result.edges["api-starved"]?.setsCallerWait?.p99).toBe(false);
+    expect(result.edges["api-wide"]?.setsCallerWait?.p99).toBe(true);
+    expect(result.edges["api-narrow"]?.setsCallerWait?.p99).toBe(false);
   });
 
   it("truncates the wait at the edge's own timeout", () => {

@@ -48,15 +48,19 @@ supersededBy:
   - solve.still-settling
   - solve.sync-cycle-latency-unbounded
 
-# Capacity clears neither, since 2026-08-31. `skewPenalty` used to reduce to
-# `1 + keySkew × (shardCount − 1)`, independent of `replicas` entirely; the hot
-# shard's ceiling is the machine it lives on now, so the penalty is
-# `min(replicas, shardCount)` at worst and GROWS as machines are added. And
-# `utilisation` stops moving with them: past the point where the hot partition
-# binds, a store sits at the same percentage from two replicas to twenty-four.
-# That is what `docs/SCHEMA.md` has claimed `keySkew` was for since day one —
-# "the parameter that makes 'just add replicas' visibly fail" — and the model
-# only started doing it here. `docs/scoping/scope-sharding.md`.
+# Capacity clears `utilisation`, and only past the partition count. A hot
+# partition is readable from every machine holding a COPY of it, and copies are
+# `replicas / shardCount` — so on a four-partition store the second, third and
+# fourth machine do nothing for the hot one, and the eighth is the first that
+# gives it a second copy. `skewPenalty` moves with the fleet too now, where it
+# used to reduce to `1 + keySkew × (shardCount − 1)` and ignore `replicas`
+# entirely.
+#
+# Which makes `docs/SCHEMA.md`'s claim for `keySkew` — "the parameter that makes
+# 'just add replicas' visibly fail to fix a hot partition" — true in the range
+# anyone is in, and false past it. That is the honest shape and neither of the
+# two formulas before 2026-08-31 could express it.
+# `docs/scoping/scope-sharding.md` §8.
 # `keySkew` itself is off-limits as a fix: it is asserted the same way
 # `hitRate` is, and turning it down would be the identical non-fix the
 # corpus already rejected for that field. docs/MILESTONE-13.md.

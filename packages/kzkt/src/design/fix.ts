@@ -1,7 +1,7 @@
 import { solve } from "kzkt/simulation/solver";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance } from "kzkt/simulation/solver/lognormal";
-import { queueingFactor, resolveCapacity } from "kzkt/simulation/solver/node";
+import { queueingFactor, resolveCapacity, toCapacity } from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";
 import { edgeById, nodeById } from "./lookup";
@@ -111,29 +111,30 @@ const predicateThreshold = (value: unknown, field: string): number => {
 };
 
 /**
- * `toCapacity`'s own effectiveRps formula (`simulation/solver/node.ts`),
- * replayed for a hypothetical `replicas`/`shardCount` rather than a node's
- * declared ones.
+ * What a node WOULD reach at a hypothetical `replicas`/`shardCount`, through
+ * the solver's own arithmetic rather than a copy of it.
  *
- * The `shardCount > 1` guard is load-bearing, not tidiness: capping
- * `evenKeyRps` unconditionally — as an earlier version did — pins an unsharded
- * component at one replica's worth of capacity for any `replicas` beyond 1,
- * since `min(replicas, 1)` is `1`. `datastore.hot-partition` cannot exercise
- * that gap, which is how it shipped unnoticed.
+ * **It was a copy until 2026-08-31, and the copy went stale the moment the
+ * formula moved.** `toCapacity` changed a shard's ceiling from a share of the
+ * fleet to the machine it lives on, and this file kept the old expression — so
+ * the resolver and the solver disagreed about capacity, which is the one thing
+ * a fix resolver must not do: it searches for a number that clears a finding
+ * the solver raised, and a search against different arithmetic can return a
+ * number that does not.
+ *
+ * Nothing caught it, because every fixture happened to sit where the two forms
+ * agree. Calling `toCapacity` is the durable answer — there is one formula now,
+ * and no way for the second to drift.
  */
 const effectiveNodeRps = (
   resolved: ResolvedCapacity,
   replicas: number,
   shardCount: number,
-): number => {
-  const { keySkew } = resolved.sharding;
-  const evenShare = 1 / shardCount;
-  const hottestShardShare = evenShare + keySkew * (1 - evenShare);
-  const nominalRps = replicas * resolved.rpsPerReplica;
-  const evenKeyRps =
-    shardCount > 1 ? Math.min(nominalRps, shardCount * resolved.rpsPerReplica) : nominalRps;
-  return evenKeyRps / (shardCount * hottestShardShare);
-};
+): number =>
+  toCapacity(
+    { id: "", component: "", replicas },
+    { ...resolved, sharding: { ...resolved.sharding, shardCount } },
+  ).effectiveRps;
 
 /**
  * The smallest integer `n ≥ from` for which `clears(n)` holds, given
