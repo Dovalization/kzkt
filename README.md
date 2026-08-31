@@ -7,12 +7,17 @@ saturates, what queues, what cascades.
 Read "Kaskat". Files carry the `sdc/` prefix — `sdc/design@2`,
 `sdc/component@1` — which predates the name and is the committed identifier.
 
-A tool for **real systems, not interview practice**. A **reasoning tool, not a
-sizing tool**: good enough to find single points of failure, retry storms and
-sync chains that cannot meet a latency budget; not good enough to answer
-"twelve instances or fourteen." The UI never implies otherwise — overclaiming
-loses an engineering team permanently the first time they check a number
-against reality.
+A tool for **real systems, not interview practice**. It **sizes to the accuracy
+of the numbers you give it**: on the bundled component defaults it reasons —
+single points of failure, retry storms, which hop gives way first, and none of
+those need an accurate absolute. Give it your own measured figures and the same
+arithmetic sizes.
+
+Three numbers do not carry that claim yet and the UI says so: the median is
+overstated by the queueing approximation, cost does not move with load, and a
+network hop is priced at zero — so a design spanning regions is modelled as
+though it did not. Overclaiming loses an engineering team permanently the first
+time they check a number against reality.
 
 > [!NOTE]
 > Not released. The engine is not on npm yet, so the `npx kzkt` commands below

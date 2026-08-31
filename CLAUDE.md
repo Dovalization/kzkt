@@ -10,11 +10,24 @@ It is a tool for **real systems**, not interview practice. That wedge is occupie
 free competitor. Copy, defaults and examples should read like a tool for a team that
 runs something, not a study aid.
 
-It is a **reasoning tool, not a sizing tool**. Good enough to find structural problems —
-single points of failure, retry storms, sync chains that can't meet a latency budget —
-and not good enough to answer "twelve instances or fourteen." Never let the UI imply
-otherwise. Overclaiming loses an engineering team permanently the first time they check
-a number against reality.
+**It sizes to the accuracy of the numbers it is given.** On registry defaults it reasons —
+ratios, orderings, what gives way first — and none of those need an accurate absolute. Supply
+measured figures and the same arithmetic sizes: the maths runs at single-digit percent error,
+and the `rule_of_thumb` defaults were always the limit. `provenance` on a node's params is how
+a figure says which it rests on, so the claim is per-figure rather than a mode.
+
+_(Reversed from "a reasoning tool, not a sizing tool" on 2026-08-31 — see `ROADMAP.md`,
+"Reopened once, on the record", which has the evidence that it had already stopped being
+true and the price of saying so.)_
+
+**Three numbers may not carry a sizing claim, and each is measured rather than suspected.**
+`p50` is overstated 15–73% by the M/M/1 factor (`walk.ts`). `costUnits` does not move with
+load at all, so the traffic slider never touches the bill. And a network hop is priced at
+zero — a Dublin-to-Virginia sync chain reports the same p99 as the same chain in one rack,
+which falsifies "finds sync chains that can't meet a latency budget" rather than merely
+failing to support something new. Until those land, do not let the UI imply otherwise:
+overclaiming loses an engineering team permanently the first time they check a number
+against reality, and that argument got sharper when the disclaimer went, not weaker.
 
 ## Documents
 

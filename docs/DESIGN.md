@@ -27,12 +27,18 @@ already carries them) and they solve three problems a real tool otherwise has: t
 cold-start demo, onboarding, and test fixtures for the solver. "Try it on Twitter's
 feed first" beats an empty canvas as a landing page.
 
-**Reasoning tool, not sizing tool.** Closed-form archetypes and a fixed point are
-plenty to find structural problems — single points of failure, retry storms, sync
-chains that can't meet a budget — and not enough to answer "twelve instances or
-fourteen." Say so in the product. Overclaiming is the fastest way to lose an
-engineering team permanently: they check one number against reality, find it off by
-40%, and never open it again.
+~~**Reasoning tool, not sizing tool.**~~ — **retired 2026-08-31.** The original: closed-form
+archetypes and a fixed point are plenty to find structural problems and not enough to answer
+"twelve instances or fourteen". What it got wrong is which half was the limit. The arithmetic
+runs at single-digit percent; the `rule_of_thumb` defaults are the order-of-magnitude part, so
+the tool sizes exactly as well as its inputs deserve — and `provenance` already exists to say
+whose a given input is.
+
+The warning survives the claim it was attached to, and applies harder: overclaiming is the
+fastest way to lose an engineering team permanently — they check one number against reality,
+find it off by 40%, and never open it again. Which is why `p50`, `costUnits` and anything
+resting on a network hop are excluded until measured rather than argued. `ROADMAP.md`,
+"Reopened once, on the record".
 
 **Naming:** resolved 10 August 2026 — **KZKT**, read "Kaskat". "System Design Canvas"
 was the working title and survives as this file's name and the `sdc/` schema prefix,

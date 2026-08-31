@@ -1,8 +1,10 @@
 # System Design Canvas roadmap
 
 Assemble a system from typed blocks, connect them, and run traffic through it to
-find structural failures. A reasoning tool for real systems — not a sizing tool,
-and not interview prep.
+find structural failures. A tool for real systems, not interview prep — and it
+sizes to the accuracy of the numbers it is given: reasoning on registry
+defaults, sizing on measured ones. _(Reversed from "not a sizing tool" on
+2026-08-31 — see "Reopened once, on the record".)_
 
 This file owns **sequencing and status**. `docs/DESIGN.md` owns the reasoning
 behind the order; where the two touch, the rationale lives there and the state
@@ -36,6 +38,72 @@ in that direction goes with it. The projection _maths_ is kept rather than
 replaced by an affine transform: it is proven, its inverse is exact and tested,
 and fixing two of its inputs is smaller and more reversible than deleting a
 working camera to write another.
+
+**"Not a sizing tool" is retired, as of 2026-08-31, and replaced by a
+conditional claim.** The original stood on its own first page: _"Good enough to
+find single points of failure, retry storms and impossible latency budgets. Not
+good enough to say twelve instances or fourteen — and the UI must never imply
+otherwise."_ It is retired because it stopped describing the tool, not because
+the caution behind it was wrong.
+
+**The evidence is that it had already stopped being true.** In the two days
+before this entry: the capacity formula was corrected from 48% wrong to 4% wrong
+on a worked example, `retriedWaitMs` was rebuilt against simulation and reported
+mean error falling 8.0% to 2.0%, the write multiplier was proven to be exactly
+the busiest replica's occupancy to twelve decimal places, and `resolveFix`
+computes the smallest replica count that clears a finding — which is the
+"twelve or fourteen" answer, shipped, with a search behind it. Every capacity
+number already carries a `confidence` tier from a four-value enum whose top
+entry is `benchmarked`. That is the apparatus of a tool that expects to be
+checked. Nobody corrects a 2× error for reasoning purposes.
+
+**What replaces it is conditional rather than louder.** The accuracy chain has
+two halves and conflating them is what made the original disclaimer look
+necessary. The arithmetic — propagation, fan-out, hit-rate absorption, write
+amplification, the fixed point, the log-normal fit, the retry convolution — is
+measured in single-digit percent. The INPUTS are `rule_of_thumb` figures for a
+generic component and can be an order of magnitude off for any real deployment.
+So the arithmetic was never the limit; the defaults are. The claim:
+
+> KZKT sizes to the accuracy of the numbers it is given. On registry defaults it
+> reasons — ratios, orderings, what gives way first, and none of those need an
+> accurate absolute. Supply measured figures and the same arithmetic sizes.
+
+The mechanism for saying which is which already exists in the schema and is
+unread: `provenance: { source: "measured" | "derived" }` on a node's params,
+written by both importers and consumed by nothing. It makes the claim per-figure
+rather than a global mode — a design where the store was measured and the app
+server guessed can size the store.
+
+**Three things it must never claim, and they are measured rather than
+suspected.** `p50` is overstated 15–73% by the M/M/1 factor, recorded in
+`walk.ts` and accepted there because it feeds occupancy rather than the timeout
+rate. `costUnits` is invariant to load — 16.0 at 1x and at 16x — so the traffic
+slider moves latency and errors and never the bill, which is the opposite of how
+an autoscaled system answers traffic. And a network hop is priced at zero: a
+Dublin-to-Virginia sync chain reports 93.7ms, and so does the same chain in one
+rack.
+
+**That last one is the sharpest, because it makes an EXISTING claim false rather
+than a new one unsupported.** "Sync chains that can't meet a latency budget" is
+what the old disclaimer promised the tool was good at, and a cross-region chain
+is the canonical instance of one. Nothing in a `Design` names a region, which
+the deploy entry below observed in 2026-08-19 and filed as a reason not to
+deploy; it is now also the reason the tool cannot size a distributed system.
+
+**Decided with the cost understood.** The original's argument does not disappear
+when the disclaimer does — it transfers, and gets sharper: _"they check one
+number against reality, find it off by 40%, and never open it again."_ Under a
+sizing claim the first numbers anyone checks are latency and cost, and both are
+currently wrong in the flattering direction — too fast, too cheap. So the claim
+is sequenced rather than announced: network latency on an edge first, because it
+falsifies something already promised; a settable `serviceTimeMs` pair second,
+because a measured tail has nowhere to go today; load-dependent cost third.
+Until those land, the conditional claim is the whole claim, and "reasoning" is
+what the tool says on registry defaults.
+
+`docs/scoping/scope-sharding.md` and the DEVLOG entry for 2026-08-31 carry the
+measurements.
 
 **"No backend in v1" is no longer true.** Phase 0 chose Vite and no server, and
 Phase 1.5 replaced both with Next.js, GitHub sign-in and Postgres. Recording it
@@ -150,9 +218,12 @@ work for a recipient with no account. See `CLAUDE.md`, "Open, deliberately".
 - **Real systems, not interview prep.** The practice-with-AI-feedback wedge is
   occupied by a free product with a working simulator. Scenarios survive as
   onboarding and solver fixtures; the wedge is abandoned.
-- **A reasoning tool, not a sizing tool.** Good enough to find single points of
-  failure, retry storms and impossible latency budgets. Not good enough to say
-  twelve instances or fourteen — and the UI must never imply otherwise.
+- ~~**A reasoning tool, not a sizing tool.**~~ — **retired 2026-08-31 for a
+  conditional claim; see "Reopened once, on the record".** It sizes to the
+  accuracy of the numbers it is given: reasoning on registry defaults, sizing on
+  measured ones, and `provenance` is how a figure says which it rests on. Three
+  numbers are excluded until they are fixed — `p50`, `costUnits`, and anything
+  that depends on a network hop, which is currently priced at zero.
 - **Seven archetypes.** `client`, `proxy`, `service`, `datastore`, `cache`,
   `queue`, `stream`. Contributors set numbers, never behaviour. An eighth is an
   engine change and should be rare.
@@ -2745,9 +2816,14 @@ are not mistaken for oversights.
   the one backlog entry that argues with the project's own positioning rather than merely
   being large — so the tension goes here beside it rather than being discovered later.
 
-  **What it collides with.** `CLAUDE.md`'s first paragraph: a reasoning tool, not a sizing
-  tool, good enough to find a retry storm and not good enough to say twelve instances or
-  fourteen, and _never let the UI imply otherwise_. Deploying is the strongest possible
+  **What it collides with.** `CLAUDE.md`'s first paragraph AS IT READ THEN: a reasoning tool,
+  not a sizing tool, good enough to find a retry storm and not good enough to say twelve
+  instances or fourteen, and _never let the UI imply otherwise_. That disclaimer was retired
+  on 2026-08-31 and this entry is kept as written, because the argument below survives the
+  claim it leaned on — and one of its observations became load-bearing on the way out.
+  "Nothing in a `Design` names a region" was filed here as a reason not to deploy; it is now
+  also the measured reason the tool cannot size a distributed system, since a cross-region
+  sync chain is priced at exactly what an in-rack one is. Deploying is the strongest possible
   implication otherwise. The moment a design provisions something, every number in it
   becomes a claim about production — and these numbers are deliberately not that. The
   failure mode the positioning was written to avoid is someone checking a figure against
