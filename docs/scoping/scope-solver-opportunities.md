@@ -350,10 +350,66 @@ They matter to occupancy rather than to timeouts: `toMean` feeds Little's Law, w
 more work than it does, and says "queueing" slightly early. **That is an overstatement, which is
 the direction `CLAUDE.md` asks for.**
 
-Fixing it properly is not "widen σ". It is replacing the M/M/1 factor with an M/G/1 sojourn
-model — a different scale AND a load-dependent shape, both derived from `C²`, which the fitted
-`σ` already supplies. That is a real change to two of the three numbers a node reports, on a tool
-whose first page disclaims sizing precision, to correct an error that is already conservative.
+### Why the p50 is wrong, in one sentence
+
+**At 50% utilisation, half of arriving requests find the node idle and wait zero.** Their latency
+is the service time and nothing else; the model charges them the full 2× anyway. So the true
+distribution is a MIXTURE — some requests sail through, some queue — and `queueingFactor` has one
+multiplier for everyone. At ρ = 0.5 the model says 24ms, the simulation says 18.3ms, and the raw
+service median is 12ms: the truth sits between "no wait" and "the average wait", because the
+MEDIAN request waits less than the mean while a minority waits a great deal.
+
+That is also why the error grows with load and why it lands on the p50 rather than the p99: the
+waited-zero population shrinks as ρ rises, but so does the median's distance from the tail.
+
+### What replacing it would actually cost
+
+Recorded because "not worth it" is a claim, and the next person to ask deserves the working
+rather than the verdict.
+
+**1. The formula needs a second input.** Pollaczek–Khinchine gives the mean wait as
+`ρ·S̄·(1 + C²) / (2(1 − ρ))`, where `C²` is the service time's variability — 1 for an exponential,
+0.38–0.81 for the shipped components. No new registry field is needed, since `C² = e^{σ²} − 1`
+and `σ` is already fitted. But `queueingFactor(utilisation)` becomes
+`queueingFactor(utilisation, shape)` and has to return TWO factors where it now returns one.
+
+**2. The quantiles have no closed form, and that is the real problem.** The mean above is easy;
+the p50 and p99 of M/G/1 waiting time are not — the distribution is known only through its
+Laplace transform. Three ways out, each with a cost:
+
+- **Heavy-traffic approximation** — treat the wait as exponential. Good when busy, wrong when
+  quiet, because it misses the waited-zero atom entirely, which is the very thing causing the
+  error being fixed.
+- **Interpolate** between the light and heavy regimes. Workable, and it trades a principled
+  approximation for a hand-tuned one.
+- **Invert the transform numerically.** Correct, and it puts iterative numerics inside the walk
+  in a package that is deliberately dependency-free and hand-rolls its own normal CDF.
+
+**3. It lands in two places.** `design/fix.ts:383` replays this arithmetic to prove a rule's
+replica count clears a timeout. Solver and replay diverging means the fix button proves a number
+the board disagrees with — see §0. `tests/resolve-fix.test.ts` is 925 lines.
+
+**4. The drain plateau needs rethinking.** `min(service × congestion, service + drainMs)` caps
+both tracks with one expression today. With two factors, what a bounded queue does to the median
+versus the tail becomes its own question.
+
+**5. Roughly 170 pinned figures re-derive**, since every node with load reports a different p50,
+therefore a different mean, therefore different occupancy and possibly a different status:
+`solver-parity` ~60, `solve` ~68, `node` 15, `edge-caller-wait` 10, `resolve-fix` 10,
+`scenario-solve` 8.
+
+**6. And the part that is not mechanical: nine SLO objectives across four scenarios were measured
+against this model.** `ingest-write-path.yaml` reasons in its own comments — _"1.5x lands on
+149.5 and a budget met by half a millisecond is false precision"_ — so every threshold and every
+traffic-ladder crossing a scenario teaches from would need re-deriving, not just re-pinning.
+
+**What it buys:** p99 from within ~12% to perhaps ~2%; p50 from +73% to accurate; mean and
+occupancy from +41% to accurate; `queueing` firing at the right load instead of early.
+
+**What it costs:** rewriting the core latency model, re-deriving four scenarios' teaching
+thresholds, and re-pinning ~170 assertions — to make a secondary number accurate and a warning
+fire slightly later, on a tool whose first page says it exists to find retry storms and single
+points of failure rather than to answer "twelve instances or fourteen".
 
 **Closed. Re-ask if a component ever ships with `σ` outside `[0.563, 0.988]`** — outside those
 roots the cancellation reverses sign and the p99 starts to drift, which is the trigger worth
