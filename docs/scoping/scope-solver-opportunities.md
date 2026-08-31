@@ -61,19 +61,19 @@ opportunity is harder than the audit said; both are wider.
 
 ## 1. The ranking, after reading the code
 
-| #      | Opp | What                           | Engine change | Numbers move | Effort | Files                                        |
-| ------ | --- | ------------------------------ | ------------- | ------------ | ------ | -------------------------------------------- |
-| **1**  | O7  | Queue-drain finding            | **none (v1)** | no           | XS     | one `.yaml`                                  |
-| **2**  | O6a | Honour `retry.budget`          | yes           | only if set  | S      | `edge.ts`, inspector                         |
-| **3**  | O2  | Latency into the fixed point   | yes           | yes ↑        | M      | `graph.ts`, `solve.ts`                       |
-| **4**  | O8  | Publish what is computed       | no            | no           | S      | `output.ts`, `edge.ts`, panels               |
-| **5**  | O1  | Mixture quantiles              | yes           | yes          | M      | `graph.ts`, `edge.ts`                        |
-| **6**  | O4  | Retried-call tails             | yes           | yes ↑        | M      | `edge.ts`                                    |
-| **7**  | O5  | Fleet-aware queueing           | yes           | yes ↓        | S      | `node.ts`, **`fix.ts`**                      |
-| **8**  | O3  | Tail widening under load       | yes           | yes ↑        | S–M    | `node.ts`, **`fix.ts`** — _derivation first_ |
-| **9**  | O9  | Priority shedding              | yes           | yes          | M      | `graph.ts`, schema                           |
-| **10** | O10 | Decline again                  | none          | no           | —      | done, `docs` only                            |
-| —      | O6b | A time deadline (`deadlineMs`) | yes           | only if set  | M      | schema — **stays a discussion**              |
+| #      | Opp | What                           | Engine change | Numbers move | Effort | Files                           |
+| ------ | --- | ------------------------------ | ------------- | ------------ | ------ | ------------------------------- |
+| **1**  | O7  | Queue-drain finding            | **none (v1)** | no           | XS     | one `.yaml`                     |
+| **2**  | O6a | Honour `retry.budget`          | yes           | only if set  | S      | `edge.ts`, inspector            |
+| **3**  | O2  | Latency into the fixed point   | yes           | yes ↑        | M      | `graph.ts`, `solve.ts`          |
+| **4**  | O8  | Publish what is computed       | no            | no           | S      | `output.ts`, `edge.ts`, panels  |
+| **5**  | O1  | Mixture quantiles              | yes           | yes          | M      | `graph.ts`, `edge.ts`           |
+| **6**  | O4  | Retried-call tails             | yes           | yes ↑        | M      | `edge.ts`                       |
+| **7**  | O5  | Fleet-aware queueing           | yes           | yes ↓        | S      | `node.ts`, **`fix.ts`**         |
+| ~~8~~  | O3  | Tail widening under load       | —             | —            | —      | **closed 2026-08-31 — see §4**  |
+| **9**  | O9  | Priority shedding              | yes           | yes          | M      | `graph.ts`, schema              |
+| **10** | O10 | Decline again                  | none          | no           | —      | done, `docs` only               |
+| —      | O6b | A time deadline (`deadlineMs`) | yes           | only if set  | M      | schema — **stays a discussion** |
 
 ## 2. Each one, against the code
 
@@ -214,7 +214,7 @@ Note the interaction: `edgeWaitMs` is called from both the walk (`graph.ts:400`)
 reading (`edge.ts:562`), which the code deliberately keeps calling the same functions in the
 same order so the reconstruction stays exact. A change here must preserve that.
 
-### O5 — fleet-aware queueing, and O3 — tail widening
+### O5 — fleet-aware queueing, and O3 — tail widening (O3 is closed; see §4)
 
 Both change `queueingFactor` (`node.ts:404`) and therefore both must change `fix.ts:383` in the
 same commit — see §0. `node.replicas` is available at both call sites
@@ -267,3 +267,97 @@ is worth passing."_
 Then O2, which is the honest physics work, with its identity constraint proved first.
 
 Then the O3 derivation, whose answer reorders everything below it.
+
+## 4. O3, derived — and it closes rather than promotes
+
+_Added 2026-08-31. The one item whose ANSWER was unknown rather than its cost._
+
+§2 called the tail-widening derivation "the cheapest high-value task on this page", because it
+would either promote O3 to the top of the ranking or close it with a reason. It closes it. The
+audit's guess — _"timeout rates are understated at high ρ"_ — is **wrong in its conclusion and
+right in its premise**, which is a distinction worth keeping.
+
+### The premise, which holds
+
+`walkNode` multiplies both quantiles by `1/(1−ρ)`, so the fitted `σ` — the tail WIDTH — never
+changes with load. The docstring called that "exact rather than convenient", and the
+justification it gave is real but does not apply: M/M/1's sojourn time is exponential, so every
+quantile of it does stretch by exactly `1/(1−ρ)`. **This model's service time is log-normal.**
+That makes it M/G/1, where the claim is an approximation.
+
+And the tail genuinely does widen. In heavy traffic the waiting time dominates and approaches an
+exponential regardless of how narrow the service distribution was, so the sojourn's `p99/p50`
+climbs toward the exponential's `ln(100)/ln(2) = 6.64`. Simulated, 4M requests per point:
+
+| component            | declared ratio | ratio at ρ=0.5 | ρ=0.7 | ρ=0.9 | ρ=0.95 |
+| -------------------- | -------------- | -------------- | ----- | ----- | ------ |
+| `compute.app_server` | 3.75           | 4.97           | 5.58  | 6.20  | 6.19   |
+| `storage.nosql`      | 6.00           | 7.12           | 7.19  | 6.87  | 6.37   |
+| `net.load_balancer`  | 4.00           | 5.18           | 5.75  | 6.28  | 6.23   |
+
+The model holds column 2 at every load. So the premise is correct: the width is wrong.
+
+### The conclusion, which does not
+
+**The p99 is right anyway, and not by luck.** Two errors cancel:
+
+- The M/M/1 factor assumes service as variable as an exponential (`C² = 1`). Every shipped
+  component is **less** variable — `C² = e^(σ²) − 1` gives 0.38, 0.81 and 0.43 — and
+  Pollaczek–Khinchine says waiting scales with `(1 + C²)/2`, so the model **overstates** delay.
+- Holding the width fixed **understates** the tail.
+
+At the p99 those are nearly equal and opposite. Setting the model's `p99_S/(1−ρ)` equal to the
+heavy-traffic `T̄·ln(100)` with `T̄ → S̄(1+C²)/(2(1−ρ))`, and substituting the log-normal's
+`S̄ = m·e^{σ²/2}` and `1 + C² = e^{σ²}`:
+
+```
+z₉₉·σ = 1.5σ² + ln(ln(100)/2)
+1.5σ² − 2.3263σ + 0.8340 = 0     →     σ = 0.563  or  σ = 0.988
+```
+
+**The two roots bracket every shape parameter the registry declares** — 0.568, 0.770 and 0.596 —
+so the cancellation is structural for the range of `σ` a plausible service-time distribution
+has, rather than a coincidence of three numbers. It also predicts the ordering of the residual
+error: `storage.nosql` sits mid-bracket at 0.770 and should be worst. It is.
+
+Measured against the simulation:
+
+| component            | p99 error, ρ = 0.5 → 0.95 | p50 error   | mean error  |
+| -------------------- | ------------------------- | ----------- | ----------- |
+| `compute.app_server` | −1% → +5%                 | +31% → +73% | +28% → +41% |
+| `storage.nosql`      | −3% → +12%                | +15% → +19% | +7% → +10%  |
+| `net.load_balancer`  | −0% → +6%                 | +29% → +65% | —           |
+
+And on the quantity that actually feeds back into the model — the timeout rate, which drives
+retries — `exceedance` is calibrated at the p99 and stays there:
+
+| timeout set at | model says | actually exceeds |
+| -------------- | ---------- | ---------------- |
+| the p99        | 1.00%      | 0.59% – 1.11%    |
+| half the p99   | 7.7–13.4%  | 8.7–10.9%        |
+| twice the p99  | 0.02–0.06% | 0.00–0.02%       |
+
+At the p99 the error is under half a percentage point everywhere. Away from it the error is a
+couple of points and runs in **both** directions depending on the component, rather than
+systematically understating.
+
+### What is actually wrong, and why it stays
+
+The p50, overstated by 15–73%, and the mean with it by 7–41%. Both grow with load.
+
+They matter to occupancy rather than to timeouts: `toMean` feeds Little's Law, which feeds
+`inFlightRatio`, which is what turns a node `queueing`. So the model reports a node as holding
+more work than it does, and says "queueing" slightly early. **That is an overstatement, which is
+the direction `CLAUDE.md` asks for.**
+
+Fixing it properly is not "widen σ". It is replacing the M/M/1 factor with an M/G/1 sojourn
+model — a different scale AND a load-dependent shape, both derived from `C²`, which the fitted
+`σ` already supplies. That is a real change to two of the three numbers a node reports, on a tool
+whose first page disclaims sizing precision, to correct an error that is already conservative.
+
+**Closed. Re-ask if a component ever ships with `σ` outside `[0.563, 0.988]`** — outside those
+roots the cancellation reverses sign and the p99 starts to drift, which is the trigger worth
+watching rather than the calendar. A pair narrower than about `p99/p50 = 3.7` or wider than
+about `9.9` leaves the bracket.
+
+The docstring that called this "exact" has been corrected in place: `solver/walk.ts`.

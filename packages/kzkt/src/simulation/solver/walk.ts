@@ -181,9 +181,24 @@ function walkNode(
   // whose served rate runs all the way to capacity.
   const utilisation =
     entry && entry.capacity.effectiveRps > 0 ? servedTotal / entry.capacity.effectiveRps : 0;
-  // Both quantiles inflate by the same queueing factor, which is exact rather
-  // than convenient: M/M/1 sojourn time is exponential, so a queue stretches
-  // every quantile of it by 1/(1-ρ) — not just the mean, and not just the tail.
+  // Both quantiles inflate by the same queueing factor. That is exact for
+  // M/M/1 — an exponential sojourn time stretches every quantile by 1/(1−ρ) —
+  // and this model's service time is log-normal, not exponential, so it is an
+  // approximation whose error was measured rather than assumed.
+  //
+  // **The p99 survives it, and not by luck.** Two errors cancel: the M/M/1
+  // factor overstates delay for service less variable than exponential (every
+  // shipped component has C² between 0.38 and 0.81), while holding the tail
+  // width fixed understates it, since real queueing widens a distribution
+  // toward the exponential as it fills. Simulated against M/G/1, the p99 lands
+  // within −3% to +12% at every utilisation up to 0.95, and a timeout set at
+  // the p99 fires within half a percentage point of the 1% it is calibrated to.
+  //
+  // What the approximation costs is the p50, overstated by 15–73%, and the mean
+  // with it by 7–41%. Both feed occupancy rather than the timeout rate, and
+  // both overstate — the safe direction. `docs/scoping/scope-solver-opportunities.md` §4
+  // has the derivation, including why the cancellation holds for exactly the
+  // range of shape parameters a plausible service time has.
   const congestion = queueingFactor(utilisation);
 
   // A bounded queue cannot hold more wait than its nodeP99 drain time. At the
