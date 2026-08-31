@@ -35,3 +35,15 @@ the audit had walked past: `RetryPolicy.budget` is declared, persisted by the fi
 by `retry-storm`'s own advice as _"the thing that actually bounds it"_ — and read by nothing.
 Kept for the citations, and because an opportunity list ranked without reading the code is a
 plan for work nobody has sized.
+
+**`scope-discover.md` is the fifth kind: a step whose scope was closed by completing its
+examples rather than its subject.** Dated 2026-08-31. `docs/DESIGN.md` named three
+consequences of the Discover decision and all three are struck as done at Phases 44/45 — but
+every one was about the picture being GOOD, and none about it being REACHABLE. It found that
+`/` is the only public page, that it is a menu whose three cards each lead to a sign-in wall,
+and that the picture the strategy calls the whole pitch lives in one place: a GIF in the
+README, which you have to already be on the repository to see. It also found a second hole
+nobody had named — `layout.tsx` declares no `openGraph` and there is no `opengraph-image`, so
+a shared link previews as text, which is EARLIER in the funnel than the landing page is. Kept
+for the two hazards it names in the code, for the asset measurements that decided the loading
+strategy, and for the argument it makes against itself in §6.
