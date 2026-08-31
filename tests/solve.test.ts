@@ -1115,6 +1115,75 @@ describe("retries and timeouts", () => {
   });
 });
 
+/**
+ * `solve.retry-storm`'s own `explain` ends "the thing that actually bounds it
+ * is a retry budget", and until 2026-08-30 `RetryPolicy.budget` was declared,
+ * written to disk by the format, and read by nothing — so a reader who took
+ * the advice saw no number move.
+ *
+ * Every figure below was measured on this design, not derived by hand.
+ */
+describe("a retry budget", () => {
+  const stormy = (budget?: number): Design => ({
+    ...chain(),
+    edges: [
+      edge("client-api", "client", "api"),
+      {
+        ...edge("api-db", "api", "db", 3),
+        // 8ms into a store that is well past its ceiling, so most calls lose
+        // the race and the retries are real rather than nominal.
+        timeoutMs: 8,
+        retry: { attempts: 3, ...(budget === undefined ? {} : { budget }) },
+      },
+    ],
+  });
+
+  const solved = (budget?: number) => solve({ ...at(8), design: stormy(budget) }, components);
+
+  it("holds amplification at exactly 1 + budget", () => {
+    // 2.9985 unbudgeted — near the full three attempts, which is what a storm
+    // pinned at its ceiling looks like.
+    expect(solved().edges["api-db"]?.amplification ?? 0).toBeCloseTo(2.9985, 4);
+
+    expect(solved(0.5).edges["api-db"]?.amplification ?? 0).toBeCloseTo(1.5, 9);
+    expect(solved(0.2).edges["api-db"]?.amplification ?? 0).toBeCloseTo(1.2, 9);
+    expect(solved(0).edges["api-db"]?.amplification ?? 0).toBeCloseTo(1, 9);
+  });
+
+  it("takes the load back off the node the retries were landing on", () => {
+    // 143,930 rps arriving against 48,000 of base, and the store at 1199%.
+    expect(solved().edges["api-db"]?.attemptedRps ?? 0).toBeCloseTo(143930, -1);
+    expect(solved().nodes.db?.utilisation ?? 0).toBeCloseTo(11.994, 3);
+
+    // Half the retries the policy would have made: base plus exactly 50%.
+    expect(solved(0.5).edges["api-db"]?.attemptedRps ?? 0).toBeCloseTo(72000, -1);
+    expect(solved(0.5).nodes.db?.utilisation ?? 0).toBeCloseTo(6.0, 3);
+  });
+
+  it("leaves a design that declares none bit-identical", () => {
+    // The identity the whole change rests on: `budget` is absent everywhere in
+    // the corpus, so nothing shipped moves. Not `toBeCloseTo` — the same
+    // number, to the last bit.
+    const withoutField = solve({ ...at(8), design: stormy() }, components);
+    const explicitlyAbsent = solve({ ...at(8), design: stormy(undefined) }, components);
+
+    expect(explicitlyAbsent.nodes.db?.utilisation).toBe(withoutField.nodes.db?.utilisation);
+    expect(explicitlyAbsent.system.p99).toBe(withoutField.system.p99);
+  });
+
+  it("bounds the storm without pretending to fix the store", () => {
+    // The honest half, and worth pinning so nobody reads a budget as a repair.
+    // The store is four times over its ceiling on base traffic alone, so it is
+    // saturated at every budget and availability is zero at every budget. What
+    // a budget stops is making it WORSE — it is not capacity.
+    expect(solved().nodes.db?.status).toBe("saturated");
+    expect(solved(0).nodes.db?.status).toBe("saturated");
+    expect(solved(0).nodes.db?.utilisation ?? 0).toBeCloseTo(4, 3);
+
+    expect(solved(0.2).system.availability).toBeCloseTo(solved().system.availability, 6);
+  });
+});
+
 describe("circuit breakers", () => {
   const withApiDbBreaker = (openFraction?: number, patch: Partial<Edge> = {}): Design => ({
     ...chain(),

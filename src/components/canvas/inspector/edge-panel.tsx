@@ -136,6 +136,27 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${segmentId}`);
   };
 
+  /**
+   * A share of base load, entered as a percentage and stored as the fraction
+   * `RetryPolicy.budget` is declared in — the same conversion `Share (%)` makes,
+   * for the same reason: nobody writes 0.15 when they mean fifteen percent.
+   *
+   * Clearing removes the key rather than writing `undefined`, because absence
+   * and `0` mean opposite things here: no budget leaves the attempt count as
+   * the only bound, and a budget of zero is a policy that never retries.
+   */
+  const setRetryBudget = (segmentId: string, value: number | undefined) => {
+    const current = forSegment<RetryPolicy>(edge.retry, segmentId);
+    const attempts = current?.attempts ?? 1;
+    const policy: RetryPolicy =
+      value === undefined ? { ...current, attempts } : { ...current, attempts, budget: value };
+
+    if (value === undefined) delete policy.budget;
+
+    const retry = mergeBySegment<RetryPolicy>(edge.retry, segmentId, policy, segmentIds);
+    patchEdge({ retry }, "changed retry budget", `retry-budget:${edge.id}:${segmentId}`);
+  };
+
   const setTimeoutMs = (segmentId: string, value: number | undefined) => {
     const timeoutMs = mergeBySegment<number>(edge.timeoutMs, segmentId, value, segmentIds);
     patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${segmentId}`);
@@ -215,6 +236,20 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         forSegmentOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
       onValueChange: (segmentId, raw) => {
         setAttempts(segmentId, Number(raw));
+      },
+    },
+    {
+      label: "Retry budget (%)",
+      min: 0,
+      step: 1,
+      placeholder: "none",
+      hint: "Caps retries at this share of base traffic. Empty leaves attempts as the only bound.",
+      read: (segmentId) => {
+        const budget = forSegment<RetryPolicy>(edge.retry, segmentId)?.budget;
+        return budget === undefined ? "" : Math.round(budget * 10000) / 100;
+      },
+      onValueChange: (segmentId, raw) => {
+        setRetryBudget(segmentId, raw === "" ? undefined : Number(raw) / 100);
       },
     },
     {

@@ -139,6 +139,73 @@ describe("residual failure", () => {
   });
 });
 
+/**
+ * `RetryPolicy.budget` — declared at Phase 0, read by nothing until 2026-08-30,
+ * while `solve.retry-storm` told the reader it was "the thing that actually
+ * bounds it". `docs/scoping/scope-solver-opportunities.md`.
+ *
+ * The property that matters most is the last one: a budget must bound
+ * RESILIENCE as well as load, or it would buy three attempts' worth of success
+ * at one and a half attempts' worth of traffic.
+ */
+describe("a retry budget", () => {
+  it("changes nothing when absent — every existing figure is this arm", () => {
+    expect(attemptMultiplier(0.5, 3, undefined)).toBe(attemptMultiplier(0.5, 3));
+    expect(residualFailure(0.5, 3, undefined)).toBe(residualFailure(0.5, 3));
+  });
+
+  it("changes nothing while the failure rate stays under it", () => {
+    // At p = 0.1 with two attempts the multiplier is 1.1, so retries are 10% of
+    // base and a 25% budget is never reached. A budget does not refuse retries
+    // below its own ratio — that is what makes it a budget rather than a cap.
+    expect(attemptMultiplier(0.1, 2, 0.25)).toBeCloseTo(1.1, 9);
+    expect(residualFailure(0.1, 2, 0.25)).toBeCloseTo(0.01, 9);
+  });
+
+  it("holds the multiplier at exactly 1 + budget once it binds", () => {
+    // p = 0.5, three attempts: the unbudgeted multiplier is 1.75, so retries
+    // are 75% of base. A 20% budget permits 0.2/0.75 of requests their retries.
+    expect(attemptMultiplier(0.5, 3, 0.2)).toBeCloseTo(1.2, 9);
+    expect(attemptMultiplier(0.9, 5, 0.1)).toBeCloseTo(1.1, 9);
+  });
+
+  it("is a policy that never retries at zero, not a missing value", () => {
+    expect(attemptMultiplier(0.5, 3, 0)).toBe(1);
+    // And the failure rate is the single-attempt one, because that is what
+    // never retrying means.
+    expect(residualFailure(0.5, 3, 0)).toBeCloseTo(0.5, 9);
+  });
+
+  it("buys back load by spending availability, which is the whole trade", () => {
+    const unbudgeted = residualFailure(0.5, 3);
+    const budgeted = residualFailure(0.5, 3, 0.2);
+
+    // 0.125 unbudgeted; the budget lifts it, and to less than one attempt's
+    // 0.5 because most requests still get their retries.
+    expect(unbudgeted).toBeCloseTo(0.125, 9);
+    expect(budgeted).toBeGreaterThan(unbudgeted);
+    expect(budgeted).toBeLessThan(residualFailure(0.5, 1));
+  });
+
+  it("weighs the two populations with the SAME fraction on both sides", () => {
+    // The load side and the failure side must agree about how many calls were
+    // made. Recovering the fraction from the multiplier and applying it by hand
+    // to the failure mixture has to reproduce `residualFailure` exactly — if
+    // the two ever read different fractions, a design's throughput and its
+    // error rate would be describing different systems.
+    const probability = 0.6;
+    const attempts = 4;
+    const budget = 0.3;
+
+    const permitted =
+      (attemptMultiplier(probability, attempts, budget) - 1) /
+      (attemptMultiplier(probability, attempts) - 1);
+    const byHand = permitted * probability ** attempts + (1 - permitted) * probability;
+
+    expect(residualFailure(probability, attempts, budget)).toBeCloseTo(byHand, 12);
+  });
+});
+
 describe("fanoutAmplifiedFailure", () => {
   it("is the identity at fanout 1", () => {
     expect(fanoutAmplifiedFailure(0.3, 1)).toBeCloseTo(0.3, 10);

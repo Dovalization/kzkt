@@ -47,6 +47,52 @@ export const combineFailures = (...rates: number[]): number =>
   1 - rates.reduce((surviving, rate) => surviving * (1 - clampRate(rate)), 1);
 
 /**
+ * What share of requests a retry budget actually lets retry.
+ *
+ * **`RetryPolicy.budget` was declared at Phase 0 and read by nothing until
+ * now**, while `solve.retry-storm`'s own `explain` told the reader that "the
+ * thing that actually bounds it is a retry budget" — so the tool named the
+ * repair, the schema carried the field, the file format preserved it, and
+ * setting it moved no number. `docs/scoping/scope-solver-opportunities.md`.
+ *
+ * The field's own words are "a fraction of base load", which is the practice
+ * rather than a simplification of it: a client tracks retries against base
+ * requests and, once the ratio passes the budget, STOPS RETRYING. So the
+ * population splits in two — some requests follow the whole policy, the rest
+ * get one attempt — and this is the size of the first group.
+ *
+ * `1 + f(m − 1) = 1 + budget` solved for `f`, where `m` is the unbudgeted
+ * multiplier. Three properties worth stating because each one is a decision:
+ *
+ * - **Absent means today, exactly.** No budget returns `1`, and every
+ *   expression downstream collapses to the term it already was. So does a
+ *   budget the failure rate never reaches: retries below the ratio are not
+ *   refused, which is what a budget IS.
+ * - **`budget: 0` is a policy that never retries**, not a missing value —
+ *   the multiplier is exactly 1 and the residual is exactly `p`. Absence
+ *   would be the wrong spelling for that, and `??` never sees a `0`.
+ * - **It bounds resilience as well as load**, which is the half a cap on the
+ *   multiplier alone would miss. A request refused its retry fails at `p`
+ *   rather than `p^N`, so the budget cannot buy three attempts' worth of
+ *   success while paying for one and a half attempts' worth of traffic.
+ *
+ * **Per edge, because that is what the schema can say.** The practice is
+ * fleet-wide per client — one budget across every caller of a dependency —
+ * and `RetryPolicy` hangs off one edge for one segment. The two agree
+ * wherever a target has a single caller and diverge where it has several;
+ * naming it here rather than in a milestone doc because the divergence is
+ * invisible from a call site.
+ */
+const retriedFraction = (unbudgetedMultiplier: number, budget: number | undefined): number => {
+  if (budget === undefined || !Number.isFinite(budget)) return 1;
+
+  const retries = unbudgetedMultiplier - 1;
+  if (retries <= 0) return 1;
+
+  return Math.min(1, Math.max(0, budget) / retries);
+};
+
+/**
  * Expected attempts per logical request, given a failure rate and an attempt
  * budget.
  *
@@ -60,19 +106,34 @@ export const combineFailures = (...rates: number[]): number =>
  * produce a runaway on their own; the interesting bad state is a settled one
  * with the multiplier pinned near `N`. Genuine non-convergence needs a cycle,
  * where each pass multiplies again.
+ *
+ * `retryBudget` caps it lower still, and is the whole of what honouring
+ * `RetryPolicy.budget` costs on the load side — see `retriedFraction`.
  */
-export function attemptMultiplier(failureRate: number, attempts: number): number {
-  const budget = Math.floor(attempts);
-  if (budget <= 1) return 1;
+export function attemptMultiplier(
+  failureRate: number,
+  attempts: number,
+  retryBudget?: number,
+): number {
+  const unbudgeted = unbudgetedMultiplier(clampRate(failureRate), Math.floor(attempts));
+  const permitted = retriedFraction(unbudgeted, retryBudget);
 
-  const probability = clampRate(failureRate);
+  // A mixture of two populations, and at `permitted === 1` it is the geometric
+  // series itself, term for term — which is what keeps every design that
+  // declares no budget bit-identical.
+  return 1 + permitted * (unbudgeted - 1);
+}
+
+/** The geometric series alone, before a budget has an opinion about it. */
+function unbudgetedMultiplier(probability: number, attemptBudget: number): number {
+  if (attemptBudget <= 1) return 1;
   if (probability <= 0) return 1;
   // The closed form divides by `1 − p`, which is catastrophic near p = 1 long
   // before it is zero. The limit there is the budget itself, so take it early
   // rather than dividing two numbers that are both approaching nothing.
-  if (probability >= 1 - EPSILON) return budget;
+  if (probability >= 1 - EPSILON) return attemptBudget;
 
-  return (1 - probability ** budget) / (1 - probability);
+  return (1 - probability ** attemptBudget) / (1 - probability);
 }
 
 /**
@@ -83,12 +144,32 @@ export function attemptMultiplier(failureRate: number, attempts: number): number
  * cascading failure emergent rather than a feature: a node whose downstream service is
  * unavailable becomes unavailable itself, without anything in the engine
  * knowing what a cascade is.
+ *
+ * Under a `retryBudget` it is a mixture of `p^N` and `p`, because a budget
+ * takes retries away from some requests and those fail the way an unretried
+ * call does. That is the direction that makes a budget a real trade rather
+ * than free money: it buys back load by spending availability.
  */
-export function residualFailure(failureRate: number, attempts: number): number {
+export function residualFailure(
+  failureRate: number,
+  attempts: number,
+  retryBudget?: number,
+): number {
   const probability = clampRate(failureRate);
-  const budget = Math.max(1, Math.floor(attempts));
+  const attemptBudget = Math.max(1, Math.floor(attempts));
+  const spent = probability ** attemptBudget;
 
-  return probability ** budget;
+  const permitted = retriedFraction(
+    unbudgetedMultiplier(probability, Math.floor(attempts)),
+    retryBudget,
+  );
+
+  // The same two populations `attemptMultiplier` weighs, failing at their own
+  // rates: a request that was allowed its retries fails at `p^N`, one that was
+  // refused them fails at `p`. Reading the fraction from the SAME function is
+  // what stops load and failure disagreeing about how many calls were made —
+  // the property `edgeWaitMs` already argues for on the latency side.
+  return permitted * spent + (1 - permitted) * probability;
 }
 
 /**
@@ -413,6 +494,18 @@ export function edgeContribution(
 export const edgeAttempts = (edge: Edge, segmentId: string): number =>
   forSegment<RetryPolicy>(edge.retry, segmentId)?.attempts ?? 1;
 
+/**
+ * The retry budget declared for this segment, or nothing.
+ *
+ * A sibling of `edgeAttempts` rather than folded into it, because the two
+ * answer different questions and one of them has a meaningful `0` — see
+ * `retriedFraction`. Both read through `forSegment`, so a budget can be
+ * per-segment exactly as the attempt count already is: a design may cap
+ * retries on analytics traffic and leave checkout alone.
+ */
+export const edgeRetryBudget = (edge: Edge, segmentId: string): number | undefined =>
+  forSegment<RetryPolicy>(edge.retry, segmentId)?.budget;
+
 /** The two walked quantiles of a target's total latency, as one argument. */
 export interface LatencyPair {
   p50Ms: number;
@@ -494,8 +587,10 @@ export const edgeWaitMs = (
   const perAttemptWaitMs =
     timeoutMs !== undefined ? Math.min(targetLatencyMs, timeoutMs) : targetLatencyMs;
   const attempts = edgeAttempts(edge, segmentId);
-  const shed = edge.fallback === "shed" ? residualFailure(failureRate, attempts) : 0;
-  const attemptedWaitMs = (attemptMultiplier(failureRate, attempts) - shed) * perAttemptWaitMs;
+  const retryBudget = edgeRetryBudget(edge, segmentId);
+  const shed = edge.fallback === "shed" ? residualFailure(failureRate, attempts, retryBudget) : 0;
+  const attemptedWaitMs =
+    (attemptMultiplier(failureRate, attempts, retryBudget) - shed) * perAttemptWaitMs;
 
   return attemptedWaitMs * (1 - breakerOpenFraction(edge));
 };
@@ -564,7 +659,13 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
       return {
         segmentId,
         baseRps,
-        attemptedRps: baseRps * attemptMultiplier(failure, edgeAttempts(edge, segmentId)),
+        attemptedRps:
+          baseRps *
+          attemptMultiplier(
+            failure,
+            edgeAttempts(edge, segmentId),
+            edgeRetryBudget(edge, segmentId),
+          ),
         timeoutRate: edgeTimeoutRate(edge, segmentId, target),
         waitMs: { p50: waitAt(TRACKS.p50), p99: waitAt(TRACKS.p99) },
         reach: edgeReach(

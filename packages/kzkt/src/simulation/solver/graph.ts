@@ -16,6 +16,7 @@ import {
   edgeContribution,
   edgeFailureRate,
   edgeReach,
+  edgeRetryBudget,
   edgeWaitMs,
   fanoutAmplifiedFailure,
   maxOfN,
@@ -418,7 +419,11 @@ function walkNode(
     const residual = attenuateResidual(
       combineFailures(
         breakerOpenFraction(edge),
-        residualFailure(edgeFailure, edgeAttempts(edge, segmentId)),
+        residualFailure(
+          edgeFailure,
+          edgeAttempts(edge, segmentId),
+          edgeRetryBudget(edge, segmentId),
+        ),
       ),
       edge.fallback,
     );
@@ -616,7 +621,11 @@ export function advanceRound(
         { p50Ms: target50, p99Ms: target99 },
         targetFailure,
       );
-      const multiplier = attemptMultiplier(failure, edgeAttempts(edge, segmentId));
+      const multiplier = attemptMultiplier(
+        failure,
+        edgeAttempts(edge, segmentId),
+        edgeRetryBudget(edge, segmentId),
+      );
 
       addSegmentRate(target, segmentId, base * multiplier);
     });
