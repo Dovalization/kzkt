@@ -20,6 +20,14 @@ const OtelAttribute = z.object({
   value: z.looseObject({ stringValue: z.string().optional() }),
 });
 
+/**
+ * Nanoseconds since the epoch, as proto3's JSON mapping writes a `fixed64`:
+ * a decimal STRING, because the value does not survive a JSON number. Some
+ * exporters emit a number anyway, so both are read and neither is trusted to
+ * be a safe integer — see `toNanoseconds`.
+ */
+const OtelTimestamp = z.union([z.string(), z.number()]).optional();
+
 const OtelRawSpan = z.object({
   spanId: z.string(),
   /**
@@ -28,6 +36,8 @@ const OtelRawSpan = z.object({
    * `undefined` in `parseTraces`, so nothing downstream needs to know that.
    */
   parentSpanId: z.string().optional(),
+  startTimeUnixNano: OtelTimestamp,
+  endTimeUnixNano: OtelTimestamp,
   attributes: z.array(OtelAttribute).optional(),
 });
 
@@ -62,7 +72,52 @@ export interface OtelSpan {
   parentSpanId: string | undefined;
   serviceName: string;
   attributes: Record<string, string>;
+  /**
+   * How long this span took, in milliseconds, when the export said.
+   *
+   * **Absent is a real answer**, not a gap to fill: a span carrying no
+   * timestamps, or a pair that does not go forwards, has no duration to
+   * report, and `timing.ts` counts only what it was actually told. Every
+   * OTLP exporter writes these — they are required fields — but this parser
+   * reads untrusted text and refuses to invent a number for one that did not.
+   */
+  durationMs: number | undefined;
 }
+
+/**
+ * A timestamp as an exact integer, or nothing.
+ *
+ * `BigInt` rather than `Number`, and the reason is arithmetic rather than
+ * taste: nanoseconds since the epoch are around 1.7e18, and a double holds
+ * integers exactly only to 9e15. Converting each end to a double first would
+ * quantise both to about 256ns before the subtraction — small against a
+ * millisecond, and the sort of small that is invisible until somebody traces
+ * something fast. The difference is taken in integers and converted after.
+ */
+const toNanoseconds = (value: string | number | undefined): bigint | undefined => {
+  if (value === undefined) return undefined;
+
+  try {
+    return BigInt(value);
+  } catch {
+    // A non-integer string, or a float from an exporter that should not have
+    // sent one. Neither is a timestamp this can use.
+    return undefined;
+  }
+};
+
+const NANOSECONDS_PER_MS = 1_000_000n;
+
+/** Forward-going pairs only: a negative duration is a clock, not a span. */
+const toDurationMs = (span: z.infer<typeof OtelRawSpan>): number | undefined => {
+  const start = toNanoseconds(span.startTimeUnixNano);
+  const end = toNanoseconds(span.endTimeUnixNano);
+  if (start === undefined || end === undefined || end < start) return undefined;
+
+  // Scaled to milliseconds as a rational rather than truncated, so a
+  // sub-millisecond span reads as the fraction it is rather than as zero.
+  return Number(end - start) / Number(NANOSECONDS_PER_MS);
+};
 
 const stringAttributes = (
   attributes: readonly z.infer<typeof OtelAttribute>[] | undefined,
@@ -130,6 +185,7 @@ export function parseTraces(traceJsonText: string): OtelSpan[] {
           parentSpanId: span.parentSpanId || undefined,
           serviceName,
           attributes: stringAttributes(span.attributes),
+          durationMs: toDurationMs(span),
         })),
       );
     });

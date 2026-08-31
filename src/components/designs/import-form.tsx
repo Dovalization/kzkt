@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
+import { components } from "@/components/canvas/registry";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { roundedLatencyMs } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
@@ -53,7 +55,10 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     placeholder: '{ "resourceSpans": [ ... ] }',
     parse: async (traceJsonText) => {
       const { importTraces } = await import("kzkt/design/otel-import/import-traces");
-      return importTraces(() => crypto.randomUUID(), traceJsonText);
+      // With the registry, so the preview can put what the trace MEASURED
+      // beside what the component assumed. Without it the import still works
+      // and simply says nothing about timing.
+      return importTraces(() => crypto.randomUUID(), traceJsonText, components);
     },
   },
 };
@@ -303,6 +308,34 @@ function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPre
         {placedNodeCount} node{placedNodeCount === 1 ? "" : "s"}, {preview.design.edges.length} edge
         {preview.design.edges.length === 1 ? "" : "s"}.
       </p>
+
+      {preview.observed.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm text-muted-foreground">
+            What the trace measured, against what the component assumed. Nothing here has been
+            applied — a node takes one service time, its median, and the tail comes from the
+            component.
+          </p>
+          <ul className="flex flex-col gap-1 font-mono text-xs text-muted-foreground">
+            {preview.observed.map((timing) => (
+              <li key={timing.nodeId} className="flex flex-wrap gap-x-3">
+                <span className="text-foreground">{timing.label}</span>
+                <span>
+                  measured {roundedLatencyMs(timing.measured.p50Ms)}/
+                  {roundedLatencyMs(timing.measured.p99Ms)}ms
+                </span>
+                <span>
+                  assumed {roundedLatencyMs(timing.assumed.p50Ms)}/
+                  {roundedLatencyMs(timing.assumed.p99Ms)}ms
+                </span>
+                <span>
+                  from {timing.samples} span{timing.samples === 1 ? "" : "s"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {preview.skipped.length > 0 && (
         <div className="flex flex-col gap-1">

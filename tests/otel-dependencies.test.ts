@@ -16,7 +16,7 @@ const span = (
   serviceName: string,
   parentSpanId?: string,
   attributes: Record<string, string> = {},
-): OtelSpan => ({ spanId, serviceName, parentSpanId, attributes });
+): OtelSpan => ({ spanId, serviceName, parentSpanId, attributes, durationMs: undefined });
 
 describe("inferDependencies", () => {
   it("places a node for a recognized db.system call", () => {

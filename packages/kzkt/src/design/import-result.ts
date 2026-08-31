@@ -14,8 +14,31 @@ import type { Design } from "./design";
  * it is a result carrying one, and every reader already reached through
  * `.design` to get at what that name promised.
  */
+/**
+ * What the source measured about a node, beside what the registry assumed.
+ *
+ * Both pairs, because the point is the comparison. A `serviceTimeMs` in the
+ * registry is a `rule_of_thumb` for a generic component; a trace states what
+ * one instance of the real thing actually took, and the distance between them
+ * is the only honest basis for a claim about somebody's own system.
+ */
+export interface ObservedNodeTiming {
+  nodeId: string;
+  label: string;
+  samples: number;
+  measured: { p50Ms: number; p99Ms: number };
+  assumed: { p50Ms: number; p99Ms: number };
+}
+
 export interface ImportResult {
   design: Design;
   /** Named once each, however many times the source mentioned them. */
   skipped: string[];
+  /**
+   * Empty when the source carried no timings — a Kubernetes manifest never
+   * does, and a trace export missing its timestamps is a trace this cannot
+   * time. Reported rather than applied: see `otel-import/timing.ts` for why a
+   * measured pair has nowhere to go on a node yet.
+   */
+  observed: ObservedNodeTiming[];
 }
