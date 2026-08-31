@@ -131,10 +131,8 @@ const effectiveNodeRps = (
   replicas: number,
   shardCount: number,
 ): number =>
-  toCapacity(
-    { id: "", component: "", replicas },
-    { ...resolved, sharding: { ...resolved.sharding, shardCount } },
-  ).effectiveRps;
+  toCapacity(replicas, { ...resolved, sharding: { ...resolved.sharding, shardCount } })
+    .effectiveRps;
 
 /**
  * The smallest integer `n ≥ from` for which `clears(n)` holds, given

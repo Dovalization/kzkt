@@ -63,7 +63,7 @@ export interface VersionedSchema {
 
 export const DESIGN_SCHEMA: VersionedSchema = {
   kind: "design",
-  latest: 4,
+  latest: 5,
   migrations: {
     /*
      * `networkMs` on an edge, and nothing else — an optional field, so every
@@ -98,6 +98,13 @@ export const DESIGN_SCHEMA: VersionedSchema = {
      * is the one thing worse than losing the claim: it would report a
      * measurement for a number the registry supplied.
      */
+    /*
+     * `autoscale` on a node — an optional field, so identity, and every `@4`
+     * document already is a valid `@5` one. See the note on `2` above for why
+     * an identity step still has to exist and still has to return its argument.
+     */
+    4: (document) => document,
+
     3: (document) => {
       const nodes = document["nodes"];
       if (typeof nodes !== "object" || nodes === null) return document;

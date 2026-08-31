@@ -743,6 +743,97 @@ describe("cost", () => {
   });
 });
 
+describe("a fleet that answers the traffic", () => {
+  /**
+   * The mode the model did not have: every node was a FIXED fleet, so a spike
+   * was answered by shedding and the bill never moved. Both behaviours are real
+   * and the design says which — absent `autoscale` is the fixed one, which is
+   * why the suite above still reads exactly as it did.
+   *
+   * What autoscaling is worth here is not that the numbers improve. It is that
+   * the tier which CANNOT grow stops hiding behind the one that can.
+   */
+  const withPolicy = (): Design => {
+    const base = chain({ api: 6, db: 1 });
+    return {
+      ...base,
+      nodes: base.nodes.map((node) =>
+        node.id === "api" ? { ...node, autoscale: { maxReplicas: 60 } } : node,
+      ),
+    };
+  };
+
+  it("is identical to a fixed fleet while the load fits inside the floor", () => {
+    // Nothing to add yet, so nothing added — which is what keeps a policy from
+    // moving a design that was comfortable.
+    const fixed = solve(at(1), components);
+    const scaling = solve(at(1, withPolicy()), components);
+
+    expect(scaling.nodes.api?.replicas).toBe(6);
+    expect(scaling.system.costUnits).toBe(fixed.system.costUnits);
+    expect(scaling.system.p99).toBeCloseTo(fixed.system.p99, 9);
+  });
+
+  it("grows the fleet, and the bill with it", () => {
+    const fixed = solve(at(8), components);
+    const scaling = solve(at(8, withPolicy()), components);
+
+    expect(scaling.nodes.api?.replicas).toBeGreaterThan(6);
+    // The whole point of the third item on `ROADMAP.md`'s sizing list: the
+    // traffic slider used to move latency and errors and never the bill.
+    expect(scaling.system.costUnits).toBeGreaterThan(fixed.system.costUnits);
+  });
+
+  it("reports the fleet it ran, not the one that was declared", () => {
+    // The board reads this. A card showing six while the solver charged for
+    // thirty would be the UI implying something the model does not say.
+    const scaling = solve(at(8, withPolicy()), components);
+
+    expect(scaling.nodes.api?.replicas).toBe(
+      Math.ceil((scaling.nodes.api?.offeredRps ?? 0) / (3000 * 0.7)),
+    );
+  });
+
+  it("buys latency and not one error, when the wall cannot grow", () => {
+    /*
+     * The sentence this whole feature is for. `api` grows 6 → 8 and the p99
+     * falls by a quarter; `db` is one replica behind a fan-out of three, at
+     * 400% either way, and the error rate does not move by a thousandth.
+     *
+     * So the reading is "you can pay 24% more for 24% less latency and fix
+     * nothing", which is a decision somebody can act on — where the fixed
+     * fleet reported two saturated tiers and left the reader to guess which
+     * one to touch.
+     */
+    const fixed = solve(at(8), components);
+    const scaling = solve(at(8, withPolicy()), components);
+
+    expect(scaling.system.p99).toBeLessThan(fixed.system.p99);
+    expect(scaling.system.errorRate).toBeCloseTo(fixed.system.errorRate, 9);
+
+    expect(scaling.nodes.db?.replicas).toBe(1);
+    expect(scaling.nodes.db?.status).toBe("saturated");
+  });
+
+  it("stops at the ceiling it was given", () => {
+    // Seven, not the eight the load asks for — so the ceiling binds, and the
+    // latency it does not buy back is what a stated limit costs.
+    const base = chain({ api: 6, db: 1 });
+    const capped: Design = {
+      ...base,
+      nodes: base.nodes.map((node) =>
+        node.id === "api" ? { ...node, autoscale: { maxReplicas: 7 } } : node,
+      ),
+    };
+    const result = solve(at(8, capped), components);
+    const uncapped = solve(at(8, withPolicy()), components);
+
+    expect(result.nodes.api?.replicas).toBe(7);
+    expect(uncapped.nodes.api?.replicas).toBe(8);
+    expect(result.system.p99).toBeGreaterThan(uncapped.system.p99);
+  });
+});
+
 describe("derivations", () => {
   it("shows its working for every node", () => {
     const result = solve(at(8), components);

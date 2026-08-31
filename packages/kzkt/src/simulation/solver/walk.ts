@@ -1,4 +1,5 @@
 import { forSegmentOr, type SegmentRates, totalRateAt } from "./by-segment";
+import { capacityAt } from "./design-index";
 import {
   attenuateResidual,
   breakerOpenFraction,
@@ -12,6 +13,7 @@ import {
   residualFailure,
 } from "./edge";
 import { maxOfN, TRACKS } from "./lognormal";
+import { scaledReplicas } from "./node";
 import { queueingFactor } from "./node";
 
 import type { DesignIndex } from "./design-index";
@@ -179,8 +181,12 @@ function walkNode(
   // plateaus at its own declared threshold with no extra clamp: 10× for a 0.9,
   // 20× for a 0.95, and the old behaviour exactly for a `shedAbove: 1` node,
   // whose served rate runs all the way to capacity.
-  const utilisation =
-    entry && entry.capacity.effectiveRps > 0 ? servedTotal / entry.capacity.effectiveRps : 0;
+  // The fleet this node is actually running, which is its declared `replicas`
+  // unless a policy grew it — sized against OFFERED load, then divided into by
+  // SERVED, because a scaler answers what it is asked for and a queue is filled
+  // by what gets in.
+  const running = entry ? capacityAt(entry, offeredTotal) : undefined;
+  const utilisation = running && running.effectiveRps > 0 ? servedTotal / running.effectiveRps : 0;
   // Both quantiles inflate by the same queueing factor. That is exact for
   // M/M/1 — an exponential sojourn time stretches every quantile by 1/(1−ρ) —
   // and this model's service time is log-normal, not exponential, so it is an
@@ -209,12 +215,14 @@ function walkNode(
   // and identical latency at 133% and 533% is what a bounded queue actually
   // does: past full, latency saturates and what grows is loss. An undeclared
   // queue resolves to `Infinity` and keeps the clamp as its only ceiling.
-  const queueSlots =
-    entry && entry.node.replicas > 0 ? entry.resolved.queueDepth * entry.node.replicas : 0;
+  // Slots scale with the fleet: a queue is per replica, so twice the machines
+  // is twice the queue and the same drain time. `scaledReplicas` rather than
+  // `node.replicas`, or a grown fleet would drain a fleet-sized backlog through
+  // a queue sized for the floor.
+  const replicasRunning = entry ? scaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
+  const queueSlots = replicasRunning > 0 ? (entry?.resolved.queueDepth ?? 0) * replicasRunning : 0;
   const drainMs =
-    entry && entry.capacity.effectiveRps > 0
-      ? (queueSlots / entry.capacity.effectiveRps) * 1000
-      : Infinity;
+    running && running.effectiveRps > 0 ? (queueSlots / running.effectiveRps) * 1000 : Infinity;
 
   const serviceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
   const serviceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;

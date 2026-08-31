@@ -1,5 +1,5 @@
 import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } from "./by-segment";
-import { servedRates } from "./design-index";
+import { capacityAt, servedRates } from "./design-index";
 import {
   attemptMultiplier,
   edgeAttempts,
@@ -422,9 +422,16 @@ export const divergenceAt = (
   const nodeIds = [...designIndex.nodes.keys()];
 
   const mostOverCapacity = highestScoring(nodeIds, (nodeId) => {
-    const capacity = designIndex.nodes.get(nodeId)?.capacity;
-    if (!capacity || capacity.effectiveRps <= 0) return 0;
-    return totalRateAt(offered, nodeId) / capacity.effectiveRps;
+    const entry = designIndex.nodes.get(nodeId);
+    if (!entry) return 0;
+
+    // At the load it is actually carrying, so a node whose policy grew it is
+    // not reported as the one that diverged when it was the only one keeping up.
+    const offeredHere = totalRateAt(offered, nodeId);
+    const capacity = capacityAt(entry, offeredHere);
+    if (capacity.effectiveRps <= 0) return 0;
+
+    return offeredHere / capacity.effectiveRps;
   });
 
   if (mostOverCapacity) {

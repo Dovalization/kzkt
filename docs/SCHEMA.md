@@ -79,6 +79,20 @@ _"this store is at 320%, of which 78% is analytics reads."_ That points at a fix
 `share` survives only as a branching mechanism — one node splitting a segment across
 two paths — rather than doing double duty as the read/write split.
 
+**A node's fleet can grow with the load.** `autoscale: { maxReplicas, targetUtilisation? }`
+is opt-in and absent means a fixed fleet — which is what every design was, and why the
+traffic slider used to move latency and errors and never the bill.
+
+The scaler sizes for the load it is OFFERED against a per-replica rate, and is deliberately
+blind to the shard skew and the replication cost `toCapacity` knows about. That blindness is
+the point rather than a simplification: a planner cannot see that one partition is taking
+most of the traffic, so a hot-partition store scales to a sensible count and still
+saturates. Chasing the penalised figure instead would scale to the ceiling forever.
+
+So autoscaling REVEALS. The tiers that can grow stop being red and the one that cannot is
+the only thing left, where a fixed fleet at high traffic reports a wall everywhere and says
+nothing about which one to touch.
+
 **`networkMs` is the one numeric field on an edge that is deliberately NOT `BySegment`.**
 Propagation delay belongs to the link: reads and writes to the same replica in the same
 region pay the same round trip, and a per-segment control would invite somebody to state

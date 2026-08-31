@@ -1,16 +1,11 @@
 import { toWriteSegmentIds } from "../workload";
 import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
-import { buildDesignIndex, entryRates, toSegmentIds } from "./design-index";
+import { buildDesignIndex, capacityAt, entryRates, toSegmentIds } from "./design-index";
 import { edgeStates } from "./edge";
 import { type Flow, propagate } from "./graph";
 import { interpolateP95 } from "./lognormal";
-import {
-  chargedForUtilisation,
-  contributorsTo,
-  type SettledNode,
-  toNodeState,
-  writeCostMultiplier,
-} from "./node";
+import { chargedForUtilisation, scaledReplicas, writeCostMultiplier } from "./node";
+import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
@@ -66,10 +61,17 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       // A write is applied by every replica, so it is charged more than a read
       // against the same capacity — `writeCostMultiplier`. `offeredRps` stays
       // the rate that actually arrived, which is what the face reports.
+      // The settled fleet, which is what every reading below is about: the
+      // machines this node ended up running, not the ones it was declared with.
+      // `costUnits` rides on it too, which is the whole point — a fleet that
+      // grew to answer the traffic is a bill that grew with it.
+      const capacity = capacityAt(entry, offeredRps);
+      const replicas = scaledReplicas(entry.node, entry.resolved, offeredRps);
+
       const chargedRps = chargedForUtilisation(
         offeredRps,
         writeRps,
-        writeCostMultiplier(entry.component?.archetype, entry.node, entry.capacity),
+        writeCostMultiplier(entry.component?.archetype, replicas, capacity),
       );
 
       return [
@@ -78,15 +80,15 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
           node: entry.node,
           archetype: entry.component?.archetype,
           resolved: entry.resolved,
-          capacity: entry.capacity,
+          capacity,
+          replicas,
           offeredBySegment,
           servedBySegment,
           offeredRps,
           writeRps,
           servedRps: totalRate(servedBySegment),
-          utilisation:
-            entry.capacity.effectiveRps > 0 ? chargedRps / entry.capacity.effectiveRps : 0,
-          concurrencyLimit: entry.resolved.concurrency * entry.node.replicas,
+          utilisation: capacity.effectiveRps > 0 ? chargedRps / capacity.effectiveRps : 0,
+          concurrencyLimit: entry.resolved.concurrency * replicas,
         },
       ] as const;
     }),

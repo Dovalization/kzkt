@@ -264,6 +264,18 @@ export interface NodeState {
   hitRate?: number;
 
   /**
+   * The machines this node settled at.
+   *
+   * `NodeInstance.replicas` for a fixed fleet, and the count an autoscaling
+   * policy grew to for one that has it — which is why the board reads this
+   * rather than the design. A card showing the declared four while the solver
+   * charged for forty-eight would be the UI implying something the model does
+   * not say, which `CLAUDE.md` names as the thing that loses an engineering
+   * team permanently.
+   */
+  replicas: number;
+
+  /**
    * The registry's `costUnits`, multiplied out across `replicas`. `0` for a
    * component that states none — a `client`, or a contributor who has not
    * gotten to it yet — which is why this is a plain number rather than

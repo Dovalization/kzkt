@@ -54,6 +54,35 @@ export const NodeInstance = z.object({
   replicas: z.number(),
 
   /**
+   * The fleet grows with the load, between `replicas` and `maxReplicas`.
+   *
+   * **Absent is a FIXED fleet, and that is a real deployment rather than an
+   * unset field.** A fixed fleet answers a traffic spike by shedding — which is
+   * what the solver modelled for every node, everywhere, and why the traffic
+   * slider moved latency and errors and never the bill. Both behaviours are
+   * true of real systems; the design has to say which, and saying nothing means
+   * the one it meant before this field existed.
+   *
+   * `replicas` becomes the floor rather than changing meaning: it is still what
+   * this node always has, and a design that never scales up never leaves it.
+   * `maxReplicas` is required because an autoscaler with no ceiling is not a
+   * thing anyone deploys, and because the ceiling is half the value — a fleet
+   * pinned at its limit is a finding, where a fleet that grows forever is a
+   * daydream.
+   */
+  autoscale: z
+    .object({
+      maxReplicas: z.number().int().min(1),
+      /**
+       * What the scaler holds, as a fraction. Absent takes the model's own
+       * notion of comfortable — `QUEUEING_UTILISATION`, above which a node is
+       * visibly working rather than coasting.
+       */
+      targetUtilisation: z.number().gt(0).max(1).optional(),
+    })
+    .optional(),
+
+  /**
    * SPARSE — only what the user actually touched (invariant 3). Absent keys
    * resolve to the ComponentDefinition default at solve time rather than being written
    * in, so defaults improve retroactively and a diff stays readable.

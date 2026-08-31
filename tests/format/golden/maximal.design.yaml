@@ -1,4 +1,4 @@
-schema: sdc/design@4
+schema: sdc/design@5
 meta:
   title: Maximal
   author: the corpus
@@ -16,6 +16,9 @@ nodes:
     component: compute.app_server
     label: API
     replicas: 3
+    autoscale:
+      maxReplicas: 24
+      targetUtilisation: 0.6
     params:
       autoscale: true
       note: hot path

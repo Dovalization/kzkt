@@ -331,81 +331,96 @@ describe("the version a document declares", () => {
    * Stamping `latest` unconditionally is the tempting simplification and it is
    * the one that breaks a team: a save from an upgraded machine would become
    * unreadable to everyone else, over a field the file does not even use.
+   *
+   * **Built up rather than stripped down.** These read against a bare design
+   * and add exactly the one thing under test, because the alternative — taking
+   * MAXIMAL and removing what each case is not about — needed a new deletion
+   * every time a version shipped, and a case that forgot one silently tested
+   * the wrong version.
    */
-  /*
-   * MAXIMAL declares BOTH raising features, so each case strips what it is not
-   * testing — otherwise every answer is `@4` and the function looks constant.
-   * The node params go too: a design naming the service-time pair needs `@4`
-   * whatever its edges say.
-   */
-  const withNetwork = (networkMs: number | undefined): Design => ({
-    ...MAXIMAL,
-    nodes: MAXIMAL.nodes.map((node) => {
-      const { params: _params, provenance: _provenance, ...bare } = node;
-      return bare;
-    }),
-    edges: MAXIMAL.edges.map(({ networkMs: _declared, ...edge }) => ({
-      ...edge,
-      ...(networkMs === undefined ? {} : { networkMs }),
-    })),
+  const bare: Design = {
+    schema: "sdc/design@1",
+    title: "Bare",
+    nodes: [{ id: "alpha", component: "compute.app_server", replicas: 1 }],
+    edges: [],
+  };
+
+  const nodeWith = (patch: Partial<Design["nodes"][number]>): Design => ({
+    ...bare,
+    nodes: bare.nodes.map((node) => ({ ...node, ...patch })),
   });
 
-  it("stays at @2 while nothing in it needs @3", () => {
-    const plain = withNetwork(undefined);
-
-    expect(toDesignDocument(plain).schema).toBe("sdc/design@2");
-    expect(Object.values(toDesignDocument(plain).edges)[0]).not.toHaveProperty("networkMs");
+  it("stays at @2 for a design that uses nothing newer", () => {
+    expect(toDesignDocument(bare).schema).toBe("sdc/design@2");
   });
 
-  it("moves to @3 exactly when an edge declares a network cost", () => {
-    expect(toDesignDocument(withNetwork(12)).schema).toBe("sdc/design@3");
+  it("takes @3 exactly when an edge declares a network cost", () => {
+    const priced: Design = {
+      ...bare,
+      nodes: [...bare.nodes, { id: "zeta", component: "storage.sql", replicas: 1 }],
+      edges: [
+        {
+          id: "e1",
+          from: { node: "alpha" },
+          to: { node: "zeta" },
+          mode: "sync",
+          fanout: 1,
+          networkMs: 12,
+        },
+      ],
+    };
+
+    expect(toDesignDocument(priced).schema).toBe("sdc/design@3");
+    expect(
+      toDesignDocument({ ...priced, edges: priced.edges.map(({ networkMs: _n, ...e }) => e) })
+        .schema,
+    ).toBe("sdc/design@2");
   });
 
-  it("drops back to @2 when the field that raised it is removed", () => {
-    // The version is a statement about content, so it is not a ratchet: taking
-    // the field back out makes the file readable to an older build again.
-    const raised = fromDesignDocument(toDesignDocument(withNetwork(12)));
-
-    expect(toDesignDocument(withNetwork(undefined)).schema).toBe("sdc/design@2");
-    expect(toDesignDocument(raised).schema).toBe("sdc/design@3");
-  });
-});
-
-describe("the version a rename asks for", () => {
-  /**
-   * `@4` is the first version to move on a param KEY rather than a field, and
-   * §5.3 calls param keys registry references — so the writer looks for a name
-   * in an open map rather than for a property the schema declares.
-   */
-  const namingTheTail = (params: Record<string, number>): Design => ({
-    ...MAXIMAL,
-    nodes: MAXIMAL.nodes.map((node) => ({ ...node, params, provenance: undefined })),
-    edges: MAXIMAL.edges.map(({ networkMs: _declared, ...edge }) => edge),
-  });
-
-  it("takes @4 for either half of the pair", () => {
-    expect(toDesignDocument(namingTheTail({ serviceTimeP50Ms: 40 })).schema).toBe("sdc/design@4");
-    expect(toDesignDocument(namingTheTail({ serviceTimeP99Ms: 120 })).schema).toBe("sdc/design@4");
-  });
-
-  it("stays below @4 for a design that states no service time", () => {
-    // The rename reaches only the designs it renamed something in. Everything
-    // else keeps the version it had, which is what stops a rename from making
-    // the whole corpus unreadable to a pinned build.
-    expect(toDesignDocument(namingTheTail({ rpsPerReplica: 800 })).schema).toBe("sdc/design@2");
+  it("takes @4 for either half of the service-time pair", () => {
+    // `@4` renamed a param KEY rather than adding a field, and §5.3 calls param
+    // keys registry references — so the writer looks for a name in an open map.
+    expect(toDesignDocument(nodeWith({ params: { serviceTimeP50Ms: 40 } })).schema).toBe(
+      "sdc/design@4",
+    );
+    expect(toDesignDocument(nodeWith({ params: { serviceTimeP99Ms: 120 } })).schema).toBe(
+      "sdc/design@4",
+    );
   });
 
   it("takes @4 for a provenance entry alone, since the claim names the key too", () => {
-    const claimed: Design = {
-      ...MAXIMAL,
-      nodes: MAXIMAL.nodes.map((node) => ({
-        ...node,
-        params: undefined,
-        provenance: { serviceTimeP99Ms: { source: "measured" } },
-      })),
-      edges: MAXIMAL.edges.map(({ networkMs: _declared, ...edge }) => edge),
-    };
+    expect(
+      toDesignDocument(nodeWith({ provenance: { serviceTimeP99Ms: { source: "measured" } } }))
+        .schema,
+    ).toBe("sdc/design@4");
+  });
 
-    expect(toDesignDocument(claimed).schema).toBe("sdc/design@4");
+  it("stays below @4 for a param the rename did not touch", () => {
+    expect(toDesignDocument(nodeWith({ params: { rpsPerReplica: 800 } })).schema).toBe(
+      "sdc/design@2",
+    );
+  });
+
+  it("takes @5 when a node declares an autoscaling policy", () => {
+    expect(toDesignDocument(nodeWith({ autoscale: { maxReplicas: 12 } })).schema).toBe(
+      "sdc/design@5",
+    );
+  });
+
+  it("is not a ratchet: removing the feature drops the version back", () => {
+    // The version is a statement about content, so it goes down when someone
+    // removes the last use of a newer feature. This reads oddly in a diff and
+    // is what keeps a file readable to a build that never needed the field.
+    expect(toDesignDocument(nodeWith({ autoscale: undefined })).schema).toBe("sdc/design@2");
+  });
+
+  it("answers with the highest version anything in it needs", () => {
+    // Clauses are tested highest-first, so a document needing `@5` is never
+    // asked whether it also needs `@4`.
+    expect(
+      toDesignDocument(
+        nodeWith({ autoscale: { maxReplicas: 12 }, params: { serviceTimeP50Ms: 40 } }),
+      ).schema,
+    ).toBe("sdc/design@5");
   });
 });

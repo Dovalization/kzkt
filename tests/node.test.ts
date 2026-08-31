@@ -1,6 +1,7 @@
 import {
   chargedForUtilisation,
   resolveCapacity,
+  scaledReplicas,
   toCapacity,
   writeCostMultiplier,
 } from "kzkt/simulation/solver/node";
@@ -166,13 +167,13 @@ describe("what a write costs once replication is counted", () => {
     shardCount: number,
   ): number => {
     const node: NodeInstance = { id: "n", component: "c", replicas };
-    const capacity = toCapacity(node, {
+    const capacity = toCapacity(replicas, {
       ...resolveCapacity(node, undefined),
       rpsPerReplica: 1000,
       sharding: { shardCount, keySkew: 0 },
     });
 
-    return writeCostMultiplier(archetype, node, capacity);
+    return writeCostMultiplier(archetype, replicas, capacity);
   };
 
   it("charges an unsharded store's write to every replica", () => {
@@ -420,5 +421,83 @@ describe("what the charged rate turns out to be", () => {
     const allWrites = [1, 3, 6, 12].map((replicas) => modelled(0, 10_000, replicas));
 
     allWrites.forEach((utilisation) => expect(utilisation).toBeCloseTo(allWrites[0] ?? 0, 12));
+  });
+});
+
+describe("scaledReplicas", () => {
+  /**
+   * The fleet a node is actually running, which was `node.replicas` for every
+   * node in every design until `autoscale` existed.
+   *
+   * The distinction this pins is what the scaler can SEE. It sizes for the load
+   * it is offered against a per-replica rate — a capacity planner's arithmetic —
+   * and it is deliberately blind to the shard skew and the replication cost that
+   * `toCapacity` knows about. That blindness is why a hot partition survives
+   * autoscaling, which is the finding the model exists to keep.
+   */
+  const resolved = resolveCapacity({ id: "n", component: "c", replicas: 1 }, undefined);
+  const bounded = { ...resolved, rpsPerReplica: 1000 };
+
+  const node = (replicas: number, autoscale?: NodeInstance["autoscale"]): NodeInstance => ({
+    id: "n",
+    component: "c",
+    replicas,
+    ...(autoscale === undefined ? {} : { autoscale }),
+  });
+
+  it("is the declared count when no policy is declared, at any load", () => {
+    // The identity every design written before this relies on.
+    expect(scaledReplicas(node(4), bounded, 0)).toBe(4);
+    expect(scaledReplicas(node(4), bounded, 1_000_000)).toBe(4);
+  });
+
+  it("sizes for the load against the target utilisation", () => {
+    // 10,000 rps at 1,000 per replica and a 0.7 target needs ceil(10000/700)
+    // = 15 machines, which is the arithmetic somebody does on a whiteboard.
+    expect(scaledReplicas(node(1, { maxReplicas: 100 }), bounded, 10_000)).toBe(15);
+  });
+
+  it("honours a stated target over the model's own comfortable point", () => {
+    // At 0.5 the same load needs 20; a team that runs hotter needs fewer.
+    expect(
+      scaledReplicas(node(1, { maxReplicas: 100, targetUtilisation: 0.5 }), bounded, 10_000),
+    ).toBe(20);
+    expect(
+      scaledReplicas(node(1, { maxReplicas: 100, targetUtilisation: 1 }), bounded, 10_000),
+    ).toBe(10);
+  });
+
+  it("never drops below the declared count", () => {
+    // `replicas` is the floor, not a starting guess: a policy adds machines to
+    // what the design says it has and never takes them away.
+    expect(scaledReplicas(node(8, { maxReplicas: 100 }), bounded, 0)).toBe(8);
+    expect(scaledReplicas(node(8, { maxReplicas: 100 }), bounded, 700)).toBe(8);
+  });
+
+  it("stops at the ceiling, which is the finding rather than the failure", () => {
+    expect(scaledReplicas(node(1, { maxReplicas: 12 }), bounded, 10_000)).toBe(12);
+  });
+
+  it("keeps the floor when a ceiling is declared below it", () => {
+    // A design somebody should fix, not a fleet that shrinks to obey it.
+    expect(scaledReplicas(node(10, { maxReplicas: 2 }), bounded, 10_000)).toBe(10);
+  });
+
+  it("is blind to the shard skew, which is why a hot partition survives it", () => {
+    /*
+     * The load-bearing choice. `toCapacity` knows a hot partition reaches only
+     * the machines holding it, so `effectiveRps` can be a fraction of the
+     * fleet's own total — and feeding THAT back here would scale to the ceiling
+     * forever, chasing a utilisation more machines cannot lower.
+     *
+     * A planner does not have that number. It sizes for the traffic, assuming
+     * it lands evenly, which is exactly the assumption a hot key breaks.
+     */
+    const skewed = { ...bounded, sharding: { shardCount: 4, keySkew: 0.85 } };
+
+    expect(scaledReplicas(node(1, { maxReplicas: 100 }), skewed, 10_000)).toBe(15);
+    // The fleet it sized is nowhere near enough, and that is the point: the
+    // shard penalty is still there, on 15 machines instead of 1.
+    expect(toCapacity(15, skewed).effectiveRps).toBeLessThan(10_000);
   });
 });

@@ -51,12 +51,12 @@ const gapped: VersionedSchema = {
 };
 
 describe("the shipped schema", () => {
-  it("is at version 4, and reads every version back to 2", () => {
+  it("is at version 5, and reads every version back to 2", () => {
     // There is one kind now, because there is one file. The layout and the
     // workload versioned independently while they were sidecars; merged into
     // the design document they have no version of their own to state.
     expect(DESIGN_SCHEMA.kind).toBe("design");
-    expect(DESIGN_SCHEMA.latest).toBe(4);
+    expect(DESIGN_SCHEMA.latest).toBe(5);
     expect(oldestReadable(DESIGN_SCHEMA)).toBe(2);
   });
 
@@ -135,15 +135,15 @@ describe("a version this build cannot read", () => {
     // The reader is someone whose colleague upgraded first, and the failure
     // they must not get is a heap of validation issues about fields this build
     // has never heard of.
-    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@5" })).toThrow(
-      "schema — this file is `sdc/design@5`; this build understands up to `sdc/design@4`. Upgrade `kzkt`.",
+    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@6" })).toThrow(
+      "schema — this file is `sdc/design@6`; this build understands up to `sdc/design@5`. Upgrade `kzkt`.",
     );
   });
 
   it("never reaches Zod, so the message stays the one about versions", () => {
     // The same file also has no `title` and no `nodes`, either of which Zod
     // would complain about first if the order were wrong.
-    expect(() => parseDesignText("schema: sdc/design@5\n")).toThrow(/understands up to/);
+    expect(() => parseDesignText("schema: sdc/design@6\n")).toThrow(/understands up to/);
   });
 });
 

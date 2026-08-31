@@ -354,6 +354,7 @@ Keyed by node id. Each value:
 | `component`  | string — a `ComponentDefinition` id    | ✓   | @1    |
 | `label`      | string                                 |     | @1    |
 | `replicas`   | number                                 | ✓   | @1    |
+| `autoscale`  | mapping, §5.3.1                        |     | @5    |
 | `params`     | mapping, string → number\|string\|bool |     | @1    |
 | `provenance` | mapping, §5.5                          |     | @1    |
 | `owners`     | array of strings                       |     | @1    |
@@ -393,6 +394,27 @@ no other mechanism that reaches a file somebody wrote last year.
 The bound on it: a version moves only for designs that actually named the renamed key.
 Everything else keeps the version it had, which is what stops a rename affecting a handful
 of files from making the whole corpus unreadable to a pinned build.
+
+#### 5.3.1 `autoscale`
+
+| Key                 | Type             | Req | Since |
+| ------------------- | ---------------- | --- | ----- |
+| `maxReplicas`       | integer ≥ 1      | ✓   | @5    |
+| `targetUtilisation` | number in (0, 1] |     | @5    |
+
+**Absent is a FIXED fleet, and that is a claim rather than an unset field.** A fixed fleet
+answers a spike by shedding; an autoscaled one answers it by growing. Both are real
+deployments, so the document says which, and a document that says nothing means the one it
+meant before `@5` existed.
+
+`replicas` becomes the floor and does not change meaning: it is still what the node always
+has, and a fleet never drops below it. `maxReplicas` is required — an autoscaler with no
+ceiling is not a thing anyone deploys, and a reader cannot tell a fleet that is coping from
+one that has run out of room without it.
+
+`targetUtilisation` absent takes the engine's own notion of comfortable. A reader MUST NOT
+assume a particular figure for it: it is an engine constant, not a format one, and a
+document that depends on its value should state it.
 
 ### 5.4 `edges`
 
@@ -679,13 +701,14 @@ Two consequences:
   This reads oddly in a diff and is correct.
 
 `@2` merged three documents into one, which no design can decline to use, so `@2` is the
-floor: a document declares it unless something in it needs more. Two things ask for more:
-`networkMs` on an edge takes `@3` (§5.4), and either half of the service-time pair takes
-`@4` (§5.3). So a design that prices no links and states no service time still writes `@2`,
-and a build pinned before either version reads it.
+floor: a document declares it unless something in it needs more. Three things ask for more:
+`networkMs` on an edge takes `@3` (§5.4), either half of the service-time pair takes `@4`
+(§5.3), and `autoscale` on a node takes `@5` (§5.3.1). So a design that prices no links,
+states no service time and declares no policy still writes `@2`, and a build pinned before
+any of those versions reads it.
 
-Clauses are tested HIGHEST first — a document that needs `@4` is not asked whether it also
-needs `@3`.
+Clauses are tested HIGHEST first — a document that needs `@5` is not asked whether it also
+needs `@4`.
 
 **This section stopped being advice and became code at `@3`**, which is worth recording
 because the rule is easy to honour by accident while there is only one version. The writer
@@ -744,6 +767,10 @@ meta:
 `@1 → @2` is the first migration this format has ever shipped, which is the reason the
 version was bumped rather than redefined: the chain existed from `@1` and had never
 carried a real step. `docs/MILESTONE-31.5.md`.
+
+`@4 → @5` adds an optional field and is identity, like `@2 → @3`. Two of the four steps in
+this chain move nothing, which is the ordinary case rather than a curiosity: rule 0 bumps
+the schema for every addition, and most additions are an optional field.
 
 `@3 → @4` is the first step in the chain that actually transforms a document — `@2 → @3`
 added an optional field and is identity — and it is the one that made the paragraph above

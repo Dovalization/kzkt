@@ -57,7 +57,12 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * it never came from the model's field anyway: both directions have always
  * written a literal.
  */
-const DESIGN_SCHEMA_LINES = ["sdc/design@2", "sdc/design@3", "sdc/design@4"] as const;
+const DESIGN_SCHEMA_LINES = [
+  "sdc/design@2",
+  "sdc/design@3",
+  "sdc/design@4",
+  "sdc/design@5",
+] as const;
 
 /** Param keys `@4` introduced, and the reason a document naming one needs it. */
 const SERVICE_TIME_KEYS = ["serviceTimeP50Ms", "serviceTimeP99Ms"];
@@ -87,6 +92,10 @@ const lowestSchemaLine = (document: {
    * and the format does not enumerate them. A design that states no service
    * time is untouched by the rename and keeps whatever version it had.
    */
+  if (Object.values(document.nodes).some((node) => node.autoscale !== undefined)) {
+    return "sdc/design@5";
+  }
+
   const isNamingTheTail = Object.values(document.nodes).some((node) =>
     SERVICE_TIME_KEYS.some(
       (key) => node.params?.[key] !== undefined || node.provenance?.[key] !== undefined,
@@ -257,6 +266,16 @@ const nodeValue = (node: NodeInstance): NodeValue => ({
   component: node.component,
   ...(node.label === undefined ? {} : { label: node.label }),
   replicas: node.replicas,
+  ...(node.autoscale === undefined
+    ? {}
+    : {
+        autoscale: {
+          maxReplicas: node.autoscale.maxReplicas,
+          ...(node.autoscale.targetUtilisation === undefined
+            ? {}
+            : { targetUtilisation: node.autoscale.targetUtilisation }),
+        },
+      }),
   ...(node.params === undefined ? {} : { params: sortedByKey(node.params) }),
   ...(node.provenance === undefined ? {} : { provenance: sortedByKey(node.provenance) }),
   ...(node.owners === undefined ? {} : { owners: node.owners }),

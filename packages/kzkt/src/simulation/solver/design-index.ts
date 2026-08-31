@@ -1,6 +1,12 @@
 import { toSegmentEntryRates } from "../workload";
 import { addSegmentRate, type SegmentRates, totalRate } from "./by-segment";
-import { type Capacity, resolveCapacity, type ResolvedCapacity, toCapacity } from "./node";
+import {
+  type Capacity,
+  resolveCapacity,
+  type ResolvedCapacity,
+  scaledReplicas,
+  toCapacity,
+} from "./node";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -62,7 +68,7 @@ export function buildDesignIndex(
     design.nodes.map((node) => {
       const component = components.get(node.component);
       const resolved = resolveCapacity(node, component);
-      const capacity = toCapacity(node, resolved);
+      const capacity = toCapacity(node.replicas, resolved);
       return [node.id, { node, component, resolved, capacity }];
     }),
   );
@@ -100,7 +106,7 @@ export function buildDesignIndex(
 const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: number): number => {
   if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
 
-  const effectiveRps = entry.capacity.effectiveRps;
+  const effectiveRps = capacityAt(entry, offeredTotal).effectiveRps;
   if (effectiveRps <= 0) return 0;
 
   // The operating ceiling, not the physical one. `shedAbove` is described by
@@ -121,6 +127,30 @@ const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: numbe
   // feature (priority shedding) and a different one.
   return offeredTotal > acceptedRps ? acceptedRps / offeredTotal : 1;
 };
+
+/**
+ * This node's capacity at the load it is being offered.
+ *
+ * **The one thing about a node that is NOT fixed for the whole solve**, which
+ * is why it is a function where `DesignIndexEntry.capacity` is a field. That
+ * field is the fleet at its declared `replicas`, resolved once because it never
+ * moves; a node with an autoscaling policy has a fleet that does.
+ *
+ * Absent policy returns the entry's own object, by reference — so a design that
+ * declares no autoscaling does the same arithmetic it always did, and every
+ * number it produces is identical to the digit.
+ *
+ * The circularity is real and the iteration already handles it: capacity
+ * depends on offered load, which depends on the retries that failures provoke,
+ * which depend on capacity. It converges because the loop is NEGATIVE — more
+ * machines means fewer failures means fewer retries means less load to serve —
+ * so each round moves less than the last, which is the condition the damped
+ * Picard iteration in `graph.ts` was built for.
+ */
+export const capacityAt = (entry: DesignIndexEntry, offeredRps: number): Capacity =>
+  entry.node.autoscale === undefined
+    ? entry.capacity
+    : toCapacity(scaledReplicas(entry.node, entry.resolved, offeredRps), entry.resolved);
 
 export const servedRates = (
   offered: ReadonlyMap<string, SegmentRates>,

@@ -28,6 +28,7 @@ export const MAXIMAL: Design = {
       label: "API",
       replicas: 3,
       // Deliberately not alphabetical, so the sort has something to do.
+      autoscale: { maxReplicas: 24, targetUtilisation: 0.6 },
       params: {
         serviceTimeP50Ms: 40,
         serviceTimeP99Ms: 120,
