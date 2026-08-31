@@ -73,7 +73,7 @@ describe("edgeDeclarationRows", () => {
   // present — there is no useful "breaker: none" to state.
   it("omits a breaker, fallback and carries that are not declared", () => {
     const bare = edgeDeclarationRows(edge()).map((row) => row.label);
-    expect(bare).toEqual(["mode", "fan-out", "share", "retry", "timeout"]);
+    expect(bare).toEqual(["mode", "fan-out", "share", "retry", "network", "timeout"]);
 
     const full = edgeDeclarationRows(
       edge({
@@ -85,5 +85,44 @@ describe("edgeDeclarationRows", () => {
     expect(full).toContain("breaker");
     expect(full).toContain("fallback");
     expect(full).toContain("carries");
+  });
+});
+
+describe("the network cost, and the timeout it has to fit inside", () => {
+  const rowFor = (label: string, patch: Parameters<typeof edge>[0]) =>
+    edgeDeclarationRows(edge(patch)).find((row) => row.label === label);
+
+  it("says same rack when nothing declared one, as a reading rather than a silence", () => {
+    // The panel's own rule: a reader who opened it asked to be told everything,
+    // so an absence is a row. "same rack" is what the solver is assuming, and
+    // the assumption is worth more to a reader than a blank.
+    expect(rowFor("network", {})).toEqual({
+      label: "network",
+      value: "same rack",
+      isDeclared: false,
+    });
+  });
+
+  it("states the round trip once declared", () => {
+    expect(rowFor("network", { networkMs: 70 })).toEqual({
+      label: "network",
+      value: "70ms",
+      isDeclared: true,
+    });
+  });
+
+  it("flags a timeout the round trip already spends", () => {
+    // Not a close call to warn about — the far end never gets to answer, so
+    // every request on this edge times out.
+    expect(rowFor("timeout", { networkMs: 70, timeoutMs: 50 })?.isHazard).toBe(true);
+    expect(rowFor("timeout", { networkMs: 70, timeoutMs: 70 })?.isHazard).toBe(true);
+    expect(rowFor("timeout", { networkMs: 70, timeoutMs: 200 })?.isHazard).toBeUndefined();
+  });
+
+  it("flags it per segment, since one segment's budget can be the short one", () => {
+    expect(
+      rowFor("timeout", { networkMs: 40, timeoutMs: { bySegment: { read: 500, write: 30 } } })
+        ?.isHazard,
+    ).toBe(true);
   });
 });

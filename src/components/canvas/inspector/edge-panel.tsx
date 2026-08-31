@@ -327,6 +327,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           />
         </label>
 
+        <EdgeNetworkField edge={edge} />
+
         {/*
           Only worth showing when there is a choice to make. With one segment,
           "carries: [x] User traffic" is a checkbox that can only be wrong —
@@ -509,6 +511,62 @@ function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldPro
         }}
       />
       <span className="text-sm text-muted-foreground-subtle">{field.hint}</span>
+    </label>
+  );
+}
+
+/**
+ * What crossing this link costs, before the far end has done anything.
+ *
+ * **Beside `Mode` rather than in `numericFields`, because it is not per
+ * segment.** Every other number on an edge is rendered once per traffic
+ * segment; this one is a property of the link, and a "Network · Reads" box
+ * next to a "Network · Writes" box would be inviting somebody to state that
+ * their writes take a longer route than their reads to the same replica.
+ *
+ * `EdgeNameField`'s shape and its sparseness for the same reason: an empty box
+ * REMOVES the key rather than storing a zero, so a design that has not been
+ * told where its services sit says nothing rather than claiming one rack.
+ */
+function EdgeNetworkField({ edge }: { edge: Edge }) {
+  const store = useDesignStore();
+  const { text, setText } = useTextBuffer(
+    edge.networkMs === undefined ? "" : String(edge.networkMs),
+  );
+
+  const commit = (raw: string): void => {
+    setText(raw);
+
+    const declared = raw === "" ? undefined : Number(raw);
+    if (declared !== undefined && (!Number.isFinite(declared) || declared < 0)) return;
+
+    store
+      .getState()
+      .dispatch(
+        { op: "patchEdge", edgeId: edge.id, patch: { networkMs: declared } },
+        declared === undefined ? "cleared network latency" : `set network latency ${declared}ms`,
+        { coalesceKey: `networkMs:${edge.id}` },
+      );
+  };
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">Network (ms)</span>
+      <Input
+        type="number"
+        className="font-mono"
+        min={0}
+        step={1}
+        placeholder="same rack"
+        value={text}
+        onChange={(event) => {
+          commit(event.target.value);
+        }}
+      />
+      <span className="text-sm text-muted-foreground-subtle">
+        Round trip to the far end, before it does any work. Spent inside the timeout, not added to
+        it.
+      </span>
     </label>
   );
 }

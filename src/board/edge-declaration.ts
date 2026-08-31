@@ -91,6 +91,15 @@ export const edgeDeclarationRows = (edge: Edge): EdgeDeclarationRow[] => {
   const breaker = edge.circuitBreaker;
   const hasRetries = attempts.some((value) => value > 1);
   const hasFanOut = fanout.some((value) => value !== 1);
+  const networkMs = edge.networkMs ?? 0;
+  /*
+   * A budget at or inside the round trip is a call that cannot succeed — the
+   * far end never gets a chance to answer, so every request on this edge times
+   * out. It is the ordinary failure of a timeout measured in one region and
+   * then deployed across an ocean, which is why it is a hazard here rather than
+   * something only the solver's error rate would reveal.
+   */
+  const isBudgetInsideTheWire = timeouts.some((value) => value <= networkMs);
 
   return [
     {
@@ -114,10 +123,15 @@ export const edgeDeclarationRows = (edge: Edge): EdgeDeclarationRow[] => {
       isDeclared: hasRetries,
     },
     {
+      label: "network",
+      value: edge.networkMs === undefined ? "same rack" : `${format(edge.networkMs)}ms`,
+      isDeclared: edge.networkMs !== undefined,
+    },
+    {
       label: "timeout",
       value: timeouts.length > 0 ? timeouts.map((value) => `${format(value)}ms`).join("–") : "none",
       isDeclared: timeouts.length > 0,
-      ...(timeouts.length === 0 && hasRetries ? { isHazard: true } : {}),
+      ...((timeouts.length === 0 && hasRetries) || isBudgetInsideTheWire ? { isHazard: true } : {}),
     },
     ...(breaker === undefined
       ? []
