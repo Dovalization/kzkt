@@ -1,4 +1,6 @@
 import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
+import { clampRate, EPSILON, exceedance, maxOfN } from "./lognormal";
+import { isRetried, retriedWaitMs } from "./retry-wait";
 
 import type { DesignIndex } from "./design-index";
 import type { Flow } from "./graph";
@@ -201,202 +203,6 @@ export function attenuateResidual(residual: number, fallback: Edge["fallback"]):
 /** `0` when no breaker is declared or no fraction was asserted on it. */
 export const breakerOpenFraction = (edge: Edge): number => edge.circuitBreaker?.openFraction ?? 0;
 
-/** Rates are probabilities. Anything outside [0, 1] is a bug upstream, not a signal. */
-const EPSILON = 1e-9;
-
-const clampRate = (rate: number): number =>
-  Number.isFinite(rate) ? Math.min(1, Math.max(0, rate)) : 0;
-
-// ── One latency distribution, fitted to the two quantiles the walk has ────
-
-/**
- * The registry states a p50 and a p99 per component, and the walk carries both
- * tracks through the graph — so at any node there is a pair, and every question
- * about the shape between and beyond them ("what is the p95", "what is the
- * mean", "how often does this exceed a timeout", "what does the slowest of N
- * parallel calls look like") is answered by ONE distribution fitted to that
- * pair, rather than by a different assumption per call site.
- *
- * Log-normal is that distribution: the usual model for service latency, and
- * the cheapest two-parameter family that passes exactly through both stated
- * quantiles. With median `m` and shape `σ`, quantile q is `m·exp(z_q·σ)`, so
- *
- *     σ = ln(p99/p50) / z₉₉
- *
- * and everything below is algebra on that. The registry's own pairs are why a
- * single constant could never substitute: 45/12, 18/3 and 4/1 are three
- * different tail shapes, and any formula that ignores the p50 flattens them
- * into one.
- *
- * Degenerate pairs fall back rather than throw — `solve()` does not get to
- * refuse a design (invariant 6). A pair with no p50 keeps an exponential tail
- * (smooth, and calibrated so p99 means 1%); a zero-width pair is a point mass
- * and answers accordingly.
- */
-
-/**
- * Standard normal CDF, Zelen & Severo (Abramowitz & Stegun 26.2.17).
- *
- * |error| < 7.5e-8 — far below anything a latency model can claim. Chosen over
- * an `erf` dependency because the engine is dependency-free by design.
- */
-export function normalCdf(z: number): number {
-  if (z < 0) return 1 - normalCdf(-z);
-
-  const t = 1 / (1 + 0.2316419 * z);
-  const density = Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI);
-  const polynomial =
-    t *
-    (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-
-  return 1 - density * polynomial;
-}
-
-/**
- * Standard normal quantile (inverse CDF), Acklam's rational approximation.
- *
- * Relative error < 1.15e-9 across (0, 1). Needed for `maxOfN`: the quantile of
- * the slowest of N parallel calls sits at `q^(1/N)`, a level that depends on N
- * and so cannot be a precomputed constant.
- */
-export function normalQuantile(probability: number): number {
-  if (probability <= 0) return -Infinity;
-  if (probability >= 1) return Infinity;
-
-  const a = [
-    -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2,
-    -3.066479806614716e1, 2.506628277459239,
-  ] as const;
-  const b = [
-    -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1,
-    -1.328068155288572e1,
-  ] as const;
-  const c = [
-    -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734,
-    4.374664141464968, 2.938163982698783,
-  ] as const;
-  const d = [
-    7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416,
-  ] as const;
-
-  const P_LOW = 0.02425;
-
-  if (probability < P_LOW) {
-    const q = Math.sqrt(-2 * Math.log(probability));
-    return (
-      (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
-    );
-  }
-  if (probability > 1 - P_LOW) {
-    const q = Math.sqrt(-2 * Math.log(1 - probability));
-    return (
-      -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
-    );
-  }
-
-  const q = probability - 0.5;
-  const r = q * q;
-  return (
-    ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) /
-    (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
-  );
-}
-
-/**
- * One source of truth for the z-scores everything here keys on, derived from
- * the same approximation the variable-level quantiles use — two spellings of
- * z₉₉ that differ in the fifth digit would put a permanent, meaningless bias
- * between `interpolateP95` and `maxOfN`.
- */
-const Z95 = normalQuantile(0.95);
-const Z99 = normalQuantile(0.99);
-
-/** `p99 = mean × ln(100)` for an exponential — the fallback tail's calibration. */
-const P99_OVER_MEAN_EXPONENTIAL = Math.log(100);
-
-const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 > p50;
-
-const toSigma = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
-
-/**
- * A third quantile, from the two the walk actually produced.
- *
- * Nothing in the registry states a p95, so it is interpolated rather than
- * carried: `p95 = p50 · (p99/p50)^(z₉₅/z₉₉)`, which is `m·exp(z₉₅σ)` spelled
- * without the intermediate. Degenerate inputs fall back to the p99, which is
- * what a zero-width distribution means.
- */
-export const interpolateP95 = (p50: number, p99: number): number =>
-  isWellFormedPair(p50, p99) ? p50 * (p99 / p50) ** (Z95 / Z99) : p99;
-
-/**
- * The mean, which is what Little's Law wants and neither stated quantile is.
- *
- * Log-normal: `mean = m·exp(σ²/2)`, always above the median and pulled up by
- * exactly as much tail as the pair declares. A pair with no p50 falls back to
- * the exponential's `p99/ln(100)`; a zero-width pair IS its own mean.
- */
-export function toMean(p50: number, p99: number): number {
-  if (p99 <= 0) return Math.max(0, p50);
-  if (p50 <= 0) return p99 / P99_OVER_MEAN_EXPONENTIAL;
-  if (p99 <= p50) return p50;
-
-  const sigma = toSigma(p50, p99);
-  return p50 * Math.exp((sigma * sigma) / 2);
-}
-
-/**
- * The fraction of requests that take longer than a threshold — the timeout
- * model, fitted to the component's own declared tail rather than to one shape
- * for every component.
- *
- * `P(X > T) = Φ(−ln(T/m)/σ)`. At `T = p99` this is exactly 1% by construction,
- * which is the same calibration the exponential fallback keeps — the two
- * models agree at the one point the registry actually states, and differ in
- * how fast the tail dies beyond it.
- *
- * Smooth everywhere, deliberately: a degenerate `p50 = p99` pair routes to the
- * exponential fallback rather than to the point mass, because a point mass
- * answers with a step at T — and a step in the middle of the traffic slider is
- * the cliff `timeoutRate` has always refused to have.
- */
-export function exceedance(p50: number, p99: number, thresholdMs: number): number {
-  if (p99 <= 0) return 0;
-  if (thresholdMs <= 0) return 1;
-  if (!isWellFormedPair(p50, p99)) {
-    return Math.exp((-thresholdMs * P99_OVER_MEAN_EXPONENTIAL) / p99);
-  }
-
-  return normalCdf(-Math.log(thresholdMs / p50) / toSigma(p50, p99));
-}
-
-/**
- * What the slowest of N parallel calls costs, at the track's own quantile.
- *
- * Fan-out multiplies failure and it also widens the wait: a caller needing N
- * responses waits for the last one, and `P(max ≤ t) = P(single ≤ t)^N`, so the
- * q-quantile of the max is the single call's quantile at level `q^(1/N)` —
- * `m·exp(σ·z_{q^(1/N)})` under the fitted pair. At `N = 1` this is the track
- * value exactly.
- *
- * The fitted form is worth having over a constant multiplier because width is
- * what drives it: N deterministic calls finish together and the widening is
- * zero, which is precisely what a zero-width pair returns here. The
- * no-p50 fallback widens the exponential tail instead —
- * `ln(1 − q^(1/N)) / ln(1 − q)` applied to the track's own value.
- */
-export function maxOfN(p50: number, p99: number, q: number, n: number): number {
-  const single = q <= 0.5 ? p50 : p99;
-  if (n <= 1 || single <= 0) return single;
-  if (p99 <= p50) return single;
-
-  if (p50 <= 0) return single * (Math.log(1 - q ** (1 / n)) / Math.log(1 - q));
-
-  return p50 * Math.exp(toSigma(p50, p99) * normalQuantile(q ** (1 / n)));
-}
-
 // ── What fraction of a source's load takes this edge ──────────────
 
 /**
@@ -581,19 +387,35 @@ export const edgeFailureRate = (
 export const edgeWaitMs = (
   edge: Edge,
   segmentId: string,
-  targetLatencyMs: number,
+  target: LatencyPair,
   failureRate: number,
+  quantile: number,
 ): number => {
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
-  const perAttemptWaitMs =
-    timeoutMs !== undefined ? Math.min(targetLatencyMs, timeoutMs) : targetLatencyMs;
   const attempts = edgeAttempts(edge, segmentId);
   const retryBudget = edgeRetryBudget(edge, segmentId);
-  const shed = edge.fallback === "shed" ? residualFailure(failureRate, attempts, retryBudget) : 0;
-  const attemptedWaitMs =
-    (attemptMultiplier(failureRate, attempts, retryBudget) - shed) * perAttemptWaitMs;
 
-  return attemptedWaitMs * (1 - breakerOpenFraction(edge));
+  // One attempt, or a failure rate of zero, and the answer is exact: the
+  // target's own quantile, truncated. No distribution to convolve and nothing
+  // to approximate — which is also what keeps every design with no live retry
+  // identical to the bit.
+  const singleWaitMs = quantile <= 0.5 ? target.p50Ms : target.p99Ms;
+  const attemptedWaitMs = isRetried(attempts, failureRate)
+    ? retriedWaitMs(target, timeoutMs, failureRate, attempts, quantile)
+    : timeoutMs === undefined
+      ? singleWaitMs
+      : Math.min(singleWaitMs, timeoutMs);
+
+  // A budgeted policy makes fewer attempts than the distribution above assumes,
+  // and `fallback: "shed"` skips the doomed last one. Both are ratios of
+  // expected attempts, applied to the quantile — a first-order correction on
+  // top of a second-order number, and the honest place to say so.
+  const spent = attemptMultiplier(failureRate, attempts, retryBudget);
+  const unbudgeted = attemptMultiplier(failureRate, attempts);
+  const shed = edge.fallback === "shed" ? residualFailure(failureRate, attempts, retryBudget) : 0;
+  const madeFraction = unbudgeted > 0 ? (spent - shed) / unbudgeted : 1;
+
+  return attemptedWaitMs * madeFraction * (1 - breakerOpenFraction(edge));
 };
 
 // ── Shaping the public EdgeState ────────────────────────────────────
@@ -654,8 +476,13 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
       // functions — that is what makes the reconstruction exact rather than
       // approximate.
       const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
-      const waitAt = (q: number) =>
-        edgeWaitMs(edge, segmentId, maxOfN(target.p50Ms, target.p99Ms, q, fanout), failure);
+      // Both tracks widened before the wait is read, because the retried total
+      // is a distribution now and needs a pair rather than one point of one.
+      const widened = {
+        p50Ms: maxOfN(target.p50Ms, target.p99Ms, TRACKS.p50, fanout),
+        p99Ms: maxOfN(target.p50Ms, target.p99Ms, TRACKS.p99, fanout),
+      };
+      const waitAt = (q: number) => edgeWaitMs(edge, segmentId, widened, failure, q);
 
       return {
         segmentId,

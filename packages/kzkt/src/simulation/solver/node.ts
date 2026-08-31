@@ -1,7 +1,8 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { ratesAt, type SegmentRates } from "./by-segment";
-import { edgeContribution, toMean } from "./edge";
+import { edgeContribution } from "./edge";
+import { toMean } from "./lognormal";
 
 import type { DesignIndex } from "./design-index";
 import type { Flow } from "./graph";

@@ -5,16 +5,18 @@ import {
   edgeContribution,
   edgeTimeoutRate,
   edgeWaitMs,
-  exceedance,
   fanoutAmplifiedFailure,
-  interpolateP95,
   isWaitEligible,
+  residualFailure,
+} from "kzkt/simulation/solver/edge";
+import {
+  exceedance,
+  interpolateP95,
   maxOfN,
   normalCdf,
   normalQuantile,
-  residualFailure,
   toMean,
-} from "kzkt/simulation/solver/edge";
+} from "kzkt/simulation/solver/lognormal";
 import { describe, expect, it } from "vitest";
 
 import type { Edge } from "kzkt/design/design";
@@ -509,41 +511,73 @@ describe("max of N", () => {
   });
 });
 
+/**
+ * `edgeWaitMs` takes the target's PAIR and the track it is answering for, since
+ * a retried total is a distribution rather than a scaled quantile. A degenerate
+ * pair — p50 equal to p99 — is a point mass, which is what makes the arithmetic
+ * below checkable by hand.
+ */
+const flat = (ms: number) => ({ p50Ms: ms, p99Ms: ms });
+const P99 = 0.99;
+
 describe("edgeWaitMs", () => {
   it("collapses to the target's full latency with no timeout and no retry", () => {
-    expect(edgeWaitMs(edge(), "default", 200, 0)).toBe(200);
+    expect(edgeWaitMs(edge(), "default", flat(200), 0, P99)).toBe(200);
   });
 
   it("charges nothing extra for a retry policy nothing is triggering", () => {
-    // The correction. A retry happens only if the previous attempt failed, so
-    // an `attempts: 3` edge into a healthy downstream service costs one attempt, not three.
-    // Charging the budget made the tool report a bounded retry policy — the fix
-    // for a storm — as a threefold latency regression.
-    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", 200, 0)).toBe(200);
+    // The correction that came before this one. A retry happens only if the
+    // previous attempt failed, so an `attempts: 3` edge into a healthy
+    // downstream service costs one attempt, not three. Charging the budget made
+    // the tool report a bounded retry policy — the fix for a storm — as a
+    // threefold latency regression.
+    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", flat(200), 0, P99)).toBe(200);
   });
 
   it("charges the whole budget once every attempt is certain to fail", () => {
-    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", 200, 1)).toBe(600);
-  });
-
-  it("charges the expected number of attempts in between", () => {
-    // The same geometric series `attemptMultiplier` applies to load, so a
-    // design's latency and its throughput agree about how many calls were made:
-    // (1 − 0.5³)/(1 − 0.5) = 1.75 attempts.
-    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", 200, 0.5)).toBeCloseTo(350, 9);
-  });
-
-  it("truncates the wait at the timeout, per attempt", () => {
-    // A timed-out attempt has spent the timeout, not the downstream service's full latency,
-    // so the per-attempt cost is min(200, 50) before the multiplier applies.
-    expect(edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200, 1)).toBe(
-      150,
+    // Four decimals rather than six, and the reason is on `BISECTION_STEPS`:
+    // the search resolves a bracket of `attempts x 4 x p99` to about 10^-6 ms,
+    // which is four orders inside the tenth of a millisecond latency is read
+    // at. Demanding more than the estimator claims would be pinning the search
+    // rather than the answer.
+    expect(edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", flat(200), 1, P99)).toBeCloseTo(
+      600,
+      4,
     );
-    expect(edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", 200, 0)).toBe(50);
+  });
+
+  it("puts the TAIL of the attempt count in the tail, not the mean of it", () => {
+    /*
+     * The change. Half of calls fail, so a quarter of requests spend all three
+     * attempts: 200ms each, 600ms in total, on 25% of traffic. The p99 is
+     * therefore 600 — a request at the 99th percentile is deep inside that
+     * quarter.
+     *
+     * This used to report 350, which is `E[attempts] × 200` — the MEAN number
+     * of attempts against a quantile of the duration. A mean is the right
+     * answer to a different question, and it was being reported on the p99
+     * track. The median request makes one attempt and waits 200, which is what
+     * the p50 says.
+     */
+    const retried = edge({ retry: { attempts: 3 } });
+
+    expect(edgeWaitMs(retried, "default", flat(200), 0.5, P99)).toBeCloseTo(600, 4);
+    expect(edgeWaitMs(retried, "default", flat(200), 0.5, 0.5)).toBeCloseTo(200, 4);
+  });
+
+  it("truncates each attempt at the timeout before summing them", () => {
+    // A timed-out attempt has spent the timeout, not the downstream service's
+    // full latency, so three certain failures cost 3 × 50 rather than 3 × 200.
+    expect(
+      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", flat(200), 1, P99),
+    ).toBeCloseTo(150, 4);
+    expect(
+      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", flat(200), 0, P99),
+    ).toBe(50);
   });
 
   it("leaves the wait alone when the timeout is looser than the target's own latency", () => {
-    expect(edgeWaitMs(edge({ timeoutMs: 500 }), "default", 200, 0)).toBe(200);
+    expect(edgeWaitMs(edge({ timeoutMs: 500 }), "default", flat(200), 0, P99)).toBe(200);
   });
 
   it("reads a per-segment timeout and retry policy independently", () => {
@@ -552,9 +586,9 @@ describe("edgeWaitMs", () => {
       retry: { bySegment: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
     });
 
-    expect(edgeWaitMs(withBySegment, "reads", 200, 1)).toBe(20);
-    expect(edgeWaitMs(withBySegment, "reads", 200, 0)).toBe(10);
-    expect(edgeWaitMs(withBySegment, "writes", 200, 1)).toBe(100);
+    expect(edgeWaitMs(withBySegment, "reads", flat(200), 1, P99)).toBeCloseTo(20, 4);
+    expect(edgeWaitMs(withBySegment, "reads", flat(200), 0, P99)).toBe(10);
+    expect(edgeWaitMs(withBySegment, "writes", flat(200), 1, P99)).toBe(100);
   });
 
   it("discounts the wait by the breaker's asserted open fraction", () => {
@@ -564,7 +598,7 @@ describe("edgeWaitMs", () => {
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
     });
 
-    expect(edgeWaitMs(withBreaker, "default", 200, 0)).toBeCloseTo(150, 9);
+    expect(edgeWaitMs(withBreaker, "default", flat(200), 0, P99)).toBeCloseTo(150, 9);
   });
 
   it("pays nothing once the breaker is asserted open 100% of the time", () => {
@@ -573,15 +607,35 @@ describe("edgeWaitMs", () => {
       retry: { attempts: 3 },
     });
 
-    expect(edgeWaitMs(alwaysOpen, "default", 200, 1)).toBe(0);
+    expect(edgeWaitMs(alwaysOpen, "default", flat(200), 1, P99)).toBe(0);
   });
 
   it("is unaffected when the breaker declares no open fraction", () => {
     const declaredNoFraction = edge({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000 } });
 
-    expect(edgeWaitMs(declaredNoFraction, "default", 200, 0.5)).toBe(
-      edgeWaitMs(edge(), "default", 200, 0.5),
+    expect(edgeWaitMs(declaredNoFraction, "default", flat(200), 0.5, P99)).toBe(
+      edgeWaitMs(edge(), "default", flat(200), 0.5, P99),
     );
+  });
+
+  it("stays between one attempt and the whole budget, whatever the inputs", () => {
+    // The bound the estimator must never leave: a caller cannot wait less than
+    // one truncated attempt, nor more than every attempt it is allowed.
+    const cases = [0.1, 0.4, 0.7, 0.95, 1].flatMap((failure) =>
+      [2, 3, 5].flatMap((attempts) =>
+        [undefined, 30, 150].map((timeoutMs) => ({ failure, attempts, timeoutMs })),
+      ),
+    );
+
+    cases.forEach(({ failure, attempts, timeoutMs }) => {
+      const target = { p50Ms: 60, p99Ms: 200 };
+      const retried = edge({ retry: { attempts }, ...(timeoutMs ? { timeoutMs } : {}) });
+      const wait = edgeWaitMs(retried, "default", target, failure, P99);
+      const one = timeoutMs === undefined ? target.p99Ms : Math.min(target.p99Ms, timeoutMs);
+
+      expect(wait).toBeGreaterThan(0);
+      expect(wait).toBeLessThanOrEqual(attempts * one * 1.000001);
+    });
   });
 });
 

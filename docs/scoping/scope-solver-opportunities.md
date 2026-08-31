@@ -502,3 +502,73 @@ direction, so it takes the same measure-then-sign-off treatment O2 took.
 | 3     | O9  | Priority shedding — scoping note first                             |
 | 4     | O1  | Mixture quantiles — behind the p50's scale error                   |
 | 5     | O5  | Fleet-aware queueing — needs §4 redone for M/M/c first             |
+
+## 6. O4, built 2026-08-31 — measured, and the naive fix was worse
+
+§5 put O4 first. Building it needed one thing settled before any code: whether the obvious
+estimator actually helps. It does not, and the one that does is a different shape.
+
+### What was wrong
+
+`edgeWaitMs` computed `E[attempts] × the track's own quantile` — a mean multiplied by a
+quantile. Two errors ride on that and they pull in **opposite** directions:
+
+- **Sum of quantiles beats quantile of sum.** Three attempts do not all have their bad day at
+  once, so multiplying a p99 by three overstates.
+- **The mean attempt count is not the tail attempt count.** At the p99 you are in the unlucky
+  case that spent every attempt, not the average one, so multiplying by `E[N]` understates.
+
+Which wins depends on the design, which is why the audit's guess that this was a systematic
+understatement was half right. Simulated, 2M draws a point:
+
+| pair  | timeout | failure | attempts | track | current | truth | error    |
+| ----- | ------- | ------- | -------- | ----- | ------- | ----- | -------- |
+| 12/45 | none    | 0.9     | 3        | p99   | 121.95  | 87.47 | **+39%** |
+| 12/45 | 20 ms   | 0.7     | 3        | p99   | 43.80   | 56.35 | **−22%** |
+| 3/18  | 8 ms    | 0.8     | 5        | p50   | 10.08   | 11.80 | −15%     |
+| 12/45 | none    | 0.0     | 3        | both  | exact   | exact | 0%       |
+
+### The naive fix makes it worse where the design is correct
+
+Moment-matching the whole total to one log-normal — Fenton–Wilkinson, the obvious move — was
+tried first. It is better with no timeout (+39% → +7%) and **worse with one** (−22% → +28%,
+−6% → +29%), because a heavily-truncated total is spiky: it clusters near `T`, `2T`, `3T`, and a
+single log-normal smooths those into a fat tail it does not have.
+
+That matters more than it sounds. An edge with retries and no timeout already fires
+`retry.without-timeout`; the timeout case is the CORRECT configuration the tool recommends. A
+fix that is accurate on condemned designs and wrong on repaired ones is the shape `edgeWaitMs`'s
+own history already records — _"it made the tool penalise the practice it exists to teach"_.
+
+### What works: keep `N` discrete, smooth the sum
+
+Moment-match each conditional sum of `k` attempts — that part Fenton–Wilkinson gets right — then
+**mix over `k`** with the attempt-count probabilities rather than collapsing them to a mean, and
+invert the mixture by bisection. Mean absolute error over eighteen cases: **8.0% → 2.0%**, worst
+case 39% → 6%, and `p = 0` stays exact.
+
+### What it cost
+
+- **3 of 20 corpus points moved**, all on `checkout.fan-out` — the only starter that retries.
+  8× went 481.6 → 470.1 ms (−2.4%), 16× went 508.5 → 512.5 (+0.8%), 4× moved in its ninth
+  decimal. **`errorRate` is identical at every rung**: the wait changed, not the failure.
+- **The parity suite did not move at all**, and that is the fixture rather than the change —
+  every case in it either declares no retry or drives no failure, so `isRetried` routes them
+  down the exact expression they always took.
+- **2.4× on the one scenario that uses it** — 0.49 → 1.19 ms. Only designs with a live retry pay
+  it. The step count was set from the precision the answer is read at rather than from cost;
+  measured, the search is the smaller half of that (18 steps still costs 0.87 ms), so a coarser
+  search would buy little. If it bites, the fix is a Newton step from a bracketed start.
+
+### Two things found while building, both by a property test
+
+A bound test — "the wait stays between one attempt and the whole budget" — caught the estimator
+returning **62.9 ms for two attempts at a 30 ms timeout**, a wait no request in that design can
+have. A log-normal fitted to a truncated sum's moments still has an unbounded tail, and the
+bracket was letting it through. With a timeout, `attempts × timeout` is a HARD bound rather than
+a search hint, and it is one now.
+
+And the remaining simplification is named rather than hidden: attempts are iid, so a timing-out
+attempt and a successful one are drawn from the same distribution. Correcting that needs the
+failure split into timeout and downstream-error halves, and `edgeFailureRate` combines them
+before this ever sees them.

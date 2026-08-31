@@ -9,9 +9,9 @@ import {
   edgeRetryBudget,
   edgeWaitMs,
   fanoutAmplifiedFailure,
-  maxOfN,
   residualFailure,
 } from "./edge";
+import { maxOfN } from "./lognormal";
 import { queueingFactor } from "./node";
 
 import type { DesignIndex } from "./design-index";
@@ -308,8 +308,14 @@ function walkNode(
         .filter(({ reach }) => reach > 1 - q)
         .map(({ edge, result, edgeFailure }) => {
           const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
-          const widened = maxOfN(result.latencyP50Ms, result.latencyMs, q, fanout);
-          return edgeWaitMs(edge, segmentId, widened, edgeFailure);
+          // The fanned-out pair, both tracks — `edgeWaitMs` convolves a retried
+          // total over the whole distribution rather than scaling one quantile,
+          // so it needs the shape and not just the point at `q`.
+          const widened = {
+            p50Ms: maxOfN(result.latencyP50Ms, result.latencyMs, 0.5, fanout),
+            p99Ms: maxOfN(result.latencyP50Ms, result.latencyMs, 0.99, fanout),
+          };
+          return edgeWaitMs(edge, segmentId, widened, edgeFailure, q);
         }),
     );
 

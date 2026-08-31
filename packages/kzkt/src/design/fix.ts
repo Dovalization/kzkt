@@ -1,5 +1,6 @@
 import { solve } from "kzkt/simulation/solver";
-import { exceedance, isWaitEligible } from "kzkt/simulation/solver/edge";
+import { isWaitEligible } from "kzkt/simulation/solver/edge";
+import { exceedance } from "kzkt/simulation/solver/lognormal";
 import { queueingFactor, resolveCapacity } from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";

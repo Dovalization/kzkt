@@ -1,8 +1,9 @@
 import { toWriteSegmentIds } from "../workload";
 import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
 import { buildDesignIndex, entryRates, toSegmentIds } from "./design-index";
-import { edgeStates, interpolateP95 } from "./edge";
+import { edgeStates } from "./edge";
 import { type Flow, propagate } from "./graph";
+import { interpolateP95 } from "./lognormal";
 import {
   chargedForUtilisation,
   contributorsTo,

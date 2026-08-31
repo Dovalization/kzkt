@@ -37,6 +37,16 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **Nothing here moved for the retried-wait convolution (2026-08-31), and that
+ * is the fixture rather than the change.** `edgeWaitMs` stopped multiplying a
+ * mean attempt count by a quantile and now inverts the mixture of per-attempt
+ * sums — but every design below either declares no retry or drives no failure,
+ * and `isRetried` returns false for both, which routes them down the exact
+ * expression they always took. Where the corpus DOES retry, it moved:
+ * `checkout.fan-out` at 8x went 481.6 to 470.1ms and at 16x 508.5 to 512.5,
+ * with `errorRate` identical at every rung — the wait changed, not the
+ * failure. `docs/scoping/scope-solver-opportunities.md` has the measurements.
+ *
  * `queueDepth`, six values, at the math audit. Two corrections landed on the
  * same line and nothing else in this file moved:
  *
