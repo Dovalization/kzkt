@@ -4933,3 +4933,104 @@ worse than not offering.
 **The rule the four share.** A unit test checks that a value is passed through faithfully; it never
 asks whether the value is worth passing. Phase 45's finding in a third costume — a channel nothing
 can contradict stays wrong — and here the only witness was the running app.
+
+## The solver audit — five built, one closed, and three that were not what they looked like
+
+Not a phase. An audit of `packages/kzkt/src/simulation` — 17 modules, 4,971 lines — that left ten
+ranked opportunities, and then the work of finding out which of them were real. Three were not,
+and the pattern in how they failed is worth more than the code.
+
+### The two defects were found by reading, not by running
+
+`RetryPolicy.budget` was declared at Phase 0 with the comment "Retry budget as a fraction of base
+load — the actual fix for storms". The format serialiser round-tripped it to disk. Nothing else
+read it. And `solve.retry-storm`'s own `explain` — the paragraph a user is shown when the tool
+finds a storm — ends "the thing that actually bounds it is a retry budget."
+
+So the tool named the repair, the schema carried the field, the file format preserved it, and
+setting it moved no number. 1,759 tests passed over that.
+
+The second was mine, and it got as far as a pinned parity assertion. Putting latency into the
+fixed point made a divergent cycle report 26,402ms where it used to report 552. That looked like
+the correction the audit predicted. It was not a number at all: doubling `MAX_ITERATIONS` doubled
+it, 6,489 → 13,212 → 26,403 → 52,644. It was one trip round the loop times however many rounds the
+cap allowed — a step count wearing a millisecond's label, and I had written it into
+`solver-parity.test.ts` as a measurement.
+
+**Both are the shape `docs/MILESTONE-40.md` already records**: a unit test checks that a value is
+passed through faithfully, never whether the value is worth passing. Neither was findable by the
+suite. One was findable by reading the product's own advice against its code, and the other by a
+reviewer asking what happened to the numbers.
+
+### What shipped
+
+**`queue.consumer-cannot-keep-up`.** A `compute.worker` offered 8,000 rps against a 500-rps
+ceiling — saturated at sixteen times capacity, serving 475 — raised none of the fourteen rules.
+The board actively misled: the broker in front reads `healthy` at 1% utilisation, so the node that
+looks fine is the one the eye goes to. `queue.broker`'s own confidence note calls this "the lesson
+this component exists to make visible", and it was not visible. It fires on `checkout.fan-out` from
+2× and never on `ingest.write-path`, so the corpus demonstrates both arms.
+
+**The retry budget, honoured** — as a mixture rather than a cap, which is the whole modelling
+decision. A budget makes a client STOP retrying past a share of base traffic, so the population
+splits: some requests get the policy, the rest get one attempt. Both `attemptMultiplier` and
+`residualFailure` read that fraction from the same function, because capping only the load would
+let a budget buy three attempts' worth of success while paying for one and a half attempts' worth
+of traffic. A budget spends availability to buy back load, and the test recovers the fraction from
+one side to reproduce the other.
+
+**Latency into the fixed point.** Load was iterated because retries make it self-referential; a
+synchronous cycle makes the WAIT self-referential the same way and got a one-shot walk with a
+guard. The asymmetry was historical. What the change is worth showed up on a three-hop ring with
+one timeout, not on the two-node loop the first attempt used: 280.6 → 509.5ms at the entry, the
+floor low by 81%. The old walk charged the return hop nothing, so three hops came out nearly equal
+where each must strictly exceed the next. Divergent cycles keep their numbers exactly and gain an
+error that says the wait is unbounded; a cycle with a timeout settles in seven rounds and reports
+nothing, where the old floor warning fired on every cycle including well-defined ones.
+
+**Per-segment waits, published and surfaced.** `edgeSegmentLoads` had computed a per-segment,
+per-track wait since the walk gained two quantile tracks, and `criticalEdges` was keyed by
+`(edge, segment, track)` the whole time — then both were collapsed to the worst segment. The
+surface shipped with the fields deliberately: `bySegment` has live readers on the board, but
+nothing rendered the per-segment figures, so adding a field and stopping would have been the same
+shape as everything above.
+
+**A retried call's tail.** `E[attempts] × the track's quantile` is a mean multiplied by a
+quantile. Two errors rode on it in opposite directions — sum-of-quantiles beats quantile-of-sum,
+and the mean attempt count is not the tail attempt count — so the audit's guess that this was a
+systematic understatement was half right: +39% without a timeout, −22% with a tight one.
+
+The obvious fix is worse where the design is CORRECT. Moment-matching the whole total to one
+log-normal helps without a timeout and hurts with one, because a truncated total clusters at `T`,
+`2T`, `3T` and one log-normal smooths that into a tail it does not have. An edge retrying without
+a timeout already fires `retry.without-timeout`; the timeout case is the configuration the tool
+recommends. What works keeps `N` discrete and smooths the sum: 8.0% → 2.0% mean error against
+simulation, worst case 39% → 6%.
+
+### The one that closed
+
+`1/(1−ρ)` on both quantiles was called "exact". It is exact for M/M/1, whose sojourn time is
+exponential; this model's service time is log-normal. So the tail width really does stay fixed
+while reality widens it — the premise held.
+
+The conclusion did not. Two errors cancel: the M/M/1 factor assumes service as variable as an
+exponential and every shipped component is less so, which overstates, while the fixed width
+understates. Setting the two equal gives `1.5σ² − 2.3263σ + 0.834 = 0`, roots at 0.563 and 0.988 —
+and the registry's three shape parameters are 0.568, 0.770 and 0.596, all inside. The cancellation
+is structural for the range a plausible service time has, and it predicts which component drifts
+most. It does.
+
+Simulated, a timeout set at the p99 fires within half a percentage point of its calibrated 1% at
+every load to 0.95. What is genuinely wrong is the p50, high by 15–73%, and the mean with it — both
+feeding occupancy, both overstating, which is the direction asked for. Closed with a trigger rather
+than a date: re-ask if a component ships with `σ` outside those roots.
+
+### And it re-ranked two items it did not answer
+
+O1's cliff is real and on the wrong track — measured, nothing in the corpus is near the p99 gate
+and `feed/cdn-edge` sits a tenth from the p50's, on a number already 73% high. O5 got riskier
+rather than cheapest: a fleet-aware factor is smaller for large fleets, which changes the scale
+error and breaks the cancellation the p99 depends on.
+
+`docs/scoping/scope-solver-opportunities.md` carries the measurements, the cost of each road not
+taken, and triggers instead of dates.
