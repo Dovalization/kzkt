@@ -17,7 +17,7 @@ nodes:
   ingest:
     component: compute.app_server
     label: Ingest
-    replicas: 8
+    replicas: 10
   recent:
     component: storage.nosql
     label: Recent window
@@ -30,7 +30,7 @@ nodes:
   rollups:
     component: compute.worker
     label: Rollups
-    replicas: 8
+    replicas: 48
   metrics:
     component: storage.nosql
     label: Metric store
@@ -39,7 +39,7 @@ nodes:
   alerting:
     component: compute.app_server
     label: Alert evaluator
-    replicas: 3
+    replicas: 10
   rules:
     component: storage.sql
     label: Alert rules
@@ -56,7 +56,7 @@ nodes:
   archiver:
     component: compute.worker
     label: Archiver
-    replicas: 6
+    replicas: 48
   cold:
     component: storage.nosql
     label: Cold store
@@ -133,16 +133,23 @@ edges:
     to: { node: alerting }
     mode: async
     fanout: 1
+  # An evaluator loads its rules on a schedule and evaluates in memory. Read
+  # per event it was a 20k-rps SELECT against a single-writer store, which is
+  # not what any alerting system does and was the whole of `rules` at 500%.
   alerting-rules:
+    label: refresh the rules
     from: { node: alerting }
     to: { node: rules }
     mode: sync
     fanout: 1
+    share: 0.001
   alerting-pages:
+    label: an alert fires
     from: { node: alerting }
     to: { node: pages }
     mode: async
     fanout: 1
+    share: 0.002
   pages-pager:
     from: { node: pages }
     to: { node: pager }
@@ -154,21 +161,25 @@ edges:
     to: { node: console }
     mode: sync
     fanout: 1
+    carries: [dashboards]
   console-query:
     from: { node: console }
     to: { node: query }
     mode: sync
     fanout: 1
+    carries: [dashboards]
   query-cache:
     from: { node: query }
     to: { node: querycache }
     mode: sync
     fanout: 1
+    carries: [dashboards]
   cache-metrics:
     from: { node: querycache }
     to: { node: metrics }
     mode: sync
     fanout: 1
+    carries: [dashboards]
   # A dashboard asks for several panels at once, and waits for the slowest.
   query-recent:
     label: last 15 minutes
@@ -176,6 +187,7 @@ edges:
     to: { node: recent }
     mode: sync
     fanout: 4
+    carries: [dashboards]
   query-logsearch:
     from: { node: query }
     to: { node: logsearch }
@@ -183,6 +195,7 @@ edges:
     fanout: 1
     share: 0.3
     timeoutMs: 800
+    carries: [dashboards]
 
 layout:
   agents: { x: -864, y: 0 }

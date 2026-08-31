@@ -123,12 +123,16 @@ edges:
     mode: sync
     fanout: 1
     carries: [scroll]
+  # Eight, not twenty: a miss hydrates a page of the timeline through a batched
+  # multi-get rather than one call per post. Twenty put `posts` past capacity at
+  # rest, which made the hot partition below indistinguishable from a design
+  # that was simply too small.
   timeline-posts:
     label: hydrate on miss
     from: { node: timeline }
     to: { node: posts }
     mode: sync
-    fanout: 20
+    fanout: 8
     carries: [scroll]
   feed-authors:
     from: { node: feed }

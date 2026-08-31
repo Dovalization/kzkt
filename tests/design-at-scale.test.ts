@@ -74,9 +74,9 @@ const at = ({ design, workload }: Candidate, trafficFactor: number) =>
  * Neither pins a solver figure, which is the whole point of this file.
  */
 const SHAPE: Record<string, { nodes: number; edges: number; replicas: number }> = {
-  commerce: { nodes: 24, edges: 24, replicas: 72 },
+  commerce: { nodes: 25, edges: 26, replicas: 84 },
   feed: { nodes: 17, edges: 18, replicas: 71 },
-  telemetry: { nodes: 18, edges: 18, replicas: 71 },
+  telemetry: { nodes: 18, edges: 18, replicas: 162 },
 };
 
 describe("designs at three times the corpus's size", () => {
@@ -134,12 +134,31 @@ describe("designs at three times the corpus's size", () => {
     });
   });
 
-  it("settles at rest, where the design is meant to be at rest", () => {
-    // `telemetry` is excluded on purpose: its consumers are undersized by
-    // design, so it is a picture of a backlog rather than a working system.
-    ["commerce", "feed"].forEach((name) => {
-      const candidate = CANDIDATES.find((each) => each.name === name);
-      expect(candidate && isSettled(at(candidate, 1))).toBe(true);
+  it("settles at rest, and all three are meant to be at rest now", () => {
+    // All three were sized against the ladder rather than guessed. `telemetry`
+    // used to be excluded here — its consumers were undersized by 5x, because a
+    // stream fans the FULL rate to every consumer group and each needs a fleet
+    // measured against the whole firehose.
+    CANDIDATES.forEach((candidate) => {
+      expect(isSettled(at(candidate, 1)), candidate.name).toBe(true);
+    });
+  });
+
+  it("is quiet at rest, so what the slider does to it is the thing being shown", () => {
+    /*
+     * Every node healthy or idle at 1x. This is what the refinement was for: a
+     * design whose workers are already drowning tells two stories at once, and
+     * the one the headline number is telling is the other one.
+     *
+     * `telemetry`'s consumers sit at 83% — busy rather than in trouble — so it
+     * is held to `saturated` rather than to `healthy`.
+     */
+    CANDIDATES.forEach((candidate) => {
+      const strained = Object.entries(at(candidate, 1).nodes)
+        .filter(([, node]) => node.status === "saturated" || node.status === "shedding")
+        .map(([nodeId]) => nodeId);
+
+      expect(strained, candidate.name).toEqual([]);
     });
   });
 
