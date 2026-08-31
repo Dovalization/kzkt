@@ -313,6 +313,15 @@ export const edgeAttempts = (edge: Edge, segmentId: string): number =>
 export const edgeRetryBudget = (edge: Edge, segmentId: string): number | undefined =>
   forSegment<RetryPolicy>(edge.retry, segmentId)?.budget;
 
+/**
+ * What the wire costs before the target has done anything, in milliseconds.
+ *
+ * Absent is zero, which is the same-rack default and what keeps every design
+ * written before this field identical to the digit. Not `forSegment`: it is a
+ * property of the link rather than of the traffic, argued on `Edge.networkMs`.
+ */
+export const edgeNetworkMs = (edge: Edge): number => Math.max(0, edge.networkMs ?? 0);
+
 /** The two walked quantiles of a target's total latency, as one argument. */
 export interface LatencyPair {
   p50Ms: number;
@@ -337,7 +346,23 @@ export const edgeTimeoutRate = (edge: Edge, segmentId: string, target: LatencyPa
   // configuration, not a missing value (invariant 6).
   if (timeoutMs === undefined || timeoutMs <= 0) return 0;
 
-  return exceedance(target.p50Ms, target.p99Ms, timeoutMs);
+  /*
+   * The timer starts when the caller sends, so what it bounds is the ROUND TRIP
+   * and the target only ever gets what the wire leaves. Subtracting the network
+   * cost from the threshold is exact rather than an approximation —
+   * `P(rtt + X > T) = P(X > T − rtt)` for a constant `rtt` — which is the whole
+   * reason the shift is applied to the threshold rather than to the pair: a
+   * log-normal refitted to a shifted pair is a different distribution, and this
+   * is the same one read at a different point.
+   *
+   * A timeout inside the round trip is not a misconfiguration to be forgiven.
+   * It is the real failure mode of a budget set from a same-region measurement
+   * and then deployed across an ocean, and everything times out.
+   */
+  const forTheTarget = timeoutMs - edgeNetworkMs(edge);
+  if (forTheTarget <= 0) return 1;
+
+  return exceedance(target.p50Ms, target.p99Ms, forTheTarget);
 };
 
 /** At least one of "this edge timed out" or "the target had already failed". */
@@ -354,7 +379,9 @@ export const edgeFailureRate = (
  * A request that times out at T has spent T, not the downstream service's full latency —
  * `min(targetLatencyMs, timeoutMs)` is exact rather than an approximation on
  * the p99 track, because truncating a distribution at T caps every quantile
- * at T.
+ * at T. The network cost is inside that truncation and not added after it, for
+ * the same reason: a call that spent its whole budget crossing the Atlantic and
+ * timed out waited T, not `rtt + T`.
  *
  * The number of attempts is EXPECTED, not the budget. A retry only happens if
  * the previous attempt failed, so the expected count is the same geometric
@@ -398,9 +425,10 @@ export const edgeWaitMs = (
   // target's own quantile, truncated. No distribution to convolve and nothing
   // to approximate — which is also what keeps every design with no live retry
   // identical to the bit.
-  const singleWaitMs = quantile <= 0.5 ? target.p50Ms : target.p99Ms;
+  const networkMs = edgeNetworkMs(edge);
+  const singleWaitMs = networkMs + (quantile <= 0.5 ? target.p50Ms : target.p99Ms);
   const attemptedWaitMs = isRetried(attempts, failureRate)
-    ? retriedWaitMs({ target, timeoutMs, failureRate, attempts, quantile })
+    ? retriedWaitMs({ target, networkMs, timeoutMs, failureRate, attempts, quantile })
     : timeoutMs === undefined
       ? singleWaitMs
       : Math.min(singleWaitMs, timeoutMs);

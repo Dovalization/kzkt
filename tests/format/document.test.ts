@@ -321,3 +321,43 @@ describe("a non-finite number", () => {
     expect(() => toDesignDocument(MAXIMAL, workload)).toThrow("workload.rps");
   });
 });
+
+describe("the version a document declares", () => {
+  /**
+   * `docs/FORMAT.md` §8.2: a writer emits the LOWEST version able to express
+   * what the document contains, not the newest one it knows.
+   *
+   * Stamping `latest` unconditionally is the tempting simplification and it is
+   * the one that breaks a team: a save from an upgraded machine would become
+   * unreadable to everyone else, over a field the file does not even use.
+   */
+  const withNetwork = (networkMs: number | undefined): Design => ({
+    ...MAXIMAL,
+    // MAXIMAL declares one, so this REPLACES rather than adds — otherwise the
+    // `undefined` case would silently keep the field it means to be without.
+    edges: MAXIMAL.edges.map(({ networkMs: _declared, ...edge }) => ({
+      ...edge,
+      ...(networkMs === undefined ? {} : { networkMs }),
+    })),
+  });
+
+  it("stays at @2 while nothing in it needs @3", () => {
+    const plain = withNetwork(undefined);
+
+    expect(toDesignDocument(plain).schema).toBe("sdc/design@2");
+    expect(Object.values(toDesignDocument(plain).edges)[0]).not.toHaveProperty("networkMs");
+  });
+
+  it("moves to @3 exactly when an edge declares a network cost", () => {
+    expect(toDesignDocument(withNetwork(12)).schema).toBe("sdc/design@3");
+  });
+
+  it("drops back to @2 when the field that raised it is removed", () => {
+    // The version is a statement about content, so it is not a ratchet: taking
+    // the field back out makes the file readable to an older build again.
+    const raised = fromDesignDocument(toDesignDocument(withNetwork(12)));
+
+    expect(toDesignDocument(withNetwork(undefined)).schema).toBe("sdc/design@2");
+    expect(toDesignDocument(raised).schema).toBe("sdc/design@3");
+  });
+});

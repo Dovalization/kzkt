@@ -710,3 +710,141 @@ describe("edgeTimeoutRate", () => {
     expect(wide).toBeGreaterThan(tight);
   });
 });
+
+describe("the network cost of an edge", () => {
+  /**
+   * A property of the LINK, not of the traffic on it — which is why it is the
+   * one numeric edge field that is not `bySegment`, and why every assertion
+   * here reads as a constant shift rather than as a distribution change.
+   *
+   * The motivating case is not exotic. A design whose services sit in one rack
+   * and the same design split across an ocean were indistinguishable to this
+   * solver: both reported the same p99, which falsifies the claim that the tool
+   * finds "sync chains that can't meet a latency budget".
+   */
+
+  describe("what it does to the wait", () => {
+    const target = { p50Ms: 20, p99Ms: 200 };
+    const call = { target, failureRate: 0, quantile: 0.99 };
+
+    it("is absent by default, so a design written before it is untouched", () => {
+      expect(edgeWaitMs(edge(), "default", call)).toBe(200);
+    });
+
+    it("adds to the wait, exactly and on both tracks", () => {
+      // A constant is a constant: it moves the median and the tail by the same
+      // amount, because it has no spread of its own to convolve.
+      expect(edgeWaitMs(edge({ networkMs: 70 }), "default", call)).toBeCloseTo(270, 9);
+      expect(
+        edgeWaitMs(edge({ networkMs: 70 }), "default", { ...call, quantile: 0.5 }),
+      ).toBeCloseTo(90, 9);
+    });
+
+    it("is inside the timeout truncation rather than added after it", () => {
+      // A call that spent its whole budget crossing the Atlantic and timed out
+      // waited T, not `rtt + T`. Adding the network cost afterwards would
+      // report a wait longer than the timeout that bounds it.
+      expect(edgeWaitMs(edge({ networkMs: 70, timeoutMs: 100 }), "default", call)).toBe(100);
+    });
+  });
+
+  describe("what it does to the timeout", () => {
+    const target = { p50Ms: 20, p99Ms: 200 };
+
+    it("leaves the target only what the wire does not take", () => {
+      /*
+       * The timer starts when the caller sends, so the threshold the service
+       * has to beat is `T − rtt`. Exact rather than approximate:
+       * `P(rtt + X > T) = P(X > T − rtt)` for a constant `rtt`, so a 30ms wire
+       * under a 230ms budget fires at exactly the rate a 200ms budget does with
+       * no wire at all — one percent, the target's own p99.
+       */
+      expect(
+        edgeTimeoutRate(edge({ networkMs: 30, timeoutMs: 230 }), "default", target),
+      ).toBeCloseTo(0.01, 4);
+      expect(edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", target)).toBeCloseTo(0.01, 4);
+    });
+
+    it("fires more often as the wire eats the budget", () => {
+      const near = edgeTimeoutRate(edge({ networkMs: 5, timeoutMs: 200 }), "default", target);
+      const far = edgeTimeoutRate(edge({ networkMs: 90, timeoutMs: 200 }), "default", target);
+
+      expect(far).toBeGreaterThan(near);
+      expect(near).toBeGreaterThan(0.01);
+    });
+
+    it("times out everything when the budget is inside the round trip", () => {
+      /*
+       * Not a misconfiguration to be forgiven — it is the real failure mode of
+       * a budget measured in one region and then deployed across an ocean. The
+       * service never gets a chance to answer, so the rate is 1 rather than
+       * whatever a negative threshold would have produced.
+       */
+      expect(edgeTimeoutRate(edge({ networkMs: 120, timeoutMs: 100 }), "default", target)).toBe(1);
+      expect(edgeTimeoutRate(edge({ networkMs: 100, timeoutMs: 100 }), "default", target)).toBe(1);
+    });
+
+    it("still waits forever when no timeout is declared", () => {
+      expect(edgeTimeoutRate(edge({ networkMs: 70 }), "default", target)).toBe(0);
+    });
+  });
+
+  describe("what it does to a retried call", () => {
+    const target = { p50Ms: 20, p99Ms: 60 };
+
+    it("is paid on every attempt, not once for the call", () => {
+      // Each attempt is its own round trip. Two attempts across a 40ms wire
+      // spend 80ms on the network alone, which is what separates a retry over
+      // a LAN from the same policy over a WAN.
+      const near = edgeWaitMs(edge({ retry: { attempts: 2 } }), "default", {
+        target,
+        failureRate: 0.5,
+        quantile: 0.99,
+      });
+      const far = edgeWaitMs(edge({ networkMs: 40, retry: { attempts: 2 } }), "default", {
+        target,
+        failureRate: 0.5,
+        quantile: 0.99,
+      });
+
+      expect(far - near).toBeGreaterThan(40);
+    });
+
+    it("charges the whole budget per attempt when the wire is longer than it", () => {
+      /*
+       * The guard in `attemptMoments`, and it is not defensive. The service's
+       * share of the budget is `T − rtt`, which goes NEGATIVE here — and a
+       * log-normal truncated at a negative cap is `Math.log` of a negative
+       * number, so every moment is `NaN`. Measured without the guard, the
+       * answer is not `NaN` but **zero**: `NaN < quantile` is false at every
+       * bisection step, so the bracket never moves off its floor and a call
+       * that spends its entire budget three times over is reported as free.
+       * A visible `NaN` would have been the kinder failure.
+       *
+       * What actually happens is simpler than the arithmetic: every attempt
+       * spends the entire timeout and gets no answer. Three attempts at a 90%
+       * failure rate almost always uses all three, so the p99 is three budgets.
+       */
+      const wait = edgeWaitMs(
+        edge({ networkMs: 120, timeoutMs: 100, retry: { attempts: 3 } }),
+        "default",
+        { target, failureRate: 0.9, quantile: 0.99 },
+      );
+
+      expect(Number.isFinite(wait)).toBe(true);
+      expect(wait).toBeCloseTo(300, 4);
+    });
+
+    it("never reports a total past what the timeouts allow", () => {
+      // The hard bound the bisection bracket rests on: every attempt is capped
+      // at T whatever the wire costs, so three of them cannot pass 3T.
+      const wait = edgeWaitMs(
+        edge({ networkMs: 70, timeoutMs: 100, retry: { attempts: 3 } }),
+        "default",
+        { target, failureRate: 0.9, quantile: 0.99 },
+      );
+
+      expect(wait).toBeLessThanOrEqual(300);
+    });
+  });
+});

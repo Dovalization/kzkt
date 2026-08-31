@@ -1,4 +1,4 @@
-schema: sdc/design@2
+schema: sdc/design@3
 meta:
   title: Maximal
   author: the corpus
@@ -48,6 +48,7 @@ edges:
         write: 150
       default: 1
     share: 0.5
+    networkMs: 12
     timeoutMs:
       bySegment:
         read: 200

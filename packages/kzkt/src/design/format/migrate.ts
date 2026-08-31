@@ -23,7 +23,15 @@ import { FormatError, UnsupportedVersionError } from "./errors";
 
 export type SchemaKind = "design";
 
-/** Runs on the raw value, so a migration never sees a type this build declares. */
+/**
+ * Runs on the raw value, so a migration never sees a type this build declares.
+ *
+ * **A step that moves nothing returns its argument**, and that is a contract
+ * rather than a convention: `migrateToLatest` tests the result by REFERENCE to
+ * decide whether the file was really migrated, which is what lets an additive
+ * version keep its position map. Building an identical new object is not wrong,
+ * it just costs the positions — so the test fails in the safe direction.
+ */
 export type Migration = (document: Record<string, unknown>) => Record<string, unknown>;
 
 export interface VersionedSchema {
@@ -55,8 +63,22 @@ export interface VersionedSchema {
 
 export const DESIGN_SCHEMA: VersionedSchema = {
   kind: "design",
-  latest: 2,
-  migrations: {},
+  latest: 3,
+  migrations: {
+    /*
+     * `networkMs` on an edge, and nothing else — an optional field, so every
+     * `@2` document already IS a valid `@3` one and there is nothing to
+     * transform. The step is identity and still has to exist: `oldestReadable`
+     * is a subtraction over this map (§8.1 rule 1), so an addition that skipped
+     * it would silently declare `@2` unreadable.
+     *
+     * An identity step is the ordinary case rather than a curiosity. Rule 0
+     * bumps the schema for every addition, and most additions are optional
+     * fields; what earns real code here is a field that MOVED or changed
+     * meaning, which is rarer than this.
+     */
+    2: (document) => document,
+  },
   unreadable: {
     1: "`@1` was three files — `design.yaml`, `layout.yaml` and `workload.yaml`. `@2` is one: move the layout under `layout:` and the workload under `workload:`, dropping both `schema:` lines.",
   },
@@ -145,9 +167,30 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
     input as Record<string, unknown>,
   );
 
-  // Stamped by the runner rather than by each step, so a migration only ever
-  // has to describe what it does to the CONTENT.
-  return from === schema.latest
+  /*
+   * **A migration that moved nothing is not a migration**, and saying so is
+   * what keeps §8.1 rule 0 from costing something it never meant to.
+   *
+   * The schema bumps for every addition, and most additions are an optional
+   * field — so the common step is identity, and a file written before it is
+   * still exactly the file it was. Reporting that as migrated would be false
+   * twice over: §8.4 drops the position map for a migrated document, so every
+   * existing file in the world would lose its `kzkt check` annotations the day
+   * an unrelated field was added; and §8.2 says a document declares the lowest
+   * version expressing its content, so a file with none of the new field is
+   * RIGHT to keep saying what it says, and an offer to rewrite it would be an
+   * offer to make it less readable to somebody else.
+   *
+   * Reference identity is the test because a step that transforms builds a new
+   * object and one that does not returns its argument. Conservative in the
+   * direction that matters: a rebuilt-but-identical value loses positions,
+   * which is a lost annotation rather than a wrong one.
+   *
+   * The stamp is the runner's rather than each step's, so a migration only ever
+   * has to describe what it does to the CONTENT.
+   */
+  const hasMoved = value !== input;
+  return from === schema.latest || !hasMoved
     ? { value, migratedFrom: undefined }
     : { value: { ...value, schema: here }, migratedFrom: from };
 }

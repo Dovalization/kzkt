@@ -54,7 +54,8 @@ import { clampRate, normalCdf, toSigma } from "./lognormal";
  */
 
 /**
- * The first two moments of one attempt, truncated at the timeout.
+ * The first two moments of one attempt: the wire, plus a draw truncated at
+ * whatever the timeout leaves after it.
  *
  * Closed form for a log-normal: the untruncated part up to `T` plus the mass
  * beyond it, all sitting at `T` exactly. `Φ` is the same `normalCdf` the timeout
@@ -64,14 +65,29 @@ import { clampRate, normalCdf, toSigma } from "./lognormal";
  * `Infinity` is not multiplied by the tail mass, which is zero there — that
  * product is `NaN`, and it is the one arithmetic trap in this file.
  */
-const attemptMoments = (
-  p50Ms: number,
-  p99Ms: number,
-  timeoutMs: number | undefined,
-): { mean: number; variance: number } => {
+const attemptMoments = (attempt: {
+  p50Ms: number;
+  p99Ms: number;
+  networkMs: number;
+  timeoutMs: number | undefined;
+}): { mean: number; variance: number } => {
+  const { p50Ms, p99Ms, networkMs, timeoutMs } = attempt;
   const sigma = toSigma(p50Ms, p99Ms);
   const median = Math.log(p50Ms);
-  const cap = timeoutMs ?? Infinity;
+  /*
+   * The timeout bounds the round trip, so the cap on the SERVICE's own draw is
+   * what the wire leaves of it — and the network cost then goes back on the
+   * mean at the end. A shift moves a distribution without stretching it, so the
+   * variance is the truncated draw's own and this is exact rather than a fit.
+   *
+   * A budget shorter than the round trip leaves the target nothing: every
+   * attempt spends the whole timeout and gets no answer, so the moments are
+   * that constant with no spread rather than a truncation at zero, which would
+   * report the attempt as free.
+   */
+  if (timeoutMs !== undefined && timeoutMs <= networkMs) return { mean: timeoutMs, variance: 0 };
+
+  const cap = timeoutMs === undefined ? Infinity : timeoutMs - networkMs;
   const isCapped = Number.isFinite(cap);
 
   const below = (shift: number): number =>
@@ -82,7 +98,7 @@ const attemptMoments = (
   const secondMoment =
     Math.exp(2 * median + 2 * sigma * sigma) * below(2) + (isCapped ? cap * cap * beyond : 0);
 
-  return { mean, variance: Math.max(0, secondMoment - mean * mean) };
+  return { mean: networkMs + mean, variance: Math.max(0, secondMoment - mean * mean) };
 };
 
 /**
@@ -144,13 +160,14 @@ const BISECTION_STEPS = 32;
  */
 export const retriedWaitMs = (call: {
   target: { p50Ms: number; p99Ms: number };
+  networkMs: number;
   timeoutMs: number | undefined;
   failureRate: number;
   attempts: number;
   quantile: number;
 }): number => {
-  const { target, timeoutMs, failureRate, attempts, quantile } = call;
-  const { mean, variance } = attemptMoments(target.p50Ms, target.p99Ms, timeoutMs);
+  const { target, networkMs, timeoutMs, failureRate, attempts, quantile } = call;
+  const { mean, variance } = attemptMoments({ ...target, networkMs, timeoutMs });
   if (mean <= 0) return 0;
 
   const probabilities = attemptCounts(clampRate(failureRate), Math.floor(attempts));
@@ -177,7 +194,7 @@ export const retriedWaitMs = (call: {
    */
   const ceiling =
     timeoutMs === undefined
-      ? probabilities.length * target.p99Ms * 4
+      ? probabilities.length * (networkMs + target.p99Ms) * 4
       : probabilities.length * timeoutMs;
 
   return [...Array(BISECTION_STEPS).keys()].reduce(

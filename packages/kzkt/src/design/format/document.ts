@@ -57,7 +57,29 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * it never came from the model's field anyway: both directions have always
  * written a literal.
  */
-const DESIGN_SCHEMA_LINE = "sdc/design@2";
+const DESIGN_SCHEMA_LINES = ["sdc/design@2", "sdc/design@3"] as const;
+
+/**
+ * The lowest version able to express what this document contains — `FORMAT.md`
+ * §8.2, as code rather than as a rule somebody has to remember.
+ *
+ * A writer that always stamped `latest` would make every save unreadable to the
+ * colleague who had not upgraded, over a field their file does not use. So the
+ * version a design declares is a statement about its CONTENT: `@3` says "this
+ * document needs `networkMs`", and a design that does not use it keeps saying
+ * `@2` forever.
+ *
+ * That is why this is a function and not a constant, and why it takes the
+ * document rather than the design: what a file needs is decided by what is in
+ * the file. Each new version adds one clause here, tested lowest-first, and the
+ * clause is the same sentence as the `Since` column in §5.4's table.
+ */
+const lowestSchemaLine = (
+  edges: Record<string, EdgeValue>,
+): (typeof DESIGN_SCHEMA_LINES)[number] =>
+  Object.values(edges).some((edge) => edge.networkMs !== undefined)
+    ? "sdc/design@3"
+    : "sdc/design@2";
 
 /** An element's value once its `id` has become the key it is filed under. */
 const NodeValue = NodeInstance.omit({ id: true });
@@ -125,7 +147,7 @@ export const DesignDocument = Design.omit({
   layout: true,
   routes: true,
 }).extend({
-  schema: z.literal(DESIGN_SCHEMA_LINE),
+  schema: z.enum(DESIGN_SCHEMA_LINES),
   meta: DocumentMeta.optional(),
   nodes: z.record(z.string(), NodeValue),
   edges: z.record(z.string(), EdgeValue),
@@ -230,6 +252,7 @@ const edgeValue = (edge: Edge): EdgeValue => ({
   ...(edge.carries === undefined ? {} : { carries: edge.carries }),
   fanout: perSegment(edge.fanout),
   ...(edge.share === undefined ? {} : { share: perSegment(edge.share) }),
+  ...(edge.networkMs === undefined ? {} : { networkMs: edge.networkMs }),
   ...(edge.timeoutMs === undefined ? {} : { timeoutMs: perSegment(edge.timeoutMs) }),
   ...(edge.retry === undefined ? {} : { retry: perSegment(edge.retry, retryValue) }),
   ...(edge.circuitBreaker === undefined
@@ -347,13 +370,14 @@ const workloadSection = (workload: WorkloadInput): WorkloadSection => ({
  * merely uncheckable, which is what `kzkt check` reports rather than refuses.
  */
 export function toDesignDocument(design: Design, workload?: WorkloadInput): DesignDocument {
+  const edges = keyedById(design.edges, edgeValue);
   const document: DesignDocument = {
-    schema: DESIGN_SCHEMA_LINE,
+    schema: lowestSchemaLine(edges),
     ...(design.meta === undefined ? {} : { meta: design.meta }),
     title: design.title,
     ...(design.scenarioId === undefined ? {} : { scenarioId: design.scenarioId }),
     nodes: keyedById(design.nodes, nodeValue),
-    edges: keyedById(design.edges, edgeValue),
+    edges,
     ...(design.groups === undefined ? {} : { groups: keyedById(design.groups, groupValue) }),
     ...(workload === undefined ? {} : { workload: workloadSection(workload) }),
     ...(design.layout === undefined

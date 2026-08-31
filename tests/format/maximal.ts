@@ -44,6 +44,7 @@ export const MAXIMAL: Design = {
       carries: ["write", "read"],
       fanout: { bySegment: { write: 150, read: 1 }, default: 1 },
       share: 0.5,
+      networkMs: 12,
       timeoutMs: { bySegment: { read: 200 } },
       retry: {
         bySegment: { write: { attempts: 2, backoff: "exponential", jitter: true, budget: 0.1 } },

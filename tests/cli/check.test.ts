@@ -134,13 +134,13 @@ describe("a design the gate cannot check", () => {
     // The distinction the exit codes exist for: a colleague's newer file
     // arriving in an older CLI must not read as "your design is broken".
     const outcome = checkDesign(
-      brokenSource((text) => text.replace("sdc/design@2", "sdc/design@3")),
+      brokenSource((text) => text.replace("sdc/design@2", "sdc/design@4")),
       { components: COMPONENT_REGISTRY, rules: RULES },
     );
 
     expect(outcome.kind).toBe("unsupported");
     expect(outcome.kind === "unsupported" && outcome.reason).toMatch(
-      /`sdc\/design@3`.*understands up to.*`sdc\/design@2`/,
+      /`sdc\/design@4`.*understands up to.*`sdc\/design@3`/,
     );
   });
 

@@ -390,6 +390,7 @@ Keyed by edge id. Each value:
 | `carries`        | array of segment ids                                 |     | @1    |
 | `fanout`         | per-segment number, §5.8                             | ✓   | @1    |
 | `share`          | per-segment number, §5.8                             |     | @1    |
+| `networkMs`      | number ≥ 0                                           |     | @3    |
 | `timeoutMs`      | per-segment number, §5.8                             |     | @1    |
 | `retry`          | per-segment retry policy, §5.8 / §5.9                |     | @1    |
 | `circuitBreaker` | mapping, §5.10                                       |     | @1    |
@@ -402,6 +403,16 @@ and is an integrity problem, not a parse failure — this is precisely the case 
 merge can produce and only a checker can catch.
 
 `carries` omitted means every segment. `share` absent means 1, not an even split.
+
+`networkMs` is what crossing the link costs a caller before the far end has done anything,
+and it is **the one numeric field on an edge that is not per-segment**. That is a claim
+rather than an omission: propagation delay is a property of the link, and reads and writes
+to the same replica in the same region pay the same round trip. Absent means zero, which is
+the honest default for one rack and is the absence of a claim rather than a claim that the
+network is free.
+
+It is inside the `timeoutMs` budget, not added to it — a caller's timer starts when it
+sends, so a `timeoutMs` at or below `networkMs` is a call that can never succeed.
 
 ### 5.5 `provenance`
 
@@ -650,8 +661,15 @@ Two consequences:
 - **A declared version can go down**, when someone removes the last use of a newer feature.
   This reads oddly in a diff and is correct.
 
-`@2` merged three documents into one, which no design can decline to use, so every
-document written today declares `@2`.
+`@2` merged three documents into one, which no design can decline to use, so `@2` is the
+floor: a document declares it unless something in it needs more. As of `@3` exactly one
+thing does — `networkMs` on an edge (§5.4) — so a design that does not price its links
+still writes `@2`, and a build pinned before `@3` reads it.
+
+**This section stopped being advice and became code at `@3`**, which is worth recording
+because the rule is easy to honour by accident while there is only one version. The writer
+asks what the document contains and picks the lowest line that can express it; each new
+version adds one clause, and the clause is the same sentence as the field's `Since` entry.
 
 ### 8.3 There is one version, because there is one file
 
@@ -684,6 +702,15 @@ MUST drop them rather than carry them approximately, and MUST annotate a report 
 migrated file at file level with one note saying so and naming the fix. A line number that
 is sometimes wrong is worse than none: a reader who follows one to the wrong field stops
 trusting all of them and has no way to tell which kind they are looking at.
+
+**A step that moves nothing is not a migration**, and a reader MUST NOT drop positions for
+one. §8.1 rule 0 bumps the schema for every addition, and most additions are an optional
+field — so the ordinary step is identity, and an older file still describes itself exactly.
+Treating version distance alone as loss would take every annotation away from every file in
+the world on the day an unrelated field shipped, which is the opposite of what this section
+is protecting. It follows that such a file also reports no `migratedFrom`: there is nothing
+to tell the reader about, and under §8.2 the file is right to keep declaring what it
+declares.
 
 A reader that migrates and then writes the document back MUST record it in `meta` (§5.2):
 

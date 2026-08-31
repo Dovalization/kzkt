@@ -125,6 +125,24 @@ export const Edge = z.object({
   share: bySegment(NumericValue).optional(),
 
   // ── The failure model. This is the depth. ──
+  /**
+   * What crossing the wire costs a caller, in milliseconds, before the target
+   * has done anything.
+   *
+   * **A scalar where every other numeric edge field is `bySegment`**, and that
+   * is the claim rather than an omission: propagation delay is a property of
+   * the LINK, not of the traffic on it. Reads and writes to the same replica in
+   * the same region pay the same round trip. Transfer time does differ by
+   * payload and this is not that — `TrafficSegment.payloadBytes` is where a
+   * bandwidth model would start, and there is no bandwidth model.
+   *
+   * Absent means zero, which is the honest default for the same rack and keeps
+   * every design written before this identical to the digit. It is not a claim
+   * that the network is free — it is the absence of a claim, and a design that
+   * spans regions and says nothing here is a design nobody has told.
+   */
+  networkMs: NumericValue.min(0).optional(),
+
   timeoutMs: bySegment(NumericValue).optional(),
   /** Per-segment because reads are safe to retry and writes usually aren't. */
   retry: bySegment(RetryPolicy).optional(),

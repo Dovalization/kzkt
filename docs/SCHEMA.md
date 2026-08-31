@@ -79,6 +79,20 @@ _"this store is at 320%, of which 78% is analytics reads."_ That points at a fix
 `share` survives only as a branching mechanism — one node splitting a segment across
 two paths — rather than doing double duty as the read/write split.
 
+**`networkMs` is the one numeric field on an edge that is deliberately NOT `BySegment`.**
+Propagation delay belongs to the link: reads and writes to the same replica in the same
+region pay the same round trip, and a per-segment control would invite somebody to state
+that their writes take a longer route than their reads. Payload size does differ by
+segment, which is what `BySegment` would be right for — that is a bandwidth model, and
+there isn't one.
+
+It exists because the tool claims to find "sync chains that can't meet a latency budget"
+and could not: the same design in one rack and split across an ocean solved to the same
+p99, since every hop was free. It is spent INSIDE `timeoutMs` rather than added to it,
+because a caller's timer starts when it sends — so a budget at or below the round trip is
+a call that cannot succeed, and the board flags that pairing rather than waiting for the
+error rate to say it.
+
 ---
 
 ## The solver, and why retries change everything

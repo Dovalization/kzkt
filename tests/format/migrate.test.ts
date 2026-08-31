@@ -51,12 +51,13 @@ const gapped: VersionedSchema = {
 };
 
 describe("the shipped schema", () => {
-  it("is at version 2, which is the one version there is", () => {
+  it("is at version 3, and reads every version back to 2", () => {
     // There is one kind now, because there is one file. The layout and the
     // workload versioned independently while they were sidecars; merged into
     // the design document they have no version of their own to state.
     expect(DESIGN_SCHEMA.kind).toBe("design");
-    expect(DESIGN_SCHEMA.latest).toBe(2);
+    expect(DESIGN_SCHEMA.latest).toBe(3);
+    expect(oldestReadable(DESIGN_SCHEMA)).toBe(2);
   });
 
   it("ships a chain contiguous from the oldest version it can read", () => {
@@ -134,15 +135,15 @@ describe("a version this build cannot read", () => {
     // The reader is someone whose colleague upgraded first, and the failure
     // they must not get is a heap of validation issues about fields this build
     // has never heard of.
-    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@3" })).toThrow(
-      "schema — this file is `sdc/design@3`; this build understands up to `sdc/design@2`. Upgrade `kzkt`.",
+    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@4" })).toThrow(
+      "schema — this file is `sdc/design@4`; this build understands up to `sdc/design@3`. Upgrade `kzkt`.",
     );
   });
 
   it("never reaches Zod, so the message stays the one about versions", () => {
     // The same file also has no `title` and no `nodes`, either of which Zod
     // would complain about first if the order were wrong.
-    expect(() => parseDesignText("schema: sdc/design@3\n")).toThrow(/understands up to/);
+    expect(() => parseDesignText("schema: sdc/design@4\n")).toThrow(/understands up to/);
   });
 });
 
@@ -185,6 +186,22 @@ describe("what a migrated document loses", () => {
 
     expect(parsed.migratedFrom).toBeUndefined();
     expect(parsed.positions?.get("title")).toBeDefined();
+  });
+
+  it("keeps them across a version that only added an optional field", () => {
+    /*
+     * The whole point of the identity step. `@2` is behind `latest` and still
+     * describes its own file exactly, so an annotation pointing into it is
+     * still true — and a rule that dropped positions on version distance alone
+     * would have taken `kzkt check`'s annotations away from every file in the
+     * world the day an unrelated field was added.
+     */
+    const parsed = parseDesignText(
+      ["schema: sdc/design@2", "title: Old but fine", "nodes: {}", "edges: {}", ""].join("\n"),
+    );
+
+    expect(parsed.migratedFrom).toBeUndefined();
+    expect(parsed.positions?.get("title")).toEqual({ line: 2, column: 1 });
   });
 
   /**
