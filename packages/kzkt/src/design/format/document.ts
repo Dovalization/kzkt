@@ -57,7 +57,10 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * it never came from the model's field anyway: both directions have always
  * written a literal.
  */
-const DESIGN_SCHEMA_LINES = ["sdc/design@2", "sdc/design@3"] as const;
+const DESIGN_SCHEMA_LINES = ["sdc/design@2", "sdc/design@3", "sdc/design@4"] as const;
+
+/** Param keys `@4` introduced, and the reason a document naming one needs it. */
+const SERVICE_TIME_KEYS = ["serviceTimeP50Ms", "serviceTimeP99Ms"];
 
 /**
  * The lowest version able to express what this document contains — `FORMAT.md`
@@ -71,15 +74,30 @@ const DESIGN_SCHEMA_LINES = ["sdc/design@2", "sdc/design@3"] as const;
  *
  * That is why this is a function and not a constant, and why it takes the
  * document rather than the design: what a file needs is decided by what is in
- * the file. Each new version adds one clause here, tested lowest-first, and the
- * clause is the same sentence as the `Since` column in §5.4's table.
+ * the file. Each new version adds one clause, tested HIGHEST first — a document
+ * that needs `@4` is not asked whether it also needs `@3`.
  */
-const lowestSchemaLine = (
-  edges: Record<string, EdgeValue>,
-): (typeof DESIGN_SCHEMA_LINES)[number] =>
-  Object.values(edges).some((edge) => edge.networkMs !== undefined)
+const lowestSchemaLine = (document: {
+  nodes: Record<string, NodeValue>;
+  edges: Record<string, EdgeValue>;
+}): (typeof DESIGN_SCHEMA_LINES)[number] => {
+  /*
+   * `@4` renamed a param key rather than adding a field, so what it looks for
+   * is a NAME in an open map — `params` is keyed by registry references (§5.3)
+   * and the format does not enumerate them. A design that states no service
+   * time is untouched by the rename and keeps whatever version it had.
+   */
+  const isNamingTheTail = Object.values(document.nodes).some((node) =>
+    SERVICE_TIME_KEYS.some(
+      (key) => node.params?.[key] !== undefined || node.provenance?.[key] !== undefined,
+    ),
+  );
+  if (isNamingTheTail) return "sdc/design@4";
+
+  return Object.values(document.edges).some((edge) => edge.networkMs !== undefined)
     ? "sdc/design@3"
     : "sdc/design@2";
+};
 
 /** An element's value once its `id` has become the key it is filed under. */
 const NodeValue = NodeInstance.omit({ id: true });
@@ -370,13 +388,14 @@ const workloadSection = (workload: WorkloadInput): WorkloadSection => ({
  * merely uncheckable, which is what `kzkt check` reports rather than refuses.
  */
 export function toDesignDocument(design: Design, workload?: WorkloadInput): DesignDocument {
+  const nodes = keyedById(design.nodes, nodeValue);
   const edges = keyedById(design.edges, edgeValue);
   const document: DesignDocument = {
-    schema: lowestSchemaLine(edges),
+    schema: lowestSchemaLine({ nodes, edges }),
     ...(design.meta === undefined ? {} : { meta: design.meta }),
     title: design.title,
     ...(design.scenarioId === undefined ? {} : { scenarioId: design.scenarioId }),
-    nodes: keyedById(design.nodes, nodeValue),
+    nodes,
     edges,
     ...(design.groups === undefined ? {} : { groups: keyedById(design.groups, groupValue) }),
     ...(workload === undefined ? {} : { workload: workloadSection(workload) }),

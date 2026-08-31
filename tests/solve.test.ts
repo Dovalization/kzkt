@@ -1440,7 +1440,7 @@ describe("param overrides", () => {
 
     const baseline = solve(at(1, fanoutOne(chain())), components);
     const doubled = solve(
-      { ...at(1), design: fanoutOne(withApiParams({ serviceTimeMs: defaultP50 * 2 })) },
+      { ...at(1), design: fanoutOne(withApiParams({ serviceTimeP50Ms: defaultP50 * 2 })) },
       components,
     );
 

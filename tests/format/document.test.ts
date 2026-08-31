@@ -129,7 +129,8 @@ describe("the document's shape", () => {
       "autoscale",
       "note",
       "rpsPerReplica",
-      "serviceTimeMs",
+      "serviceTimeP50Ms",
+      "serviceTimeP99Ms",
     ]);
 
     const fanout = document.edges["e1"]?.fanout;
@@ -331,10 +332,18 @@ describe("the version a document declares", () => {
    * the one that breaks a team: a save from an upgraded machine would become
    * unreadable to everyone else, over a field the file does not even use.
    */
+  /*
+   * MAXIMAL declares BOTH raising features, so each case strips what it is not
+   * testing — otherwise every answer is `@4` and the function looks constant.
+   * The node params go too: a design naming the service-time pair needs `@4`
+   * whatever its edges say.
+   */
   const withNetwork = (networkMs: number | undefined): Design => ({
     ...MAXIMAL,
-    // MAXIMAL declares one, so this REPLACES rather than adds — otherwise the
-    // `undefined` case would silently keep the field it means to be without.
+    nodes: MAXIMAL.nodes.map((node) => {
+      const { params: _params, provenance: _provenance, ...bare } = node;
+      return bare;
+    }),
     edges: MAXIMAL.edges.map(({ networkMs: _declared, ...edge }) => ({
       ...edge,
       ...(networkMs === undefined ? {} : { networkMs }),
@@ -359,5 +368,44 @@ describe("the version a document declares", () => {
 
     expect(toDesignDocument(withNetwork(undefined)).schema).toBe("sdc/design@2");
     expect(toDesignDocument(raised).schema).toBe("sdc/design@3");
+  });
+});
+
+describe("the version a rename asks for", () => {
+  /**
+   * `@4` is the first version to move on a param KEY rather than a field, and
+   * §5.3 calls param keys registry references — so the writer looks for a name
+   * in an open map rather than for a property the schema declares.
+   */
+  const namingTheTail = (params: Record<string, number>): Design => ({
+    ...MAXIMAL,
+    nodes: MAXIMAL.nodes.map((node) => ({ ...node, params, provenance: undefined })),
+    edges: MAXIMAL.edges.map(({ networkMs: _declared, ...edge }) => edge),
+  });
+
+  it("takes @4 for either half of the pair", () => {
+    expect(toDesignDocument(namingTheTail({ serviceTimeP50Ms: 40 })).schema).toBe("sdc/design@4");
+    expect(toDesignDocument(namingTheTail({ serviceTimeP99Ms: 120 })).schema).toBe("sdc/design@4");
+  });
+
+  it("stays below @4 for a design that states no service time", () => {
+    // The rename reaches only the designs it renamed something in. Everything
+    // else keeps the version it had, which is what stops a rename from making
+    // the whole corpus unreadable to a pinned build.
+    expect(toDesignDocument(namingTheTail({ rpsPerReplica: 800 })).schema).toBe("sdc/design@2");
+  });
+
+  it("takes @4 for a provenance entry alone, since the claim names the key too", () => {
+    const claimed: Design = {
+      ...MAXIMAL,
+      nodes: MAXIMAL.nodes.map((node) => ({
+        ...node,
+        params: undefined,
+        provenance: { serviceTimeP99Ms: { source: "measured" } },
+      })),
+      edges: MAXIMAL.edges.map(({ networkMs: _declared, ...edge }) => edge),
+    };
+
+    expect(toDesignDocument(claimed).schema).toBe("sdc/design@4");
   });
 });

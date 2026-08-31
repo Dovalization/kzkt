@@ -51,12 +51,12 @@ const gapped: VersionedSchema = {
 };
 
 describe("the shipped schema", () => {
-  it("is at version 3, and reads every version back to 2", () => {
+  it("is at version 4, and reads every version back to 2", () => {
     // There is one kind now, because there is one file. The layout and the
     // workload versioned independently while they were sidecars; merged into
     // the design document they have no version of their own to state.
     expect(DESIGN_SCHEMA.kind).toBe("design");
-    expect(DESIGN_SCHEMA.latest).toBe(3);
+    expect(DESIGN_SCHEMA.latest).toBe(4);
     expect(oldestReadable(DESIGN_SCHEMA)).toBe(2);
   });
 
@@ -135,15 +135,15 @@ describe("a version this build cannot read", () => {
     // The reader is someone whose colleague upgraded first, and the failure
     // they must not get is a heap of validation issues about fields this build
     // has never heard of.
-    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@4" })).toThrow(
-      "schema — this file is `sdc/design@4`; this build understands up to `sdc/design@3`. Upgrade `kzkt`.",
+    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@5" })).toThrow(
+      "schema — this file is `sdc/design@5`; this build understands up to `sdc/design@4`. Upgrade `kzkt`.",
     );
   });
 
   it("never reaches Zod, so the message stays the one about versions", () => {
     // The same file also has no `title` and no `nodes`, either of which Zod
     // would complain about first if the order were wrong.
-    expect(() => parseDesignText("schema: sdc/design@4\n")).toThrow(/understands up to/);
+    expect(() => parseDesignText("schema: sdc/design@5\n")).toThrow(/understands up to/);
   });
 });
 
@@ -226,5 +226,93 @@ describe("the schema line", () => {
   it("is spelled the one way", () => {
     expect(schemaLine("design", 1)).toBe("sdc/design@1");
     expect(schemaLine("design", 12)).toBe("sdc/design@12");
+  });
+});
+
+describe("@3 → @4, the first step since @1 that moves something", () => {
+  /**
+   * A registry rename reaching into the document format. `serviceTimeMs` on a
+   * node meant the p50 and never said so, which is the confusion that let a
+   * stated median silently invent a tail — and a param key nothing resolves is
+   * not inert, since `assertDesignIntegrity` reports it and the solver quietly
+   * uses the component's own default instead.
+   */
+  const atThree = (node: string): string =>
+    ["schema: sdc/design@3", "title: Old", "nodes:", `  api:`, node, "edges: {}", ""].join("\n");
+
+  it("renames the param, and says it migrated", () => {
+    const parsed = parseDesignText(
+      atThree(
+        [
+          "    component: compute.app_server",
+          "    replicas: 1",
+          "    params:",
+          "      serviceTimeMs: 40",
+        ].join("\n"),
+      ),
+    );
+
+    expect(parsed.migratedFrom).toBe(3);
+    expect(parsed.document.nodes["api"]?.params).toEqual({ serviceTimeP50Ms: 40 });
+  });
+
+  it("renames the provenance entry with it", () => {
+    /*
+     * Missing this would be worse than losing the claim: a `measured` source
+     * left on `serviceTimeMs` would sit on a param that no longer exists, so
+     * the design would report a measurement for a number the registry supplied.
+     */
+    const parsed = parseDesignText(
+      atThree(
+        [
+          "    component: compute.app_server",
+          "    replicas: 1",
+          "    params:",
+          "      serviceTimeMs: 40",
+          "    provenance:",
+          "      serviceTimeMs:",
+          "        source: measured",
+        ].join("\n"),
+      ),
+    );
+
+    expect(parsed.document.nodes["api"]?.provenance).toEqual({
+      serviceTimeP50Ms: { source: "measured" },
+    });
+  });
+
+  it("leaves every other param where it was", () => {
+    const parsed = parseDesignText(
+      atThree(
+        [
+          "    component: compute.app_server",
+          "    replicas: 1",
+          "    params:",
+          "      rpsPerReplica: 800",
+          "      serviceTimeMs: 40",
+        ].join("\n"),
+      ),
+    );
+
+    expect(parsed.document.nodes["api"]?.params).toEqual({
+      rpsPerReplica: 800,
+      serviceTimeP50Ms: 40,
+    });
+  });
+
+  it("keeps the positions of a design it had nothing to rename", () => {
+    /*
+     * The `Migration` contract, and the reason it is worth having. Most designs
+     * state no service time, so this step returns its argument for them — and
+     * §8.4 only drops positions for a document that actually moved. Without it
+     * a rename affecting a handful of designs would take `kzkt check`'s
+     * annotations away from all of them.
+     */
+    const parsed = parseDesignText(
+      atThree(["    component: compute.app_server", "    replicas: 3"].join("\n")),
+    );
+
+    expect(parsed.migratedFrom).toBeUndefined();
+    expect(parsed.positions?.get("title")).toEqual({ line: 2, column: 1 });
   });
 });

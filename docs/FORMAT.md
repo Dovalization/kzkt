@@ -377,6 +377,23 @@ who thinks they have set something. This is also why `params` cannot be closed b
 schema: the reader's registry is the only thing that knows what the keys mean, and a
 document written against a richer registry has to survive the trip.
 
+**A registry rename can therefore reach into this format, and `@4` is the first one that
+did.** `serviceTimeMs` on a node meant the p50 and never said so, which is exactly what let
+a stated median silently invent a tail; it is `serviceTimeP50Ms` now, beside a
+`serviceTimeP99Ms` that did not previously exist.
+
+That is worth stating as a rule rather than an incident, because the paragraph above says
+param keys are the registry's and the version above the file is the format's — so it is not
+obvious which one owns a rename. The format does, and the test is the one this section
+already gives: **a key nothing resolves is not inert enough to ignore.** The checker reports
+it and the solver quietly uses the component's own default instead, so a design left at the
+old spelling means less than it did. Repairing that is what a migration is for, and there is
+no other mechanism that reaches a file somebody wrote last year.
+
+The bound on it: a version moves only for designs that actually named the renamed key.
+Everything else keeps the version it had, which is what stops a rename affecting a handful
+of files from making the whole corpus unreadable to a pinned build.
+
 ### 5.4 `edges`
 
 Keyed by edge id. Each value:
@@ -662,9 +679,13 @@ Two consequences:
   This reads oddly in a diff and is correct.
 
 `@2` merged three documents into one, which no design can decline to use, so `@2` is the
-floor: a document declares it unless something in it needs more. As of `@3` exactly one
-thing does — `networkMs` on an edge (§5.4) — so a design that does not price its links
-still writes `@2`, and a build pinned before `@3` reads it.
+floor: a document declares it unless something in it needs more. Two things ask for more:
+`networkMs` on an edge takes `@3` (§5.4), and either half of the service-time pair takes
+`@4` (§5.3). So a design that prices no links and states no service time still writes `@2`,
+and a build pinned before either version reads it.
+
+Clauses are tested HIGHEST first — a document that needs `@4` is not asked whether it also
+needs `@3`.
 
 **This section stopped being advice and became code at `@3`**, which is worth recording
 because the rule is easy to honour by accident while there is only one version. The writer
@@ -723,6 +744,12 @@ meta:
 `@1 → @2` is the first migration this format has ever shipped, which is the reason the
 version was bumped rather than redefined: the chain existed from `@1` and had never
 carried a real step. `docs/MILESTONE-31.5.md`.
+
+`@3 → @4` is the first step in the chain that actually transforms a document — `@2 → @3`
+added an optional field and is identity — and it is the one that made the paragraph above
+worth writing precisely. It renames a param key, so it moves a document that named it and
+returns its argument for every document that did not, and the two get different answers from
+this section: one loses its positions and reports `migratedFrom`, the other keeps both.
 
 ---
 

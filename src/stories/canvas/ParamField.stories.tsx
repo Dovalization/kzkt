@@ -44,7 +44,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const NUMBER: Param = {
-  key: "serviceTimeMs",
+  key: "serviceTimeP50Ms",
   label: "Service time (p50)",
   kind: "number",
   unit: "ms",
@@ -52,7 +52,7 @@ const NUMBER: Param = {
   max: 2000,
   step: 1,
   default: 12,
-  affects: ["serviceTimeMs"],
+  affects: ["serviceTimeP50Ms"],
   help: "Own work only, excluding time spent waiting on downstream calls.",
 };
 

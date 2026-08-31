@@ -30,7 +30,7 @@ ports:
       accepts: [datastore, cache, service, queue, stream]
 
 params:
-  - key: serviceTimeMs
+  - key: serviceTimeP50Ms
     label: Service time (p50)
     kind: number
     unit: ms
@@ -38,11 +38,26 @@ params:
     max: 5000
     step: 1
     default: 50
-    affects: [serviceTimeMs]
+    affects: [serviceTimeP50Ms]
     help: >-
       Own work only, excluding time spent waiting on downstream calls.
       Background jobs tend to do more per unit of work than a request
       handler does, which is why this defaults well above an app server's.
+
+  - key: serviceTimeP99Ms
+    label: Service time (p99)
+    kind: number
+    unit: ms
+    min: 1
+    max: 5000
+    step: 1
+    default: 220
+    affects: [serviceTimeP99Ms]
+    help: >-
+      The tail of the same work. Left alone it tracks the median, keeping
+      this component's shipped p99/p50 ratio; state it and the ratio is
+      yours — which is what a measured tail needs, since real ones run
+      flatter than a generic shape.
 
   - key: concurrency
     label: Concurrency per replica

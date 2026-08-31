@@ -28,8 +28,18 @@ export const MAXIMAL: Design = {
       label: "API",
       replicas: 3,
       // Deliberately not alphabetical, so the sort has something to do.
-      params: { serviceTimeMs: 40, rpsPerReplica: 800, autoscale: true, note: "hot path" },
-      provenance: { rpsPerReplica: { source: "derived" }, serviceTimeMs: { source: "measured" } },
+      params: {
+        serviceTimeP50Ms: 40,
+        serviceTimeP99Ms: 120,
+        rpsPerReplica: 800,
+        autoscale: true,
+        note: "hot path",
+      },
+      provenance: {
+        rpsPerReplica: { source: "derived" },
+        serviceTimeP50Ms: { source: "measured" },
+        serviceTimeP99Ms: { source: "measured" },
+      },
       owners: ["payments", "platform"],
     },
     { id: "alpha", component: "traffic.client", replicas: 1 },

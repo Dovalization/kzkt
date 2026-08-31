@@ -34,7 +34,8 @@ const allFields: ComponentDefinition = {
     numberParam("queueDepth", ["queueDepth"]),
     numberParam("hitRate", ["hitRate"]),
     numberParam("errorRate", ["errorRate"]),
-    numberParam("serviceTimeMs", ["serviceTimeMs"]),
+    numberParam("serviceTimeP50Ms", ["serviceTimeP50Ms"]),
+    numberParam("serviceTimeP99Ms", ["serviceTimeP99Ms"]),
     numberParam("shardCount", ["shardCount"]),
     numberParam("keySkew", ["keySkew"]),
   ],
@@ -282,10 +283,60 @@ describe("resolveCapacity", () => {
   });
 
   it("scales p99 by the same ratio the param moves p50, rather than writing p50 alone", () => {
-    const resolved = resolveCapacity(nodeWith("test.all-fields", { serviceTimeMs: 24 }), allFields);
+    const resolved = resolveCapacity(
+      nodeWith("test.all-fields", { serviceTimeP50Ms: 24 }),
+      allFields,
+    );
     // 24 / 12 = 2×, so p99 goes from 45 to 90 — the ratio the registry
     // shipped is preserved, not just the raw override value stored.
     expect(resolved.serviceTimeMs).toEqual({ p50: 24, p99: 90 });
+  });
+
+  describe("the service-time pair, and which half the design was willing to state", () => {
+    const resolvedWith = (params: Record<string, number>) =>
+      resolveCapacity(nodeWith("test.all-fields", params), allFields).serviceTimeMs;
+
+    it("is the registry's own pair when neither half is stated", () => {
+      // The identity that keeps every design written before the tail was
+      // settable bit-for-bit: with no override the ratio is 1.
+      expect(resolvedWith({})).toEqual({ p50: 12, p99: 45 });
+    });
+
+    it("takes a stated tail literally rather than scaling it", () => {
+      // The whole point. A measured p99 is a measurement, not a correction to
+      // the registry's assumed shape — 12/20 is a ratio of 1.67 where the
+      // component ships 3.75, which is what a real tail looks like against a
+      // generic one.
+      expect(resolvedWith({ serviceTimeP99Ms: 20 })).toEqual({ p50: 12, p99: 20 });
+    });
+
+    it("holds both when both are stated, inventing neither", () => {
+      expect(resolvedWith({ serviceTimeP50Ms: 5, serviceTimeP99Ms: 41 })).toEqual({
+        p50: 5,
+        p99: 41,
+      });
+    });
+
+    it("does not let a stated median move a stated tail", () => {
+      /*
+       * The order-independence, asserted from the outside. Params fold in
+       * registry-declared order, so a p50 applied after a p99 would otherwise
+       * scale the tail it was just told — 5/12 of 45 is 18.75, and the number
+       * that must come back is the 41 somebody measured.
+       */
+      expect(resolvedWith({ serviceTimeP50Ms: 5, serviceTimeP99Ms: 41 }).p99).toBe(41);
+      expect(resolvedWith({ serviceTimeP99Ms: 41, serviceTimeP50Ms: 5 }).p99).toBe(41);
+    });
+
+    it("clamps a tail stated below its own median rather than refusing it", () => {
+      // Not a distribution — `toSigma` would hand the walk a negative sigma.
+      // Clamped because a design is always simulable (invariant 6); a COMPONENT
+      // shipping such a pair fails at load instead.
+      expect(resolvedWith({ serviceTimeP50Ms: 40, serviceTimeP99Ms: 10 })).toEqual({
+        p50: 40,
+        p99: 40,
+      });
+    });
   });
 
   it("maps errorRate onto baseErrorRate, never a bare errorRate key", () => {

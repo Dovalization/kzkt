@@ -1,4 +1,4 @@
-schema: sdc/design@3
+schema: sdc/design@4
 meta:
   title: Maximal
   author: the corpus
@@ -20,11 +20,14 @@ nodes:
       autoscale: true
       note: hot path
       rpsPerReplica: 800
-      serviceTimeMs: 40
+      serviceTimeP50Ms: 40
+      serviceTimeP99Ms: 120
     provenance:
       rpsPerReplica:
         source: derived
-      serviceTimeMs:
+      serviceTimeP50Ms:
+        source: measured
+      serviceTimeP99Ms:
         source: measured
     owners:
       - payments

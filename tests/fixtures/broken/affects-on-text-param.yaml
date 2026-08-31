@@ -15,7 +15,7 @@ params:
   - key: notes
     label: Implementation notes
     kind: text
-    affects: [serviceTimeMs]
+    affects: [serviceTimeP50Ms]
 capacity:
   rpsPerReplica: 40000
   confidence:

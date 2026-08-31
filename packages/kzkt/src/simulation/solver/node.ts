@@ -104,21 +104,49 @@ export function resolveCapacity(
   return withSolverDefaults(component ? overriddenCapacity(node, component) : {});
 }
 
-const overriddenCapacity = (node: NodeInstance, component: ComponentDefinition): DeclaredCapacity =>
-  component.params.reduce((resolved, spec) => {
+/**
+ * Every solver field this node states a number for, in registry-declared order.
+ *
+ * Collected before any of it is applied, which is what lets `applyField` answer
+ * a question about ANOTHER field — the service-time pair needs to know whether
+ * its tail was stated before it decides whether to scale it, and folding one
+ * field at a time cannot say. A `Map` keeps insertion order, so this is as
+ * deterministic as the reduce it replaces (invariant 1).
+ *
+ * Invariant 10: text never reaches the solver. A stored value that doesn't
+ * match the param's own kind — stale or malformed design data — is treated as
+ * absent, not thrown; `solve()` doesn't get to refuse a design (invariant 6).
+ */
+const declaredOverrides = (
+  node: NodeInstance,
+  component: ComponentDefinition,
+): Map<SolverField, number> => {
+  const overrides = new Map<SolverField, number>();
+
+  component.params.forEach((spec) => {
     const value = node.params?.[spec.key];
+    if (spec.kind !== "number" || typeof value !== "number") return;
 
-    // Invariant 10: text never reaches the solver. A stored value that
-    // doesn't match the param's own kind — stale or malformed design data — is
-    // treated as absent, not thrown; `solve()` doesn't get to refuse a design
-    // (invariant 6).
-    if (spec.kind !== "number" || typeof value !== "number") return resolved;
+    (spec.affects ?? []).forEach((field) => {
+      overrides.set(field, value);
+    });
+  });
 
-    return (spec.affects ?? []).reduce(
-      (capacity, field) => applyField(capacity, field, value, component.capacity),
-      resolved,
-    );
-  }, component.capacity);
+  return overrides;
+};
+
+const overriddenCapacity = (
+  node: NodeInstance,
+  component: ComponentDefinition,
+): DeclaredCapacity => {
+  const overrides = declaredOverrides(node, component);
+
+  return [...overrides].reduce(
+    (capacity, [field, value]) =>
+      applyField(capacity, field, { value, overrides, registryDefault: component.capacity }),
+    component.capacity,
+  );
+};
 
 const clampToSolverFieldDomain = (field: SolverField, value: number): number => {
   const { min, max } = SOLVER_FIELD_DOMAIN[field];
@@ -179,8 +207,8 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
     ),
     ceilingFromConcurrency: capacity.rpsPerReplica === undefined && derivedRate !== undefined,
     serviceTimeMs: {
-      p50: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p50 ?? 0),
-      p99: clampToSolverFieldDomain("serviceTimeMs", capacity.serviceTimeMs?.p99 ?? 0),
+      p50: clampToSolverFieldDomain("serviceTimeP50Ms", capacity.serviceTimeMs?.p50 ?? 0),
+      p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.serviceTimeMs?.p99 ?? 0),
     },
     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
     queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
@@ -204,8 +232,14 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
  *    combined) — writing a `resolved.errorRate` key would create a field
  *    nothing reads, the same failure shape as the bug this function exists
  *    to fix.
- *  - `serviceTimeMs` moves the whole latency curve, not just its median —
- *    see `scaleServiceTime`.
+ *  - the two service-time fields are two quantiles of ONE value, so they share
+ *    an arm that rebuilds the whole pair — see `resolveServiceTime`.
+ *
+ * **That shared arm is the order-independence, and it is structural rather than
+ * a convention to remember.** Params fold in registry-declared order, so a
+ * component listing its p99 param above its p50 would otherwise have the p50's
+ * scaling overwrite a stated tail. Both labels compute the complete pair from
+ * the same two inputs, so whichever runs last produces the same answer.
  *
  * `shardCount`/`keySkew` only apply when the component already declares a
  * `sharding` block. A component with the param but no `sharding` in its
@@ -215,9 +249,14 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
 function applyField(
   capacity: DeclaredCapacity,
   field: SolverField,
-  value: number,
-  registryDefault: DeclaredCapacity,
+  declared: {
+    value: number;
+    overrides: ReadonlyMap<SolverField, number>;
+    registryDefault: DeclaredCapacity;
+  },
 ): DeclaredCapacity {
+  const { value, overrides, registryDefault } = declared;
+
   switch (field) {
     case "rpsPerReplica":
       return { ...capacity, rpsPerReplica: value };
@@ -229,8 +268,9 @@ function applyField(
       return { ...capacity, hitRate: value };
     case "errorRate":
       return { ...capacity, baseErrorRate: value };
-    case "serviceTimeMs":
-      return { ...capacity, serviceTimeMs: scaleServiceTime(value, registryDefault) };
+    case "serviceTimeP50Ms":
+    case "serviceTimeP99Ms":
+      return { ...capacity, serviceTimeMs: resolveServiceTime(overrides, registryDefault) };
     case "shardCount":
       return capacity.sharding
         ? { ...capacity, sharding: { ...capacity.sharding, shardCount: value } }
@@ -247,32 +287,53 @@ function applyField(
 }
 
 /**
- * Moves the whole latency curve, not just the median.
+ * The pair the solver actually walks: a median, a tail, and which of them the
+ * design was willing to state.
  *
- * Every registry param declaring `affects: [serviceTimeMs]` is labelled for
- * a median — "Service time (p50)", "Added latency (p50)", "Connection
- * lifetime (p50)" — and carries one number, while the solver reads BOTH
- * quantiles: the walk carries two tracks, and `edge.ts` fits its
- * distribution to the pair. Overlaying the param onto `p50` alone would
- * move the median and leave the declared tail where the registry default
- * put it, silently narrowing the distribution.
+ * The solver reads BOTH quantiles — the walk carries two tracks and `edge.ts`
+ * fits its distribution to the pair — so a design that could move only the
+ * median had to invent a tail. It did that by SCALING: `p99` moved by the same
+ * factor the param moved `p50` away from the registry default, keeping the
+ * shipped p99/p50 ratio fixed across the override. That is the right guess when
+ * somebody is tuning a component's own work — a leaner handler, a slower disk
+ * shifts the whole curve rather than reshaping it — and it stays the behaviour
+ * when only the median is stated.
  *
- * So `p99` scales by the same factor the param moves `p50` away from the
- * registry default, keeping the p99/p50 ratio — the tail shape — the
- * registry shipped fixed across the override. The assumption: tuning a
- * component's own work (a leaner handler, a slower disk) shifts its whole
- * latency distribution uniformly rather than reshaping its tail; reshaping
- * the tail would need a second number this schema doesn't carry.
+ * **It was the wrong guess for a measurement, which is why the tail is settable
+ * now.** Real tails run flatter than the registry's generic shapes, so the
+ * invention was not small: a service whose measured ratio is 1.5 was handed the
+ * app server's 3.75, and a trace import — which knows both numbers from the
+ * spans it just read — had nowhere to put the one it had actually observed. A
+ * stated p99 REPLACES the ratio rather than being scaled by it, because a
+ * measurement is not a correction to an assumption.
+ *
+ * Four cases, and the first is the identity that keeps every existing design
+ * bit-for-bit:
+ *
+ * | stated  | p50              | p99                          |
+ * | ------- | ---------------- | ---------------------------- |
+ * | neither | registry default | registry default             |
+ * | p50     | as stated        | scaled, keeping the ratio    |
+ * | p99     | registry default | as stated                    |
+ * | both    | as stated        | as stated                    |
+ *
+ * The `max` is not defensive: a p99 below the p50 is not a distribution, and
+ * `toSigma` would hand the walk a negative sigma. Clamped rather than refused,
+ * because a design is always simulable (invariant 6) — and a component that
+ * ships such a pair fails at load instead, where a contributor sees it.
  */
-function scaleServiceTime(
-  p50Override: number,
+function resolveServiceTime(
+  overrides: ReadonlyMap<SolverField, number>,
   registryDefault: DeclaredCapacity,
 ): { p50: number; p99: number } {
   const defaultP50 = registryDefault.serviceTimeMs?.p50 ?? 0;
   const defaultP99 = registryDefault.serviceTimeMs?.p99 ?? 0;
-  const ratio = defaultP50 > 0 ? p50Override / defaultP50 : 1;
 
-  return { p50: p50Override, p99: defaultP99 * ratio };
+  const p50 = overrides.get("serviceTimeP50Ms") ?? defaultP50;
+  const ratio = defaultP50 > 0 ? p50 / defaultP50 : 1;
+  const p99 = overrides.get("serviceTimeP99Ms") ?? defaultP99 * ratio;
+
+  return { p50, p99: Math.max(p50, p99) };
 }
 
 // ── What the fleet can absorb, and how a shard skew eats into it ────

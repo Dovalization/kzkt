@@ -31,7 +31,7 @@ ports:
       accepts: [service, proxy, datastore, cache]
 
 params:
-  - key: serviceTimeMs
+  - key: serviceTimeP50Ms
     label: Added latency (p50)
     kind: number
     unit: ms
@@ -39,11 +39,26 @@ params:
     max: 200
     step: 1
     default: 6
-    affects: [serviceTimeMs]
+    affects: [serviceTimeP50Ms]
     help: >-
       Its own work only — auth checks, rate-limit lookups, request
       transformation. Real CPU-bound work a plain load balancer's hop
       doesn't do, which is why this defaults well above one.
+
+  - key: serviceTimeP99Ms
+    label: Added latency (p99)
+    kind: number
+    unit: ms
+    min: 0
+    max: 200
+    step: 1
+    default: 20
+    affects: [serviceTimeP99Ms]
+    help: >-
+      The tail of the same work. Left alone it tracks the median, keeping
+      this component's shipped p99/p50 ratio; state it and the ratio is
+      yours — which is what a measured tail needs, since real ones run
+      flatter than a generic shape.
 
   - key: concurrency
     label: Connections per replica

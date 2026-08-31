@@ -54,7 +54,8 @@ export type Port = z.infer<typeof Port>;
  */
 export const SolverField = z.enum([
   "rpsPerReplica",
-  "serviceTimeMs",
+  "serviceTimeP50Ms",
+  "serviceTimeP99Ms",
   "concurrency",
   "queueDepth",
   "errorRate",
@@ -91,7 +92,8 @@ export type SolverField = z.infer<typeof SolverField>;
  */
 export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number }> = {
   rpsPerReplica: { min: 0, max: Infinity },
-  serviceTimeMs: { min: 0, max: Infinity },
+  serviceTimeP50Ms: { min: 0, max: Infinity },
+  serviceTimeP99Ms: { min: 0, max: Infinity },
   concurrency: { min: 0, max: Infinity },
   queueDepth: { min: 0, max: Infinity },
   /** A rate, not a percentage. */
@@ -259,19 +261,28 @@ const CITED_CAPACITY_FIELDS = ["rpsPerReplica", "serviceTimeMs", "hitRate", "cos
  * thinking in percent clamps to `1` and absorbs every read, with the store
  * behind it seeing nothing and no error anywhere.
  *
- * Three of the eight do not map by name — `errorRate` lives at `baseErrorRate`,
- * and the two sharding fields are nested — which is why the paths are spelled
- * out rather than derived. The write-side twin is `applyField` in
- * `simulation/solver/node.ts`; both are exhaustive over `SolverField`, so a
- * ninth field fails to compile in both places.
+ * Five of the nine do not map by name — `errorRate` lives at `baseErrorRate`,
+ * the two sharding fields are nested, and the two service-time fields are two
+ * quantiles of one pair — which is why the paths are spelled out rather than
+ * derived. The write-side twin is `applyField` in `simulation/solver/node.ts`;
+ * both are exhaustive over `SolverField`, so a tenth field fails to compile in
+ * both places.
  */
 const capacityValuesByArchetype: Record<
   SolverField,
   (capacity: DeclaredCapacity) => { path: string[]; value: number | undefined }[]
 > = {
   rpsPerReplica: (capacity) => [{ path: ["rpsPerReplica"], value: capacity.rpsPerReplica }],
-  serviceTimeMs: (capacity) => [
+  /*
+   * Both paths, because a stated p50 moves both: with no p99 override the tail
+   * is scaled to keep the registry's own ratio, so an out-of-domain p99 reaches
+   * the solver through a design that never mentioned it.
+   */
+  serviceTimeP50Ms: (capacity) => [
     { path: ["serviceTimeMs", "p50"], value: capacity.serviceTimeMs?.p50 },
+    { path: ["serviceTimeMs", "p99"], value: capacity.serviceTimeMs?.p99 },
+  ],
+  serviceTimeP99Ms: (capacity) => [
     { path: ["serviceTimeMs", "p99"], value: capacity.serviceTimeMs?.p99 },
   ],
   concurrency: (capacity) => [{ path: ["concurrency"], value: capacity.concurrency }],
@@ -392,6 +403,22 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
         message: `cites a confidence tier for capacity.${field}, which this component does not set`,
       }),
     );
+
+  /*
+   * A tail below its own median is not a distribution — `toSigma` returns a
+   * negative sigma for it, and the walk fits a curve that narrows as it goes
+   * out. `resolveServiceTime` clamps a design that states such a pair, because
+   * a design is always simulable (invariant 6); a COMPONENT is a file somebody
+   * is editing, so it fails here where they can see it.
+   */
+  const serviceTime = component.capacity.serviceTimeMs;
+  if (serviceTime && serviceTime.p99 < serviceTime.p50) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["capacity", "serviceTimeMs", "p99"],
+      message: `p99 is ${String(serviceTime.p99)}ms and p50 is ${String(serviceTime.p50)}ms — a tail cannot sit below its own median`,
+    });
+  }
 
   SolverField.options.forEach((field) => {
     const { min, max } = SOLVER_FIELD_DOMAIN[field];

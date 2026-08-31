@@ -86,7 +86,7 @@ describe("kzkt check", () => {
 
   it("exits 2 on a file from a build newer than this one", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
-      text.replace("sdc/design@2", "sdc/design@4"),
+      text.replace("sdc/design@2", "sdc/design@5"),
     );
 
     // Not 1: the design is not the problem, this build is.

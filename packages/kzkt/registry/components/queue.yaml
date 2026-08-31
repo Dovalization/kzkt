@@ -46,7 +46,7 @@ params:
       How much can wait before the queue starts refusing. A deep queue trades
       errors for latency; an unbounded one trades them for both, eventually.
 
-  - key: serviceTimeMs
+  - key: serviceTimeP50Ms
     label: Enqueue time (p50)
     kind: number
     unit: ms
@@ -54,8 +54,23 @@ params:
     max: 500
     step: 1
     default: 3
-    affects: [serviceTimeMs]
+    affects: [serviceTimeP50Ms]
     help: The cost of accepting the message, not of doing the work it describes.
+
+  - key: serviceTimeP99Ms
+    label: Enqueue time (p99)
+    kind: number
+    unit: ms
+    min: 0
+    max: 500
+    step: 1
+    default: 15
+    affects: [serviceTimeP99Ms]
+    help: >-
+      The tail of the same work. Left alone it tracks the median, keeping
+      this component's shipped p99/p50 ratio; state it and the ratio is
+      yours — which is what a measured tail needs, since real ones run
+      flatter than a generic shape.
 
   - key: notes
     label: Implementation notes
