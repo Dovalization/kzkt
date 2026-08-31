@@ -80,27 +80,39 @@ suspected.** `p50` is overstated 15–73% by the M/M/1 factor, recorded in
 `walk.ts` and accepted there because it feeds occupancy rather than the timeout
 rate. `costUnits` is invariant to load — 16.0 at 1x and at 16x — so the traffic
 slider moves latency and errors and never the bill, which is the opposite of how
-an autoscaled system answers traffic. And a network hop is priced at zero: a
-Dublin-to-Virginia sync chain reports 93.7ms, and so does the same chain in one
+an autoscaled system answers traffic. And a network hop was priced at zero: a
+Dublin-to-Virginia sync chain reported 93.7ms, and so did the same chain in one
 rack.
 
-**That last one is the sharpest, because it makes an EXISTING claim false rather
+**That last one was the sharpest, because it made an EXISTING claim false rather
 than a new one unsupported.** "Sync chains that can't meet a latency budget" is
 what the old disclaimer promised the tool was good at, and a cross-region chain
-is the canonical instance of one. Nothing in a `Design` names a region, which
+is the canonical instance of one. Nothing in a `Design` named a region, which
 the deploy entry below observed in 2026-08-19 and filed as a reason not to
-deploy; it is now also the reason the tool cannot size a distributed system.
+deploy; it was then also the reason the tool could not size a distributed system.
+
+~~**And a network hop is priced at zero.**~~ — **fixed 2026-08-31, the same day,
+as `Edge.networkMs` at `sdc/design@3`.** A three-hop sync chain at 70ms a hop now
+reports 264.9ms against the same chain's 124.9ms in one rack, and the two hops
+are exactly 140ms apart because a constant shifts a distribution without
+stretching it. The interesting half is the interaction rather than the addition:
+the cost is spent INSIDE `timeoutMs` rather than added to it, since a caller's
+timer starts when it sends — so the same chain under a 100ms budget, which is
+fine in one rack, times out 100% of the time across an ocean. That is the
+structural finding, and it was inexpressible the day before.
+
+Two of the three remain, and both are still the flattering direction.
 
 **Decided with the cost understood.** The original's argument does not disappear
 when the disclaimer does — it transfers, and gets sharper: _"they check one
 number against reality, find it off by 40%, and never open it again."_ Under a
 sizing claim the first numbers anyone checks are latency and cost, and both are
 currently wrong in the flattering direction — too fast, too cheap. So the claim
-is sequenced rather than announced: network latency on an edge first, because it
-falsifies something already promised; a settable `serviceTimeMs` pair second,
-because a measured tail has nowhere to go today; load-dependent cost third.
-Until those land, the conditional claim is the whole claim, and "reasoning" is
-what the tool says on registry defaults.
+is sequenced rather than announced: ~~network latency on an edge first, because it
+falsifies something already promised~~ (**built 2026-08-31**); a settable
+`serviceTimeMs` pair second, because a measured tail has nowhere to go today;
+load-dependent cost third. Until those land, the conditional claim is the whole
+claim, and "reasoning" is what the tool says on registry defaults.
 
 `docs/scoping/scope-sharding.md` and the DEVLOG entry for 2026-08-31 carry the
 measurements.

@@ -5236,3 +5236,96 @@ It also said `keySkew`'s label reads as _how uneven_ while meaning _what share t
 Three of the four components already said "fraction of traffic landing on the hottest shard beyond
 an even split", which is exactly right. The vague one was `storage.keyvalue`'s — written earlier in
 this same investigation.
+
+## A network hop stops being free, and a version bump that nearly cost every annotation
+
+`ROADMAP.md` sequenced three things the sizing claim could not yet support and put this one
+first, on the grounds that it "falsifies something already promised" rather than merely
+leaving something new unsupported. The promise is "sync chains that can't meet a latency
+budget", and the same design in one rack and split across an ocean solved to the same p99,
+because nothing in a `Design` could say a hop cost anything.
+
+`Edge.networkMs` — scalar, absent means zero. A three-hop chain at 70ms a hop reports
+264.9ms against the same chain's 124.9ms in one rack, and the two priced hops are exactly
+140ms apart.
+
+### The arithmetic is a shift, and putting it in the right place made three things exact
+
+A constant moves a distribution without stretching it, which is why none of this needed an
+approximation and why every piece of it landed as an equality rather than a fit:
+
+- **The timeout threshold**, because `P(rtt + X > T) = P(X > T − rtt)`. The shift goes on
+  the THRESHOLD rather than on the pair, and that is the load-bearing choice: a log-normal
+  refitted to a shifted pair is a different distribution, where reading the same one at a
+  different point is the same distribution.
+- **Fan-out**, because `max(rtt + Xᵢ) = rtt + max(Xᵢ)`. So `maxOfN` still runs on the
+  target's own pair and the wire goes on afterwards, which is what let both call sites —
+  the walk and the `EdgeState` reconstruction — pick it up without either being told.
+- **The retried convolution**, because a shift leaves the variance alone. `attemptMoments`
+  truncates at what the budget leaves, then adds the wire back to the mean only.
+
+**It is spent inside `timeoutMs`, not added to it**, and that is the whole interest of the
+feature. A caller's timer starts when it sends, so the budget bounds the round trip — which
+means the same chain under a 100ms budget is fine in one rack and times out **100% of the
+time** across an ocean. That is a structural finding about a real and boring mistake: a
+timeout measured in one region and then deployed across the Atlantic.
+
+### A `NaN` that arrives as a zero
+
+`attemptMoments` needed a guard for a budget shorter than the round trip, because the cap on
+the service's own draw goes negative and `Math.log` of a negative number is `NaN`. The
+mutation test for it is the part worth keeping: removing the guard does not produce a visible
+`NaN`, it produces **zero** — `NaN < quantile` is false at every bisection step, so the
+bracket never leaves its floor and a call that spends its entire budget three times over is
+reported as free. A visible `NaN` would have been the kinder failure. Five of six mutations
+were caught by the tests as first written; this was the sixth, and it was the only one whose
+absence was silent.
+
+### The version bump, and the rule it nearly broke
+
+`FORMAT.md` §8.1 rule 0 is "the schema bumps for every addition", so this is `sdc/design@3`
+— and §8.2 says a writer emits the lowest version able to express what a document contains,
+so the four shipped designs still write `@2` and only the maximal fixture moved. **§8.2 had
+been true by accident**: with one version there was nothing to choose, and the writer wrote a
+literal. It is a function now, and each version adds one clause.
+
+Then `tests/format/text.test.ts` failed at module load, which was the useful part of the day.
+§8.4 drops a document's source position map when it is migrated, on the sound reasoning that
+a migration rewrites values and the positions no longer describe the file. An optional field
+makes every `@2` file migrate — so **every file in the world would have lost its `kzkt check`
+annotations, on the day an unrelated field shipped**. The rule was too strong, and it was too
+strong in the direction that costs users something.
+
+**A step that moves nothing is not a migration.** The runner tests the result by reference:
+a step that transforms builds a new object, one that does not returns its argument. So an
+identity version reports no `migratedFrom`, keeps its positions, and — per §8.2 — is right to
+keep declaring the version it declares. Conservative in the safe direction: a
+rebuilt-but-identical value loses positions, which is a lost annotation rather than a wrong
+one. Most additions are optional fields, so the identity step is the ordinary case and this
+would have bitten again at `@4`.
+
+### And the writer that dropped it silently
+
+`edgeValue` maps a domain edge to its document form field by field, and adding a field to the
+schema does not add it there. The round trip lost `networkMs` and — because `lowestSchemaLine`
+reads the document rather than the design — the file confidently declared `@2` while carrying
+a `@3` field. Caught by the test that exists for exactly this, `"states every field the schema
+declares, so the maximal design cannot rot"`, which compares the emitted keys against
+`Edge.shape`. The reverse direction is a spread and needed nothing.
+
+### What it looks like
+
+Two surfaces, and both were checked in the running app rather than only in assertions — the
+Phase 40 rule, that a unit test asks whether a value passed through faithfully and never
+whether it was worth passing. The edge hover panel gains a `network` row that reads
+`same rack` when nothing declared one, because that panel's rule is that an absence is a row.
+The inspector gains a scalar `Network (ms)` field beside `Mode` rather than in the per-segment
+list — a "Network · Reads" box next to a "Network · Writes" box would be inviting somebody to
+say their writes take a longer route than their reads to the same replica.
+
+The `timeout` row goes amber when the budget is at or inside the round trip, which is the one
+pairing that cannot work rather than a heuristic. Driving it: 70ms on one edge of
+`checkout.fan-out` moved the headline 84.3ms → 154ms; a 50ms timeout on top took errors to 35%
+and the scenario from 2/2 to 1/2, because the segment that edge carries is 35% of the traffic
+and all of it now fails. Undo worked without being written, since a network cost is an
+ordinary `patchEdge` (invariant 8).
