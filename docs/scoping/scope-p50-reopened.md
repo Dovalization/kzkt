@@ -196,9 +196,17 @@ sentence, and it is honest. It is also the option that leaves a number wrong on 
 - **Where the real boundary should sit.** §2 measures at ρ = 0.5 and 0.9 with one seed per cell.
   A band anyone gates on wants the error surface mapped properly, including ρ = 0.99, and the
   criterion chosen deliberately — 10% is a number this note picked to have one.
-- **What measured ratios actually look like.** The 1.5 in the commit message is an argument, not
-  a dataset. A handful of real OTLP exports would say whether the flat-tail regime is common or
-  a corner, and that changes which of A–D is right.
+- ~~**What measured ratios actually look like.**~~ — **measured 2026-09-01 against 40 million
+  production calls; see `scope-alibaba-traces.md`.** The answer inverts the premise this note was
+  written on. Flat shapes are a real minority (21–30%); the larger population is **wider** than
+  the band (45–57%), and only about a quarter of production services sit inside it. Both
+  directions understate — which one dominates is what changed.
+
+  It also moves the decision between A–D. A band that a quarter of real inputs satisfy is not a
+  band to gate on (A) or clamp to (B) without a much better reason than either currently has, and
+  D's "state it as a limitation" has to state something considerably stronger than the sentence
+  this note drafted for it.
+
 - **Whether the trace importer should refuse a pair it cannot model.** It already declines to
   write a p99 from fewer than 100 spans, on the same reasoning — a number that would mislead is
   worse than the registry's guess. The shape band may deserve the same treatment, which would

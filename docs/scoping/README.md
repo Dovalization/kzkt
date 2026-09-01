@@ -73,3 +73,16 @@ the top, and that the p50's direction REVERSES past about ratio 8, so §4's "ove
 the safe direction" stops being true exactly where a measured pair is most likely to land. It
 argues against paying §4's price and proposes four smaller options instead, none of them built,
 and it is explicit about the three things it does not know.
+
+**`scope-alibaba-traces.md` is the eighth kind: an open question answered by going and getting
+the data.** Dated 2026-09-01. `scope-p50-reopened.md` named the fact that would decide it — what
+shape real measured service times actually have — and assumed the answer was out of reach at 2 TB.
+The release is chunked at three minutes, one chunk is 200 MB, and three of them are 40 million
+production calls. Kept for three findings and one method. The p50 note's premise inverts: flat
+tails are a minority and the dominant population is WIDER than the band, with only about a
+quarter of real services inside it. Phase 11's eighth-archetype trigger is checked against a real
+fleet and does not fire — five call kinds, all mapping onto the existing seven, at 99.3%
+coverage. And fan-out, which nobody asked about, is ×1 on 62% of production caller-callee
+relationships against 86% in our corpus. §5 ranks what else the same release could check,
+including `queueingFactor` itself against observed CPU utilisation; §6 and §7 are what it cannot
+check and what would make any of it wrong.

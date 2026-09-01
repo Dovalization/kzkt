@@ -235,6 +235,12 @@ this phase removes.
   understates too. Both are the flattering direction. `docs/scoping/scope-p50-reopened.md` has
   the error surface and four options, none of them `scope-solver-opportunities.md` §4's rewrite;
   nothing is built.
+
+  **Measured against production the day after** — 40 million calls from Alibaba's released fleet,
+  `docs/scoping/scope-alibaba-traces.md`. Only about a quarter of real services sit in the band
+  the approximation covers, and the dominant failure is the WIDE branch rather than the flat one
+  this phase's own commit message reasoned from.
+
 - **Absent still means zero for a network hop**, so a design nobody has told models a
   cross-region chain as one rack. That is the absence of a claim rather than a wrong one, and
   it is the right default — but it means the promise about sync chains holds only for a design
