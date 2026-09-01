@@ -572,6 +572,9 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
     1,
   );
 
+/** `Cs² = 1`: what a queueing formula assumes when nobody has measured. */
+const EXPONENTIAL_VARIABILITY = 1;
+
 /**
  * How variable a component's own service time is, as the squared coefficient
  * of variation — the `Cs²` a queueing formula wants.
@@ -582,16 +585,74 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
  * already making: `p99 / p50 = exp(2.326 σ)` inverts to σ, and `Cs² = e^{σ²} −
  * 1`.
  *
- * Exponential service is `Cs² = 1`, which is the value a formula assumes when
- * it does not ask. Almost nothing here is exponential — an app server's
- * declared 3.75 ratio is `Cs² ≈ 0.38`, LESS variable — so assuming 1 overstates
- * every component's queueing, and a heavy-tailed store understates it.
+ * **Below exponential only on a measured tail, and that gate is the point.**
+ * `hasMeasuredServiceTime` above answers the question; this takes the answer.
+ * `Cs² = 1` is exponential and sits at `p99 / p50 ≈ 6.93`; every ratio in the
+ * registry is tighter than that, so taking each at face value would make the
+ * variability term optimistic on all thirteen components at once. It would do
+ * that on numbers that are `rule_of_thumb` and `estimate` — not one
+ * `serviceTimeMs` in the corpus is `benchmarked` — and a guessed tail is the
+ * last thing that should buy a model more headroom.
+ *
+ * So a tail that has not been measured is floored at exponential, which is
+ * what a queueing formula assumes when it is not told. A MEASURED tail is
+ * taken as it comes, in both directions, and the pessimistic direction is
+ * never gated: a fat tail raises `Cs²` above 1 and makes the answer worse
+ * whatever its tier, because a model may always be told it is in more trouble
+ * than it thought.
+ *
+ * This is CLAUDE.md's sizing claim as arithmetic — on registry defaults it
+ * reasons, and measured figures make it size. An OpenTelemetry import already
+ * observes a real p50 and p99 per service
+ * (`design/otel-import/timing.ts`), which is exactly the input that earns the
+ * term.
  */
-export const serviceTimeVariability = (serviceTimeMs: { p50: number; p99: number }): number => {
-  if (serviceTimeMs.p50 <= 0 || serviceTimeMs.p99 <= serviceTimeMs.p50) return 0;
-  const sigma = Math.log(serviceTimeMs.p99 / serviceTimeMs.p50) / 2.326;
+/**
+ * Whether this node's service-time pair was measured, rather than assumed.
+ *
+ * Two ways to be, and the first is the one that matters. A node carries
+ * `provenance` per param, and an OpenTelemetry import writes
+ * `{ source: "measured" }` on both halves of the pair it observed
+ * (`design/otel-import/import-traces.ts`) — so a design built from a real
+ * export says so, per node, without anybody tagging anything by hand. The
+ * second is a component whose registry figure is `benchmarked`, which nothing
+ * in the corpus is today.
+ *
+ * **Both halves or neither.** A measured median under an assumed tail gives a
+ * ratio that is half real, and the ratio is the entire input here — that
+ * combination is exactly what the importer's `TAIL_SAMPLE_FLOOR` produces when
+ * an export has too few spans to place a p99, so it is the ordinary case
+ * rather than a hypothetical.
+ */
+export const hasMeasuredServiceTime = (
+  node: Pick<NodeInstance, "provenance">,
+  component: ComponentDefinition | undefined,
+): boolean => {
+  if (component?.capacity?.confidence?.serviceTimeMs?.tier === "benchmarked") return true;
 
-  return Math.exp(sigma ** 2) - 1;
+  const keyFor = (field: SolverField): string | undefined =>
+    component?.params?.find((param) => param.affects?.includes(field))?.key;
+  const measured = (key: string | undefined): boolean =>
+    key !== undefined && node.provenance?.[key]?.source === "measured";
+
+  return measured(keyFor("serviceTimeP50Ms")) && measured(keyFor("serviceTimeP99Ms"));
+};
+
+export const serviceTimeVariability = (
+  serviceTimeMs: { p50: number; p99: number },
+  isMeasured: boolean,
+): number => {
+  // `p99 === p50` is not bad data — it is a service that always takes the same
+  // time, which is M/D/c and the case with the LEAST variability. It falls out
+  // of the algebra as `Cs² = 0`, so only genuinely incoherent pairs are
+  // refused here.
+  if (serviceTimeMs.p50 <= 0 || serviceTimeMs.p99 < serviceTimeMs.p50) {
+    return EXPONENTIAL_VARIABILITY;
+  }
+  const sigma = Math.log(serviceTimeMs.p99 / serviceTimeMs.p50) / 2.326;
+  const declared = Math.exp(sigma ** 2) - 1;
+
+  return isMeasured ? declared : Math.max(declared, EXPONENTIAL_VARIABILITY);
 };
 
 /**

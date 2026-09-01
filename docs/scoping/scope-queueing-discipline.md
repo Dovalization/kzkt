@@ -336,3 +336,59 @@ one.
 `storage.keyvalue` declares p50 1 / p99 4, so `Cs² ≈ 0.44`, and at the c=50 its own throughput
 implies it still lands near 1.0 where the truth is higher. §6's carve-out is unchanged and is
 still the next step.
+
+---
+
+## 12. The two corrections do not oppose here, and that is the danger
+
+The theory says they should. Modelling parallelism makes the mid-range more optimistic;
+modelling a heavy service tail makes saturation more pessimistic. Applying only the first is how
+a model ends up looking safe exactly where it is not.
+
+**In this registry they both point the same way.** `Cs² = 1` — exponential — sits at
+`p99 / p50 ≈ 6.93`, and every declared ratio in the corpus is tighter than that:
+
+| component            | p99/p50 |   Cs² | variability term |
+| -------------------- | ------: | ----: | ---------------: |
+| `net.api_gateway`    |    3.33 | 0.307 |         **0.65** |
+| `compute.app_server` |    3.75 | 0.381 |         **0.69** |
+| `cache.redis`        |    4.00 | 0.426 |         **0.71** |
+| `compute.worker`     |    4.40 | 0.500 |         **0.75** |
+| `queue.broker`       |    5.00 | 0.614 |         **0.81** |
+| `storage.sql`        |    5.33 | 0.679 |         **0.84** |
+| `storage.nosql`      |    6.00 | 0.810 |         **0.90** |
+
+Thirteen of thirteen below 1. So the variability term would be a SECOND optimistic correction
+rather than a counterweight, and the two together strip out all the conservatism at once.
+
+**On numbers nobody measured.** Not one `serviceTimeMs` in the corpus is `benchmarked` — six are
+`estimate` and eight `rule_of_thumb`. A guessed tail buying the model headroom is the exact
+failure this file has been circling, one level up.
+
+## 13. The gate, and why the answer is not "go and benchmark them"
+
+`serviceTimeVariability` refuses to go BELOW exponential unless the pair was measured, and never
+gates the pessimistic direction — a fat tail raises `Cs²` above 1 on any provenance, because a
+model may always be told it is in more trouble than it thought.
+
+That makes the term **inert on the corpus as it stands**, which a test asserts at corpus level:
+every component multiplies by exactly 1, so the model is pure Erlang-C until somebody measures
+something. If that test fails because a component became `benchmarked`, the feature is working.
+
+**Benchmarking the registry is the wrong repair**, and the gate is why. A figure tagged
+`benchmarked` now unlocks the optimistic direction, so a casual benchmark — one engine, one
+instance type, one dataset — would be worse than the honest `rule_of_thumb` it replaced. That is
+also consistent with what the project already claims: registry defaults are for reasoning, and
+absolutes come from the user.
+
+**The right repair already exists and needed connecting.** `import-traces.ts` observes a real p50
+and p99 per service and stamps `{ source: "measured" }` on both, so `hasMeasuredServiceTime` reads
+node provenance first and the component's tier second. A design built from a real export earns
+the variability term with nobody tagging anything — which is CLAUDE.md's sizing claim expressed
+as arithmetic rather than as a paragraph.
+
+Two things it deliberately refuses. **A measured median under an assumed tail** is not enough:
+the ratio is the whole input, and that shape is the ordinary output of the importer's
+`TAIL_SAMPLE_FLOOR` rather than a hypothetical. And **`derived` is not `measured`** — that
+distinction exists so the importer can be honest about back-computing `rpsPerReplica`, and
+laundering it here would spend it.

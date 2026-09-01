@@ -9,6 +9,7 @@ export {
 export { type ModelLimit, toModelLimits } from "./edge";
 export {
   type Capacity,
+  hasMeasuredServiceTime,
   parallelQueueingFactor,
   QUEUEING_UTILISATION,
   serviceTimeVariability,

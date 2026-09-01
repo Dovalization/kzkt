@@ -1,4 +1,9 @@
-import { parallelQueueingFactor, serviceTimeVariability } from "kzkt/simulation/solver";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import {
+  hasMeasuredServiceTime,
+  parallelQueueingFactor,
+  serviceTimeVariability,
+} from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -40,6 +45,10 @@ const MEAN_SERVICE_MS = 10;
 
 /** `Cs² = 1`. Named because it is an assumption, not a constant of nature. */
 const EXPONENTIAL = 1;
+
+/** What `hasMeasuredServiceTime` returns, spelled so the cases read. */
+const MEASURED = true;
+const ASSUMED = false;
 
 /**
  * One M/G/c queue, run to `requests` arrivals.
@@ -224,14 +233,37 @@ const lognormalService = (
 };
 
 describe("the variability term, which is what Erlang-C alone gets wrong", () => {
-  it("derives `Cs²` from the pair the registry declares", () => {
+  it("derives `Cs²` from the pair the registry declares, once it is measured", () => {
     // An app server states p50 1.6 / p99 6 — a ratio of 3.75, which is LESS
-    // variable than exponential, not more. Assuming 1 overstates its queueing.
-    expect(serviceTimeVariability({ p50: 1.6, p99: 6 })).toBeCloseTo(0.381, 3);
+    // variable than exponential, not more.
+    expect(serviceTimeVariability({ p50: 1.6, p99: 6 }, MEASURED)).toBeCloseTo(0.381, 3);
     // Deterministic service: no spread, no variability, and M/D/1 falls out.
-    expect(serviceTimeVariability({ p50: 10, p99: 10 })).toBe(0);
-    // A heavy tail is the case Erlang-C understates by half.
-    expect(serviceTimeVariability({ p50: 1, p99: 20 })).toBeGreaterThan(2);
+    expect(serviceTimeVariability({ p50: 10, p99: 10 }, MEASURED)).toBe(0);
+  });
+
+  it("refuses to go below exponential on a tail nobody measured", () => {
+    /*
+     * The gate. `Cs² = 1` sits at a p99/p50 of about 6.93 and EVERY ratio in
+     * the corpus is tighter, so taking them at face value would make the
+     * variability term optimistic on all thirteen components at once — on
+     * numbers that are `rule_of_thumb` and `estimate`, with not one
+     * `serviceTimeMs` in the registry `benchmarked`. A guessed tail is the last
+     * thing that should buy a model headroom.
+     */
+    const tight = { p50: 1.6, p99: 6 };
+
+    expect(serviceTimeVariability(tight, ASSUMED)).toBe(1);
+    expect(serviceTimeVariability(tight, MEASURED)).toBeLessThan(1);
+  });
+
+  it("never gates the pessimistic direction, whatever the tier", () => {
+    // A model may always be told it is in more trouble than it thought. A fat
+    // tail raises `Cs²` above 1 and makes the answer worse on a guess, because
+    // that is the direction this project accepts being wrong in.
+    const fat = { p50: 1, p99: 20 };
+
+    expect(serviceTimeVariability(fat, ASSUMED)).toBeGreaterThan(2);
+    expect(serviceTimeVariability(fat, ASSUMED)).toBe(serviceTimeVariability(fat, MEASURED));
   });
 
   it("reduces to M/D/1 when service does not vary", () => {
@@ -281,5 +313,80 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
     expect(
       Math.abs(simulated / parallelQueueingFactor(36, 0.9, service.variability) - 1),
     ).toBeLessThan(0.06);
+  });
+});
+
+describe("what the gate does to the corpus as it stands", () => {
+  it("leaves every registry component at exponential, so the term is inert today", () => {
+    /*
+     * The corpus-level statement of the gate, and the one that would notice a
+     * component arriving with a `benchmarked` tail. Every declared ratio is
+     * tighter than the 6.93 where `Cs² = 1`, and none is measured — so the
+     * variability term multiplies by exactly 1 and the model is pure Erlang-C
+     * until somebody measures something.
+     *
+     * `docs/scoping/scope-queueing-discipline.md` §12 has the table. If this
+     * fails because a component became `benchmarked`, that is the feature
+     * working: check the new figure and move it here deliberately.
+     */
+    const measured = [...loadComponentRegistry().values()].filter((component) => {
+      const serviceTimeMs = component.capacity?.serviceTimeMs;
+      if (!serviceTimeMs) return false;
+      const measured = hasMeasuredServiceTime({}, component);
+
+      return serviceTimeVariability(serviceTimeMs, measured) !== 1;
+    });
+
+    expect(measured).toEqual([]);
+  });
+});
+
+describe("what counts as measured", () => {
+  const appServer = [...loadComponentRegistry().values()].find(
+    (component) => component.id === "compute.app_server",
+  );
+
+  it("reads the provenance an OpenTelemetry import already writes", () => {
+    /*
+     * Not a new mechanism. `import-traces.ts` observes a real p50 and p99 per
+     * service and stamps `{ source: "measured" }` on both, so a design built
+     * from an export earns the variability term without anyone tagging
+     * anything — which is CLAUDE.md's sizing claim as arithmetic.
+     */
+    const imported = {
+      provenance: {
+        serviceTimeP50Ms: { source: "measured" as const },
+        serviceTimeP99Ms: { source: "measured" as const },
+      },
+    };
+
+    expect(hasMeasuredServiceTime(imported, appServer)).toBe(true);
+  });
+
+  it("refuses a measured median under an assumed tail", () => {
+    /*
+     * The ordinary case rather than a hypothetical: the importer withholds a
+     * p99 when an export has too few spans to place one (`TAIL_SAMPLE_FLOOR`),
+     * which leaves exactly this shape. The ratio is the whole input, so half of
+     * it being real is not enough.
+     */
+    const halfMeasured = {
+      provenance: { serviceTimeP50Ms: { source: "measured" as const } },
+    };
+
+    expect(hasMeasuredServiceTime(halfMeasured, appServer)).toBe(false);
+  });
+
+  it("does not count a figure the tool back-computed as one somebody measured", () => {
+    // `derived` exists precisely so the importer can be honest about
+    // rpsPerReplica. Treating it as measured here would launder that.
+    const derived = {
+      provenance: {
+        serviceTimeP50Ms: { source: "derived" as const },
+        serviceTimeP99Ms: { source: "derived" as const },
+      },
+    };
+
+    expect(hasMeasuredServiceTime(derived, appServer)).toBe(false);
   });
 });
