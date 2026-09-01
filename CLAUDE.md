@@ -32,9 +32,24 @@ _(Phase 46, 2026-08-31 — `docs/MILESTONE-46.md`)_.
 - ~~`costUnits` does not move with load.~~ It does for a fleet that declares
   `Node.autoscale`, and a fixed fleet's bill genuinely does not move with traffic — so the
   old number was right and the missing thing was the mode. Absent is still fixed.
-- **`p50` is overstated 15–73% by the M/M/1 factor** (`walk.ts`), and this one has not moved.
-  It feeds occupancy rather than the timeout rate, and it overstates, which is the safe
-  direction.
+- **`p50` is overstated by the M/M/1 factor** (`walk.ts`), and this one has not moved — but the
+  number attached to it here was the at-rest case and did not say so. **15–73% is what the
+  factor costs at 1× traffic; in the loaded regime the scenarios drive through it is 1.3× to
+  5×**, and two things measured on 2026-09-01 are why that matters more than the size of it.
+
+  The factor assumes a single server, and **every component in the registry implies a
+  parallelism between 15 and 200** — `rpsPerReplica × serviceTimeMs.p50`, which is Little's Law
+  in flight at capacity and the same quantity the coherence check computes. For the nine
+  components whose parallelism is genuine there is no defence left for `1/(1−ρ)`: burstier
+  arrivals were tested as a rescue and move p99 by 7% where the model is out by 400%. Two
+  reverse it — Redis executes on one thread, so `c = 1` is right for the part of its service
+  time that queues.
+
+  **And this term is the entire load response.** Force it to 1 and every board is flat from 1×
+  to 4× — 89.0ms at all three on checkout — because nothing else makes latency move with
+  traffic. So it still overstates, which is still the safe direction, and it is now known to be
+  a choice about what to show rather than a claim about what is true. Keeping it is defensible;
+  saying it is nearly right is not. `docs/scoping/scope-queueing-discipline.md`
 
 The rule those three were written under is unchanged and is not conditional on them: **do
 not let the UI imply more than the model says.** Overclaiming loses an engineering team

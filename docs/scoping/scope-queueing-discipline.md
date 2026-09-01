@@ -158,3 +158,89 @@ it cannot admit enough requests to reach, which is incoherent in the same way §
 Law check was — and the check shipped in `2d2e3df` tests the other inequality, so this one was
 genuinely unguarded. It passes on all thirteen, so there is nothing to fix and no reason to add a
 second check for a thing the numbers already do.
+
+---
+
+## 8. Three measurements that resize this, taken before acting on it
+
+§2's table is stated at ρ = 0.7, 0.9 and 0.95. Nobody had checked which of those the product
+actually reaches, and the honest answer changes the number.
+
+**The corpus operates at ρ = 0.25–0.85, and above that it saturates outright.** Every shipped
+starter, at the traffic multipliers its scenario drives through:
+
+| scenario / node        | traffic |    ρ | model | M/M/c | overstated |
+| ---------------------- | ------: | ---: | ----: | ----: | ---------: |
+| `ingest` / `events`    |      1× | 0.40 |  1.7× | 1.00× |       1.7× |
+| `checkout` / `mailer`  |      2× | 0.62 |  2.7× | 1.00× |       2.7× |
+| `checkout` / `records` |      4× | 0.60 |  2.5× | 1.00× |       2.5× |
+| `feed` / `posts`       |      4× | 0.51 |  2.0× | 1.00× |       2.0× |
+| `ingest` / `events`    |      2× | 0.81 |  5.2× | 1.02× |       5.1× |
+| `checkout` / `ledger`  |      4× | 0.81 |  5.3× | 1.05× |       5.0× |
+
+**So the overstatement in the operating range is 1.3× to 5×, not 10× to 20×.** The higher rows
+of §2's table describe utilisations the corpus passes straight through into saturation. Rows at
+ρ > 1 were briefly in a draft of this section at 38× and are struck: above 1 the queue is
+unbounded, neither model applies, and the 66.7× the solver reports there is the
+`MAX_UTILISATION_FOR_LATENCY` clamp — a rendering choice so a chart can draw something, not a
+claim about queueing.
+
+**And the term carries the entire load response.** Forcing `queueingFactor` to 1 and re-solving:
+
+| scenario   |    1× |    2× |    4× |
+| ---------- | ----: | ----: | ----: |
+| `checkout` |  97.9 | 109.0 | 144.0 |
+| ...with 1  |  89.0 |  89.0 |  89.0 |
+| `ingest`   | 116.5 | 225.2 | 292.5 |
+| ...with 1  |  83.0 |  83.0 |  83.0 |
+
+**Flat. Perfectly flat.** Nothing else in the model makes latency respond to traffic at all —
+error rates are untouched, because shedding is capacity-driven and separate. This is the fact
+that should govern any decision here and it was not written down anywhere: the product's central
+interaction, turn the traffic up and watch it degrade, is this one term and nothing else.
+
+**A defence of the current model, tested and refuted.** The obvious rescue is that §1's testbed
+used Poisson arrivals — the friendliest process a queue ever sees — and that real traffic is
+burstier, so real degradation would start earlier than M/M/c predicts. `testbeds/bursty-arrivals.mjs`
+tests exactly that, same rig, arrivals clumped at the same mean rate:
+
+| slots |   ρ | Poisson p99 | bursty p99 | M/M/c | model |
+| ----: | --: | ----------: | ---------: | ----: | ----: |
+|    16 | 0.7 |        1.07 |       1.14 |  1.03 |  3.33 |
+|    16 | 0.8 |        1.07 |       1.15 |  1.10 |  5.00 |
+|    36 | 0.8 |        1.06 |       1.06 |  1.02 |  5.00 |
+
+**It does not rescue it.** Burstiness moves p99 by 7% where the model is out by 400%; parallelism
+absorbs the clumping, which is most of what parallelism is for. Recorded because it is the first
+argument anyone will reach for, including whoever reads this next.
+
+## 9. So what to do — and the honest shape of the choice
+
+There is no longer a modelling defence for `1/(1−ρ)` in this registry's operating range. Both
+attempts to build one failed: the parallelism is real for nine of thirteen components (§6), and
+burstiness does not close the gap (§8).
+
+What remains is a **product** argument, and it should be made as one rather than dressed as a
+technical one. Replacing the term with M/M/c would make every board flat from 1× to 4× and then
+cliff. That is more faithful to a system with 36-way parallelism and it deletes the demonstration
+the product is built around.
+
+**Recommendation: change nothing in the solver, correct the record, and treat this as a decision
+someone takes deliberately rather than one this file takes by arithmetic.** Specifically:
+
+1. The claim in `CLAUDE.md` that `p50` is "overstated 15–73% by the M/M/1 factor" is the AT-REST
+   figure and does not say so. In the loaded regime the scenarios drive through it is 1.3–5×.
+   That is a correction to the record, not a change of position, and it is the one piece of this
+   that is unambiguously owed.
+2. Anything built on top of the sizing claim — "the maths runs at single-digit percent error" —
+   has to exclude the congestion term, which is out by more than that above ρ ≈ 0.5.
+3. The `queueingFactor` docstring's self-assessment, _"wrong in every detail and right in the only
+   respect that matters"_, is still the right posture. §8's first table is what "wrong in every
+   detail" costs, and it should be quantified there so nobody re-derives it.
+
+**What would actually settle it** is not another queueing model. It is a measured p99-against-ρ
+curve from a real service with known parallelism — where real means service times with real
+variance, arrivals with real structure, and the ordinary interference (pool limits, pauses,
+retries) none of these models has. That is a different experiment from either testbed here, and
+until someone runs it, both the current term and its replacement are choices about what to show
+rather than findings about what is true.
