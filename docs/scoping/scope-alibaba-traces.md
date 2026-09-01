@@ -111,20 +111,92 @@ Call-tree depth is reassuring rather than surprising: 43% of traces are one leve
 16% three, and 92% are three or shallower. The shipped starters at three to four levels are the
 right shape.
 
-## 5. What else this dataset could check, ranked
+## 5. `queueingFactor`, against observed load — the discipline may be wrong
+
+§5 of the first draft ranked this as the one worth doing, on the grounds that every error figure
+this project has about its own latency model comes from simulating the model against its own
+assumptions. Done, and it is the largest finding here.
+
+`MSMetricsUpdate` carries `cpu_utilization` per instance per minute and `MCRRTUpdate` carries
+`providerrpc_rt` — what that instance took to ANSWER — on the same one-minute grid. Joined on
+`(timestamp, msinstanceid)`: **13,988,694 instance-minutes**, 4,148 services with enough range to
+normalise against their own quiet baseline.
+
+| cpu       |      n | observed | `1/(1−ρ)` | model over observed |
+| --------- | -----: | -------: | --------: | ------------------: |
+| 0.20–0.25 | 90,112 |     1.05 |      1.29 |               1.22× |
+| 0.30–0.35 | 16,596 |     1.07 |      1.48 |               1.39× |
+| 0.40–0.45 |  5,060 |     0.98 |      1.74 |               1.77× |
+| 0.50–0.55 |  1,423 |     0.97 |      2.11 |               2.16× |
+| 0.60–0.65 |    680 |     0.95 |      2.67 |               2.81× |
+| 0.70–0.75 |    407 |     0.79 |      3.64 |               4.60× |
+| 0.75–0.80 |    237 |     0.88 |      4.44 |               5.08× |
+
+**Observed latency is flat to 80% CPU.** It does not climb at all.
+
+### The alternative that fits, and it is one the registry already states
+
+A result that contradicts queueing theory this badly indicts the measurement first, and the
+obvious suspect is that **CPU utilisation is not ρ**. A multi-core, multi-threaded service at 80%
+CPU is not a single server at `ρ = 0.8`; it is `c` servers, and M/M/c delay stays at 1.0 until ρ
+is very close to one and then goes vertical. Computed rather than asserted:
+
+| cpu   | observed | c=1 (the model) |  c=4 | c=16 | c=128 |
+| ----- | -------: | --------------: | ---: | ---: | ----: |
+| 0.225 |     1.05 |            1.29 | 1.00 | 1.00 |  1.00 |
+| 0.425 |     0.98 |            1.74 | 1.05 | 1.00 |  1.00 |
+| 0.625 |     0.95 |            2.67 | 1.21 | 1.01 |  1.00 |
+| 0.775 |     0.88 |            4.44 | 1.61 | 1.07 |  1.00 |
+
+**Any `c` from 16 up fits the observation; `c = 1` does not.** And the registry already declares
+what `c` is — `concurrency` is 128 on `compute.app_server`, 512 on `net.api_gateway`, 1024 on
+`storage.nosql`. The model holds that number, uses it for occupancy and `inFlightRatio`, and
+applies a **single-server** delay formula to a fleet-level utilisation.
+
+Checked within services rather than across them, to control for the selection in the table above
+— 26 services observed both quiet (<25% cpu) and busy (>55% cpu):
+
+```
+  p10 0.94x   p25 1.00x   median 1.07x   p75 1.12x   p90 1.33x
+  services that got slower at all: 35%
+  M/M/1 over that range predicts about 1.7x
+```
+
+### What this establishes, and what it does not
+
+**Established:** production latency does not inflate with CPU the way `1/(1−ρ)` predicts, and
+M/M/c with a `c` the registry already states does predict what is observed.
+
+**Not established:** that `queueingFactor` is wrong by these factors. CPU utilisation is the
+closest OBSERVABLE to ρ and it is not ρ — if real `offered/capacity` runs far above CPU, some of
+the gap closes. The test cannot separate "the formula is too pessimistic" from "the proxy is too
+low", and it should not be quoted as if it could.
+
+**What it does establish is a question about the DISCIPLINE rather than the constant**, and that
+question reaches further than the p50. `scope-solver-opportunities.md` §4's entire error
+analysis — the cancellation, the `[0.563, 0.988]` bracket, "the p99 is right anyway, and not by
+luck" — is a simulation of M/G/**1**. If the honest discipline is M/G/c, that analysis validated
+the model against the wrong queue, and its conclusion needs redoing rather than extending.
+
+The shapes differ in kind and not only in size: `1/(1−ρ)` is a hyperbola climbing from zero, and
+M/M/c is flat then a cliff. A model with the first shape reports a node degrading through the
+middle of its range, which is where `QUEUEING_UTILISATION = 0.7` sits.
+
+**Weakest links, in order.** The top bins are thin — 237 observations at 0.75–0.80, against
+11 million in 0.05–0.10, so almost all the evidence is at low load. The within-service check is
+26 services. `providerrpc_rt` is a per-minute aggregate, so this is a statement about the MEAN
+and says nothing about the tail, which is the number the tool leads with. And a load balancer
+shedding traffic from a hot instance would produce exactly this flatness for a reason that has
+nothing to do with queueing.
+
+## 6. What else this dataset could check, ranked
 
 The release has three more tables. `MSRTMCR` carries per-service per-timestamp response times
 and call rates **split by communication type** — `readdb`/`writedb`, `readmc`/`writemc`,
 `consumermq`/`providermq`, `providerrpc`/`consumerrpc`, `http` — and `MSResource` carries CPU and
 memory utilisation per instance. Both are chunked the same way.
 
-1. **`queueingFactor` itself, against observed utilisation.** Join `MSResource.cpu_utilization`
-   to `MSRTMCR`'s response time on `(timestamp, msinstanceid)` and plot latency against load.
-   This is a direct test of `1/(1−ρ)` on production data rather than against a simulation of the
-   model's own assumptions, and it is the most load-bearing formula in the solver. The caveat is
-   real and worth stating before anyone runs it: CPU utilisation is not the `offered/capacity`
-   that `walk.ts` divides by, it is the closest OBSERVABLE — and it is what an autoscaler reads,
-   which `Node.autoscale` now models.
+1. ~~**`queueingFactor` itself.**~~ — **done; §5.**
 
 2. **The read/write split.** `readdb_mcr` against `writedb_mcr` per service is the production
    read:write ratio for datastores, and `readmc`/`writemc` the same for caches. Phase 46's write
@@ -143,7 +215,7 @@ memory utilisation per instance. Both are chunked the same way.
    assumes homogeneity everywhere; if production disagrees that is a stated limitation rather
    than a number to tune.
 
-## 6. What it cannot check
+## 7. What it cannot check
 
 No column carries **errors**, so `baseErrorRate`, the shedding model and every failure-combination
 path stay unmeasured here. Nothing distinguishes a **retry** from a fresh call, so amplification
@@ -151,7 +223,7 @@ and `RetryPolicy` are out. There are no **timeouts**, no **circuit breakers**, a
 components most exercised by this project's own scenarios are the ones this dataset is quietest
 about.
 
-## 7. What would make any of the above wrong
+## 8. What would make any of the above wrong
 
 - **`rt` is integer milliseconds**, and 38% of all calls are recorded as `0.0`. Every ratio at a
   small median is inflated by that flooring, which is why §2 reports several floors rather than

@@ -430,8 +430,16 @@ thresholds, and re-pinning ~170 assertions — to make a secondary number accura
 fire slightly later, on a tool whose first page says it exists to find retry storms and single
 points of failure rather than to answer "twelve instances or fourteen".
 
-**Closed 2026-08-30, and REOPENED 2026-08-31 by this very condition — see
-`scope-p50-reopened.md`.** Not by `realtime.socket_server`, which ships `p50 == p99` and looked
+**Closed 2026-08-30, REOPENED 2026-08-31 (`scope-p50-reopened.md`), and its FOUNDATION
+questioned 2026-09-01 (`scope-alibaba-traces.md` §5).** The analysis below simulates M/G/**1**.
+Production latency joined against observed CPU on 14 million instance-minutes does not inflate
+the way a single server does — it is flat to 80% CPU, and M/M/c with a `c` this registry already
+declares (`concurrency`, 128 on an app server) fits what is observed where `c = 1` does not.
+That does not make the arithmetic below wrong; it questions whether it was run against the right
+queue. The cancellation, the bracket and "the p99 is right anyway, and not by luck" all rest on
+the single-server assumption.
+
+The original reopening, which stands on its own terms: Not by `realtime.socket_server`, which ships `p50 == p99` and looked
 like the obvious candidate — the bounded-queue plateau binds on that component from the first
 request, so this approximation never runs there. By `serviceTimeP99Ms`, which shipped that
 afternoon and handed `σ` to the user. The cost analysis below stands and is not what changed; what changed is that

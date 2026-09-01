@@ -83,6 +83,12 @@ tails are a minority and the dominant population is WIDER than the band, with on
 quarter of real services inside it. Phase 11's eighth-archetype trigger is checked against a real
 fleet and does not fire — five call kinds, all mapping onto the existing seven, at 99.3%
 coverage. And fan-out, which nobody asked about, is ×1 on 62% of production caller-callee
-relationships against 86% in our corpus. §5 ranks what else the same release could check,
-including `queueingFactor` itself against observed CPU utilisation; §6 and §7 are what it cannot
-check and what would make any of it wrong.
+relationships against 86% in our corpus.
+
+§5 is the largest of them and was done rather than ranked: `queueingFactor` joined against
+observed CPU on 14 million instance-minutes. Production latency is FLAT to 80% CPU where
+`1/(1−ρ)` predicts 4.4×, and M/M/c with a `c` the registry already declares fits what is observed
+where `c = 1` does not. It is careful about what that establishes — CPU is not ρ, and the test
+cannot separate a pessimistic formula from a low proxy — but it questions the DISCIPLINE, which
+reaches `scope-solver-opportunities.md` §4, whose whole error analysis simulated a single server.
+§6 ranks what is left, §7 is what the data cannot reach, §8 is what would make any of it wrong.
