@@ -119,20 +119,29 @@ assumptions. Done, and it is the largest finding here.
 
 `MSMetricsUpdate` carries `cpu_utilization` per instance per minute and `MCRRTUpdate` carries
 `providerrpc_rt` — what that instance took to ANSWER — on the same one-minute grid. Joined on
-`(timestamp, msinstanceid)`: **13,988,694 instance-minutes**, 4,148 services with enough range to
-normalise against their own quiet baseline.
+`(timestamp, msinstanceid)`, **one row per instance-minute**: 1,018,614 observations across
+8,392 services, each normalised against its own quiet baseline.
 
-| cpu       |      n | observed | `1/(1−ρ)` | model over observed |
-| --------- | -----: | -------: | --------: | ------------------: |
-| 0.20–0.25 | 90,112 |     1.05 |      1.29 |               1.22× |
-| 0.30–0.35 | 16,596 |     1.07 |      1.48 |               1.39× |
-| 0.40–0.45 |  5,060 |     0.98 |      1.74 |               1.77× |
-| 0.50–0.55 |  1,423 |     0.97 |      2.11 |               2.16× |
-| 0.60–0.65 |    680 |     0.95 |      2.67 |               2.81× |
-| 0.70–0.75 |    407 |     0.79 |      3.64 |               4.60× |
-| 0.75–0.80 |    237 |     0.88 |      4.44 |               5.08× |
+| cpu       |       n | observed | M/M/1 | M/M/16 |
+| --------- | ------: | -------: | ----: | -----: |
+| 0.05–0.10 | 221,162 |     0.99 |  1.08 |   1.00 |
+| 0.20–0.25 |  94,055 |     1.05 |  1.29 |   1.00 |
+| 0.30–0.35 |  18,432 |     1.06 |  1.48 |   1.00 |
+| 0.40–0.45 |   6,406 |     1.00 |  1.74 |   1.00 |
+| 0.50–0.55 |   1,887 |     0.98 |  2.11 |   1.00 |
+| 0.65–0.70 |     664 |     0.80 |  3.08 |   1.02 |
+| 0.75–0.80 |     281 |     0.93 |  4.44 |   1.07 |
+| 0.80–0.85 |     223 |     0.93 |  5.71 |   1.13 |
 
-**Observed latency is flat to 80% CPU.** It does not climb at all.
+**Observed latency is flat to 85% CPU.** It does not climb at all.
+
+**The deduplication is not housekeeping.** The first run of this joined 13,988,694 rows and got
+the same curve — but 95% of them were duplicates. The release's documented topological
+inconsistencies surface here as keys repeated tens of thousands of times in a file holding three
+timestamps: `MS_61753_POD_20` carries 524,288 rows where the honest maximum is three, and a few
+such keys can own a bin outright. The table above is what survives one row per instance-minute,
+and it is the same curve — which is the only reason the first number is worth mentioning. Any
+further work on this release wants that filter from the start.
 
 ### The alternative that fits, and it is one the registry already states
 
@@ -168,9 +177,9 @@ Checked within services rather than across them, to control for the selection in
 M/M/c with a `c` the registry already states does predict what is observed.
 
 **Not established:** that `queueingFactor` is wrong by these factors. CPU utilisation is the
-closest OBSERVABLE to ρ and it is not ρ — if real `offered/capacity` runs far above CPU, some of
-the gap closes. The test cannot separate "the formula is too pessimistic" from "the proxy is too
-low", and it should not be quoted as if it could.
+closest OBSERVABLE to ρ and it is not ρ. The test cannot separate "the formula is too
+pessimistic" from "the proxy is too high", and it should not be quoted as if it could — see the
+objection below, which is the form of that doubt that would shrink this most.
 
 **What it does establish is a question about the DISCIPLINE rather than the constant**, and that
 question reaches further than the p50. `scope-solver-opportunities.md` §4's entire error
@@ -182,8 +191,18 @@ The shapes differ in kind and not only in size: `1/(1−ρ)` is a hyperbola clim
 M/M/c is flat then a cliff. A model with the first shape reports a node degrading through the
 middle of its range, which is where `QUEUEING_UTILISATION = 0.7` sits.
 
-**Weakest links, in order.** The top bins are thin — 237 observations at 0.75–0.80, against
-11 million in 0.05–0.10, so almost all the evidence is at low load. The within-service check is
+**The objection that could still shrink this, and it cuts the other way.** If real
+`offered/capacity` runs FAR BELOW cpu — a service at 80% cpu that is at 30% of its request
+ceiling — then the model applied at its own ρ predicts 1.43× rather than 4.44×, and most of the
+gap closes. That is the live alternative, this test cannot rule it out, and it is the whole
+reason nothing should change on the strength of it. Settling it needs a capacity estimate in
+REQUESTS: `providerrpc_mcr` against each instance's own sustained peak over a long window, which
+is about twenty `MCRRTUpdate` chunks. One chunk holds three timestamps, so a single file cannot
+do it — the attempt produced a curve built entirely from the corrupt keys above, which is how
+they were found.
+
+**Weakest links, in order.** The top bins are thin — 223 observations at 0.80–0.85, against
+221,162 at 0.05–0.10, so almost all the evidence is at low load. The within-service check is
 26 services. `providerrpc_rt` is a per-minute aggregate, so this is a statement about the MEAN
 and says nothing about the tail, which is the number the tool leads with. And a load balancer
 shedding traffic from a hot instance would produce exactly this flatness for a reason that has
