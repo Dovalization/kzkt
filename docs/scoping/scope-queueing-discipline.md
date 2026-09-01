@@ -392,3 +392,50 @@ the ratio is the whole input, and that shape is the ordinary output of the impor
 `TAIL_SAMPLE_FLOOR` rather than a hypothetical. And **`derived` is not `measured`** — that
 distinction exists so the importer can be honest about back-computing `rpsPerReplica`, and
 laundering it here would spend it.
+
+---
+
+## 14. The Redis carve-out, and the field it needed
+
+§6 said the correct repair "needs to know, per component, how much of `serviceTimeMs` is served
+in parallel and how much serialises — which is a registry field nobody has proposed." It turns
+out to need **one** number rather than two, because the second is derivable from the first.
+
+`capacity.parallelServers` is how many requests the resource that queues serves at once. Absent —
+which is eleven of thirteen components — it resolves to `rpsPerReplica × p50`, the count held at
+saturation, and the contended share works out to exactly 1: the whole service time queues, which
+is today's behaviour and what `nodeCongestion` reduces to.
+
+Redis declares 1, and the split follows without a second field:
+
+    contendedShare = parallelServers ÷ (rpsPerReplica × p50)
+    congestion     = 1 + contendedShare × (parallelQueueingFactor(…) − 1)
+
+At 50,000 rps a command takes **20µs**, so a fiftieth of the declared millisecond queues behind
+the one thread and the other 980µs is a network round trip that queues behind nothing.
+
+| ρ   | today `1/(1−ρ)` | naive c=50 | **damped c=1** |
+| --- | --------------: | ---------: | -------------: |
+| 0.7 |           3.33× |      1.00× |      **1.05×** |
+| 0.9 |          10.00× |      1.07× |      **1.18×** |
+
+**Bracketed by the two readings that are each wrong alone**, which is the shape §6 predicted:
+treating the whole millisecond as single-server overstates tenfold, treating it as 50-way
+parallel says it never queues. Neither needed to win.
+
+**Two schema checks, both of which fire.** A declaration above the in-flight count asserts servers
+that are idle at the component's own stated capacity — arithmetic error, not a configuration — and
+it is caught with the number spelled out. And `parallelServers` joined `CITED_CAPACITY_FIELDS`, so
+declaring it without a confidence tier fails the build. Both were verified by breaking the YAML
+and watching them fire, rather than assumed from the code.
+
+**A mutation found a branch nothing tested.** Removing the `Math.min(1, …)` clamp on the share
+passed every test in the file. The schema check keeps the declaration below the in-flight count,
+but it runs on the REGISTRY, and a node's params override `rpsPerReplica` and `serviceTimeMs`
+afterwards — turn Redis's throughput down far enough and the share exceeds 1, inflating more
+service time than exists. There is a test now.
+
+**And a fixture that quietly tested nothing.** The simulation check for the damping was first
+written with 2 rps against a 500ms median, which holds 1.0 in flight — making the share 1 rather
+than the 2% it was meant to exercise. The run caught it. It reads 100 rps now, which puts 10ms on
+the thread and 490ms elsewhere.

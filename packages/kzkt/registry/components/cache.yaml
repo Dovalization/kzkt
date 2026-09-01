@@ -51,6 +51,7 @@ capacity:
     p50: 1
     p99: 4
   concurrency: 4096
+  parallelServers: 1
   queueDepth: 512
   shedAbove: 0.95
   baseErrorRate: 0.0001
@@ -90,3 +91,12 @@ capacity:
       note: >-
         Memory-bound rather than CPU-bound, and usually the smaller instance
         of the two — cheaper than the app server whose reads it is absorbing.
+    parallelServers:
+      tier: vendor_claim
+      note: >-
+        Redis executes commands on a single thread — the engine's defining
+        property rather than a deployment choice, and I/O threading in 6.0
+        parallelised reading the socket, never the command. At the declared
+        50,000 rps a command takes 20us, so 20us of the 1ms median queues
+        behind that one thread and the rest is a network round trip that
+        queues behind nothing.

@@ -1,7 +1,9 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import {
   hasMeasuredServiceTime,
+  nodeCongestion,
   parallelQueueingFactor,
+  resolveCapacity,
   serviceTimeVariability,
 } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
@@ -388,5 +390,121 @@ describe("what counts as measured", () => {
     };
 
     expect(hasMeasuredServiceTime(derived, appServer)).toBe(false);
+  });
+});
+
+describe("the share of service time that actually queues", () => {
+  const componentsById = loadComponentRegistry();
+  const capacityOf = (componentId: string) =>
+    resolveCapacity(
+      { id: "n", component: componentId, replicas: 1 },
+      componentsById.get(componentId),
+    );
+
+  it("leaves every ordinary component undamped, so this changes nothing for them", () => {
+    /*
+     * `parallelServers` absent resolves to `rpsPerReplica × p50` — the count
+     * held at saturation — so the contended share is exactly 1 and
+     * `nodeCongestion` reduces to `parallelQueueingFactor`. Eleven of thirteen
+     * components take this path and must be untouched by the carve-out.
+     */
+    const undamped = ["compute.app_server", "storage.sql", "storage.nosql", "cache.cdn"];
+
+    undamped.forEach((componentId) => {
+      const capacity = capacityOf(componentId);
+      const direct = parallelQueueingFactor(
+        capacity.parallelServers,
+        0.9,
+        serviceTimeVariability(capacity.serviceTimeMs, false),
+      );
+
+      expect(nodeCongestion(capacity, 0.9, false)).toBeCloseTo(direct, 10);
+    });
+  });
+
+  it("damps Redis to the share that sits behind its one thread", () => {
+    /*
+     * The carve-out itself. Redis holds 50 requests in flight and serves them
+     * on one thread, so at 50,000 rps a command takes 20µs — a fiftieth of the
+     * declared millisecond queues, and the other 980µs is a network round trip.
+     *
+     * The number is bracketed by the two readings that are each wrong on their
+     * own: treating the whole millisecond as single-server says 10×, treating
+     * it as 50-way parallel says it never queues.
+     */
+    const redis = nodeCongestion(capacityOf("cache.redis"), 0.9, false);
+
+    expect(redis).toBeCloseTo(1.18, 2);
+    expect(redis).toBeGreaterThan(parallelQueueingFactor(50, 0.9, 1));
+    expect(redis).toBeLessThan(1 / (1 - 0.9));
+  });
+
+  it("moves the key-value store with the cache, because it is the same engine", () => {
+    expect(nodeCongestion(capacityOf("storage.keyvalue"), 0.9, false)).toBeCloseTo(
+      nodeCongestion(capacityOf("cache.redis"), 0.9, false),
+      10,
+    );
+  });
+
+  it("clamps the share when a node's own params undercut the declaration", () => {
+    /*
+     * The schema check keeps `parallelServers` at or below the in-flight count
+     * — but it runs on the REGISTRY, and a node's params override
+     * `rpsPerReplica` and `serviceTimeMs` afterwards. Turn Redis's throughput
+     * down far enough and the declared single server exceeds everything the
+     * component now holds in flight, which would put the share above 1 and
+     * inflate more service time than exists.
+     *
+     * Found by mutation: removing the clamp passed every other test here.
+     */
+    const undercut = {
+      ...capacityOf("cache.redis"),
+      rpsPerReplica: 100,
+      serviceTimeMs: { p50: 1, p99: 4 },
+      parallelServers: 1,
+    };
+    const singleServer = parallelQueueingFactor(
+      1,
+      0.9,
+      serviceTimeVariability(undercut.serviceTimeMs, false),
+    );
+
+    // 0.1 in flight against 1 declared server: the share is 10 before clamping.
+    expect(nodeCongestion(undercut, 0.9, false)).toBeCloseTo(singleServer, 10);
+    expect(nodeCongestion(undercut, 0.9, false)).toBeLessThanOrEqual(singleServer);
+  });
+
+  it("matches a queue that ran, with the uncontended part added back", () => {
+    /*
+     * The composition checked against a simulation rather than against its own
+     * algebra. A 500ms request of which 10ms is served by one thread and 490ms
+     * is a delay that queues behind nothing: simulate the 10ms, add the 490
+     * back, and the total inflation must be what `nodeCongestion` predicts for
+     * the same 2% share.
+     *
+     * Adding the fixed part afterwards is exact rather than an approximation —
+     * that is precisely the claim the damping makes, so a run that disagreed
+     * would falsify it.
+     */
+    const random = seededRandom(21);
+    const queued = simulatedInflation(1, 0.9, exponentialService(random), random, 400_000);
+    const fixedMs = 490;
+    const composite = (fixedMs + MEAN_SERVICE_MS * queued) / (fixedMs + MEAN_SERVICE_MS);
+
+    /*
+     * 100 rps at a 500ms median holds 50 in flight, and one server among those
+     * fifty is a 2% share — which puts 10ms on the thread and 490ms elsewhere,
+     * the same shape as the simulation above. The first draft of this used
+     * 2 rps, which makes the share 1 and quietly tests nothing; the run caught
+     * it.
+     */
+    const capacity = {
+      ...capacityOf("cache.redis"),
+      rpsPerReplica: 100,
+      serviceTimeMs: { p50: 500, p99: 500 },
+      parallelServers: 1,
+    };
+
+    expect(Math.abs(nodeCongestion(capacity, 0.9, false) / composite - 1)).toBeLessThan(0.12);
   });
 });

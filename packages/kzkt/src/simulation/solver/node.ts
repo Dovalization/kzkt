@@ -55,6 +55,16 @@ export interface ResolvedCapacity {
   concurrency: number;
   /** `Infinity` means an unbounded queue, so `min(waiting, …)` needs no branch. */
   queueDepth: number;
+  /**
+   * How many requests are served at once by the resource that queues.
+   *
+   * Resolved rather than defaulted: absent, it is `rpsPerReplica × p50`, the
+   * count a replica holds at saturation — so the contended share works out to
+   * exactly 1 and the whole service time queues, which is what every component
+   * but the two single-threaded ones does. `0` means no throughput ceiling at
+   * all, and is a client.
+   */
+  parallelServers: number;
   /** `1` means it never sheds early: nothing is refused until capacity is gone. */
   shedAbove: number;
   /** `0` means nothing fails on its own account. Nothing is perfect, but the
@@ -208,6 +218,9 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
       p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.serviceTimeMs?.p99 ?? 0),
     },
     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
+    parallelServers:
+      capacity.parallelServers ??
+      ((capacity.rpsPerReplica ?? derivedRate ?? 0) * (capacity.serviceTimeMs?.p50 ?? 0)) / 1000,
     queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
     shedAbove: capacity.shedAbove ?? 1,
     baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
@@ -571,6 +584,65 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
     (blocking, occupied) => (offeredLoad * blocking) / (occupied + offeredLoad * blocking),
     1,
   );
+
+/**
+ * How much of a component's service time is spent on the resource that queues.
+ *
+ * `rpsPerReplica × p50` is how many requests a replica holds at saturation, so
+ * absent a declaration that count IS the parallelism and the whole of
+ * `serviceTimeMs` is contended — the share is 1, which is what every component
+ * but two returns.
+ *
+ * A component that declares FEWER servers than it holds in flight is saying
+ * the rest of its latency happens somewhere uncontended. Redis holds 50
+ * requests and serves them on one thread, so a fiftieth of its millisecond
+ * queues and the other 980µs is a network round trip.
+ *
+ * Clamped to 1 rather than trusted, because the schema check that keeps this
+ * below 1 lives on the registry and a node's params can move `rpsPerReplica`
+ * and `serviceTimeMs` afterwards.
+ */
+const contendedShare = (capacity: ResolvedCapacity): number => {
+  const inFlightAtCapacity = (capacity.rpsPerReplica * capacity.serviceTimeMs.p50) / 1000;
+  if (inFlightAtCapacity <= 0) return 1;
+
+  return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
+};
+
+/**
+ * What a node's own service time is multiplied by, once its queue is filling.
+ *
+ * The one function the walk should call, and the composition of the three
+ * things measured separately: how wide the queue is, how variable the service
+ * is, and how much of the latency is on the queue at all.
+ *
+ *     congestion = 1 + contendedShare × (parallelQueueingFactor(…) − 1)
+ *
+ * The damping is what makes the Redis case expressible, and it is exact rather
+ * than a fudge: congestion inflates the contended part and leaves the rest
+ * alone, so a component whose latency is 2% queue and 98% network gets 2% of
+ * the inflation. Both readings without it are wrong in opposite directions —
+ * treating the whole millisecond as single-server overstates Redis tenfold,
+ * treating it as 50-way parallel says it never queues.
+ *
+ * Absent `parallelServers` the share is 1 and this reduces to
+ * `parallelQueueingFactor` alone, which at one server is `1 / (1 − ρ)`. So the
+ * chain from here back to the model this replaces is three reductions, each
+ * pinned by a test.
+ */
+export const nodeCongestion = (
+  capacity: ResolvedCapacity,
+  utilisation: number,
+  isMeasured: boolean,
+): number => {
+  const inflation = parallelQueueingFactor(
+    capacity.parallelServers,
+    utilisation,
+    serviceTimeVariability(capacity.serviceTimeMs, isMeasured),
+  );
+
+  return 1 + contendedShare(capacity) * (inflation - 1);
+};
 
 /** `Cs² = 1`: what a queueing formula assumes when nobody has measured. */
 const EXPONENTIAL_VARIABILITY = 1;

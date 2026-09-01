@@ -208,6 +208,36 @@ export const DeclaredCapacity = z.object({
    * connections are held and for how long.
    */
   concurrency: NumericValue.optional(),
+
+  /**
+   * How many requests this component genuinely serves AT ONCE — the width of
+   * the resource that actually queues.
+   *
+   * **Absent is the normal case and means "all of it".** `rpsPerReplica × p50`
+   * is how many requests a replica holds when it saturates, by Little's Law, so
+   * absent this field that count IS the parallelism and the whole of
+   * `serviceTimeMs` is treated as time spent on the contended resource. That is
+   * right for anything whose declared latency is its own work.
+   *
+   * It is wrong where a component's latency is mostly NOT its own work, and
+   * Redis is the case that forced this. `cache.redis` declares 50,000 rps at a
+   * 1ms p50, implying 50 in flight — and all 50 really are in flight, but Redis
+   * executes commands on ONE thread. At 50,000 rps a command takes 20µs, so 20µs
+   * of that millisecond queues behind a single server and the other 980µs is a
+   * network round trip that queues behind nothing.
+   *
+   * Declaring `parallelServers: 1` says exactly that, and the split follows
+   * without a second field: the serialising share is
+   * `parallelServers ÷ (rpsPerReplica × p50)`, and congestion applies to that
+   * share alone. Neither reading is right on its own — treating the whole
+   * millisecond as single-server overstates Redis tenfold, and treating it as
+   * 50-way parallel says it never queues at all.
+   *
+   * A count of threads, event loops, or connections — not a slot ceiling.
+   * `concurrency` is how many requests may be ADMITTED and sits far above this.
+   */
+  parallelServers: NumericValue.optional(),
+
   /** Bounded queue in front of the component. Overflow → rejection, not infinite wait. */
   queueDepth: NumericValue.optional(),
   /** Utilisation at which it begins shedding rather than queueing (0–1). */
@@ -274,6 +304,7 @@ const CITED_CAPACITY_FIELDS = [
   "rpsPerReplica",
   "serviceTimeMs",
   "queueDepth",
+  "parallelServers",
   "hitRate",
   "costUnits",
 ] as const;
@@ -479,6 +510,32 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
         code: "custom",
         path: ["capacity", "concurrency"],
         message: `${String(slots)} slots cannot sustain ${String(rate)} rps at ${String(median)}ms — Little's Law needs ${needed.toFixed(1)}. Either the throughput is too high for this concurrency, or the concurrency is too low for that throughput.`,
+      });
+    }
+  }
+
+  /*
+   * The other side of the same law, and the one `parallelServers` can break.
+   *
+   * `rps × p50` is how many requests a replica holds at saturation, so it is
+   * also the MOST servers that can be busy at once. Declaring more than that
+   * asserts servers that are idle at the component's own stated capacity, which
+   * is not a configuration anyone has — it is an arithmetic mistake, and a
+   * silent one: the serialising share would exceed 1 and congestion would be
+   * applied to more service time than exists.
+   *
+   * Equal is the ordinary case rather than the boundary, because equal is what
+   * absent means. This fires only on a component that declares the field and
+   * gets it wrong upward.
+   */
+  const servers = component.capacity.parallelServers;
+  if (rate !== undefined && median !== undefined && servers !== undefined && median > 0) {
+    const inFlightAtCapacity = (rate * median) / 1000;
+    if (servers > inFlightAtCapacity) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["capacity", "parallelServers"],
+        message: `${String(servers)} parallel servers cannot all be busy at ${String(rate)} rps and ${String(median)}ms — Little's Law holds ${inFlightAtCapacity.toFixed(1)} in flight at capacity, so this many servers cannot be saturated by this component's own throughput.`,
       });
     }
   }

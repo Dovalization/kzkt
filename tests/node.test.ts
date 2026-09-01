@@ -44,6 +44,9 @@ const allFields: ComponentDefinition = {
     rpsPerReplica: 1000,
     serviceTimeMs: { p50: 12, p99: 45 },
     concurrency: 128,
+    // Not declared, so it resolves to the count held at saturation —
+    // `rpsPerReplica × p50`, which makes the contended share exactly 1.
+    parallelServers: 12,
     queueDepth: 512,
     hitRate: 0.5,
     baseErrorRate: 0.001,
@@ -225,6 +228,9 @@ describe("resolveCapacity", () => {
     rpsPerReplica: 1000,
     serviceTimeMs: { p50: 12, p99: 45 },
     concurrency: 128,
+    // Not declared, so it resolves to the count held at saturation —
+    // `rpsPerReplica × p50`, which makes the contended share exactly 1.
+    parallelServers: 12,
     queueDepth: 512,
     hitRate: 0.5,
     baseErrorRate: 0.001,
@@ -251,6 +257,8 @@ describe("resolveCapacity", () => {
       rpsPerReplica: 0,
       serviceTimeMs: { p50: 0, p99: 0 },
       concurrency: 0,
+      // No throughput and no service time, so nothing is held in flight.
+      parallelServers: 0,
       queueDepth: Infinity,
       shedAbove: 1,
       baseErrorRate: 0,

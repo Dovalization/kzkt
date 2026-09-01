@@ -72,6 +72,7 @@ capacity:
     p50: 1
     p99: 4
   concurrency: 4096
+  parallelServers: 1
   queueDepth: 512
   shedAbove: 0.95
   baseErrorRate: 0.0001
@@ -106,3 +107,9 @@ capacity:
       note: >-
         Memory-bound, and sized to hold a working set that cannot be evicted —
         so provisioned above the cache running the same engine.
+    parallelServers:
+      tier: vendor_claim
+      note: >-
+        The same single thread, because it is the same engine — it moves with
+        `cache.redis` for the reason `queueDepth` and `concurrency` do,
+        differing in archetype rather than in how a command is executed.
