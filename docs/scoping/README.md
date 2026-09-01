@@ -85,10 +85,15 @@ fleet and does not fire — five call kinds, all mapping onto the existing seven
 coverage. And fan-out, which nobody asked about, is ×1 on 62% of production caller-callee
 relationships against 86% in our corpus.
 
-§5 is the largest of them and was done rather than ranked: `queueingFactor` joined against
-observed CPU on 14 million instance-minutes. Production latency is FLAT to 80% CPU where
-`1/(1−ρ)` predicts 4.4×, and M/M/c with a `c` the registry already declares fits what is observed
-where `c = 1` does not. It is careful about what that establishes — CPU is not ρ, and the test
-cannot separate a pessimistic formula from a low proxy — but it questions the DISCIPLINE, which
-reaches `scope-solver-opportunities.md` §4, whose whole error analysis simulated a single server.
-§6 ranks what is left, §7 is what the data cannot reach, §8 is what would make any of it wrong.
+§5 is the longest and the most instructive, because it walks a finding up and then most of the
+way back down. `queueingFactor` joined against observed load looks flat where `1/(1−ρ)` predicts
+4.4×; a second test built to close the "CPU is not ρ" objection, on 9.5 million instance-minutes
+with no CPU in it, is flat too — and settles nothing, because it normalises by each instance's
+own peak and a peak is not a capacity. What the same data does establish is that **90% of
+production instance-minutes sit under 25% CPU**, so the striking divergence lives in a tail of
+about a thousand observations and the 5× headline is struck. The discipline question is left
+unresolved and, more usefully, shown to be unresolvable from a production trace: settling it
+needs a system driven to saturation on purpose. Kept as much for the method — a pre-registered
+interpretation that had to be disowned when the instrument turned out to be the flaw — as for the
+numbers. §6 ranks what is left, §7 is what the data cannot reach, §8 is what would make any of it
+wrong.

@@ -439,6 +439,12 @@ That does not make the arithmetic below wrong; it questions whether it was run a
 queue. The cancellation, the bracket and "the p99 is right anyway, and not by luck" all rest on
 the single-server assumption.
 
+**Read the follow-up before acting on that**, because it is weaker than this paragraph first
+made it sound. Both load proxies show flat latency and neither observes a system near capacity —
+90% of production instance-minutes sit under 25% CPU — so the striking divergence is in a tail of
+about a thousand observations, and the question is unresolved rather than answered. Settling it
+needs a system driven to saturation on purpose, which a production trace is not.
+
 The original reopening, which stands on its own terms: Not by `realtime.socket_server`, which ships `p50 == p99` and looked
 like the obvious candidate — the bounded-queue plateau binds on that component from the first
 request, so this approximation never runs there. By `serviceTimeP99Ms`, which shipped that

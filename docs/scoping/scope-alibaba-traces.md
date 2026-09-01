@@ -111,7 +111,7 @@ Call-tree depth is reassuring rather than surprising: 43% of traces are one leve
 16% three, and 92% are three or shallower. The shipped starters at three to four levels are the
 right shape.
 
-## 5. `queueingFactor`, against observed load — the discipline may be wrong
+## 5. `queueingFactor`, against observed load — and why the answer is "not from here"
 
 §5 of the first draft ranked this as the one worth doing, on the grounds that every error figure
 this project has about its own latency model comes from simulating the model against its own
@@ -171,42 +171,69 @@ Checked within services rather than across them, to control for the selection in
   M/M/1 over that range predicts about 1.7x
 ```
 
-### What this establishes, and what it does not
+### The request-based test, and why it does not rescue the finding
 
-**Established:** production latency does not inflate with CPU the way `1/(1−ρ)` predicts, and
-M/M/c with a `c` the registry already states does predict what is observed.
+The objection above was tested rather than argued: a load fraction built from `providerrpc_mcr`
+against each instance's own busiest minute, with no CPU in it. Ten chunks spread across the
+release, 9,568,193 usable instance-minutes over 370,696 instances, 70 million duplicate rows
+dropped.
 
-**Not established:** that `queueingFactor` is wrong by these factors. CPU utilisation is the
-closest OBSERVABLE to ρ and it is not ρ. The test cannot separate "the formula is too
-pessimistic" from "the proxy is too high", and it should not be quoted as if it could — see the
-objection below, which is the form of that doubt that would shrink this most.
+| load    |         n | observed | M/M/1 | M/M/16 |
+| ------- | --------: | -------: | ----: | -----: |
+| 0.0–0.1 | 1,716,575 |     1.00 |  1.05 |   1.00 |
+| 0.5–0.6 |   520,784 |     0.99 |  2.22 |   1.00 |
+| 0.9–1.0 | 1,163,600 |     1.04 | 20.00 |   1.98 |
 
-**What it does establish is a question about the DISCIPLINE rather than the constant**, and that
-question reaches further than the p50. `scope-solver-opportunities.md` §4's entire error
-analysis — the cancellation, the `[0.563, 0.988]` bracket, "the p99 is right anyway, and not by
-luck" — is a simulation of M/G/**1**. If the honest discipline is M/G/c, that analysis validated
-the model against the wrong queue, and its conclusion needs redoing rather than extending.
+Flat again. **And it settles nothing, because a peak is not a capacity.** If an instance's
+busiest observed minute is a tenth of what it could serve, then "load 0.9–1.0" on that scale is
+`ρ ≈ 0.1`, where M/M/1 predicts 1.11× against the 1.04× observed. The flat curve is exactly what
+the model predicts for a fleet that never approaches saturation, so the test cannot tell the two
+explanations apart. This was pre-registered as the measurement that would close the objection,
+and pre-registering it that way was a mistake — the flaw is in the instrument, not the result.
 
-The shapes differ in kind and not only in size: `1/(1−ρ)` is a hyperbola climbing from zero, and
-M/M/c is flat then a cliff. A model with the first shape reports a node degrading through the
-middle of its range, which is where `QUEUEING_UTILISATION = 0.7` sits.
+### What is actually established: the fleet runs nowhere near saturation
 
-**The objection that could still shrink this, and it cuts the other way.** If real
-`offered/capacity` runs FAR BELOW cpu — a service at 80% cpu that is at 30% of its request
-ceiling — then the model applied at its own ρ predicts 1.43× rather than 4.44×, and most of the
-gap closes. That is the live alternative, this test cannot rule it out, and it is the whole
-reason nothing should change on the strength of it. Settling it needs a capacity estimate in
-REQUESTS: `providerrpc_mcr` against each instance's own sustained peak over a long window, which
-is about twenty `MCRRTUpdate` chunks. One chunk holds three timestamps, so a single file cannot
-do it — the attempt produced a curve built entirely from the corrupt keys above, which is how
-they were found.
+The CPU distribution from the same join is the durable finding here, and it reframes everything
+above:
 
-**Weakest links, in order.** The top bins are thin — 223 observations at 0.80–0.85, against
-221,162 at 0.05–0.10, so almost all the evidence is at low load. The within-service check is
-26 services. `providerrpc_rt` is a per-minute aggregate, so this is a statement about the MEAN
-and says nothing about the tail, which is the number the tool leads with. And a load balancer
-shedding traffic from a hot instance would produce exactly this flatness for a reason that has
-nothing to do with queueing.
+| cpu       | share of instance-minutes |
+| --------- | ------------------------: |
+| under 15% |                    62.16% |
+| under 25% |                    89.88% |
+| under 35% |                    97.00% |
+| under 55% |                    99.61% |
+| **≥ 70%** |                **0.112%** |
+
+**Nine instance-minutes in ten are under 25% CPU.** At that utilisation `1/(1−ρ)` predicts about
+1.2× and the measurement is 1.00 — an overstatement of roughly twenty percent, not five hundred.
+
+So the headline this section carried on its first draft — a 5× divergence — **rests on about a
+thousand observations out of 863,655**, in the one regime where CPU is least defensible as a
+stand-in for ρ. It is struck. The table is left in place because it is what was measured, but it
+is a tail of the data and was quoted as though it were the body.
+
+### Where that leaves the discipline question
+
+**Unresolved, and now known to be unresolvable from this release.** Two independent load proxies
+both show flat latency; neither observes a system near capacity, and a model that is too
+pessimistic near ρ=1 is indistinguishable, in data like this, from a fleet that never goes there.
+
+What survives is narrower and still worth having:
+
+- **In the regime real fleets occupy**, the model overstates congestion modestly — call it 20% at
+  the median operating point. That is the safe direction and it is small.
+- **`queueingFactor` is a single-server formula applied to a fleet-level utilisation**, and the
+  registry already holds the `concurrency` that says how many servers there are. That remains an
+  odd thing to be true whatever this data says, because it is an argument from the model's own
+  fields rather than from measurement.
+- **The regime the scenarios teach in — 4×, 8×, 16× traffic, nodes past their ceiling — is the
+  one regime this dataset contains almost nothing of.** Which is not a criticism of the
+  scenarios. It is the reason a production trace cannot validate them.
+
+**What would resolve it** is latency from a system actually driven to saturation, which is a
+load-test artefact rather than a production trace. `DeathStarBench` and the Train-Ticket
+anomaly datasets are testbeds run to breaking point on purpose, and that is what makes them the
+right instrument for this question where a production fleet is the wrong one.
 
 ## 6. What else this dataset could check, ranked
 
