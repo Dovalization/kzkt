@@ -249,17 +249,46 @@ export const servedRates = (
  * `../workload` because the reading above the canvas quotes the same
  * numbers; this only groups them by the node they arrive at.
  */
-export const entryRates = (input: SolveInput): Map<string, SegmentRates> => {
+export const entryRates = (
+  input: SolveInput,
+  designIndex: DesignIndex,
+): Map<string, SegmentRates> => {
   const entries = new Map<string, SegmentRates>();
 
-  toSegmentEntryRates(input.workload, input.trafficFactor ?? 1).forEach((entry) => {
-    const atSource = entries.get(entry.source) ?? new Map<string, number>();
-    addSegmentRate(atSource, entry.segmentId, entry.rps);
-    entries.set(entry.source, atSource);
-  });
+  toSegmentEntryRates(input.workload, input.trafficFactor ?? 1)
+    // A segment whose `source` names no node injects nothing — `advanceRound`
+    // has always dropped it, because the target is not in the map it builds.
+    // Keeping it HERE was the defect: `systemMetrics` divides by the entry
+    // rates, so a phantom half of the traffic diluted availability to 0.95 on
+    // a design where every real request succeeded. Reachable by ordinary use,
+    // since removing a node repoints no workload and `assertDesignIntegrity`
+    // never sees one (invariant 4).
+    // `docs/scoping/scope-simulation-audit.md` P1.
+    .filter((entry) => designIndex.nodes.has(entry.source))
+    .forEach((entry) => {
+      const atSource = entries.get(entry.source) ?? new Map<string, number>();
+      addSegmentRate(atSource, entry.segmentId, entry.rps);
+      entries.set(entry.source, atSource);
+    });
 
   return entries;
 };
+
+/**
+ * Segments the design cannot carry, because nothing in it answers to the node
+ * they name.
+ *
+ * Dropping them silently is what `entryRates` used to do by accident and now
+ * does on purpose, so this is the half that keeps it from being silent — the
+ * traffic a reader declared and the board never showed.
+ */
+export const unreachedSegmentIds = (
+  input: SolveInput,
+  designIndex: DesignIndex,
+): readonly string[] =>
+  input.workload.segments
+    .filter((segment) => !designIndex.nodes.has(segment.source))
+    .map((segment) => segment.id);
 
 /** Every traffic segment id the workload declares, in declaration order. */
 export const toSegmentIds = (input: SolveInput): readonly string[] =>

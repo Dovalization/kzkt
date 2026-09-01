@@ -63,6 +63,27 @@ const solverVisibleDesign = (
   return nodes.every((node, index) => node === design.nodes[index]) ? design : { ...design, nodes };
 };
 
+/**
+ * The workload as the SOLVER sees it — the same argument `solverVisibleDesign`
+ * makes about text params, one field over.
+ *
+ * `label`, `color` and `payloadBytes` are the language layer's: nothing below
+ * `toSegmentEntryRates` reads any of them, so renaming a segment or recolouring
+ * it produced a different key for an identical answer. `payloadBytes` is here
+ * because no reader exists rather than because one was excluded, which is a
+ * different fact and worth knowing if one ever appears.
+ * `docs/scoping/scope-simulation-audit.md` P5.
+ */
+const solverVisibleWorkload = (workload: SolveInput["workload"]): unknown => ({
+  rps: workload.rps,
+  segments: workload.segments.map((segment) => ({
+    id: segment.id,
+    source: segment.source,
+    rate: segment.rate,
+    kind: segment.kind,
+  })),
+});
+
 export function solveKey(
   input: SolveInput,
   registrySnapshot: RegistrySnapshot,
@@ -70,7 +91,7 @@ export function solveKey(
 ): string {
   return JSON.stringify({
     design: canonicalDesignForm(solverVisibleDesign(input.design, components)),
-    workload: input.workload,
+    workload: solverVisibleWorkload(input.workload),
     registryVersion: input.registryVersion,
     // Included, unlike in `canonicalDesignForm`: the same topology under twice
     // the traffic is a different answer.

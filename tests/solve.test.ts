@@ -1745,6 +1745,43 @@ describe("param overrides", () => {
 describe("solveKey", () => {
   const snapshot = {};
 
+  it("ignores what only the language layer reads", () => {
+    /*
+     * `label`, `color` and `payloadBytes` are never read below
+     * `toSegmentEntryRates`, so renaming a segment or recolouring it was a
+     * cache miss for an identical answer — the same argument
+     * `solverVisibleDesign` already makes about text params, one field over.
+     * `docs/scoping/scope-simulation-audit.md` P5.
+     */
+    const named = (label: string, color?: string): SolveInput => ({
+      ...at(1),
+      workload: {
+        rps: 2000,
+        segments: [
+          { id: "s", label, source: "client", rate: { share: 1 }, ...(color ? { color } : {}) },
+        ],
+      },
+    });
+
+    expect(solveKey(named("Reads"), snapshot, REGISTRY)).toBe(
+      solveKey(named("User traffic", "#ff0000"), snapshot, REGISTRY),
+    );
+    // What the solver DOES read still separates them.
+    expect(solveKey(named("Reads"), snapshot, REGISTRY)).not.toBe(
+      solveKey(
+        {
+          ...at(1),
+          workload: {
+            rps: 2000,
+            segments: [{ id: "s", label: "Reads", source: "client", rate: { share: 0.5 } }],
+          },
+        },
+        snapshot,
+        REGISTRY,
+      ),
+    );
+  });
+
   it("changes when the traffic does, unlike the content hash", () => {
     expect(solveKey(at(1), snapshot, REGISTRY)).not.toBe(solveKey(at(8), snapshot, REGISTRY));
   });
@@ -2211,5 +2248,105 @@ describe("occupancy, where the ceiling is slots", () => {
 
     expect(comfortable?.queueDepth).toBe(0);
     expect(comfortable?.occupancy?.inFlight).toBeGreaterThan(0);
+  });
+});
+
+describe("traffic the design cannot carry", () => {
+  it("does not count a segment whose source is not in the design", () => {
+    /*
+     * `advanceRound` has always dropped such a segment — the node it names is
+     * not in the map it builds — but `entryRates` still injected it, and
+     * `systemMetrics` divides by the entry rates. So a phantom half of the
+     * traffic diluted availability to 0.95 on a design where every real
+     * request succeeded, and inflated the headline throughput to match.
+     *
+     * Reachable by ordinary use: removing a node repoints no workload, and
+     * `assertDesignIntegrity` never sees one (invariant 4).
+     * `docs/scoping/scope-simulation-audit.md` P1.
+     */
+    const halfPhantom: SolveInput = {
+      ...at(1),
+      workload: {
+        rps: 4000,
+        segments: [
+          { id: "real", label: "Real", source: "client", rate: { share: 0.5 } },
+          { id: "ghost", label: "Ghost", source: "deleted-node", rate: { share: 0.5 } },
+        ],
+      },
+    };
+    const result = solve(halfPhantom, components);
+
+    expect(result.system.totalRps).toBeCloseTo(2000, 6);
+    expect(result.system.errorRate).toBeLessThan(0.01);
+  });
+
+  it("says so rather than dropping it quietly", () => {
+    // The half that keeps the filter honest: traffic a reader declared and the
+    // board never showed is exactly the "serene, entirely wrong zero" the
+    // scenario suite was written against.
+    const withGhost: SolveInput = {
+      ...at(1),
+      workload: {
+        rps: 2000,
+        segments: [{ id: "ghost", label: "Ghost", source: "deleted-node", rate: { share: 1 } }],
+      },
+    };
+    const finding = solve(withGhost, components).findings.find(
+      (each) => each.ruleId === "solve.segment-source-missing",
+    );
+
+    expect(finding?.message).toContain("ghost");
+    expect(solve(at(1), components).findings).toEqual([]);
+  });
+});
+
+describe("a graph deeper than the iteration budget", () => {
+  /**
+   * Sixty-four passes is the cap, and load takes one pass per hop, so a chain
+   * longer than that runs out before it reaches the end. It is not a loop and
+   * nothing in it is over capacity — the finding used to claim both.
+   * `docs/scoping/scope-simulation-audit.md` P2.
+   */
+  const longChain = (hops: number): Design => ({
+    schema: "sdc/design@1",
+    title: "A long chain",
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      ...Array.from({ length: hops }, (_, index) => ({
+        id: `s${String(index)}`,
+        component: "compute.app_server",
+        replicas: 4,
+      })),
+    ],
+    edges: [
+      edge("client-s0", "client", "s0"),
+      ...Array.from({ length: hops - 1 }, (_, index) =>
+        edge(
+          `s${String(index)}-s${String(index + 1)}`,
+          `s${String(index)}`,
+          `s${String(index + 1)}`,
+        ),
+      ),
+    ],
+  });
+
+  it("does not report a node under half load as over capacity", () => {
+    const result = solve(at(1, longChain(70)), components);
+    const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
+
+    expect(isSettled(result)).toBe(false);
+    expect(finding).toBeDefined();
+    // Every node here is well inside its ceiling; the old arm named the
+    // busiest one and called the number a utilisation.
+    expect(finding?.message).not.toContain("its own capacity");
+  });
+
+  it("does not call a chain a loop", () => {
+    const finding = solve(at(1, longChain(70)), components).findings.find(
+      (each) => each.ruleId === "solve.did-not-converge",
+    );
+
+    expect(finding?.message).toContain("deeper than the iteration budget");
+    expect(finding?.message).not.toContain("loop");
   });
 });

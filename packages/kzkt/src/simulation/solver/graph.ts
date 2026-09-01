@@ -439,7 +439,13 @@ export const divergenceAt = (
     const capacity = capacityAt(entry, offeredHere);
     if (capacity.effectiveRps <= 0) return 0;
 
-    return offeredHere / capacity.effectiveRps;
+    // AT or past its ceiling, not merely on the way there. `highestScoring`
+    // accepts any positive score, so a 70-node acyclic chain reported its first
+    // node as over-capacity at 17% — the arm claimed the word on the strength
+    // of the node being busiest rather than being full.
+    // `docs/scoping/scope-simulation-audit.md` P2.
+    const utilisation = offeredHere / capacity.effectiveRps;
+    return utilisation >= 1 ? utilisation : 0;
   });
 
   if (mostOverCapacity) {

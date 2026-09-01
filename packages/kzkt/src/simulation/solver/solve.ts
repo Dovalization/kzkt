@@ -1,6 +1,12 @@
 import { toWriteSegmentIds } from "../workload";
 import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
-import { buildDesignIndex, capacityAt, entryRates, toSegmentIds } from "./design-index";
+import {
+  buildDesignIndex,
+  capacityAt,
+  entryRates,
+  toSegmentIds,
+  unreachedSegmentIds,
+} from "./design-index";
 import { edgeStates } from "./edge";
 import { type Flow, propagate } from "./graph";
 import { interpolateP95 } from "./lognormal";
@@ -43,7 +49,8 @@ export interface SolveOptions {
 
 export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
   const designIndex = buildDesignIndex(input.design, components, toWriteSegmentIds(input.workload));
-  const entries = entryRates(input);
+  const entries = entryRates(input, designIndex);
+  const unreached = unreachedSegmentIds(input, designIndex);
   const segmentIds = toSegmentIds(input);
   const flow = propagate(designIndex, entries, segmentIds);
 
@@ -142,7 +149,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     nodes,
     edges,
     system: systemMetrics(nodes, entries, flow.latencyP50ByNodeSegment, flow.failureByNodeSegment),
-    findings: solveFindings(flow),
+    findings: solveFindings(flow, unreached),
   };
 }
 
@@ -263,6 +270,8 @@ const systemMetrics = (
 /** Everything an iteration fact may look at. Read-only: nothing here changes a number. */
 interface SolveFacts {
   flow: Flow;
+  /** Segments whose `source` names no node in this design — see `entryRates`. */
+  unreachedSegmentIds: readonly string[];
 }
 
 interface SolveFinding {
@@ -353,11 +362,26 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load never settles",
     message: (facts) =>
-      `Load keeps growing each pass — nothing in this loop has a capacity ceiling.${worstClause(facts)}`,
+      `Load keeps growing each pass — ${
+        facts.flow.cycleNodeIds.length > 0
+          ? "nothing in this loop has a capacity ceiling"
+          : "the graph is deeper than the iteration budget"
+      }.${worstClause(facts)}`,
     explain:
-      "A cycle feeds load back into itself and none of the nodes on it declare a throughput limit, so there is nothing to bound it. The numbers below are the last pass rather than a settled answer. A loop between nodes that DO have limits settles on its own, into mutual saturation.",
+      "A cycle feeds load back into itself and none of the nodes on it declare a throughput limit, so there is nothing to bound it. The numbers below are the last pass rather than a settled answer. A loop between nodes that DO have limits settles on its own, into mutual saturation. With no cycle at all the cause is length rather than feedback: load takes one pass per hop, and a chain longer than the iteration budget runs out of passes before it reaches the end.",
     when: ({ flow }) => flow.outcome === "growing",
     subjects: divergentNode,
+  },
+  {
+    ruleId: "solve.segment-source-missing",
+    severity: "error",
+    title: "Declared traffic that never enters",
+    message: ({ unreachedSegmentIds }) =>
+      `${unreachedSegmentIds.length === 1 ? "A traffic segment names" : `${String(unreachedSegmentIds.length)} traffic segments name`} a node this design does not have, so ${unreachedSegmentIds.length === 1 ? "it carries" : "they carry"} nothing: ${unreachedSegmentIds.join(", ")}.`,
+    explain:
+      "A workload segment enters at the node its `source` names. Nothing matches, so the segment injects no load at all — and because the workload is not part of the design (invariant 4), removing a node does not repoint one. Point it at a node that exists, or drop it. Until then every headline number describes the traffic that DID enter, which is less than the workload says it declared.",
+    when: ({ unreachedSegmentIds }) => unreachedSegmentIds.length > 0,
+    subjects: () => [],
   },
   {
     ruleId: "solve.oscillates",
@@ -401,8 +425,8 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   },
 ];
 
-const solveFindings = (flow: Flow): Finding[] => {
-  const facts: SolveFacts = { flow };
+const solveFindings = (flow: Flow, unreachedSegmentIds: readonly string[]): Finding[] => {
+  const facts: SolveFacts = { flow, unreachedSegmentIds };
 
   return SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
     ({ ruleId, severity, title, message, explain, subjects }) => ({

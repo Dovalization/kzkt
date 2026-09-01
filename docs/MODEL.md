@@ -499,8 +499,8 @@ signed off, not landed, so all but the last of these are still open.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
 3. ~~Breaker, `shed` and budget scale a quantile by a population fraction.~~ **Fixed** — §3.4.
 4. `exceedance` reads a zero-width pair as an exponential — §3.5.
-5. A workload source outside the design dilutes availability — §5.
-6. The iteration cap misreports a deep acyclic design as a loop — §4.
+5. ~~A workload source outside the design dilutes availability.~~ **Fixed** — §5.
+6. ~~The iteration cap misreports a deep acyclic design as a loop.~~ **Fixed** — §4.
 7. Fan-out is retried as a batch in the wait and per call in load and failure — §3.4.
 8. The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue — §1.3.
 9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
