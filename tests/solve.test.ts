@@ -139,6 +139,49 @@ describe("saturation", () => {
     expect(insideBand?.servedRps).toBeLessThan(insideBand?.offeredRps ?? 0);
   });
 
+  it("does not call a node shedding while it serves every request", () => {
+    /*
+     * `toStatus` and `servedFraction` read one threshold, and they have to read
+     * it the same way. The served rate is capped at `effectiveRps × shedAbove`,
+     * so a node sitting exactly ON its threshold serves everything it was
+     * offered; the status said `shedding` there anyway.
+     *
+     * Not a knife edge, which is why it earns a test. A node whose upstream's
+     * shed cap equals its own capacity times its own threshold lands on the
+     * threshold EXACTLY and never leaves — two app servers of the same size in
+     * a chain do it, because the first is capped at 95% of a capacity the
+     * second also has. Found on a real board reading `Shedding 95%` beside
+     * `Shed 0.0%`, identical from 3× to 16×.
+     * `docs/scoping/scope-simulation-audit.md` N9.
+     */
+    const twoOfTheSame: Design = {
+      schema: "sdc/design@1",
+      title: "Same component, twice",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "first", component: "compute.app_server", replicas: 2 },
+        { id: "second", component: "compute.app_server", replicas: 2 },
+      ],
+      edges: [edge("client-first", "client", "first"), edge("first-second", "first", "second")],
+    };
+    const shedAbove = REGISTRY.get("compute.app_server")?.capacity?.shedAbove;
+
+    expect(shedAbove).toBe(0.95);
+
+    // Every rung past the first node's saturation, not one of them — the pin is
+    // what makes the contradiction permanent rather than a crossing.
+    [3, 4, 8, 16].forEach((trafficFactor) => {
+      const second = solve(at(trafficFactor, twoOfTheSame), components).nodes.second;
+      if (!second) throw new Error("second should be in the result");
+
+      expect(second.utilisation).toBe(shedAbove);
+      expect(second.servedRps).toBe(second.offeredRps);
+      // `queueing`, and the word is earned: 36 servers at 95% inflate the tail
+      // to 62ms against a declared 45ms. What it is not doing is shedding.
+      expect(second.status).toBe("queueing");
+    });
+  });
+
   it("sheds every segment in proportion rather than choosing between them", () => {
     // `servedFraction` computes one fraction and applies it to the whole
     // vector, which was a decision — "picking which segment to sacrifice is

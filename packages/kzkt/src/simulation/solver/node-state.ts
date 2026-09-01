@@ -149,7 +149,16 @@ export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState
   if (offeredRps <= 0) return "idle";
   if (!hasCapacity) return "healthy";
   if (utilisation >= 1) return "saturated";
-  if (utilisation >= resolved.shedAbove) return "shedding";
+  // STRICTLY above, because `servedFraction` is: it caps served at
+  // `effectiveRps × shedAbove`, so a node sitting exactly ON its threshold
+  // serves every request it was offered. Read inclusively here, the two
+  // disagreed — and not at a knife edge. Any node whose upstream's shed cap
+  // equals its own capacity times its own threshold lands on it EXACTLY and
+  // stays, at every traffic level above the upstream's saturation. Two app
+  // servers in a chain do it, which is how it was found: a card reading
+  // `Shedding 95%` beside `Shed 0.0%`, unchanged from 3x to 16x.
+  // `docs/scoping/scope-simulation-audit.md` N9.
+  if (utilisation > resolved.shedAbove) return "shedding";
   // Little's Law: a node whose in-flight work exceeds its concurrency is
   // queueing even with throughput headroom — which is how a healthy-looking
   // service ends up stuck behind a saturated database it calls synchronously.

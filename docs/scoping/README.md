@@ -127,5 +127,7 @@ found `walk.ts` explaining a right number with the mechanism from the wrong regi
 per-component table showing every scenario stepping at the shed threshold, for two findings in
 the unsafe direction that no test had caught (a breaker halving a p99 that should fall by a
 sixth; a write charge that reaches the status and nothing else), and for the seventeen
-decisions it leaves waiting rather than takes — each priced, each with a recommendation, none
-landed.
+decisions it leaves waiting rather than takes — each priced, each with a recommendation. One is
+landed: a node that read `shedding` while serving every request, found by opening the board after
+1,926 tests had passed over it, and pinned at exactly its own threshold by any upstream of the
+same size.

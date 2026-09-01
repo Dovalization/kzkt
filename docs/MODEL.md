@@ -145,8 +145,16 @@ behaviour. Reproduced: `storage.sql` × 4 at 12,000 writes/s reports utilisation
 | `idle`      | offered nothing                                     | Nothing moving     |
 | `healthy`   | no ceiling at all (a source), or none of the below  | Keeping up         |
 | `saturated` | ρ ≥ 1                                               | Losing requests    |
-| `shedding`  | ρ ≥ `shedAbove`                                     | Refusing new work  |
+| `shedding`  | ρ > `shedAbove`                                     | Refusing new work  |
 | `queueing`  | ρ ≥ 0.7 **or** in-flight ≥ `concurrency × replicas` | Waiting            |
+
+**Strictly above, because `servedFraction` is.** The served rate is capped at `effectiveRps ×
+shedAbove`, so a node sitting exactly on its threshold serves everything it was offered. Read
+inclusively, the two halves of one threshold disagreed — and not at a knife edge: a node whose
+upstream's shed cap equals its own capacity times its own threshold lands on it exactly and stays
+there at every traffic level above the upstream's saturation. Two app servers of the same size in
+a chain do it, and a real board showed `Shedding 95%` beside `Shed 0.0%`, unchanged from 3× to
+16×. `docs/scoping/scope-simulation-audit.md` N9.
 
 The 0.7 was chosen when congestion at 0.7 was 3.3×. Under the current model it is 1.00 to 1.05
 on every component, so the word "Waiting" is now a headroom label rather than a modelled
@@ -468,8 +476,8 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/scoping/scope-simulation-audit.md`, which also holds the options and the recommendation
-for each one that moves a solver number. **None of them is fixed here**; the standing rule is
-that a solver number move is signed off, not landed.
+for each one that moves a solver number. The standing rule is that a solver number move is
+signed off, not landed, so all but the last of these are still open.
 
 1. Write cost reaches status only — §1.4.
 2. The drain plateau fires at the shed threshold — §2.4.
@@ -483,3 +491,6 @@ that a solver number move is signed off, not landed.
 10. The skewed drain is fleet-sized — §2.4.
 11. The `queueing` word at 0.7 — §1.5.
 12. The p50 understated at wide parallelism — §2.3.
+13. ~~A node reads `shedding` while serving every request.~~ **Fixed** — §1.5. It was the one
+    defect found by opening the board rather than by reading the code, and the only one of the
+    thirteen whose repair moved nothing in the test suite.

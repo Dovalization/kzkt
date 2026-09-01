@@ -141,6 +141,20 @@ behaviour is unchanged. The parity header's "moved nothing in the corpus" was tr
 corpus has no case. Seen independently in the scenario sweep: `checkout`'s `ledger` at 8×
 reports ρ 1.62 and sheds nothing.
 
+**N9 — A node reads `shedding` while serving every request (medium; FIXED, see §4).** Found by
+opening the board rather than by a test, which is the Phase 40 lesson arriving on schedule. An
+imported design showed `inventory-db` at `Shedding 95%` with `Shed 0.0%` on the next line, and a
+tail of 62.0ms against a declared 45.0ms with `Queued 0` beside it. `toStatus` read the threshold
+inclusively and `servedFraction` caps served at `effectiveRps × shedAbove`, so a node exactly ON
+its threshold served everything and was called a shedder.
+
+**Not a boundary crossing — a pin.** Reproduced with two app servers of the same size in a chain:
+once the first saturates it is capped at 95% of a capacity the second also has, so the second
+lands on `0.9500000000` and sheds `0.0000000000%`, unchanged at 3×, 4×, 8× and 16×. Any pair
+where the upstream's shed cap equals the downstream's capacity times its own threshold does this,
+permanently. The reproduction is now `tests/solve.test.ts`, "does not call a node shedding while
+it serves every request", and reverting the fix fails it.
+
 **N2 — `skewPenalty` breaks its promise under writes (medium).** `storage.nosql` × 8, keySkew
 0.5, writes only: `utilisation / evenlyDistributedUtilisation` is 5.0 and `skewPenalty` reads
 2.5, because the counterfactual uses uncharged offered load. `datastore.hot-partition`'s "the
@@ -260,20 +274,28 @@ Verified sound: the convergence crossover arithmetic (1e-4 × 5,000 = 0.5); the 
 eigenvalue argument; `queueDepth` absent from loss (M/M/1/K); the headline maxima as recorded
 decisions; entry-weighted error rate; `trafficFactor` on shares only.
 
-## 4. Fixed in this commit — documentation only, no number moved
+## 4. What has landed
 
-- `walk.ts`: the mechanism behind the mean-factor's quantile error, rewritten from §1.
-- `node.ts`: `writeCostMultiplier`'s docstring now describes `copiesPerShard` (N3). The
-  hardcoded `2.326` in `serviceTimeVariability` was going to become `lognormal.ts`'s own
-  `toSigma`, which that file argues for; it moves a fat-tail fixture in `tests/solve.test.ts`
-  by 0.006% and so waits in §5 with the rest, with a comment saying why it stays.
-- `graph.ts`, `solve.ts`: "the one non-monotonicity" names autoscaling as the second (P3).
-- `component.ts`: the `queueDepth` citation note said the plateau takes over at 0.7–0.85; it
-  takes over at the shed threshold today (§2).
-- `output.ts`: `skewPenalty` says which utilisation it is the ratio of (N2).
-- `CLAUDE.md`: the third number said the M/M/1 factor "has not moved"; it has, and the entry
-  now says what replaced it and what is still known to be wrong.
-- `scope-queueing-discipline.md` §15: what landed, pointing here.
+**`bfe1e6e` — documentation only, no number moved.** The stale mechanism in `walk.ts` (§1); the
+`writeCostMultiplier` docstring, which said sharded stores return 1 while the code charges
+`copiesPerShard` (N3); "the one non-monotonicity" in `graph.ts` and `solve.ts`, which autoscaling
+had made a second one (P3); the `queueDepth` citation note, which dated the plateau's takeover to
+the old factor (§2); `skewPenalty`'s promise in `output.ts` (N2); `CLAUDE.md`'s third number,
+which said the M/M/1 factor had not moved. The hardcoded `2.326` in `serviceTimeVariability` was
+going to become `lognormal.ts`'s own `toSigma`, which that file argues for; it moves a fat-tail
+fixture by 0.006% and so waits in §5 with the rest, with a comment saying why it stays.
+
+**The shedding threshold, strict (N9).** `toStatus` now reads `utilisation > shedAbove` where it
+read `>=`, so it agrees with `servedFraction` about a node sitting on its threshold. One
+character. It is a coherence fix rather than a model change — the two halves of one threshold
+disagreed, and the served side is the one that matches what the schema says the field means — but
+it does change a `status`, so it is recorded here rather than folded into the documentation
+commit. **Blast radius is zero: all 1,926 tests passed before the guard was added.** The node in
+the reproduction now reads `queueing` at 95%, which is earned — thirty-six servers at that load
+inflate the tail to 62ms against a declared 45ms.
+
+It leaves one contradiction on that same card, and this is the cleanest example of it: `Queued 0`
+beside seventeen milliseconds of queue in the latency (N4).
 
 ## 5. Waiting for sign-off — each moves a solver number
 
@@ -300,12 +322,24 @@ Ranked by severity × confidence. "Moves" is the blast radius on the shipped cor
 | 18  | `serviceTimeVariability` reads `toSigma` rather than a hardcoded `2.326`                                                                                                       | XS   | one fat-tail fixture by 0.006%; nothing gated at `Cs² = 1`                                                                                     | Do it; one z-score, spelled once.                                                                                                              |
 | 17  | A port on `Edge.from` for caches (`misses` \| `all`) (P6); unawaited async loss on a surface (P7); delete or wire `payloadBytes` (P8)                                          | M    | design questions rather than number moves                                                                                                      | Scope separately.                                                                                                                              |
 
-## 6. What this audit did not do
+## 6. What this audit did and did not do
 
-It did not run the story suite or open the app. Phase 40's lesson applies: a unit test checks
-a value is passed through, never whether it is worth passing, and several findings here — the
-`queueing` word, the card's queue figure, the step at the shed threshold — are about what a
-reader sees. It did not benchmark anything against a real service; every "sim" figure is the
-virtual-clock M/G/c, which is exact for the queue it models and silent about pool limits,
-pauses and the ordinary interference a real service has. And it did not re-derive the
+**It opened the app, and that is where N9 came from.** Phase 40's rule is that a unit test checks
+a value is passed through and never whether it is worth passing, and 1,926 tests had passed over
+a card that said a node was shedding and shedding nothing. Three of the findings here are about
+what a reader sees — the `queueing` word, the card's queue figure, and N9 — and only the last was
+visible from the code alone once someone looked at a board.
+
+Two things the board also settled, both against my own framing. The `queueing` word is **earned**
+at the top of the range and on the blocked branch: the sweep reports "App Server starts queueing ·
+46%", which is the concurrency branch doing honest work, and N9's node queues for real at 95%.
+The word is thin only in the middle of the range, which argues for moving the utilisation
+threshold rather than renaming anything (§5 item 8). And the band between 0.7 and `shedAbove` is
+**rarer than the tables suggest** on a real design: upstream caps propagate, so an imported
+design's nodes jumped from healthy at half load straight to the shed threshold with nothing in
+between.
+
+It did not run the story suite. It did not benchmark anything against a real service; every "sim"
+figure is the virtual-clock M/G/c, which is exact for the queue it models and silent about pool
+limits, pauses and the ordinary interference a real service has. And it did not re-derive the
 scenarios' thresholds, which wait on item 2.
