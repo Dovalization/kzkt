@@ -97,3 +97,17 @@ needs a system driven to saturation on purpose. Kept as much for the method — 
 interpretation that had to be disowned when the instrument turned out to be the flaw — as for the
 numbers. §6 ranks what is left, §7 is what the data cannot reach, §8 is what would make any of it
 wrong.
+
+**`scope-queueing-discipline.md` is the ninth kind: the question its predecessor declared
+unanswerable, answered by building the instrument instead of finding one.** Dated 2026-09-01.
+`scope-alibaba-traces.md` §5 established that no production trace can settle whether
+`queueingFactor` is too pessimistic, because both of its load proxies failed the same way — CPU
+is not ρ, and an instance's busiest minute is not its capacity. A testbed has no such problem:
+`testbeds/saturation.mjs` is a real bounded-concurrency server where ρ is exact by construction.
+At ρ=0.9 one slot measures 38× and sixteen slots 1.93×, against a model that says 10× for both,
+and the single-server rows match the model closely — which is what says the rig measures queueing
+rather than something else. Kept for the finding that follows: the parallelism is not a missing
+field, it is `rpsPerReplica × serviceTimeMs.p50`, and every component in the registry implies one
+between 15 and 200. §3 states the assumption that would shrink it before anyone acts, §4 is what
+the change would do to the BOARD rather than to the numbers, and §5 recommends a reading exercise
+costing nothing that decides whether any of it is real.

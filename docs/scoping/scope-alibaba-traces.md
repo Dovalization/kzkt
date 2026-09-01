@@ -230,10 +230,19 @@ What survives is narrower and still worth having:
   one regime this dataset contains almost nothing of.** Which is not a criticism of the
   scenarios. It is the reason a production trace cannot validate them.
 
-**What would resolve it** is latency from a system actually driven to saturation, which is a
-load-test artefact rather than a production trace. `DeathStarBench` and the Train-Ticket
-anomaly datasets are testbeds run to breaking point on purpose, and that is what makes them the
-right instrument for this question where a production fleet is the wrong one.
+~~**What would resolve it**~~ — **resolved 2026-09-01 in a testbed; see
+`scope-queueing-discipline.md`.** The instrument was smaller than the datasets named below: a
+bounded-concurrency server with a known `c` and an exactly known ρ, which is the one setup where
+neither of this file's two failed proxies can recur. At ρ=0.9 a single server measures 38× and a
+sixteen-slot server 1.93×, where `queueingFactor` says 10× for both — so the shape depends on
+parallelism, and every component here implies a `c` between 15 and 200.
+
+The original note, kept because the reasoning about instruments was right:
+
+> What would resolve it is latency from a system actually driven to saturation, which is a
+> load-test artefact rather than a production trace. `DeathStarBench` and the Train-Ticket
+> anomaly datasets are testbeds run to breaking point on purpose, and that is what makes them the
+> right instrument for this question where a production fleet is the wrong one.
 
 ## 6. What else this dataset could check, ranked
 
