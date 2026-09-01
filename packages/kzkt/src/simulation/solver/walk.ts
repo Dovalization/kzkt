@@ -14,7 +14,7 @@ import {
 } from "./edge";
 import { maxOfN, TRACKS } from "./lognormal";
 import { scaledReplicas } from "./node";
-import { queueingFactor } from "./node";
+import { hasMeasuredServiceTime, nodeCongestion, nodeLatencyMs } from "./node";
 
 import type { DesignIndex } from "./design-index";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
@@ -187,25 +187,37 @@ function walkNode(
   // by what gets in.
   const running = entry ? capacityAt(entry, offeredTotal) : undefined;
   const utilisation = running && running.effectiveRps > 0 ? servedTotal / running.effectiveRps : 0;
-  // Both quantiles inflate by the same queueing factor. That is exact for
+  // Both quantiles inflate by the same congestion factor, which is exact for
   // M/M/1 — an exponential sojourn time stretches every quantile by 1/(1−ρ) —
-  // and this model's service time is log-normal, not exponential, so it is an
-  // approximation whose error was measured rather than assumed.
+  // and an approximation everywhere else. This model's service is log-normal
+  // and its components are wide, so the error was measured rather than assumed.
   //
-  // **The p99 survives it, and not by luck.** Two errors cancel: the M/M/1
-  // factor overstates delay for service less variable than exponential (every
-  // shipped component has C² between 0.38 and 0.81), while holding the tail
-  // width fixed understates it, since real queueing widens a distribution
-  // toward the exponential as it fills. Simulated against M/G/1, the p99 lands
-  // within −3% to +12% at every utilisation up to 0.95, and a timeout set at
-  // the p99 fires within half a percentage point of the 1% it is calibrated to.
+  // **It overstates the p99, by 0% at half load and up to 40% at ρ = 0.95**,
+  // simulated per component against its own declared parallelism and tail
+  // (`docs/scoping/testbeds/`). Overstating is the safe direction, and the
+  // narrow components are the loose end: `storage.vector` at 15 servers is the
+  // worst row, `cache.cdn` at 200 the tightest.
   //
-  // What the approximation costs is the p50, overstated by 15–73%, and the mean
-  // with it by 7–41%. Both feed occupancy rather than the timeout rate, and
-  // both overstate — the safe direction. `docs/scoping/scope-solver-opportunities.md` §4
-  // has the derivation, including why the cancellation holds for exactly the
-  // range of shape parameters a plausible service time has.
-  const congestion = queueingFactor(utilisation);
+  // The cause is the one thing this factor cannot express. Real queueing widens
+  // a distribution as it fills — the p99 grows faster than the p50 — and
+  // scaling both by one number holds the shape fixed. Kingman's `Cs²` describes
+  // the SERVICE, not the sojourn time under load, so the widening is unmodelled
+  // and the mean-derived factor lands above the true p99 multiplier.
+  //
+  // What this replaced was not close. `1 / (1 − ρ)` is the single-server case,
+  // and every component here holds 15 to 200 requests at once, so its p99 error
+  // on the same simulations runs **+96% to +1920%** — a factor of ten at ρ =
+  // 0.9 on an app server. The comment this replaces claimed −3% to +12%, which
+  // was honest about a different question: how well quantile scaling holds for
+  // an M/G/1 queue. These are not M/G/1 queues, and that was the finding.
+  // `docs/scoping/scope-queueing-discipline.md`
+  const congestion = entry
+    ? nodeCongestion(
+        entry.resolved,
+        utilisation,
+        hasMeasuredServiceTime(entry.node, entry.component),
+      )
+    : 1;
 
   // A bounded queue cannot hold more wait than its own drain time. At the
   // ceiling, a request's worst case is the whole declared queue ahead of it,
@@ -226,8 +238,32 @@ function walkNode(
 
   const serviceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
   const serviceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;
-  const nodeP99 = Math.min(serviceP99 * congestion, serviceP99 + drainMs);
-  const nodeP50 = Math.min(serviceP50 * congestion, serviceP50 + drainMs);
+
+  /*
+   * A full queue is STATED here rather than left to emerge, and it has to be.
+   *
+   * This was `min(service × congestion, service + drainMs)`, which reached the
+   * drain time only because `1 / (1 − ρ)` ran away to 66× and the `min` then
+   * had to pick the queue. A parallel server's congestion does not run away —
+   * 36 servers at the shed threshold inflate by 1.12 — so the same `min` picked
+   * the congestion branch and reported a node at 323% offered load as 20ms,
+   * two milliseconds above its unloaded p99, while it shed seven requests in
+   * ten. The old expression was carrying a claim it could no longer make.
+   *
+   * `congestion` cannot say a queue is full, and not by oversight: it runs on
+   * the SERVED rate, which `shedAbove` holds below one by construction, so a
+   * node at any overload reports the utilisation of the traffic it let in.
+   * Shedding is the observable that means the queue is full — a request is only
+   * refused because there is no room for it — so that is what the branch reads.
+   *
+   * An undeclared queue has no drain time to plateau at, and there the served
+   * utilisation IS the answer: the accepted requests' wait is bounded by
+   * `shedAbove` and nothing else, which is what `bounds the survivors' latency`
+   * pins.
+   */
+  const isQueueFull = servedTotal < offeredTotal;
+  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isQueueFull);
+  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isQueueFull);
 
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);

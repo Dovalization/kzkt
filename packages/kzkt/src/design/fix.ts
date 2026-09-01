@@ -1,7 +1,13 @@
 import { solve } from "kzkt/simulation/solver";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance } from "kzkt/simulation/solver/lognormal";
-import { queueingFactor, resolveCapacity, toCapacity } from "kzkt/simulation/solver/node";
+import {
+  hasMeasuredServiceTime,
+  nodeCongestion,
+  nodeLatencyMs,
+  resolveCapacity,
+  toCapacity,
+} from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";
 import { edgeById, nodeById } from "./lookup";
@@ -380,16 +386,16 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
     const effectiveRps = effectiveNodeRps(resolved, replicas, atShardCount);
     if (effectiveRps <= 0) return false;
     const servedRps = Math.min(offeredRps, effectiveRps * resolved.shedAbove);
-    const congestion = queueingFactor(servedRps / effectiveRps);
+    const congestion = nodeCongestion(
+      resolved,
+      servedRps / effectiveRps,
+      hasMeasuredServiceTime(toNode, components.get(toNode.component)),
+    );
     const drainMs = ((resolved.queueDepth * replicas) / effectiveRps) * 1000;
-    const nodeP99 = Math.min(
-      resolved.serviceTimeMs.p99 * congestion,
-      resolved.serviceTimeMs.p99 + drainMs,
-    );
-    const nodeP50 = Math.min(
-      resolved.serviceTimeMs.p50 * congestion,
-      resolved.serviceTimeMs.p50 + drainMs,
-    );
+    const isQueueFull = servedRps < offeredRps;
+    const nodeP99 = nodeLatencyMs(resolved.serviceTimeMs.p99, congestion, drainMs, isQueueFull);
+    const nodeP50 = nodeLatencyMs(resolved.serviceTimeMs.p50, congestion, drainMs, isQueueFull);
+
     return exceedance(nodeP50, nodeP99, timeoutMs) < threshold;
   };
 

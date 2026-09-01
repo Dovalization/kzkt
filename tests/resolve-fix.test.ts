@@ -473,7 +473,7 @@ describe("resolveFix", () => {
     expect(subject).toEqual({ kind: "edge", id: "client-api" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "api", replicas: 6 },
+      { op: "setReplicas", nodeId: "api", replicas: 3 },
     ]);
 
     const repaired = applyFix(
@@ -481,6 +481,12 @@ describe("resolveFix", () => {
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
     expect(findingsAt(rule, repaired, 4)).toEqual([]);
+
+    // Three and not six, because congestion stopped assuming one server — and
+    // SMALLEST is the resolver's contract, so two has to still fire. Without
+    // this the assertion above would pass for any number that happens to work.
+    const twoReplicas = applyFix(design, [{ op: "setReplicas", nodeId: "api", replicas: 2 }]);
+    expect(findingsAt(rule, twoReplicas, 4)).not.toEqual([]);
   });
 
   it("breaker.would-be-tripping: raises shardCount too, past the leader bound", () => {

@@ -304,11 +304,12 @@ describe("per-segment wait", () => {
     const read = state?.bySegment?.read;
     const write = state?.bySegment?.write;
 
-    // The store answers in 18.8ms, so the 8ms timeout truncates reads and the
-    // 400ms one leaves writes alone. One edge, two waits, and the headline
-    // above can only report one of them.
+    // The store answers in 18ms — its own p99, with no congestion on top,
+    // because a 36-way store at this load does not queue — so the 8ms timeout
+    // truncates reads and the 400ms one leaves writes alone. One edge, two
+    // waits, and the headline above can only report one of them.
     expect(read?.waitMs?.p99 ?? 0).toBeCloseTo(8, 9);
-    expect(write?.waitMs?.p99 ?? 0).toBeCloseTo(18.782608695652172, 9);
+    expect(write?.waitMs?.p99 ?? 0).toBeCloseTo(18, 9);
   });
 
   it("keeps the headline as the worst segment's, not an average of them", () => {

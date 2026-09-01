@@ -11,6 +11,7 @@ export {
   type Capacity,
   hasMeasuredServiceTime,
   nodeCongestion,
+  nodeLatencyMs,
   parallelQueueingFactor,
   QUEUEING_UTILISATION,
   resolveCapacity,

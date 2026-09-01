@@ -508,10 +508,18 @@ describe("matchesEdge", () => {
      * the same edge with no timeout at all loses none, because a caller that
      * waits forever never gives up. That second case is invariant 6, not a
      * missing value.
+     *
+     * 90ms rather than the 40ms this used to declare, and the reason is worth
+     * knowing: a saturated store's wait is now its queue's drain time at BOTH
+     * quantiles — everyone in a full queue waits the whole queue — so its p50
+     * and p99 sit together at 88 and 103ms. They used to straddle, 30 against
+     * 103, because the p50 took the congestion branch while the p99 took the
+     * drain branch. A timeout has to cut between them to leave a rate that is
+     * neither 0 nor 1, and 40ms now expires on every attempt.
      */
     const tight = design(CHAIN.nodes, [
       edge("client-api", "client", "api"),
-      edge("api-db", "api", "db", { fanout: 3, timeoutMs: 40 }),
+      edge("api-db", "api", "db", { fanout: 3, timeoutMs: 90 }),
     ]);
     const losing = contextFor(tight, 8);
 

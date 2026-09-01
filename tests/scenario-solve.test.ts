@@ -213,14 +213,30 @@ describe("the ingest scenario's starter", () => {
   });
 
   it("gives way on the wait first, and on errors much later", () => {
-    // The question the brief asks out loud. Latency goes at 1.5x while errors
-    // are still at the floor; errors follow at 4x. A scenario where both broke
-    // together would have nothing to notice.
+    /*
+     * **This scenario's lesson is currently not landing, deliberately and
+     * temporarily.** The brief asks the reader to notice latency going before
+     * errors do, and it used to: p99 failed at 1.5x while errors sat at the
+     * floor. That crossing was an artefact of congestion assuming one server —
+     * a 36-way store at 81% does not queue, so the wait no longer climbs and
+     * the p99 objective passes at every rung.
+     *
+     * The scenario is being re-authored to teach the same thing comparatively,
+     * sync against async on one design, rather than by watching a number climb
+     * that should not climb. Until then this pins what the model actually says,
+     * so the change is visible in the diff rather than hidden behind a
+     * threshold nudged to keep an old lesson alive.
+     * `docs/scoping/scope-queueing-discipline.md`
+     */
     expect(statuses(solveStarter("ingest.write-path", 1.5).slos)).toEqual({
-      p99: "fail",
+      p99: "pass",
       errorRate: "pass",
       costMonthly: "not-modelled",
     });
+    // At 4x the store IS saturated, its queue is full, and every admitted
+    // request waits the whole drain — so the wait objective still gives way
+    // here. What is gone is the EARLY crossing at 1.5x, which is what made the
+    // brief's "latency first, errors much later" readable: both now go at 4x.
     expect(statuses(solveStarter("ingest.write-path", 4).slos)).toEqual({
       p99: "fail",
       errorRate: "fail",

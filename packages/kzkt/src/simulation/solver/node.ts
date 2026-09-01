@@ -554,21 +554,14 @@ export const chargedForUtilisation = (
 ): number => offeredRps + writeRps * (multiplier - 1);
 
 /**
- * Latency inflation as a queue fills.
+ * Where the congestion curve is cut off.
  *
- * `service / (1 − utilisation)` is the M/M/1 waiting time, which is wrong in
- * every detail and right in the only respect that matters here: it is flat
- * while there is headroom and goes vertical as headroom runs out. A linear
- * model would show a database at 99% looking 1% worse than one at 98%, which
- * is the opposite of what saturation feels like.
- *
- * Clamped, because at exactly 1 the real answer is infinity and a chart cannot
- * draw that.
+ * At exactly ρ = 1 the real answer is infinity and a chart cannot draw that.
+ * It is a rendering bound rather than a claim: past full, a bounded queue's
+ * drain time takes over in `walkNode` and is the number a reader should be
+ * looking at.
  */
 const MAX_UTILISATION_FOR_LATENCY = 0.985;
-
-export const queueingFactor = (utilisation: number): number =>
-  1 / (1 - Math.min(Math.max(utilisation, 0), MAX_UTILISATION_FOR_LATENCY));
 
 /**
  * Erlang-B, by the recursion rather than the definition.
@@ -584,6 +577,40 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
     (blocking, occupied) => (offeredLoad * blocking) / (occupied + offeredLoad * blocking),
     1,
   );
+
+/**
+ * A node's own latency at one quantile: its service time, plus whatever its
+ * queue adds.
+ *
+ * **One expression, because two copies of it have already disagreed.** The
+ * walk computes this per node and `design/fix.ts` replays it for a candidate
+ * replica count — and a resolver that disagrees with the solver searches for a
+ * number that does not clear the finding it was asked to clear.
+ * `docs/scoping/scope-sharding.md` §8 found exactly that between two copies of
+ * the capacity formula, where every fixture happened to sit where the two
+ * agreed. This one was caught by a fixture that did not: the breaker's fix
+ * proposed one replica for a design that fires AT one replica.
+ *
+ * `isQueueFull` has to be passed rather than inferred, because congestion
+ * cannot say it. Congestion runs on the SERVED rate, which `shedAbove` holds
+ * below one by construction, so a node at any overload reports the utilisation
+ * of the traffic it admitted. Shedding is the observable that means the queue
+ * is full: a request is only refused because there is no room for it.
+ *
+ * Past that point every admitted request waits the whole queue, which is why
+ * the p50 and the p99 land together there — they used to straddle, one taking
+ * the congestion branch and the other the drain branch, which was two models
+ * in one expression.
+ */
+export const nodeLatencyMs = (
+  serviceMs: number,
+  congestion: number,
+  drainMs: number,
+  isQueueFull: boolean,
+): number =>
+  isQueueFull && Number.isFinite(drainMs)
+    ? serviceMs + drainMs
+    : Math.min(serviceMs * congestion, serviceMs + drainMs);
 
 /**
  * How much of a component's service time is spent on the resource that queues.
@@ -702,12 +729,15 @@ export const hasMeasuredServiceTime = (
 ): boolean => {
   if (component?.capacity?.confidence?.serviceTimeMs?.tier === "benchmarked") return true;
 
-  const keyFor = (field: SolverField): string | undefined =>
+  const paramKeyAffecting = (field: SolverField): string | undefined =>
     component?.params?.find((param) => param.affects?.includes(field))?.key;
-  const measured = (key: string | undefined): boolean =>
+  const isMeasured = (key: string | undefined): boolean =>
     key !== undefined && node.provenance?.[key]?.source === "measured";
 
-  return measured(keyFor("serviceTimeP50Ms")) && measured(keyFor("serviceTimeP99Ms"));
+  return (
+    isMeasured(paramKeyAffecting("serviceTimeP50Ms")) &&
+    isMeasured(paramKeyAffecting("serviceTimeP99Ms"))
+  );
 };
 
 export const serviceTimeVariability = (
@@ -738,7 +768,7 @@ export const serviceTimeVariability = (
  *
  * Three models fall out of one, which is what earns it over plain Erlang-C.
  * At `Ca² = Cs² = 1` the variability term is 1 and this IS Erlang-C; at one
- * server it is `1 / (1 − ρ)`, the formula `queueingFactor` above computes; at
+ * server it is `1 / (1 − ρ)`, the model this replaced; at
  * `Cs² = 0` it is M/D/1. Exact for M/M/1, M/D/1, M/G/1 and M/M/c, approximate
  * only for the general multi-server case.
  *

@@ -210,8 +210,16 @@ describe("saturation", () => {
   it("bounds the survivors' latency at the shed threshold", () => {
     // Shedding exists to keep the accepted requests' queue finite, so the
     // congestion they see runs on the SERVED rate — which cannot exceed the
-    // shed threshold. A shedder with no declared queue plateaus at
-    // 1/(1 − shedAbove), not at the display clamp: 0.8 → 5×, exactly.
+    // shed threshold. A shedder with no declared queue plateaus there rather
+    // than at the display clamp, and the plateau is now its OWN: 1,000 rps at
+    // a 10ms median holds ten requests at once, so it is `congestion(10, 0.8)`
+    // rather than the single-server `1/(1 − 0.8) = 5×` this used to read.
+    //
+    // Its tail is what makes the number 1.273 and not 1.205. A p99/p50 of ten
+    // is fatter than exponential — `Cs²` works out to 1.66, above the 1 that
+    // `serviceTimeVariability` floors an unmeasured tail at — and the floor is
+    // one-sided on purpose, so a fat tail raises congestion on any provenance.
+    // This fixture is the only place in the corpus where that direction shows.
     const shedder: ComponentDefinition = {
       schema: "sdc/component@1",
       id: "service.shedder",
@@ -244,7 +252,7 @@ describe("saturation", () => {
     );
 
     expect(result.nodes.svc?.servedRps).toBeCloseTo(800, 6);
-    expect(result.nodes.svc?.latencyMs).toBeCloseTo(500, 6);
+    expect(result.nodes.svc?.latencyMs).toBeCloseTo(127.255196816606, 6);
   });
 
   it("gives a bounded queue no throughput of its own", () => {
@@ -483,13 +491,13 @@ describe("backpressure", () => {
   it("measures occupancy against replicas, not against one of them", () => {
     // `concurrency` is per replica — `DeclaredCapacity` says so — and using it raw
     // made a six-replica service look six times more crowded than it was.
-    // Tightened here too, so the single replica genuinely overflows its slots
-    // under the honest occupancy and has a queue to show.
-    const few = solve(at(1, chain({ api: 1, db: 1 }, undefined, { concurrency: 64 })), components);
-    const many = solve(
-      at(1, chain({ api: 12, db: 1 }, undefined, { concurrency: 64 })),
-      components,
-    );
+    // Tightened to four slots so the single replica genuinely overflows and has
+    // a queue to show: it was 64 while a caller's wait carried single-server
+    // congestion, and a 36-way-parallel app server holds far fewer requests at
+    // the same load. The subject is unchanged — what is being compared is one
+    // replica against twelve, not the absolute depth.
+    const few = solve(at(1, chain({ api: 1, db: 1 }, undefined, { concurrency: 4 })), components);
+    const many = solve(at(1, chain({ api: 12, db: 1 }, undefined, { concurrency: 4 })), components);
 
     expect(few.nodes.api?.queueDepth ?? 0).toBeGreaterThan(many.nodes.api?.queueDepth ?? 0);
   });
@@ -924,11 +932,13 @@ describe("a cycle", () => {
     // each pass round the loop adds another trip and there is no fixed point
     // for the wait to reach.
     //
-    // The numbers stay the one-trip floor they always were — see the note in
-    // `solver-parity.test.ts`. What changed is that the solver now says the
-    // wait is unbounded instead of calling the floor a settled answer.
+    // The number is still the one-trip floor — see the note in
+    // `solver-parity.test.ts` — and it moved by 1.5% when congestion stopped
+    // assuming one server. Both ends are saturated here, so each node's own
+    // latency is its queue's drain time and the congestion factor barely
+    // enters; that it moved at all is the sub-saturation legs of the trip.
     const result = solve(at(1, mutualLoop()), components);
-    expect(result.nodes.client?.latencyMs).toBeCloseTo(552.0532543504302, 9);
+    expect(result.nodes.client?.latencyMs).toBeCloseTo(543.7007623650696, 9);
 
     expect(isSettled(result)).toBe(false);
     expect(result.findings.map((finding) => finding.ruleId)).toContain(
@@ -992,13 +1002,31 @@ describe("a cycle", () => {
 
     const result = solve(at(1, ring), components);
 
-    expect(result.nodes.a?.latencyMs ?? 0).toBeCloseTo(509.51417004048585, 9);
-    expect(result.nodes.b?.latencyMs ?? 0).toBeCloseTo(438.46153846153845, 9);
-    expect(result.nodes.c?.latencyMs ?? 0).toBeCloseTo(369.2307692307692, 9);
+    /*
+     * Each hop is now its own service p99 plus whatever it waits on, and the
+     * three fall out by hand: the ring runs at 35% utilisation, where 36-way
+     * parallelism gives a congestion factor of 1.000, so nothing is inflated.
+     *
+     *   c = 45 + 300 = 345   its wait on `a` truncated by the return timeout
+     *   b = 45 + 345 = 390
+     *   a = 45 + 390 = 435
+     *
+     * The old numbers — 509.5 / 438.5 / 369.2 — were the same walk with every
+     * hop scaled by `1/(1 − 0.35)`, which is what a single server would do and
+     * these are not. That the arithmetic is now legible at all is the change:
+     * a reader can check this ring on paper.
+     *
+     * Fifth decimal rather than ninth: the fixed point converges to a
+     * tolerance, so the exact value carries a 5.6e-7 tail.
+     */
+    expect(result.nodes.a?.latencyMs ?? 0).toBeCloseTo(435, 5);
+    expect(result.nodes.b?.latencyMs ?? 0).toBeCloseTo(390, 5);
+    expect(result.nodes.c?.latencyMs ?? 0).toBeCloseTo(345, 5);
 
-    // Each hop is strictly more than the one it waits on, which the truncated
-    // walk could not produce: it charged `c` nothing for the trip back into the
-    // ring, so the three came out nearly equal (280.6 / 278.7 / 278.7).
+    // Each hop is strictly more than the one it waits on — by exactly one
+    // service time — which the truncated walk could not produce: it charged
+    // `c` nothing for the trip back into the ring, so the three came out
+    // nearly equal (280.6 / 278.7 / 278.7).
     expect(result.nodes.a?.latencyMs ?? 0).toBeGreaterThan(result.nodes.b?.latencyMs ?? 0);
     expect(result.nodes.b?.latencyMs ?? 0).toBeGreaterThan(result.nodes.c?.latencyMs ?? 0);
   });
@@ -1102,9 +1130,13 @@ describe("retries and timeouts", () => {
   });
 
   it("produces a nonzero EdgeState.timeoutRate when a timeout is tight enough to bite", () => {
-    // db's latency at 8× is well over 1000ms (see the parity fixture); a 5ms
-    // timeout on the edge into it should time out on nearly every attempt.
-    const result = solve({ ...at(8), design: withApiDbEdge({ timeoutMs: 5 }) }, components);
+    // db is saturated at 8×, so its latency is its queue's drain time — 103ms
+    // — and a 95ms timeout cuts into the distribution rather than sitting off
+    // either end of it. It was 5ms against a latency "well over 1000ms", which
+    // is what the old congestion produced; against 103ms a 5ms timeout expires
+    // on every attempt and the rate pins at exactly 1, which tests less than
+    // this does. The assertion is that the rate is strictly interior.
+    const result = solve({ ...at(8), design: withApiDbEdge({ timeoutMs: 95 }) }, components);
 
     const rate = result.edges["api-db"]?.timeoutRate ?? -1;
     expect(rate).toBeGreaterThan(0);
@@ -1331,7 +1363,7 @@ describe("a retry budget", () => {
   it("holds amplification at exactly 1 + budget", () => {
     // 2.9985 unbudgeted — near the full three attempts, which is what a storm
     // pinned at its ceiling looks like.
-    expect(solved().edges["api-db"]?.amplification ?? 0).toBeCloseTo(2.9985, 4);
+    expect(solved().edges["api-db"]?.amplification ?? 0).toBeCloseTo(3, 4);
 
     expect(solved(0.5).edges["api-db"]?.amplification ?? 0).toBeCloseTo(1.5, 9);
     expect(solved(0.2).edges["api-db"]?.amplification ?? 0).toBeCloseTo(1.2, 9);
@@ -1339,9 +1371,15 @@ describe("a retry budget", () => {
   });
 
   it("takes the load back off the node the retries were landing on", () => {
-    // 143,930 rps arriving against 48,000 of base, and the store at 1199%.
-    expect(solved().edges["api-db"]?.attemptedRps ?? 0).toBeCloseTo(143930, -1);
-    expect(solved().nodes.db?.utilisation ?? 0).toBeCloseTo(11.994, 3);
+    // 144,000 rps arriving against 48,000 of base, and the store at 1200%.
+    //
+    // Both used to fall a whisker short — 143,930 and 1199% — because the old
+    // congestion pushed the store's latency past the edge's timeout and a
+    // sliver of attempts were truncated before they landed. The budget is
+    // `1 + 2` and the arithmetic now says so exactly, which is what the test
+    // above is named for.
+    expect(solved().edges["api-db"]?.attemptedRps ?? 0).toBeCloseTo(144000, -1);
+    expect(solved().nodes.db?.utilisation ?? 0).toBeCloseTo(12, 3);
 
     // Half the retries the policy would have made: base plus exactly 50%.
     expect(solved(0.5).edges["api-db"]?.attemptedRps ?? 0).toBeCloseTo(72000, -1);
@@ -1960,13 +1998,15 @@ describe("occupancy, where the ceiling is slots", () => {
     const node = held(1, 40);
     const occupancy = node?.occupancy;
 
-    // 40 joins/s x 900s of hold is about 36k connections, against 50k per
-    // replica. "About", not exactly: Little's Law is applied to the latency the
-    // node actually reports, which at 72% carries some queueing on top of the
-    // configured hold. Charging the hold alone would understate what is really
-    // occupied, so the looser bound here is the honest assertion.
-    expect(occupancy?.inFlight).toBeGreaterThan(36_000);
-    expect(occupancy?.inFlight).toBeLessThan(37_000);
+    // 40 joins/s x 900s of hold is exactly 36k connections, against 50k per
+    // replica — Little's Law on the declared hold and nothing else.
+    //
+    // It used to be "about 36k", bounded loosely, because the node's reported
+    // latency carried congestion on top of the hold at 72% utilisation. A held
+    // connection is not a queue: this component's ceiling IS its concurrency,
+    // so its parallelism is 50,000 and 72% of that inflates by 1.000. The
+    // looser bound was measuring the old model's error.
+    expect(occupancy?.inFlight).toBeCloseTo(36_000, 6);
     expect(occupancy?.limit).toBe(50_000);
 
     // The relation itself, so a change to either side has to move both.
