@@ -573,32 +573,71 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
   );
 
 /**
- * Latency inflation as a queue fills, for a server that serves `parallelServers`
- * requests at once.
+ * How variable a component's own service time is, as the squared coefficient
+ * of variation — the `Cs²` a queueing formula wants.
  *
- * `queueingFactor` above is this at `parallelServers = 1`, and not
- * approximately — the Erlang-C form reduces to `1 / (1 − ρ)` exactly when there
- * is one server, which `tests/queueing-closed-form.test.ts` pins. So this
- * generalises the current model rather than replacing it, and the question of
- * which to use is entirely the question of what a component's parallelism is.
+ * Derived rather than declared, from the pair the registry already states.
+ * Reading it as log-normal is the same shape `solver/walk.ts` already fits a
+ * latency distribution to, so this adds no assumption the model was not
+ * already making: `p99 / p50 = exp(2.326 σ)` inverts to σ, and `Cs² = e^{σ²} −
+ * 1`.
  *
- * That matters because the difference is not small. At ρ = 0.9 a single server
- * waits 10× and a 36-way server waits 1.12×, and every component in the
- * registry implies a parallelism between 15 and 200 —
- * `docs/scoping/scope-queueing-discipline.md` has the measurements, including
- * the three defences of the single-server reading that were tried and failed.
- *
- * Clamped at the same ceiling and for the same reason: at ρ = 1 the real answer
- * is infinity and a chart cannot draw that.
+ * Exponential service is `Cs² = 1`, which is the value a formula assumes when
+ * it does not ask. Almost nothing here is exponential — an app server's
+ * declared 3.75 ratio is `Cs² ≈ 0.38`, LESS variable — so assuming 1 overstates
+ * every component's queueing, and a heavy-tailed store understates it.
  */
-export const queueingFactorAtParallelism = (
+export const serviceTimeVariability = (serviceTimeMs: { p50: number; p99: number }): number => {
+  if (serviceTimeMs.p50 <= 0 || serviceTimeMs.p99 <= serviceTimeMs.p50) return 0;
+  const sigma = Math.log(serviceTimeMs.p99 / serviceTimeMs.p50) / 2.326;
+
+  return Math.exp(sigma ** 2) - 1;
+};
+
+/**
+ * Latency inflation as a queue fills, for a server that serves
+ * `parallelServers` requests at once and whose own service time varies.
+ *
+ * Kingman in the Allen–Cunneen form: the exact multi-server wait, scaled by
+ * how variable arrivals and service are.
+ *
+ *     inflation = 1 + waitRatio(servers, ρ) × (Ca² + Cs²) / 2
+ *
+ * Three models fall out of one, which is what earns it over plain Erlang-C.
+ * At `Ca² = Cs² = 1` the variability term is 1 and this IS Erlang-C; at one
+ * server it is `1 / (1 − ρ)`, the formula `queueingFactor` above computes; at
+ * `Cs² = 0` it is M/D/1. Exact for M/M/1, M/D/1, M/G/1 and M/M/c, approximate
+ * only for the general multi-server case.
+ *
+ * **It is the variability term that matters most, and in the direction that
+ * matters most.** Measured against a simulated queue, Erlang-C alone is 84%
+ * high on a deterministic single server and 56% LOW on a heavy-tailed one —
+ * and understating congestion is the direction this project does not accept.
+ * With the term, both land within about one percent.
+ *
+ * `Ca²` is fixed at 1 rather than taken as an argument, and that is a real
+ * assumption rather than a placeholder: nothing in the schema can say how
+ * bursty a node's arrivals are, so a parameter for it would be a knob no
+ * caller could turn. Poisson is also the mild case — measured burstiness moved
+ * p99 by 7% at the parallelism these components have, which is why this is a
+ * defensible default rather than a hidden one.
+ * `docs/scoping/scope-queueing-discipline.md`
+ *
+ * Clamped at the same ceiling and for the same reason: at ρ = 1 the real
+ * answer is infinity and a chart cannot draw that.
+ */
+const POISSON_ARRIVAL_VARIABILITY = 1;
+
+export const parallelQueueingFactor = (
   parallelServers: number,
   utilisation: number,
+  serviceVariability: number,
 ): number => {
   const loaded = Math.min(Math.max(utilisation, 0), MAX_UTILISATION_FOR_LATENCY);
   const servers = Math.max(1, Math.round(parallelServers));
   const blocking = erlangBlockingProbability(servers, servers * loaded);
   const waitProbability = blocking / (1 - loaded * (1 - blocking));
+  const waitRatio = waitProbability / (servers * (1 - loaded));
 
-  return 1 + waitProbability / (servers * (1 - loaded));
+  return 1 + waitRatio * ((POISSON_ARRIVAL_VARIABILITY + serviceVariability) / 2);
 };

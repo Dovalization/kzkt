@@ -9,8 +9,9 @@ export {
 export { type ModelLimit, toModelLimits } from "./edge";
 export {
   type Capacity,
+  parallelQueueingFactor,
   QUEUEING_UTILISATION,
-  queueingFactorAtParallelism,
+  serviceTimeVariability,
   toCapacity,
 } from "./node";
 export { solve, type SolveOptions } from "./solve";

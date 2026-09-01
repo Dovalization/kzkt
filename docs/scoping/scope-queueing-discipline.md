@@ -291,3 +291,48 @@ So three separate rescues of `1/(1−ρ)` have now been tried and measured: para
 nine of thirteen components, burstiness moves p99 by 7%, and variance flattens rather than
 steepens. **At the parallelism this registry declares, the true inflation at ρ=0.9 is about 1.05×
 against a model that says 10×.**
+
+---
+
+## 11. Kingman covers all three cases at once, and Erlang-C alone fails unsafely
+
+§10 left the model as exact-in-parallelism and blind to service variability. Kingman in the
+Allen–Cunneen form closes that with one multiplicative term:
+
+    inflation = 1 + waitRatio(servers, ρ) × (Ca² + Cs²) / 2
+
+At `Ca² = Cs² = 1` the term is 1 and this **is** Erlang-C, so it extends §10 rather than
+replacing it. At one server it is `1 / (1 − ρ)`. At `Cs² = 0` it is M/D/1. Exact for M/M/1,
+M/D/1, M/G/1 and M/M/c; approximate only for the general multi-server case.
+
+Measured against the simulator, mean latency inflation, error against a run:
+
+| c   | service             |   ρ | simulated | Erlang-C alone | with Kingman |
+| --- | ------------------- | --: | --------: | -------------: | -----------: |
+| 1   | deterministic       | 0.9 |      5.44 |       **+84%** |        +1.1% |
+| 1   | lognormal 3.75      | 0.9 |      7.16 |       **+40%** |        +0.8% |
+| 1   | heavy tail (p99×20) | 0.9 |     22.69 |       **−56%** |        +8.6% |
+| 4   | heavy tail          | 0.9 |      5.36 |       **−45%** |       +15.1% |
+| 36  | heavy tail          | 0.9 |      1.33 |       **−15%** |        −0.8% |
+| 36  | lognormal 3.75      | 0.9 |      1.09 |          +2.6% |        −0.9% |
+
+**The sign is the point.** Erlang-C alone understates a heavy-tailed service by 15–56%, and
+understating congestion is the direction this project does not accept — the same standard that
+kept `1/(1−ρ)` defensible while it was merely too pessimistic. Kingman holds near one percent
+almost everywhere and never understates by more than that.
+
+**And `Cs²` is derivable, like the parallelism was.** `p99 / p50 = exp(2.326 σ)` inverts to σ,
+and `Cs² = e^{σ²} − 1`, reading the pair as log-normal — the same shape `walk.ts` already fits a
+latency distribution to, so it adds no assumption the model was not making. An app server's
+declared 3.75 ratio is `Cs² ≈ 0.38`: **less** variable than exponential, so assuming 1 overstates
+it.
+
+`Ca²` is fixed at 1 rather than exposed. Nothing in the schema can say how bursty a node's
+arrivals are, so a parameter for it would be a knob no caller could turn, and §8 measured
+burstiness at 7% against a model out by 400%. It becomes a parameter the day something can supply
+one.
+
+**What this does NOT solve is the Redis pair.** Their problem is parallelism, not variability:
+`storage.keyvalue` declares p50 1 / p99 4, so `Cs² ≈ 0.44`, and at the c=50 its own throughput
+implies it still lands near 1.0 where the truth is higher. §6's carve-out is unchanged and is
+still the next step.
