@@ -451,6 +451,38 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     });
   }
 
+  /*
+   * Little's Law, as a coherence check between two fields that look
+   * independent and are not.
+   *
+   * To sustain `rpsPerReplica` at `serviceTimeMs.p50`, a replica has to hold
+   * `rps × p50` requests at once. Declare fewer slots than that and the stated
+   * throughput is unreachable by the component's own arithmetic — and the
+   * symptom is not an error but a NODE THAT LOOKS WRONG: `inFlightRatio`
+   * crosses one while utilisation is still moderate, so the board reports
+   * `queueing` at half load and the reader believes it.
+   *
+   * Found by proposing exactly that. `storage.search` was going to drop from
+   * 128 to 25 on the grounds that Elasticsearch sizes its search pool at about
+   * 25 — which would have put the floor at 30 above a ceiling of 25, and made
+   * the fixture report `queueing` at 46% utilisation. Every shipped component
+   * clears this with 2.6× to 82× to spare; what it defends against is the next
+   * plausible-sounding number.
+   */
+  const rate = component.capacity.rpsPerReplica;
+  const median = component.capacity.serviceTimeMs?.p50;
+  const slots = component.capacity.concurrency;
+  if (rate !== undefined && median !== undefined && slots !== undefined && median > 0) {
+    const needed = (rate * median) / 1000;
+    if (slots < needed) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["capacity", "concurrency"],
+        message: `${String(slots)} slots cannot sustain ${String(rate)} rps at ${String(median)}ms — Little's Law needs ${needed.toFixed(1)}. Either the throughput is too high for this concurrency, or the concurrency is too low for that throughput.`,
+      });
+    }
+  }
+
   SolverField.options.forEach((field) => {
     const { min, max } = SOLVER_FIELD_DOMAIN[field];
 

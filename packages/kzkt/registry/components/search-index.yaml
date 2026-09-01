@@ -96,15 +96,17 @@ capacity:
         queue rather than a socket backlog — it holds searches, not
         connections, so the kernel's `somaxconn` ceiling does not apply.
     concurrency:
-      tier: estimate
+      tier: rule_of_thumb
       note: >-
-        **Higher than the engine's own pool**, and flagged rather than
-        smoothed. Elasticsearch sizes its search thread pool at
-        `int(cores × 3 / 2) + 1` — about 25 on sixteen cores — where this says
-        128. The figure is closer to a connection count than to a thread count,
-        and the two are not the same thing for a component whose queue is
-        explicitly a work queue (`queueDepth` cites `thread_pool.search.queue_size`).
-        It should probably come down; that moves solver numbers, so it has not.
+        Headroom over what the stated throughput requires. Little's Law puts the
+        floor at `rpsPerReplica × serviceTimeMs.p50` — 2000 × 15ms is 30 slots —
+        and 128 is about four times that, which is where `compute.app_server`
+        and `storage.vector` also sit. Elasticsearch sizes its search thread
+        pool at `int(cores × 3 / 2) + 1`, about 25 on sixteen cores, and the
+        temptation is to read that as the number. It is not: a 25-thread pool at
+        15ms tops out at 1667 rps and cannot reach the 2000 declared above it.
+        What the formula constrains is the MACHINE — 2000 rps wants more cores
+        than sixteen, which is what `costUnits: 3.5` already says.
     costUnits:
       tier: rule_of_thumb
       note: >-

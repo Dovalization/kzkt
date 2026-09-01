@@ -1,0 +1,38 @@
+# Two capacity fields that look independent and are not. To sustain
+# `rpsPerReplica` at `serviceTimeMs.p50` a replica must hold `rps x p50`
+# requests at once — here 2000 x 15ms is 30, against 25 slots declared. The
+# stated throughput is unreachable by the component's own arithmetic.
+#
+# The symptom is not an error. `inFlightRatio` crosses one while utilisation is
+# still moderate, so the board reports `queueing` at half load and a reader
+# believes it. This is the number an earlier draft nearly shipped, on the
+# reasonable-sounding grounds that Elasticsearch sizes its search thread pool
+# at about 25.
+schema: sdc/component@1
+id: broken.concurrency_below_littles_law
+name: Broken
+archetype: datastore
+category: Storage
+summary: Declares fewer slots than its own throughput and service time require.
+ports:
+  in:
+    - key: queries
+      label: Queries
+params: []
+capacity:
+  rpsPerReplica: 2000
+  serviceTimeMs:
+    p50: 15
+    p99: 90
+  concurrency: 25
+  queueDepth: 1024
+  costUnits: 3.5
+  confidence:
+    rpsPerReplica:
+      tier: estimate
+    serviceTimeMs:
+      tier: estimate
+    queueDepth:
+      tier: estimate
+    costUnits:
+      tier: estimate
