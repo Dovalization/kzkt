@@ -106,7 +106,55 @@ attempt could offer.
 **Not settled:** whether `rps × p50` is the right `c` for each component — §3 — and whether the
 change is worth its price given what it does to the board.
 
-**Recommended before anything else:** classify the fourteen components as I/O-bound or CPU-bound.
-It is a reading exercise, it decides whether §2's table is real, and it costs nothing. If most
-are I/O-bound, this becomes the largest open item on the solver. If most are CPU-bound, their
-`rpsPerReplica` and `serviceTimeMs` are jointly wrong and that is a different repair.
+~~**Recommended before anything else:** classify the fourteen components.~~ — **done, §6.**
+It changed the answer: nine components are genuinely parallel and §2 holds for them, two are
+compute-bound and unverified, and **two reverse** — Redis is single-threaded, so `1/(1−ρ)` is
+right for the part of its service time that actually queues. The repair is therefore not a global
+constant, which is the finding that matters.
+
+---
+
+## 6. The reading exercise, done — and it splits the registry three ways
+
+§5 recommended classifying the components before anyone acts on §2, on the grounds that it
+costs nothing and decides whether the table is real. Done, and the answer is better than a
+blanket claim: **the finding holds for nine components, weakens for two, and reverses for two.**
+
+**Genuinely parallel — the implied `c` is real, and §2's overstatement stands.**
+`net.api_gateway` (90), `net.load_balancer` (100), `cache.cdn` (200), `compute.app_server` (36),
+`queue.broker` (90), `stream.log` (160), `storage.nosql` (36), `storage.search` (30),
+`storage.sql` (24). Every one of these spends its request holding a connection open while
+something else works — `compute.app_server`'s own summary says it "queues behind whatever it
+calls". The requests in flight are real and concurrent, the "servers" are the waits, and M/M/c
+is the honest model.
+
+**Compute at the bottleneck — the implied `c` needs cores to back it.** `storage.vector` (15) is
+approximate nearest-neighbour search, which is graph traversal rather than waiting; `compute.worker`
+(25) is whatever the job does. Fifteen concurrent HNSW traversals need fifteen cores or they
+time-slice, and time-sliced requests do not each finish in the uncontended `p50`. Plausible on a
+large instance, unverified, and the smallest overstatement in the table anyway.
+
+**And two reverse.** `cache.redis` and `storage.keyvalue` both imply `c = 50` and **Redis executes
+commands on a single thread** — that is the engine's defining property, and both components' own
+`confidence` notes name Redis. Their 50 in flight are requests on the wire, not commands in
+service: the 1 ms `p50` is dominated by a network round trip, and the part that queues behind a
+serialisation point is a small fraction of it. For the portion that actually queues, `c = 1` is
+right and `1/(1−ρ)` is the correct model.
+
+**That is the most useful thing in this file**, because it means the repair is not a global
+constant. A correct model needs to know, per component, how much of `serviceTimeMs` is served in
+parallel and how much serialises — which is a registry field nobody has proposed, and a larger
+change than swapping one formula for another.
+
+## 7. A coherence check that passes, worth recording because it could have failed
+
+`concurrency` and the implied `c` are different quantities — an admission ceiling against a
+Little's Law in-flight count — and nothing has ever compared them. They are consistent on all
+thirteen: `c ≤ concurrency` everywhere, with the tightest margin on `compute.app_server`
+(36 against 128) and `storage.vector` (15 against 64).
+
+The direction is the meaningful part. `c > concurrency` would say a component saturates at a rate
+it cannot admit enough requests to reach, which is incoherent in the same way §3 of the Little's
+Law check was — and the check shipped in `2d2e3df` tests the other inequality, so this one was
+genuinely unguarded. It passes on all thirteen, so there is nothing to fix and no reason to add a
+second check for a thing the numbers already do.

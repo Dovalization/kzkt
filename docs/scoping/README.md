@@ -109,5 +109,9 @@ and the single-server rows match the model closely — which is what says the ri
 rather than something else. Kept for the finding that follows: the parallelism is not a missing
 field, it is `rpsPerReplica × serviceTimeMs.p50`, and every component in the registry implies one
 between 15 and 200. §3 states the assumption that would shrink it before anyone acts, §4 is what
-the change would do to the BOARD rather than to the numbers, and §5 recommends a reading exercise
-costing nothing that decides whether any of it is real.
+the change would do to the BOARD rather than to the numbers, and §5 recommended a reading exercise costing
+nothing to decide whether any of it was real, and §6 is that exercise done — which changed the
+answer. Nine components are genuinely parallel and the overstatement holds; two are compute-bound
+and unverified; and **two reverse**, because Redis executes on one thread, so `1/(1−ρ)` is right
+for the part of its service time that queues. The repair is not a global constant, and that is
+the file's most useful sentence.
