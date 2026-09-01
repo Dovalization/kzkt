@@ -103,6 +103,14 @@ capacity:
         The policy-evaluation cost, not the hop — three times
         `net.load_balancer`'s default, reflecting real per-request work
         rather than forwarding alone.
+    queueDepth:
+      tier: estimate
+      note: >-
+        **Above what one Linux process can hold.** A socket backlog is
+        capped at `net.core.somaxconn`, 4096, and this is twice that. It is
+        honest only if a gateway replica is read as several processes behind one
+        address, which the model does not say. Flagged rather than corrected,
+        because the value sets the saturation plateau.
     costUnits:
       tier: rule_of_thumb
       note: >-

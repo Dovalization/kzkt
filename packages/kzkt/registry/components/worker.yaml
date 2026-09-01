@@ -98,6 +98,14 @@ capacity:
       note: >-
         Placeholder until benchmarked, the same honest label
         `compute.app_server` carries for the same reason.
+    queueDepth:
+      tier: rule_of_thumb
+      note: >-
+        Not a socket backlog at all: a worker pulls, so its queue is
+        the prefetch it holds locally while working. Broker clients default in
+        the low hundreds — RabbitMQ's prefetch is unbounded until set, and every
+        practitioner guide says to set it — so this is a stand-in for a sensible
+        one rather than a measured figure.
     costUnits:
       tier: rule_of_thumb
       note: >-

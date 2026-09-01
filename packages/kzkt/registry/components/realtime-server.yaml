@@ -110,6 +110,18 @@ capacity:
         minutes, a chat client runs days, a stream runs as long as the stream.
         Fifteen minutes is round on purpose. Replace it before reading anything
         into the join rate, which is entirely this number and the one above.
+    queueDepth:
+      tier: vendor_claim
+      note: >-
+        Connections waiting to be ACCEPTED, not messages waiting to be served —
+        which is the one component here where the distinction is the whole
+        point. `concurrency` above is how many sockets are held; this is the
+        listen backlog they queue in before the handshake completes, and nginx
+        asks the kernel for 511 for exactly that. It also barely matters: a
+        512-deep queue drains in nine seconds beside a connection that lives
+        fifteen minutes, so the drain plateau governs this component from the
+        first request and the congestion curve never runs.
+        `docs/scoping/scope-alibaba-traces.md` §5.
     costUnits:
       tier: rule_of_thumb
       note: >-

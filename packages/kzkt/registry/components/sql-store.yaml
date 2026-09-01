@@ -55,6 +55,13 @@ capacity:
       note: >-
         A transaction's round trip, not a single point read — the join and
         commit cost storage.nosql's point-lookup latency does not carry.
+    queueDepth:
+      tier: rule_of_thumb
+      note: >-
+        A relational store admits a bounded number of connections and
+        the rest wait in the listen backlog: Postgres ships `max_connections:
+        100` with a socket queue behind it. 512 is that backlog rather than the
+        connection limit, which `concurrency` states separately.
     costUnits:
       tier: rule_of_thumb
       note: >-

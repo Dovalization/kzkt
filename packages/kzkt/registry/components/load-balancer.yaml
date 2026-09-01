@@ -95,6 +95,14 @@ capacity:
       note: >-
         The hop, not the handling. Small enough that it only shows up in a
         latency budget once several are chained.
+    queueDepth:
+      tier: estimate
+      note: >-
+        **Four times what one Linux process can hold**, and the
+        furthest-out value in the registry: `net.core.somaxconn` caps a backlog
+        at 4096, and nginx asks for 511. A proxy replica is one process, so
+        16384 describes no configuration this component models. The most
+        obviously wrong of the numbers this pass surfaced.
     costUnits:
       tier: rule_of_thumb
       note: >-

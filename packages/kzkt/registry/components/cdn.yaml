@@ -81,6 +81,15 @@ capacity:
         Depends entirely on how much of the traffic is actually cacheable —
         a mostly-static site and a mostly-dynamic API sit at opposite ends
         of this dial. Set per design, the same as `cache.redis`'s own.
+    queueDepth:
+      tier: estimate
+      note: >-
+        A CDN edge is a fleet behind one address rather than a replica,
+        so a per-replica backlog is the wrong shape for it — which is why the
+        figure is above `somaxconn` without that being a contradiction the way
+        it is for a load balancer. It says "effectively unbounded from the
+        design's point of view", and an honest label is worth more than a
+        number pretending to be a socket queue.
     costUnits:
       tier: rule_of_thumb
       note: >-

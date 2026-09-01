@@ -89,6 +89,12 @@ capacity:
     serviceTimeMs:
       tier: rule_of_thumb
       note: In-memory lookup latency, network round trip included.
+    queueDepth:
+      tier: estimate
+      note: >-
+        The cache's figure and the same reservation: Redis asks for
+        511 and this is four times that. See `cache.redis` — same engine, same
+        question, and it should move with it if it moves.
     costUnits:
       tier: rule_of_thumb
       note: >-

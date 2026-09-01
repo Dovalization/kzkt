@@ -90,6 +90,14 @@ capacity:
     serviceTimeMs:
       tier: estimate
       note: Placeholder until benchmarked. Honest label beats a confident wrong number.
+    queueDepth:
+      tier: vendor_claim
+      note: >-
+        The socket accept queue, which is what an app server actually queues in.
+        nginx asks the kernel for 511 and Linux caps any backlog at
+        `net.core.somaxconn` — 4096 since kernel 5.4, 128 before it. 512 is the
+        first of those, and it is the number a request waits in before a worker
+        picks it up.
     costUnits:
       tier: rule_of_thumb
       note: >-

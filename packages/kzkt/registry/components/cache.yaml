@@ -69,6 +69,15 @@ capacity:
     hitRate:
       tier: estimate
       note: Depends entirely on working-set size and access pattern. Set per design.
+    queueDepth:
+      tier: estimate
+      note: >-
+        **Deeper than the engine asks for.** Redis requests a backlog of
+        511, and this is four times that. It is defensible only if the queue is
+        read as the pipeline depth a client library holds rather than the
+        server's accept queue — and nothing in the model says which. A value of
+        512 would match the engine; changing it moves the saturation plateau,
+        so it is flagged here rather than edited.
     costUnits:
       tier: rule_of_thumb
       note: >-

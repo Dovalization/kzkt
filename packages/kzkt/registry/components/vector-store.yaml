@@ -89,6 +89,13 @@ capacity:
         A graph or cluster walk, not a point lookup — costs more than
         `storage.search`'s term match and varies more, since query cost
         depends on how far the walk has to go for the requested recall.
+    queueDepth:
+      tier: estimate
+      note: >-
+        The socket backlog again, on the reasoning that a vector index
+        answers queries the way a search index does but holds far fewer of them
+        in flight. No published default: the engines in this space
+        (Milvus, Weaviate, Qdrant) do not converge on one.
     costUnits:
       tier: rule_of_thumb
       note: >-

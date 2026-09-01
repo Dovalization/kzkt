@@ -98,6 +98,13 @@ capacity:
     serviceTimeMs:
       tier: rule_of_thumb
       note: Point-read latency on a warm cache. Range scans are not modelled.
+    queueDepth:
+      tier: estimate
+      note: >-
+        Between an app server's accept queue and a broker's buffer, on
+        the reasoning that a distributed store buffers per shard rather than
+        per box. No published default backs the figure; it is twice the socket
+        backlog because a coordinator holds work for shards it is waiting on.
     costUnits:
       tier: rule_of_thumb
       note: >-

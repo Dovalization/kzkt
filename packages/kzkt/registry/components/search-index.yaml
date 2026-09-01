@@ -87,6 +87,14 @@ capacity:
         does real scoring work `storage.nosql`'s `serviceTimeMs` never pays
         for, and p99 reflects how much a complex query can cost over a
         simple one.
+    queueDepth:
+      tier: vendor_claim
+      note: >-
+        Elasticsearch's own `thread_pool.search.queue_size`, which was
+        a flat 1000 through 8.x and scales with the pool from 9.0. This is the
+        clearest case in the registry of a queue that is an application work
+        queue rather than a socket backlog — it holds searches, not
+        connections, so the kernel's `somaxconn` ceiling does not apply.
     costUnits:
       tier: rule_of_thumb
       note: >-
