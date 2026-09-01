@@ -626,16 +626,29 @@ describe("edgeWaitMs", () => {
     ).toBe(100);
   });
 
-  it("discounts the wait by the breaker's asserted open fraction", () => {
-    // A quarter of calls fail fast and pay nothing; the rest pay the full
-    // 200ms — the average is 0.75 × 200.
+  it("reads the breaker's rejected share as a point mass, not as a discount", () => {
+    /*
+     * A quarter of calls fail fast and pay nothing; the rest pay the full
+     * 200ms. This asserted `0.75 × 200` — the MEAN of that mixture, returned as
+     * a quantile, which is a wait no request in the design can experience. The
+     * p99 of "a quarter at zero, three quarters at 200" is 200.
+     *
+     * The rejected share shifts the quantile instead: the remaining population
+     * is read at `(q − f) / (1 − f)`, deeper into its own tail. Below `f` the
+     * answer is the point mass itself.
+     * `docs/scoping/scope-simulation-audit.md` E1.
+     */
     const withBreaker = edge({
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
     });
+    const waitAt = (quantile: number) =>
+      edgeWaitMs(withBreaker, "default", { target: flat(200), failureRate: 0, quantile });
 
-    expect(
-      edgeWaitMs(withBreaker, "default", { target: flat(200), failureRate: 0, quantile: P99 }),
-    ).toBeCloseTo(150, 9);
+    expect(waitAt(P99)).toBeCloseTo(200, 9);
+    expect(waitAt(0.5)).toBeCloseTo(200, 9);
+    // Inside the rejected quarter: these callers waited nothing at all.
+    expect(waitAt(0.2)).toBe(0);
+    expect(waitAt(0.25)).toBe(0);
   });
 
   it("pays nothing once the breaker is asserted open 100% of the time", () => {
@@ -659,6 +672,65 @@ describe("edgeWaitMs", () => {
         quantile: P99,
       }),
     ).toBe(edgeWaitMs(edge(), "default", { target: flat(200), failureRate: 0.5, quantile: P99 }));
+  });
+
+  it("puts a shed fallback's fast failures in the mixture, not on the value", () => {
+    /*
+     * `fallback: "shed"` means the doomed final attempt fails fast rather than
+     * paying for nothing, and that used to be applied as a ratio of expected
+     * attempts MULTIPLIED into the quantile. At one attempt and a coin-flip
+     * failure rate it reported half the target's p99 — the mean of "half at
+     * zero, half at 200", handed back as a tail.
+     * `docs/scoping/scope-simulation-audit.md` E1.
+     *
+     * The skipped attempt is a slot in the attempt-count law now, so at one
+     * attempt half the population pays nothing and the other half pays the
+     * whole thing: the p99 of that is the survivors' 98th percentile, and on a
+     * flat pair that is 200. Simulated against a mixture of 400k draws it
+     * lands within 0.7% at every level.
+     */
+    const shedding = edge({ fallback: "shed" });
+    const waitAt = (quantile: number) =>
+      edgeWaitMs(shedding, "default", { target: flat(200), failureRate: 0.5, quantile });
+
+    expect(waitAt(P99)).toBeCloseTo(200, 4);
+    // Exactly at the mass: half of callers waited nothing, so the median did.
+    expect(waitAt(0.5)).toBeCloseTo(0, 4);
+    expect(waitAt(0.2)).toBeCloseTo(0, 4);
+  });
+
+  it("splits a retry budget into two populations rather than averaging them", () => {
+    /*
+     * A budget stops retrying once the ratio is spent, so some requests follow
+     * the whole policy and the rest get one attempt — two laws over attempt
+     * counts, not one law scaled. The wait used to scale the unbudgeted
+     * quantile by the ratio of expected attempts, which understated the p99 by
+     * 9% against the mixture.
+     *
+     * The bound is what makes this readable without pinning the estimator: a
+     * budget can only ever move the wait DOWN from the unbudgeted policy and
+     * never below what a single attempt costs, because the population it
+     * changes is the one that would have retried.
+     */
+    const target = { p50Ms: 60, p99Ms: 200 };
+    const waitFor = (budget?: number) =>
+      edgeWaitMs(
+        edge({ retry: { attempts: 3, ...(budget === undefined ? {} : { budget }) } }),
+        "default",
+        {
+          target,
+          failureRate: 0.5,
+          quantile: P99,
+        },
+      );
+
+    const unbudgeted = waitFor();
+    const budgeted = waitFor(0.5);
+
+    expect(budgeted).toBeLessThan(unbudgeted);
+    expect(budgeted).toBeGreaterThan(target.p99Ms);
+    // A budget bigger than the policy can spend changes nothing at all.
+    expect(waitFor(99)).toBeCloseTo(unbudgeted, 4);
   });
 
   it("stays between one attempt and the whole budget, whatever the inputs", () => {

@@ -342,22 +342,26 @@ durations, and `toModelLimits` declares that backoff and jitter carry no base de
 
 ### 3.4 The wait
 
-| Choice                                                                                                                         | Reason                                                                                                                                                      | Where                   |
-| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| The slowest synchronous child sets the wait, per quantile — `max`, not sum                                                     | parallel calls                                                                                                                                              | `walk.ts` `waitOn`      |
-| A child holds a quantile only when `reach > 1 − q`                                                                             | the q-quantile of a mixture cannot live on a path fewer than 1 − q of requests take; behind an 85% cache the store is in the p99 and out of the p50         | `walk.ts` `waitOn`      |
-| Fan-out widens the wait to the slowest of N: the fitted pair requantiled at `q^(1/N)`                                          | `P(max ≤ t) = P(single ≤ t)^N`; N deterministic calls widen by zero; verified exact against a simulation of the max                                         | `lognormal.ts` `maxOfN` |
-| A timed-out attempt costs `T`, not the target's latency; the wire is inside `T`                                                | truncation caps every quantile; a call that spent its budget crossing an ocean waited T                                                                     | `edge.ts` `edgeWaitMs`  |
-| A retried wait is the quantile of a **mixture over attempt counts** of per-count sums, each sum moment-matched to a log-normal | mean × quantile was 39% high with no timeout and 22% low with a tight one; one log-normal for the whole thing was worse than either; measured 8% → 2% error | `retry-wait.ts`         |
-| Budget, `shed` fallback and breaker `openFraction` scale the result by a ratio of expected attempts                            | "a first-order correction on top of a second-order number, and the honest place to say so"                                                                  | `edge.ts` `edgeWaitMs`  |
+| Choice                                                                                                                                 | Reason                                                                                                                                                      | Where                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| The slowest synchronous child sets the wait, per quantile — `max`, not sum                                                             | parallel calls                                                                                                                                              | `walk.ts` `waitOn`                                   |
+| A child holds a quantile only when `reach > 1 − q`                                                                                     | the q-quantile of a mixture cannot live on a path fewer than 1 − q of requests take; behind an 85% cache the store is in the p99 and out of the p50         | `walk.ts` `waitOn`                                   |
+| Fan-out widens the wait to the slowest of N: the fitted pair requantiled at `q^(1/N)`                                                  | `P(max ≤ t) = P(single ≤ t)^N`; N deterministic calls widen by zero; verified exact against a simulation of the max                                         | `lognormal.ts` `maxOfN`                              |
+| A timed-out attempt costs `T`, not the target's latency; the wire is inside `T`                                                        | truncation caps every quantile; a call that spent its budget crossing an ocean waited T                                                                     | `edge.ts` `edgeWaitMs`                               |
+| A retried wait is the quantile of a **mixture over attempt counts** of per-count sums, each sum moment-matched to a log-normal         | mean × quantile was 39% high with no timeout and 22% low with a tight one; one log-normal for the whole thing was worse than either; measured 8% → 2% error | `retry-wait.ts`                                      |
+| A breaker's rejected share shifts the quantile to `(q − f)/(1 − f)`; a budget and a `shed` fallback are populations inside the mixture | each changes WHO waits, not how long; scaling a quantile by a population fraction is the mean-times-quantile error the mixture exists to remove             | `edge.ts` `edgeWaitMs`, `retry-wait.ts` `attemptLaw` |
 
-**The last row is the mean-times-quantile error the mixture was written to remove, reintroduced
-one line after it.** A breaker at `openFraction: 0.5` returns half of the p99; the p99 of a
-population half of which waits nothing is the 98th percentile of the other half, about 85% of
-it. Reproduced: p99 20ms against a simulated 33.9ms (−41%) for the breaker, the same for a
-`shed` fallback at a 50% failure rate, −9% for a budget of 0.5. The p50 goes to zero in the
-simulation and reads 5ms. Unsafe direction on every design that sets one of the three. Listed
-for sign-off.
+**That last row was the mean-times-quantile error the mixture exists to remove, reintroduced one
+line after it, and it is fixed as of 2026-09-01.** A breaker at `openFraction: 0.5` returned half
+the p99; the p99 of a population half of which waits nothing is the 98th percentile of the other
+half, about 85% of it. Measured against a mixture of 400,000 draws, the old form was 41% low on a
+breaker, 41% low on a `shed` fallback and 9% low on a budget. The new form is within 0.7% at both
+tracks on every case, including a breaker and a retry policy together.
+
+One reading is worth stating because it looks like an error and is not. At a quantile exactly equal
+to the rejected share, the model returns zero and a simulation returns a hair above it. The
+quantile function of a mixture with an atom is a step there, and `inf{x : F(x) ≥ q}` is the
+standard convention — half the callers waited nothing, so the median did.
 
 Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a
 `share` moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms, and
@@ -493,7 +497,7 @@ signed off, not landed, so all but the last of these are still open.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
-3. Breaker, `shed` and budget scale a quantile by a population fraction — §3.4.
+3. ~~Breaker, `shed` and budget scale a quantile by a population fraction.~~ **Fixed** — §3.4.
 4. `exceedance` reads a zero-width pair as an exponential — §3.5.
 5. A workload source outside the design dilutes availability — §5.
 6. The iteration cap misreports a deep acyclic design as a loop — §4.

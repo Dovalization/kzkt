@@ -108,12 +108,11 @@ export function normalQuantile(probability: number): number {
 }
 
 /**
- * One source of truth for the z-scores everything here keys on, derived from
- * the same approximation the variable-level quantiles use — two spellings of
- * z₉₉ that differ in the fifth digit would put a permanent, meaningless bias
- * between `interpolateP95` and `maxOfN`.
+ * One source of truth for the z-score everything here keys on, derived from the
+ * same approximation the variable-level quantiles use — two spellings of z₉₉
+ * that differ in the fifth digit would put a permanent, meaningless bias
+ * between `quantileAt` and `maxOfN`.
  */
-const Z95 = normalQuantile(0.95);
 const Z99 = normalQuantile(0.99);
 
 /**
@@ -137,15 +136,49 @@ const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 >
 export const toSigma = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
 
 /**
+ * Any quantile of the fitted pair — `m·exp(z_q·σ)`.
+ *
+ * Exact at the two levels the pair states, by construction rather than by
+ * luck: at `q = 0.5` the exponent is zero and this is the p50, and at
+ * `q = 0.99` the `σ` cancels and this is the p99. That is what lets a caller
+ * read BETWEEN the tracks without moving any design that only ever asks for
+ * one of them.
+ *
+ * Wanted the day a population had to be read deeper into its own tail: a
+ * breaker rejecting `f` of calls leaves the rest carrying the whole
+ * distribution, so their q-quantile sits at `(q − f)/(1 − f)`, which is not a
+ * level either track holds. Degenerate inputs fall back to the p99, which is
+ * what a zero-width distribution means at every level.
+ */
+export const quantileAt = (p50: number, p99: number, quantile: number): number => {
+  /*
+   * The two stated levels are returned AS STATED rather than recovered. The
+   * algebra is exact in real arithmetic and a few ulps off in doubles —
+   * `exp(σ · z₉₉)` came back as 200.00000000000003 for a pair whose p99 is
+   * 200 — and this file's numbers are compared to the digit by a parity suite
+   * whose whole job is to notice that a design did not move.
+   */
+  if (quantile === TRACKS.p50) return p50;
+  if (quantile === TRACKS.p99) return p99;
+
+  // No shape to read between them. The two-point answer is what every caller
+  // had before this function existed, so a degenerate pair keeps it.
+  if (!isWellFormedPair(p50, p99)) return quantile < TRACKS.p50 ? p50 : p99;
+  if (quantile <= 0) return 0;
+  if (quantile >= 1) return Infinity;
+
+  return p50 * (p99 / p50) ** (normalQuantile(quantile) / Z99);
+};
+
+/**
  * A third quantile, from the two the walk actually produced.
  *
  * Nothing in the registry states a p95, so it is interpolated rather than
- * carried: `p95 = p50 · (p99/p50)^(z₉₅/z₉₉)`, which is `m·exp(z₉₅σ)` spelled
- * without the intermediate. Degenerate inputs fall back to the p99, which is
- * what a zero-width distribution means.
+ * carried. `p50 · (p99/p50)^(z₉₅/z₉₉)` was the spelling here and is the same
+ * number `quantileAt` produces; one expression for "read the fitted pair at a
+ * level" is worth more than two that agree.
  */
-export const interpolateP95 = (p50: number, p99: number): number =>
-  isWellFormedPair(p50, p99) ? p50 * (p99 / p50) ** (Z95 / Z99) : p99;
+export const interpolateP95 = (p50: number, p99: number): number => quantileAt(p50, p99, 0.95);
 
 /**
  * The mean, which is what Little's Law wants and neither stated quantile is.

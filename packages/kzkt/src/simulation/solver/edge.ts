@@ -1,5 +1,13 @@
 import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
-import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
+import {
+  clampRate,
+  EPSILON,
+  exceedance,
+  maxOfN,
+  quantileAt,
+  type Track,
+  TRACKS,
+} from "./lognormal";
 import { isRetried, retriedWaitMs } from "./retry-wait";
 
 import type { DesignIndex } from "./design-index";
@@ -86,7 +94,10 @@ export const combineFailures = (...rates: number[]): number =>
  * naming it here rather than in a milestone doc because the divergence is
  * invisible from a call site.
  */
-const retriedFraction = (unbudgetedMultiplier: number, budget: number | undefined): number => {
+export const retriedFraction = (
+  unbudgetedMultiplier: number,
+  budget: number | undefined,
+): number => {
   if (budget === undefined || !Number.isFinite(budget)) return 1;
 
   const retries = unbudgetedMultiplier - 1;
@@ -400,16 +411,23 @@ export const edgeFailureRate = (
  * no retry the multiplier is exactly 1 and this collapses to `targetLatencyMs`,
  * term for term.
  *
- * `fallback: "shed"` subtracts the doomed final attempt (`residualFailure`):
- * it fails fast rather than paying `perAttemptWaitMs` for nothing. Only the
- * wait moves here — the outcome is `attenuateResidual`'s to say.
+ * **A breaker, a budget and a `shed` fallback each change WHO waits, not how
+ * long the waiting takes** — and each used to be applied as a ratio of expected
+ * attempts multiplied into the quantile, which is the mean-times-quantile error
+ * `retry-wait.ts` exists to remove, reintroduced one line after it. The p99 of a
+ * population half of which waits nothing is the 98th percentile of the other
+ * half, not half its 99th: a breaker at `openFraction: 0.5` reported 20ms where
+ * a mixture of 400k draws says 34.
+ * `docs/scoping/scope-simulation-audit.md` E1.
  *
- * A declared `circuitBreaker.openFraction` discounts the whole result by
- * `(1 − f)` at the end, never inside the retry arithmetic above: `f` of calls
- * never attempt the downstream service at all, so they cost nothing rather than one
- * attempt's worth of nothing. The two populations average to `(1−f) ×`
- * the wait a call that actually goes through pays — which is exactly why the
- * caller's latency falls when a breaker is asserted open.
+ * Two of them are populations inside the mixture now — `retriedFraction` splits
+ * the attempt law and `shed` moves the doomed final attempt down a slot. The
+ * breaker is the third and stays here, because it is exact and needs no fit: a
+ * rejected call costs nothing, so the total is a point mass at zero with weight
+ * `f` beside the attempted distribution, and the q-quantile of that is the
+ * attempted distribution read at `(q − f) / (1 − f)`. At or below `f` the answer
+ * is the mass itself — if six calls in ten are refused outright, the median
+ * caller waits nothing, which the old form could not say at any input.
  */
 export const edgeWaitMs = (
   edge: Edge,
@@ -419,30 +437,38 @@ export const edgeWaitMs = (
   const { target, failureRate, quantile } = call;
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   const attempts = edgeAttempts(edge, segmentId);
-  const retryBudget = edgeRetryBudget(edge, segmentId);
-
-  // One attempt, or a failure rate of zero, and the answer is exact: the
-  // target's own quantile, truncated. No distribution to convolve and nothing
-  // to approximate — which is also what keeps every design with no live retry
-  // identical to the bit.
   const networkMs = edgeNetworkMs(edge);
-  const singleWaitMs = networkMs + (quantile <= 0.5 ? target.p50Ms : target.p99Ms);
-  const attemptedWaitMs = isRetried(attempts, failureRate)
-    ? retriedWaitMs({ target, networkMs, timeoutMs, failureRate, attempts, quantile })
-    : timeoutMs === undefined
-      ? singleWaitMs
-      : Math.min(singleWaitMs, timeoutMs);
 
-  // A budgeted policy makes fewer attempts than the distribution above assumes,
-  // and `fallback: "shed"` skips the doomed last one. Both are ratios of
-  // expected attempts, applied to the quantile — a first-order correction on
-  // top of a second-order number, and the honest place to say so.
-  const spent = attemptMultiplier(failureRate, attempts, retryBudget);
-  const unbudgeted = attemptMultiplier(failureRate, attempts);
-  const shed = edge.fallback === "shed" ? residualFailure(failureRate, attempts, retryBudget) : 0;
-  const madeFraction = unbudgeted > 0 ? (spent - shed) / unbudgeted : 1;
+  const rejected = breakerOpenFraction(edge);
+  if (quantile <= rejected) return 0;
+  const attemptedQuantile = (quantile - rejected) / (1 - rejected);
 
-  return attemptedWaitMs * madeFraction * (1 - breakerOpenFraction(edge));
+  const hasShedFallback = edge.fallback === "shed";
+  const permitted = retriedFraction(
+    attemptMultiplier(failureRate, attempts),
+    edgeRetryBudget(edge, segmentId),
+  );
+
+  // One attempt, no shedding fallback, or a failure rate of zero, and the
+  // answer is exact: the target's own quantile, truncated. No distribution to
+  // convolve and nothing to approximate — which is what keeps every design
+  // without a live retry identical to the bit, breaker or no breaker, since
+  // `quantileAt` returns a stated level as stated.
+  if (!isRetried(attempts, failureRate) && !hasShedFallback) {
+    const singleWaitMs = networkMs + quantileAt(target.p50Ms, target.p99Ms, attemptedQuantile);
+    return timeoutMs === undefined ? singleWaitMs : Math.min(singleWaitMs, timeoutMs);
+  }
+
+  return retriedWaitMs({
+    target,
+    networkMs,
+    timeoutMs,
+    failureRate,
+    attempts,
+    quantile: attemptedQuantile,
+    permitted,
+    hasShedFallback,
+  });
 };
 
 // ── Shaping the public EdgeState ────────────────────────────────────

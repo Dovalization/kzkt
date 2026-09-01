@@ -102,20 +102,73 @@ const attemptMoments = (attempt: {
 };
 
 /**
- * How likely each attempt count is.
+ * How likely each attempt count is, for one population with one attempt budget.
  *
  * `k` attempts happen when the first `k − 1` failed and the `k`th did not — and
  * the LAST one is the budget itself regardless of how it goes, which is why its
  * probability is `p^(B−1)` rather than `p^(B−1)(1−p)`. The two spellings differ
  * by exactly the mass that would otherwise go missing; these sum to one.
+ *
+ * Indexed by count, so slot 0 exists and is empty here. `hasShedFallback` is
+ * what fills it: a request that spends its whole budget and fails anyway does
+ * not pay for the last attempt, so `p^B` of the mass moves down one slot — and
+ * at `B = 1` that lands on zero attempts, which is a call that failed fast
+ * before doing anything. Both are the same rule, and the second only looks
+ * like a special case.
  */
-const attemptCounts = (failureRate: number, attempts: number): number[] =>
-  Array.from({ length: attempts }, (_, index) => {
-    const count = index + 1;
-    return count < attempts
-      ? failureRate ** (count - 1) * (1 - failureRate)
-      : failureRate ** (attempts - 1);
-  });
+const attemptCounts = (
+  failureRate: number,
+  attempts: number,
+  hasShedFallback: boolean,
+): number[] => {
+  const counts = Array.from({ length: attempts + 1 }, (_, count) =>
+    count === 0
+      ? 0
+      : count < attempts
+        ? failureRate ** (count - 1) * (1 - failureRate)
+        : failureRate ** (attempts - 1),
+  );
+  if (!hasShedFallback) return counts;
+
+  // The doomed final attempt, moved down a slot rather than scaled out of the
+  // total. `p^B` is exactly `residualFailure` at this budget, which is what
+  // keeps the wait agreeing with the outcome it is derived from.
+  const doomed = failureRate ** attempts;
+  counts[attempts] = (counts[attempts] ?? 0) - doomed;
+  counts[attempts - 1] = (counts[attempts - 1] ?? 0) + doomed;
+
+  return counts;
+};
+
+/**
+ * The attempt-count law across both populations a retry budget creates.
+ *
+ * A budget does not shorten every request's retries — it stops retrying once
+ * the ratio is spent, so some requests follow the whole policy and the rest
+ * get one attempt (`retriedFraction`). Those are two different laws over
+ * attempt counts, and averaging their MEANS was the approximation this
+ * replaces: a mixture is not its own average, and a quantile of a mixture is
+ * nowhere near a quantile scaled by one.
+ *
+ * `permitted === 1` reproduces the single-population law term for term, which
+ * is what keeps every edge with no budget identical.
+ */
+const attemptLaw = (call: {
+  failureRate: number;
+  attempts: number;
+  permitted: number;
+  hasShedFallback: boolean;
+}): number[] => {
+  const { failureRate, attempts, permitted, hasShedFallback } = call;
+  const full = attemptCounts(failureRate, attempts, hasShedFallback);
+  if (permitted >= 1) return full;
+
+  const refused = attemptCounts(failureRate, 1, hasShedFallback);
+
+  return full.map(
+    (probability, count) => permitted * probability + (1 - permitted) * (refused[count] ?? 0),
+  );
+};
 
 /** One log-normal fitted to a stated mean and variance, as a CDF. */
 const fittedBelow = (mean: number, variance: number): ((wait: number) => number) => {
@@ -165,15 +218,30 @@ export const retriedWaitMs = (call: {
   failureRate: number;
   attempts: number;
   quantile: number;
+  /**
+   * The share of requests a budget lets follow the whole policy —
+   * `retriedFraction`. `1` is no budget, and reproduces the old law exactly.
+   */
+  permitted: number;
+  /** `fallback: "shed"`: the doomed final attempt fails fast instead of waiting. */
+  hasShedFallback: boolean;
 }): number => {
   const { target, networkMs, timeoutMs, failureRate, attempts, quantile } = call;
   const { mean, variance } = attemptMoments({ ...target, networkMs, timeoutMs });
   if (mean <= 0) return 0;
 
-  const probabilities = attemptCounts(clampRate(failureRate), Math.floor(attempts));
-  const conditionals = probabilities.map((probability, index) => ({
+  const probabilities = attemptLaw({
+    failureRate: clampRate(failureRate),
+    attempts: Math.floor(attempts),
+    permitted: call.permitted,
+    hasShedFallback: call.hasShedFallback,
+  });
+  // Indexed BY count now, so slot 0 is a call that paid nothing — a fitted
+  // pair of zeroes is the point mass `fittedBelow` already returns for a
+  // spread of zero, so the sum below needs no arm for it.
+  const conditionals = probabilities.map((probability, count) => ({
     probability,
-    below: fittedBelow((index + 1) * mean, (index + 1) * variance),
+    below: fittedBelow(count * mean, count * variance),
   }));
 
   const below = (wait: number): number =>
@@ -192,10 +260,11 @@ export const retriedWaitMs = (call: {
    * the sum of the per-attempt p99s, which sits far above the sum's own
    * quantile because independent attempts do not share a bad day.
    */
+  const mostAttempts = probabilities.length - 1;
   const ceiling =
     timeoutMs === undefined
-      ? probabilities.length * (networkMs + target.p99Ms) * 4
-      : probabilities.length * timeoutMs;
+      ? mostAttempts * (networkMs + target.p99Ms) * 4
+      : mostAttempts * timeoutMs;
 
   return [...Array(BISECTION_STEPS).keys()].reduce(
     (bracket) => {
