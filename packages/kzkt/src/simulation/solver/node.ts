@@ -556,3 +556,49 @@ const MAX_UTILISATION_FOR_LATENCY = 0.985;
 
 export const queueingFactor = (utilisation: number): number =>
   1 / (1 - Math.min(Math.max(utilisation, 0), MAX_UTILISATION_FOR_LATENCY));
+
+/**
+ * Erlang-B, by the recursion rather than the definition.
+ *
+ * The textbook form divides `a^n / n!` by a sum of the same, and 200! is not a
+ * double — `cache.cdn` implies 200 parallel servers, so the naive form returns
+ * `NaN` for a component the registry already has. This recursion is
+ * algebraically identical, uses no factorial, and is stable for any `servers`
+ * a machine could plausibly hold.
+ */
+const erlangBlockingProbability = (servers: number, offeredLoad: number): number =>
+  Array.from({ length: servers }, (_, index) => index + 1).reduce(
+    (blocking, occupied) => (offeredLoad * blocking) / (occupied + offeredLoad * blocking),
+    1,
+  );
+
+/**
+ * Latency inflation as a queue fills, for a server that serves `parallelServers`
+ * requests at once.
+ *
+ * `queueingFactor` above is this at `parallelServers = 1`, and not
+ * approximately — the Erlang-C form reduces to `1 / (1 − ρ)` exactly when there
+ * is one server, which `tests/queueing-closed-form.test.ts` pins. So this
+ * generalises the current model rather than replacing it, and the question of
+ * which to use is entirely the question of what a component's parallelism is.
+ *
+ * That matters because the difference is not small. At ρ = 0.9 a single server
+ * waits 10× and a 36-way server waits 1.12×, and every component in the
+ * registry implies a parallelism between 15 and 200 —
+ * `docs/scoping/scope-queueing-discipline.md` has the measurements, including
+ * the three defences of the single-server reading that were tried and failed.
+ *
+ * Clamped at the same ceiling and for the same reason: at ρ = 1 the real answer
+ * is infinity and a chart cannot draw that.
+ */
+export const queueingFactorAtParallelism = (
+  parallelServers: number,
+  utilisation: number,
+): number => {
+  const loaded = Math.min(Math.max(utilisation, 0), MAX_UTILISATION_FOR_LATENCY);
+  const servers = Math.max(1, Math.round(parallelServers));
+  const blocking = erlangBlockingProbability(servers, servers * loaded);
+  const waitProbability = blocking / (1 - loaded * (1 - blocking));
+
+  return 1 + waitProbability / (servers * (1 - loaded));
+};
