@@ -7,10 +7,14 @@ It also left a trigger rather than a date.
 > **Closed. Re-ask if a component ever ships with `σ` outside `[0.563, 0.988]`** — outside those
 > roots the cancellation reverses sign and the p99 starts to drift.
 
-**The trigger has fired, twice, and neither firing is a component someone will ship one day.**
-One is in the registry now. The other is a feature that shipped hours after the closure, in the
-same session — `serviceTimeP99Ms`, which hands `σ` to the user, and an importer that writes it
-from a trace.
+**Two candidates were checked and one of them fired.** `realtime.socket_server` looked like the
+sharper of the two — it ships `p50 == p99` today — and turned out not to be a trigger at all:
+the bounded-queue plateau binds on that component from the first request, so the approximation
+this note is about never runs there (§3). What did fire is `serviceTimeP99Ms`, which shipped
+hours after the closure in the same session, hands `σ` to the user, and comes with an importer
+that writes it from a trace.
+
+The registry is not the problem. **The registry stopped being the only author** is.
 
 **Nothing here is built and nothing here proposes building it yet.** §4's cost analysis stands
 unchallenged; what changed is which numbers are at risk, and in which direction.
@@ -68,25 +72,57 @@ near-zero cells carry a few points of noise; the flagged ones do not move with s
 
 ## 3. Both triggers, and why they are not hypothetical
 
-### `realtime.socket_server` ships `p50 == p99`
+### ~~`realtime.socket_server` ships `p50 == p99`~~ — checked, and it is not a trigger
 
 `packages/kzkt/registry/components/realtime-server.yaml` declares `serviceTimeMs: { p50: 900000,
-p99: 900000 }` — ratio 1.00, `σ = 0`, a deterministic service time. It is the furthest-outside
-component in the registry and it is shipped:
+p99: 900000 }` — ratio 1.00, `σ = 0`, a deterministic service time, the furthest-outside shape in
+the registry. Simulated as an M/G/1 sojourn it understates the p99 by 54% at every load.
 
-| ρ    | p50 error | p99 error |
-| ---- | --------- | --------- |
-| 0.50 | +100%     | **−54%**  |
-| 0.80 | +120%     | **−56%**  |
-| 0.95 | +166%     | **−54%**  |
+**And none of that reaches the model, because this component never runs the formula.**
+`walkNode` takes `min(serviceP99 × congestion, serviceP99 + drainMs)`, and for a held connection
+the second arm wins from the first request and never stops winning:
 
-§4's table checked three components. Fourteen declare a pair.
+| utilisation | congestion arm | plateau arm | wins    |
+| ----------- | -------------- | ----------- | ------- |
+| 45%         | 1,636,364 ms   | 909,216 ms  | plateau |
+| 90%         | 9,000,000 ms   | 909,216 ms  | plateau |
+| 180%        | 60,000,000 ms  | 909,216 ms  | plateau |
 
-**This one needs reading before it is believed, not fixing on the strength of the table.** A
-socket server's `serviceTimeMs` is a CONNECTION LIFETIME, its capacity comes from `concurrency`
-through Little's Law rather than from a rate, and `collab.live-room` is the starterless
-scenario — so whether an M/G/1 sojourn quantile is even the right question here is the first
-thing to answer. The table says the arithmetic is wrong. It does not say the number matters.
+A 512-slot queue at 222 joins/sec drains in **9.2 seconds**, beside a connection that lasts
+**900**. So the queue is never the story, and `queueingFactor` — the approximation whose error
+this note is about — is dead code on this path.
+
+It is the only component where that is true. Checked across all fourteen, at the derived
+`rpsPerReplica` where a component states none:
+
+| binds at ρ = 0.45                | binds at ρ = 0.90                             |
+| -------------------------------- | --------------------------------------------- |
+| congestion, 13 of 14             | congestion for 6, plateau for 7               |
+| plateau: `compute.realtime` only | plateau: `compute.realtime` and the slow ones |
+
+**So the shape band matters for the thirteen and not for this one** — which is the opposite of
+what the row in §2 suggests, and the reason that row said to read the code before believing it.
+
+**One thing did come out of looking, and it is not about the p50.** The rule that exists to stop
+a held connection reaching the headline — `realtime.held-connection-sync` — matches `mode: sync`
+only. Measured:
+
+| edge into `compute.realtime`                    | headline p99   | rule fires                      |
+| ----------------------------------------------- | -------------- | ------------------------------- |
+| `async` (the component's own `inboundEdgeMode`) | 0 ms           | —                               |
+| `sync`                                          | 909,234 ms     | `realtime.held-connection-sync` |
+| `async` + `awaited: true`                       | **909,234 ms** | **none**                        |
+
+`awaited` reproduces the exact number the rule was written against — its `explain` cites "2731
+seconds beside a request path of 78 milliseconds" — and fires nothing. That is anticipated in
+the rule's own `fix` comment rather than missed: _"a caller that genuinely blocks on a reply over
+the connection says so by setting `awaited`, and then means it."_
+
+The objection is that the two things are not the same. Blocking on a REPLY is legitimate;
+`serviceTimeMs` on this component is the SESSION, so the model charges the session either way.
+The escape hatch lets somebody say they meant it and then gives them something they did not.
+Not fixed here, because whether the rule should widen to `awaited` is a judgement about the
+rule rather than a measurement — but it is the one live defect this investigation found.
 
 ### `serviceTimeP99Ms` hands `σ` to the user
 
@@ -152,14 +188,15 @@ sentence, and it is honest. It is also the option that leaves a number wrong on 
 
 ## 6. What is not known
 
+- **Whether the rule should widen to `awaited`.** §3's live defect. A judgement about
+  `realtime.held-connection-sync`'s scope, not a measurement — but the number is reproducible
+  and it is the one the rule exists to prevent.
 - **Where the real boundary should sit.** §2 measures at ρ = 0.5 and 0.9 with one seed per cell.
   A band anyone gates on wants the error surface mapped properly, including ρ = 0.99, and the
   criterion chosen deliberately — 10% is a number this note picked to have one.
 - **What measured ratios actually look like.** The 1.5 in the commit message is an argument, not
   a dataset. A handful of real OTLP exports would say whether the flat-tail regime is common or
   a corner, and that changes which of A–D is right.
-- **Whether `realtime.socket_server`'s number is read by anything that matters.** §3 says what
-  the arithmetic does and deliberately stops there.
 - **Whether the trace importer should refuse a pair it cannot model.** It already declines to
   write a p99 from fewer than 100 spans, on the same reasoning — a number that would mislead is
   worse than the registry's guess. The shape band may deserve the same treatment, which would
