@@ -462,17 +462,25 @@ const CASES: RuleCase[] = [
   },
   {
     ruleId: "realtime.held-connection-sync",
-    // The one rule here that argues with a default rather than with a mistake:
-    // `compute.realtime` starts its inbound edges async, so tripping this takes
-    // deliberately setting the edge back. Worth a rule anyway, because `sync`
-    // is what a socket intuitively reads as and an edge drawn before the
-    // component existed carries it.
+    /*
+     * The one rule here that argues with a default rather than with a mistake:
+     * `compute.realtime` starts its inbound edges async, so tripping this takes
+     * deliberately setting the edge back. Worth a rule anyway, because `sync`
+     * is what a socket intuitively reads as and an edge drawn before the
+     * component existed carries it.
+     *
+     * Tripped through `awaited` rather than `sync`, which is the half that used
+     * to escape: the rule matched `mode: sync` only, so this design put 909,234ms
+     * on the headline — the number the rule's own `explain` argues with — and
+     * fired nothing. `onCallerBudget` is one question where there were two
+     * spellings.
+     */
     repair:
       "hold the connection instead of waiting on it, so the session leaves the caller's budget",
     trips: {
       design: design(
         [CLIENT, { id: "rooms", component: "compute.realtime", replicas: 1 }],
-        [edge("client-rooms", "client", "rooms")],
+        [edge("client-rooms", "client", "rooms", { mode: "async", awaited: true })],
       ),
       trafficFactor: 0,
     },

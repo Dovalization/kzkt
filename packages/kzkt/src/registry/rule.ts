@@ -135,6 +135,23 @@ export const EdgePredicate = z.object({
      * not.
      */
     fanout: NumericPredicate.optional(),
+    /**
+     * Whether this edge puts what it calls onto the CALLER's latency budget:
+     * `sync`, or `async` that the caller declared it awaits.
+     *
+     * The consequence rather than the encoding, because that is what a rule is
+     * ever about — and because the two spellings are one fact. `isWaitEligible`
+     * in `solver/edge.ts` is the same predicate, and its docstring says why it
+     * is a single function: `DesignIndex.waitEligibleEdges`, `criticalEdges`
+     * and `toEdgeState` all read it "so all three can never drift out of
+     * agreement about which edges are on a caller's budget". A rule asking the
+     * question separately would have been a fourth answer.
+     *
+     * `mode: sync` remains for a rule that means the DRAWING rather than the
+     * consequence. Most mean this.
+     */
+    onCallerBudget: z.boolean().optional(),
+
     /** "Declared for any segment", not "declared uniformly". */
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),

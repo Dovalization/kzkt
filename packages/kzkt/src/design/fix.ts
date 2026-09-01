@@ -552,6 +552,24 @@ const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonl
   const { bareField } = parseFieldPath(fix.field);
 
   switch (bareField) {
+    /*
+     * Taking an edge OFF the caller's budget, which is two fields rather than
+     * one — `mode: async` and no `awaited`.
+     *
+     * Its own arm rather than `mode`'s, because `mode`'s reads the rule's own
+     * `mode` predicate to know which way to flip and a rule matching
+     * `onCallerBudget` states none. It also has to clear `awaited`: an `async`
+     * edge that still declares `awaited: true` is on the budget exactly as a
+     * `sync` one is, so flipping the mode alone would leave the finding
+     * standing and the fix button proving nothing.
+     *
+     * `undefined` REMOVES the key rather than storing `false` — `patchEdge`
+     * reads a missing key back as `undefined` and `clearedBy` treats that as a
+     * clear, which is also what keeps the design sparse (invariant 3).
+     */
+    case "onCallerBudget":
+      return [{ op: "patchEdge", edgeId, patch: { mode: "async", awaited: undefined } }];
+
     case "mode": {
       const stated = predicateAt(rule, fix.field);
       if (stated !== "sync" && stated !== "async") {

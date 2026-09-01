@@ -221,6 +221,44 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
+  it("realtime.held-connection-sync: clears the awaited spelling, not just the sync one", () => {
+    /*
+     * The half a patch-shape assertion cannot reach. `toEqual` treats an
+     * `undefined` property as absent, so `{ mode: "async" }` and
+     * `{ mode: "async", awaited: undefined }` compare equal — and only one of
+     * them clears this finding. Applying the fix is what tells them apart.
+     *
+     * It is also the case the rule used to miss entirely: `async` with
+     * `awaited: true` put the session on the headline and fired nothing, which
+     * is why the predicate asks about the caller's budget rather than the mode.
+     */
+    const rule = ruleFor("realtime.held-connection-sync");
+    const design: Design = {
+      schema: "sdc/design@1",
+      title: "Held connection, awaited",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "rooms", component: "compute.realtime", replicas: 1 },
+      ],
+      edges: [edge("client-rooms", "client", "rooms", { mode: "async", awaited: true })],
+    };
+    const { input, solution } = solveDesign(design);
+
+    const [finding] = findingsAt(rule, design);
+    if (!finding) throw new Error("fixture: an awaited held connection should fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    const repaired = applyFix(
+      design,
+      resolveFix(rule, subject, design, COMPONENTS, solution, input),
+    );
+
+    expect(findingsAt(rule, repaired)).toEqual([]);
+    // Flipping the mode alone would leave this standing at `true`.
+    expect(repaired.edges[0]?.awaited).toBeUndefined();
+  });
+
   it("realtime.held-connection-sync: flips mode to async, taking the session off the budget", () => {
     const rule = ruleFor("realtime.held-connection-sync");
     const design: Design = {
@@ -243,7 +281,7 @@ describe("resolveFix", () => {
       {
         op: "patchEdge",
         edgeId: "client-rooms",
-        patch: { mode: "async" },
+        patch: { mode: "async", awaited: undefined },
       },
     ]);
 

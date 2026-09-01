@@ -661,3 +661,42 @@ describe("carriesKind", () => {
     expect(matchesKindOn(undefined, untyped)).toBe(false);
   });
 });
+
+describe("onCallerBudget", () => {
+  /**
+   * One question where the design has two spellings for it. `sync` and `async`
+   * with `awaited` both put what an edge calls onto the caller's latency
+   * budget, and a rule that asked about the drawing rather than the consequence
+   * caught one of them — which is how a held connection reached the headline at
+   * 909 seconds with nothing firing.
+   *
+   * The solver's `isWaitEligible` is the same predicate, and its docstring
+   * argues for being a single function so `waitEligibleEdges`, `criticalEdges`
+   * and `toEdgeState` "can never drift out of agreement about which edges are
+   * on a caller's budget". This is a fourth reader of it, not a fourth answer.
+   */
+  const matches = (patch: Partial<Edge>, want: boolean): boolean =>
+    matchesEdge(
+      { id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1, ...patch },
+      { edge: { onCallerBudget: want } },
+      contextFor(CHAIN),
+    );
+
+  it("is true of a sync edge", () => {
+    expect(matches({ mode: "sync" }, true)).toBe(true);
+  });
+
+  it("is false of a plain async edge, which is fire-and-forget", () => {
+    expect(matches({ mode: "async" }, false)).toBe(true);
+    expect(matches({ mode: "async" }, true)).toBe(false);
+  });
+
+  it("is true of an async edge the caller says it awaits", () => {
+    // The case the old `mode: sync` predicate could not see.
+    expect(matches({ mode: "async", awaited: true }, true)).toBe(true);
+  });
+
+  it("reads `awaited: false` as the fire-and-forget it says it is", () => {
+    expect(matches({ mode: "async", awaited: false }, false)).toBe(true);
+  });
+});

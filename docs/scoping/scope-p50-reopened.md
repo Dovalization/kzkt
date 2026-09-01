@@ -113,16 +113,21 @@ only. Measured:
 | `sync`                                          | 909,234 ms     | `realtime.held-connection-sync` |
 | `async` + `awaited: true`                       | **909,234 ms** | **none**                        |
 
-`awaited` reproduces the exact number the rule was written against — its `explain` cites "2731
-seconds beside a request path of 78 milliseconds" — and fires nothing. That is anticipated in
+`awaited` reproduced the exact number the rule was written against — its `explain` cites "2731
+seconds beside a request path of 78 milliseconds" — and fired nothing. That was anticipated in
 the rule's own `fix` comment rather than missed: _"a caller that genuinely blocks on a reply over
 the connection says so by setting `awaited`, and then means it."_
 
-The objection is that the two things are not the same. Blocking on a REPLY is legitimate;
-`serviceTimeMs` on this component is the SESSION, so the model charges the session either way.
-The escape hatch lets somebody say they meant it and then gives them something they did not.
-Not fixed here, because whether the rule should widen to `awaited` is a judgement about the
-rule rather than a measurement — but it is the one live defect this investigation found.
+**The carve-out is withdrawn and the rule is widened** _(2026-08-31)_. The objection is that the
+two things are not the same: blocking on a REPLY is legitimate, and `serviceTimeMs` on this
+component is the SESSION, so the model charges the session however it was spelled. The escape
+hatch let somebody say they meant it and gave them something else. There is no field here that
+means "the round trip inside the socket" — the honest version of that is a separate edge.
+
+`EdgePredicate.onCallerBudget` is the repair: one question where the design had two spellings,
+reading the solver's own `isWaitEligible` rather than asking a fourth time. The fix names the
+predicate rather than `mode`, because taking an edge off the budget is two fields — an `async`
+edge still declaring `awaited: true` is on the budget exactly as a `sync` one is.
 
 ### `serviceTimeP99Ms` hands `σ` to the user
 
@@ -188,9 +193,6 @@ sentence, and it is honest. It is also the option that leaves a number wrong on 
 
 ## 6. What is not known
 
-- **Whether the rule should widen to `awaited`.** §3's live defect. A judgement about
-  `realtime.held-connection-sync`'s scope, not a measurement — but the number is reproducible
-  and it is the one the rule exists to prevent.
 - **Where the real boundary should sit.** §2 measures at ρ = 0.5 and 0.9 with one seed per cell.
   A band anyone gates on wants the error surface mapped properly, including ρ = 0.99, and the
   criterion chosen deliberately — 10% is a number this note picked to have one.

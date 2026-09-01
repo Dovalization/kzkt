@@ -1,4 +1,5 @@
 import { declaredValues } from "../solver/by-segment";
+import { isWaitEligible } from "../solver/edge";
 
 import type { RuleContext } from "./context";
 import type { Edge, Group, NodeInstance } from "kzkt/design/design";
@@ -230,6 +231,8 @@ export const matchesEdge = (
     ifStated(where.fanout, (want) =>
       declaredValues<number>(edge.fanout).some((value) => matchesPredicate(value, want)),
     ) &&
+    // The solver's own predicate, not a second reading of the same two fields.
+    ifStated(where.onCallerBudget, (want) => isWaitEligible(edge) === want) &&
     ifStated(where.hasRetry, (want) => declares(edge.retry) === want) &&
     ifStated(where.hasTimeout, (want) => declares(edge.timeoutMs) === want) &&
     ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
