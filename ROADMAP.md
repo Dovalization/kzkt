@@ -258,9 +258,11 @@ work for a recipient with no account. See `CLAUDE.md`, "Open, deliberately".
 - ~~**A reasoning tool, not a sizing tool.**~~ — **retired 2026-08-31 for a
   conditional claim; see "Reopened once, on the record".** It sizes to the
   accuracy of the numbers it is given: reasoning on registry defaults, sizing on
-  measured ones, and `provenance` is how a figure says which it rests on. Three
-  numbers are excluded until they are fixed — `p50`, `costUnits`, and anything
-  that depends on a network hop, which is currently priced at zero.
+  measured ones, and `provenance` is how a figure says which it rests on — which
+  it does out loud as of Phase 46, on the node panel. Three numbers were excluded
+  until fixed and two are: a hop is priced by `Edge.networkMs`, and a bill moves
+  with the load for a fleet declaring `Node.autoscale`. `p50` stays excluded,
+  overstated 15–73% by the queueing approximation.
 - **Seven archetypes.** `client`, `proxy`, `service`, `datastore`, `cache`,
   `queue`, `stream`. Contributors set numbers, never behaviour. An eighth is an
   engine change and should be rare.
@@ -2045,6 +2047,46 @@ it. `BD003` is the guard against a repeat.
 **Not verified against a live GitLab account.** The shapes are read from the documented v4 API
 and parsed narrowly, so a changed field fails naming itself. `docs/MILESTONE-40.md`'s rule
 applies: where the only witness to a value is the running product, budget for looking at it.
+
+### Phase 46 — the three numbers the sizing claim was sequenced behind
+
+**Built 2026-08-31. Closed 2026-08-31.** Full breakdown in `docs/MILESTONE-46.md`. The entry
+above retired "not a sizing tool" and ended with a sequence rather than an announcement;
+this is that sequence, built the same day. `Edge.networkMs` prices a hop, `serviceTimeP50Ms`
+/ `serviceTimeP99Ms` let a measured tail be stated rather than invented, and `Node.autoscale`
+gives the model the mode it was missing.
+
+**Each was a different kind of gap, and only one was a defect.** The network hop was
+inexpressible. The measured tail was expressible and discarded — the importer read both
+quantiles and threw one away. And `costUnits` being invariant to load was a RIGHT number
+under a missing mode: a fixed fleet's bill genuinely does not move, and every node in every
+design was a fixed fleet. Fixing the metric would have left the model still answering every
+spike by shedding.
+
+**What autoscaling buys is not better numbers.** It is that the tier which cannot grow stops
+hiding behind the one that can: `ingest.write-path` at 9.5× grows its gateway ×2→×5 and its
+API tier ×6→×23, both comfortable, and the only red figure on the board is the event store on
+the one replica it will always have.
+
+**Three format versions in one day, and the machinery nearly cost something.** §8.4 drops a
+document's positions when it is migrated, and an optional field makes every older file
+migrate — so every file in the world would have lost its `kzkt check` annotations the day an
+unrelated field shipped. "A step that moves nothing is not a migration" is the repair, tested
+by reference, and it earned itself an hour later when the `@3 → @4` step's first draft
+rebuilt unconditionally.
+
+**`provenance` stops being decorative.** Declared since `@1`, written by both importers, read
+by nothing — while this ROADMAP called it the mechanism that makes the claim per-figure. A
+trace import writes its measured pair now and the inspector marks it, so a design where the
+store was measured and the app server guessed says so on its face.
+
+**One shipped scenario reads worse and it is truthful.** `checkout.fan-out` at 16× goes from
+86.1% errors to 96.5%, because `orders` had been an accidental load shedder at 160% and
+scaling it sends `records` from 76k to 149k offered. Signed off deliberately rather than
+tuned away — `docs/MILESTONE-46.md` §4 has the argument.
+
+**`p50` is the one of the three that did not move**, still overstated 15–73% by the M/M/1
+factor, still in the safe direction, still feeding occupancy rather than the timeout rate.
 
 ### Phase 45 — an edge you can aim, and three rules that had to go
 

@@ -13,11 +13,15 @@ single points of failure, retry storms, which hop gives way first, and none of
 those need an accurate absolute. Give it your own measured figures and the same
 arithmetic sizes.
 
-Three numbers do not carry that claim yet and the UI says so: the median is
-overstated by the queueing approximation, cost does not move with load, and a
-network hop is priced at zero — so a design spanning regions is modelled as
-though it did not. Overclaiming loses an engineering team permanently the first
-time they check a number against reality.
+Where it still falls short, it says so rather than rounding up. The median is
+overstated by the queueing approximation — in the safe direction, and it feeds
+how busy a node is rather than whether a timeout fires. A hop costs nothing
+until you price it, so a design that has not been told where its services sit is
+modelled as one rack. And a fleet grows with the load only where you say it
+does; otherwise it sheds, which is what a fixed fleet really does.
+
+Overclaiming loses an engineering team permanently the first time they check a
+number against reality.
 
 > [!NOTE]
 > Not released. The engine is not on npm yet, so the `npx kzkt` commands below

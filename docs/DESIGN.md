@@ -36,9 +36,20 @@ whose a given input is.
 
 The warning survives the claim it was attached to, and applies harder: overclaiming is the
 fastest way to lose an engineering team permanently — they check one number against reality,
-find it off by 40%, and never open it again. Which is why `p50`, `costUnits` and anything
-resting on a network hop are excluded until measured rather than argued. `ROADMAP.md`,
-"Reopened once, on the record".
+find it off by 40%, and never open it again. `p50`, `costUnits` and anything resting on a
+network hop were excluded on those grounds, and Phase 46 closed two of the three the same
+week: a hop is priced by `Edge.networkMs`, and a bill moves with the load for a fleet that
+declares `Node.autoscale`. `p50` is still excluded and still overstated by the queueing
+approximation. `ROADMAP.md`, "Reopened once, on the record"; `docs/MILESTONE-46.md` for what
+each of the three turned out to be.
+
+**The exclusions that replaced them are weaker and worth stating**, because a limitation
+that changes shape is the kind a document keeps asserting after it has moved. Both are
+absences rather than errors: a hop costs nothing until somebody prices it, and a fleet is
+fixed until somebody says it grows. Those are the right defaults — a design should say what
+was declared and nothing that was not — but they mean the promise about cross-region chains
+holds for a design that has been told where its services sit, and not for one that has
+not.
 
 **Naming:** resolved 10 August 2026 — **KZKT**, read "Kaskat". "System Design Canvas"
 was the working title and survives as this file's name and the `sdc/` schema prefix,

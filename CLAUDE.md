@@ -20,14 +20,26 @@ _(Reversed from "a reasoning tool, not a sizing tool" on 2026-08-31 — see `ROA
 "Reopened once, on the record", which has the evidence that it had already stopped being
 true and the price of saying so.)_
 
-**Three numbers may not carry a sizing claim, and each is measured rather than suspected.**
-`p50` is overstated 15–73% by the M/M/1 factor (`walk.ts`). `costUnits` does not move with
-load at all, so the traffic slider never touches the bill. And a network hop is priced at
-zero — a Dublin-to-Virginia sync chain reports the same p99 as the same chain in one rack,
-which falsifies "finds sync chains that can't meet a latency budget" rather than merely
-failing to support something new. Until those land, do not let the UI imply otherwise:
-overclaiming loses an engineering team permanently the first time they check a number
-against reality, and that argument got sharper when the disclaimer went, not weaker.
+**Three numbers could not carry that claim. Two are fixed and the third is unchanged**
+_(Phase 46, 2026-08-31 — `docs/MILESTONE-46.md`)_.
+
+- ~~A network hop is priced at zero.~~ `Edge.networkMs` prices it, spent INSIDE `timeoutMs`
+  rather than added to it. What survives is weaker and still worth knowing: **absent means
+  zero**, so a design nobody has told still models a cross-region chain as one rack. That is
+  the absence of a claim rather than a wrong one, which is the right default — but it means
+  "finds sync chains that can't meet a latency budget" holds only for a design that has been
+  told where its services sit.
+- ~~`costUnits` does not move with load.~~ It does for a fleet that declares
+  `Node.autoscale`, and a fixed fleet's bill genuinely does not move with traffic — so the
+  old number was right and the missing thing was the mode. Absent is still fixed.
+- **`p50` is overstated 15–73% by the M/M/1 factor** (`walk.ts`), and this one has not moved.
+  It feeds occupancy rather than the timeout rate, and it overstates, which is the safe
+  direction.
+
+The rule those three were written under is unchanged and is not conditional on them: **do
+not let the UI imply more than the model says.** Overclaiming loses an engineering team
+permanently the first time they check a number against reality, and that argument got
+sharper when the disclaimer went, not weaker.
 
 ## Documents
 
@@ -89,6 +101,7 @@ against reality, and that argument got sharper when the disclaimer went, not wea
 | `docs/MILESTONE-43.md`    | Phase 43 in detail — the second provider adapter. Closed; sized L, built as S.                                       |
 | `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Closed.                              |
 | `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim, and three rules that had to go. Closed.                                    |
+| `docs/MILESTONE-46.md`    | Phase 46 in detail — the three numbers the sizing claim was sequenced behind. Closed.                                |
 | `docs/scoping/`           | Working notes — evidence, and the measurements that changed a plan. Not decisions. Six kinds; its README says which. |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                                                    |
 | `code-style.md`           | TypeScript, React and Next conventions. Binding, not aspirational.                                                   |
