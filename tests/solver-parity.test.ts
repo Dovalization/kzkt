@@ -151,6 +151,40 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * `queueing` only through the inflation, and is `healthy` now. At 8× it
  * holds ~2,384 against 768 and queues for real.
  *
+ * **A write is charged where it BEHAVES, not only where it is displayed
+ * (2026-09-01), and nothing here moves.** `writeCostMultiplier` reached
+ * `NodeState.utilisation` and `status` and stopped: `servedFraction` and the
+ * walk both divided uncharged rates by capacity, so an unsharded store the
+ * face reported at 300% served every request, queued nothing, and still fired
+ * every rule keyed on `saturated`. All three now read one charged number
+ * (`chargedLoad`).
+ *
+ * Unchanged here for the reason the multiplier itself was: this corpus holds no
+ * unsharded datastore, `createDefaultWorkload` declares a single READ segment
+ * so there are no writes to charge, and every case runs its store at one
+ * replica, where a write has nowhere else to be. Where the corpus DOES write,
+ * it moves — `checkout.fan-out`'s `ledger` sheds from 6x rather than serving
+ * every request at 122% utilisation, and the scenario's cliff moves from
+ * between 6x and 8x to between 4x and 6x. `tests/solve.test.ts` has the
+ * isolated pair: the same store offered 8,000 rps serves 7,200 as reads and
+ * 3,600 as writes.
+ *
+ * **The bounded queue fills at CAPACITY, not at the shed threshold
+ * (2026-09-01), and nothing here moves either.** `walkNode` read "anything is
+ * being refused" as a full queue, which every component reaches at its own
+ * `shedAbove` of 0.9 to 0.99 — so the drain plateau landed on a node turning
+ * away two requests in a thousand, and every scenario stepped 2x to 6x there
+ * (1,047x on the stream, whose queue holds a million). `shedAbove` is defined
+ * as the point a component sheds RATHER THAN queueing, so the admitted traffic
+ * is what the shedder protects; capacity is what fills a queue.
+ *
+ * Every design in this file declares `shedAbove: 1` by default, where the two
+ * readings coincide — a node that sheds at all is at capacity — so the change
+ * is unreachable from here by construction. In the corpus it moves exactly one
+ * number: `checkout.fan-out` at 6x, p99 159.6 to 89.1 and p50 107.4 to 20.3,
+ * with `records` shedding 48 requests of 21,648 and no longer charged a full
+ * queue for it. `docs/scoping/scope-simulation-audit.md` §2.
+ *
  * ── A deliberate move that moves nothing here, recorded anyway ──
  *
  * A cache no longer absorbs a WRITE segment: `forwardedFraction` returns 1

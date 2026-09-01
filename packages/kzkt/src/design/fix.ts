@@ -2,12 +2,15 @@ import { solve } from "kzkt/simulation/solver";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance } from "kzkt/simulation/solver/lognormal";
 import {
+  chargedForUtilisation,
   hasMeasuredServiceTime,
   nodeCongestion,
   nodeLatencyMs,
   resolveCapacity,
   toCapacity,
+  writeCostMultiplier,
 } from "kzkt/simulation/solver/node";
+import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { applyCommands } from "./commands";
 import { edgeById, nodeById } from "./lookup";
@@ -139,6 +142,54 @@ const effectiveNodeRps = (
 ): number =>
   toCapacity(replicas, { ...resolved, sharding: { ...resolved.sharding, shardCount } })
     .effectiveRps;
+
+/**
+ * What share of a node's offered load is writes, from the solved state.
+ *
+ * The walk reads a per-segment map; a fix has one scalar `offeredRps` off
+ * `NodeState` and the segment split beside it, so the share is what carries
+ * the same fact across. Zero for a design with no write segment, which is
+ * every design authored before `TrafficSegment.kind` and so keeps them
+ * identical to the digit.
+ */
+const writeShareOf = (context: FixContext, nodeId: string): number => {
+  const state = context.solution.nodes[nodeId];
+  if (!state?.bySegment || state.offeredRps <= 0) return 0;
+
+  const writeSegmentIds = toWriteSegmentIds(context.input.workload);
+  const writes = Object.entries(state.bySegment).reduce(
+    (sum, [segmentId, rates]) => (writeSegmentIds.has(segmentId) ? sum + rates.offeredRps : sum),
+    0,
+  );
+
+  return writes / state.offeredRps;
+};
+
+/**
+ * A candidate fleet's offered load, charged for its writes — the walk's
+ * `chargedLoad`, for a caller that has a rate and a share rather than a map.
+ *
+ * Recomputed per candidate rather than once, because the multiplier moves with
+ * `replicas` and `shardCount`: those are the two things the search is varying,
+ * and a write's cost is a function of both.
+ */
+const chargedRate = (
+  load: { offeredRps: number; writeShare: number },
+  resolved: ResolvedCapacity,
+  fleet: { replicas: number; shardCount: number },
+): number =>
+  chargedForUtilisation(
+    load.offeredRps,
+    load.offeredRps * load.writeShare,
+    writeCostMultiplier(
+      "datastore",
+      fleet.replicas,
+      toCapacity(fleet.replicas, {
+        ...resolved,
+        sharding: { ...resolved.sharding, shardCount: fleet.shardCount },
+      }),
+    ),
+  );
 
 /**
  * The smallest integer `n ≥ from` for which `clears(n)` holds, given
@@ -323,8 +374,15 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
   const threshold = predicateThreshold(predicateAt(rule, "utilisation"), "utilisation");
   const component = components.get(node.component);
   const resolved = resolveCapacity(node, component);
+  // Charged, because `NodeState.utilisation` is — the number the finding fired
+  // on. Searching the raw rate would clear a threshold the board still shows
+  // crossed, which is the shape `docs/scoping/scope-sharding.md` §8 records
+  // between two copies of one formula.
+  const writeShare = writeShareOf(context, node.id);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
-    offeredRps / effectiveNodeRps(resolved, replicas, atShardCount) < threshold;
+    chargedRate({ offeredRps, writeShare }, resolved, { replicas, shardCount: atShardCount }) /
+      effectiveNodeRps(resolved, replicas, atShardCount) <
+    threshold;
 
   return smallestClearingCapacity(
     rule,
@@ -378,21 +436,28 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
 
   const threshold = predicateThreshold(predicateAt(rule, "timeoutRate"), "timeoutRate");
   const resolved = resolveCapacity(toNode, components.get(toNode.component));
+  const writeShare = writeShareOf(context, toNode.id);
 
-  // `walkNode`'s own congestion multiplier and bounded-queue drain cap
-  // (`graph.ts`), replayed for a candidate. `shedAbove` still applies: a
-  // shedding node's SERVED rate sets the operating point, as in the real walk.
+  // `walkNode`'s own congestion multiplier and bounded-queue drain cap,
+  // replayed for a candidate. `shedAbove` still applies: a shedding node's
+  // SERVED rate sets the operating point, as in the real walk — and the load is
+  // charged for its writes there too, so a write-heavy target is replayed at
+  // the utilisation the board shows it at rather than at its raw rate.
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
     const effectiveRps = effectiveNodeRps(resolved, replicas, atShardCount);
     if (effectiveRps <= 0) return false;
-    const servedRps = Math.min(offeredRps, effectiveRps * resolved.shedAbove);
+    const charged = chargedRate({ offeredRps, writeShare }, resolved, {
+      replicas,
+      shardCount: atShardCount,
+    });
+    const acceptedRps = Math.min(charged, effectiveRps * resolved.shedAbove);
     const congestion = nodeCongestion(
       resolved,
-      servedRps / effectiveRps,
+      acceptedRps / effectiveRps,
       hasMeasuredServiceTime(toNode, components.get(toNode.component)),
     );
     const drainMs = ((resolved.queueDepth * replicas) / effectiveRps) * 1000;
-    const isQueueFull = servedRps < offeredRps;
+    const isQueueFull = charged >= effectiveRps;
     const nodeP99 = nodeLatencyMs(resolved.serviceTimeMs.p99, congestion, drainMs, isQueueFull);
     const nodeP50 = nodeLatencyMs(resolved.serviceTimeMs.p50, congestion, drainMs, isQueueFull);
 

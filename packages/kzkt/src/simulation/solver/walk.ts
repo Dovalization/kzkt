@@ -1,5 +1,5 @@
-import { forSegmentOr, type SegmentRates, totalRateAt } from "./by-segment";
-import { capacityAt } from "./design-index";
+import { forSegmentOr, ratesAt, type SegmentRates, totalRateAt } from "./by-segment";
+import { capacityAt, chargedLoad } from "./design-index";
 import {
   attenuateResidual,
   breakerOpenFraction,
@@ -186,7 +186,19 @@ function walkNode(
   // SERVED, because a scaler answers what it is asked for and a queue is filled
   // by what gets in.
   const running = entry ? capacityAt(entry, offeredTotal) : undefined;
-  const utilisation = running && running.effectiveRps > 0 ? servedTotal / running.effectiveRps : 0;
+  // Charged, because `effectiveRps` counts read-equivalents and a write costs
+  // several of them — the same conversion `servedFraction` and the face apply,
+  // read from the one place that computes it. Uncharged, a store the board
+  // showed at 300% queued as if it were at 75%.
+  // `docs/scoping/scope-simulation-audit.md` N1.
+  const chargedServed = entry
+    ? chargedLoad(entry, ratesAt(served, nodeId), designIndex.writeSegmentIds, offeredTotal)
+    : servedTotal;
+  const chargedOffered = entry
+    ? chargedLoad(entry, ratesAt(offered, nodeId), designIndex.writeSegmentIds, offeredTotal)
+    : offeredTotal;
+  const utilisation =
+    running && running.effectiveRps > 0 ? chargedServed / running.effectiveRps : 0;
   // Both quantiles inflate by the same congestion factor. It is a MEAN ratio —
   // Kingman describes the mean wait — and applying it to a quantile is exact
   // only for M/M/1, where every quantile of an exponential sojourn stretches
@@ -255,15 +267,26 @@ function walkNode(
    * `congestion` cannot say a queue is full, and not by oversight: it runs on
    * the SERVED rate, which `shedAbove` holds below one by construction, so a
    * node at any overload reports the utilisation of the traffic it let in.
-   * Shedding is the observable that means the queue is full — a request is only
-   * refused because there is no room for it — so that is what the branch reads.
+   *
+   * **What it reads instead is capacity, not the shed threshold.** Reading
+   * "anything is being refused" was the first repair and it over-generalised:
+   * every component here sheds between 90% and 99%, and `shedAbove` is defined
+   * as the utilisation at which a component "begins shedding RATHER THAN
+   * queueing" — the admitted traffic is exactly what the shedder is protecting.
+   * So the branch fired while the queue was being held short on purpose, and
+   * every scenario stepped two to six times at a one-percent refusal, a
+   * thousandfold on the stream, whose queue holds a million. This is the
+   * M/M/c/K reading: below capacity a wide bounded queue almost never fills and
+   * Erlang-C is the wait; at capacity it fills and every admitted request waits
+   * the whole of it. `docs/scoping/scope-simulation-audit.md` §2.
    *
    * An undeclared queue has no drain time to plateau at, and there the served
    * utilisation IS the answer: the accepted requests' wait is bounded by
    * `shedAbove` and nothing else, which is what `bounds the survivors' latency`
    * pins.
    */
-  const isQueueFull = servedTotal < offeredTotal;
+  const isQueueFull =
+    running !== undefined && running.effectiveRps > 0 && chargedOffered >= running.effectiveRps;
   const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isQueueFull);
   const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isQueueFull);
 

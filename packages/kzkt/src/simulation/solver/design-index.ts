@@ -1,11 +1,13 @@
 import { toSegmentEntryRates } from "../workload";
-import { addSegmentRate, type SegmentRates, totalRate } from "./by-segment";
+import { addSegmentRate, type SegmentRates, totalRate, writeRate } from "./by-segment";
 import {
   type Capacity,
+  chargedForUtilisation,
   resolveCapacity,
   type ResolvedCapacity,
   scaledReplicas,
   toCapacity,
+  writeCostMultiplier,
 } from "./node";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -103,9 +105,14 @@ export function buildDesignIndex(
  * `toStatus` — whether this thing has a throughput limit at all is a property
  * of the component, not of how many copies are running.
  */
-const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: number): number => {
+const servedFraction = (
+  entry: DesignIndexEntry | undefined,
+  rates: SegmentRates,
+  writeSegmentIds: ReadonlySet<string>,
+): number => {
   if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
 
+  const offeredTotal = totalRate(rates);
   const effectiveRps = capacityAt(entry, offeredTotal).effectiveRps;
   if (effectiveRps <= 0) return 0;
 
@@ -142,11 +149,56 @@ const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: numbe
    * admission control that fires before the buffer fills.
    */
 
+  /*
+   * Charged, because capacity is in read-equivalents and a write costs more
+   * than one of them. `writeCostMultiplier` reached `utilisation` and `status`
+   * and stopped there, so an unsharded store the face reported at 300% served
+   * every request and queued nothing — the model's own derivation said the
+   * primary was saturated while its behaviour said it was fine, and every rule
+   * keyed on `saturated` fired on a node with nothing wrong in its numbers.
+   * `docs/scoping/scope-simulation-audit.md` N1.
+   *
+   * The FRACTION is what comes out, so it applies to the real rates: charging
+   * the load says how much of it fits, not how much arrived.
+   */
+  const chargedOffered = chargedLoad(entry, rates, writeSegmentIds, offeredTotal);
+
   // Proportional: a node under pressure drops segments evenly rather than
   // choosing between them. Picking which segment to sacrifice is a real
   // feature (priority shedding) and a different one.
-  return offeredTotal > acceptedRps ? acceptedRps / offeredTotal : 1;
+  return chargedOffered > acceptedRps ? acceptedRps / chargedOffered : 1;
 };
+
+/**
+ * What this node's load costs the fleet, in the read-equivalents its capacity
+ * is measured in.
+ *
+ * A read is served by one replica and a write by every copy of its partition
+ * (`writeCostMultiplier`), so a rate map is not directly comparable to
+ * `effectiveRps` until the writes in it are charged. Exported because three
+ * readers need the same number and had three different answers: `solve.ts` for
+ * the face, this file for what gets shed, and `walk.ts` for what queues.
+ *
+ * The fleet is sized on OFFERED load and uncharged, matching `solve.ts` — an
+ * autoscaler answers the rate it is asked for, and it cannot see that a write
+ * costs more than a read any more than it can see a hot partition
+ * (`scaledReplicas`).
+ */
+export const chargedLoad = (
+  entry: DesignIndexEntry,
+  rates: SegmentRates,
+  writeSegmentIds: ReadonlySet<string>,
+  offeredTotal: number,
+): number =>
+  chargedForUtilisation(
+    totalRate(rates),
+    writeRate(rates, writeSegmentIds),
+    writeCostMultiplier(
+      entry.component?.archetype,
+      scaledReplicas(entry.node, entry.resolved, offeredTotal),
+      capacityAt(entry, offeredTotal),
+    ),
+  );
 
 /**
  * This node's capacity at the load it is being offered.
@@ -178,7 +230,11 @@ export const servedRates = (
 ): Map<string, SegmentRates> =>
   new Map(
     [...offered.entries()].map(([nodeId, rates]) => {
-      const fraction = servedFraction(designIndex.nodes.get(nodeId), totalRate(rates));
+      const fraction = servedFraction(
+        designIndex.nodes.get(nodeId),
+        rates,
+        designIndex.writeSegmentIds,
+      );
 
       return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
     }),

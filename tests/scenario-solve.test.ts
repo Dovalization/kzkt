@@ -282,6 +282,27 @@ describe("the checkout scenario's starter", () => {
     });
   });
 
+  it("comes apart at six, where the ledger runs out of primary", () => {
+    /*
+     * The cliff, and it is between 4x and 6x rather than between 6x and 8x
+     * because a write is now charged to every copy that holds it. `ledger` is
+     * an unsharded relational store on two replicas: one primary takes every
+     * write, so it serves 3,600 a second and refuses the rest, and the
+     * declared retries turn that refusal into more load. It used to report
+     * 122% utilisation while serving every request.
+     * `docs/scoping/scope-simulation-audit.md` N1.
+     *
+     * This is the rung the whole change moves, and nothing pinned it — the
+     * suite was green through the move before this test existed.
+     */
+    const { result, slos } = solveStarter("checkout.fan-out", 6);
+    const ledger = result.nodes.ledger;
+
+    expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
+    expect(ledger?.servedRps).toBeLessThan(ledger?.offeredRps ?? 0);
+    expect(result.system.errorRate).toBeGreaterThan(0.15);
+  });
+
   it("comes apart at eight", () => {
     const { result, slos } = solveStarter("checkout.fan-out", 8);
 

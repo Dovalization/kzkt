@@ -122,20 +122,30 @@ two incoherences the audit records rather than resolves:
   shedder divides uncharged offered; the walk divides uncharged served. They agree only when
   there are no writes on a replicated unsharded store — §1.4.
 
-### 1.4 Utilisation, three ways
+### 1.4 Utilisation, and the write charge
 
-| Reader                          | Numerator                  | Denominator    | Where             |
-| ------------------------------- | -------------------------- | -------------- | ----------------- |
-| `NodeState.utilisation`, status | offered, **write-charged** | `effectiveRps` | `solve.ts`        |
-| `servedFraction` (what is shed) | offered, uncharged         | `effectiveRps` | `design-index.ts` |
-| the walk (congestion)           | **served**, uncharged      | `effectiveRps` | `walk.ts`         |
+| Reader                          | Numerator                 | Denominator    | Where             |
+| ------------------------------- | ------------------------- | -------------- | ----------------- |
+| `NodeState.utilisation`, status | offered, write-charged    | `effectiveRps` | `solve.ts`        |
+| `servedFraction` (what is shed) | offered, write-charged    | `effectiveRps` | `design-index.ts` |
+| the walk (congestion)           | **served**, write-charged | `effectiveRps` | `walk.ts`         |
 
-The served/offered split is deliberate and documented: a shedder refuses work before saturation
-so the survivors see a bounded queue, so the queue runs on what got in. The charged/uncharged
-split is **not** deliberate — `writeCostMultiplier` was added to the status and never reached
-behaviour. Reproduced: `storage.sql` × 4 at 12,000 writes/s reports utilisation 3.0 and
-`saturated`, serves all 12,000, errors at the base rate, and queues 0.7ms. Every rule keyed on
-`status: saturated` fires on a node whose numbers show nothing wrong. Listed for sign-off.
+The served/offered split is deliberate: a shedder refuses work before saturation so the survivors
+see a bounded queue, so the queue runs on what got in.
+
+**Every reader charges writes**, through one `chargedLoad` in `design-index.ts`. A read is served
+by one replica and a write by every copy of its partition, so a rate is not comparable to
+`effectiveRps` until the writes in it are converted. That was not always true, and the gap was the
+audit's highest-ranked defect: the charge reached the displayed utilisation and the status and
+nothing else, so an unsharded store the face reported at 300% served every request, queued nothing,
+and still fired every rule keyed on `saturated`. Fixed 2026-09-01. The same two-replica store
+offered 8,000 rps now serves 7,200 as reads and 3,600 as writes, and `checkout.fan-out`'s `ledger`
+sheds from 6× rather than sitting at 122% serving everything.
+`docs/scoping/scope-simulation-audit.md` N1.
+
+The fleet is still sized on **offered and uncharged** load, matching `scaledReplicas`: an
+autoscaler answers the rate it is asked for, and cannot see that a write costs more than a read any
+more than it can see a hot partition.
 
 ### 1.5 Status
 
@@ -249,26 +259,28 @@ request waits behind `queueDepth × replicas` requests draining at `effectiveRps
 plateaus at `service + drain` on both quantiles and what grows past that is loss.
 `walk.ts`, `node.ts` `nodeLatencyMs`, `docs/MILESTONE-13.md`.
 
-**When the queue is full is a decision, and the current one is known to be wrong.** The walk
-reads `served < offered` — any shedding at all — as a full queue. Every shipped component
-declares `shedAbove` between 0.9 and 0.99, and the schema defines that field as the utilisation
-at which a component "begins shedding **rather than** queueing": admitted requests see the
-queue held at the threshold, which is `servedFraction`'s own rationale. So the branch
-contradicts the field it fires on, and every scenario now shows a latency step of 2–6× (137×
-on the broker, 1,047× on the stream) at the moment one percent of traffic is refused:
+**A queue fills at capacity, not at the shed threshold.** `walkNode` reads
+`chargedOffered >= effectiveRps`. This is the M/M/c/K reading: below capacity a wide bounded queue
+almost never fills and Erlang-C is the wait; at capacity it fills and every admitted request waits
+the whole of it.
 
-| component            |   c | shed | congestion at shed | p99 just below | just above | step |
-| -------------------- | --: | ---: | -----------------: | -------------: | ---------: | ---: |
-| `compute.app_server` |  36 | 0.95 |               1.38 |         62.0ms |    215.7ms | 3.5× |
-| `storage.sql`        |  24 | 0.90 |               1.21 |         38.9ms |    160.0ms | 4.1× |
-| `storage.nosql`      |  36 | 0.90 |               1.12 |         20.2ms |    103.3ms | 5.1× |
-| `queue.broker`       |  90 | 0.99 |               1.62 |         24.3ms |    3,348ms | 138× |
+It read "anything is being refused" until 2026-09-01, which every component reaches at its own
+`shedAbove` of 0.9 to 0.99 — so the plateau landed on nodes turning away one request in a thousand,
+and every scenario stepped there:
 
-The branch was added because the previous `min(service × congestion, service + drain)` only
-ever reached the drain when `1/(1−ρ)` ran away to 66×, and under a 36-server congestion of
-1.12 it reported a node at 323% offered as 20ms. That defect was real; the repair
-over-generalised. The three readings, measured on the shipped scenarios, are in the audit note
-with a recommendation; the choice moves solver numbers and waits for sign-off.
+| component            |   c | shed | congestion at shed | p99 just below | just above |  step |
+| -------------------- | --: | ---: | -----------------: | -------------: | ---------: | ----: |
+| `compute.app_server` |  36 | 0.95 |               1.38 |         62.0ms |    215.7ms |  3.5× |
+| `storage.nosql`      |  36 | 0.90 |               1.12 |         20.2ms |    103.3ms |  5.1× |
+| `queue.broker`       |  90 | 0.99 |               1.62 |         24.3ms |    3,348ms |  138× |
+| `stream.log`         | 160 | 0.99 |               1.33 |         23.9ms |   25,018ms | 1047× |
+
+`shedAbove` is defined as the utilisation at which a component sheds **rather than** queueing, so
+the admitted traffic is precisely what the shedder is protecting — the branch contradicted the field
+it fired on. The cost of the current reading is stated rather than hidden: between the threshold and
+capacity the model treats a declared shedder as holding its queue short, which is the schema's claim
+about `shedAbove` and not an independently established fact.
+`docs/scoping/scope-simulation-audit.md` §2.
 
 Two smaller things about the plateau, both in the safe direction: under shard skew the drain
 divides a fleet-sized queue by a skew-reduced rate, overstating `feed.read-path`'s `posts` by
@@ -479,8 +491,8 @@ in `docs/scoping/scope-simulation-audit.md`, which also holds the options and th
 for each one that moves a solver number. The standing rule is that a solver number move is
 signed off, not landed, so all but the last of these are still open.
 
-1. Write cost reaches status only — §1.4.
-2. The drain plateau fires at the shed threshold — §2.4.
+1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
+2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
 3. Breaker, `shed` and budget scale a quantile by a population fraction — §3.4.
 4. `exceedance` reads a zero-width pair as an exponential — §3.5.
 5. A workload source outside the design dilutes availability — §5.

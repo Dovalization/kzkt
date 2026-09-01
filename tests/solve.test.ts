@@ -182,6 +182,100 @@ describe("saturation", () => {
     });
   });
 
+  it("does not call a queue full while the shedder is holding it short", () => {
+    /*
+     * `shedAbove` is "the utilisation at which it begins shedding RATHER THAN
+     * queueing", so the admitted traffic is exactly what the shedder protects.
+     * Reading any refusal at all as a full queue put the drain plateau on a
+     * node turning away two requests in a thousand, and every scenario stepped
+     * two to six times there — a thousandfold on the stream, whose queue holds
+     * a million. Capacity is what fills a queue.
+     * `docs/scoping/scope-simulation-audit.md` §2.
+     */
+    const shedding = solve(at(1.9), components).nodes.db;
+    const atCapacity = solve(at(2), components).nodes.db;
+    const declaredP99 = REGISTRY.get("storage.nosql")?.capacity?.serviceTimeMs?.p99;
+
+    expect(declaredP99).toBe(18);
+    // Shedding 600 of 11,400 and still on the congestion curve: 36 servers at
+    // 95% inflate 18ms to 20.2, which is what a wide queue does.
+    expect(shedding?.status).toBe("shedding");
+    expect(shedding?.servedRps).toBeLessThan(shedding?.offeredRps ?? 0);
+    expect(shedding?.latencyMs).toBeCloseTo(20.1687, 3);
+
+    // At capacity the queue genuinely fills, and the plateau is the number the
+    // contributor stated: 18ms plus 1,024 slots draining at 12,000 rps.
+    expect(atCapacity?.utilisation).toBe(1);
+    expect(atCapacity?.latencyMs).toBeCloseTo(103.3333, 3);
+  });
+
+  /**
+   * Two replicas of an UNSHARDED relational store, and one segment that can be
+   * read or written. A read is served by one copy and a write by both, so the
+   * same offered rate costs twice as much when it writes — which is what
+   * `storage.sql` means by calling itself a single-writer store.
+   */
+  const ledger: Design = {
+    schema: "sdc/design@1",
+    title: "One primary",
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "ledger", component: "storage.sql", replicas: 2 },
+    ],
+    edges: [edge("client-ledger", "client", "ledger")],
+  };
+  const ledgerAt = (rps: number, kind?: "write"): NodeState | undefined => {
+    const workload: WorkloadInput = {
+      rps,
+      segments: [
+        { id: "s", label: "S", source: "client", ...(kind ? { kind } : {}), rate: { share: 1 } },
+      ],
+    };
+    return solve({ ...at(1, ledger), workload }, components).nodes.ledger;
+  };
+
+  it("charges a write to every copy that holds it, and sheds what will not fit", () => {
+    /*
+     * `writeCostMultiplier` reached `utilisation` and `status` and stopped
+     * there, so an unsharded store the face reported at 300% served every
+     * request — the model's own derivation said the primary was saturated
+     * while its behaviour said it was fine.
+     * `docs/scoping/scope-simulation-audit.md` N1.
+     *
+     * Offered the same 8,000 rps twice: as reads it serves 7,200, as writes
+     * 3,600. Exactly half, and the CONTRAST is the assertion — a single number
+     * here would pass on any multiplier at all.
+     */
+    const reading = ledgerAt(8000);
+    const writing = ledgerAt(8000, "write");
+
+    expect(reading?.servedRps).toBeCloseTo(7200, 6);
+    expect(writing?.servedRps).toBeCloseTo(3600, 6);
+    // The rate that arrived is untouched — what a write costs is charged
+    // against capacity, never against the number the face reports.
+    expect(writing?.offeredRps).toBeCloseTo(reading?.offeredRps ?? -1, 6);
+    expect(writing?.utilisation).toBeCloseTo((reading?.utilisation ?? 0) * 2, 6);
+  });
+
+  it("charges the write to the queue as well as to the ceiling", () => {
+    /*
+     * The half a shedding fixture cannot reach. Below the shed threshold
+     * nothing is refused, so the only thing a write can cost is CONGESTION —
+     * and the walk had its own uncharged reading of utilisation, which no test
+     * touched until a mutation went looking. At 3,400 rps this store is at 85%
+     * of its primary and 42.5% of its fleet; the first queues and the second
+     * does not.
+     */
+    const reading = ledgerAt(3400);
+    const writing = ledgerAt(3400, "write");
+
+    expect(reading?.servedRps).toBe(writing?.servedRps);
+    expect(reading?.status).toBe("healthy");
+    expect(writing?.status).toBe("queueing");
+    expect(reading?.latencyMs).toBeCloseTo(32.0004, 3);
+    expect(writing?.latencyMs).toBeCloseTo(35.0683, 3);
+  });
+
   it("sheds every segment in proportion rather than choosing between them", () => {
     // `servedFraction` computes one fraction and applies it to the whole
     // vector, which was a decision — "picking which segment to sacrifice is
