@@ -115,3 +115,17 @@ answer. Nine components are genuinely parallel and the overstatement holds; two 
 and unverified; and **two reverse**, because Redis executes on one thread, so `1/(1−ρ)` is right
 for the part of its service time that queues. The repair is not a global constant, and that is
 the file's most useful sentence.
+
+**`scope-simulation-audit.md` is the tenth kind: the whole simulator read against its own
+reasoning, once, after its largest change.** Dated 2026-09-01, the day `bee2fab` stopped
+congestion assuming one server. Four passes over four slices — the queueing closed form and the
+drain it composes with, the node, the edge, and propagation — each asking whether every choice
+is stated, whether the stated reason is sound, whether every limitation is on the record, and
+whether the code does what its comment says. Its durable product is `docs/MODEL.md`, which is
+canonical for what the solver models; this file is the evidence. Kept for the measurement that
+found `walk.ts` explaining a right number with the mechanism from the wrong regime, for the
+per-component table showing every scenario stepping at the shed threshold, for two findings in
+the unsafe direction that no test had caught (a breaker halving a p99 that should fall by a
+sixth; a write charge that reaches the status and nothing else), and for the seventeen
+decisions it leaves waiting rather than takes — each priced, each with a recommendation, none
+landed.

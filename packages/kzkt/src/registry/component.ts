@@ -295,10 +295,13 @@ export type DeclaredCapacity = z.infer<typeof DeclaredCapacity>;
  * **`queueDepth` was added 2026-09-01, and it should have been here from the
  * start.** It is the number that governs what the board shows at SATURATION —
  * `walkNode` caps latency at `serviceP99 + queueDepth × 1000 / rpsPerReplica`,
- * and that plateau takes over from the congestion curve at a utilisation of
- * about 0.7 to 0.85 on every component a scenario stresses. So past the point
- * the whole product is about, `queueDepth` is the model, and eleven of fourteen
- * components declared one with no justification at all.
+ * and that plateau takes over from the congestion curve the moment a node
+ * sheds — its `shedAbove`, 0.9 to 0.99 across the corpus — on every component a
+ * scenario stresses. So past the point the whole product is about, `queueDepth`
+ * is the model, and eleven of fourteen components declared one with no
+ * justification at all. (It took over at about 0.7 to 0.85 while congestion was
+ * `1/(1−ρ)`; where it takes over now is itself under review —
+ * `docs/scoping/scope-simulation-audit.md` §2.)
  */
 const CITED_CAPACITY_FIELDS = [
   "rpsPerReplica",

@@ -223,10 +223,18 @@ const latencyHasSettled = (
  * feedback signal in this model is a function of node totals and every stage
  * is non-decreasing, so started from the minimum state a design that never
  * oscillates reaches a non-decreasing, convergent sequence on its own —
- * damping exists only for the one non-monotonicity this model has:
+ * damping exists for the non-monotonicity this model was built with:
  * per-segment `fanout`/`share`/`carries` combined with proportional
  * shedding, where one segment's growth can push another's served share down
  * enough that a downstream total falls while an upstream one rises.
+ *
+ * It is no longer the only one. Autoscaling (`capacityAt`) makes
+ * `effectiveRps` a `ceil` step in offered load, so shedding and the walk's ρ
+ * are sawtooth in it — negative feedback with a discontinuity, which does not
+ * guarantee a fixed point exists. Fifteen hundred solves across two
+ * adversarial shapes all settled within eleven iterations, so it is a
+ * suspected gap rather than a reproduced one
+ * (`docs/scoping/scope-simulation-audit.md` P3).
  */
 interface SettleState {
   readonly alpha: number;

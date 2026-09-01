@@ -235,8 +235,14 @@ export interface NodeState {
 
   /**
    * How many times over an even key would out-serve this one —
-   * `utilisation / evenlyDistributedUtilisation`, precomputed. Absent unless
-   * the component is sharded; `1` when the key is even.
+   * `nominalRps / effectiveRps`, precomputed. Absent unless the component is
+   * sharded; `1` when the key is even.
+   *
+   * That is `utilisation / evenlyDistributedUtilisation` on READ traffic and
+   * not otherwise: `utilisation` is write-charged and the counterfactual is
+   * not, so under writes the two fields' ratio runs above this one
+   * (`docs/scoping/scope-simulation-audit.md` N2). The capacity ratio is the
+   * one that stays meaningful at zero load, which is why it is the definition.
    *
    * The RATIO of the two fields above, as its own field, because the matcher
    * deliberately has no arithmetic: a rule wanting "over its ceiling AND skew

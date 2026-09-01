@@ -187,30 +187,32 @@ function walkNode(
   // by what gets in.
   const running = entry ? capacityAt(entry, offeredTotal) : undefined;
   const utilisation = running && running.effectiveRps > 0 ? servedTotal / running.effectiveRps : 0;
-  // Both quantiles inflate by the same congestion factor, which is exact for
-  // M/M/1 — an exponential sojourn time stretches every quantile by 1/(1−ρ) —
-  // and an approximation everywhere else. This model's service is log-normal
-  // and its components are wide, so the error was measured rather than assumed.
+  // Both quantiles inflate by the same congestion factor. It is a MEAN ratio —
+  // Kingman describes the mean wait — and applying it to a quantile is exact
+  // only for M/M/1, where every quantile of an exponential sojourn stretches
+  // by 1/(1−ρ). Everywhere else it is an approximation whose error was
+  // measured rather than assumed, and the mechanism differs by regime.
   //
-  // **It overstates the p99, by 0% at half load and up to 40% at ρ = 0.95**,
-  // simulated per component against its own declared parallelism and tail
-  // (`docs/scoping/testbeds/`). Overstating is the safe direction, and the
-  // narrow components are the loose end: `storage.vector` at 15 servers is the
-  // worst row, `cache.cdn` at 200 the tightest.
+  // **At one server the distribution widens under load** — the p99 inflates
+  // more than the mean — so for a service tighter than exponential this
+  // UNDERSTATES the p99 (−22% at ρ = 0.9 on a 3.75 ratio). The `Cs²` floor in
+  // `serviceTimeVariability` is what keeps the corpus safe there: an unmeasured
+  // tail runs at exponential, where the quantiles inflate alike.
   //
-  // The cause is the one thing this factor cannot express. Real queueing widens
-  // a distribution as it fills — the p99 grows faster than the p50 — and
-  // scaling both by one number holds the shape fixed. Kingman's `Cs²` describes
-  // the SERVICE, not the sojourn time under load, so the widening is unmodelled
-  // and the mean-derived factor lands above the true p99 multiplier.
+  // **At the width the registry declares the wait is a near-constant additive
+  // shift**, shared by every quantile, so the distribution NARROWS relatively:
+  // the p50 inflates more than the mean and the p99 less. The mean factor then
+  // overstates the p99 by 5–24% at ρ ≥ 0.9 (40% on `storage.vector` at 15
+  // servers, the narrowest) and understates the p50 by 2–8% — the one number
+  // in the model known to err in the unsafe direction. Both are recorded in
+  // `docs/MODEL.md` §2.3 with the simulation, and the quantile-of-sum form
+  // that is right in both regimes is listed there as an opportunity. A plain
+  // additive wait is not it: at one server it understates the p99 by 3.5×.
   //
   // What this replaced was not close. `1 / (1 − ρ)` is the single-server case,
-  // and every component here holds 15 to 200 requests at once, so its p99 error
-  // on the same simulations runs **+96% to +1920%** — a factor of ten at ρ =
-  // 0.9 on an app server. The comment this replaces claimed −3% to +12%, which
-  // was honest about a different question: how well quantile scaling holds for
-  // an M/G/1 queue. These are not M/G/1 queues, and that was the finding.
-  // `docs/scoping/scope-queueing-discipline.md`
+  // and every component here holds 15 to 200 requests at once, so its p99
+  // error on the same simulations ran **+96% to +1920%** — a factor of ten at
+  // ρ = 0.9 on an app server. `docs/scoping/scope-queueing-discipline.md`
   const congestion = entry
     ? nodeCongestion(
         entry.resolved,

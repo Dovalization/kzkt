@@ -10,8 +10,9 @@ This is that, and it is smaller than a downloaded benchmark: **a controlled test
 setup where ρ is KNOWN rather than proxied**, which is precisely what sank both production
 attempts. CPU utilisation was not ρ. An instance's busiest minute was not its capacity.
 
-**Nothing here is built.** The finding is larger than either of those, and the reason to be
-careful about it is that both of those shrank on inspection.
+~~**Nothing here is built.**~~ **Built, in five commits ending `bee2fab` (2026-09-01) — §15.** The
+finding was larger than either of those, and the reason to be careful about it was that both of
+those shrank on inspection. This one grew twice (§10, §11) and then landed.
 
 ---
 
@@ -439,3 +440,32 @@ service time than exists. There is a test now.
 written with 2 rps against a 500ms median, which holds 1.0 in flight — making the share 1 rather
 than the 2% it was meant to exercise. The run caught it. It reads 100 rps now, which puts 10ms on
 the thread and 490ms elsewhere.
+
+---
+
+## 15. What landed, and what the audit of it found
+
+Five commits, in the order the sections above earned them: the closed form for a queue with more
+than one server (§10); Kingman, so one formula covers all three service regimes (§11); the gate
+that keeps a guessed tail from buying headroom (§13); `parallelServers`, and the Redis carve-out
+it makes expressible (§14); and the wiring, `bee2fab`, which replaced `queueingFactor` with
+`nodeCongestion` in the walk and in `design/fix.ts`'s replay. Every offered, served and
+utilisation figure in the parity corpus is identical to the last digit; every loaded latency
+moved, and the header of `tests/solver-parity.test.ts` records the move.
+
+The wiring exposed two defects that the five sections above could not have seen, because they
+were about the term and not about what it composes with. `min(service × congestion, service +
+drain)` only ever reached the drain because `1/(1−ρ)` ran away to 66×, so under a congestion of
+1.12 a node at 323% offered reported 20ms; and `fix.ts` held a second copy of the latency
+expression and proposed one replica for a design firing at one replica. Both are fixed, and the
+first fix over-generalised: the full-queue branch now fires from the first refused request,
+which every shipped component reaches at its `shedAbove`, and every scenario steps there.
+
+**That, and eleven other things, are in `scope-simulation-audit.md`**, which read the whole
+simulator against its own reasoning the same day. Two belong to this file's subject and are
+recorded there with measurements: the mean-derived factor applied to both quantiles was
+explained in `walk.ts` with the mechanism from the wrong regime — at wide parallelism the
+distribution narrows rather than widens, so the p99 is overstated and the **p50 understated by
+2–8% at ρ ≥ 0.9**, the first number in the model known to err in the unsafe direction — and the
+drain branch above. `docs/MODEL.md` §2 is now the canonical statement of the congestion model;
+this file stays as the record of how it was arrived at.

@@ -493,29 +493,35 @@ export function scaledReplicas(
 /**
  * What one write costs, measured in reads, once replication is counted.
  *
- * A read is served by one replica. A write is applied by all of them, so the
- * thing that scales write capacity is how many machines hold DISTINCT keys —
- * `shardCount` — rather than how many hold a copy. Unsharded that is one
- * machine however large the fleet, which is exactly what `storage.sql` says
- * about itself ("a single-writer relational store") while the arithmetic here
- * scaled its writes with `replicas` anyway. Both halves of that contradiction
- * shipped in one sentence of its own summary.
+ * A read is served by one replica. A write is applied by every copy of the
+ * partition it lands on, so it costs `copiesPerShard` reads — `replicas /
+ * shardCount`, floored at one. Unsharded that is the whole fleet however large
+ * it is, which is exactly what `storage.sql` says about itself ("a
+ * single-writer relational store") while the arithmetic here scaled its writes
+ * with `replicas` anyway. Both halves of that contradiction shipped in one
+ * sentence of its own summary.
  *
  * Datastores only. Stateless replicas have nothing to replicate, and a cache
  * already spends `kind` on which reads it can absorb rather than on where a
  * write lands.
  *
- * UNSHARDED datastores only, and that restriction is load-bearing rather than
- * cautious. A sharded store already pays for this through the leader bound in
- * `toCapacity` — past one machine per shard, extra replicas add no capacity
- * for anything, writes included. Charging writes again on top double-counts one
- * constraint, and the symptom is not subtle: a four-shard store taken from four
- * replicas to eight went from 83% to 100% utilisation under identical load,
- * which says adding a machine increased the work.
+ * Sharded stores are charged too, and this docstring used to say the opposite.
+ * The reasoning was that the leader bound in `toCapacity` already paid for
+ * replication past one machine per shard, so charging writes on top would
+ * double-count; `toCapacity` then stopped bounding reads by the leader (a
+ * partition is readable from every copy — `docs/scoping/scope-sharding.md` §8)
+ * and the write charge became the ONLY place replication costs anything, for
+ * sharded and unsharded alike. A four-shard store measures 1 at four
+ * replicas, 1.5 at six and 2 at eight, which is one copy, one and a half, and
+ * two.
  *
- * Returns 1 — today's number to the last digit — for every sharded store, every
- * single-replica node, and every design with no write segment, which together
- * are why this moved nothing in the parity corpus.
+ * Returns 1 for every single-replica node and every design with no write
+ * segment, which together are why this moved nothing in the parity corpus.
+ *
+ * **It reaches `utilisation` and `status` and nothing else.** `servedFraction`
+ * and the walk divide uncharged rates by capacity, so a primary the face
+ * reports at 300% sheds nothing and queues nothing —
+ * `docs/scoping/scope-simulation-audit.md` N1, waiting on sign-off.
  */
 export const writeCostMultiplier = (
   archetype: Archetype | undefined,
@@ -751,6 +757,10 @@ export const serviceTimeVariability = (
   if (serviceTimeMs.p50 <= 0 || serviceTimeMs.p99 < serviceTimeMs.p50) {
     return EXPONENTIAL_VARIABILITY;
   }
+  // `2.326` is `lognormal.ts`'s `Z99` to four digits, and that file argues two
+  // spellings of one z-score are a bug. Reading `toSigma` instead moves a
+  // fat-tail fixture by 0.006%, which is a solver number move however small —
+  // `docs/scoping/scope-simulation-audit.md` §5, waiting with the rest.
   const sigma = Math.log(serviceTimeMs.p99 / serviceTimeMs.p50) / 2.326;
   const declared = Math.exp(sigma ** 2) - 1;
 

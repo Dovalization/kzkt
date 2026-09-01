@@ -366,7 +366,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     message: (facts) =>
       `Load is cycling between rounds rather than settling — a limit cycle, not a runaway.${worstClause(facts)}`,
     explain:
-      "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. This is the one non-monotonicity the model has: per-segment fan-out, share or `carries` combined with proportional shedding, where one segment's growth can push another's served share down enough to reverse a downstream total. The numbers below are the last pass, not a settled answer.",
+      "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. The usual cause is per-segment fan-out, share or `carries` combined with proportional shedding, where one segment's growth can push another's served share down enough to reverse a downstream total; an autoscaling fleet stepping up and down is the other. The numbers below are the last pass, not a settled answer.",
     when: ({ flow }) => flow.outcome === "oscillating",
     subjects: divergentNode,
   },

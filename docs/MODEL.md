@@ -1,0 +1,485 @@
+# The simulation model
+
+**Canonical for what the solver models, and why.** `docs/SCHEMA.md` is what a design can
+say; this is what `solve()` does with it. Every choice below names its reason and where the
+evidence lives, so that a number on the board can be traced to a decision rather than to a
+line that happened to compile. Where a choice is known to be wrong, it says so and points at
+`docs/scoping/scope-simulation-audit.md`, which is the record of the audit that found it.
+
+The rule this document serves is the one in `CLAUDE.md`: **do not let the UI imply more than
+the model says.** A reader who cannot find a number's derivation here should treat the number
+as unexplained, and that is a defect in this file rather than in the reader.
+
+Written 2026-09-01, after the queueing model stopped assuming one server. Update it when a
+choice changes, in the same commit; a model document that lags the solver is worse than none.
+
+---
+
+## 0. What a solve is
+
+`solve(input, { components })` is pure: same input, same output, no clock, no RNG, no
+registry lookup of its own (invariant 1). In order:
+
+1. **Index the design** — `design-index.ts`. Resolve every node's capacity against the
+   registry and its own sparse params; index edges by source; mark which edges a caller waits
+   on (`sync`, or `async` with `awaited`); collect the write segments.
+2. **Entry rates** — where each workload segment enters and at what rate, scaled by the
+   traffic factor. `workload.ts`.
+3. **Propagate to a fixed point** — `graph.ts`. The state iterated is one thing: the offered
+   load at every node, per segment. Each round derives what was served, walks the graph for
+   latency and failure, and pushes load down every edge — including the extra attempts
+   retries provoke — until the offered map stops moving.
+4. **Settle every node** — `solve.ts`, `node-state.ts`. Utilisation, status, occupancy,
+   queue depth, latency, failure and a derivation per node.
+5. **The headline** — throughput, three latency quantiles, error rate, availability, cost.
+6. **Findings the solve itself can make** — did it converge, is a cycle's latency bounded.
+
+Rules run afterwards, against the design and this output, and are not part of the model.
+
+Load is a vector per segment from the first line (invariant 2). Everything below is stated per
+node per segment unless it says otherwise.
+
+---
+
+## 1. The node
+
+### 1.1 What the registry states and how a design overrides it
+
+The registry states capacity **per replica**: a throughput ceiling, a service-time pair (p50,
+p99), an admission ceiling, a bounded queue, a shed threshold, a base error rate, a cost weight,
+and for the two archetypes that need them a hit rate and a sharding block. `component.ts`.
+
+| Choice                                                                                              | Reason                                                                                                                                                                                   | Where                                                             |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| A design's `params` are sparse and only what the user touched                                       | invariant 3; a resolved default written into a design is a claim the user did not make                                                                                                   | `CLAUDE.md`                                                       |
+| Params fold in **registry-declared** order, not object-key order                                    | determinism (invariant 1); key order is an accident of construction                                                                                                                      | `node.ts` `declaredOverrides`                                     |
+| Every default is decided once, in `withSolverDefaults`                                              | `?? 0` at each call site put a modelling decision in four places that could drift                                                                                                        | `node.ts` `ResolvedCapacity`                                      |
+| Overriding only the p50 **scales** the p99 to keep the registry ratio; a stated p99 **replaces** it | tuning a component's own work shifts the curve; a measurement is not a correction to an assumption                                                                                       | `node.ts` `resolveServiceTime`                                    |
+| A p99 below the p50 is clamped to the p50 rather than refused                                       | invariant 6, always simulable; a component shipping such a pair fails at load instead                                                                                                    | `node.ts` `resolveServiceTime`, `component.ts`                    |
+| Every numeric field is clamped to `SOLVER_FIELD_DOMAIN` after resolution                            | the clamp and the registry check read one table; when they were two, `keySkew` authored as a 1–20 ratio pinned to 1 and cost a component 92% of its throughput                           | `node.ts` `withSolverDefaults`                                    |
+| `rpsPerReplica` absent derives from `concurrency / p50` (Little's Law)                              | a socket server's ceiling is how many it holds and for how long, not a rate anyone measures; reached only by `compute.realtime`                                                          | `node.ts` `rateFromConcurrency`                                   |
+| `parallelServers` absent resolves to `rpsPerReplica × p50 / 1000`                                   | Little's Law at capacity: the count held at saturation is the parallelism, and the whole service time then queues; eleven of thirteen components take this path                          | `node.ts`, `component.ts`, `scope-queueing-discipline.md` §2, §14 |
+| Two Little's Law checks at load: `concurrency ≥ rps × p50` and `parallelServers ≤ rps × p50`        | a component that cannot hold what it claims to serve reports `queueing` at half load; a component declaring idle servers at its own capacity would inflate more service time than exists | `component.ts` `superRefine`                                      |
+| Text params never reach the solver                                                                  | invariant 10; keeps LLM plausibility out of the numbers                                                                                                                                  | `node.ts` `declaredOverrides`                                     |
+
+**Both Little's Law checks and the derived `c` use the median where the law wants the mean.**
+The mean of a log-normal pair is `p50 × exp(σ²/2)`, 14–35% above the median across the corpus,
+so the derived parallelism is understated by that much and congestion overstated by 0.6 to 13
+points at ρ = 0.9 (`storage.vector` the widest). Self-consistent — both checks and the default
+use the same median — and in the safe direction. Moving it to the mean is a solver number move
+and is listed in the audit.
+
+### 1.2 What a fleet can absorb
+
+| Choice                                                                                                        | Reason                                                                                                                                                                      | Where                                              |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Reads scale with `replicas`; nothing subtracts for partitioning                                               | a partition is readable from every machine holding a copy                                                                                                                   | `node.ts` `toCapacity`, `scope-sharding.md` §8     |
+| A write is charged `copiesPerShard = max(1, replicas / shardCount)` reads, datastores only                    | a write is applied to every copy; a shard is a unit of serialisation for writes and only writes                                                                             | `node.ts` `writeCostMultiplier`                    |
+| The hottest shard's ceiling is the machine it lives on, `min` against the fleet's total                       | a partition taking most of the traffic gets most of its box; the old form handed it a fraction of the fleet                                                                 | `node.ts` `toCapacity`, `scope-sharding.md` §3     |
+| `hottestShardShare = 1/n + keySkew × (1 − 1/n)`                                                               | at skew 0 the hot shard takes an even share, at 1 everything                                                                                                                | `node.ts` `toCapacity`                             |
+| Cost is `costUnits × replicas`, unaffected by skew                                                            | cost is what is provisioned, not what is reachable                                                                                                                          | `node.ts` `toCapacity`, `docs/MILESTONE-5.md`      |
+| An autoscaling fleet is sized on **offered** load at `targetUtilisation` (default 0.7), floored at `replicas` | a planner asks how many machines this much traffic needs; it cannot see a hot partition or a single writer, which is what lets autoscaling reveal the tier that cannot grow | `node.ts` `scaledReplicas`, `docs/MILESTONE-46.md` |
+| Offered, not served, sizes the fleet                                                                          | scaling on served would hold shedding steady forever                                                                                                                        | `node.ts` `scaledReplicas`                         |
+
+**Utilisation is the busiest replica's.** On an unsharded store `(reads + writes × N) / (N ×
+rps)` equals `(writes + reads / N) / rps`: one box taking every write plus its share of the
+reads. `tests/node.test.ts` pins the identity. **This charged figure reaches the displayed
+utilisation and status only** — §1.4 — which is the highest-ranked defect in the audit.
+
+### 1.3 The picture of one node
+
+Six numbers, and this is where each one acts. The model is a tiered picture: requests in
+service, requests admitted but waiting on a thread or on something downstream, a backlog in
+front of the door, and what is refused.
+
+```
+offered ──► servedFraction: refuse (offered − effectiveRps × shedAbove)⁺      shedAbove
+   └──► served
+         ├─ ρ = served / effectiveRps ──► congestion(c = parallelServers, ρ, Cs²)   §2
+         ├─ served < offered ──► latency = service + queueDepth × replicas / effectiveRps
+         ├─ inFlight = Σ served × mean(total latency) ──► ≥ concurrency × replicas ⇒ queueing
+         └─ card queueDepth = min(inFlight − concurrency × replicas, queueDepth × replicas)
+```
+
+| Field             | Acts on                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `rpsPerReplica`   | every ρ; the default `c`                                                                 |
+| `serviceTimeMs`   | the default `c` (median); the latency pair; occupancy (mean)                             |
+| `concurrency`     | `inFlightRatio` and the `queueing` status; the card's queue figure; the realtime ceiling |
+| `queueDepth`      | the drain plateau at a full queue; the cap on the card's queue figure                    |
+| `shedAbove`       | the served ceiling, and so the shed rate                                                 |
+| `parallelServers` | congestion width only                                                                    |
+
+Coherent as tiers — `c` bounds own service, `concurrency` bounds own service plus everything
+parked waiting downstream, and nothing between them queues, which is physically right — with
+two incoherences the audit records rather than resolves:
+
+- **`queueDepth` is two queues.** The drain plateau reads it as requests waiting to be served;
+  the card's figure reads it as overflow beyond the thread pool. Redis's own registry note says
+  it is "connections waiting to be accepted, not commands waiting to run", and the drain then
+  treats it as commands.
+- **ρ is three quantities.** The status divides write-charged offered load by capacity; the
+  shedder divides uncharged offered; the walk divides uncharged served. They agree only when
+  there are no writes on a replicated unsharded store — §1.4.
+
+### 1.4 Utilisation, three ways
+
+| Reader                          | Numerator                  | Denominator    | Where             |
+| ------------------------------- | -------------------------- | -------------- | ----------------- |
+| `NodeState.utilisation`, status | offered, **write-charged** | `effectiveRps` | `solve.ts`        |
+| `servedFraction` (what is shed) | offered, uncharged         | `effectiveRps` | `design-index.ts` |
+| the walk (congestion)           | **served**, uncharged      | `effectiveRps` | `walk.ts`         |
+
+The served/offered split is deliberate and documented: a shedder refuses work before saturation
+so the survivors see a bounded queue, so the queue runs on what got in. The charged/uncharged
+split is **not** deliberate — `writeCostMultiplier` was added to the status and never reached
+behaviour. Reproduced: `storage.sql` × 4 at 12,000 writes/s reports utilisation 3.0 and
+`saturated`, serves all 12,000, errors at the base rate, and queues 0.7ms. Every rule keyed on
+`status: saturated` fires on a node whose numbers show nothing wrong. Listed for sign-off.
+
+### 1.5 Status
+
+| Status      | Condition                                           | Word on the legend |
+| ----------- | --------------------------------------------------- | ------------------ |
+| `down`      | has a ceiling and zero replicas                     | Down               |
+| `idle`      | offered nothing                                     | Nothing moving     |
+| `healthy`   | no ceiling at all (a source), or none of the below  | Keeping up         |
+| `saturated` | ρ ≥ 1                                               | Losing requests    |
+| `shedding`  | ρ ≥ `shedAbove`                                     | Refusing new work  |
+| `queueing`  | ρ ≥ 0.7 **or** in-flight ≥ `concurrency × replicas` | Waiting            |
+
+The 0.7 was chosen when congestion at 0.7 was 3.3×. Under the current model it is 1.00 to 1.05
+on every component, so the word "Waiting" is now a headroom label rather than a modelled
+queue; the concurrency branch is the one that still means what it says. No shipped rule moves
+on it. Listed for sign-off as a wording or a threshold change.
+
+### 1.6 Occupancy and the queue figure
+
+Little's Law on the **served** rate and the **mean** total wait, summed over segments: `L = Σ
+λ_c W_c`. Served, because a request refused at admission occupies nothing; the mean, because
+the law is about means and the p99 overstated occupancy by the width of the tail (about 4.6×);
+per segment, because pairing the total rate with the worst segment's wait charged a slow
+trickle's wait to all the traffic. The mean comes from the fitted pair (§4.1). The card's
+`queueDepth` is in-flight beyond the thread pool, capped by the declared queue.
+
+---
+
+## 2. Congestion
+
+The one term through which latency responds to load at all. Force it to 1 and every board is
+flat from 1× to 4× (`scope-queueing-discipline.md` §8).
+
+### 2.1 The formula
+
+    congestion = 1 + contendedShare × (inflation − 1)
+    inflation  = 1 + waitRatio(c, ρ) × (Ca² + Cs²) / 2
+    waitRatio  = ErlangC(c, cρ) / (c × (1 − ρ))
+
+Kingman in the Allen–Cunneen form: the exact M/M/c wait, scaled by the variability of
+arrivals and service. `node.ts` `parallelQueueingFactor`, `nodeCongestion`.
+
+| Term             | Value                                                                                       | Reason                                                                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `c`              | `parallelServers`, per replica (§1.1)                                                       | every component holds 15–200 at once by its own arithmetic; at that width `1/(1−ρ)` overstated inflation ten-fold at ρ = 0.9, measured on a virtual-clock M/G/c (§10 of the scoping note)                                               |
+| `ρ`              | served / effectiveRps, clamped to 0.985                                                     | at exactly 1 the answer is infinity and a chart cannot draw that; past full the drain plateau takes over (§2.4)                                                                                                                         |
+| `Ca²`            | 1, fixed                                                                                    | nothing in the schema can say how bursty arrivals are; measured burstiness moved p99 by 7% where the old model was out by 400% (§8 of the scoping note)                                                                                 |
+| `Cs²`            | `e^{σ²} − 1` from the log-normal fit of (p50, p99); **floored at 1 unless measured**        | every corpus ratio is tighter than the 6.93 where `Cs² = 1`, so face value would loosen all thirteen components on `rule_of_thumb` numbers; a fat tail is never gated because a model may always be told it is in more trouble (§12–13) |
+| "measured"       | both halves of the pair carry `provenance.source: "measured"`, or the tier is `benchmarked` | an OpenTelemetry import writes exactly that; a measured median under an assumed tail is refused, and `derived` is not `measured`                                                                                                        |
+| `contendedShare` | `parallelServers / (rps × p50)`, clamped to 1                                               | Redis holds 50 in flight on one thread: 2% of its millisecond queues and the rest is a round trip; the share is 1 for every component that does not declare the field (§14)                                                             |
+| Erlang-B         | by the recursion, not the factorial form                                                    | `cache.cdn` implies 200 servers and `200!` is not a double                                                                                                                                                                              |
+
+Exact for M/M/1, M/D/1, M/G/1 and M/M/c; approximate for the general multi-server case.
+Measured against a run: Erlang-C alone is 84% high on a deterministic single server and 56%
+LOW on a heavy-tailed one; with the variability term both land near one percent.
+`tests/queueing-closed-form.test.ts` is the instrument, seeded and deterministic.
+
+**Reductions, each pinned by a test:** one server and `Cs² = 1` is `1/(1−ρ)`, the model this
+replaced; `Cs² = 0` at one server is M/D/1; share 1 is plain Kingman; share 0 is no
+congestion.
+
+### 2.2 Per-replica queues, not a pooled one
+
+`c` is per replica and ρ is the fleet's, which under even balancing is each replica's. So a
+fleet of N is N independent M/M/c queues at the same ρ, not one M/M/(Nc). Right for a
+load-balanced fleet where each replica has its own accept queue; pessimistic against a shared
+queue. Nowhere stated before this document.
+
+### 2.3 One factor, two quantiles — what that costs
+
+The inflation is a **mean** ratio and the walk applies it multiplicatively to both the p50 and
+the p99. Simulated M/G/c, inflation over the unloaded quantile:
+
+| c   | service        |    ρ | sim p50 | sim mean | sim p99 | model | additive p99 |
+| --- | -------------- | ---: | ------: | -------: | ------: | ----: | -----------: |
+| 1   | lognormal 3.75 |  0.9 |    5.89 |     7.01 |    9.27 |  7.22 |         2.94 |
+| 1   | exponential    |  0.9 |    9.67 |    10.31 |   10.67 | 10.00 |         2.85 |
+| 36  | lognormal 3.75 |  0.9 |    1.10 |     1.08 |    1.03 |  1.08 |         1.03 |
+| 36  | exponential    |  0.9 |    1.18 |     1.12 |    1.04 |  1.12 |         1.02 |
+| 36  | exponential    | 0.95 |    1.50 |     1.36 |    1.11 |  1.38 |         1.08 |
+
+Two regimes, and the mechanism differs between them:
+
+- **At one server** the sojourn distribution widens under load — the p99 inflates more than
+  the mean — so the multiplicative form is exact for exponential service and **understates**
+  the p99 for a service tighter than exponential. The `Cs²` floor is what keeps the corpus
+  safe here: unmeasured tails run at `Cs² = 1`, where the three quantiles inflate alike.
+- **At wide parallelism** the queue wait is a near-constant additive shift shared by every
+  quantile, so the distribution narrows relatively: the p50 inflates **more** than the mean
+  and the p99 **less**. The multiplicative form then overstates the p99 by 5–24% at ρ ≥ 0.9
+  (`storage.vector` at c = 15 the worst, about 40% at 0.95) and **understates the p50 by 2–8%**.
+
+The p50 understatement is the first number in the model known to err in the unsafe direction.
+It is small, it is at ρ ≥ 0.9, and it is recorded. A quantile-of-sum reading — the fitted
+service distribution convolved with the two-point-exponential M/M/c wait — would be right in
+both regimes and is listed as an opportunity. The additive column shows why it cannot simply
+replace the multiplicative one: at one server it understates the p99 by 3.5×.
+
+### 2.4 The drain plateau, and the shed band
+
+A bounded queue cannot hold more wait than its own drain time: at a full queue every admitted
+request waits behind `queueDepth × replicas` requests draining at `effectiveRps`, so latency
+plateaus at `service + drain` on both quantiles and what grows past that is loss.
+`walk.ts`, `node.ts` `nodeLatencyMs`, `docs/MILESTONE-13.md`.
+
+**When the queue is full is a decision, and the current one is known to be wrong.** The walk
+reads `served < offered` — any shedding at all — as a full queue. Every shipped component
+declares `shedAbove` between 0.9 and 0.99, and the schema defines that field as the utilisation
+at which a component "begins shedding **rather than** queueing": admitted requests see the
+queue held at the threshold, which is `servedFraction`'s own rationale. So the branch
+contradicts the field it fires on, and every scenario now shows a latency step of 2–6× (137×
+on the broker, 1,047× on the stream) at the moment one percent of traffic is refused:
+
+| component            |   c | shed | congestion at shed | p99 just below | just above | step |
+| -------------------- | --: | ---: | -----------------: | -------------: | ---------: | ---: |
+| `compute.app_server` |  36 | 0.95 |               1.38 |         62.0ms |    215.7ms | 3.5× |
+| `storage.sql`        |  24 | 0.90 |               1.21 |         38.9ms |    160.0ms | 4.1× |
+| `storage.nosql`      |  36 | 0.90 |               1.12 |         20.2ms |    103.3ms | 5.1× |
+| `queue.broker`       |  90 | 0.99 |               1.62 |         24.3ms |    3,348ms | 138× |
+
+The branch was added because the previous `min(service × congestion, service + drain)` only
+ever reached the drain when `1/(1−ρ)` ran away to 66×, and under a 36-server congestion of
+1.12 it reported a node at 323% offered as 20ms. That defect was real; the repair
+over-generalised. The three readings, measured on the shipped scenarios, are in the audit note
+with a recommendation; the choice moves solver numbers and waits for sign-off.
+
+Two smaller things about the plateau, both in the safe direction: under shard skew the drain
+divides a fleet-sized queue by a skew-reduced rate, overstating `feed.read-path`'s `posts` by
+1.775× at 8× (169.5ms against the per-replica 103ms); and a queue too shallow for its own
+congestion — `service + drain` below `service × congestion(shedAbove)` — would show latency
+falling when shedding starts, which no shipped component reaches.
+
+---
+
+## 3. The edge
+
+### 3.1 Reach and contribution
+
+| Choice                                                                                      | Reason                                                                                               | Where                         |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------- |
+| A cache forwards `1 − hitRate` of a read segment and all of a write segment                 | "a cache does NOT help writes" has been in `cache.yaml` since it was written                         | `edge.ts` `forwardedFraction` |
+| `reach = forwarded × share`, zero when `carries` excludes the segment; fan-out not included | reach is the probability a request takes the path; a request fanning to 150 calls took the path once | `edge.ts` `edgeReach`         |
+| `contribution = served × forwarded × fanout × share × (1 − openFraction)`, one function     | three copies of the product had drifted — an edge off a cache once reported ten times its real load  | `edge.ts` `edgeContribution`  |
+| A breaker's `openFraction` removes load before retries and is asserted, never derived       | a rejected call never attempts; deriving it needs a clock (invariant 1)                              | `design.ts`, `edge.ts`        |
+| `share` absent is 1, not an even split                                                      | every order writes the ledger and calls payments; a split would be a claim nobody made               | `docs/MILESTONE-45.md`        |
+
+**Every edge leaving a cache carries misses only.** There is no port on `Edge.from`, so an
+async edge from a cache to a metrics stream sees `1 − hitRate` of the traffic — 300 rps of
+2,000 in the audit's reproduction. `cdn.yaml`'s note about a `misses` port describes a field
+the schema does not have. Unstated until now.
+
+### 3.2 Failure
+
+| Choice                                                                          | Reason                                                                                                         | Where                                 |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Independent failures combine as `1 − Π(1 − r)`                                  | a shedding node is usually also slow, so this slightly overstates; safe direction, named                       | `edge.ts` `combineFailures`           |
+| A timeout fires at `P(X > T − rtt)` on the target's fitted pair                 | exact for a constant round trip; a log-normal refitted to a shifted pair is a different distribution           | `edge.ts` `edgeTimeoutRate`           |
+| `timeoutMs` absent or `≤ 0` is "waits forever"                                  | a real configuration, not a missing value (invariant 6)                                                        | `edge.ts`                             |
+| Edge failure = timeout **or** the target already failed                         | `f + (1 − f) t` is exactly "downstream errors return before the timer, survivors race it"                      | `edge.ts` `edgeFailureRate`           |
+| A node's own failure = base error rate **or** shed rate                         | shedding is an observable refusal                                                                              | `walk.ts`                             |
+| Fan-out multiplies failure, `1 − (1 − r)^N`                                     | a request needing N responses fails if any one does                                                            | `edge.ts` `fanoutAmplifiedFailure`    |
+| A residual is weighted by reach before it reaches the caller                    | law of total probability; this is what stops a dead store failing the 85% of reads its cache never sent there  | `walk.ts`                             |
+| `stale_cache` and `default_value` zero the residual; `shed` moves only the wait | a fallback response is a response; what is not modelled is whether it is any good, and `toModelLimits` says so | `edge.ts` `attenuateResidual`         |
+| Unawaited async failure never reaches the caller                                | fire-and-forget succeeds from the caller's side                                                                | `design-index.ts` `waitEligibleEdges` |
+
+The last is defensible and **its consequence is nowhere on a surface**: a broker shedding half
+its publishes leaves the headline at the base error rate, and only the broker's own face
+witnesses the loss. Listed as an opportunity.
+
+### 3.3 Retries
+
+| Choice                                                                                           | Reason                                                                                                                  | Where                         |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Expected attempts are the geometric series `(1 − p^N)/(1 − p)`, bounded by `attempts`            | a single edge cannot run away alone; a runaway needs a cycle                                                            | `edge.ts` `attemptMultiplier` |
+| The residual is `p^N` — what still fails once every attempt is spent                             | this is the line that makes cascading failure emergent                                                                  | `edge.ts` `residualFailure`   |
+| A `budget` splits the population: a fraction `f = budget / (m − 1)` retries fully, the rest once | the practice — a client stops retrying past the ratio; it bounds resilience as well as load, so it is a real trade      | `edge.ts` `retriedFraction`   |
+| Retries re-enter as **offered load on the target**, async edges included                         | "I tried, it didn't land, I try again"; a producer retrying a failed publish is real load                               | `graph.ts` `advanceRound`     |
+| Per edge, per segment                                                                            | what the schema can say; the fleet-wide practice diverges where a target has several callers, and the docstring says so | `edge.ts`                     |
+
+Retries cost the **target's** capacity and never the source's own served rate — the extra
+attempts add to what the caller sends, not to what it serves. Unstated until now. Retries also
+have **no time dimension**: no backoff delay, so a retried wait is a pure sum of attempt
+durations, and `toModelLimits` declares that backoff and jitter carry no base delay.
+
+### 3.4 The wait
+
+| Choice                                                                                                                         | Reason                                                                                                                                                      | Where                   |
+| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| The slowest synchronous child sets the wait, per quantile — `max`, not sum                                                     | parallel calls                                                                                                                                              | `walk.ts` `waitOn`      |
+| A child holds a quantile only when `reach > 1 − q`                                                                             | the q-quantile of a mixture cannot live on a path fewer than 1 − q of requests take; behind an 85% cache the store is in the p99 and out of the p50         | `walk.ts` `waitOn`      |
+| Fan-out widens the wait to the slowest of N: the fitted pair requantiled at `q^(1/N)`                                          | `P(max ≤ t) = P(single ≤ t)^N`; N deterministic calls widen by zero; verified exact against a simulation of the max                                         | `lognormal.ts` `maxOfN` |
+| A timed-out attempt costs `T`, not the target's latency; the wire is inside `T`                                                | truncation caps every quantile; a call that spent its budget crossing an ocean waited T                                                                     | `edge.ts` `edgeWaitMs`  |
+| A retried wait is the quantile of a **mixture over attempt counts** of per-count sums, each sum moment-matched to a log-normal | mean × quantile was 39% high with no timeout and 22% low with a tight one; one log-normal for the whole thing was worse than either; measured 8% → 2% error | `retry-wait.ts`         |
+| Budget, `shed` fallback and breaker `openFraction` scale the result by a ratio of expected attempts                            | "a first-order correction on top of a second-order number, and the honest place to say so"                                                                  | `edge.ts` `edgeWaitMs`  |
+
+**The last row is the mean-times-quantile error the mixture was written to remove, reintroduced
+one line after it.** A breaker at `openFraction: 0.5` returns half of the p99; the p99 of a
+population half of which waits nothing is the 98th percentile of the other half, about 85% of
+it. Reproduced: p99 20ms against a simulated 33.9ms (−41%) for the breaker, the same for a
+`shed` fallback at a 50% failure rate, −9% for a budget of 0.5. The p50 goes to zero in the
+simulation and reads 5ms. Unsafe direction on every design that sets one of the three. Listed
+for sign-off.
+
+Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a
+`share` moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms, and
+the comment says "a step, not a slide" without saying how big. And fan-out is retried as a
+**batch** in the wait — one attempt is a max of N, retried at the per-call failure rate — while
+load and failure retry each of the N calls independently; on `checkout.fan-out`'s records edge
+that is p50 −14% and p99 +12% against the per-call model at a 30% failure rate.
+
+### 3.5 The distribution everything is read from
+
+One log-normal fitted through exactly the two quantiles the walk carries, `σ = ln(p99/p50) /
+z₉₉`, and every question about the shape between and beyond them — the p95, the mean, a
+timeout's firing rate, the slowest of N — is answered from it rather than by a different
+assumption per call site. `lognormal.ts`. The registry's own pairs are why one constant could
+not substitute: 45/12, 18/3 and 4/1 are three tail shapes.
+
+A pair with no p50 keeps an exponential tail calibrated so p99 means 1%. **A zero-width pair
+(`p50 = p99`) is a point mass to `toMean`, `maxOfN`, `interpolateP95` and
+`serviceTimeVariability`, and an exponential with a median 6.6× below the stated one to
+`exceedance`** — the one reader that decides timeouts. A service that always takes 10ms is
+reported timing out 2.5% at T = 8ms and 50% at T = 1.5ms; the true figures are 100% and 100%.
+The comment argues a point mass would put a step on the traffic slider, which is true, and the
+exponential is the wrong smooth shape. Reached by `compute.realtime` and by any pair the full-
+queue branch collapses. Listed for sign-off.
+
+### 3.6 Async and awaited
+
+An `async` edge is off the caller's clock and off its failure; `awaited: true` puts it on both
+exactly as if it were `sync`, by widening the set of edges the walk recurses into and nothing
+else. `docs/MILESTONE-7.md`. Both receive load, retries included.
+
+---
+
+## 4. Propagation and the fixed point
+
+| Choice                                                                                         | Reason                                                                                                                                                                  | Where                              |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| The iterated state is offered load alone; everything else is derived per round                 | keeps the fixed point well-defined and determinism trivial                                                                                                              | `graph.ts`, `docs/MILESTONE-2.md`  |
+| Iterate rather than sweep topologically                                                        | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                          | `graph.ts`                         |
+| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across segments  | a shedder refuses before saturation; choosing which segment to drop is a feature nobody has built                                                                       | `design-index.ts` `servedFraction` |
+| `queueDepth` is absent from loss                                                               | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue | `design-index.ts`                  |
+| Damping is off (α = 1) until a per-node per-segment sign flip; then 0.5, halving to 0.125      | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5         | `graph.ts`, `docs/MILESTONE-2.md`  |
+| Convergence: relative ε = 1e-4 per node per segment, floor 0.001 rps, on the undamped residual | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                  | `graph.ts` `hasConverged`          |
+| `MAX_ITERATIONS = 64`                                                                          | depth plus a geometric tail                                                                                                                                             | `graph.ts`                         |
+| A cycle's latency iterates: a re-entry reads last round's downstream terms                     | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                | `walk.ts` `CycleSeed`              |
+| Latency has its own settle test, only on cycle nodes                                           | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                        | `graph.ts` `latencyHasSettled`     |
+| Not settled at the cap: `alpha < 1` → oscillating; Δ/total > 1% → growing; else unfinished     | damping only engages on a flip, so its presence at the cap is the oscillation record                                                                                    | `graph.ts`                         |
+| An unsettled cycle's final walk is seeded with nothing                                         | seeds at the cap are a multiple of the cap, not an answer                                                                                                               | `graph.ts`                         |
+
+**"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
+`effectiveRps` a `ceil` step function of offered load, a second non-monotone stage; negative
+feedback with a discontinuity does not guarantee a fixed point exists. Fifteen hundred solves
+across two adversarial shapes all settled within eleven iterations, so it is a suspected gap
+rather than a reproduced one, and the two places that say "the one" now say so.
+
+**The cap classifies and the message asserts a cause.** A 70-node acyclic chain reports
+`growing`, "nothing in this loop has a capacity ceiling", and names a node at 17% as
+over-capacity — because the classifier accepts any positive score. Listed as a fix that moves
+only unsettled outputs.
+
+---
+
+## 5. The headline
+
+| Figure         | Definition                                                 | Reason                                                                                                                               |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `totalRps`     | sum of every entry rate                                    |                                                                                                                                      |
+| `p50`, `p99`   | max over **entry** nodes, each already a max over segments | the slowest path is what a caller waits for; a nightly batch at half a percent owns the tail on purpose — overstating a tail is safe |
+| `p95`          | interpolated from the (p50, p99) pair                      | nothing states a p95                                                                                                                 |
+| `errorRate`    | entry-rate-weighted walked failure at entry nodes          | replaced hop-weighted shedding that counted a request three times                                                                    |
+| `availability` | `1 − errorRate`                                            |                                                                                                                                      |
+| `costUnits`    | straight sum over nodes, every node once                   | provisioned, not served                                                                                                              |
+
+Because the p50 and the p99 are maxed independently, the headline `p95` is fitted to a pair that
+can come from two different segments and then describes no path. And a segment whose `source`
+names no node in the design is injected by `entryRates`, dropped by propagation, and counted in
+both denominators — a phantom half of the traffic dilutes availability to 0.95. Deleting a node
+repoints nothing, so this is reachable. Both listed.
+
+The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
+16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. Under the
+current model a `queueing` at ρ = 0.7 is about one percent of inflation and this reports it as
+"gives way". The **critical path** follows `setsCallerWait.p99` from each workload source.
+
+---
+
+## 6. The workload
+
+Not part of the design (invariant 4). Segments are either a `share` of the traffic factor or
+an absolute `rps` the factor never scales — turning up user traffic does not speed up a nightly
+batch. A segment's `kind` says whether it writes; absent means read, which is what keeps every
+workload authored before the field identical. `payloadBytes` is declared, formatted, and read
+by nothing in the solver.
+
+The solve cache (`cache.ts`, 64 entries, outside the solver) keys on the canonical design with
+text params stripped, the workload, the registry version and the traffic factor. The workload
+is stringified raw, so a segment's `label` or `color` is in the key and renaming one is a miss.
+
+---
+
+## 7. Limitations, all in one place
+
+| Limitation                                                                                | Declared to the user | On the record before this document                   |
+| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------- |
+| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/MILESTONE-7.md`                   |
+| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                      |
+| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                      |
+| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                      |
+| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                    |
+| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                          |
+| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                      |
+| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                        |
+| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                              |
+| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document            |
+| Unawaited async loss is invisible above the node that dropped it                          |                      | this document                                        |
+| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                   |
+| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/MILESTONE-5.md`                                |
+| `queueDepth` is read as two different queues                                              |                      | this document                                        |
+| The derived `c` is a median count                                                         |                      | this document                                        |
+| A fleet is N independent queues, never a pooled one                                       |                      | this document                                        |
+| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                      |
+| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                        |
+| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms |
+
+---
+
+## 8. Known defects and open decisions
+
+The audit that produced this document found the defects below. Each is reproduced with numbers
+in `docs/scoping/scope-simulation-audit.md`, which also holds the options and the recommendation
+for each one that moves a solver number. **None of them is fixed here**; the standing rule is
+that a solver number move is signed off, not landed.
+
+1. Write cost reaches status only — §1.4.
+2. The drain plateau fires at the shed threshold — §2.4.
+3. Breaker, `shed` and budget scale a quantile by a population fraction — §3.4.
+4. `exceedance` reads a zero-width pair as an exponential — §3.5.
+5. A workload source outside the design dilutes availability — §5.
+6. The iteration cap misreports a deep acyclic design as a loop — §4.
+7. Fan-out is retried as a batch in the wait and per call in load and failure — §3.4.
+8. The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue — §1.3.
+9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
+10. The skewed drain is fleet-sized — §2.4.
+11. The `queueing` word at 0.7 — §1.5.
+12. The p50 understated at wide parallelism — §2.3.
