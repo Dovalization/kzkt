@@ -98,6 +98,14 @@ capacity:
         `net.core.somaxconn` — 4096 since kernel 5.4, 128 before it. 512 is the
         first of those, and it is the number a request waits in before a worker
         picks it up.
+    concurrency:
+      tier: rule_of_thumb
+      note: >-
+        A worker pool. Tomcat ships `maxThreads: 200` and a tuned
+        service is usually in that family; 128 is the conservative end of it.
+        The figure is deliberately a THREAD count rather than a connection
+        count, because that is the thing a request occupies while it waits on
+        something downstream — which is the whole reason this field exists.
     costUnits:
       tier: rule_of_thumb
       note: >-

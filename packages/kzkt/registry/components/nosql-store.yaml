@@ -105,6 +105,14 @@ capacity:
         the reasoning that a distributed store buffers per shard rather than
         per box. No published default backs the figure; it is twice the socket
         backlog because a coordinator holds work for shards it is waiting on.
+    concurrency:
+      tier: vendor_claim
+      note: >-
+        MongoDB's WiredTiger caps concurrent storage-engine
+        transactions at 128 read tickets and 128 write tickets, so 256 is the
+        pair rather than a round number that happens to look like one. It is the
+        best-grounded concurrency figure here, and the one that shows the field
+        is a ticket count rather than a connection count.
     costUnits:
       tier: rule_of_thumb
       note: >-

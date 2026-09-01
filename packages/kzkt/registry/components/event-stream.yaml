@@ -118,6 +118,14 @@ capacity:
       note: >-
         Retention rather than a buffer — a log holds far more than a queue
         because nothing is removed when it is read.
+    concurrency:
+      tier: estimate
+      note: >-
+        Producer and consumer connections against a broker that holds
+        a partitioned log. Kafka bounds its request handling with
+        `queued.max.requests` and its network threads separately, neither of
+        which is a per-connection limit, so this is a deployment-shaped guess
+        rather than a documented default.
     costUnits:
       tier: rule_of_thumb
       note: >-

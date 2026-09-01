@@ -96,6 +96,14 @@ capacity:
         answers queries the way a search index does but holds far fewer of them
         in flight. No published default: the engines in this space
         (Milvus, Weaviate, Qdrant) do not converge on one.
+    concurrency:
+      tier: estimate
+      note: >-
+        The lowest here, on the reasoning that an approximate-nearest-
+        neighbour query is CPU-bound in a way a keyword search is not, so fewer
+        run at once. No published default supports it: Milvus, Weaviate and
+        Qdrant do not converge on one, which is the same reason this component
+        has no `db.system.name` value to import by.
     costUnits:
       tier: rule_of_thumb
       note: >-

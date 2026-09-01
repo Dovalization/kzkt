@@ -103,6 +103,13 @@ capacity:
         `net.core.somaxconn` — 4096 since kernel 5.4, 128 before it.
         Was 16384, which is four times what the kernel would grant and
         describes no configuration this component models.
+    concurrency:
+      tier: rule_of_thumb
+      note: >-
+        Twice the gateway's, and for the reason a proxy that only
+        forwards can hold more than one that also authenticates and rate-limits:
+        nginx's `worker_connections` × cores, with the per-connection work small
+        enough that the connection count is the only real bound.
     costUnits:
       tier: rule_of_thumb
       note: >-

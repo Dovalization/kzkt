@@ -62,6 +62,14 @@ capacity:
         the rest wait in the listen backlog: Postgres ships `max_connections:
         100` with a socket queue behind it. 512 is that backlog rather than the
         connection limit, which `concurrency` states separately.
+    concurrency:
+      tier: vendor_claim
+      note: >-
+        Postgres ships `max_connections: 100`, and the practitioner
+        answer to raising it is a connection pooler rather than a bigger number.
+        128 is that default rounded to the model's own grid. A relational store
+        is the clearest case of the field's meaning: a connection is held for
+        the whole transaction, so slots run out long before throughput does.
     costUnits:
       tier: rule_of_thumb
       note: >-

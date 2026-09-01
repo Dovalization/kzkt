@@ -90,6 +90,13 @@ capacity:
         it is for a load balancer. It says "effectively unbounded from the
         design's point of view", and an honest label is worth more than a
         number pretending to be a socket queue.
+    concurrency:
+      tier: estimate
+      note: >-
+        An edge is a fleet behind one address rather than a replica, so
+        this is not one process's connection table and no vendor default
+        applies. Large enough that concurrency never binds, which is the honest
+        model of a CDN: it is not the thing that runs out.
     costUnits:
       tier: rule_of_thumb
       note: >-

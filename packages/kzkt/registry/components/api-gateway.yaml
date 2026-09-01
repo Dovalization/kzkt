@@ -110,6 +110,14 @@ capacity:
         `net.core.somaxconn` caps a backlog at 4096, so a gateway replica —
         one process behind one address — cannot hold more. Was 8192, twice
         the cap.
+    concurrency:
+      tier: rule_of_thumb
+      note: >-
+        An event-driven proxy holding connections rather than
+        threads. nginx defaults `worker_connections` to 512 per worker and runs
+        one worker per core, so a gateway on eight cores lands here. The number
+        is large because holding a connection is cheap; what it bounds is how
+        many can be waiting on something upstream at once.
     costUnits:
       tier: rule_of_thumb
       note: >-

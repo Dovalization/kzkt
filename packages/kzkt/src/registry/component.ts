@@ -189,7 +189,24 @@ export const DeclaredCapacity = z.object({
   rpsPerReplica: NumericValue.optional(),
   /** Latency when comfortably below saturation. Queueing is derived, not stated. */
   serviceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),
-  /** Max in-flight requests. Bounded concurrency is where backpressure comes from. */
+  /**
+   * Max in-flight requests. Bounded concurrency is where backpressure comes from.
+   *
+   * **Not a second statement of `rpsPerReplica`, and it will not agree with
+   * one.** Little's Law turns this into a rate — `concurrency ÷ serviceTimeMs`
+   * — and across this registry that rate runs 3× to 8000× above the declared
+   * throughput. That is the expected signature rather than a contradiction: a
+   * component runs out of CPU long before it runs out of slots, so the resource
+   * ceiling binds and the slot ceiling sits well above it, doing nothing until
+   * the node is STUCK — holding requests that are waiting on something
+   * downstream. `toStatus` is where that pays off, reporting `queueing` on a
+   * node with throughput headroom and no free slots.
+   *
+   * `rateFromConcurrency` is the one place the rate is used, and it is a
+   * fallback: it fires only for a component that declares no `rpsPerReplica`,
+   * which is `compute.realtime` alone, where the ceiling genuinely is how many
+   * connections are held and for how long.
+   */
   concurrency: NumericValue.optional(),
   /** Bounded queue in front of the component. Overflow → rejection, not infinite wait. */
   queueDepth: NumericValue.optional(),

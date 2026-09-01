@@ -95,6 +95,16 @@ capacity:
         clearest case in the registry of a queue that is an application work
         queue rather than a socket backlog — it holds searches, not
         connections, so the kernel's `somaxconn` ceiling does not apply.
+    concurrency:
+      tier: estimate
+      note: >-
+        **Higher than the engine's own pool**, and flagged rather than
+        smoothed. Elasticsearch sizes its search thread pool at
+        `int(cores × 3 / 2) + 1` — about 25 on sixteen cores — where this says
+        128. The figure is closer to a connection count than to a thread count,
+        and the two are not the same thing for a component whose queue is
+        explicitly a work queue (`queueDepth` cites `thread_pool.search.queue_size`).
+        It should probably come down; that moves solver numbers, so it has not.
     costUnits:
       tier: rule_of_thumb
       note: >-

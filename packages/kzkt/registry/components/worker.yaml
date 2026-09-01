@@ -106,6 +106,15 @@ capacity:
         the low hundreds — RabbitMQ's prefetch is unbounded until set, and every
         practitioner guide says to set it — so this is a stand-in for a sensible
         one rather than a measured figure.
+    concurrency:
+      tier: rule_of_thumb
+      note: >-
+        A consumer's prefetch — how many messages it holds while
+        working. RabbitMQ leaves prefetch unbounded until it is set and every
+        practitioner guide says to set it, so this is a stand-in for a sensible
+        one. Low on purpose: a worker doing real work per message wants few in
+        flight, which is what makes a backed-up queue visible as a backlog
+        rather than as a worker holding everything at once.
     costUnits:
       tier: rule_of_thumb
       note: >-
