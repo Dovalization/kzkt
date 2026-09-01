@@ -226,9 +226,15 @@ this phase removes.
 
 ## 7. What is left
 
-- **`p50` is still overstated 15–73%** by the M/M/1 factor. Unmoved, and the only one of the
-  original three that is. It feeds occupancy rather than the timeout rate, and it overstates,
-  which is the safe direction.
+- **`p50` is still overstated 15–73%** by the M/M/1 factor — for the shapes the registry ships.
+  It was the only one of the original three left unmoved, and **this phase moved it sideways
+  rather than leaving it alone**: `serviceTimeP99Ms` hands the distribution's shape to the user,
+  and the queueing approximation's accuracy is a function of that shape. Measured against
+  simulation, a flat measured tail (`p99/p50 ≈ 1.5`, the example this phase's own commit message
+  uses) **understates the p99 by 35%**, and a wide pair reverses the p50's direction so occupancy
+  understates too. Both are the flattering direction. `docs/scoping/scope-p50-reopened.md` has
+  the error surface and four options, none of them `scope-solver-opportunities.md` §4's rewrite;
+  nothing is built.
 - **Absent still means zero for a network hop**, so a design nobody has told models a
   cross-region chain as one rack. That is the absence of a claim rather than a wrong one, and
   it is the right default — but it means the promise about sync chains holds only for a design

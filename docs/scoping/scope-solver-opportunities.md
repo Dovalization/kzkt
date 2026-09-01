@@ -430,10 +430,20 @@ thresholds, and re-pinning ~170 assertions — to make a secondary number accura
 fire slightly later, on a tool whose first page says it exists to find retry storms and single
 points of failure rather than to answer "twelve instances or fourteen".
 
-**Closed. Re-ask if a component ever ships with `σ` outside `[0.563, 0.988]`** — outside those
-roots the cancellation reverses sign and the p99 starts to drift, which is the trigger worth
-watching rather than the calendar. A pair narrower than about `p99/p50 = 3.7` or wider than
-about `9.9` leaves the bracket.
+**Closed 2026-08-30, and REOPENED 2026-08-31 by this very condition — see
+`scope-p50-reopened.md`.** `realtime.socket_server` already ships `p50 == p99` (the table above
+checked three of fourteen components), and `serviceTimeP99Ms` shipped that afternoon and handed
+`σ` to the user. The cost analysis below stands and is not what changed; what changed is that
+the registry no longer controls the shape, and measured against simulation the p50's direction
+REVERSES past about `p99/p50 = 8`, so "overstated, which is the safe direction" holds for the
+shipped spread and not beyond it.
+
+The original wording, kept because the trigger is the part that worked:
+
+> **Closed. Re-ask if a component ever ships with `σ` outside `[0.563, 0.988]`** — outside those
+> roots the cancellation reverses sign and the p99 starts to drift, which is the trigger worth
+> watching rather than the calendar. A pair narrower than about `p99/p50 = 3.7` or wider than
+> about `9.9` leaves the bracket.
 
 The docstring that called this "exact" has been corrected in place: `solver/walk.ts`.
 

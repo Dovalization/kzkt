@@ -58,3 +58,16 @@ of the machine it lives on. Kept for three things — the measurement that kille
 `keySkew`), the exact blast radius of the formula correction (one node in the entire corpus, and it
 is the one the affected scenario is about), and a rule that was proposed and withdrawn because it
 would have blamed a design for a limitation of ours. Nothing in it has been built.
+
+**`scope-p50-reopened.md` is the seventh kind: a closed item reopened by the trigger it left
+behind, on the same day it was closed.** Dated 2026-08-31. `scope-solver-opportunities.md` §4
+closed the p50 with a good derivation and an honest price, and ended with a condition rather
+than a date — re-ask if a component ever ships with `σ` outside `[0.563, 0.988]`. Two things
+fired it within hours: `realtime.socket_server` already declares `p50 == p99`, which §4's
+three-component table had not reached, and `serviceTimeP99Ms` shipped that afternoon and handed
+`σ` to the user, with a trace importer that writes it from spans. Kept for the measured error
+surface across the shape range — which says the algebraic bracket is soft at the bottom, hard at
+the top, and that the p50's direction REVERSES past about ratio 8, so §4's "overstated, which is
+the safe direction" stops being true exactly where a measured pair is most likely to land. It
+argues against paying §4's price and proposes four smaller options instead, none of them built,
+and it is explicit about the three things it does not know.
