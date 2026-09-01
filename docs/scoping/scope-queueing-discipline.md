@@ -15,7 +15,12 @@ careful about it is that both of those shrank on inspection.
 
 ---
 
-## 1. The testbed
+## 1. The testbed — SUPERSEDED, see §10
+
+**The table below was measured with a broken instrument and is kept only because §10 explains
+what it got wrong.** Its arrivals were driven by `setTimeout`, which clamps at a millisecond, so
+every row with more than a few slots ran at a lower ρ than its own label. The conclusion survived
+and grew; these particular numbers did not.
 
 `testbeds/saturation.mjs`, beside this file — a real bounded-concurrency server, not a simulation of one. `c`
 slots, each held for a deterministic 10 ms, Poisson arrivals at a rate set as a fraction of the
@@ -244,3 +249,45 @@ variance, arrivals with real structure, and the ordinary interference (pool limi
 retries) none of these models has. That is a different experiment from either testbed here, and
 until someone runs it, both the current term and its replacement are choices about what to show
 rather than findings about what is true.
+
+---
+
+## 10. §1's instrument was broken, and the corrected one makes the finding bigger
+
+`saturation.mjs` drove arrivals with `setTimeout`, which clamps at about a millisecond. At c=36
+and ρ=0.9 it asks for a 0.3 ms gap and gets 1 ms — so it measured a system at roughly ρ=0.3 while
+printing 0.9. **Only its c=1 rows were honest**, which is precisely why those tracked theory and
+the wide ones looked flat: the wide ones were not at the utilisation on their own label.
+
+`testbeds/mgc-virtual-clock.mjs` replaces it. M/G/c on a virtual clock — no timers, exact ρ,
+300k requests a run. It is a measurement instrument and not a proposal: CLAUDE.md rules out
+discrete-event simulation for the SOLVER, and checking a closed form against one is how a closed
+form gets checked.
+
+**p99 inflation over an unloaded queue:**
+
+| c=1 service         | ρ=0.5 | ρ=0.7 | ρ=0.8 | ρ=0.9 |
+| ------------------- | ----: | ----: | ----: | ----: |
+| exponential (CV=1)  |  1.96 |  3.21 |  4.83 | 10.93 |
+| **model `1/(1−ρ)`** |  2.00 |  3.33 |  5.00 | 10.00 |
+
+| c=36 service           | ρ=0.5 | ρ=0.7 | ρ=0.8 | ρ=0.9 |
+| ---------------------- | ----: | ----: | ----: | ----: |
+| deterministic          |  1.00 |  1.07 |  1.21 |  1.51 |
+| lognormal p99/p50=3.75 |  1.01 |  1.01 |  1.01 |  1.04 |
+| exponential (CV=1)     |  1.02 |  1.02 |  1.03 |  1.06 |
+| lognormal p99/p50=20   |  1.01 |  1.00 |  1.00 |  1.05 |
+| **model `1/(1−ρ)`**    |  2.00 |  3.33 |  5.00 | 10.00 |
+
+The c=1 row reproducing M/M/1 to two digits is the control that says the rig is right.
+
+**And the second defence dies with the first.** §8 refuted burstiness; this refutes variance.
+The intuition was that real services have variable service times and variance is what makes
+queues bite — true at c=1, and at c=36 it goes the other way. A heavy-tailed p99 is already
+dominated by the service tail, so queueing adds proportionally less: the flattest row in the
+table is the most variable one.
+
+So three separate rescues of `1/(1−ρ)` have now been tried and measured: parallelism is real for
+nine of thirteen components, burstiness moves p99 by 7%, and variance flattens rather than
+steepens. **At the parallelism this registry declares, the true inflation at ρ=0.9 is about 1.05×
+against a model that says 10×.**
