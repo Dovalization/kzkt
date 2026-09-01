@@ -79,7 +79,7 @@ capacity:
     p50: 2
     p99: 8
   concurrency: 8192
-  queueDepth: 16384
+  queueDepth: 512
   shedAbove: 0.98
   baseErrorRate: 0.0001
   costUnits: 0.3
@@ -96,13 +96,13 @@ capacity:
         The hop, not the handling. Small enough that it only shows up in a
         latency budget once several are chained.
     queueDepth:
-      tier: estimate
+      tier: vendor_claim
       note: >-
-        **Four times what one Linux process can hold**, and the
-        furthest-out value in the registry: `net.core.somaxconn` caps a backlog
-        at 4096, and nginx asks for 511. A proxy replica is one process, so
-        16384 describes no configuration this component models. The most
-        obviously wrong of the numbers this pass surfaced.
+        The socket accept queue, and one replica is one nginx process:
+        nginx asks the kernel for 511, and Linux caps any backlog at
+        `net.core.somaxconn` — 4096 since kernel 5.4, 128 before it.
+        Was 16384, which is four times what the kernel would grant and
+        describes no configuration this component models.
     costUnits:
       tier: rule_of_thumb
       note: >-

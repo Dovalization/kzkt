@@ -51,7 +51,7 @@ capacity:
     p50: 1
     p99: 4
   concurrency: 4096
-  queueDepth: 2048
+  queueDepth: 512
   shedAbove: 0.95
   baseErrorRate: 0.0001
   hitRate: 0.85
@@ -70,14 +70,12 @@ capacity:
       tier: estimate
       note: Depends entirely on working-set size and access pattern. Set per design.
     queueDepth:
-      tier: estimate
+      tier: vendor_claim
       note: >-
-        **Deeper than the engine asks for.** Redis requests a backlog of
-        511, and this is four times that. It is defensible only if the queue is
-        read as the pipeline depth a client library holds rather than the
-        server's accept queue — and nothing in the model says which. A value of
-        512 would match the engine; changing it moves the saturation plateau,
-        so it is flagged here rather than edited.
+        What Redis actually asks the kernel for: `tcp-backlog` defaults to
+        511. Was 2048, four times that, on no stated reasoning. The queue
+        here is connections waiting to be accepted, not commands waiting to
+        run — an in-memory engine runs them as fast as it accepts them.
     costUnits:
       tier: rule_of_thumb
       note: >-

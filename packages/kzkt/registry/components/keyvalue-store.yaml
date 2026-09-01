@@ -72,7 +72,7 @@ capacity:
     p50: 1
     p99: 4
   concurrency: 4096
-  queueDepth: 2048
+  queueDepth: 512
   shedAbove: 0.95
   baseErrorRate: 0.0001
   costUnits: 1.0
@@ -90,11 +90,11 @@ capacity:
       tier: rule_of_thumb
       note: In-memory lookup latency, network round trip included.
     queueDepth:
-      tier: estimate
+      tier: vendor_claim
       note: >-
-        The cache's figure and the same reservation: Redis asks for
-        511 and this is four times that. See `cache.redis` — same engine, same
-        question, and it should move with it if it moves.
+        The same engine asking the kernel for the same thing —
+        Redis `tcp-backlog` 511. It moves with `cache.redis` because it IS
+        `cache.redis`, differing in archetype rather than in deployment.
     costUnits:
       tier: rule_of_thumb
       note: >-

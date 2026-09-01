@@ -122,6 +122,26 @@ const servedFraction = (entry: DesignIndexEntry | undefined, offeredTotal: numbe
   // shedding only once capacity is genuinely gone.
   const acceptedRps = effectiveRps * entry.resolved.shedAbove;
 
+  /*
+   * `queueDepth` is deliberately absent from this, and it looks like an
+   * omission until the arithmetic is done. It was raised as one.
+   *
+   * A bounded queue does bound the WAIT — `walk.ts` caps latency at
+   * `serviceP99 + queueDepth ÷ effectiveRps` — so the intuition that a shorter
+   * queue should also mean more LOSS is a strong one. M/M/1/K says otherwise.
+   * Below saturation a queue blocks essentially nothing at any depth (2e-13 at
+   * ρ = 0.95 with the shallowest queue this registry ships), and above it the
+   * blocked fraction is exactly `1 − 1/ρ` for a queue of 512 and one of 16384
+   * alike: a full queue stays full, so what is lost is the excess arrival rate
+   * and the buffer only decides how long the survivors wait.
+   *
+   * So loss belongs to the throughput ceiling and the wait belongs to the
+   * queue, and the two really are independent here. What `shedAbove` adds on
+   * top is a mild pessimism near the knee — at ρ = 1 this loses 5% where
+   * M/M/1/K loses 0.2% — which is the safe direction and a fair stand-in for
+   * admission control that fires before the buffer fills.
+   */
+
   // Proportional: a node under pressure drops segments evenly rather than
   // choosing between them. Picking which segment to sacrifice is a real
   // feature (priority shedding) and a different one.

@@ -85,7 +85,7 @@ capacity:
     p50: 6
     p99: 20
   concurrency: 4096
-  queueDepth: 8192
+  queueDepth: 512
   shedAbove: 0.97
   baseErrorRate: 0.0002
   costUnits: 0.5
@@ -104,13 +104,12 @@ capacity:
         `net.load_balancer`'s default, reflecting real per-request work
         rather than forwarding alone.
     queueDepth:
-      tier: estimate
+      tier: vendor_claim
       note: >-
-        **Above what one Linux process can hold.** A socket backlog is
-        capped at `net.core.somaxconn`, 4096, and this is twice that. It is
-        honest only if a gateway replica is read as several processes behind one
-        address, which the model does not say. Flagged rather than corrected,
-        because the value sets the saturation plateau.
+        The socket accept queue. nginx asks the kernel for 511 and
+        `net.core.somaxconn` caps a backlog at 4096, so a gateway replica —
+        one process behind one address — cannot hold more. Was 8192, twice
+        the cap.
     costUnits:
       tier: rule_of_thumb
       note: >-
