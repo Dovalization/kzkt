@@ -192,6 +192,29 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    /*
+     * A budget measured in one region and deployed across an ocean. 50ms was a
+     * real number where it was written; the 70ms hop is what makes it
+     * impossible, and neither field says so alone — which is why the predicate
+     * is a headroom rather than either of them.
+     *
+     * The repair raises the budget past the wire rather than deleting the hop:
+     * the hop is a fact about where the services are, and a rule whose fix was
+     * "pretend the network is free" would be the overclaim this one exists to
+     * stop.
+     */
+    ruleId: "network.timeout-inside-the-round-trip",
+    repair: "give the budget room for the round trip",
+    trips: {
+      design: chain(6, 3, { networkMs: 70, timeoutMs: 50 }),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { networkMs: 70, timeoutMs: 400 }),
+      trafficFactor: 1,
+    },
+  },
+  {
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
     trips: {
@@ -487,8 +510,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships sixteen rules, not sixty", () => {
-    expect(RULES).toHaveLength(16);
+  it("ships seventeen rules, not sixty", () => {
+    expect(RULES).toHaveLength(17);
   });
 
   it("tests every rule it ships", () => {

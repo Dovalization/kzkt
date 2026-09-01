@@ -235,6 +235,14 @@ export const matchesEdge = (
     ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
     ifStated(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    // Read off the DOCUMENT rather than the solve, so it fires on a design
+    // nobody has run — the arithmetic is `timeoutMs − networkMs` and needs no
+    // fixed point to be true.
+    ifStated(where.timeoutHeadroomMs, (want) =>
+      declaredValues<number>(edge.timeoutMs).some((timeoutMs) =>
+        matchesPredicate(timeoutMs - (edge.networkMs ?? 0), want),
+      ),
+    ) &&
     ifStated(
       where.crossesGroup,
       (tag) => toGroup(edge.from.node, tag, groups) !== toGroup(edge.to.node, tag, groups),

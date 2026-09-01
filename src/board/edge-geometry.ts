@@ -273,41 +273,6 @@ export const edgeMarkCentre = (
 };
 
 /**
- * How far off the line an edge's own name sits, in world units.
- *
- * Clear of the mark row rather than sharing it. A disc is `EDGE_BADGE_RADIUS`
- * about the apex and the label is roughly as tall again, so anything under
- * about twice the radius puts a name through a finding — and the marks cannot
- * move for it, since slot 0 sitting exactly at the apex is what keeps a lone
- * disc where a lone disc has always been.
- */
-const LABEL_OFFSET = EDGE_BADGE_RADIUS * 2;
-
-/**
- * Where an edge's own name goes: beside the apex, across the line.
- *
- * **Beside rather than on**, which is the whole of the placement decision. The
- * finding TITLE was tried at the apex itself and measured out — 185 world units
- * of sentence between two cards 188 apart — and a name is shorter but shares
- * the point with whatever discs the edge is carrying. Offsetting across the
- * line costs nothing and collides with nothing: the marks stay on the path, the
- * name sits beside it, and neither has to know about the other.
- *
- * The side is whichever normal points UP on screen, falling back to the right
- * where the line is horizontal — a rule rather than a preference, so a name does
- * not hop across its own edge when a node moves a few units.
- */
-export const edgeLabelAnchor = (start: Point, end: Point, sides?: EdgeSides): Point => {
-  const apex = edgeApexPoint(start, end, sides);
-  const along = tangentAlongPath(edgePath(start, end, sides), 0.5);
-  const normal = { x: -along.y, y: along.x };
-  const isUpward = normal.y > 0 || (normal.y === 0 && normal.x > 0);
-  const across = isUpward ? normal : { x: -normal.x, y: -normal.y };
-
-  return { x: apex.x + across.x * LABEL_OFFSET, y: apex.y + across.y * LABEL_OFFSET };
-};
-
-/**
  * Which side of the apex a panel about this edge should open on.
  *
  * Across the chord, away from the bow: the two nodes an edge connects sit at

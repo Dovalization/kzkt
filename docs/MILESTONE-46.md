@@ -233,8 +233,32 @@ this phase removes.
   cross-region chain as one rack. That is the absence of a claim rather than a wrong one, and
   it is the right default — but it means the promise about sync chains holds only for a design
   that has been told where its services sit.
-- **Nothing draws a network cost on the board.** The edge hover panel states it and flags a
-  timeout inside the round trip; the line itself does not say a hop is expensive.
+- ~~**Nothing draws a network cost on the board.**~~ — **built the same day**, and it went
+  through the doctrine rather than around it. `docs/MILESTONE-44.md`'s rule is that
+  _anything worth seeing on an edge already raises a rule_, with `Edge.label` the exception
+  that proves it because a name is authored, sparse and never a verdict. `+70ms` passes the
+  same test: a cross-region hop is a legitimate design, so nothing should fire on the number.
+  What SHOULD fire is a timeout that cannot fit inside it, and that is a rule now —
+  `network.timeout-inside-the-round-trip`, an `error` because it is not a matter of degree.
+
+  **Placement took three tries and no test could have caught any of them.** Opposite sides of
+  the line first: the offset is across the LINE, so a vertical edge puts the two annotations
+  left and right, and two pieces of horizontal text land at the same height. Then one side
+  with a fixed offset, which straddles the line for the same reason — a name is many times
+  wider than the offset is long. Then clearing the text's full extent, which reads as
+  detached and walks the label under a node card.
+
+  It sits ON the line now, with the plate that already existed for text on bare board
+  knocking the dashes out behind it. `edgeLabelAnchor` is deleted with its offset: "beside
+  rather than on" was argued when the alternative was a 185-unit finding TITLE at the apex,
+  and a name beside a cost is not that. Each of the three was found by looking at a board,
+  and the last two only because somebody looked and said it was wrong.
+
+  And **`network.cross-zone-sync-call`'s `explain` had gone stale the moment `networkMs`
+  shipped.** It said a trust-zone boundary "usually means a network hop this design cannot
+  see", which had been true that morning. It names the field now and offers a third repair —
+  price the hop — beside the two it already had.
+
 - **A registry rename reaching into the design format** is settled for this case and open in
   general — `CLAUDE.md`'s "registry migration strategy" entry parks the question until a user
   can author a component, and `@4` is the first evidence that the two namespaces are not as

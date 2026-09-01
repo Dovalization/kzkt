@@ -2,7 +2,8 @@ import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgeLabelAnchor } from "@/board/edge-geometry";
+import { edgeApexPoint } from "@/board/edge-geometry";
+import { edgeAnnotations } from "@/board/edge-marks";
 import { type Projector } from "@/board/projection";
 
 import { PALETTE, TEXT_SIZE, themeFont } from "./theme";
@@ -13,33 +14,39 @@ import type { Design } from "kzkt/design/design";
 import type { Container } from "pixi.js";
 
 /**
- * The name an edge was given, drawn beside it.
+ * What an edge was told about itself, drawn beside it: its name, and what
+ * crossing it costs.
  *
- * **The one thing on an edge that is authored rather than derived**, which is
- * what earns it a place the edge chip could not. `docs/MILESTONE-44.md` built
- * that chip — a pill naming `fanout`, `retry` and a missing timeout — and
- * dropped it on four counts, the sharpest being that 25 of the corpus's 29
- * `fanout` declarations are `1`: a mark that says nothing on 86% of edges. The
- * rule it leaves behind is that **anything worth seeing on an edge already
- * raises a rule**, and a name is the exception that proves it rather than a
- * counterexample. `fetch line items` is not a verdict, no rule will ever say
- * it, and it appears only where somebody cared enough to type it.
+ * **Both are authored rather than derived**, which is what earns them a place
+ * the edge chip could not. `docs/MILESTONE-44.md` built that chip — a pill
+ * naming `fanout`, `retry` and a missing timeout — and dropped it on four
+ * counts, the sharpest being that 25 of the corpus's 29 `fanout` declarations
+ * are `1`: a mark that says nothing on 86% of edges. The rule it leaves behind
+ * is that **anything worth seeing on an edge already raises a rule**.
  *
- * That last part is the density control a derived annotation cannot have. The
- * chip drew on every edge because it could; this draws on the few that are
- * named, and the corpus names four.
+ * These two are the exception that proves it, and they pass the same test twice.
+ * `fetch line items` is not a verdict and no rule will ever say it. Neither is
+ * `+70ms`: a cross-region hop is a legitimate design rather than a defect, so
+ * nothing should fire on the number itself — what fires is a timeout that
+ * cannot fit inside it, which is a different claim and belongs to a rule.
+ *
+ * And both appear only where somebody typed one, which is the density control a
+ * derived annotation cannot have. The chip drew on every edge because it could.
  */
 export interface EdgeLabel {
   /**
-   * A plate behind the name, for the same reason a node's has one: this is text
+   * A plate behind the text, for the same reason a node's has one: this is text
    * on bare board, with a grid under it and its own line beside it.
    */
   plate: Graphics;
   text: Text;
 }
 
-/** Padding around the name, in screen pixels, before the plate is drawn. */
+/** Padding around the text, in screen pixels, before the plate is drawn. */
 const PLATE_PADDING = { x: 5, y: 2 };
+
+/** One annotation to the next, in unscaled screen pixels. Clears the plate. */
+const ROW_HEIGHT = TEXT_SIZE.nodeName + PLATE_PADDING.y * 2 + 2;
 
 const build = (): EdgeLabel => ({
   plate: new Graphics(),
@@ -78,12 +85,26 @@ export const renderEdgeLabels = (
   byId: Map<string, RenderableNode>,
   tier: DetailTier,
 ): void => {
-  const named = new Map(
-    design.edges.flatMap((edge) => (edge.label ? [[edge.id, edge.label] as const] : [])),
+  /*
+   * Stacked in SCREEN space rather than placed on opposite sides of the line.
+   * Two sides was tried and breaks on a vertical edge, where left and right put
+   * two pieces of horizontal text at the same height a few units apart. `row`
+   * is the slot each takes, counted per edge so a cost-only edge sits where a
+   * name would rather than leaving a gap for one it does not have.
+   */
+  const drawn = new Map<string, { text: string; row: number; rows: number; edgeId: string }>(
+    design.edges.flatMap((edge) => {
+      const stated = edgeAnnotations(edge);
+
+      return stated.map(
+        ({ key, text }, row) =>
+          [`${edge.id}:${key}`, { text, row, rows: stated.length, edgeId: edge.id }] as const,
+      );
+    }),
   );
 
   [...pool.entries()].forEach(([id, label]) => {
-    if (named.has(id)) return;
+    if (drawn.has(id)) return;
 
     discard(label);
     pool.delete(id);
@@ -106,31 +127,49 @@ export const renderEdgeLabels = (
 
   const attachments = resolveEdgeAnchors(design, lookup);
 
-  design.edges.forEach((edge) => {
-    const name = named.get(edge.id);
-    const attachment = attachments.get(edge.id);
+  drawn.forEach(({ text, row, rows, edgeId }, id) => {
+    const attachment = attachments.get(edgeId);
     // No attachment means an end is off screen and the line itself draws
-    // nothing, so its name has nowhere to be either.
-    if (!name || !attachment) return;
+    // nothing, so what it says has nowhere to be either.
+    if (!attachment) return;
 
-    const existing = pool.get(edge.id);
+    const existing = pool.get(id);
     const label = existing ?? build();
 
     if (!existing) {
       container.addChild(label.plate, label.text);
-      pool.set(edge.id, label);
+      pool.set(id, label);
     }
 
-    const anchor = edgeLabelAnchor(attachment.from, attachment.to, attachment);
+    const anchor = edgeApexPoint(attachment.from, attachment.to, attachment);
     const screen = projector.project(anchor);
+    const scale = Math.max(0.35, projector.scaleAt(anchor));
 
-    if (label.text.text !== name) label.text.text = name;
+    if (label.text.text !== text) label.text.text = text;
     label.text.visible = true;
     label.text.anchor.set(0.5);
-    label.text.position.set(screen.x, screen.y);
     // Floored like a node's name, so a label on a far edge of a zoomed-out board
-    // stays legible rather than collapsing into a smear.
-    label.text.scale.set(Math.max(0.35, projector.scaleAt(anchor)));
+    // stays legible rather than collapsing into a smear. Set before the position
+    // below, which measures the text it has just sized.
+    label.text.scale.set(scale);
+
+    /*
+     * ON the line, not beside it, with the plate below knocking the line out
+     * behind the text.
+     *
+     * Beside was tried twice and read as detached both times — a fixed offset
+     * across the line leaves the text floating in the gap, and clearing the
+     * text's full extent (which a vertical edge needs, since a name is many
+     * times wider than it is tall) pushes it further still. The plate already
+     * exists for text on bare board; letting it cut the line is what makes the
+     * annotation read as belonging to the edge rather than near it.
+     *
+     * A stack of two is centred on the apex rather than hung below it, so one
+     * annotation and two sit in the same place on the line.
+     */
+    const stack = (row - (rows - 1) / 2) * ROW_HEIGHT * scale;
+
+    label.text.position.set(screen.x, screen.y + stack);
 
     label.plate
       .clear()

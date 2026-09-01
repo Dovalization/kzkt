@@ -175,6 +175,25 @@ export const EdgePredicate = z.object({
     timeoutRate: NumericPredicate.optional(),
 
     /**
+     * What the declared timeout leaves the far end after the wire is paid:
+     * `timeoutMs − networkMs`, in milliseconds.
+     *
+     * A derived fact rather than a field, and the second one on this predicate
+     * after `hasDownstream` — because the thing worth asking about is a
+     * RELATION between two numbers the edge states separately, and neither
+     * alone says it. A 50ms budget is fine or impossible depending entirely on
+     * what the hop costs.
+     *
+     * Per segment, matching if ANY segment's budget is inside the wire — the
+     * tightest one is the one that fails, the same reading `fanout` takes.
+     *
+     * An edge with no timeout states no headroom and matches nothing here,
+     * which is correct rather than convenient: a caller that waits forever has
+     * infinite headroom, not none.
+     */
+    timeoutHeadroomMs: NumericPredicate.optional(),
+
+    /**
      * The nodes at either end. This is what `path` was removed in favour of.
      *
      * Almost every useful edge rule is really about an endpoint — a call INTO

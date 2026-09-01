@@ -8,15 +8,20 @@ message: >-
   caller's latency budget now depends on a boundary it does not control.
 
 explain: >-
-  A trust-zone boundary usually means a network hop this design cannot see —
-  a different VPC, a different region, a different security posture — and a
-  synchronous call pays for all of it on the caller's own budget. Nothing
-  here reasons about actual network topology, only about a `trust_zone` tag
-  someone chose to write down, the same honesty
-  `ownership.crosses-into-datastore` already owes its own tag. Making the
-  call `async` (with `awaited: false`) or fronting it with something the
-  caller can retry against independently are the two ways this stops being
-  on the budget.
+  A trust-zone boundary usually means a network hop — a different VPC, a
+  different region, a different security posture — and a synchronous call
+  pays for all of it on the caller's own budget.
+  It is worth knowing what this rule does and does not read. It reasons about
+  a `trust_zone` tag someone chose to write down, not about actual network
+  topology, the same honesty `ownership.crosses-into-datastore` already owes
+  its own tag. What it does NOT do is guess the hop: `networkMs` on this edge
+  is where that number goes, and until one is there the solver prices the
+  crossing at zero — so the latency on this path is the same as it would be
+  in one rack, which is exactly the thing this tag is warning you about.
+  So there are three moves rather than two. Price the hop, and the budget
+  stops being a guess. Make the call `async` (with `awaited: false`), or
+  front it with something the caller can retry against independently, and it
+  stops being on the budget at all.
 
 match:
   kind: edge

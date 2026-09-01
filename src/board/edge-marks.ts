@@ -1,3 +1,5 @@
+import { roundedLatencyMs } from "@/shared/lib/format";
+
 import type { Edge } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 
@@ -177,3 +179,48 @@ export const edgeMarkList = (edge: Edge, hasFinding: boolean): EdgeMarkKind[] =>
  * place the board and the solver actively contradicted each other rather than
  * merely omitting something.
  */
+
+/**
+ * What an edge says about ITSELF, in the order it is drawn beside the line.
+ *
+ * Here rather than in `render/` for the reason the marks above are: every one
+ * of these is a fact about the design, and the renderer's job is to place text
+ * it is handed rather than to decide what text there is.
+ *
+ * **Both are authored rather than derived**, which is what earns them a place
+ * the edge chip could not. `docs/MILESTONE-44.md` built that chip — a pill
+ * naming `fanout`, `retry` and a missing timeout — and dropped it on four
+ * counts, the sharpest being that 25 of the corpus's 29 `fanout` declarations
+ * are `1`: a mark that says nothing on 86% of edges. The rule it leaves behind
+ * is that **anything worth seeing on an edge already raises a rule**.
+ *
+ * These two are the exception that proves it, and they pass the same test
+ * twice. `fetch line items` is not a verdict and no rule will ever say it.
+ * Neither is `+70ms`: a cross-region hop is a legitimate design rather than a
+ * defect, so nothing should fire on the number itself — what fires is a timeout
+ * that cannot fit inside it, which is a different claim and belongs to
+ * `network.timeout-inside-the-round-trip`.
+ *
+ * And both appear only where somebody typed one, which is the density control a
+ * derived annotation cannot have. The chip drew on every edge because it could.
+ */
+export interface EdgeAnnotation {
+  /** Stable across renders, so a pooled `Text` follows its own annotation. */
+  key: "name" | "network";
+  text: string;
+}
+
+export const edgeAnnotations = (edge: Edge): EdgeAnnotation[] => [
+  ...(edge.label === undefined ? [] : [{ key: "name" as const, text: edge.label }]),
+  /*
+   * `+`, because it is a cost ON TOP of whatever the far end takes — the one
+   * thing a bare `70ms` beside a line would not say.
+   *
+   * Zero is not drawn, and not because it is falsy: a hop declared at zero says
+   * exactly what an undeclared one says, so drawing it would put a mark on the
+   * board for a statement with no content.
+   */
+  ...(edge.networkMs
+    ? [{ key: "network" as const, text: `+${roundedLatencyMs(edge.networkMs)}ms` }]
+    : []),
+];
