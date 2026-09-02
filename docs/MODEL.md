@@ -267,6 +267,14 @@ Measured against a run: Erlang-C alone is 84% high on a deterministic single ser
 LOW on a heavy-tailed one; with the variability term both land near one percent.
 `tests/queueing-closed-form.test.ts` is the instrument, seeded and deterministic.
 
+**And it is the only one.** A literature assessment went looking for a published error envelope
+for this exact combination — a two-moment wait distribution, ρ to 0.99, `c` to 200, log-normal
+service — and there is none: the published figures are for single-server tail percentiles or for
+two-moment means, neither of which is the regime this corpus lives in. So that file is not
+scaffolding to be replaced once better sources turn up; it is what answers any question about
+how wrong this model is, and anything that changes the congestion reader earns a row in it
+before it lands. `docs/scoping/scope-literature-assessment.md`.
+
 **Reductions, each pinned by a test:** one server and `Cs² = 1` is `1/(1−ρ)`, the model this
 replaced; `Cs² = 0` at one server is M/D/1; share 1 is plain Kingman; share 0 is no
 congestion.
@@ -277,6 +285,14 @@ congestion.
 fleet of N is N independent M/M/c queues at the same ρ, not one M/M/(Nc). Right for a
 load-balanced fleet where each replica has its own accept queue; pessimistic against a shared
 queue. Nowhere stated before this document.
+
+**The pessimism is the safe direction, and that is now checked rather than assumed**
+_(2026-09-02)_. With d ≥ 2 random choices per request the maximum load over n bins is
+`log log n / log d + Θ(1)` (Azar, Broder, Karlin & Upfal, "Balanced Allocations"), so a fleet
+balanced by anything better than one blind choice sits close to the pooled ideal — which means
+N independent queues OVERSTATE congestion, and the default stands. It only matters near
+saturation, which is exactly where the trace in `docs/scoping/scope-alibaba-traces.md` §5 could
+not test it. `docs/scoping/scope-literature-assessment.md` §1.
 
 ### 2.3 One factor, two quantiles — what that costs
 
@@ -302,8 +318,10 @@ Two regimes, and the mechanism differs between them:
   and the p99 **less**. The multiplicative form then overstates the p99 by 5–24% at ρ ≥ 0.9
   (`storage.vector` at c = 15 the worst, about 40% at 0.95) and **understates the p50 by 2–8%**.
 
-The p50 understatement is the first number in the model known to err in the unsafe direction.
-It is small, it is at ρ ≥ 0.9, and it is recorded. A quantile-of-sum reading — the fitted service distribution convolved with the two-point-exponential
+The p50 understatement is the first number in the model known to err in the unsafe direction,
+and — corrected 2026-09-02 — not the only one: §3.5's zero-width `exceedance` is a second, which
+the audit had classified and this document had not. It is small, it is at ρ ≥ 0.9, and it is
+recorded. A quantile-of-sum reading — the fitted service distribution convolved with the two-point-exponential
 M/M/c wait — would be right in both regimes, and was **measured and declined**: it roughly halves
 the error where `Cs²` is passed through, and helps nothing on the registry as it ships, because the
 variability floor (§2.1) already overstates congestion on a tight service by about as much as the
@@ -451,6 +469,12 @@ The comment argues a point mass would put a step on the traffic slider, which is
 exponential is the wrong smooth shape. Reached by `compute.realtime` and by any pair the full-
 queue branch collapses. Listed for sign-off.
 
+**It errs in the unsafe direction**, which §2.3's "first number" claim should have said and did
+not. Fewer timeouts than the truth means less failure, therefore fewer retries, therefore a
+system reported healthier than it is — and the reader that decides this feeds `edgeTimeoutRate`.
+The audit had it right at E2, "medium, unsafe below T = p99"; the classification simply never
+reached this document. `docs/scoping/scope-literature-assessment.md` §2b.
+
 ### 3.6 Async and awaited
 
 An `async` edge is off the caller's clock and off its failure; `awaited: true` puts it on both
@@ -476,10 +500,20 @@ else. `docs/MILESTONE-7.md`. Both receive load, retries included.
 | An unsettled cycle's final walk is seeded with nothing                                         | seeds at the cap are a multiple of the cap, not an answer                                                                                                               | `graph.ts`                         |
 
 **"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
-`effectiveRps` a `ceil` step function of offered load, a second non-monotone stage; negative
-feedback with a discontinuity does not guarantee a fixed point exists. Fifteen hundred solves
-across two adversarial shapes all settled within eleven iterations, so it is a suspected gap
-rather than a reproduced one, and the two places that say "the one" now say so.
+`effectiveRps` a `ceil` step function of offered load, a second non-monotone stage. Fifteen
+hundred solves across two adversarial shapes all settled within eleven iterations, and the two
+places that say "the one" now say so.
+
+**The gap is narrower than this said, and it is uniqueness rather than existence**
+_(2026-09-02)_. The sentence here read "negative feedback with a discontinuity does not
+guarantee a fixed point exists", which overstates it: `ceil` of a monotone function is still
+monotone, and Tarski's theorem gives a monotone map on a complete lattice a **least** fixed
+point with no continuity required. So existence IS guaranteed, and Kleene iteration from the
+minimum state — which is what `graph.ts` already does — is the construction that reaches it.
+What is open is whether it is the ONLY one: nothing rules out a second fixed point, or an
+oscillation between adjacent `ceil` steps. The fifteen hundred solves stay a mitigation rather
+than a proof; they are now evidence about the narrower claim.
+`docs/scoping/scope-literature-assessment.md` §2a.
 
 **The cap classifies and the message asserts a cause.** A 70-node acyclic chain reports
 `growing`, "nothing in this loop has a capacity ceiling", and names a node at 17% as

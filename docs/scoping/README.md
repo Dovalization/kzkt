@@ -131,3 +131,31 @@ decisions it leaves waiting rather than takes — each priced, each with a recom
 landed: a node that read `shedding` while serving every request, found by opening the board after
 1,926 tests had passed over it, and pinned at exactly its own threshold by any upstream of the
 same size.
+
+**`scope-literature-assessment.md` is the eleventh kind: the model put to the outside, and the
+answer read back against the code.** Dated 2026-09-02. A dossier built from `docs/MODEL.md`, the
+audit and the queueing note — the maths with its formulas, the declared limitations, the known
+defects and the in-house measurements — went to a research agent with fifteen ranked questions,
+and the report is kept beside this file. Its headline is that nothing in the dossier's
+measurements was contradicted, and its most useful sentence is the last caveat rather than any
+recommendation: no published source gives an error envelope for this combination, so
+`tests/queueing-closed-form.test.ts` is not scaffolding awaiting better sources, it is the only
+instrument. Kept for three things. The structural finding — ten of fifteen questions restate
+items already in the audit's sign-off queue, so a long report is a second opinion on a work
+programme rather than a new one. The blast radii measured rather than estimated, and the
+observation that `design/fix.ts` sits on every row, so a change to how a quantile is read lands
+in two places or the resolver hunts for a number that clears nothing. And §3, eight places the
+report is pushed back on — three of them corrections rather than questions, including a
+circuit-breaker CTMC that cannot produce a fraction from a deterministic failure rate, which is
+the original clockless objection reappearing one level down.
+
+**Round two is why it is kept rather than filed.** The eight challenges went back, and the
+verification pass withdrew a citation (Reed 2009 proves process-level limits, not a steady-state
+wait), relabelled a second, and confirmed the third — one invention in three, in a bibliography
+that read well. It also **reversed the headline recommendation**: the atom-plus-exponential reader
+round one named is disqualified for log-normal service rather than merely caveated, no published
+study covers our σ range, and the correct subexponential asymptotic carries a warning that it is
+inaccurate at exactly the quantiles we read. And it turned the breaker item into something else
+again — four production libraries (Hystrix, Resilience4j, Envoy, Polly) all carry both an
+evaluation window and a minimum-volume guard, for the reason the challenge argued, while nothing
+published derives the open fraction that way. A report worth arguing with twice.

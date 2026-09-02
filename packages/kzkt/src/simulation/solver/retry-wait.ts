@@ -39,6 +39,13 @@ import { clampRate, normalCdf, quantileAt, toSigma } from "./lognormal";
  * because a heavily-truncated total is spiky, clustering near `T`, `2T`, `3T`,
  * and a single log-normal smooths those into a fat tail it does not have.
  *
+ * That is the documented failure mode of the method rather than a surprise:
+ * moment-matching a sum of log-normals to one log-normal is Fenton–Wilkinson,
+ * which the literature reports as accurate in the upper tail but breaking down
+ * at large component σ and blind to multimodality. Applying it WITHIN each
+ * fixed-`k` sum, which is what this does, is the endorsed use.
+ * `docs/scoping/scope-literature-assessment.md` §1.
+ *
  * Measured over eighteen (pair, timeout, failure rate, budget, track) cases,
  * mean absolute error against simulation: **8.0% → 2.0%**, worst case 39% → 6%.
  *
