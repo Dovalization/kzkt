@@ -1,4 +1,4 @@
-import { clampRate, normalCdf, toSigma } from "./lognormal";
+import { clampRate, normalCdf, quantileAt, toSigma } from "./lognormal";
 
 /**
  * What a retried call costs its caller, as a quantile of the TOTAL wait.
@@ -261,10 +261,16 @@ export const retriedWaitMs = (call: {
    * quantile because independent attempts do not share a bad day.
    */
   const mostAttempts = probabilities.length - 1;
+  /*
+   * The basis is the level actually being asked for, not the p99. A fanned-out
+   * caller waits for the slowest of N, which is read at `q^(1/N)` — 0.9993 for
+   * a hundred and fifty calls at the p99 — and a bracket built from the p99
+   * alone can sit BELOW the answer there. `Math.max` keeps the old bound as a
+   * floor, so every level at or under the p99 brackets exactly as it did.
+   */
+  const reach = Math.max(target.p99Ms, quantileAt(target.p50Ms, target.p99Ms, quantile));
   const ceiling =
-    timeoutMs === undefined
-      ? mostAttempts * (networkMs + target.p99Ms) * 4
-      : mostAttempts * timeoutMs;
+    timeoutMs === undefined ? mostAttempts * (networkMs + reach) * 4 : mostAttempts * timeoutMs;
 
   return [...Array(BISECTION_STEPS).keys()].reduce(
     (bracket) => {

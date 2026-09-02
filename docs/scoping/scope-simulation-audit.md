@@ -216,7 +216,7 @@ not half its 99th. Understated on every design that sets one of the three.
 point mass. Reached by `compute.realtime` (p50 = p99 = 900,000) and by any target the full-queue
 branch collapses to `(p50 + drain, p99 + drain)`.
 
-**E3 — Fan-out retried as a batch in the wait, per call in load and failure (medium).** Load
+**E3 — Fan-out retried as a batch in the wait, per call in load and failure (medium; FIXED, see §4).** Load
 and residual model each of the N calls retried independently at the per-call rate; the wait
 models one attempt as a max of N, retried at that rate. Fanout 3, attempts 3, no timeout, per-
 call model against the code: p = 0.1 p50 18.4 / 17.4, p99 57.9 / 61.8; p = 0.3 p50 24.2 / 20.8
@@ -284,6 +284,30 @@ the old factor (§2); `skewPenalty`'s promise in `output.ts` (N2); `CLAUDE.md`'s
 which said the M/M/1 factor had not moved. The hardcoded `2.326` in `serviceTimeVariability` was
 going to become `lognormal.ts`'s own `toSigma`, which that file argues for; it moves a fat-tail
 fixture by 0.006% and so waits in §5 with the rest, with a comment saying why it stays.
+
+**Fan-out retried per call (E3).** `edgeWaitMs` takes the fan-out now instead of a pre-widened
+pair, and folds it into one quantile level: the track, less the breaker's rejected share, then
+rooted at `1/N` because `P(max ≤ t) = P(single ≤ t)^N`. The retried mixture is inverted at that
+level, so each of the N calls is retried on its own and the caller waits for the slowest — which is
+what load and failure had always modelled.
+
+Measured against a simulation of the per-call process, 400,000 draws on a 10/40 pair: every case
+within 1.2% at both tracks, fan-out 8 included, where the audit measured the batch reading at p50
+−14% and p99 +12%.
+
+**Nothing in the corpus moved, and that is the interesting part.** The two forms agree wherever
+retries do not actually happen, and `checkout.fan-out`'s `orders → records` — the only edge that
+both fans out and retries — runs at a base error rate of 0.01% at every rung the ladder reaches
+where its target is not already on the drain plateau. Directly compared on a realistic pair the
+forms differ by 11.3% at a 30% failure rate and by 0.0% at 0.01%. So the guard reconstructs the old
+form and asserts the gap, rather than pinning a number that would pass under either.
+
+**One thing was tried and reverted on the way, worth recording.** `maxOfN` looked subsumed by
+`quantileAt` at a rooted level, and deleting it meant giving `quantileAt` the exponential fallback
+that `lognormal.ts` states at the top of the module. That broke a parity fixture, and correctly: a
+walked pair of `(0, X)` is a REAL zero — the median request is a cache hit on a component with no
+service time — not a missing p50 to be read as an exponential. `maxOfN` owns what a degenerate pair
+means and stayed.
 
 **Async loss reaches a surface, as a rule and not an engine change (P7).** A broker shedding half
 its publishes left the headline at the base error rate, because the headline is what callers
@@ -514,7 +538,7 @@ Ranked by severity × confidence. "Moves" is the blast radius on the shipped cor
 | ~~6~~  | ~~`divergenceAt` requires ρ ≥ 1 before it says over-capacity; `did-not-converge` says "loop" only when `cycleNodeIds` is non-empty~~ — **LANDED**, see §4 (P2)                                          | S    | unsettled outputs only                                                                                                                         | Do it.                                                                                                                                         |
 | 7      | Per-replica drain, `queueDepth / rpsPerReplica`, write-charged for a primary (N5)                                                                                                                       | S    | `feed`'s `posts` at 8×: 169.5 → 103ms; nothing unskewed                                                                                        | Do it with 1; both are "the queue is per replica".                                                                                             |
 | ~~8~~  | ~~The `queueing` word at 0.7~~ — **LANDED**, see §4: rename the utilisation branch ("busy") and keep "queueing" for the concurrency branch, or derive the threshold from the model (N6)                 | S–M  | status on every node between 0.7 and `shedAbove`; several parity pins; the breaking-point rung on wide components                              | Rename. A threshold derived from inflation would put the word at ρ ≈ 0.9 on wide components and 0.5 on Redis, which is right and hard to read. |
-| 9      | Fan-out retried per call in the wait: apply `q^(1/N)` to the retried total's CDF rather than retry the widened pair (E3)                                                                                | M    | `checkout.fan-out`'s records edge, roughly −10% p50 / +10% p99                                                                                 | Do it after 3, which touches the same function.                                                                                                |
+| ~~9~~  | ~~Fan-out retried per call~~ — **LANDED**, see §4 in the wait: apply `q^(1/N)` to the retried total's CDF rather than retry the widened pair (E3)                                                       | M    | `checkout.fan-out`'s records edge, roughly −10% p50 / +10% p99                                                                                 | Do it after 3, which touches the same function.                                                                                                |
 | 10     | Quantile-of-sum congestion: the fitted service distribution convolved with the two-point-exponential M/M/c wait, read at each track (§1)                                                                | M    | p99 down 5–24% and p50 up 2–8% at ρ ≥ 0.9 on wide components; exact at c = 1; every parity latency above ρ ≈ 0.8                               | Worth it; it is the one change that fixes an unsafe-direction number and the safe-direction overstatement at once. Needs its own testbed row.  |
 | 11     | `c` and both Little's Law checks on the mean (N7)                                                                                                                                                       | S    | congestion at 0.9 down 0.6–13 points; the registry's `concurrency` floor rises 14–35%                                                          | Not yet. Unsafe direction, small, and the schema checks would tighten on every component at once.                                              |
 | ~~12~~ | ~~Report the M/M/c queue on the card~~ — **LANDED as a TIME**, see §4, `L_q = served × E[S] × (inflation − 1)`, beside or instead of the thread-pool overflow (N4)                                      | M    | `queueDepth` on every loaded node                                                                                                              | Beside, labelled; the two are different queues.                                                                                                |

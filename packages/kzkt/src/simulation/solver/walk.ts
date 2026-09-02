@@ -12,7 +12,7 @@ import {
   fanoutAmplifiedFailure,
   residualFailure,
 } from "./edge";
-import { maxOfN, TRACKS } from "./lognormal";
+import { TRACKS } from "./lognormal";
 import { scaledReplicas } from "./node";
 import { hasMeasuredServiceTime, nodeCongestion, nodeLatencyMs } from "./node";
 
@@ -375,27 +375,14 @@ function walkNode(
       0,
       ...children
         .filter(({ reach }) => reach > 1 - q)
-        .map(({ edge, result, edgeFailure }) => {
-          const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
-          // The fanned-out pair, both tracks — `edgeWaitMs` convolves a retried
-          // total over the whole distribution rather than scaling one quantile,
-          // so it needs the shape and not just the point at `q`.
-          const widened = {
-            p50Ms: maxOfN(result.latencyP50Ms, result.latencyMs, {
-              quantile: TRACKS.p50,
-              parallelCalls: fanout,
-            }),
-            p99Ms: maxOfN(result.latencyP50Ms, result.latencyMs, {
-              quantile: TRACKS.p99,
-              parallelCalls: fanout,
-            }),
-          };
-          return edgeWaitMs(edge, segmentId, {
-            target: widened,
+        .map(({ edge, result, edgeFailure }) =>
+          edgeWaitMs(edge, segmentId, {
+            target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
             failureRate: edgeFailure,
             quantile: q,
-          });
-        }),
+            parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
+          }),
+        ),
     );
 
   const downstreamMs = waitOn(TRACKS.p99);

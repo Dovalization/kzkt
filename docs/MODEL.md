@@ -402,7 +402,7 @@ durations, and `toModelLimits` declares that backoff and jitter carry no base de
 | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | The slowest synchronous child sets the wait, per quantile — `max`, not sum                                                             | parallel calls                                                                                                                                              | `walk.ts` `waitOn`                                   |
 | A child holds a quantile only when `reach > 1 − q`                                                                                     | the q-quantile of a mixture cannot live on a path fewer than 1 − q of requests take; behind an 85% cache the store is in the p99 and out of the p50         | `walk.ts` `waitOn`                                   |
-| Fan-out widens the wait to the slowest of N: the fitted pair requantiled at `q^(1/N)`                                                  | `P(max ≤ t) = P(single ≤ t)^N`; N deterministic calls widen by zero; verified exact against a simulation of the max                                         | `lognormal.ts` `maxOfN`                              |
+| Fan-out widens the wait to the slowest of N — and each of the N is retried on its own                                                  | `P(max ≤ t) = P(single ≤ t)^N`, so one call is read at `q^(1/N)`; load and failure already retried per call, and the wait was the axis that did not         | `edge.ts` `edgeWaitMs`, `lognormal.ts` `maxOfN`      |
 | A timed-out attempt costs `T`, not the target's latency; the wire is inside `T`                                                        | truncation caps every quantile; a call that spent its budget crossing an ocean waited T                                                                     | `edge.ts` `edgeWaitMs`                               |
 | A retried wait is the quantile of a **mixture over attempt counts** of per-count sums, each sum moment-matched to a log-normal         | mean × quantile was 39% high with no timeout and 22% low with a tight one; one log-normal for the whole thing was worse than either; measured 8% → 2% error | `retry-wait.ts`                                      |
 | A breaker's rejected share shifts the quantile to `(q − f)/(1 − f)`; a budget and a `shed` fallback are populations inside the mixture | each changes WHO waits, not how long; scaling a quantile by a population fraction is the mean-times-quantile error the mixture exists to remove             | `edge.ts` `edgeWaitMs`, `retry-wait.ts` `attemptLaw` |
@@ -419,12 +419,17 @@ to the rejected share, the model returns zero and a simulation returns a hair ab
 quantile function of a mixture with an atom is a step there, and `inf{x : F(x) ≥ q}` is the
 standard convention — half the callers waited nothing, so the median did.
 
-Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a
-`share` moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms, and
-the comment says "a step, not a slide" without saying how big. And fan-out is retried as a
-**batch** in the wait — one attempt is a max of N, retried at the per-call failure rate — while
-load and failure retry each of the N calls independently; on `checkout.fan-out`'s records edge
-that is p50 −14% and p99 +12% against the per-call model at a 30% failure rate.
+Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a `share`
+moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms, and the comment
+says "a step, not a slide" without saying how big.
+
+And **fan-out is retried per call**, which it was not until 2026-09-01. The wait widened the target
+pair to the slowest of N first and retried that, so one attempt was a whole batch — while load and
+failure had always retried each of the N independently. Measured against a simulation of the
+per-call process the batch reading ran p50 −14% and p99 +12%; the per-call form holds within 1.2%
+at every case tried, fan-out 8 included. Nothing in the corpus moved, because its one fanned-out
+retried edge runs at a base error rate of 0.01% where the two forms agree to the first decimal —
+which is why the guard is a reconstruction of the old form rather than a pinned number.
 
 ### 3.5 The distribution everything is read from
 
@@ -557,7 +562,7 @@ signed off, not landed, so all but the last of these are still open.
 4. `exceedance` reads a zero-width pair as an exponential — §3.5.
 5. ~~A workload source outside the design dilutes availability.~~ **Fixed** — §5.
 6. ~~The iteration cap misreports a deep acyclic design as a loop.~~ **Fixed** — §4.
-7. Fan-out is retried as a batch in the wait and per call in load and failure — §3.4.
+7. ~~Fan-out is retried as a batch in the wait and per call in load and failure.~~ **Fixed** — §3.4.
 8. ~~The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue.~~ **Fixed** — §1.6.
 9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
 10. The skewed drain is fleet-sized — §2.4.

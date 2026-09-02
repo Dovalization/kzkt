@@ -502,6 +502,21 @@ describe("max of N", () => {
     expect(maxOfN(0, 100, { quantile: 0.99, parallelCalls: 2 })).toBeCloseTo(115, 0);
   });
 
+  it("reads a level between the tracks, which is what a breaker asks for", () => {
+    /*
+     * `edgeWaitMs` hands this the SURVIVING population's level rather than the
+     * track's — a breaker rejecting a fifth leaves the rest carrying the whole
+     * distribution, so their p99 sits at `(0.99 − 0.2)/0.8`. Nothing asked for
+     * a level off a track until then, and the widening had to keep working
+     * there.
+     */
+    const onTrack = maxOfN(3, 18, { quantile: 0.99, parallelCalls: 2 });
+    const deeper = maxOfN(3, 18, { quantile: (0.99 - 0.2) / 0.8, parallelCalls: 2 });
+
+    expect(deeper).toBeLessThan(onTrack);
+    expect(deeper).toBeGreaterThan(18);
+  });
+
   it("is monotone in N", () => {
     const swept = [1, 2, 4, 8].map((n) => maxOfN(3, 18, { quantile: 0.99, parallelCalls: n }));
 
@@ -523,7 +538,12 @@ const P99 = 0.99;
 describe("edgeWaitMs", () => {
   it("collapses to the target's full latency with no timeout and no retry", () => {
     expect(
-      edgeWaitMs(edge(), "default", { target: flat(200), failureRate: 0, quantile: P99 }),
+      edgeWaitMs(edge(), "default", {
+        target: flat(200),
+        failureRate: 0,
+        quantile: P99,
+        parallelCalls: 1,
+      }),
     ).toBe(200);
   });
 
@@ -538,6 +558,7 @@ describe("edgeWaitMs", () => {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
+        parallelCalls: 1,
       }),
     ).toBe(200);
   });
@@ -553,6 +574,7 @@ describe("edgeWaitMs", () => {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
+        parallelCalls: 1,
       }),
     ).toBeCloseTo(600, 4);
   });
@@ -573,10 +595,20 @@ describe("edgeWaitMs", () => {
     const retried = edge({ retry: { attempts: 3 } });
 
     expect(
-      edgeWaitMs(retried, "default", { target: flat(200), failureRate: 0.5, quantile: P99 }),
+      edgeWaitMs(retried, "default", {
+        target: flat(200),
+        failureRate: 0.5,
+        quantile: P99,
+        parallelCalls: 1,
+      }),
     ).toBeCloseTo(600, 4);
     expect(
-      edgeWaitMs(retried, "default", { target: flat(200), failureRate: 0.5, quantile: 0.5 }),
+      edgeWaitMs(retried, "default", {
+        target: flat(200),
+        failureRate: 0.5,
+        quantile: 0.5,
+        parallelCalls: 1,
+      }),
     ).toBeCloseTo(200, 4);
   });
 
@@ -588,6 +620,7 @@ describe("edgeWaitMs", () => {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
+        parallelCalls: 1,
       }),
     ).toBeCloseTo(150, 4);
     expect(
@@ -595,6 +628,7 @@ describe("edgeWaitMs", () => {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
+        parallelCalls: 1,
       }),
     ).toBe(50);
   });
@@ -605,6 +639,7 @@ describe("edgeWaitMs", () => {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
+        parallelCalls: 1,
       }),
     ).toBe(200);
   });
@@ -616,13 +651,28 @@ describe("edgeWaitMs", () => {
     });
 
     expect(
-      edgeWaitMs(withBySegment, "reads", { target: flat(200), failureRate: 1, quantile: P99 }),
+      edgeWaitMs(withBySegment, "reads", {
+        target: flat(200),
+        failureRate: 1,
+        quantile: P99,
+        parallelCalls: 1,
+      }),
     ).toBeCloseTo(20, 4);
     expect(
-      edgeWaitMs(withBySegment, "reads", { target: flat(200), failureRate: 0, quantile: P99 }),
+      edgeWaitMs(withBySegment, "reads", {
+        target: flat(200),
+        failureRate: 0,
+        quantile: P99,
+        parallelCalls: 1,
+      }),
     ).toBe(10);
     expect(
-      edgeWaitMs(withBySegment, "writes", { target: flat(200), failureRate: 1, quantile: P99 }),
+      edgeWaitMs(withBySegment, "writes", {
+        target: flat(200),
+        failureRate: 1,
+        quantile: P99,
+        parallelCalls: 1,
+      }),
     ).toBe(100);
   });
 
@@ -642,7 +692,12 @@ describe("edgeWaitMs", () => {
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
     });
     const waitAt = (quantile: number) =>
-      edgeWaitMs(withBreaker, "default", { target: flat(200), failureRate: 0, quantile });
+      edgeWaitMs(withBreaker, "default", {
+        target: flat(200),
+        failureRate: 0,
+        quantile,
+        parallelCalls: 1,
+      });
 
     expect(waitAt(P99)).toBeCloseTo(200, 9);
     expect(waitAt(0.5)).toBeCloseTo(200, 9);
@@ -658,7 +713,12 @@ describe("edgeWaitMs", () => {
     });
 
     expect(
-      edgeWaitMs(alwaysOpen, "default", { target: flat(200), failureRate: 1, quantile: P99 }),
+      edgeWaitMs(alwaysOpen, "default", {
+        target: flat(200),
+        failureRate: 1,
+        quantile: P99,
+        parallelCalls: 1,
+      }),
     ).toBe(0);
   });
 
@@ -670,8 +730,16 @@ describe("edgeWaitMs", () => {
         target: flat(200),
         failureRate: 0.5,
         quantile: P99,
+        parallelCalls: 1,
       }),
-    ).toBe(edgeWaitMs(edge(), "default", { target: flat(200), failureRate: 0.5, quantile: P99 }));
+    ).toBe(
+      edgeWaitMs(edge(), "default", {
+        target: flat(200),
+        failureRate: 0.5,
+        quantile: P99,
+        parallelCalls: 1,
+      }),
+    );
   });
 
   it("puts a shed fallback's fast failures in the mixture, not on the value", () => {
@@ -691,7 +759,12 @@ describe("edgeWaitMs", () => {
      */
     const shedding = edge({ fallback: "shed" });
     const waitAt = (quantile: number) =>
-      edgeWaitMs(shedding, "default", { target: flat(200), failureRate: 0.5, quantile });
+      edgeWaitMs(shedding, "default", {
+        target: flat(200),
+        failureRate: 0.5,
+        quantile,
+        parallelCalls: 1,
+      });
 
     expect(waitAt(P99)).toBeCloseTo(200, 4);
     // Exactly at the mass: half of callers waited nothing, so the median did.
@@ -721,6 +794,7 @@ describe("edgeWaitMs", () => {
           target,
           failureRate: 0.5,
           quantile: P99,
+          parallelCalls: 1,
         },
       );
 
@@ -731,6 +805,45 @@ describe("edgeWaitMs", () => {
     expect(budgeted).toBeGreaterThan(target.p99Ms);
     // A budget bigger than the policy can spend changes nothing at all.
     expect(waitFor(99)).toBeCloseTo(unbudgeted, 4);
+  });
+
+  it("retries each of a fan-out's calls, not the batch", () => {
+    /*
+     * Load and failure have always retried the N calls independently —
+     * `advanceRound` multiplies the edge's contribution, `fanoutAmplifiedFailure`
+     * compounds the residual per call. The WAIT was the one axis modelling
+     * something else: it widened the target pair to the slowest of N first and
+     * retried THAT, so one attempt was a whole batch. Measured against a
+     * simulation of the per-call process the batch reading ran p50 −14% and p99
+     * +12%; the per-call one holds within 1.2% at every case, fan-out 8
+     * included. `docs/scoping/scope-simulation-audit.md` E3.
+     *
+     * The batch reading is reconstructed here rather than described, because
+     * the two forms agree wherever retries do not actually happen and a single
+     * number would pass under either.
+     */
+    const target = { p50Ms: 20, p99Ms: 100 };
+    const retried = edge({ retry: { attempts: 3 } });
+    const perCall = (failureRate: number) =>
+      edgeWaitMs(retried, "default", { target, failureRate, quantile: P99, parallelCalls: 3 });
+    const asBatch = (failureRate: number) =>
+      edgeWaitMs(retried, "default", {
+        target: {
+          p50Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: 0.5, parallelCalls: 3 }),
+          p99Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: P99, parallelCalls: 3 }),
+        },
+        failureRate,
+        quantile: P99,
+        parallelCalls: 1,
+      });
+
+    // Where retries are vanishingly rare the two are the same answer, which is
+    // why the shipped corpus does not move: its one fanned-out retried edge
+    // runs at a base error rate of 0.01%.
+    expect(perCall(0.0001)).toBeCloseTo(asBatch(0.0001), 1);
+    // Where they happen, retrying a batch charges every call for the slowest
+    // one's bad luck, over and over.
+    expect(perCall(0.3)).toBeLessThan(asBatch(0.3) * 0.95);
   });
 
   it("stays between one attempt and the whole budget, whatever the inputs", () => {
@@ -749,6 +862,7 @@ describe("edgeWaitMs", () => {
         target: target,
         failureRate: failure,
         quantile: P99,
+        parallelCalls: 1,
       });
       const one = timeoutMs === undefined ? target.p99Ms : Math.min(target.p99Ms, timeoutMs);
 
@@ -797,7 +911,7 @@ describe("the network cost of an edge", () => {
 
   describe("what it does to the wait", () => {
     const target = { p50Ms: 20, p99Ms: 200 };
-    const call = { target, failureRate: 0, quantile: 0.99 };
+    const call = { target, failureRate: 0, quantile: 0.99, parallelCalls: 1 };
 
     it("is absent by default, so a design written before it is untouched", () => {
       expect(edgeWaitMs(edge(), "default", call)).toBe(200);
@@ -808,7 +922,11 @@ describe("the network cost of an edge", () => {
       // amount, because it has no spread of its own to convolve.
       expect(edgeWaitMs(edge({ networkMs: 70 }), "default", call)).toBeCloseTo(270, 9);
       expect(
-        edgeWaitMs(edge({ networkMs: 70 }), "default", { ...call, quantile: 0.5 }),
+        edgeWaitMs(edge({ networkMs: 70 }), "default", {
+          ...call,
+          quantile: 0.5,
+          parallelCalls: 1,
+        }),
       ).toBeCloseTo(90, 9);
     });
 
@@ -872,11 +990,13 @@ describe("the network cost of an edge", () => {
         target,
         failureRate: 0.5,
         quantile: 0.99,
+        parallelCalls: 1,
       });
       const far = edgeWaitMs(edge({ networkMs: 40, retry: { attempts: 2 } }), "default", {
         target,
         failureRate: 0.5,
         quantile: 0.99,
+        parallelCalls: 1,
       });
 
       expect(far - near).toBeGreaterThan(40);
@@ -900,7 +1020,7 @@ describe("the network cost of an edge", () => {
       const wait = edgeWaitMs(
         edge({ networkMs: 120, timeoutMs: 100, retry: { attempts: 3 } }),
         "default",
-        { target, failureRate: 0.9, quantile: 0.99 },
+        { target, failureRate: 0.9, quantile: 0.99, parallelCalls: 1 },
       );
 
       expect(Number.isFinite(wait)).toBe(true);
@@ -913,7 +1033,7 @@ describe("the network cost of an edge", () => {
       const wait = edgeWaitMs(
         edge({ networkMs: 70, timeoutMs: 100, retry: { attempts: 3 } }),
         "default",
-        { target, failureRate: 0.9, quantile: 0.99 },
+        { target, failureRate: 0.9, quantile: 0.99, parallelCalls: 1 },
       );
 
       expect(wait).toBeLessThanOrEqual(300);

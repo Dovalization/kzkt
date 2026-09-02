@@ -1,13 +1,5 @@
 import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
-import {
-  clampRate,
-  EPSILON,
-  exceedance,
-  maxOfN,
-  quantileAt,
-  type Track,
-  TRACKS,
-} from "./lognormal";
+import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { isRetried, retriedWaitMs } from "./retry-wait";
 
 import type { DesignIndex } from "./design-index";
@@ -432,16 +424,45 @@ export const edgeFailureRate = (
 export const edgeWaitMs = (
   edge: Edge,
   segmentId: string,
-  call: { target: LatencyPair; failureRate: number; quantile: number },
+  call: {
+    target: LatencyPair;
+    failureRate: number;
+    quantile: number;
+    /** How many of these the caller makes at once and waits for all of. */
+    parallelCalls: number;
+  },
 ): number => {
-  const { target, failureRate, quantile } = call;
+  const { target, failureRate, quantile, parallelCalls } = call;
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   const attempts = edgeAttempts(edge, segmentId);
   const networkMs = edgeNetworkMs(edge);
 
   const rejected = breakerOpenFraction(edge);
+  // At or below the rejected share the quantile lands inside the point mass: if
+  // six calls in ten are refused outright, the median caller waits nothing.
   if (quantile <= rejected) return 0;
-  const attemptedQuantile = (quantile - rejected) / (1 - rejected);
+
+  /*
+   * One level, and everything about WHICH request is being asked about folds
+   * into it. The breaker's rejected share shifts it up into the surviving
+   * population's own tail; fan-out roots it, because a caller needing all `N`
+   * responses waits for the slowest and `P(max ≤ t) = P(single ≤ t)^N` inverts
+   * to reading one call at `q^(1/N)`.
+   *
+   * The breaker goes first because it gates the LOGICAL request once rather
+   * than each of the fanned-out calls — the same reading `breakerResiduals`
+   * takes on the failure side.
+   *
+   * Fan-out used to be applied by widening the target PAIR before this function
+   * saw it, which retried the BATCH: one attempt was a max of N, and that whole
+   * thing was retried. Load and failure have always retried each of the N calls
+   * independently (`advanceRound`, `fanoutAmplifiedFailure`), so the wait was
+   * the one axis modelling something else. Measured against a simulation of the
+   * per-call process, the batch reading ran p50 −14% and p99 +12%.
+   * `docs/scoping/scope-simulation-audit.md` E3.
+   */
+  const surviving = (quantile - rejected) / (1 - rejected);
+  const slowestOfN = surviving ** (1 / Math.max(1, parallelCalls));
 
   const hasShedFallback = edge.fallback === "shed";
   const permitted = retriedFraction(
@@ -455,7 +476,12 @@ export const edgeWaitMs = (
   // without a live retry identical to the bit, breaker or no breaker, since
   // `quantileAt` returns a stated level as stated.
   if (!isRetried(attempts, failureRate) && !hasShedFallback) {
-    const singleWaitMs = networkMs + quantileAt(target.p50Ms, target.p99Ms, attemptedQuantile);
+    const singleWaitMs =
+      networkMs +
+      maxOfN(target.p50Ms, target.p99Ms, {
+        quantile: surviving,
+        parallelCalls: Math.max(1, parallelCalls),
+      });
     return timeoutMs === undefined ? singleWaitMs : Math.min(singleWaitMs, timeoutMs);
   }
 
@@ -465,7 +491,7 @@ export const edgeWaitMs = (
     timeoutMs,
     failureRate,
     attempts,
-    quantile: attemptedQuantile,
+    quantile: slowestOfN,
     permitted,
     hasShedFallback,
   });
@@ -524,15 +550,13 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
       // it. Same two lines as `waitOn`, in the same order, calling the same
       // functions — that is what makes the reconstruction exact rather than
       // approximate.
-      const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
-      // Both tracks widened before the wait is read, because the retried total
-      // is a distribution now and needs a pair rather than one point of one.
-      const widened = {
-        p50Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: TRACKS.p50, parallelCalls: fanout }),
-        p99Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: TRACKS.p99, parallelCalls: fanout }),
-      };
       const waitAt = (quantile: number) =>
-        edgeWaitMs(edge, segmentId, { target: widened, failureRate: failure, quantile });
+        edgeWaitMs(edge, segmentId, {
+          target,
+          failureRate: failure,
+          quantile,
+          parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
+        });
 
       return {
         segmentId,
