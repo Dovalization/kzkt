@@ -443,6 +443,41 @@ inflate the tail to 62ms against a declared 45ms.
 It leaves one contradiction on that same card, and this is the cleanest example of it: `Queued 0`
 beside seventeen milliseconds of queue in the latency (N4).
 
+## 4b. Asked and declined — the congestion threshold
+
+Removing the `queueing` status's throughput branch (N6) left an obvious follow-up: replace the
+global 0.7 with a threshold on CONGESTION, which is per component and derived rather than global
+and arbitrary. It was asked and declined the same day, on a measurement.
+
+Where congestion crosses 1.10, against each component's own shed threshold:
+
+| component            | crosses 1.10 at | sheds at |     band |
+| -------------------- | --------------: | -------: | -------: |
+| `cache.cdn`          |           0.971 |     0.98 |  0.9 pts |
+| `storage.nosql`      |           0.890 |     0.90 |  1.0 pts |
+| `net.api_gateway`    |           0.945 |     0.97 |  2.5 pts |
+| `stream.log`         |           0.965 |     0.99 |  2.5 pts |
+| `storage.search`     |           0.875 |     0.90 |  2.5 pts |
+| `net.load_balancer`  |           0.950 |     0.98 |  3.0 pts |
+| `queue.broker`       |           0.945 |     0.99 |  4.5 pts |
+| `storage.sql`        |           0.853 |     0.90 |  4.7 pts |
+| `compute.app_server` |           0.890 |     0.95 |  6.0 pts |
+| `compute.worker`     |           0.857 |     0.95 |  9.3 pts |
+| `storage.vector`     |           0.795 |     0.90 | 10.5 pts |
+| `cache.redis`        |           0.833 |     0.95 | 11.7 pts |
+
+**The band is the parallelism, inverted**, and that reframes the original defect. The problem with
+0.7 was not that the number sat in the wrong place; it is that for nine of thirteen components
+there is no gradual-degradation regime to name. A wide queue is flat and then it cliffs — that is
+the physics the whole arc established, and the status ramp was asking for a step the model does not
+produce. A one-point band also almost never contains a rung of the traffic ladder.
+
+**Declined**, with the terms to re-ask on written down: it should be a **rule** rather than a status
+if it is ever built, since a rule may fire only where a ramp exists without reading as uneven,
+carries an explain, and spends no colour in a band where nothing is refused; and §4's `in queue` row
+already states the same fact as a number, per node, with no threshold at all. **Re-ask when a
+component with genuinely low parallelism enters the registry.**
+
 ## 5. Waiting for sign-off — each moves a solver number
 
 Ranked by severity × confidence. "Moves" is the blast radius on the shipped corpus.

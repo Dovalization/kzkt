@@ -182,10 +182,39 @@ breaking points disappeared naming nodes that never shed at any rung on the ladd
 **What it costs, stated rather than buried.** Between 70% and its own shed threshold a node reads
 `healthy` while its tail runs up to about 1.4× its declared one — 5% at the worst point the
 shipped corpus reaches, more on a design that sits nearer the threshold. The gauge, its tick and
-the p99 carry that instead of the word. A threshold on congestion rather than on utilisation would
-say it properly and is the obvious follow-up; a per-component utilisation is not, because it lands
-near 90% on wide components and 50% on Redis.
+the p99 carry that instead of the word. A threshold on congestion rather than on
+utilisation was the obvious follow-up; it was **asked and declined the same day** — see below.
 `docs/scoping/scope-simulation-audit.md` N6.
+
+**A congestion threshold was asked and declined (2026-09-01).** The replacement for the removed
+0.7 would be "this node's own latency is materially above its declared one", which is per component
+and derived rather than global and arbitrary. Measuring where congestion crosses 1.10 against each
+component's own shed threshold is what settled it:
+
+| component            | crosses 1.10 at | sheds at |     band |
+| -------------------- | --------------: | -------: | -------: |
+| `cache.cdn`          |           0.971 |     0.98 |  0.9 pts |
+| `storage.nosql`      |           0.890 |     0.90 |  1.0 pts |
+| `net.api_gateway`    |           0.945 |     0.97 |  2.5 pts |
+| `storage.sql`        |           0.853 |     0.90 |  4.7 pts |
+| `compute.app_server` |           0.890 |     0.95 |  6.0 pts |
+| `compute.worker`     |           0.857 |     0.95 |  9.3 pts |
+| `storage.vector`     |           0.795 |     0.90 | 10.5 pts |
+| `cache.redis`        |           0.833 |     0.95 | 11.7 pts |
+
+**The band width is the parallelism, inverted.** A 200-way CDN goes from not queueing to shedding in
+nine tenths of a percentage point; Redis, one thread behind a network round trip, has twelve points
+of room. So the reason 0.7 felt wrong was not that the number sat in the wrong place — it is that
+for nine of thirteen components there is no gradual-degradation regime to name at all. The status
+ramp wants a "getting worse" step and the model says, correctly, that a wide queue does not have
+one. On the traffic ladder a one-point band almost never contains a rung.
+
+Two things follow, and they are the terms to re-ask on. If it is ever built it should be a **rule**
+rather than a status: a rule may be conditional by nature, so firing only where a ramp exists is
+fine rather than uneven, it carries an explain, and it spends no colour in a band where nothing is
+refused. And §1.6's `in queue` row may already be the answer — it states the same fact as a number,
+per node, with no threshold and no arbitrary cut. **Re-ask when a component with genuinely low
+parallelism enters the registry**, where the band is wide enough to be worth a word.
 
 ### 1.6 Occupancy and the queue figure
 
