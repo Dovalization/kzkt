@@ -100,18 +100,35 @@ describe("ImportForm", () => {
     expect(declared.design.edges).toHaveLength(0);
   });
 
-  it("says nothing about input that does not parse", async () => {
+  it("says so when a settled input reads into nothing", async () => {
     const user = userEvent.setup();
     render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste("kind: Deployment\n  this is not");
 
-    // A half-typed manifest is a paste in progress, not a mistake to report.
-    // The error line is reserved for a failed save.
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+      expect(screen.getByText(/nothing in here mapped/i)).toBeInTheDocument();
     });
-    expect(screen.queryByText(/could not/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+  });
+
+  it("keeps quiet about an empty box, which nobody has failed at yet", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    // Typed and then cleared: the read that found nothing belongs to text that
+    // is no longer there, so it stops being shown along with the preview.
+    await user.click(screen.getByRole("textbox"));
+    await user.paste("nonsense");
+    await waitFor(() => {
+      expect(screen.getByText(/nothing in here mapped/i)).toBeInTheDocument();
+    });
+
+    await user.clear(screen.getByRole("textbox"));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/nothing in here mapped/i)).toBeNull();
+    });
   });
 });

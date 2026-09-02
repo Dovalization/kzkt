@@ -156,11 +156,13 @@ export const Previewed: Story = {
 };
 
 /**
- * Something the importer cannot map.
+ * Something the importer cannot map, beside plenty it can.
  *
- * A parse failure does NOT set the error line — that is reserved for a failed
- * save. Unmappable input produces a preview that lists what it skipped, which
- * is the more useful answer: the rest of the manifest still imported.
+ * PARTIAL failure has no error line, and that is the distinction worth keeping:
+ * the rest of the manifest imported, so the useful answer is a preview listing
+ * what was skipped. A read that maps NOTHING is the other case and says so —
+ * see `ReadsIntoNothing`. Neither touches the destructive line reserved for a
+ * failed save.
  */
 export const PartiallyMapped: Story = {
   play: async ({ canvas, userEvent }) => {
@@ -202,5 +204,30 @@ export const Opens: Story = {
       },
       { timeout: 10000 },
     );
+  },
+};
+
+/**
+ * A read that found nothing, which used to be silence.
+ *
+ * Auto-preview replaced the `Preview` button, and with the button went the only
+ * signal that the form had looked at all. Pasting something unusable did
+ * nothing whatsoever — no preview, no message — which reads as a broken form
+ * rather than as a rejected input.
+ *
+ * The message does not claim the text was INVALID: neither importer can tell
+ * malformed input from well-formed input carrying nothing it recognises, so it
+ * says what was found and what the source should look like instead.
+ */
+export const ReadsIntoNothing: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const paste = canvas.getByRole("textbox");
+    await userEvent.click(paste);
+    await userEvent.paste("kind: Deployment\n  indented into nonsense");
+
+    await waitFor(() => {
+      expect(canvas.getByText(/nothing in here mapped/i)).toBeInTheDocument();
+    });
+    expect(canvas.queryByRole("button", { name: /save and open/i })).toBeNull();
   },
 };

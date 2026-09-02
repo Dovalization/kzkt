@@ -33,6 +33,15 @@ interface SourceConfig {
   fileAccept: string;
   placeholder: string;
   parse: (manifestText: string) => Promise<ImportResult>;
+  /**
+   * What to say when a settled input read into nothing.
+   *
+   * Per source because the two shapes fail differently and the useful half of
+   * the sentence is what the reader should have pasted. Neither says "invalid"
+   * — the importers cannot tell malformed input from well-formed input with
+   * nothing in it, and a message that guessed would be wrong half the time.
+   */
+  nothingRead: string;
 }
 
 const SOURCES: Record<ImportSource, SourceConfig> = {
@@ -41,6 +50,8 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     label: "Manifest set (YAML)",
     fileAccept: ".yaml,.yml",
     placeholder: "apiVersion: apps/v1\nkind: Deployment\n...",
+    nothingRead:
+      "Nothing in here mapped to a component. A manifest set is one or more YAML documents — Deployments and StatefulSets, and the Services in front of them.",
     parse: async (manifestText) => {
       // Dynamic: the ~40KB YAML parser this pulls in has no reason to ship to
       // every page load, only to whoever actually opens this form with this
@@ -54,6 +65,8 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     label: "Trace export (JSON)",
     fileAccept: ".json",
     placeholder: '{ "resourceSpans": [ ... ] }',
+    nothingRead:
+      "Nothing in here mapped to a component. A trace export is the JSON an OTLP exporter writes: a resourceSpans array, each entry naming a service and carrying spans.",
     parse: async (traceJsonText) => {
       const { importTraces } = await import("kzkt/design/otel-import/import-traces");
       // With the registry, so the preview can put what the trace MEASURED
@@ -151,8 +164,12 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
    * a result that outlived its input would save a design the box no longer
    * shows. Comparing at render also means nothing has to CLEAR this — an edit
    * stops it matching, which is the same fact and needs no effect.
+   *
+   * A `null` result is a read that happened and found nothing, which is a
+   * different state from not having read yet: the first is worth saying out
+   * loud, the second is somebody still pasting.
    */
-  const [read, setRead] = useState<{ text: string; result: ImportResult } | null>(null);
+  const [read, setRead] = useState<{ text: string; result: ImportResult | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   /**
@@ -172,12 +189,15 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
    * see what is in it — and it put the only feedback about whether the input
    * was any good behind a click.
    *
-   * **Nothing is said about input that does not parse.** A half-pasted export
-   * is not a mistake to report, it is a paste in progress, and an error line
-   * that appears and vanishes while somebody is still working is the nagging
-   * `docs/DESIGN.md` rules out. An import that yields no nodes shows no
-   * preview, which is the same answer for "not valid yet" and "valid and
-   * empty" — and both are honestly "there is nothing here to open".
+   * **A read that finds nothing says so, and only once the input has settled.**
+   * The debounce is what makes that safe: an error on every keystroke while
+   * somebody pastes is the nagging `docs/DESIGN.md` rules out, and 300ms after
+   * the last change there is no half-typed state left to complain about.
+   *
+   * It does not claim the input was INVALID. Neither importer can tell
+   * malformed text from well-formed text carrying nothing it recognises — both
+   * come back with the seeded canvas and no more — so the message says what was
+   * found and what the source should look like, which is true either way.
    */
   useEffect(() => {
     if (manifestText.trim().length === 0) return undefined;
@@ -186,8 +206,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
     const timer = setTimeout(() => {
       void config.parse(manifestText).then((result) => {
         if (readGeneration.current !== generation) return;
-        if (!isWorthShowing(result)) return;
-        setRead({ text: manifestText, result });
+        setRead({ text: manifestText, result: isWorthShowing(result) ? result : null });
       });
     }, PREVIEW_DEBOUNCE_MS);
 
@@ -232,7 +251,9 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
   };
 
   /** Only ever the read that matches what is in the box now. */
-  const preview = read?.text === manifestText ? read.result : null;
+  const current = read?.text === manifestText ? read : null;
+  const preview = current?.result ?? null;
+  const isEmptyRead = current !== null && current.result === null;
 
   const onConfirm = () => {
     if (!preview) return;
@@ -302,6 +323,8 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
       </label>
 
       {preview && <ImportPreview preview={preview} isPending={isPending} onConfirm={onConfirm} />}
+
+      {isEmptyRead && <p className="text-sm text-destructive">{config.nothingRead}</p>}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
