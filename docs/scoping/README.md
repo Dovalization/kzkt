@@ -159,3 +159,32 @@ inaccurate at exactly the quantiles we read. And it turned the breaker item into
 again — four production libraries (Hystrix, Resilience4j, Envoy, Polly) all carry both an
 evaluation window and a minimum-volume guard, for the reason the challenge argued, while nothing
 published derives the open fraction that way. A report worth arguing with twice.
+
+**`scope-competitor-model.md` is the twelfth kind: a competitor's engine audited in our own
+document's shape.** Dated 2026-09-02. `another project` is MIT, ten days old, 943 stars, and
+does what this project does with a discrete-event simulator instead of a closed form — so its
+engine is read here the way `docs/MODEL.md` reads ours, choice by choice, to find out what the
+other answer to the same question looks like. Kept for three things. The convergences, which are
+the strongest evidence either project has that a choice is right: the slowest child sets the wait,
+a retry is real load on its target, arrivals are Poisson, and a breaker needs a minimum sample
+count before it may trip — that last one arrived at three ways, by our argument in a rebuttal, by
+their code, and by four production libraries in the literature pass. The divergences that are
+**not** about discrete-event versus closed form and are therefore the ones worth arguing about:
+capacity as a slot count rather than a rate, a mean rather than a median service time, declared
+rather than derived variability, and loss at a full queue rather than at a declared threshold —
+theirs is physics where ours is a claim. And the two things their engine has that ours
+structurally cannot: abandoned work still holding a slot, which is what makes a retry storm
+compound, and a per-request key that lets a whole chain agree which record it touched.
+
+**`scope-competitor-hands-on.md` is the thirteenth kind: both products opened and used, side by
+side.** Dated 2026-09-02, and it exists because `CLAUDE.md` says to — _"where the only witness to a
+value is the running product, budget for looking at it."_ The same three-tier system built in each,
+then every surface exercised. Kept for what only using it could find. **Three defects of ours**: a
+fix preview that clears its finding and leaves the system 100% failing, scenarios that pass on
+arrival because the traffic multiplier opens at 1×, and a camera with no recovery — scroll pans
+rather than zooms, there is no fit control, and the board can be scrolled empty with no way back
+but a reload. **A retraction**, because a fourth was wrong: `checkout.fan-out` showing four of its
+eight nodes was a restored attempt, not a framing bug, and the store was one query away the whole
+time — the method failure is worth more than the finding was. And **what the comparison actually
+settled**: their vocabulary and content win, ours wins interrogation and reproducible grading, and
+neither half of theirs needs a discrete-event simulator. §15 is the reset that came out of it.

@@ -102,6 +102,75 @@ than its landing page suggests. Free, no card. Ships:
 and blast radius, the failure-analysis gap narrows further. **Watch that section of the
 video before committing to anything.**
 
+**another project** (`another project`) — _added 2026-09-02, read from a clone._ "Build a
+system, load it until it breaks, and watch why." A canvas, typed components, a traffic
+slider, and failure you watch happen. **That is our gesture, near-verbatim**, and it is the
+closest thing to this product that exists. React + TypeScript + Vite, hand-rolled SVG canvas,
+Bun, on Vercel. **MIT** — so unlike another project it may be borrowed from outright, with no
+permission to seek.
+
+**First commit 2026-08-23; 943 stars ten days later**, 146 of 163 commits from one author. It
+carries a `CLAUDE.md` and an `AGENTS.md`, which is how 45,000 lines ship in ten days and is
+worth knowing when estimating how fast it moves next.
+
+- 33 components against our 15; 23 worked examples against our 4 scenarios, seven of them
+  reconstructions of real architectures — Netflix, Spotify, Discord, Uber, Twitter/X, Stripe,
+  WhatsApp — labelled "teaching diagrams, not insider knowledge"
+- Chaos controls: crash a node, inject latency, force an error rate, sever a link. **This
+  retires the "unknown" above as a question about whether the gap is closing** — whatever
+  another project's tab does, a second competitor ships it
+- A real vendor cost catalogue — AWS, GCP, Azure, with instance types, vCPU, memory in the
+  vendor's own unit, IOPS, connection ceilings, price per hour, a `pricedOn` date and a
+  `source` on every figure. **See "What's left" below; this is the one that costs us
+  something**
+- Deterministic replay from a seed, and verification of request conservation, failure
+  breakdowns summing, and utilisation bounds
+
+**It is a discrete-event simulator, and its headline is aimed at our category**: _"Every
+number comes from an actual discrete-event simulation. Nothing is faked, approximated, or
+animated to look plausible."_ On a landing page that beats "Kingman in the Allen–Cunneen form",
+and there is no answering it with a better approximation.
+
+**It does not touch the argument §4 actually makes.** We never claimed DES was inaccurate — we
+said it is far more work, demos beautifully, and is a trap because the inputs cannot be supplied
+accurately enough to justify it. another project proves the demos-beautifully half completely and
+leaves the input half standing, in its own source:
+
+- `KEYSPACE = 64`, commented _"Deliberately small. The point of a key is that collisions happen
+  often enough to be observable in a 30-second run."_ A constant chosen so the lesson appears.
+- Its simulation defaults are bare literals with **no provenance of any kind** — a database is
+  `capacity: 6, serviceMs: 30, serviceCv: 0.7`, with a comment teaching what to watch rather
+  than a note saying where 30ms came from. That is **200 rps per instance** against our
+  `storage.sql`'s 4,000: twenty times apart, because theirs is tuned to break on a slider in
+  thirty seconds and ours is tuned to describe a Postgres.
+
+So the split is coherent and it is the exact inverse of ours: **real prices, tuned dynamics.**
+A student should see what an m5.xlarge costs, and a lesson has to be visible in half a minute.
+Both are right for a teaching tool and neither is available to a tool whose claim is your own
+system and your own numbers. **The honest half of that comparison**: our registry is 43
+`rule_of_thumb`, 17 `estimate`, 13 `vendor_claim` and **zero `measured` or `benchmarked`** — the
+machinery is real, and nothing shipped has yet used the tiers that would matter.
+
+**Two things it does not have, and both are ours to keep.** Its README states no limitations at
+all, and nothing in the app surfaces a model limit — the code is honest, the user-facing surface
+says only that nothing is approximated. And the accuracy claim is softer than it reads:
+`percentiles()` sorts at most 512 strided samples from a five-second window, so a p99 rests on
+about five exceedances and carries sampling error nobody has bounded. Not a defect in a teaching
+tool. It is what `toModelLimits` exists to refuse.
+
+**The architectural line, which is the one that holds.** They have deterministic replay from a
+seed; they do not have purity. Their output is a function of (design, seed, elapsed wall-clock)
+and ours is a function of (design, workload, traffic) — which is what buys diffing, the solve
+cache, run history and a CI gate. You cannot diff two designs by comparing noisy thirty-second
+samples, and `kzkt check` needs a verdict. They have also dropped invariant 9 entirely: seven
+`behaviour-*.ts` files, about 4,500 lines, contributors writing behaviour per component. That is
+how you reach 33 components, and it is a real trade rather than a mistake.
+
+**And the part that is not about the model.** They solved Discover in ten days by being free,
+open, and openable with no account, while invariant 12 forecloses that route for us. That is the
+conversation this repository actually starts, and `docs/scoping/scope-discover.md` §7's demo
+scene is the only scoped answer to it.
+
 ### What's left
 
 Honest reading: the "practice system design with AI feedback and a simulator" wedge is
@@ -115,6 +184,16 @@ Three axes remain, in descending order of defensibility:
    different decision at $/month), no persistence as a living versioned document, no
    ownership layer. This is the team-mode path, it's untouched, and it's the version
    someone pays for. Cost: much longer to a demo; data import is genuinely hard.
+
+   **Amended 2026-09-02: "no cost anywhere" is still true of another project and no longer true of the
+   axis.** another project ships dated, sourced vendor pricing, which is the half of this bullet
+   that was cheapest to take and is now taken. What remains untouched is the rest of it —
+   custom modelling, a living versioned document, ownership — and that is a better wedge than
+   cost was, because it is the half that needs the git substrate rather than a price table.
+   Our own cost story is the dimensionless unit plus one user rate, decided in
+   `docs/MILESTONE-5.md` so the engine's claim stays comparative; an absolute one is now a
+   competitive gap rather than a deferred nicety.
+
 2. **A deeper failure model.** See §4.
 3. **Craft.** See §6.
 
