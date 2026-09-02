@@ -8,6 +8,7 @@ import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "kzkt/simulat
 import { Button } from "@/components/ui/button";
 import { BACKGROUND_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatUtilisation } from "@/shared/lib/format";
+import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 
 import { STATUS_VERB } from "./inspector/status";
@@ -316,11 +317,3 @@ function HeadroomBar({ label, detail, fraction, tone, value, isQuiet = false }: 
 }
 
 const formatFactor = (factor: number): string => `${factor.toString()}×`;
-
-/**
- * Read at click time rather than during render: a media query resolved while
- * rendering is a value the server does not have, and the mismatch shows up as a
- * hydration warning for a preference nothing renders differently anyway.
- */
-const prefersReducedMotion = (): boolean =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

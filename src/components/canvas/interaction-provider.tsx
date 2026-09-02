@@ -10,6 +10,7 @@ import {
   type InteractionStore,
 } from "@/board/store";
 import { env } from "@/shared/infra/env";
+import { onReducedMotion } from "@/shared/lib/motion";
 
 import type { ReactNode } from "react";
 
@@ -52,6 +53,26 @@ export function InteractionProvider({ children }: InteractionProviderProps) {
       delete window.interactionStore;
     };
   }, [store, shouldExposeStoreOnWindow]);
+
+  /*
+   * A reader who has asked for less motion gets a still board.
+   *
+   * Applied from an effect rather than seeded into the store, because the store
+   * is built during the server render too and a media query has no answer
+   * there — `isRunning` reaches the transport control's icon, so seeding it
+   * would hydrate to a mismatch.
+   *
+   * It freezes and does not re-start: pressing Play afterwards is a deliberate
+   * override, and `store.ts` already treats the flow animation as a transport
+   * control over numbers that do not depend on it.
+   */
+  useEffect(
+    () =>
+      onReducedMotion(() => {
+        store.getState().setRunning(false);
+      }),
+    [store],
+  );
 
   return <InteractionStoreContext value={store}>{children}</InteractionStoreContext>;
 }
