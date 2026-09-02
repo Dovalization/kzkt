@@ -61,6 +61,16 @@ const scenarioOrThrow = () => {
 };
 
 /**
+ * The scenario's title, which is also the log disclosure's accessible name.
+ *
+ * Named here rather than spelled in a story because a disclosure is selected by
+ * the section it reveals, and `ScenarioLog` now carries a second button with an
+ * `aria-expanded` of its own — the Start over dialog's trigger. Selecting on the
+ * attribute alone matched both.
+ */
+export const FIXTURE_SCENARIO_TITLE = scenarioOrThrow().title;
+
+/**
  * The starter's node and edge ids, which are hand-authored in the scenario's
  * own YAML and copied verbatim by `createScenarioSeedDesign`. Named here so a
  * story can say `NODE.store` instead of a bare string nobody can check.

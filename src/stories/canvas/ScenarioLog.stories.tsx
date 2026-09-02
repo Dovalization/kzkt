@@ -1,6 +1,6 @@
 import { ScenarioLog } from "@/components/canvas/scenario-log";
 
-import { canvasHarness, designScene, scenarioScene } from "./harness";
+import { canvasHarness, designScene, FIXTURE_SCENARIO_TITLE, scenarioScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -39,8 +39,14 @@ export const Open: Story = {
   play: async ({ canvas, userEvent }) => {
     // By its expanded state rather than by a label saying "show the brief". A
     // disclosure's NAME is the section it reveals — the scenario — and
-    // `aria-expanded` is what carries open or closed.
-    await userEvent.click(canvas.getByRole("button", { expanded: false }));
+    // `aria-expanded` is what carries open or closed. Both are needed: the
+    // Start over trigger is a button with an `aria-expanded` of its own.
+    await userEvent.click(
+      canvas.getByRole("button", {
+        expanded: false,
+        name: (accessibleName) => accessibleName.includes(FIXTURE_SCENARIO_TITLE),
+      }),
+    );
   },
 };
 
@@ -52,8 +58,14 @@ export const Failing: Story = {
   play: async ({ canvas, userEvent }) => {
     // By its expanded state rather than by a label saying "show the brief". A
     // disclosure's NAME is the section it reveals — the scenario — and
-    // `aria-expanded` is what carries open or closed.
-    await userEvent.click(canvas.getByRole("button", { expanded: false }));
+    // `aria-expanded` is what carries open or closed. Both are needed: the
+    // Start over trigger is a button with an `aria-expanded` of its own.
+    await userEvent.click(
+      canvas.getByRole("button", {
+        expanded: false,
+        name: (accessibleName) => accessibleName.includes(FIXTURE_SCENARIO_TITLE),
+      }),
+    );
   },
 };
 
