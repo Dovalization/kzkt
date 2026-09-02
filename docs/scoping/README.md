@@ -193,6 +193,21 @@ presentation**: nearly every limitation is documented honestly at the line that 
 of them reaches a reader who has not opened the source — including a p99 taken from at most 512
 strided samples, sitting under a README promising nothing is approximated.
 
+**`scope-archetype-candidates.md` is the fifteenth kind: a competitor's component registry read
+against our archetypes, to decide what is worth taking.** Dated 2026-09-02. Invariant 9 makes this a
+narrow question — not "is this component interesting" but which of four things it needs: nothing, a
+field, an eighth archetype, or a new output dimension. Two thirds of their 33 kinds are numbers on
+an archetype we already have. Kept for the four fields it recommends and the one archetype it
+argues for. **Per-segment service time is the best value in the list**, because our own solver
+already concedes the gap in writing — `design-index.ts:184`, that an autoscaler "cannot see that a
+write costs more than a read" — and `bySegment` is a primitive four edge fields already use.
+**`serverless` is the only candidate for an eighth archetype**, on the bar invariant 9 sets: its
+service time is bimodal and the mix depends on arrival rate, so no fixed number can state it. The
+note also records what was declined and why, of which **staleness is the one worth wanting** —
+replication lag and index lag are real design questions, and they need a new output dimension rather
+than an archetype, because our model measures rate, latency, error and cost and has nowhere to put
+an answer about visibility.
+
 **`scope-competitor-hands-on.md` is the thirteenth kind: both products opened and used, side by
 side.** Dated 2026-09-02, and it exists because `CLAUDE.md` says to — _"where the only witness to a
 value is the running product, budget for looking at it."_ The same three-tier system built in each,
