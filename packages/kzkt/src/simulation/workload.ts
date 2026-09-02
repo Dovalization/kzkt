@@ -46,6 +46,22 @@ export const TrafficSegment = z.object({
    */
   kind: z.enum(["read", "write"]).optional(),
 
+  /**
+   * How big one request of this segment is.
+   *
+   * **The language layer's, like `label` and `color`, and not a gap in the
+   * model.** Nothing below `toSegmentEntryRates` reads it, and there is nothing
+   * for it to drive: no component states a bandwidth, and `Edge.networkMs` is
+   * asserted rather than derived from a size. Wiring it would need a capacity
+   * field in bytes that nobody has proposed.
+   *
+   * Named rather than left looking inert, because a declared-and-unread field
+   * is the shape `RetryPolicy.budget` had — and that one WAS a gap, wired at
+   * the solver audit. This one is not the same shape: it is a fact about the
+   * traffic for a reader and for the language layer to use, which is why
+   * `solveKey` already strips it alongside the other two.
+   * `docs/scoping/scope-simulation-audit.md` P8.
+   */
   payloadBytes: NumericValue.optional(),
   /** Legend colour on the canvas. */
   color: z.string().optional(),

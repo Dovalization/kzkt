@@ -159,7 +159,42 @@ const queueChain = (workerReplicas: number): Design =>
     ],
   );
 
+/**
+ * An event fired at a consumer nobody waits for, where the consumer's replica
+ * count is the variable.
+ *
+ * The consumer is a WORKER reached directly rather than a queue's, so
+ * `queue.consumer-cannot-keep-up` does not also match — that rule needs a
+ * queue or stream on the FROM end. The two read the same saturation from
+ * opposite ends of a buffer and this case is about the producer's end alone.
+ */
+const firedAndForgotten = (consumerReplicas: number, rest: Partial<Edge> = {}): Design =>
+  design(
+    [CLIENT, api(8), { id: "audit", component: "compute.worker", replicas: consumerReplicas }],
+    [
+      edge("client-api", "client", "api"),
+      edge("api-audit", "api", "audit", { mode: "async", ...rest }),
+    ],
+  );
+
 const CASES: RuleCase[] = [
+  {
+    /*
+     * One worker behind a fire-and-forget edge, offered four times what it can
+     * serve. The publisher is told nothing, which is the finding — every figure
+     * on the caller's path stays green while the events go missing.
+     *
+     * The repair is capacity on the consumer, and it is the one of the three
+     * the explain names that the model can demonstrate: eight replicas take the
+     * same load at half utilisation. The other two — declaring `awaited`, or
+     * accepting the loss — are trades rather than corrections, which is why
+     * this rule ships no `fix`.
+     */
+    ruleId: "async.silent-loss",
+    repair: "give the consumer room, so it stops turning events away",
+    trips: { design: firedAndForgotten(1), trafficFactor: 1 },
+    repaired: { design: firedAndForgotten(8), trafficFactor: 1 },
+  },
   {
     /*
      * A breaker is declared, and a 40ms timeout into a starved store loses
@@ -518,8 +553,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships seventeen rules, not sixty", () => {
-    expect(RULES).toHaveLength(17);
+  it("ships eighteen rules, not sixty", () => {
+    expect(RULES).toHaveLength(18);
   });
 
   it("tests every rule it ships", () => {
@@ -537,6 +572,23 @@ describe("the shipped corpus", () => {
       // `explain` teaches rather than restates, which takes more than a line.
       expect(rule.explain.length).toBeGreaterThan(rule.message.length);
     });
+  });
+
+  it("silent-loss: nothing when the caller declared it awaits the publish", () => {
+    /*
+     * The discriminator, and the reason the rule exists. An `async` edge the
+     * caller awaits propagates the failure exactly as a `sync` one does —
+     * `waitEligibleEdges` includes it — so the loss is already in the caller's
+     * error rate and already on the board. Invisibility is the finding, not the
+     * loss, and this design has the same loss.
+     */
+    expect(firedOn(firedAndForgotten(1, { awaited: true }), 1)).not.toContain("async.silent-loss");
+  });
+
+  it("silent-loss: nothing about an unwatched edge into something with room", () => {
+    // Fire-and-forget is not the defect. Without this the rule would fire on
+    // every async edge in every design that has one.
+    expect(firedOn(firedAndForgotten(8), 1)).not.toContain("async.silent-loss");
   });
 
   it("leaves a freshly seeded design alone", () => {

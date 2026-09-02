@@ -73,8 +73,13 @@ capacity:
       tier: rule_of_thumb
       note: >-
         A hit served from the point of presence nearest the client. A miss's
-        real cost is the origin hop, which is whatever sits behind this
-        node's `misses` port, not this component's own number.
+        real cost is the origin hop, which is whatever this node's outbound
+        edge reaches, not this component's own number. (This said "behind this
+        node's `misses` port"; `Edge.from` is a node and has no port, and every
+        edge leaving a cache carries its misses. A port would be the field that
+        lets a SECOND edge — a metrics stream, say — carry everything instead,
+        and nothing has needed one. `docs/scoping/scope-simulation-audit.md`
+        P6.)
     hitRate:
       tier: estimate
       note: >-

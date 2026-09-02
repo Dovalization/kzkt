@@ -260,14 +260,14 @@ from another, p95 30.3 describing neither.
 **P5 — The cache key holds language-layer fields (low).** Renaming a segment or changing its
 colour is a miss; `solveKey` stringifies the workload raw.
 
-**P6 — Every edge off a cache carries misses only (design, unstated).** An async `cache →
+**P6 — Every edge off a cache carries misses only (design; the phantom port note is FIXED, see §4).** An async `cache →
 stream.log` edge gets 300 rps of 2,000. There is no port on `Edge.from`; `cdn.yaml` describes
 one.
 
-**P7 — Unawaited async loss is invisible above the node (design, unstated).** Broker shedding
+**P7 — Unawaited async loss is invisible above the node (design; ADDRESSED by a rule, see §4).** Broker shedding
 50.5%, api at 0.05%, headline 0.05%.
 
-**P8 — `payloadBytes` is declared, formatted, and read by nothing** — the `RetryPolicy.budget`
+**P8 — `payloadBytes` is declared, formatted, and read by nothing (RESOLVED as language-layer, see §4)** — the `RetryPolicy.budget`
 shape again.
 
 Verified sound: the convergence crossover arithmetic (1e-4 × 5,000 = 0.5); the damping
@@ -284,6 +284,28 @@ the old factor (§2); `skewPenalty`'s promise in `output.ts` (N2); `CLAUDE.md`'s
 which said the M/M/1 factor had not moved. The hardcoded `2.326` in `serviceTimeVariability` was
 going to become `lognormal.ts`'s own `toSigma`, which that file argues for; it moves a fat-tail
 fixture by 0.006% and so waits in §5 with the rest, with a comment saying why it stays.
+
+**Async loss reaches a surface, as a rule and not an engine change (P7).** A broker shedding half
+its publishes left the headline at the base error rate, because the headline is what callers
+experienced and a fire-and-forget caller experienced success. That reading is right; what was
+missing was anywhere else to say it. `async.silent-loss` says it, and it needed no code:
+`EdgePredicate` already carries `onCallerBudget` and a full `NodePredicate` on `to`, so "an edge
+nobody waits on, into something turning work away" was expressible and no rule had ever matched
+`mode: async`.
+
+Two decisions inside it. It fires on `shedding` as well as `saturated`, where
+`queue.consumer-cannot-keep-up` takes saturation alone and argues that shedding is graceful — true
+from the consumer's side, where the broker refusing is the broker protecting itself, and false from
+the producer's, where a refused publish is a message that no longer exists. And `onCallerBudget:
+false` is the whole rule: an `async` edge the caller awaits propagates the failure like a `sync`
+one, so the loss is already on the board. Invisibility is the finding, not the loss.
+
+Two neighbours were corrected in the same pass. `cdn.yaml` described a `misses` port that
+`Edge.from` does not have (P6) — the port is what a SECOND edge off a cache would need, and nothing
+has needed one, so the note now says what is true. And `payloadBytes` is documented as the language
+layer's rather than carried as an unread field (P8): it is not the shape `RetryPolicy.budget` had,
+because there is nothing for it to drive without a bandwidth capacity nobody has proposed, and
+`solveKey` already strips it beside `label` and `color`.
 
 **The two queues, named apart (N4).** The inspector gained an `in queue` row —
 `latencyBreakdownMs.queueingMs`, the node's own wait, computed on every solve and drawn on no

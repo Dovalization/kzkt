@@ -1,0 +1,67 @@
+schema: sdc/rule@1
+id: async.silent-loss
+severity: error
+title: Fire and forget, into something that is refusing
+
+message: >-
+  This edge publishes without waiting for an answer, and what it publishes into
+  is turning work away — so these messages are being dropped and the caller is
+  told nothing.
+
+explain: >-
+  Not waiting is the right call, and it is not the problem. What it costs is
+  that the caller never learns whether the publish landed, so the loss reaches
+  no number above this edge: availability is what callers experienced, and they
+  experienced success. Every figure on the path stays green while the data goes
+  missing. The rate to read is the target's own — its shed fraction is the share
+  of these messages that no longer exist. Three repairs, and they are different
+  trades rather than three spellings of one. Give the target capacity, and the
+  loss stops. Declare `awaited`, and the failure joins the caller's error rate
+  where somebody will see it — at the price of putting the wait on the caller's
+  latency budget, which is the thing async was buying. Or accept it on purpose,
+  which is a real answer for telemetry and not one for orders.
+
+# `onCallerBudget: false` is the whole rule, and it is the reason this is worth
+# saying at all. An `async` edge the caller declared it `awaits` propagates the
+# failure like a `sync` one — `waitEligibleEdges` includes it — so the loss is
+# already in the caller's error rate and already on the board. Only the
+# unawaited case is invisible, which is what makes invisibility the finding
+# rather than the loss.
+#
+# `shedding` AND `saturated`, where `queue.consumer-cannot-keep-up` takes
+# saturation alone and argues that shedding is "a graceful state rather than a
+# losing one". That is right from the CONSUMER's side, where the broker refusing
+# is the broker protecting itself. It is not right from the producer's: a
+# refused publish is a publish that did not happen, and the message is gone
+# whether the component refused it early and politely or late and hard. The two
+# rules read the same word from opposite ends of the same edge.
+#
+# No archetype bound on either end. The shape is a property of the RELATIONSHIP
+# — nobody is waiting, and the far end is turning work away — and a producer
+# writing into a saturated service it does not wait on loses the write exactly
+# as it would into a broker.
+match:
+  kind: edge
+  where:
+    edge:
+      onCallerBudget: false
+      to:
+        node:
+          status: [shedding, saturated]
+
+# The target's status is a solved-state field, so this claim is about a number
+# still in flight at an unsettled solve — the same reasoning
+# `queue.consumer-cannot-keep-up` and `sync.no-timeout-into-saturated` apply to
+# theirs.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
+  - solve.sync-cycle-latency-unbounded
+
+# No `fix`, for the reason `queue.consumer-cannot-keep-up` states: the repair is
+# capacity on the target, `capacityForUtilisation` needs a NODE subject and this
+# names an edge, and the other two value sources invert a numeric boundary this
+# rule does not state — it matches on `status`, which is a word. The two other
+# repairs the explain names are trades rather than corrections, and a fix button
+# that silently picked one of them would be choosing for the reader.

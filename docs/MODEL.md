@@ -532,7 +532,7 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 | A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                        |
 | The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                              |
 | A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document            |
-| Unawaited async loss is invisible above the node that dropped it                          |                      | this document                                        |
+| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                      |
 | Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                   |
 | Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/MILESTONE-5.md`                                |
 | `queueDepth` is read as two different queues                                              |                      | this document                                        |
