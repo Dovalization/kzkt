@@ -14,6 +14,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { StarterOffer } from "@/components/git-provider/starter-offer";
+import { Unreachable, type UnreachableReason } from "@/components/git-provider/unreachable";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
@@ -91,7 +92,17 @@ interface Reached {
  * called HEAD. The fallback would have produced a read-only canvas with no
  * stated reason.
  */
-const reach = async (host: string, projectPath: string): Promise<Reached | undefined> => {
+/**
+ * Why a reach failed, when the answer is worth showing rather than 404ing.
+ *
+ * `undefined` used to be all four outcomes at once. Two of them are genuinely
+ * "not there" and still answer 404; the other two are the provider telling us
+ * something the reader can act on, and `Unreachable` says it.
+ */
+const reach = async (
+  host: string,
+  projectPath: string,
+): Promise<Reached | UnreachableReason | undefined> => {
   /*
    * Scoped by the session's own connections, which is what makes a URL safe to
    * take a host from.
@@ -108,10 +119,13 @@ const reach = async (host: string, projectPath: string): Promise<Reached | undef
   if (!port) return undefined;
 
   const listing = await port.listRepositories();
-  const summary =
-    listing.kind === "listed"
-      ? listing.repositories.find((each) => each.repository.projectPath === projectPath)
-      : undefined;
+  // Not folded into the `find` below: a credential that was refused and a
+  // listing that simply does not contain this repository are different answers,
+  // and giving both to `notFound` is what put a bare 404 in front of an expired
+  // token.
+  if (listing.kind !== "listed") return listing.kind;
+
+  const summary = listing.repositories.find((each) => each.repository.projectPath === projectPath);
   if (!summary) return undefined;
 
   return {
@@ -120,6 +134,11 @@ const reach = async (host: string, projectPath: string): Promise<Reached | undef
     branch: summary.defaultBranch,
   };
 };
+
+/** `reach` answered with a reason rather than a repository. */
+const isUnreachable = (
+  reached: Reached | UnreachableReason | undefined,
+): reached is UnreachableReason => typeof reached === "string";
 
 export async function generateMetadata({ params }: DesignAddressPageProps): Promise<Metadata> {
   const parsed = Params.safeParse(await params);
@@ -216,6 +235,15 @@ interface DesignViewProps {
  */
 async function DesignView({ host, projectPath, design, workspaceId, author }: DesignViewProps) {
   const reached = await reach(host, projectPath);
+  if (isUnreachable(reached)) {
+    // Its own shell: a board renders without one, so there is nothing to nest
+    // this inside the way the host and repository views already are.
+    return (
+      <PageShell account={<AccountPanel />}>
+        <Unreachable reason={reached} host={host} />
+      </PageShell>
+    );
+  }
   if (!reached) notFound();
 
   const { repository, branch: defaultBranch } = reached;
@@ -312,6 +340,7 @@ interface RepositoryViewProps {
 
 async function RepositoryView({ host, projectPath, workspaceId, author }: RepositoryViewProps) {
   const reached = await reach(host, projectPath);
+  if (isUnreachable(reached)) return <Unreachable reason={reached} host={host} />;
   if (!reached) notFound();
 
   const { repository, branch } = reached;
