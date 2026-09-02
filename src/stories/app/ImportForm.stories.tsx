@@ -92,7 +92,7 @@ spec:
 `,
 ].join("\n---\n");
 
-/** Empty. Preview is flat until there is something to read. */
+/** Empty. Nothing is offered until the box parses into something. */
 export const Empty: Story = {};
 
 /** The other source, whose label, placeholder and accepted file type all change. */
@@ -146,12 +146,11 @@ export const Previewed: Story = {
     // keystroke by keystroke takes longer than the test is allowed.
     await userEvent.click(paste);
     await userEvent.paste(MANIFESTS);
-    await userEvent.click(canvas.getByRole("button", { name: /^preview$/i }));
 
     await waitFor(() => {
-      // The preview replaces the button, so its absence is the signal — and a
-      // parse that silently produced nothing would leave the button in place.
-      expect(canvas.queryByRole("button", { name: /^preview$/i })).toBeNull();
+      // No click: the form reads the box as it settles. `Save and open` is what
+      // a read that produced something offers, so its arrival IS the preview.
+      expect(canvas.getByRole("button", { name: /save and open/i })).toBeInTheDocument();
     });
   },
 };
@@ -168,10 +167,9 @@ export const PartiallyMapped: Story = {
     const paste = canvas.getByRole("textbox");
     await userEvent.click(paste);
     await userEvent.paste(`${MANIFESTS}\n---\nkind: CronJob\nmetadata:\n  name: nightly-report\n`);
-    await userEvent.click(canvas.getByRole("button", { name: /^preview$/i }));
 
     await waitFor(() => {
-      expect(canvas.queryByRole("button", { name: /^preview$/i })).toBeNull();
+      expect(canvas.getByRole("button", { name: /save and open/i })).toBeInTheDocument();
     });
   },
 };
@@ -191,7 +189,7 @@ export const Opens: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("textbox"));
     await userEvent.paste(MANIFESTS);
-    await userEvent.click(canvas.getByRole("button", { name: /^preview$/i }));
+    // The read happens on its own; `findBy` is what waits for it.
     await userEvent.click(
       await canvas.findByRole("button", { name: /save and open/i }, { timeout: 10000 }),
     );

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -66,9 +66,52 @@ describe("ImportForm", () => {
     expect(textbox()).toHaveValue("kind: Deployment");
   });
 
-  it("hides the Preview button until there is something to preview", () => {
+  it("shows nothing to open until the input parses into something", () => {
     render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
 
-    expect(screen.queryByRole("button", { name: /preview/i })).toBeDisabled();
+    // There is no Preview button to disable any more — the form reads the box
+    // as it settles. An empty box has produced no read, so the only evidence
+    // is the absence of the thing a read would offer.
+    expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+  });
+
+  /**
+   * The fact `isWorthShowing` reads.
+   *
+   * Both importers hand back a canvas with one `traffic.client` on it whatever
+   * they were given, so "did this find anything" cannot be `nodes.length > 0` —
+   * which is what it was, and why unparseable JSON offered to open a design
+   * containing one client. If either importer ever stops seeding, this fails
+   * here rather than by quietly showing a preview of nothing again.
+   */
+  it("both importers seed exactly one node and no edges for nothing", async () => {
+    const [{ importTraces }, { importManifests }, { loadComponentRegistry }] = await Promise.all([
+      import("kzkt/design/otel-import/import-traces"),
+      import("kzkt/design/kubernetes-import/import-manifests"),
+      import("kzkt/registry/loader"),
+    ]);
+
+    const traced = importTraces(() => "id", "", loadComponentRegistry());
+    const declared = importManifests(() => "id", "");
+
+    expect(traced.design.nodes).toHaveLength(1);
+    expect(traced.design.edges).toHaveLength(0);
+    expect(declared.design.nodes).toHaveLength(1);
+    expect(declared.design.edges).toHaveLength(0);
+  });
+
+  it("says nothing about input that does not parse", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.paste("kind: Deployment\n  this is not");
+
+    // A half-typed manifest is a paste in progress, not a mistake to report.
+    // The error line is reserved for a failed save.
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+    });
+    expect(screen.queryByText(/could not/i)).toBeNull();
   });
 });

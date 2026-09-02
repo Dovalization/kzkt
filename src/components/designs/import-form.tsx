@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/import-traces";
@@ -68,7 +68,6 @@ interface ImportPreviewProps {
   preview: ImportResult;
   isPending: boolean;
   onConfirm: () => void;
-  onStartOver: () => void;
 }
 
 interface SourceButtonProps {
@@ -113,21 +112,94 @@ interface ImportFormProps {
   author: { name: string; email: string };
 }
 
+/**
+ * How long the input has to settle before it is read.
+ *
+ * Long enough that typing a manifest by hand does not parse on every keystroke,
+ * short enough that a paste — which is how anybody actually supplies one of
+ * these — feels immediate. A paste is a single change event, so it waits this
+ * once and no more.
+ */
+const PREVIEW_DEBOUNCE_MS = 300;
+
+/**
+ * Whether a read found anything, as against having only been handed a canvas.
+ *
+ * **Both importers seed one `traffic.client` and nothing else**, so a result is
+ * never empty and `nodes.length > 0` is always true — which is what an earlier
+ * version of this checked, and why unparseable JSON produced a preview offering
+ * to open a design with one client in it. The question is whether anything was
+ * MAPPED, and one node is the answer "no".
+ *
+ * Not `edges.length`, which looks equivalent and is not: two unrelated
+ * Deployments in a manifest set are two real nodes with nothing between them,
+ * and that is an import worth opening.
+ *
+ * `tests/components/import-form.test.tsx` pins the seeding both importers do, so
+ * this reads a fact rather than assuming one.
+ */
+const isWorthShowing = (result: ImportResult): boolean => result.design.nodes.length > 1;
+
 export function ImportForm({ workspaceId, author }: ImportFormProps) {
   const router = useRouter();
   const [source, setSource] = useState<ImportSource>("kubernetes");
   const [manifestText, setManifestText] = useState("");
-  const [preview, setPreview] = useState<ImportResult | null>(null);
+  /**
+   * A read, tied to the text it was taken from.
+   *
+   * Keyed rather than bare, because `Save and open` acts on `preview.design`:
+   * a result that outlived its input would save a design the box no longer
+   * shows. Comparing at render also means nothing has to CLEAR this — an edit
+   * stops it matching, which is the same fact and needs no effect.
+   */
+  const [read, setRead] = useState<{ text: string; result: ImportResult } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-
+  /**
+   * Which read the newest input asked for. `parse` is async — it dynamically
+   * imports a parser — so two edits in flight can resolve out of order, and
+   * the older one landing last would show a preview of text nobody has.
+   */
+  const readGeneration = useRef(0);
   const config = SOURCES[source];
+
+  /**
+   * Read the input as it settles, and show a preview only once it parses into
+   * something.
+   *
+   * There was a `Preview` button here. It made the reader ask for a thing the
+   * form could simply do — nobody pastes a trace export and then wants to NOT
+   * see what is in it — and it put the only feedback about whether the input
+   * was any good behind a click.
+   *
+   * **Nothing is said about input that does not parse.** A half-pasted export
+   * is not a mistake to report, it is a paste in progress, and an error line
+   * that appears and vanishes while somebody is still working is the nagging
+   * `docs/DESIGN.md` rules out. An import that yields no nodes shows no
+   * preview, which is the same answer for "not valid yet" and "valid and
+   * empty" — and both are honestly "there is nothing here to open".
+   */
+  useEffect(() => {
+    if (manifestText.trim().length === 0) return undefined;
+
+    const generation = ++readGeneration.current;
+    const timer = setTimeout(() => {
+      void config.parse(manifestText).then((result) => {
+        if (readGeneration.current !== generation) return;
+        if (!isWorthShowing(result)) return;
+        setRead({ text: manifestText, result });
+      });
+    }, PREVIEW_DEBOUNCE_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [manifestText, config]);
 
   const onSourceChange = (next: ImportSource) => {
     if (next === source) return;
     setSource(next);
     setManifestText("");
-    setPreview(null);
     setError(null);
   };
 
@@ -156,23 +228,11 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
 
   const onFileChosen = (file: File | undefined) => {
     if (!file) return;
-    void file.text().then((text) => {
-      setManifestText(text);
-      setPreview(null);
-    });
+    void file.text().then(setManifestText);
   };
 
-  const onManifestTextChange = (value: string) => {
-    setManifestText(value);
-    setPreview(null);
-  };
-
-  const onPreview = () => {
-    setError(null);
-    startTransition(async () => {
-      setPreview(await config.parse(manifestText));
-    });
-  };
+  /** Only ever the read that matches what is in the box now. */
+  const preview = read?.text === manifestText ? read.result : null;
 
   const onConfirm = () => {
     if (!preview) return;
@@ -224,7 +284,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
           placeholder={config.placeholder}
           value={manifestText}
           onChange={(event) => {
-            onManifestTextChange(event.target.value);
+            setManifestText(event.target.value);
           }}
         />
       </label>
@@ -241,29 +301,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
         />
       </label>
 
-      {!preview && (
-        <Button
-          size="sm"
-          className="self-start"
-          disabled={manifestText.trim().length === 0}
-          isPending={isPending}
-          pendingLabel="Reading…"
-          onClick={onPreview}
-        >
-          Preview
-        </Button>
-      )}
-
-      {preview && (
-        <ImportPreview
-          preview={preview}
-          isPending={isPending}
-          onConfirm={onConfirm}
-          onStartOver={() => {
-            setPreview(null);
-          }}
-        />
-      )}
+      {preview && <ImportPreview preview={preview} isPending={isPending} onConfirm={onConfirm} />}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
@@ -297,7 +335,7 @@ function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
   );
 }
 
-function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPreviewProps) {
+function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   // The synthesized client node is never itself something the source
   // described — placed rather than counted, the same node.label ?? component
   // convention the inspector already reads it by.
@@ -358,9 +396,6 @@ function ImportPreview({ preview, isPending, onConfirm, onStartOver }: ImportPre
       <div className="flex gap-2">
         <Button size="sm" isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>
           Save and open
-        </Button>
-        <Button size="sm" variant="outline" disabled={isPending} onClick={onStartOver}>
-          Start over
         </Button>
       </div>
     </div>
