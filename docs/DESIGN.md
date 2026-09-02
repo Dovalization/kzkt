@@ -116,9 +116,14 @@ worth knowing when estimating how fast it moves next.
 - 33 components against our 15; 23 worked examples against our 4 scenarios, seven of them
   reconstructions of real architectures — Netflix, Spotify, Discord, Uber, Twitter/X, Stripe,
   WhatsApp — labelled "teaching diagrams, not insider knowledge"
-- Chaos controls: crash a node, inject latency, force an error rate, sever a link. **This
-  retires the "unknown" above as a question about whether the gap is closing** — whatever
-  another project's tab does, a second competitor ships it
+- Chaos controls — **advertised and not wired.** The README promises "crash a node, slow it down,
+  force an error rate, or cut a specific link"; the engine implements all four as fault kinds, and
+  `Canvas.tsx` already draws a crashed or slowed node from `snapshot.activeFailures`. But
+  `injectFailure` and `clearFailure` have **no caller anywhere outside `src/sim/`** — the only
+  engine methods the interface reaches are `advance`, `reset`, `setTopology`, `snapshot` and
+  `updateNodeConfig`. The display side is built and the control side is not, so the "unknown"
+  above stands: **nobody has shipped chaos in this category yet.** Checked 2026-09-02 against a
+  clone at `3620b5b`
 - A real vendor cost catalogue — AWS, GCP, Azure, with instance types, vCPU, memory in the
   vendor's own unit, IOPS, connection ceilings, price per hour, a `pricedOn` date and a
   `source` on every figure. **See "What's left" below; this is the one that costs us
