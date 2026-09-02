@@ -66,12 +66,34 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               value={`${formatRps(state.offeredRps)} rps`}
             />
             <Reading label={capitaliseLabel("p99")} value={formatLatency(state.latencyMs)} />
-            {/* Shed and queue depth live here rather than on the face: the two
+            {/* The node's OWN queue, in the units the model carries it in.
+              `queueingMs` was computed on every solve and displayed on no
+              surface at all — the face's `waiting` row is the downstream half
+              of the same split, so the one part of a node's latency that is
+              this node's fault was the invisible one. A card could read
+              `62.0ms` beside `Queued 0` while 17 of those milliseconds were
+              this node's queue.
+
+              Time rather than a count, deliberately: the model computes a wait
+              and Little's Law would be a second derivation to get requests out
+              of it. `docs/scoping/scope-simulation-audit.md` N4. */}
+            <Reading
+              label={capitaliseLabel("in queue")}
+              value={formatLatency(state.latencyBreakdownMs?.queueingMs ?? 0)}
+            />
+            {/* Shed and the backlog live here rather than on the face: the two
               bottom slots hold two numbers and these lost the priority contest.
               Both were computed on every solve and displayed NOWHERE before
               this — a node dropping 40% of its traffic said so on no surface. */}
             <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedFraction(state))} />
-            <Reading label={capitaliseLabel("queued")} value={formatRps(state.queueDepth)} />
+            {/* `backlog`, not `queued`, and the rename is what makes the row
+              above legible. `NodeState.queueDepth` is in-flight work past
+              `concurrency` — the accept queue, which `DeclaredCapacity` calls
+              "bounded queue IN FRONT of the component". That is a different
+              queue from the one a request waits in once admitted, and two
+              adjacent rows both saying `queue` would have made the pair worse
+              rather than better. */}
+            <Reading label={capitaliseLabel("backlog")} value={formatRps(state.queueDepth)} />
           </section>
         </>
       )}

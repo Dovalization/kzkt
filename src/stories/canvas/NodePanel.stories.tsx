@@ -1,3 +1,5 @@
+import { expect, within } from "storybook/test";
+
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { components } from "@/components/canvas/registry";
 
@@ -70,4 +72,27 @@ export const Datastore: Story = { args: argsFor(NODE.records, 4) };
  */
 export const Unsolved: Story = {
   args: { ...argsFor(NODE.orders, 1), state: undefined },
+};
+
+/**
+ * The two queues, named apart.
+ *
+ * `in queue` is the node's own wait, the half of `LatencySplit` that had no
+ * surface at all — the face draws `waiting`, which is the DOWNSTREAM half, so
+ * the one part of a node's latency that is this node's own fault was the
+ * invisible one. `backlog` is `NodeState.queueDepth`, in-flight work past
+ * `concurrency`, which `DeclaredCapacity` calls the queue in FRONT of the
+ * component. Two different queues, and until this pair they read as one word
+ * and one absent number. `docs/scoping/scope-simulation-audit.md` N4.
+ */
+export const BothQueues: Story = {
+  args: argsFor(NODE.orders, 12),
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByText("In queue")).toBeVisible();
+    await expect(panel.getByText("Backlog")).toBeVisible();
+    // The word that used to stand for both.
+    await expect(panel.queryByText("Queued")).toBeNull();
+  },
 };

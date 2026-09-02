@@ -189,6 +189,17 @@ near 90% on wide components and 50% on Redis.
 
 ### 1.6 Occupancy and the queue figure
 
+**Two queues, and the inspector names them apart.** `in queue` is the node's own wait — the
+`queueingMs` half of `LatencySplit`, which was computed on every solve and drawn nowhere, while the
+face's `waiting` row drew the downstream half. So the one part of a node's latency that is this
+node's own fault was the invisible one, and a card could read 62.0ms beside `Queued 0` with 17 of
+those milliseconds being its queue. It is a TIME rather than a count, because that is the unit the
+model carries; a count would be Little's Law applied a second time.
+
+`backlog` is `NodeState.queueDepth`, in-flight work past `concurrency`, capped by the declared
+queue — the buffer `DeclaredCapacity` calls the queue in FRONT of the component. It was labelled
+`queued`, which is why the two could not be told apart.
+
 Little's Law on the **served** rate and the **mean** total wait, summed over segments: `L = Σ
 λ_c W_c`. Served, because a request refused at admission occupies nothing; the mean, because
 the law is about means and the p99 overstated occupancy by the width of the tail (about 4.6×);
@@ -518,7 +529,7 @@ signed off, not landed, so all but the last of these are still open.
 5. ~~A workload source outside the design dilutes availability.~~ **Fixed** — §5.
 6. ~~The iteration cap misreports a deep acyclic design as a loop.~~ **Fixed** — §4.
 7. Fan-out is retried as a batch in the wait and per call in load and failure — §3.4.
-8. The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue — §1.3.
+8. ~~The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue.~~ **Fixed** — §1.6.
 9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
 10. The skewed drain is fleet-sized — §2.4.
 11. ~~The `queueing` word at 0.7.~~ **Fixed** — §1.5.
