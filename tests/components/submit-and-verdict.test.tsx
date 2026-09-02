@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { ScenarioLog } from "@/components/canvas/scenario-log";
 
@@ -105,5 +106,89 @@ describe("submitting a scenario", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
+  });
+});
+
+/**
+ * Starting over, which is a different thing from starting a fresh attempt.
+ *
+ * `startFresh` re-hides the findings and leaves the board exactly as it was.
+ * That difference was invisible until a scenario was reopened in a later visit:
+ * `readAttempt` restores the saved design with no announcement, so a `hard`
+ * starter can arrive as four of its eight nodes and read as the problem rather
+ * than as your own earlier work. Nothing could get back to the authored
+ * version without submitting first, because the reset only existed behind the
+ * gate.
+ */
+describe("starting over", () => {
+  /** Node ids, so a restored design is compared by what it holds. */
+  function DesignProbe() {
+    // `useDesign` and not `useDesignStore().getState()`: the latter reads once
+    // and never re-renders, so the probe would report the design as it was at
+    // mount whatever happened afterwards — and every assertion below would pass
+    // against a stale string.
+    const nodeIds = useDesign((state) => state.design.nodes.map((node) => node.id).join(","));
+    return <output data-testid="nodes">{nodeIds}</output>;
+  }
+
+  /** Removes a node, so there is something for the reset to put back. */
+  function BreakIt() {
+    const store = useDesignStore();
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          const [first] = store.getState().design.nodes;
+          if (first)
+            store.getState().dispatch({ op: "removeNode", nodeId: first.id }, "removed it");
+        }}
+      >
+        break it
+      </button>
+    );
+  }
+
+  const mountWithProbe = () =>
+    render(
+      <CanvasProviders scene={FIXTURE_SCENARIO}>
+        <ScenarioLog />
+        <DesignProbe />
+        <BreakIt />
+      </CanvasProviders>,
+    );
+
+  it("puts the authored design back, and confirms before it does", async () => {
+    mountWithProbe();
+    await open();
+
+    const authored = screen.getByTestId("nodes").textContent;
+    expect(authored).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "break it" }));
+    expect(screen.getByTestId("nodes").textContent).not.toBe(authored);
+
+    // The confirm is the guard: `reseed` replaces the log wholesale, so there
+    // is no undo behind this and a bare button would be a one-click discard.
+    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Start over" }),
+    );
+
+    expect(screen.getByTestId("nodes").textContent).toBe(authored);
+  });
+
+  it("closes the gate, so the findings are withheld again", async () => {
+    mountWithProbe();
+    await open();
+
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(screen.getByRole("button", { name: "Start a fresh attempt" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Start over" }),
+    );
+
+    expect(screen.getByRole("button", { name: "Submit again" })).toBeInTheDocument();
   });
 });

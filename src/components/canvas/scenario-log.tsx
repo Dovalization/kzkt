@@ -7,6 +7,7 @@ import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
+import { DestructiveDialog } from "@/components/ui/dialog";
 import { SEVERITY_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -84,7 +85,7 @@ export function ScenarioLog() {
   const solution = useSolution();
   const interaction = useInteractionStore();
   const costRate = useInteraction((state) => state.costRate);
-  const { verdict, isRevealed, submit, startFresh } = useAttempts();
+  const { verdict, isRevealed, submit, startFresh, startOver } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
   if (!scenario) return null;
@@ -191,22 +192,60 @@ export function ScenarioLog() {
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               {verdict && <VerdictSnapshot verdict={verdict} />}
 
-              {isRevealed ? (
-                <>
-                  <Button variant="outline" size="sm" onClick={startFresh}>
+              <div className="flex gap-2">
+                {/* Always reachable, which is the whole point. `Start a fresh
+                    attempt` only appears once the gate is open, so a scenario
+                    reopened in a later visit — where `readAttempt` has quietly
+                    restored a saved design — had no way back to the problem as
+                    authored without submitting first. */}
+                <StartOverDialog title={scenario.title} onStartOver={startOver} />
+
+                {isRevealed ? (
+                  <Button variant="outline" size="sm" className="flex-1" onClick={startFresh}>
                     Start a fresh attempt
                   </Button>
-                </>
-              ) : (
-                <Button size="sm" onClick={submit}>
-                  {verdict ? "Submit again" : "Submit"}
-                </Button>
-              )}
+                ) : (
+                  <Button size="sm" className="flex-1" onClick={submit}>
+                    {verdict ? "Submit again" : "Submit"}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * Putting the board back to the problem as authored.
+ *
+ * A `DestructiveDialog` rather than a bare button because `reseed` replaces the
+ * document and its log wholesale — there is no undo behind this, and the store
+ * calls that shape "the recovery of last resort". No `confirmPhrase`: the work
+ * at risk is one scenario attempt in one browser, which is a smaller thing than
+ * the repository `ForgetRepository` guards, and a phrase to type on every reset
+ * would be the nagging `docs/DESIGN.md` rules out.
+ */
+function StartOverDialog({ title, onStartOver }: { title: string; onStartOver: () => void }) {
+  return (
+    <DestructiveDialog
+      trigger={
+        <Button variant="outline" size="sm">
+          Start over
+        </Button>
+      }
+      title="Start over?"
+      subject={{ icon: <Target aria-hidden className="size-7" />, name: title }}
+      consequences="This puts the scenario back to the problem as it was authored, at its own traffic. The design on the board is discarded and cannot be recovered."
+      confirmLabel="Start over"
+      // Never rendered: `reseed` is a synchronous store write, so `isPending`
+      // stays false. Required by the prop type, which was shaped around the
+      // async deletes this dialog was built for.
+      pendingLabel="Starting over…"
+      onConfirm={onStartOver}
+    />
   );
 }
 

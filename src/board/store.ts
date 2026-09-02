@@ -123,6 +123,19 @@ export interface TrafficSweepOptions {
 
 export interface InteractionState {
   camera: Camera;
+  /**
+   * Bumped when something replaces the document with one the reader has not
+   * seen, so the board can frame it.
+   *
+   * A counter rather than a flag, for the same reason `refusal.occurrence`
+   * is one: two resets in a row are two requests, and a boolean would collapse
+   * them into a state nothing fires on twice. Zero means nothing has asked.
+   *
+   * It lives here rather than in the design store because framing needs the
+   * VIEWPORT, which only the board knows — this is the request, and
+   * `board.tsx` is what can answer it.
+   */
+  framingRequest: number;
   selection: Selection;
   /**
    * What the pointer is over. Interaction state on the same reasoning as
@@ -184,6 +197,8 @@ export interface InteractionState {
    */
   snapStep: SnapStep;
   setCamera: (camera: Camera) => void;
+  /** Ask the board to frame the whole design. See `framingRequest`. */
+  requestFraming: () => void;
   setTrafficFactor: (factor: number) => void;
   /**
    * Ramp the traffic up and come back, so the board can be the readout.
@@ -279,6 +294,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
 
     return {
       camera,
+      framingRequest: 0,
       selection: EMPTY_SELECTION,
       hovered: undefined,
       trafficFactor: 1,
@@ -291,6 +307,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       snapStep: GRID_STEP,
 
       setCamera: (next) => set({ camera: next }),
+      requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
       setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
 
       sweepTraffic: (options) => {

@@ -29,7 +29,7 @@ import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
 import { InsertionMenu } from "./insertion-menu";
-import { useInteractionStore } from "./interaction-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
@@ -243,6 +243,27 @@ export function Board() {
   const onInsertRequested = useCallback((request: InsertionRequest) => {
     setInsertion(request);
   }, []);
+
+  /**
+   * Framing on demand, for a document that was replaced rather than edited.
+   *
+   * The open-time fit below happens once and deliberately does not repeat —
+   * refitting on every insertion would take the camera away from someone who
+   * put it where they wanted it. But a scenario reset swaps in a design nobody
+   * has seen, which is the same case that fit exists for and cannot be reached
+   * from where the reset happens: `AttemptProvider` has the design and no
+   * viewport. So it asks, and this answers.
+   */
+  const framingRequest = useInteraction((state) => state.framingRequest);
+  useEffect(() => {
+    if (framingRequest === 0) return;
+
+    const host = hostRef.current;
+    if (!host) return;
+
+    const framed = fitToDesign(interaction.getState().camera, designStore.getState().design, host);
+    if (framed) interaction.getState().setCamera(framed);
+  }, [framingRequest, interaction, designStore]);
 
   useEffect(() => {
     const host = hostRef.current;

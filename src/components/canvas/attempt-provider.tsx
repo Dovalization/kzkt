@@ -2,10 +2,12 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { type Attempt } from "kzkt/scenario/attempt";
 import { toVerdict, type Verdict } from "kzkt/scenario/verdict";
 
-import { useInteraction } from "./interaction-provider";
+import { useDesignStore } from "./design-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { useScenario, useSolveInput } from "./solution-provider";
 
@@ -31,6 +33,20 @@ interface AttemptState {
   isRevealed: boolean;
   submit: () => void;
   startFresh: () => void;
+  /**
+   * Put the board back to the problem as authored, and close the gate.
+   *
+   * Distinct from `startFresh`, which only re-hides the findings — the design
+   * stays exactly as it was. That difference was invisible on a scenario
+   * reopened in a later visit: `readAttempt` restores the saved design with no
+   * announcement, so a `hard` starter can arrive as four nodes of its eight and
+   * read as the problem rather than as your own earlier work.
+   *
+   * Nothing clears the stored attempt, deliberately. Autosave writes the
+   * document on a debounce, so reseeding IS the reset — and a `clearAttempt`
+   * beside it would race that write for the same file.
+   */
+  startOver: () => void;
 }
 
 const AttemptContext = createContext<AttemptState | null>(null);
@@ -42,6 +58,7 @@ const NOT_A_SCENARIO: AttemptState = {
   isRevealed: false,
   submit: () => {},
   startFresh: () => {},
+  startOver: () => {},
 };
 
 interface AttemptProviderProps {
@@ -50,8 +67,10 @@ interface AttemptProviderProps {
 
 export function AttemptProvider({ children }: AttemptProviderProps) {
   const scenario = useScenario();
+  const designStore = useDesignStore();
   const input = useSolveInput();
   const costRate = useInteraction((state) => state.costRate);
+  const interaction = useInteractionStore();
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [isRevealed, setIsRevealed] = useState(false);
 
@@ -99,6 +118,30 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
     setIsRevealed(false);
   }, []);
 
+  /*
+   * `reseed` rather than a `Command`, which is the one place this departs from
+   * invariant 8. Replacing a document wholesale is not an edit anybody made and
+   * has no inverse worth writing — the store's own word for it is "the recovery
+   * of last resort". What that costs is stated where it is chosen: the control
+   * confirms first, because this cannot be undone.
+   *
+   * The scenario's own workload comes back with the design. It is pinned while a
+   * scenario is active, so leaving the previous one would restore the problem
+   * against traffic the problem did not describe.
+   */
+  const startOver = useCallback(() => {
+    if (!scenario) return;
+
+    designStore.getState().reseed(createScenarioSeedDesign(scenario), scenario.workload);
+    setIsRevealed(false);
+
+    // The restored design is one this reader has not seen, and the camera is
+    // wherever their own version left it. `reseed` keeps the camera on purpose
+    // — it is the recovery path for a document that mostly has not moved — so
+    // the framing is asked for here rather than assumed there.
+    interaction.getState().requestFraming();
+  }, [designStore, interaction, scenario]);
+
   const value = useMemo<AttemptState>(() => {
     if (!scenario) return NOT_A_SCENARIO;
 
@@ -108,8 +151,9 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
       isRevealed,
       submit,
       startFresh,
+      startOver,
     };
-  }, [scenario, attempts, isRevealed, submit, startFresh, costRate]);
+  }, [scenario, attempts, isRevealed, submit, startFresh, startOver, costRate]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }
