@@ -176,6 +176,23 @@ theirs is physics where ours is a claim. And the two things their engine has tha
 structurally cannot: abandoned work still holding a slot, which is what makes a retry storm
 compound, and a per-request key that lets a whole chain agree which record it touched.
 
+**`scope-competitor-engine.md` is the fourteenth kind: a competitor's engine audited on its own
+terms, with no comparison in it at all.** Dated 2026-09-02. `scope-competitor-model.md` reads their
+engine against ours choice by choice, which is the right shape for deciding what to argue about and
+the wrong shape for answering "how do they model things" — a reader after the second question has to
+subtract us from every paragraph. This one answers it directly, in `docs/MODEL.md`'s sections, and
+it closes the gaps that document's §9 admitted: the five `behaviour-*.ts` modules, the heap, and
+every test file. Kept for three things. **The archetype system**, which is the largest part of their
+engine and the easiest to underestimate — 33 node kinds, each carrying a mechanism no other kind has,
+against a stated bar that a component whose only identity is its default sliders is a re-skinned
+service. **The determinism discipline**, which constrains almost every archetype and is held
+consistently enough to be worth copying as a practice: unconditional RNG draws so replay never
+depends on a slider, controllers that draw no randomness at all, and "has enough time passed"
+always asked of absolute simulated timestamps. And **the gap between the model and its
+presentation**: nearly every limitation is documented honestly at the line that causes it, and none
+of them reaches a reader who has not opened the source — including a p99 taken from at most 512
+strided samples, sitting under a README promising nothing is approximated.
+
 **`scope-competitor-hands-on.md` is the thirteenth kind: both products opened and used, side by
 side.** Dated 2026-09-02, and it exists because `CLAUDE.md` says to — _"where the only witness to a
 value is the running product, budget for looking at it."_ The same three-tier system built in each,
