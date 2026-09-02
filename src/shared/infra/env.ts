@@ -61,6 +61,17 @@ const schema = z.object({
   // Long enough that a placeholder like "changeme" cannot pass. Auth.js signs
   // session JWTs with this, so a weak value is a forgeable session.
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters").optional(),
+  /**
+   * The deployment's stable public origin.
+   *
+   * Auth.js reads this variable itself, to build an OAuth callback that matches
+   * the one registered on the app rather than whatever host the request arrived
+   * on. `metadataBase` needs the same fact for the same reason — Vercel mints a
+   * hostname per deployment, so a link preview built from the request's host
+   * would point its image at a URL that goes stale on the next push. One
+   * variable, because it is one fact: where this deployment actually lives.
+   */
+  AUTH_URL: z.string().url("AUTH_URL must be the app's origin").optional(),
   AUTH_GITHUB_ID: z.string().min(1).optional(),
   AUTH_GITHUB_SECRET: z.string().min(1).optional(),
   /**
@@ -104,6 +115,7 @@ const parseEnv = (): Env => {
   const result = schema.safeParse({
     NODE_ENV: process.env.NODE_ENV,
     AUTH_SECRET: process.env.AUTH_SECRET,
+    AUTH_URL: process.env.AUTH_URL,
     AUTH_GITHUB_ID: process.env.AUTH_GITHUB_ID,
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     AUTH_GITLAB_ID: process.env.AUTH_GITLAB_ID,

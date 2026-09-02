@@ -16,11 +16,20 @@
  * does not**. A route being cheap to render signed out is not the test; a
  * route being about the product rather than about your designs is.
  *
+ * The link preview's picture is here by that same rule rather than as an
+ * exception to it: the image describes the product, and a crawler has no
+ * session to describe it to. It is worth a line because the failure is silent
+ * — gated, `/opengraph-image.jpg` answers a crawler with a 307 to `/sign-in`
+ * while every tag pointing at it stays perfectly well-formed, so the metadata
+ * looks right in the HTML, in review and in every test, and the card renders
+ * blank in the one place it exists to work.
+ * `docs/scoping/scope-discover.md`
+ *
  * Exact matches rather than prefixes: `"/"` among the prefixes below would read
  * as exempting everything, and only work by the accident that nothing starts
  * `"//"`.
  */
-const PUBLIC_PAGES = new Set(["/"]);
+const PUBLIC_PATHS = new Set(["/", "/opengraph-image.jpg"]);
 
 const EXEMPT_PREFIXES = ["/sign-in"];
 
@@ -33,8 +42,9 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * throws if the real auth env vars aren't set, which would couple a
  * string-matching test to whatever happens to be in the local `.env`.
  *
- * Two, and only one of them is a feature: the menu at `/`, and `/sign-in` so
- * the gate's own redirect has somewhere to land.
+ * Three, and only one of them is a feature: the menu at `/`, the picture a
+ * link preview shows, and `/sign-in` so the gate's own redirect has somewhere
+ * to land.
  *
  * `/scenarios` was a third, and it went in Phase 26 — a scenario preview was
  * meant to run stateless and unauthenticated by design (`docs/MILESTONE-9.md`
@@ -44,7 +54,7 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  */
 export function isExemptRoute(pathname: string): boolean {
   return (
-    PUBLIC_PAGES.has(pathname) ||
+    PUBLIC_PATHS.has(pathname) ||
     EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );
 }

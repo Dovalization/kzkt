@@ -18,6 +18,15 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute("/")).toBe(true);
   });
 
+  /**
+   * The one assertion here that pins a REACHABILITY rather than a policy: the
+   * tags naming this image are well-formed whether or not it is exempt, so
+   * nothing else in the suite can tell a working link preview from a 307.
+   */
+  it("exempts the picture a link preview shows", () => {
+    expect(isExemptRoute("/opengraph-image.jpg")).toBe(true);
+  });
+
   it("does not exempt anything the app actually does", () => {
     // Including scenarios, which ran unauthenticated by design until Phase 26
     // reversed it — see `ROADMAP.md`, "Reopened once, on the record".

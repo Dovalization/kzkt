@@ -52,6 +52,28 @@ account and any repository" — a link preview is before the site, too.
 
 Cheaper than the landing page and arguably higher-leverage. It should not wait for it.
 
+**Landed 2026-09-01, and it was three files rather than two.** `src/app/opengraph-image.jpg`
+with its `.alt.txt` sibling, `openGraph`/`twitter` on the root layout, and `metadataBase`
+built from `AUTH_URL` — reusing the variable rather than minting a second one, because
+`.env.example` already pins it to the stable host for the identical reason a preview needs
+one: Vercel gives every deployment its own name, and a card whose image URL names a
+superseded deployment goes blank.
+
+The third file is the finding. **`proxy.ts` gated the image**, so
+`/opengraph-image.jpg` answered a crawler with a 307 to `/sign-in` — and nothing about that
+is visible from the tags, which are perfectly well-formed either way. The metadata reads
+correctly in the HTML, in review and in every test, and the card renders blank in the one
+place it exists to work. It went in `PUBLIC_PATHS` by the rule that file already states —
+_"the app's own work needs an account; describing that work does not"_ — with a test that
+pins reachability rather than policy, since no other assertion in the suite can tell the two
+apart.
+
+It is the same shape as the defect this note is about, one layer down: the picture existed
+and was not reachable. Verified the way the note argues for — `curl` with no session, 200
+and 78,117 bytes, the exact file on disk.
+
+The rest of §7 is untouched and unbuilt.
+
 ## 3. What is already built, which is most of it
 
 The demo needs no new engine work, and very little new component work:
@@ -142,8 +164,9 @@ the canvas turns out to cost more than it returns.
 
 **Phase 46 — the public canvas.** Numbering is free after 45.
 
-1. **The link preview first**, because it is earlier in the funnel, cheaper, and independent:
-   `openGraph`/`twitter` metadata plus an `opengraph-image`. Ship it alone if the rest slips.
+1. ~~**The link preview first**, because it is earlier in the funnel, cheaper, and
+   independent: `openGraph`/`twitter` metadata plus an `opengraph-image`.~~ **Shipped alone,
+   2026-09-01** — which is what "ship it alone if the rest slips" was for. See §2.
 2. **A `demo` scene arm** — `{ name: "demo"; scenarioId }`, no account, unable to reach the
    attempt store.
 3. **`readAttempt` behind `readOnly`**, matching its write.
