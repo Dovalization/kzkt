@@ -86,7 +86,7 @@ edges:
       - events
     fanout: 1
 workload:
-  rps: 5000
+  rps: 6000
   segments:
     events:
       label: Events

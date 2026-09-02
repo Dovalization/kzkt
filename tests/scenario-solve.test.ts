@@ -129,7 +129,7 @@ const statuses = (readings: ReturnType<typeof gradeSlos>) =>
  * had this since Phase 4; the two that arrived with starters get it now.
  */
 describe.each([
-  { id: "ingest.write-path", rps: 5000, split: [4850, 150] },
+  { id: "ingest.write-path", rps: 6000, split: [5820, 180] },
   { id: "checkout.fan-out", rps: 1200, split: [780, 420] },
   { id: "feed.read-path", rps: 4000, split: [3800, 200] },
 ])("$id's declared load", ({ id, rps, split }) => {
@@ -212,35 +212,72 @@ describe("the ingest scenario's starter", () => {
     expect(result.system.p99).toBeLessThan(140);
   });
 
-  it("gives way on the wait first, and on errors much later", () => {
+  it("gives way on the errors, while the wait says nothing", () => {
     /*
-     * **This scenario's lesson is currently not landing, deliberately and
-     * temporarily.** The brief asks the reader to notice latency going before
-     * errors do, and it used to: p99 failed at 1.5x while errors sat at the
-     * floor. That crossing was an artefact of congestion assuming one server —
-     * a 36-way store at 81% does not queue, so the wait no longer climbs and
-     * the p99 objective passes at every rung.
+     * The brief asks which gives way first and the answer inverted when the
+     * solver stopped assuming one server. It used to be the wait — p99 failing
+     * at 1.5x while errors sat on the floor — and that climb was the M/M/1
+     * factor charging a 36-way store single-server queueing.
      *
-     * The scenario is being re-authored to teach the same thing comparatively,
-     * sync against async on one design, rather than by watching a number climb
-     * that should not climb. Until then this pins what the model actually says,
-     * so the change is visible in the diff rather than hidden behind a
-     * threshold nudged to keep an old lesson alive.
-     * `docs/scoping/scope-queueing-discipline.md`
+     * What a wide store actually does is hold flat and then refuse, so at the
+     * doubling the brief warns about the wait has moved by TWO MILLISECONDS,
+     * 83.0 to 85.2, while seven percent of the fleet's events stop arriving.
+     * A reader watching the clock sees nothing. The 140ms budget staying green
+     * through the failure is the point of it rather than a slack threshold —
+     * an objective that passes while the system breaks is doing work.
+     * `docs/scoping/scope-simulation-audit.md`
      */
-    expect(statuses(solveStarter("ingest.write-path", 1.5).slos)).toEqual({
+    const doubling = solveStarter("ingest.write-path", 2);
+
+    expect(statuses(doubling.slos)).toEqual({
       p99: "pass",
-      errorRate: "pass",
-      costMonthly: "not-modelled",
-    });
-    // At 4x the store IS saturated, its queue is full, and every admitted
-    // request waits the whole drain — so the wait objective still gives way
-    // here. What is gone is the EARLY crossing at 1.5x, which is what made the
-    // brief's "latency first, errors much later" readable: both now go at 4x.
-    expect(statuses(solveStarter("ingest.write-path", 4).slos)).toEqual({
-      p99: "fail",
       errorRate: "fail",
       costMonthly: "not-modelled",
+    });
+    expect(doubling.result.system.p99).toBeCloseTo(85.2, 1);
+    expect(doubling.result.system.errorRate).toBeCloseTo(0.0707, 3);
+    // Held flat on the way there rather than climbing to it.
+    expect(solveStarter("ingest.write-path", 1.5).result.system.p99).toBeCloseTo(83.1, 1);
+  });
+
+  it("is repaired by the store the brief does not mention, inside the budget", () => {
+    /*
+     * The answer, and the two it beats. `events` at x2 takes the doubling with
+     * the store at 48% for $1,920 — inside the $2,000 ceiling, and the
+     * single-instance finding clears with it. At x3 the latency is identical
+     * and the bill is $2,170 before the fleet has grown at all, which is what
+     * makes "enough" different from "more".
+     *
+     * The brief's own plan — take the write off the device's clock — is the
+     * third, and it passes every objective at every rung while dropping every
+     * event the store refuses. `tests/rule-corpus.test.ts` owns that case
+     * through `async.silent-loss`; what is asserted here is that the SLOs alone
+     * cannot tell the reader which of the two is honest.
+     */
+    const scenario = scenarioOrThrow("ingest.write-path");
+    const design = createScenarioSeedDesign(scenario);
+    const withStore = (replicas: number) => ({
+      ...design,
+      nodes: design.nodes.map((node) => (node.id === "events" ? { ...node, replicas } : node)),
+    });
+    const at = (replicas: number) =>
+      solve(
+        {
+          design: withStore(replicas),
+          workload: scenario.workload,
+          registryVersion: "test",
+          trafficFactor: 2,
+        },
+        { components: COMPONENTS },
+      );
+
+    expect(statuses(gradeSlos(scenario.slos, at(2).system, 100))).toEqual({
+      p99: "pass",
+      errorRate: "pass",
+      costMonthly: "pass",
+    });
+    expect(statuses(gradeSlos(scenario.slos, at(3).system, 100))).toMatchObject({
+      costMonthly: "fail",
     });
   });
 

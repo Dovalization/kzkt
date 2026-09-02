@@ -5,8 +5,10 @@ difficulty: medium
 
 brief: >-
   Device telemetry, and every event is durably written before the device is
-  told it landed. It has held for a year. The fleet is about to double, and
-  nobody is sure whether the wait or the errors give way first.
+  told it landed. It has held for a year. The fleet is about to double, and the
+  plan is to take that write off the device's clock — make it asynchronous, stop
+  making anyone wait for the disk. Nobody is sure whether the wait or the errors
+  give way first, or whether the plan is a repair.
 
 requirements:
   - Keep the acknowledgement fast enough that devices stop retrying
@@ -125,8 +127,15 @@ starter:
     rollups: { x: 576, y: 168 }
     alerts: { x: 576, y: 336 }
 
+# 6,000 rather than 5,000, and the number is the whole reason this scenario
+# still asks a question. The store takes 12,000 writes a second on one replica
+# and the fleet offers 5,820 of them here — so the DOUBLING the brief warns
+# about lands at 11,640, just inside the ceiling and just past the point the
+# component declares it starts refusing. At 5,000 the doubling cleared the wall
+# with room and the honest answer to the brief was "you are fine", which is not
+# an exercise.
 workload:
-  rps: 5000
+  rps: 6000
   segments:
     - id: events
       label: Events
@@ -139,26 +148,39 @@ workload:
       kind: read
       rate: { share: 0.03 }
 
-# Every figure here is measured against the starter above, and every one of them
-# moved when the starter widened.
+# Every figure here is measured against the starter above, and the answer to the
+# brief's own question inverted when the solver stopped assuming one server.
 #
-# **140ms.** The starter answers in 116.5ms at 1x, 149.5ms at 1.5x and 225.2ms
-# at 2x, so the budget sits between "it has held for a year" and "the fleet
-# doubled" — and it is 140 rather than the 150 it was, because at this shape
-# 1.5x lands on 149.5 and a budget met by half a millisecond is false precision
-# in a tool whose whole claim is that it does not overclaim.
+# **0.5%, and it is the SLO that bites.** The starter sits on the 0.08% floor at
+# 1x and 1.5x, and at 2x — the doubling — it is at 7.07%. The store is at 97% of
+# a ceiling it declares it starts refusing at 90%, so it is turning events away.
 #
-# **0.5%.** Errors sit on the 0.0797% floor through 2x and reach 25.1% at 3x.
-# That is the answer to the question the brief asks: the wait gives way first,
-# at 1.5x against the errors' 3x, and by a wide margin.
+# **140ms, and it is the SLO that does NOT bite, which is the lesson.** The wait
+# at 1x is 83.0ms. At the doubling it is 85.2ms. Two milliseconds, while seven
+# percent of the fleet's events stop arriving. A thirty-six-way store does not
+# warn you by getting slower — it holds flat and then refuses — so a reader
+# watching the clock sees nothing and a reader watching the ceiling sees it
+# coming. The budget is deliberately loose enough to pass through the failure:
+# an SLO that stays green while the system breaks is doing work.
 #
-# **2000, against a starter measured at 16.7 cost units.** This is the SLO that
-# makes the two repairs differ, and both were solved to check it. Taking the
-# durable write off the device's clock answers in 131.3ms at 2x and costs
-# NOTHING — 16.7 units before and after, because it is an edge that changed
-# mode. Buying the wait back instead, at `ingest` x12 and `events` x3, answers
-# in 116.9ms and costs 27.7. So $1670 against $2770, and a $2000 budget is what
-# turns that into a stated tradeoff rather than an invisible one.
+# The old figures said the opposite — 116.5ms at 1x, 149.5 at 1.5x, and "the
+# wait gives way first, at 1.5x against the errors' 3x". That climb was the
+# M/M/1 factor charging a 36-way store single-server queueing, and it is gone.
+# `docs/scoping/scope-queueing-discipline.md`.
+#
+# **2000, against a starter measured at 16.7 cost units, and it is what rules
+# out the answer that looks best.** Three repairs, all solved:
+#
+#   - Take the write off the clock, as the brief's plan proposes. 65.0ms at
+#     every rung, errors on the floor for ever, and not a penny — every SLO
+#     passes. It also drops every event the store refuses and tells the device
+#     they landed, which is `async.silent-loss` on the board from 2x and the
+#     second requirement above in words. The plan is not a repair.
+#   - `events` at x2. 83.1ms and 0.08% through the doubling with the store at
+#     48%, $1920, and the single-instance finding clears. This is the answer.
+#   - `events` at x3. Identical latency, $2170 at 1x — over budget before the
+#     fleet has grown at all. The ceiling on the bill is what makes "enough"
+#     different from "more".
 slos:
   - metric: p99
     op: "<="
