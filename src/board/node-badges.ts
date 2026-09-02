@@ -31,10 +31,17 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  *
  * Both were dropped as marks of their own because neither was a second fact: `shed` is
  * already folded into `errorRate` — `combineFailures(baseErrorRate, shedRate)` in
- * `solver/edge.ts` — and `queued` overlapped `queueing`'s own `inFlightRatio >= 1` trigger,
+ * `solver/edge.ts` — and `queued` overlaps `queueing`'s own `inFlightRatio >= 1` trigger,
  * the exact point `queueDepth` turns positive. The number was real, just doubling a
  * word that already said it; putting it ON that word rather than beside it keeps the
  * number without the second badge.
+ *
+ * That pairing was broken between this being written and 2026-09-01, and nothing here
+ * had to change to repair it. `toStatus` also fired `queueing` on `utilisation >= 0.7`,
+ * a branch with no accept queue behind it, so the badge drew the word with no number
+ * under it — and `STATUS_MEANING` had gone on saying "throughput still has room", which
+ * is the opposite of what that branch fired on. The copy was right and the solver was
+ * wrong; the branch is gone. `docs/scoping/scope-simulation-audit.md` N6.
  *
  * A source never reaches either status — `toStatus` returns `healthy` for any node
  * with no capacity before it can check `queueing` or `shedding` — so this needs no

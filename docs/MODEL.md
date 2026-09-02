@@ -149,14 +149,14 @@ more than it can see a hot partition.
 
 ### 1.5 Status
 
-| Status      | Condition                                           | Word on the legend |
-| ----------- | --------------------------------------------------- | ------------------ |
-| `down`      | has a ceiling and zero replicas                     | Down               |
-| `idle`      | offered nothing                                     | Nothing moving     |
-| `healthy`   | no ceiling at all (a source), or none of the below  | Keeping up         |
-| `saturated` | ρ ≥ 1                                               | Losing requests    |
-| `shedding`  | ρ > `shedAbove`                                     | Refusing new work  |
-| `queueing`  | ρ ≥ 0.7 **or** in-flight ≥ `concurrency × replicas` | Waiting            |
+| Status      | Condition                                          | Word on the legend |
+| ----------- | -------------------------------------------------- | ------------------ |
+| `down`      | has a ceiling and zero replicas                    | Down               |
+| `idle`      | offered nothing                                    | Nothing moving     |
+| `healthy`   | no ceiling at all (a source), or none of the below | Keeping up         |
+| `saturated` | ρ ≥ 1                                              | Losing requests    |
+| `shedding`  | ρ > `shedAbove`                                    | Refusing new work  |
+| `queueing`  | in-flight ≥ `concurrency × replicas`               | Waiting            |
 
 **Strictly above, because `servedFraction` is.** The served rate is capped at `effectiveRps ×
 shedAbove`, so a node sitting exactly on its threshold serves everything it was offered. Read
@@ -166,10 +166,26 @@ there at every traffic level above the upstream's saturation. Two app servers of
 a chain do it, and a real board showed `Shedding 95%` beside `Shed 0.0%`, unchanged from 3× to
 16×. `docs/scoping/scope-simulation-audit.md` N9.
 
-The 0.7 was chosen when congestion at 0.7 was 3.3×. Under the current model it is 1.00 to 1.05
-on every component, so the word "Waiting" is now a headroom label rather than a modelled
-queue; the concurrency branch is the one that still means what it says. No shipped rule moves
-on it. Listed for sign-off as a wording or a threshold change.
+**One cause, and it used to have two.** `queueing` also fired on `ρ ≥ 0.7`, a threshold
+calibrated when congestion there was 3.3×. Under a model that knows a component's parallelism it
+is 1.00 to 1.05, so the word promised a queue that was not there: a real board read `Queueing 77%`
+beside `Queued 0` on a node whose tail was four tenths of a millisecond above its declared one.
+Two rules the codebase had already written settled it — `colours.ts` says a status colour means
+something is wrong, and `renderUtilisationBar` says length is how full while the icon is how bad.
+Throughput headroom is a fullness fact, and the gauge already draws it positionally with each
+component's own `shedAbove` ticked on the track. The badge's own copy had never described the
+branch either; it says "throughput still has room", which is the opposite of what it fired on.
+
+Measured before it went: four node-rungs in the corpus changed, no rule finding moved, and two
+breaking points disappeared naming nodes that never shed at any rung on the ladder.
+
+**What it costs, stated rather than buried.** Between 70% and its own shed threshold a node reads
+`healthy` while its tail runs up to about 1.4× its declared one — 5% at the worst point the
+shipped corpus reaches, more on a design that sits nearer the threshold. The gauge, its tick and
+the p99 carry that instead of the word. A threshold on congestion rather than on utilisation would
+say it properly and is the obvious follow-up; a per-component utilisation is not, because it lands
+near 90% on wide components and 50% on Redis.
+`docs/scoping/scope-simulation-audit.md` N6.
 
 ### 1.6 Occupancy and the queue figure
 
@@ -505,7 +521,7 @@ signed off, not landed, so all but the last of these are still open.
 8. The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue — §1.3.
 9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
 10. The skewed drain is fleet-sized — §2.4.
-11. The `queueing` word at 0.7 — §1.5.
+11. ~~The `queueing` word at 0.7.~~ **Fixed** — §1.5.
 12. The p50 understated at wide parallelism — §2.3.
 13. ~~A node reads `shedding` while serving every request.~~ **Fixed** — §1.5. It was the one
     defect found by opening the board rather than by reading the code, and the only one of the

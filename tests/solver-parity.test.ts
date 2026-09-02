@@ -185,6 +185,23 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * with `records` shedding 48 requests of 21,648 and no longer charged a full
  * queue for it. `docs/scoping/scope-simulation-audit.md` §2.
  *
+ * **The status stopped speaking for throughput (2026-09-01), and ONE status in
+ * this file moves.** `toStatus` marked a node `queueing` on
+ * `utilisation >= 0.7 OR inFlightRatio >= 1`. The first half is gone: the
+ * threshold was calibrated when congestion at 0.7 was 3.3×, and under a model
+ * that knows a component's parallelism it is 1.00 to 1.05 — so the word
+ * promised a queue that was not there, and a real board read `Queueing` beside
+ * `Queued 0`. The store here at 1.5× is 75% full, inflates its tail by 0.7%,
+ * sheds nothing and holds nothing, and reads `healthy` now. Every number beside
+ * it — offered, served, utilisation, latency, queue depth — is unchanged.
+ *
+ * Across the whole corpus four node-rungs moved, no rule finding moved, and two
+ * breaking points disappeared naming nodes that never shed at any rung. What it
+ * costs is stated where the branch was: between 70% and its own shed threshold
+ * a node reads `healthy` while its tail runs up to 1.4× its declared one, and
+ * the gauge, its `shedAbove` tick and the p99 are what carry that instead.
+ * `docs/scoping/scope-simulation-audit.md` N6.
+ *
  * ── A deliberate move that moves nothing here, recorded anyway ──
  *
  * A cache no longer absorbs a WRITE segment: `forwardedFraction` returns 1
@@ -371,7 +388,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.75,
       latencyMs: 18.134996698932525,
       queueDepth: 0,
-      status: "queueing",
+      status: "healthy",
     });
     assertEdgeBaseRps(result.edges, "client-api", 3000);
     assertEdgeBaseRps(result.edges, "api-db", 9000);

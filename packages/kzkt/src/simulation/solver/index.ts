@@ -9,11 +9,11 @@ export {
 export { type ModelLimit, toModelLimits } from "./edge";
 export {
   type Capacity,
+  DEFAULT_AUTOSCALE_TARGET,
   hasMeasuredServiceTime,
   nodeCongestion,
   nodeLatencyMs,
   parallelQueueingFactor,
-  QUEUEING_UTILISATION,
   resolveCapacity,
   type ResolvedCapacity,
   serviceTimeVariability,

@@ -4,7 +4,6 @@ import { toMean } from "./lognormal";
 import {
   type Capacity,
   chargedForUtilisation,
-  QUEUEING_UTILISATION,
   type ResolvedCapacity,
   writeCostMultiplier,
 } from "./node";
@@ -159,10 +158,29 @@ export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState
   // `Shedding 95%` beside `Shed 0.0%`, unchanged from 3x to 16x.
   // `docs/scoping/scope-simulation-audit.md` N9.
   if (utilisation > resolved.shedAbove) return "shedding";
-  // Little's Law: a node whose in-flight work exceeds its concurrency is
-  // queueing even with throughput headroom — which is how a healthy-looking
-  // service ends up stuck behind a saturated database it calls synchronously.
-  if (utilisation >= QUEUEING_UTILISATION || inFlightRatio >= 1) return "queueing";
+  /*
+   * Little's Law, and the ONLY cause of this status: a node whose in-flight
+   * work exceeds its concurrency is queueing even with throughput headroom,
+   * which is how a healthy-looking service ends up stuck behind a saturated
+   * database it calls synchronously.
+   *
+   * It used to fire on `utilisation >= 0.7` as well, and that half is gone.
+   * The threshold was chosen when congestion at 0.7 was 3.3×; under a model
+   * that knows how many servers a component has it is 1.00 to 1.05, so the
+   * word promised a queue that was not there — a real board read `Queueing`
+   * and `Queued 0` on a node whose tail was four tenths of a millisecond above
+   * its declared one. Two arguments the codebase had already written down
+   * settle it: `colours.ts` says a status colour means something is wrong, and
+   * `renderUtilisationBar` says length is how full while the icon is how bad.
+   * Throughput headroom is a fullness fact, and the gauge already draws it
+   * positionally with each component's own `shedAbove` ticked on the track.
+   *
+   * Measured before it went: four node-rungs in the whole corpus changed, no
+   * rule finding moved, and two breaking points disappeared that named nodes
+   * which never shed at any rung on the ladder.
+   * `docs/scoping/scope-simulation-audit.md` N6.
+   */
+  if (inFlightRatio >= 1) return "queueing";
 
   return "healthy";
 };

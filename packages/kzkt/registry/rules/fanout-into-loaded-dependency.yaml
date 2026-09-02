@@ -14,11 +14,13 @@ explain: >-
   caching one, denormalising so the second read is unnecessary — removes it
   at every traffic level at once, including the ones you have not reached.
 
-# 0.8 sits deliberately between `QUEUEING_UTILISATION` (0.7, where the
-# solver's own `queueing` status starts) and every registry component's
-# `shedAbove` (0.9-0.99): the dependency is under real strain but not yet
-# actively shedding, which fits this rule's own "which lever is cheaper"
-# framing — a cost comparison worth making early, not a failure alarm.
+# 0.8 sits deliberately below every registry component's `shedAbove` (0.9-0.99):
+# the dependency is under real strain but not yet actively shedding, which fits
+# this rule's own "which lever is cheaper" framing — a cost comparison worth
+# making early, not a failure alarm. It used to be described as sitting between
+# that band and the 0.7 at which the `queueing` status fired on throughput; that
+# status no longer has a throughput branch, so this threshold is now the only
+# thing in the product that speaks for the band below shedding.
 match:
   kind: edge
   where:

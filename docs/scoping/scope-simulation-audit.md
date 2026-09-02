@@ -177,7 +177,7 @@ shards, keySkew 0.85): drain 151.5ms against the per-replica `queueDepth / rpsPe
 per-replica reading is 103ms. The walk's own comment — "twice the machines is twice the queue
 and the same drain time" — is the cancellation the skew term breaks.
 
-**N6 — `QUEUEING_UTILISATION = 0.7` rationale stale (low numerically).** Inflation at 0.7 is
+**N6 — `QUEUEING_UTILISATION = 0.7` rationale stale (low numerically; FIXED, see §4).** Inflation at 0.7 is
 ≤ 1.003 on nine components, 1.047 on Redis, 1.031 on the vector store. The legend says
 "Waiting". No shipped rule moves: `service.blocked-not-busy` needs `utilisation < 0.5`,
 `fanout.into-loaded-dependency` uses 0.8 and cites 0.7 as "where queueing starts".
@@ -284,6 +284,53 @@ the old factor (§2); `skewPenalty`'s promise in `output.ts` (N2); `CLAUDE.md`'s
 which said the M/M/1 factor had not moved. The hardcoded `2.326` in `serviceTimeVariability` was
 going to become `lognormal.ts`'s own `toSigma`, which that file argues for; it moves a fat-tail
 fixture by 0.006% and so waits in §5 with the rest, with a comment saying why it stays.
+
+**The `queueing` word, and the rule it had been silencing (N6).** `toStatus` fired the status on
+`utilisation >= 0.7 OR inFlightRatio >= 1`. The first half is gone, so the word means one thing:
+this node holds more work than its concurrency allows, which is what the badge copy has said since
+it was written — "throughput still has room", the opposite of what the other branch fired on.
+
+Two arguments already in the codebase decided it rather than a preference. `colours.ts` states
+that a status colour anywhere means something is wrong; a node at 77% with nothing shed, no queue
+and a tail four tenths of a millisecond above its declared one is not wrong.
+`renderUtilisationBar` states that length is how full and the icon is how bad, and it already ticks
+each component's own `shedAbove` on the track — so throughput headroom is drawn positionally, per
+component, against the threshold that means something, where 0.7 was one global number describing
+no component and calibrated to a congestion of 3.3× that the model no longer produces.
+
+A new tone was considered and is not available: the ramp is tuned to a 124–191 luma band for
+deuteranopia, which puts any colour between healthy and queueing at a yellow-green indistinguishable
+from green at that lightness.
+
+Measured across the ladder before it went:
+
+- **Four node-rungs change**, all `queueing` to `healthy`: `checkout`'s ledger at 4×, `feed`'s posts
+  and authors at 6×, `ingest`'s events at 2×. Every one between 76% and 81%, nothing shed, no
+  queue, latency within 5% of unloaded.
+- **No rule finding moves.**
+- **Two breaking points disappear** — `checkout`'s mailer and `ingest`'s firehose — naming nodes
+  that never shed or saturate at any rung on the ladder.
+
+**And it turns on a rule that had never fired.** `service.blocked-not-busy` carried
+`utilisation < 0.5` as a margin below the 0.7 ambiguity line, and every genuinely blocked node in
+the corpus sits between 57% and 67% — inside the margin. The guard written to disambiguate the word
+was the only thing stopping the rule from ever explaining it.
+
+**The guard was re-anchored rather than removed, and the corpus caught the difference.** Dropping it
+outright made the rule fire on a node blocked AND at 89% of its own ceiling, where "not busy" is a
+lie; `tests/rule-corpus.test.ts` had that case pinned. It is `utilisation < 0.7` now, which is a
+claim about throughput headroom rather than a margin below a threshold that no longer exists. The
+rule fires on `checkout`'s orders, `feed`'s feed and `ingest`'s ingest, blocked with a third of
+their throughput unused and saying nothing until now.
+
+`QUEUEING_UTILISATION` had two jobs and now has one, so it is `DEFAULT_AUTOSCALE_TARGET`. Same
+value, and it was never really about queueing: 70% is where a scaler is conventionally held.
+
+**What it costs, recorded rather than buried.** Between 70% and its own shed threshold a node reads
+`healthy` while its tail runs up to about 1.4× its declared one — 5% at the worst point the shipped
+corpus reaches. A threshold on congestion rather than on utilisation would say that properly, and is
+the follow-up; a per-component utilisation is not, since it lands near 90% on wide components and
+50% on Redis.
 
 **The four that needed no sign-off, because none of them moves a number on valid input (P1, P2,
 P5).** A workload segment whose `source` names no node is dropped by `entryRates` rather than
@@ -397,7 +444,7 @@ Ranked by severity × confidence. "Moves" is the blast radius on the shipped cor
 | ~~5~~  | ~~Drop workload sources not in the design from `entryRates`, and raise a `solve.segment-source-missing` finding~~ — **LANDED**, see §4 (P1)                                                             | S    | nothing on valid input                                                                                                                         | Do it; a defect fix rather than a model change.                                                                                                |
 | ~~6~~  | ~~`divergenceAt` requires ρ ≥ 1 before it says over-capacity; `did-not-converge` says "loop" only when `cycleNodeIds` is non-empty~~ — **LANDED**, see §4 (P2)                                          | S    | unsettled outputs only                                                                                                                         | Do it.                                                                                                                                         |
 | 7      | Per-replica drain, `queueDepth / rpsPerReplica`, write-charged for a primary (N5)                                                                                                                       | S    | `feed`'s `posts` at 8×: 169.5 → 103ms; nothing unskewed                                                                                        | Do it with 1; both are "the queue is per replica".                                                                                             |
-| 8      | The `queueing` word at 0.7: rename the utilisation branch ("busy") and keep "queueing" for the concurrency branch, or derive the threshold from the model (N6)                                          | S–M  | status on every node between 0.7 and `shedAbove`; several parity pins; the breaking-point rung on wide components                              | Rename. A threshold derived from inflation would put the word at ρ ≈ 0.9 on wide components and 0.5 on Redis, which is right and hard to read. |
+| ~~8~~  | ~~The `queueing` word at 0.7~~ — **LANDED**, see §4: rename the utilisation branch ("busy") and keep "queueing" for the concurrency branch, or derive the threshold from the model (N6)                 | S–M  | status on every node between 0.7 and `shedAbove`; several parity pins; the breaking-point rung on wide components                              | Rename. A threshold derived from inflation would put the word at ρ ≈ 0.9 on wide components and 0.5 on Redis, which is right and hard to read. |
 | 9      | Fan-out retried per call in the wait: apply `q^(1/N)` to the retried total's CDF rather than retry the widened pair (E3)                                                                                | M    | `checkout.fan-out`'s records edge, roughly −10% p50 / +10% p99                                                                                 | Do it after 3, which touches the same function.                                                                                                |
 | 10     | Quantile-of-sum congestion: the fitted service distribution convolved with the two-point-exponential M/M/c wait, read at each track (§1)                                                                | M    | p99 down 5–24% and p50 up 2–8% at ρ ≥ 0.9 on wide components; exact at c = 1; every parity latency above ρ ≈ 0.8                               | Worth it; it is the one change that fixes an unsafe-direction number and the safe-direction overstatement at once. Needs its own testbed row.  |
 | 11     | `c` and both Little's Law checks on the mean (N7)                                                                                                                                                       | S    | congestion at 0.9 down 0.6–13 points; the registry's `concurrency` floor rises 14–35%                                                          | Not yet. Unsafe direction, small, and the schema checks would tighten on every component at once.                                              |

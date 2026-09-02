@@ -74,9 +74,9 @@ export const NodeInstance = z.object({
     .object({
       maxReplicas: z.number().int().min(1),
       /**
-       * What the scaler holds, as a fraction. Absent takes the model's own
-       * notion of comfortable — `QUEUEING_UTILISATION`, above which a node is
-       * visibly working rather than coasting.
+       * What the scaler holds, as a fraction. Absent takes
+       * `DEFAULT_AUTOSCALE_TARGET` — 70%, the conventional hold, with room for
+       * a spike above it.
        */
       targetUtilisation: z.number().gt(0).max(1).optional(),
     })

@@ -4,7 +4,7 @@ severity: warn
 title: Blocked, not busy
 
 message: >-
-  This node is queueing while its own utilisation is low — its workers are
+  This node is queueing while it has throughput to spare — its workers are
   waiting, not working.
 
 explain: >-
@@ -14,14 +14,19 @@ explain: >-
   service has room. The number to read is not this node's percentage — it is what this
   node is waiting on.
 
-# `statusFrom` (src/simulation/solver/node.ts) marks a node `queueing` on
-# `utilisation >= 0.7 OR inFlightRatio >= 1` — two independent causes,
-# throughput and concurrency occupancy. Requiring `utilisation < 0.5` here
-# isolates the concurrency-bound case with a clean margin below that 0.7
-# ambiguity line, which is what makes "queueing" and "low utilisation" read
-# as a paradox rather than a contradiction — a node can only get here via
-# the concurrency branch.
+# `toStatus` marks a node `queueing` on `inFlightRatio >= 1` and nothing else
+# now, so the status alone already IS the concurrency-bound case — the job the
+# old `utilisation < 0.5` was doing. What the bound still has to do is keep the
+# MESSAGE true: "not busy" is a lie about a node that is blocked AND at 89% of
+# its own ceiling, where both constraints are nearly binding.
 #
+# So it is a claim about throughput headroom rather than a margin below an
+# ambiguity line, and 0.5 was too tight for the claim it was making. This rule
+# had never fired on a shipped scenario: every genuinely blocked node in the
+# corpus sits between 57% and 67%, inside the old margin. At 0.7 it fires on
+# `checkout`'s orders, `feed`'s feed and `ingest`'s ingest — blocked, with a
+# third of their throughput unused, and saying nothing until now.
+# `docs/scoping/scope-simulation-audit.md` N6.
 # `archetype: [service, proxy]` because both model bounded `concurrency` the
 # same way — a proxy holding synchronous calls open exhibits the identical
 # symptom a service does. This rule shipped in Phase 3 against `service`
@@ -33,7 +38,7 @@ match:
     node:
       archetype: [service, proxy]
       status: queueing
-      utilisation: { lt: 0.5 }
+      utilisation: { lt: 0.7 }
 
 # This node's own utilisation and status are last-pass numbers at an
 # unsettled solve, the same reasoning `solve.retry-storm` already applies to

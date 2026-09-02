@@ -1,6 +1,6 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { isSettled } from "kzkt/simulation/output";
-import { QUEUEING_UTILISATION, solve, toModelLimits } from "kzkt/simulation/solver";
+import { solve, toModelLimits } from "kzkt/simulation/solver";
 import { combineFailures } from "kzkt/simulation/solver/edge";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -176,9 +176,10 @@ describe("saturation", () => {
 
       expect(second.utilisation).toBe(shedAbove);
       expect(second.servedRps).toBe(second.offeredRps);
-      // `queueing`, and the word is earned: 36 servers at 95% inflate the tail
-      // to 62ms against a declared 45ms. What it is not doing is shedding.
-      expect(second.status).toBe("queueing");
+      // Not a shedder. `healthy` is what a node ON its threshold reads now that
+      // the status has no throughput branch — the tail is 62ms against a
+      // declared 45, which the gauge and the p99 carry rather than the word.
+      expect(second.status).toBe("healthy");
     });
   });
 
@@ -269,9 +270,12 @@ describe("saturation", () => {
     const reading = ledgerAt(3400);
     const writing = ledgerAt(3400, "write");
 
+    // The LATENCY is the discriminator, not the status: both read `healthy`,
+    // because neither is blocked and the status no longer speaks for
+    // throughput. 85% of a primary against 42.5% of a fleet, and only the first
+    // queues.
     expect(reading?.servedRps).toBe(writing?.servedRps);
-    expect(reading?.status).toBe("healthy");
-    expect(writing?.status).toBe("queueing");
+    expect(reading?.utilisation).toBeCloseTo((writing?.utilisation ?? 0) / 2, 6);
     expect(reading?.latencyMs).toBeCloseTo(32.0004, 3);
     expect(writing?.latencyMs).toBeCloseTo(35.0683, 3);
   });
@@ -600,8 +604,12 @@ describe("backpressure", () => {
     if (!api) throw new Error("api should be in the result");
 
     expect(result.nodes.db?.status).toBe("saturated");
-    // Comfortable on its own account — well under the utilisation threshold.
-    expect(api.utilisation).toBeLessThan(QUEUEING_UTILISATION);
+    // Comfortable on its own account — well under the shed threshold its own
+    // component declares, which is the only utilisation line that means
+    // anything now that the status has no throughput branch.
+    expect(api.utilisation).toBeLessThan(
+      REGISTRY.get("compute.app_server")?.capacity?.shedAbove ?? 1,
+    );
     // And queueing anyway, because of what it is waiting for.
     expect(api.status).toBe("queueing");
     expect(api.queueDepth).toBeGreaterThan(0);

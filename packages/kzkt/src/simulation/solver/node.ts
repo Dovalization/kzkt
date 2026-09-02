@@ -348,8 +348,17 @@ function resolveServiceTime(
 
 // ── What the fleet can absorb, and how a shard skew eats into it ────
 
-/** Above this a node is visibly working rather than coasting. */
-export const QUEUEING_UTILISATION = 0.7;
+/**
+ * What an autoscaling fleet holds when the design states no target of its own.
+ *
+ * It was `QUEUEING_UTILISATION` and it had two jobs: this one, and the
+ * threshold at which `toStatus` called a node `queueing`. The second is gone —
+ * see `toStatus` — and a constant named for the job it no longer does is worse
+ * than one named for the job it has. The VALUE is unchanged and was never
+ * really about queueing anyway: 70% is where a scaler is conventionally held,
+ * with room for a spike above it.
+ */
+export const DEFAULT_AUTOSCALE_TARGET = 0.7;
 
 export interface Capacity {
   /** Requests per second the node can serve, after any shard penalty. */
@@ -480,7 +489,7 @@ export function scaledReplicas(
   const policy = node.autoscale;
   if (!policy) return node.replicas;
 
-  const target = policy.targetUtilisation ?? QUEUEING_UTILISATION;
+  const target = policy.targetUtilisation ?? DEFAULT_AUTOSCALE_TARGET;
   const perReplica = resolved.rpsPerReplica * target;
   const needed = perReplica > 0 ? Math.ceil(offeredRps / perReplica) : node.replicas;
 

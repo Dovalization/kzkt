@@ -93,14 +93,24 @@ describe("breakingPoints", () => {
   });
 
   it("reports the first strain rather than the first failure", () => {
-    // `queueing`, not `saturated`. A node crosses QUEUEING_UTILISATION well
-    // before it crosses 100%, and the earlier signal is the more useful answer:
-    // "the store starts queueing at 1.5x" leaves room to act, where "saturates
-    // at 2x" is a report on a decision already made.
-    const [first] = sweep(CHAIN);
+    /*
+     * The api gives way at 4x as `queueing` — blocked behind the saturated
+     * store, at 44% of its own ceiling — and does not saturate on its own
+     * account until 12x. Eight rungs of warning, and the earlier signal is the
+     * more useful answer: "the app server starts queueing at 4x" leaves room to
+     * act, where "saturates at 12x" is a report on a decision already made.
+     *
+     * This used to be asserted on the STORE, which crossed a 0.7 utilisation
+     * threshold at 1.5x and was reported as strain for it. That branch is gone
+     * — a 36-way store at 75% inflates its tail by 1% — so the store now goes
+     * straight from healthy at 1.5x to saturated at 2x, and the ladder has no
+     * rung inside its shedding band. The claim survives on the node where the
+     * strain is real. `docs/scoping/scope-simulation-audit.md` N6.
+     */
+    const api = sweep(CHAIN).find((point) => point.nodeId === "api");
 
-    expect(first?.status).toBe("queueing");
-    expect(first?.nodeId).toBe("db");
+    expect(api?.status).toBe("queueing");
+    expect(api?.atTrafficFactor).toBe(4);
   });
 
   it("breaks a tie on how full each one is, not on design order", () => {
