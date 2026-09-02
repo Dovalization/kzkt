@@ -524,6 +524,48 @@ carries an explain, and spends no colour in a band where nothing is refused; and
 already states the same fact as a number, per node, with no threshold at all. **Re-ask when a
 component with genuinely low parallelism enters the registry.**
 
+## 4c. Measured and not landed — the quantile of the sum
+
+§1's correction left an obvious repair: stop multiplying both quantiles by a MEAN factor and read
+each off the sum of the wait and the service. The wait's distribution is known — zero with
+probability `1 − C`, an exponential otherwise — the service is already fitted, and means and
+variances add, so a moment-matched log-normal reads either quantile in closed form with no
+iteration. `testbeds/quantile-of-sum.mjs` builds both forms and checks them against the same
+virtual-clock M/G/c, 160 readings over four service shapes, five parallelisms and four loads.
+
+**It is a clear win exactly where the model is told the truth about variability, and no help
+where it is not.** Mean and worst absolute error, both tracks:
+
+| service p99/p50 |               `Cs²` |              today |   quantile of the sum |
+| --------------- | ------------------: | -----------------: | --------------------: |
+| 6.93            |                1.00 |   6.6% · worst 32% |  **3.3% · worst 19%** |
+| 20              |                4.25 | 22.6% · worst 100% | **13.5% · worst 76%** |
+| 3.75            | 0.38 (floored to 1) |  12.4% · worst 72% |     11.7% · worst 72% |
+| 1.5             | 0.03 (floored to 1) | 26.7% · worst 158% |    30.5% · worst 158% |
+
+The top two rows are where `serviceTimeVariability` passes the declared shape through. The bottom
+two are where it floors `Cs²` at 1 — which every shipped component hits, since the widest ratio in
+the registry is 6.0.
+
+**The two are entangled, and that is the finding.** Run the same grid with the floor OFF and the
+current form understates a tight service's p99 by 48% to 67% at `p99/p50 = 1.5`, where the sum form
+holds between −14% and +13%. Put the floor back and the current form's error drops to 27% mean —
+because forcing `Cs² = 1` on a service whose real value is 0.03 OVERSTATES congestion by about as
+much as the multiplicative form understates the tail. **Two wrongs partially cancelling**, which is
+why replacing one of them alone makes the tight-service case slightly worse rather than better.
+
+**Not landed.** On the registry as it ships the change buys nothing: every component is in the
+floored regime, where the two forms are within a percentage point of each other. Where it buys a
+lot is a design built from a trace import — measured pairs earn the variability term, which is
+CLAUDE.md's sizing claim as arithmetic — and there it roughly halves the error on both tracks.
+
+**The terms to re-ask on.** Taking it means taking the floor with it, and the floor is a
+deliberate, recent decision (§13): a guessed tail must not buy the model headroom, and it is what
+keeps the corpus honest about numbers nobody measured. Re-ask when a component ships
+`benchmarked`, or when enough designs arrive from traces that the measured path is the common one
+rather than the exception. The price is unchanged from §5: every loaded latency in the corpus
+moves, and the crossings re-derive.
+
 ## 5. Waiting for sign-off — each moves a solver number
 
 Ranked by severity × confidence. "Moves" is the blast radius on the shipped corpus.
@@ -539,7 +581,7 @@ Ranked by severity × confidence. "Moves" is the blast radius on the shipped cor
 | 7      | Per-replica drain, `queueDepth / rpsPerReplica`, write-charged for a primary (N5)                                                                                                                       | S    | `feed`'s `posts` at 8×: 169.5 → 103ms; nothing unskewed                                                                                        | Do it with 1; both are "the queue is per replica".                                                                                             |
 | ~~8~~  | ~~The `queueing` word at 0.7~~ — **LANDED**, see §4: rename the utilisation branch ("busy") and keep "queueing" for the concurrency branch, or derive the threshold from the model (N6)                 | S–M  | status on every node between 0.7 and `shedAbove`; several parity pins; the breaking-point rung on wide components                              | Rename. A threshold derived from inflation would put the word at ρ ≈ 0.9 on wide components and 0.5 on Redis, which is right and hard to read. |
 | ~~9~~  | ~~Fan-out retried per call~~ — **LANDED**, see §4 in the wait: apply `q^(1/N)` to the retried total's CDF rather than retry the widened pair (E3)                                                       | M    | `checkout.fan-out`'s records edge, roughly −10% p50 / +10% p99                                                                                 | Do it after 3, which touches the same function.                                                                                                |
-| 10     | Quantile-of-sum congestion: the fitted service distribution convolved with the two-point-exponential M/M/c wait, read at each track (§1)                                                                | M    | p99 down 5–24% and p50 up 2–8% at ρ ≥ 0.9 on wide components; exact at c = 1; every parity latency above ρ ≈ 0.8                               | Worth it; it is the one change that fixes an unsafe-direction number and the safe-direction overstatement at once. Needs its own testbed row.  |
+| ~~10~~ | ~~Quantile-of-sum congestion~~ — **MEASURED, not landed**, see §4c: the fitted service distribution convolved with the two-point-exponential M/M/c wait, read at each track (§1)                        | M    | p99 down 5–24% and p50 up 2–8% at ρ ≥ 0.9 on wide components; exact at c = 1; every parity latency above ρ ≈ 0.8                               | Worth it; it is the one change that fixes an unsafe-direction number and the safe-direction overstatement at once. Needs its own testbed row.  |
 | 11     | `c` and both Little's Law checks on the mean (N7)                                                                                                                                                       | S    | congestion at 0.9 down 0.6–13 points; the registry's `concurrency` floor rises 14–35%                                                          | Not yet. Unsafe direction, small, and the schema checks would tighten on every component at once.                                              |
 | ~~12~~ | ~~Report the M/M/c queue on the card~~ — **LANDED as a TIME**, see §4, `L_q = served × E[S] × (inflation − 1)`, beside or instead of the thread-pool overflow (N4)                                      | M    | `queueDepth` on every loaded node                                                                                                              | Beside, labelled; the two are different queues.                                                                                                |
 | 13     | Headline `p95` per segment, then max (P4)                                                                                                                                                               | S    | `system.p95` where the p50 and p99 segments differ                                                                                             | Do it.                                                                                                                                         |

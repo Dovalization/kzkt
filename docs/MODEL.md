@@ -303,9 +303,12 @@ Two regimes, and the mechanism differs between them:
   (`storage.vector` at c = 15 the worst, about 40% at 0.95) and **understates the p50 by 2–8%**.
 
 The p50 understatement is the first number in the model known to err in the unsafe direction.
-It is small, it is at ρ ≥ 0.9, and it is recorded. A quantile-of-sum reading — the fitted
-service distribution convolved with the two-point-exponential M/M/c wait — would be right in
-both regimes and is listed as an opportunity. The additive column shows why it cannot simply
+It is small, it is at ρ ≥ 0.9, and it is recorded. A quantile-of-sum reading — the fitted service distribution convolved with the two-point-exponential
+M/M/c wait — would be right in both regimes, and was **measured and declined**: it roughly halves
+the error where `Cs²` is passed through, and helps nothing on the registry as it ships, because the
+variability floor (§2.1) already overstates congestion on a tight service by about as much as the
+multiplicative form understates its tail. The two are entangled and only move together.
+`docs/scoping/scope-simulation-audit.md` §4c. The additive column shows why it cannot simply
 replace the multiplicative one: at one server it understates the p99 by 3.5×.
 
 ### 2.4 The drain plateau, and the shed band
@@ -567,7 +570,7 @@ signed off, not landed, so all but the last of these are still open.
 9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
 10. The skewed drain is fleet-sized — §2.4.
 11. ~~The `queueing` word at 0.7.~~ **Fixed** — §1.5.
-12. The p50 understated at wide parallelism — §2.3.
+12. The p50 understated at wide parallelism — §2.3. Its repair was measured and declined (§4c of the audit): it is entangled with the variability floor and the two only move together.
 13. ~~A node reads `shedding` while serving every request.~~ **Fixed** — §1.5. It was the one
     defect found by opening the board rather than by reading the code, and the only one of the
     thirteen whose repair moved nothing in the test suite.
