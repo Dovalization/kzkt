@@ -28,8 +28,18 @@ const OtelAttribute = z.object({
  */
 const OtelTimestamp = z.union([z.string(), z.number()]).optional();
 
+/**
+ * `SpanKind`, as proto3 JSON writes an enum: the NAME by default
+ * (`"SPAN_KIND_CLIENT"`), an integer where an exporter emits the wire value.
+ * Both are read and neither is trusted — an unknown spelling normalises to
+ * `unspecified`, which counts as the service's own work, because that is what
+ * an export carrying no kind at all has always meant here.
+ */
+const OtelRawSpanKind = z.union([z.string(), z.number()]).optional();
+
 const OtelRawSpan = z.object({
   spanId: z.string(),
+  kind: OtelRawSpanKind,
   /**
    * A root span's parent renders as `""`, not as an absent key: proto3
    * serialises an empty `bytes` field rather than omitting it. Normalised to
@@ -67,10 +77,42 @@ const SERVICE_NAME_ATTRIBUTE = "service.name";
  * is pre-resolved to a string map rather than carried as the wire's
  * `{key, value}[]`, since every lookup here asks the same question of it.
  */
+/**
+ * What a span says it was doing, which decides whose work its duration is.
+ *
+ * `client` and `producer` are calls the service MADE. Their duration is the
+ * far end plus the wire, and counting them as the caller's own work is what
+ * `timing.ts` refuses to do — see `isOwnWork` there for the measurement that
+ * made this field necessary.
+ */
+export type OtelSpanKind =
+  "unspecified" | "internal" | "server" | "client" | "producer" | "consumer";
+
+/** Both spellings OTLP JSON uses, by the wire value the proto assigns. */
+const SPAN_KINDS: Record<string, OtelSpanKind> = {
+  "0": "unspecified",
+  "1": "internal",
+  "2": "server",
+  "3": "client",
+  "4": "producer",
+  "5": "consumer",
+  SPAN_KIND_UNSPECIFIED: "unspecified",
+  SPAN_KIND_INTERNAL: "internal",
+  SPAN_KIND_SERVER: "server",
+  SPAN_KIND_CLIENT: "client",
+  SPAN_KIND_PRODUCER: "producer",
+  SPAN_KIND_CONSUMER: "consumer",
+};
+
+const toSpanKind = (raw: string | number | undefined): OtelSpanKind =>
+  raw === undefined ? "unspecified" : (SPAN_KINDS[String(raw)] ?? "unspecified");
+
 export interface OtelSpan {
   spanId: string;
   parentSpanId: string | undefined;
   serviceName: string;
+  /** Resolved from the wire's two spellings; `unspecified` when absent. */
+  kind: OtelSpanKind;
   attributes: Record<string, string>;
   /**
    * How long this span took, in milliseconds, when the export said.
@@ -184,6 +226,7 @@ export function parseTraces(traceJsonText: string): OtelSpan[] {
           spanId: span.spanId,
           parentSpanId: span.parentSpanId || undefined,
           serviceName,
+          kind: toSpanKind(span.kind),
           attributes: stringAttributes(span.attributes),
           durationMs: toDurationMs(span),
         })),

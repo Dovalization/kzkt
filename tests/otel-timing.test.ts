@@ -2,7 +2,7 @@ import { observedServiceTimes } from "kzkt/design/otel-import/timing";
 import { parseTraces } from "kzkt/design/otel-import/trace";
 import { describe, expect, it } from "vitest";
 
-import type { OtelSpan } from "kzkt/design/otel-import/trace";
+import type { OtelSpan, OtelSpanKind } from "kzkt/design/otel-import/trace";
 
 /**
  * The half of a trace the importer used to throw away.
@@ -18,7 +18,8 @@ const span = (
   serviceName: string,
   parentSpanId: string | undefined,
   durationMs: number | undefined,
-): OtelSpan => ({ spanId, serviceName, parentSpanId, attributes: {}, durationMs });
+  kind: OtelSpanKind = "server",
+): OtelSpan => ({ spanId, serviceName, parentSpanId, attributes: {}, durationMs, kind });
 
 describe("span durations, off the wire", () => {
   /** One OTLP export, written the way proto3's JSON mapping writes one. */
@@ -85,6 +86,35 @@ describe("span durations, off the wire", () => {
     expect(parsed?.durationMs).toBeUndefined();
   });
 
+  it("reads a kind written either way proto3 writes an enum", () => {
+    // The enum NAME is proto3's default JSON mapping; the integer is what
+    // several exporters emit anyway — the same split the timestamps have. An
+    // unknown spelling lands on `unspecified` rather than throwing, so a
+    // future SpanKind cannot make an export unreadable.
+    const kinds = parseTraces(
+      JSON.stringify({
+        resourceSpans: [
+          {
+            resource: { attributes: [{ key: "service.name", value: { stringValue: "api" } }] },
+            scopeSpans: [
+              {
+                spans: [
+                  { spanId: "a", kind: "SPAN_KIND_CLIENT" },
+                  { spanId: "b", kind: 3 },
+                  { spanId: "c", kind: "SPAN_KIND_SERVER" },
+                  { spanId: "d", kind: "SPAN_KIND_FROM_THE_FUTURE" },
+                  { spanId: "e" },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ).map((span) => span.kind);
+
+    expect(kinds).toEqual(["client", "client", "server", "unspecified", "unspecified"]);
+  });
+
   it("refuses a pair that does not go forwards", () => {
     // A negative duration is a clock, not a span.
     const [parsed] = parseTraces(exportWith("1700000000045000000", "1700000000000000000"));
@@ -113,6 +143,67 @@ describe("observedServiceTimes", () => {
       { serviceName: "orders", samples: 1, p50Ms: 7, p99Ms: 7 },
       { serviceName: "gateway", samples: 1, p50Ms: 5, p99Ms: 5 },
     ]);
+  });
+
+  /**
+   * The defect this file's `kind` argument exists for.
+   *
+   * A service emits one server span per request and a client span per call it
+   * makes, and every one of them carries that service's `service.name`. A
+   * client span has no children, so exclusive time leaves its whole duration —
+   * which is the far end plus the wire. Counted as own work it drags the
+   * measured pair toward whichever dependency is fastest.
+   *
+   * Found by importing 600 realistic spans and reading the preview: 4.3ms
+   * against a true 18ms, four times low, in the unsafe direction.
+   * `docs/scoping/scope-competitor-hands-on.md` §18.
+   */
+  it("does not count a call the service made as work the service did", () => {
+    const spans = [
+      span("root", "api", undefined, 30, "server"),
+      span("db", "api", "root", 20, "client"),
+      span("cache", "api", "root", 1, "client"),
+    ];
+
+    const [api] = observedServiceTimes(spans);
+
+    // 30 less its two children, and nothing else. Were the client spans
+    // counted, the three samples would be [1, 9, 20] and the median 9.
+    expect(api?.samples).toBe(1);
+    expect(api?.p50Ms).toBe(9);
+  });
+
+  it("still subtracts a call it made from the span that waited on it", () => {
+    // The exclusion is at the sampling step, not before the subtraction: a
+    // server span's exclusive time is its duration MINUS those same children,
+    // so filtering them out earlier would report the whole 30.
+    const spans = [
+      span("root", "api", undefined, 30, "server"),
+      span("db", "api", "root", 20, "client"),
+    ];
+
+    expect(observedServiceTimes(spans)[0]?.p50Ms).toBe(10);
+  });
+
+  it("counts a consumer's work, which is its own, and not a producer's send", () => {
+    const spans = [
+      span("consume", "worker", undefined, 40, "consumer"),
+      span("publish", "worker", undefined, 5, "producer"),
+    ];
+
+    const [worker] = observedServiceTimes(spans);
+
+    expect(worker?.samples).toBe(1);
+    expect(worker?.p50Ms).toBe(40);
+  });
+
+  it("counts a span whose export states no kind, which is how one always read", () => {
+    // An exporter that omits `kind` has always been read as own work, and
+    // turning that into a silent absence would be a worse trade than the
+    // mis-measurement it replaces.
+    const spans = [span("a", "api", undefined, 12, "unspecified")];
+
+    expect(observedServiceTimes(spans)[0]?.samples).toBe(1);
   });
 
   it("subtracts direct children only, never a grandchild twice", () => {

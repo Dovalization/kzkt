@@ -36,6 +36,34 @@ import type { OtelSpan } from "./trace";
  * Direct children only. A grandchild's time is already inside its parent's
  * duration, so subtracting it again would take it off twice.
  */
+/**
+ * Whether this span's duration is the service's OWN work.
+ *
+ * A `client` or `producer` span is a call the service MADE: it has no children
+ * in the export, so the exclusive-time subtraction below leaves its whole
+ * duration — which is the far end plus the wire, and belongs to neither this
+ * service's capacity nor its service time.
+ *
+ * **Measured, not reasoned.** A 600-span export where `checkout-api` emitted
+ * one server span and three client spans per trace reported a p50 of 4.3ms
+ * against a true 18ms of own work, because 360 of its 480 samples were the
+ * durations of calls to postgres, redis and kafka. Four times low, and low is
+ * the unsafe direction: a service that reads faster reads as having more
+ * headroom than it has. `docs/scoping/scope-competitor-hands-on.md` §18.
+ *
+ * `unspecified` counts, deliberately. An export that omits `kind` entirely has
+ * always been read this way, and refusing those spans would turn a silent
+ * mis-measurement into a silent absence of one.
+ *
+ * What this does NOT do is give those durations to the dependency they timed.
+ * The trace measured postgres and the number is still thrown away — the store
+ * keeps its registry default, and the preview says `assumed` for it, honestly.
+ * That is the larger half and it is a modelling decision rather than a parse:
+ * a caller's view of a dependency includes the wire, which is not the same
+ * quantity as the dependency's own `serviceTimeMs`.
+ */
+const isOwnWork = (span: OtelSpan): boolean => span.kind !== "client" && span.kind !== "producer";
+
 const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, number[]> => {
   const childDurationBySpan = new Map<string, number>();
   spans.forEach((span) => {
@@ -49,6 +77,7 @@ const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, number[]> =
   const byService = new Map<string, number[]>();
   spans.forEach((span) => {
     if (span.durationMs === undefined) return;
+    if (!isOwnWork(span)) return;
 
     /*
      * Clamped at zero, and the clamp is load-bearing rather than defensive.

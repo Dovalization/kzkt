@@ -16,7 +16,15 @@ const span = (
   serviceName: string,
   parentSpanId?: string,
   attributes: Record<string, string> = {},
-): OtelSpan => ({ spanId, serviceName, parentSpanId, attributes, durationMs: undefined });
+): OtelSpan => ({
+  spanId,
+  serviceName,
+  parentSpanId,
+  attributes,
+  durationMs: undefined,
+  // Topology, not timing: these files never reach `observedServiceTimes`.
+  kind: "server",
+});
 
 describe("inferEdges", () => {
   it("finds a single cross-service call", () => {
