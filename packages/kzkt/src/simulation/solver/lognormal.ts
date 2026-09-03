@@ -133,6 +133,26 @@ const P99_OVER_MEAN_EXPONENTIAL = Math.log(100);
 
 const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 > p50;
 
+/**
+ * The width a pair that declares none is read as having, for `exceedance`.
+ *
+ * A log-normal's answer runs from about 99% to about 1% across exactly the
+ * ratio it is fitted to, so this number IS the transition band: the timeout
+ * rate ramps between `p50 / 1.05` and `p50 × 1.05` and is flat outside it.
+ *
+ * **What it buys is continuity, not a gentle curve on the slider.** A five
+ * percent band is narrower than the latency change between two rungs of the
+ * traffic sweep, so a reader moving the slider sees the rate go from all to
+ * none in one step either way — the honest reading of a service that always
+ * takes the same time. What a point mass would add on top of that is a
+ * DISCONTINUITY, and `exceedance` feeds a fixed point: a function that jumps
+ * is one the iteration can straddle without settling. So this is the tightest
+ * shape that is still differentiable, rather than an attempt to make a
+ * deterministic service look variable.
+ */
+const NEAR_DETERMINISTIC_RATIO = 1.05;
+const NEAR_DETERMINISTIC_SIGMA = Math.log(NEAR_DETERMINISTIC_RATIO) / Z99;
+
 export const toSigma = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
 
 /**
@@ -206,14 +226,30 @@ export function toMean(p50: number, p99: number): number {
  * models agree at the one point the registry actually states, and differ in
  * how fast the tail dies beyond it.
  *
- * Smooth everywhere, deliberately: a degenerate `p50 = p99` pair routes to the
- * exponential fallback rather than to the point mass, because a point mass
- * answers with a step at T — and a step in the middle of the traffic slider is
- * the cliff `timeoutRate` has always refused to have.
+ * Smooth everywhere, deliberately: a point mass answers with a step at T, and
+ * a step in the middle of the traffic slider is the cliff `timeoutRate` has
+ * always refused to have.
+ *
+ * **A zero-width pair is read as a very tight log-normal, not as an
+ * exponential.** `p50 === p99` is a service that always takes the same time,
+ * and the exponential fallback answered as though its median were 6.6 times
+ * lower: a deterministic 10ms service reported 2.5% of requests exceeding 8ms
+ * where the truth is all of them, which is the unsafe direction, and 0.4%
+ * exceeding 12ms where the truth is none. It is treated as stating a ratio of
+ * `NEAR_DETERMINISTIC_RATIO` instead, which keeps the shape and the smoothness
+ * and moves the answer to within a few percent of the step it should be.
+ * `docs/scoping/scope-simulation-audit.md` E2
+ *
+ * The fallback stays for a pair that is not merely narrow but incoherent — a
+ * non-positive median, or a p99 under it — where there is no median to be
+ * tight around.
  */
 export function exceedance(p50: number, p99: number, thresholdMs: number): number {
   if (p99 <= 0) return 0;
   if (thresholdMs <= 0) return 1;
+  if (p50 > 0 && p99 === p50) {
+    return normalCdf(-Math.log(thresholdMs / p50) / NEAR_DETERMINISTIC_SIGMA);
+  }
   if (!isWellFormedPair(p50, p99)) {
     return Math.exp((-thresholdMs * P99_OVER_MEAN_EXPONENTIAL) / p99);
   }

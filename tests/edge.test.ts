@@ -460,11 +460,33 @@ describe("exceedance", () => {
     expect(exceedance(3, 18, 36)).toBeGreaterThan(exceedance(9, 18, 36));
   });
 
-  it("has no cliff for a zero-width pair — it routes to the smooth fallback", () => {
-    const swept = Array.from({ length: 41 }, (_, index) => exceedance(18, 18, 10 + index * 0.4));
+  it("reads a zero-width pair as the step it is, continuously", () => {
+    /*
+     * A service that always takes 18ms exceeds every threshold below 18 and
+     * none above it. The exponential fallback answered as though its median
+     * were 6.6× lower — 2.5% exceeding 8ms where the truth is all of them,
+     * which is the unsafe direction — so a zero-width pair is fitted as a very
+     * tight log-normal instead. `docs/scoping/scope-simulation-audit.md` E2
+     */
+    expect(exceedance(18, 18, 1.5)).toBeCloseTo(1, 6);
+    expect(exceedance(18, 18, 14)).toBeCloseTo(1, 6);
+    expect(exceedance(18, 18, 18)).toBeCloseTo(0.5, 6);
+    expect(exceedance(18, 18, 24)).toBeCloseTo(0, 6);
+
+    /*
+     * Continuous, which is the property a point mass would lose and the reason
+     * this is a tight distribution rather than a step: `exceedance` feeds a
+     * fixed point, and a function that jumps is one the iteration can straddle
+     * without settling. Swept across the whole band rather than a fixed window,
+     * because the band IS the ratio the pair is read as stating.
+     */
+    const swept = Array.from({ length: 201 }, (_, index) => exceedance(18, 18, 16 + index * 0.02));
     const jumps = swept.slice(1).map((rate, index) => Math.abs(rate - (swept[index] ?? 0)));
 
     expect(Math.max(...jumps)).toBeLessThan(0.05);
+    swept.slice(1).forEach((rate, index) => {
+      expect(rate).toBeLessThanOrEqual(swept[index] ?? 1);
+    });
   });
 
   it("is monotone in the threshold", () => {

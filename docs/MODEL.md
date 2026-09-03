@@ -319,9 +319,8 @@ Two regimes, and the mechanism differs between them:
   (`storage.vector` at c = 15 the worst, about 40% at 0.95) and **understates the p50 by 2–8%**.
 
 The p50 understatement is the first number in the model known to err in the unsafe direction,
-and — corrected 2026-09-02 — not the only one: §3.5's zero-width `exceedance` is a second, which
-the audit had classified and this document had not. It is small, it is at ρ ≥ 0.9, and it is
-recorded. A quantile-of-sum reading — the fitted service distribution convolved with the two-point-exponential
+and, since §3.5's zero-width `exceedance` was fixed on 2026-09-03, the only one again. It is
+small, it is at ρ ≥ 0.9, and it is recorded. A quantile-of-sum reading — the fitted service distribution convolved with the two-point-exponential
 M/M/c wait — would be right in both regimes, and was **measured and declined**: it roughly halves
 the error where `Cs²` is passed through, and helps nothing on the registry as it ships, because the
 variability floor (§2.1) already overstates congestion on a tight service by about as much as the
@@ -496,18 +495,26 @@ not substitute: 45/12, 18/3 and 4/1 are three tail shapes.
 
 A pair with no p50 keeps an exponential tail calibrated so p99 means 1%. **A zero-width pair
 (`p50 = p99`) is a point mass to `toMean`, `maxOfN`, `interpolateP95` and
-`serviceTimeVariability`, and an exponential with a median 6.6× below the stated one to
-`exceedance`** — the one reader that decides timeouts. A service that always takes 10ms is
-reported timing out 2.5% at T = 8ms and 50% at T = 1.5ms; the true figures are 100% and 100%.
-The comment argues a point mass would put a step on the traffic slider, which is true, and the
-exponential is the wrong smooth shape. Reached by `compute.realtime` and by any pair the full-
-queue branch collapses. Listed for sign-off.
+`serviceTimeVariability`, and — until 2026-09-03 — an exponential with a median 6.6× below the
+stated one to `exceedance`**, the one reader that decides timeouts. A service that always takes
+10ms was reported timing out 2.5% at T = 8ms and 50% at T = 1.5ms, where the true figures are
+100% and 100%.
 
-**It errs in the unsafe direction**, which §2.3's "first number" claim should have said and did
+**It erred in the unsafe direction**, which §2.3's "first number" claim should have said and did
 not. Fewer timeouts than the truth means less failure, therefore fewer retries, therefore a
 system reported healthier than it is — and the reader that decides this feeds `edgeTimeoutRate`.
-The audit had it right at E2, "medium, unsafe below T = p99"; the classification simply never
-reached this document. `docs/scoping/scope-literature-assessment.md` §2b.
+The audit had it right at E2, "medium, unsafe below T = p99".
+`docs/scoping/scope-literature-assessment.md` §2b.
+
+**Fixed as a very tight log-normal rather than as a point mass.** The pair is read as stating a
+p99/p50 of 1.05, which is the transition band by construction: the rate is flat at 1 below
+`p50 / 1.05`, flat at 0 above `p50 × 1.05`, and 1% at the ratio itself. That band is narrower
+than the latency change between two rungs of the traffic sweep, so a reader sees the step a
+deterministic service actually has — what the distribution buys over a point mass is not a
+gentler curve but CONTINUITY, and `exceedance` feeds a fixed point that a jump could straddle
+without settling. It moves nothing in the registry corpus: `realtime.socket_server` is the only
+component declaring a zero-width pair, and no shipped scenario contains one.
+`docs/scoping/scope-simulation-audit.md` E2.
 
 ### 3.6 Async and awaited
 
@@ -636,7 +643,7 @@ signed off, not landed, so all but the last of these are still open.
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
 3. ~~Breaker, `shed` and budget scale a quantile by a population fraction.~~ **Fixed** — §3.4.
-4. `exceedance` reads a zero-width pair as an exponential — §3.5.
+4. ~~`exceedance` reads a zero-width pair as an exponential.~~ **Fixed** — §3.5.
 5. ~~A workload source outside the design dilutes availability.~~ **Fixed** — §5.
 6. ~~The iteration cap misreports a deep acyclic design as a loop.~~ **Fixed** — §4.
 7. ~~Fan-out is retried as a batch in the wait and per call in load and failure.~~ **Fixed** — §3.4.
