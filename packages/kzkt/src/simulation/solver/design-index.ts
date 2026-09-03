@@ -7,7 +7,7 @@ import {
   type ResolvedCapacity,
   scaledReplicas,
   toCapacity,
-  writeCostMultiplier,
+  writeChargeMultiplier,
 } from "./node";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -193,10 +193,11 @@ export const chargedLoad = (
   chargedForUtilisation(
     totalRate(rates),
     writeRate(rates, writeSegmentIds),
-    writeCostMultiplier(
+    writeChargeMultiplier(
       entry.component?.archetype,
       scaledReplicas(entry.node, entry.resolved, offeredTotal),
       capacityAt(entry, offeredTotal),
+      entry.resolved,
     ),
   );
 

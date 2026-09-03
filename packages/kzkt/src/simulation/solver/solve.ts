@@ -10,7 +10,7 @@ import {
 import { edgeStates } from "./edge";
 import { type Flow, propagate } from "./graph";
 import { interpolateP95 } from "./lognormal";
-import { chargedForUtilisation, scaledReplicas, writeCostMultiplier } from "./node";
+import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
 import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -66,7 +66,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       const writeRps = writeRate(offeredBySegment, designIndex.writeSegmentIds);
 
       // A write is applied by every replica, so it is charged more than a read
-      // against the same capacity — `writeCostMultiplier`. `offeredRps` stays
+      // against the same capacity — `writeChargeMultiplier`. `offeredRps` stays
       // the rate that actually arrived, which is what the face reports.
       // The settled fleet, which is what every reading below is about: the
       // machines this node ended up running, not the ones it was declared with.
@@ -78,7 +78,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       const chargedRps = chargedForUtilisation(
         offeredRps,
         writeRps,
-        writeCostMultiplier(entry.component?.archetype, replicas, capacity),
+        writeChargeMultiplier(entry.component?.archetype, replicas, capacity, entry.resolved),
       );
 
       return [

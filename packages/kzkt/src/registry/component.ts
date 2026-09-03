@@ -190,6 +190,29 @@ export const DeclaredCapacity = z.object({
   /** Latency when comfortably below saturation. Queueing is derived, not stated. */
   serviceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),
   /**
+   * What a WRITE costs instead, when it is not what a read costs — true of
+   * most stores and inexpressible until now.
+   *
+   * **A kind, never a segment id.** `TrafficSegment.kind` is closed at
+   * `read | write` and absent means read, so `serviceTimeMs` above IS the read
+   * figure and this is the only other thing a component can say. Keying on an
+   * id was never an option: an id is an open set a design invents, and a
+   * component in the registry cannot know whether this design calls its writes
+   * `orders` or `events` — the reason `cache.on-write-path` keys on kind too.
+   *
+   * Sparse, and it has to be: absent means a write costs a read, which is what
+   * every component said before this existed and still says until it declares
+   * otherwise. Nothing in the corpus moves by the field existing.
+   *
+   * **What this does NOT reach**, and it is the larger half: two segments of
+   * the same KIND cannot differ. An analytics query and a user request are both
+   * reads, so "the reporting job costs a hundred times a page view" — one of
+   * the most common ways a production database dies — still cannot be said.
+   * That wants a per-DESIGN override keyed on segment id, which is a different
+   * feature with a different home.
+   */
+  writeServiceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),
+  /**
    * Max in-flight requests. Bounded concurrency is where backpressure comes from.
    *
    * **Not a second statement of `rpsPerReplica`, and it will not agree with

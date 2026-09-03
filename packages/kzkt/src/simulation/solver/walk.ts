@@ -250,8 +250,21 @@ function walkNode(
   const drainMs =
     running && running.effectiveRps > 0 ? (queueSlots / running.effectiveRps) * 1000 : Infinity;
 
-  const serviceP99 = entry?.resolved.serviceTimeMs.p99 ?? 0;
-  const serviceP50 = entry?.resolved.serviceTimeMs.p50 ?? 0;
+  /*
+   * The service time for THIS segment, which is the node's default unless the
+   * component said a write costs more.
+   *
+   * Only the latency reads it. Everything that sizes the node — `parallelServers`,
+   * the congestion width, `Cs²` — stays on the default, because those are
+   * properties of a fleet and a fleet has one of each whatever mix it serves.
+   * The extra work a write does is charged to CAPACITY separately, through
+   * `writeServiceRatio` in `chargedLoad`.
+   */
+  const serviceTime =
+    (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
+    entry?.resolved.serviceTimeMs;
+  const serviceP99 = serviceTime?.p99 ?? 0;
+  const serviceP50 = serviceTime?.p50 ?? 0;
 
   /*
    * A full queue is STATED here rather than left to emerge, and it has to be.

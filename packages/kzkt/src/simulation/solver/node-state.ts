@@ -5,7 +5,7 @@ import {
   type Capacity,
   chargedForUtilisation,
   type ResolvedCapacity,
-  writeCostMultiplier,
+  writeChargeMultiplier,
 } from "./node";
 
 import type { DesignIndex } from "./design-index";
@@ -40,7 +40,7 @@ function utilisationDerivation(
   const { offeredRps, writeRps, capacity, replicas, resolved } = settled;
   const isSkewed = capacity.shardCount > 1 && capacity.hottestShardShare > 1 / capacity.shardCount;
 
-  const writeCost = writeCostMultiplier(settled.archetype, replicas, capacity);
+  const writeCost = writeChargeMultiplier(settled.archetype, replicas, capacity, resolved);
   const isReplicationBound = writeCost > 1 && writeRps > 0;
 
   // Composed rather than enumerated: what a write costs, then which replicas

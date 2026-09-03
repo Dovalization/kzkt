@@ -49,8 +49,20 @@ export interface ResolvedCapacity {
    * serving.
    */
   rpsPerReplica: number;
-  /** `0` contributes nothing to a latency budget, which is what a client does. */
+  /**
+   * `0` contributes nothing to a latency budget, which is what a client does.
+   *
+   * The node's DEFAULT, and the read figure — everything that sizes the node
+   * rather than one request reads this one: `parallelServers`, the congestion
+   * width, `Cs²`, the rate derived from concurrency. Those are properties of a
+   * fleet and a fleet has one of each, whatever mix it is serving.
+   */
   serviceTimeMs: { p50: number; p99: number };
+  /**
+   * What a write costs instead, when the component says so. `undefined` is
+   * every component that has not, and means a write costs a read.
+   */
+  writeServiceTimeMs: { p50: number; p99: number } | undefined;
   /** `0` means unbounded — the in-flight ratio is only computed above zero. */
   concurrency: number;
   /** `Infinity` means an unbounded queue, so `min(waiting, …)` needs no branch. */
@@ -216,6 +228,10 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
     serviceTimeMs: {
       p50: clampToSolverFieldDomain("serviceTimeP50Ms", capacity.serviceTimeMs?.p50 ?? 0),
       p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.serviceTimeMs?.p99 ?? 0),
+    },
+    writeServiceTimeMs: capacity.writeServiceTimeMs && {
+      p50: clampToSolverFieldDomain("serviceTimeP50Ms", capacity.writeServiceTimeMs.p50),
+      p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.writeServiceTimeMs.p99),
     },
     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
     parallelServers:
@@ -562,6 +578,50 @@ export const writeCostMultiplier = (
  * pins the identity, because an algebraic coincidence nobody checked is one
  * somebody later "fixes".
  */
+/**
+ * What a write costs in read-equivalents because it takes LONGER, as distinct
+ * from what it costs because it lands on every replica.
+ *
+ * Two independent axes, and both are real. `writeCostMultiplier` above is about
+ * replication — a write is applied N times — and this one is about work: a
+ * relational write commits and fsyncs where a read does not. A store that
+ * replicates AND writes slowly pays both, which is why they multiply at the
+ * call site rather than one of them absorbing the other.
+ *
+ * The p50 rather than the p99, because capacity is a mean-service-time
+ * question: what fills a fleet is the average work per request, and a tail is
+ * about one request's luck.
+ *
+ * **1 for every component that declares no write time**, which is what makes
+ * this additive — no figure in the corpus moves until a component opts in.
+ */
+export const writeServiceRatio = (capacity: ResolvedCapacity): number => {
+  const write = capacity.writeServiceTimeMs?.p50;
+  const read = capacity.serviceTimeMs.p50;
+  if (write === undefined || read <= 0) return 1;
+
+  return write / read;
+};
+
+/**
+ * What a write costs in read-equivalents, all in: replication AND duration.
+ *
+ * **One function because there were three call sites and now they agree.**
+ * `chargedLoad`'s own docstring already said three readers needed this number
+ * and had once had three answers — and adding the duration axis found that two
+ * of the three still reached past it to `writeCostMultiplier` directly, so the
+ * shed rate moved and the utilisation the face reports did not. A node can be
+ * refusing a third of its traffic while its own derivation says it is at 20%,
+ * which is the failure `scope-simulation-audit.md` N1 describes from the other
+ * direction.
+ */
+export const writeChargeMultiplier = (
+  archetype: Archetype | undefined,
+  replicas: number,
+  capacity: Capacity,
+  resolved: ResolvedCapacity,
+): number => writeCostMultiplier(archetype, replicas, capacity) * writeServiceRatio(resolved);
+
 export const chargedForUtilisation = (
   offeredRps: number,
   writeRps: number,
