@@ -157,23 +157,18 @@ const CONVERGENCE_FLOOR_RPS = 0.001;
 const CONVERGENCE_FLOOR_MS = 0.001;
 
 const hasConverged = (
-  before: ReadonlyMap<string, SegmentRates>,
-  after: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, SegmentRates>,
+  undampedDelta: ReadonlyMap<string, SegmentRates>,
   nodeIds: readonly string[],
 ): boolean =>
   nodeIds.every((nodeId) => {
-    const beforeRates = before.get(nodeId) ?? new Map<string, number>();
-    const afterRates = after.get(nodeId) ?? new Map<string, number>();
-    const segmentIds = new Set([...beforeRates.keys(), ...afterRates.keys()]);
+    const before = ratesAt(offered, nodeId);
 
-    return [...segmentIds].every((segmentId) => {
-      const beforeValue = beforeRates.get(segmentId) ?? 0;
-      const afterValue = afterRates.get(segmentId) ?? 0;
-      return (
-        Math.abs(afterValue - beforeValue) / Math.max(beforeValue, CONVERGENCE_FLOOR_RPS) <
-        RELATIVE_CONVERGENCE_EPSILON
-      );
-    });
+    return [...ratesAt(undampedDelta, nodeId)].every(
+      ([segmentId, delta]) =>
+        Math.abs(delta) / Math.max(before.get(segmentId) ?? 0, CONVERGENCE_FLOOR_RPS) <
+        RELATIVE_CONVERGENCE_EPSILON,
+    );
   });
 
 /**
@@ -299,27 +294,35 @@ export const isOscillating = (
 const nextAlpha = (current: number, oscillating: boolean): number =>
   oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
 
+/**
+ * `after − before` per segment, over the union of both maps' keys — every
+ * segment `before` names first, in its order, then any `after` introduced.
+ * Key order is load-bearing: `classifyStalledOutcome` and `divergenceAt` sum
+ * these, and a floating-point sum depends on the order of its terms.
+ */
+const segmentDeltas = (before: SegmentRates, after: SegmentRates): SegmentRates => {
+  const deltas: SegmentRates = new Map();
+
+  before.forEach((beforeValue, segmentId) => {
+    deltas.set(segmentId, (after.get(segmentId) ?? 0) - beforeValue);
+  });
+  after.forEach((afterValue, segmentId) => {
+    if (!deltas.has(segmentId)) deltas.set(segmentId, afterValue);
+  });
+
+  return deltas;
+};
+
 const toUndampedDelta = (
   offered: ReadonlyMap<string, SegmentRates>,
   undamped: ReadonlyMap<string, SegmentRates>,
   nodeIds: readonly string[],
 ): Map<string, SegmentRates> =>
   new Map(
-    nodeIds.map((nodeId) => {
-      const before = ratesAt(offered, nodeId);
-      const after = ratesAt(undamped, nodeId);
-      const segmentIds = new Set([...before.keys(), ...after.keys()]);
-
-      return [
-        nodeId,
-        new Map(
-          [...segmentIds].map((segmentId) => [
-            segmentId,
-            (after.get(segmentId) ?? 0) - (before.get(segmentId) ?? 0),
-          ]),
-        ),
-      ] as const;
-    }),
+    nodeIds.map(
+      (nodeId) =>
+        [nodeId, segmentDeltas(ratesAt(offered, nodeId), ratesAt(undamped, nodeId))] as const,
+    ),
   );
 
 /**
@@ -570,7 +573,7 @@ const settle = (
   // too. Load can settle while latency is still climbing — a cycle with no
   // retries feeds nothing back into load at all — so stopping on the load test
   // alone would report a cycle's first or second pass as its answer.
-  const hasSettledLoad = hasConverged(offered, undamped, nodeIds);
+  const hasSettledLoad = hasConverged(offered, undampedDelta, nodeIds);
   const hasSettled =
     hasSettledLoad && latencyHasSettled(state.previousFacts, facts, facts.cycleNodeIds);
 
