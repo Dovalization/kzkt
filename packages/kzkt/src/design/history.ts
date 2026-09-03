@@ -1,6 +1,15 @@
 import { z } from "zod";
 
-import { Design, Edge, EdgePatch, EdgeRoute, Group, LayoutHint, NodeInstance } from "./design";
+import {
+  AutoscalePolicy,
+  Design,
+  Edge,
+  EdgePatch,
+  EdgeRoute,
+  Group,
+  LayoutHint,
+  NodeInstance,
+} from "./design";
 
 /**
  * Every mutation is a serialisable command (invariant 8), which is what makes
@@ -34,6 +43,16 @@ export type Command =
    */
   | { op: "unsetParam"; nodeId: string; key: string }
   | { op: "setReplicas"; nodeId: string; replicas: number }
+  /**
+   * Whether this fleet grows with load, and how far.
+   *
+   * Its own pair rather than a nullable `autoscale`, for `unsetParam`'s reason:
+   * absent means a fixed fleet, which is a real and different answer from any
+   * policy, so a value slot doubling as an operation would make "no autoscaler"
+   * unsayable except by writing one.
+   */
+  | { op: "setAutoscale"; nodeId: string; autoscale: AutoscalePolicy }
+  | { op: "unsetAutoscale"; nodeId: string }
   /**
    * A node's own name, in force over the component's. Without one every
    * `traffic.client` on a board draws as "Client", which is the case that asked
@@ -115,6 +134,8 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     }),
     z.object({ op: z.literal("unsetParam"), nodeId: z.string(), key: z.string() }),
     z.object({ op: z.literal("setReplicas"), nodeId: z.string(), replicas: z.number() }),
+    z.object({ op: z.literal("setAutoscale"), nodeId: z.string(), autoscale: AutoscalePolicy }),
+    z.object({ op: z.literal("unsetAutoscale"), nodeId: z.string() }),
     z.object({ op: z.literal("setNodeLabel"), nodeId: z.string(), label: z.string() }),
     z.object({ op: z.literal("unsetNodeLabel"), nodeId: z.string() }),
     z.object({ op: z.literal("addEdge"), edge: Edge, index: z.number().optional() }),

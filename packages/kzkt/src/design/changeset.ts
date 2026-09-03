@@ -128,6 +128,21 @@ export const toChangeset = (
           ? `${nodeId} — name cleared`
           : `${nodeId} — named ${to}${from === undefined ? "" : `, was ${from}`}`,
     })),
+    ...diff.autoscaleChanged.map(({ nodeId, from, to }) => ({
+      command:
+        to === undefined
+          ? ({ op: "unsetAutoscale", nodeId } as const)
+          : ({ op: "setAutoscale", nodeId, autoscale: to } as const),
+      // A fixed fleet is the thing on the other side of this change, so both
+      // directions name it — "fixed" rather than an absence the reader has to
+      // infer from a missing number.
+      label:
+        to === undefined
+          ? `${nodeName(nodeId, after)} — autoscaling off, fixed fleet`
+          : `${nodeName(nodeId, after)} — autoscales to ×${to.maxReplicas.toString()}${
+              from === undefined ? "" : `, was ×${from.maxReplicas.toString()}`
+            }`,
+    })),
   ];
 
   const connections: LabelledCommand[] = [
@@ -188,6 +203,7 @@ const touched = (diff: DesignDiff): Set<string> =>
     ...diff.nodesAdded.map((id) => `node:${id}`),
     ...diff.nodesRemoved.map((id) => `node:${id}`),
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
+    ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
     ...diff.paramsChanged.map(({ nodeId, key }) => `param:${nodeId}:${key}`),
     ...diff.edgesAdded.map((id) => `edge:${id}`),
     ...diff.edgesRemoved.map((id) => `edge:${id}`),

@@ -1,6 +1,6 @@
 import { canonicalJson } from "./canonical-form";
 
-import type { Design, Edge, EdgePatch, Group, NodeInstance } from "./design";
+import type { AutoscalePolicy, Design, Edge, EdgePatch, Group, NodeInstance } from "./design";
 
 /**
  * What changed between two designs — computed from the designs rather than from
@@ -108,6 +108,20 @@ export interface DesignDiff {
    * missing answer, which is what distinguishes the three.
    */
   labelsChanged: { nodeId: string; from: string | undefined; to: string | undefined }[];
+  /**
+   * A fleet given a scaling policy, taken off one, or moved to a different
+   * ceiling. `undefined` on either side is a fixed fleet, which is a real answer
+   * rather than a missing one — the same three-way reading `labelsChanged` has.
+   *
+   * Compared by value rather than by reference, because a policy is a small
+   * object the document rebuilds on every edit; identity would report a change
+   * on every command that touched the node.
+   */
+  autoscaleChanged: {
+    nodeId: string;
+    from: AutoscalePolicy | undefined;
+    to: AutoscalePolicy | undefined;
+  }[];
   edgesAdded: string[];
   edgesRemoved: string[];
   edgesChanged: { edgeId: string; patch: EdgePatch }[];
@@ -115,6 +129,26 @@ export interface DesignDiff {
   groupsRemoved: string[];
   groupsChanged: string[];
 }
+
+/**
+ * Two policies, or two absences, as the same answer.
+ *
+ * `targetUtilisation` is optional, so an absent one and one set to the default
+ * are different documents and compare as different here — resolving the default
+ * would make a real edit invisible, which is the failure this whole record
+ * exists to prevent.
+ */
+const sameAutoscale = (
+  previous: AutoscalePolicy | undefined,
+  current: AutoscalePolicy | undefined,
+): boolean => {
+  if (previous === undefined || current === undefined) return previous === current;
+
+  return (
+    previous.maxReplicas === current.maxReplicas &&
+    previous.targetUtilisation === current.targetUtilisation
+  );
+};
 
 export function diffDesigns(before: Design, after: Design): DesignDiff {
   const beforeNodes = byId(before.nodes);
@@ -154,6 +188,14 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
         to: current.label,
       })),
 
+    autoscaleChanged: commonNodes
+      .filter(({ previous, current }) => !sameAutoscale(previous.autoscale, current.autoscale))
+      .map(({ previous, current }) => ({
+        nodeId: current.id,
+        from: previous.autoscale,
+        to: current.autoscale,
+      })),
+
     edgesAdded: addedIds(beforeEdges, afterEdges),
     edgesRemoved: removedIds(beforeEdges, afterEdges),
     edgesChanged: changedPairs(beforeEdges, afterEdges).map(({ previous, current }) => ({
@@ -185,6 +227,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.paramsChanged.length === 0 &&
   diff.replicasChanged.length === 0 &&
   diff.labelsChanged.length === 0 &&
+  diff.autoscaleChanged.length === 0 &&
   diff.edgesAdded.length === 0 &&
   diff.edgesRemoved.length === 0 &&
   diff.edgesChanged.length === 0 &&

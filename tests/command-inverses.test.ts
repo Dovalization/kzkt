@@ -180,6 +180,33 @@ describe("every command's inverse round-trips", () => {
 
   itRoundTrips("setReplicas", design(), { op: "setReplicas", nodeId: "api", replicas: 9 });
 
+  // Onto a fixed fleet, so the inverse has to REMOVE the key rather than write
+  // a policy the document never had — the case `unsetAutoscale` exists for.
+  itRoundTrips("setAutoscale over a fixed fleet", design(), {
+    op: "setAutoscale",
+    nodeId: "api",
+    autoscale: { maxReplicas: 24 },
+  });
+
+  itRoundTrips(
+    "setAutoscale over a policy that was already there",
+    design({ nodes: [node("api", { autoscale: { maxReplicas: 12 } }), node("db")] }),
+    { op: "setAutoscale", nodeId: "api", autoscale: { maxReplicas: 40, targetUtilisation: 0.6 } },
+  );
+
+  itRoundTrips(
+    "unsetAutoscale",
+    design({ nodes: [node("api", { autoscale: { maxReplicas: 12 } }), node("db")] }),
+    { op: "unsetAutoscale", nodeId: "api" },
+  );
+
+  // Clearing nothing, which a replayed log can reach and which must stay a
+  // no-op rather than writing a key back.
+  itRoundTrips("unsetAutoscale over a fixed fleet", design(), {
+    op: "unsetAutoscale",
+    nodeId: "api",
+  });
+
   itRoundTrips(
     "setNodeLabel over a name that was already there",
     design({ nodes: [node("api", { label: "Web" }), node("db")] }),
@@ -395,6 +422,8 @@ describe("coverage", () => {
       setParam: true,
       unsetParam: true,
       setReplicas: true,
+      setAutoscale: true,
+      unsetAutoscale: true,
       setNodeLabel: true,
       unsetNodeLabel: true,
       addEdge: true,

@@ -66,6 +66,8 @@ describe("toChangeset reconstructs the far side", () => {
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
+    unsetAutoscale: { op: "unsetAutoscale", nodeId: "db" },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },

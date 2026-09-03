@@ -27,7 +27,15 @@ const CHAIN: Design = {
     // command below — the same reason the group beneath exists. `db` is left
     // bare on purpose: the sparse-param test above reads its `from` as
     // `undefined`.
-    { id: "api", component: "compute.app_server", replicas: 6, params: { rpsPerReplica: 400 } },
+    // A stated `autoscale`, for `unsetAutoscale`'s sake and for the reason the
+    // label above is stated.
+    {
+      id: "api",
+      component: "compute.app_server",
+      replicas: 6,
+      params: { rpsPerReplica: 400 },
+      autoscale: { maxReplicas: 24 },
+    },
     { id: "db", component: "storage.nosql", replicas: 1 },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
@@ -183,6 +191,8 @@ describe("completeness against the canonical form", () => {
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
+    unsetAutoscale: { op: "unsetAutoscale", nodeId: "api" },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },

@@ -46,6 +46,24 @@ const Provenance = z.record(
   }),
 );
 
+/**
+ * What a fleet does when the load asks for more than it has.
+ *
+ * Named rather than inline because `setAutoscale` carries one, and a command
+ * declaring its own copy of this shape is two schemas to keep in step over a
+ * field the document already defines.
+ */
+export const AutoscalePolicy = z.object({
+  maxReplicas: z.number().int().min(1),
+  /**
+   * What the scaler holds, as a fraction. Absent takes
+   * `DEFAULT_AUTOSCALE_TARGET` — 70%, the conventional hold, with room for
+   * a spike above it.
+   */
+  targetUtilisation: z.number().gt(0).max(1).optional(),
+});
+export type AutoscalePolicy = z.infer<typeof AutoscalePolicy>;
+
 export const NodeInstance = z.object({
   id: z.string(),
   /** ComponentDefinition.id */
@@ -70,17 +88,7 @@ export const NodeInstance = z.object({
    * pinned at its limit is a finding, where a fleet that grows forever is a
    * daydream.
    */
-  autoscale: z
-    .object({
-      maxReplicas: z.number().int().min(1),
-      /**
-       * What the scaler holds, as a fraction. Absent takes
-       * `DEFAULT_AUTOSCALE_TARGET` — 70%, the conventional hold, with room for
-       * a spike above it.
-       */
-      targetUtilisation: z.number().gt(0).max(1).optional(),
-    })
-    .optional(),
+  autoscale: AutoscalePolicy.optional(),
 
   /**
    * SPARSE — only what the user actually touched (invariant 3). Absent keys

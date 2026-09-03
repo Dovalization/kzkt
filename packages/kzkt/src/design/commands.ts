@@ -290,6 +290,60 @@ const setReplicas = (design: Design, command: CommandWithOp<"setReplicas">): Com
 };
 
 /**
+ * Whether this fleet grows with load, and how far.
+ *
+ * **Nothing is validated beyond the schema, including a ceiling below the
+ * floor.** `scaledReplicas` already decided that case and wrote down why —
+ * "`maxReplicas` below a floor is a design somebody should fix, not a fleet
+ * that shrinks below what it says it has" — so it clamps rather than refusing.
+ * Rejecting here would contradict that and invariant 6 with it, and it would
+ * make one document reachable or not depending on which field was set first.
+ */
+const setAutoscale = (design: Design, command: CommandWithOp<"setAutoscale">): CommandResult => {
+  const previous = requireNode(design, "setAutoscale", command.nodeId).autoscale;
+
+  return {
+    design: mapNode(design, command.nodeId, (node) => ({
+      ...node,
+      autoscale: command.autoscale,
+    })),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    inverse:
+      previous === undefined
+        ? { op: "unsetAutoscale", nodeId: command.nodeId }
+        : { op: "setAutoscale", nodeId: command.nodeId, autoscale: previous },
+  };
+};
+
+/**
+ * Back to a fixed fleet.
+ *
+ * Its own operation rather than a nullable value, and the inverse of clearing
+ * nothing is clearing nothing — the same no-op `unsetNodeLabel` documents, so
+ * replaying a log that clears twice stays sound.
+ */
+const unsetAutoscale = (
+  design: Design,
+  command: CommandWithOp<"unsetAutoscale">,
+): CommandResult => {
+  const previous = requireNode(design, "unsetAutoscale", command.nodeId).autoscale;
+
+  return {
+    design: mapNode(design, command.nodeId, (node) => {
+      if (node.autoscale === undefined) return node;
+
+      const { autoscale, ...withoutAutoscale } = node;
+      return withoutAutoscale;
+    }),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    inverse:
+      previous === undefined
+        ? { op: "unsetAutoscale", nodeId: command.nodeId }
+        : { op: "setAutoscale", nodeId: command.nodeId, autoscale: previous },
+  };
+};
+
+/**
  * A node's own name, in force over the component's.
  *
  * Blank is refused rather than treated as a clear: a node labelled `""` draws
@@ -717,6 +771,10 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return unsetParam(design, command);
     case "setReplicas":
       return setReplicas(design, command);
+    case "setAutoscale":
+      return setAutoscale(design, command);
+    case "unsetAutoscale":
+      return unsetAutoscale(design, command);
     case "setNodeLabel":
       return setNodeLabel(design, command);
     case "unsetNodeLabel":
