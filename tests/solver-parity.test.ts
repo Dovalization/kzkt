@@ -37,6 +37,15 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **The retried wait's bisection went from 32 to 20 halvings (2026-09-03), and
+ * nothing here moved at the resolution it is pinned at.** The search resolves a
+ * bracket of seconds to microseconds now rather than nanoseconds — the
+ * `normalCdf` underneath has an error of 7.5 × 10⁻⁸, so the extra twelve
+ * halvings were resolving below it, and they were most of what a retried
+ * design cost per round. `checkout.fan-out` moved by 18 parts per million at
+ * every rung, on `waitMs` alone; every design without a live retry is
+ * byte-identical. `docs/scoping/scope-solver-performance.md`
+ *
  * **A hot shard's ceiling became the machine it lives on (2026-08-31), and
  * nothing here moved.** `toCapacity` took one shard's ceiling as
  * `evenKeyRps / shardCount` — the fleet's throughput split evenly among

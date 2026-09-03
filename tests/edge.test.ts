@@ -564,11 +564,11 @@ describe("edgeWaitMs", () => {
   });
 
   it("charges the whole budget once every attempt is certain to fail", () => {
-    // Four decimals rather than six, and the reason is on `BISECTION_STEPS`:
-    // the search resolves a bracket of `attempts x 4 x p99` to about 10^-6 ms,
-    // which is four orders inside the tenth of a millisecond latency is read
-    // at. Demanding more than the estimator claims would be pinning the search
-    // rather than the answer.
+    // Two decimals, and the reason is on `BISECTION_STEPS`: the search resolves
+    // a bracket of `attempts x 4 x p99` — 2400ms here — to `2400 / 2^20`, about
+    // two microseconds, forty times inside the tenth of a millisecond latency
+    // is read at. Demanding more than the estimator claims would be pinning
+    // the search rather than the answer.
     expect(
       edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
         target: flat(200),
@@ -576,7 +576,7 @@ describe("edgeWaitMs", () => {
         quantile: P99,
         parallelCalls: 1,
       }),
-    ).toBeCloseTo(600, 4);
+    ).toBeCloseTo(600, 2);
   });
 
   it("puts the TAIL of the attempt count in the tail, not the mean of it", () => {
@@ -601,7 +601,7 @@ describe("edgeWaitMs", () => {
         quantile: P99,
         parallelCalls: 1,
       }),
-    ).toBeCloseTo(600, 4);
+    ).toBeCloseTo(600, 2);
     expect(
       edgeWaitMs(retried, "default", {
         target: flat(200),
@@ -609,7 +609,7 @@ describe("edgeWaitMs", () => {
         quantile: 0.5,
         parallelCalls: 1,
       }),
-    ).toBeCloseTo(200, 4);
+    ).toBeCloseTo(200, 2);
   });
 
   it("truncates each attempt at the timeout before summing them", () => {
@@ -622,7 +622,7 @@ describe("edgeWaitMs", () => {
         quantile: P99,
         parallelCalls: 1,
       }),
-    ).toBeCloseTo(150, 4);
+    ).toBeCloseTo(150, 2);
     expect(
       edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", {
         target: flat(200),
@@ -766,7 +766,7 @@ describe("edgeWaitMs", () => {
         parallelCalls: 1,
       });
 
-    expect(waitAt(P99)).toBeCloseTo(200, 4);
+    expect(waitAt(P99)).toBeCloseTo(200, 2);
     // Exactly at the mass: half of callers waited nothing, so the median did.
     expect(waitAt(0.5)).toBeCloseTo(0, 4);
     expect(waitAt(0.2)).toBeCloseTo(0, 4);
@@ -1024,7 +1024,7 @@ describe("the network cost of an edge", () => {
       );
 
       expect(Number.isFinite(wait)).toBe(true);
-      expect(wait).toBeCloseTo(300, 4);
+      expect(wait).toBeCloseTo(300, 2);
     });
 
     it("never reports a total past what the timeouts allow", () => {

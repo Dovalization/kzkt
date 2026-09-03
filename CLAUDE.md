@@ -542,7 +542,8 @@ on: that one had no retries, and a design with them costs five times per round
 in a mixture inversion the bench never timed until it gained `retriedTree`.
 `docs/scoping/scope-solver-performance.md` records both passes, including the
 two optimisations that were tried and measured as not worth it, and the one
-number move it declined to make.
+number move it made — twelve bisection halvings that resolved below the CDF
+they were searching — with the bound on what moved.
 
 **A story does not get the typefaces for free.** `next/font` mints a hashed
 family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.

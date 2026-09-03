@@ -204,13 +204,37 @@ Two more facts in that table. The convergence tail triples at 2×: retries feed 
 fixed point has a tail the plain tree does not. And a design that never settles pays all 64 rounds,
 nine times the settled cost, which is the worst case on the slider.
 
-**Cutting the bisection is a numerics decision, and it was deliberately not taken here.** Fewer
-steps, an adaptive tolerance, or a Newton solve on the mixture CDF — smooth and monotone, so five to
-eight evaluations would reach what thirty-two halvings reach — all move the last digits, so the
-parity suite re-pins and it needs sign-off like every other solver number move. The estimate is 2 to
-3× on a retried design. Skipping the mixture when the retry mass is small is ALSO a number move: at
-p = 0.001 the second attempt shifts the p99 by a measurable amount, and there is no threshold below
-which the answer is exactly the single-attempt quantile.
+**Cutting the bisection is a numerics decision, and it was taken the same day, signed off: 32
+halvings to 20.** The argument is what sits underneath the search rather than taste. The mixture is
+a sum of `normalCdf` evaluations whose own error is 7.5 × 10⁻⁸, latency is read at a tenth of a
+millisecond, and twenty halvings of a bracket of seconds resolve to a few microseconds — forty
+times inside the reading and already below the CDF's floor, so the extra twelve were precision the
+answer never had. The constant's old docstring said the step count "is not the cost", measured on
+the nine-node checkout, where the solve's fixed overhead hid it; its own figures said otherwise,
+since 18 to 40 steps was +37% on that solve.
+
+| retried tree | 32 steps | 20 steps |
+| ------------ | -------- | -------- |
+| 51 nodes     | 12.8ms   | 8.8ms    |
+| 251 nodes    | 68.6ms   | 50.5ms   |
+
+1.4×, under the 1.6× estimated, because building the mixture is a larger share of the branch than
+the search alone. Newton from a bracketed start is the next lever if the retried wall binds again;
+skipping the mixture when the retry mass is small is NOT one, since at p = 0.001 the second attempt
+still shifts the p99 measurably and there is no threshold below which the answer is exactly the
+single-attempt quantile.
+
+**What moved, measured on the same 39 solves.** Twenty-seven are byte-identical — every design
+without a live retry. On the settled retried designs the largest relative move on any figure is
+0.02%; `checkout.fan-out` moved by 18 parts per million at every rung, on `waitMs` alone, below the
+parity suite's pins, so no literal there changed. Five `edge.test.ts` pins went from four decimals
+to two, which is what the estimator now claims. Two moves are worth naming because they look like
+defects and are not. On the 251-node retried tree, sibling edges `e1` and `e2` had waits 0.8
+nanoseconds apart and one was marked as setting the caller's wait; they quantise to the same value
+now, and a tie marks both. And the four solves that never settle — a limit cycle at the 64-round
+cap — moved by up to 100% on individual figures, flipped several statuses, and the finding's "10.8×"
+became "10.6×": a last pass is rewritten by any change to the trajectory, and the finding beside it
+already says the numbers are not an answer.
 
 `tests/bench/designs.ts` carries `retriedTree` now, so the harness times this branch on every run.
 
@@ -247,9 +271,11 @@ two readers sum a delta map and a floating-point sum depends on the order of its
 
 ### Where the plain solve's time goes now
 
-10.65ms at 251 nodes, and the retried variant adds 58ms on top of it. Seven rounds for a tree five
+10.65ms at 251 nodes, and the retried variant adds 40ms on top of it. Seven rounds for a tree five
 deep, so depth is most of the count and the tail is one round. A Gauss–Seidel sweep in topological
 order would collapse the depth part on an acyclic design and leave the retry tail — up to 2× on the
 plain tree, less with retries, and a change to evaluation order and trajectory that moves numbers.
-The flat layout above is still the ceiling. Neither is proposed; the bisection is the one that
-matters at real sizes, and it is waiting on a decision rather than on work.
+The flat layout above is still the ceiling. Neither is proposed. The retried wall moved from about
+60 nodes per frame to about 80, and a Web Worker is what removes it rather than moves it; the
+structured-clone cost of a result is the measurement that decides whether that is worth the change
+to `solution-provider.tsx`.

@@ -440,6 +440,19 @@ to the rejected share, the model returns zero and a simulation returns a hair ab
 quantile function of a mixture with an atom is a step there, and `inf{x : F(x) ≥ q}` is the
 standard convention — half the callers waited nothing, so the median did.
 
+**The mixture is inverted by bisection, and the step count is set by what sits underneath it.**
+Twenty halvings of a bracket that is `attempts × T` with a timeout, or four times the summed
+per-attempt reach without one, resolve the wait to a few microseconds on a bracket of seconds. The
+mixture is a sum of `normalCdf` evaluations whose own error is 7.5 × 10⁻⁸, and latency is read at a
+tenth of a millisecond, so a narrower bracket is precision the answer never had. It was thirty-two
+until 2026-09-03, and the twelve halvings above that floor were most of what a design with retries
+cost per round. Going to twenty moved no settled figure across the corpus and the bench trees by
+more than 0.02%, and the parity corpus by 18 parts per million, below its pins. Two consequences
+are deliberate rather than defects: sibling edges whose waits differ by less than the search's
+resolution now tie, and a tie marks both as setting the caller's wait; and a solve that never
+settles reports a last pass that any change to the trajectory rewrites, which the finding beside it
+already says. `docs/scoping/scope-solver-performance.md`
+
 Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a `share`
 moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms, and the comment
 says "a step, not a slide" without saying how big.

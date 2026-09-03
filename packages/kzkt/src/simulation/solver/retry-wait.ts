@@ -188,27 +188,23 @@ const fittedBelow = (mean: number, variance: number): ((wait: number) => number)
 };
 
 /**
- * Chosen from the precision the answer is READ at, not from taste.
+ * Twenty halvings, set by what sits underneath the search rather than by taste.
  *
- * The bracket spans at most `attempts × timeout`, a few thousand milliseconds
- * at the extreme. Latency is displayed and compared at a tenth of a
- * millisecond (`roundedLatencyMs`), so resolving to 10⁻⁶ ms is four orders
- * inside anything that can matter: `3000 / 2³² ≈ 7 × 10⁻⁷`.
+ * The bracket is `attempts × timeout`, or four times the summed per-attempt
+ * reach without one — seconds at the extreme — and twenty halvings resolve it
+ * to a few microseconds, forty times inside the tenth of a millisecond latency
+ * is read at. Past that the search resolves below the `normalCdf` the mixture
+ * is a sum of, whose own error is 7.5 × 10⁻⁸.
  *
- * Measured either way, because the step count is the obvious thing to blame
- * for cost and it is not the cost: 40 steps solve `checkout.fan-out` at 8× in
- * 1.19 ms, 18 steps in 0.87 ms, against 0.49 ms with the estimator off
- * entirely. Most of the difference is building the mixture rather than
- * searching it, so buying precision back is nearly free and the step count is
- * set where the reading needs it.
- *
- * **The 2.4× on that one scenario is the honest cost of this file**, and it is
- * paid only by designs with a live retry — an edge with `attempts: 1`, or none
- * failing, never reaches here. If it ever bites, the fix is a Newton step from
- * a bracketed start rather than a coarser search: the mixture's derivative is
- * as available as its value.
+ * It was 32, and the twelve halvings above that floor were most of what a
+ * retried design cost per round: each step is one `normalCdf` per attempt
+ * count, twice per child per node per segment per round. The measurement, the
+ * bound on what moved, and the two things it changes on purpose are in
+ * `docs/scoping/scope-solver-performance.md`; `docs/MODEL.md` §3.4 has the
+ * reasoning. A Newton step from a bracketed start is the next lever, not a
+ * coarser search.
  */
-const BISECTION_STEPS = 32;
+const BISECTION_STEPS = 20;
 
 /**
  * The q-quantile of the total wait across every attempt this policy makes.
