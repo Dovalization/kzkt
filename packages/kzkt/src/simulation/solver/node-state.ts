@@ -6,6 +6,7 @@ import {
   chargedForUtilisation,
   type ResolvedCapacity,
   writeChargeMultiplier,
+  writeServiceRatio,
 } from "./node";
 
 import type { DesignIndex } from "./design-index";
@@ -42,6 +43,15 @@ function utilisationDerivation(
 
   const writeCost = writeChargeMultiplier(settled.archetype, replicas, capacity, resolved);
   const isReplicationBound = writeCost > 1 && writeRps > 0;
+  /*
+   * `writeCost` is a PRODUCT once a component declares a write time — replicas
+   * that each apply the write, times how much longer it takes than a read — and
+   * a term a reader cannot rebuild from the ones beside it is the failure this
+   * derivation exists to avoid. So the slower half is shown separately, and
+   * only when it is not 1: a store that says nothing about writes keeps exactly
+   * the derivation it had.
+   */
+  const writeSlowdown = writeServiceRatio(resolved);
 
   // Composed rather than enumerated: what a write costs, then which replicas
   // actually serve, then whether skew eats into what they can reach. Each
@@ -58,6 +68,9 @@ function utilisationDerivation(
             { label: "reads", value: offeredRps - writeRps, unit: "rps" as const },
             { label: "writes", value: writeRps, unit: "rps" as const },
             { label: "writeCost", value: writeCost, unit: "count" as const },
+            ...(writeSlowdown === 1
+              ? []
+              : [{ label: "writeSlowdown", value: writeSlowdown, unit: "count" as const }]),
           ]
         : [{ label: "offered", value: offeredRps, unit: "rps" as const }]),
       // The fleet that produced this number, which is the scaled one wherever a
