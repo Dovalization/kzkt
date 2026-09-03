@@ -78,6 +78,29 @@ const at = (writeServiceTimeMs?: { p50: number; p99: number }) =>
     { components: registry(writeServiceTimeMs) },
   );
 
+/**
+ * The store's queue, driven full: 100 rps at 20x against 1,000 per replica is
+ * past capacity for any fleet size here, so the wait it reports is the drain
+ * plateau rather than the congestion factor.
+ */
+const fullQueueWaitMs = (
+  replicas: number,
+  writeServiceTimeMs?: { p50: number; p99: number },
+): number => {
+  const fleet = {
+    ...design,
+    nodes: design.nodes.map((node) => (node.id === "store" ? { ...node, replicas } : node)),
+  };
+  const state = solve(
+    { design: fleet, workload, registryVersion: "test", trafficFactor: 20 },
+    { components: registry(writeServiceTimeMs) },
+  ).nodes.store;
+  if (!state) throw new Error("the design should carry a `store`");
+  if (state.status !== "saturated") throw new Error("the queue should be full");
+
+  return state.latencyBreakdownMs?.queueingMs ?? 0;
+};
+
 /** The one node every assertion here is about, without an assertion operator. */
 const storeNode = (writeServiceTimeMs?: { p50: number; p99: number }) => {
   const state = at(writeServiceTimeMs).nodes.store;
@@ -142,6 +165,29 @@ describe("a write that costs more than a read", () => {
 
     // 4 replicas / 1 shard = 4, times a 3x service ratio.
     expect(writeChargeMultiplier("datastore", 4, capacity as never, resolved)).toBeCloseTo(12, 6);
+  });
+
+  it("stretches a full queue's drain by how much longer its writes take", () => {
+    // 512 slots at 1,000 a second is 512ms of reads. Half the queue is writes
+    // at three times the service, so the average slot costs twice a read.
+    expect(fullQueueWaitMs(1)).toBeCloseTo(512, 6);
+    expect(fullQueueWaitMs(1, { p50: 30, p99: 120 })).toBeCloseTo(1024, 6);
+  });
+
+  it("leaves the drain alone when the only charge is replication", () => {
+    // Four copies of every write make the fleet four times as full — that is
+    // `chargedLoad`'s job — and do nothing to how long one machine takes to
+    // work through its own queue. Charging the copies here as well doubled
+    // `checkout.fan-out`'s plateau on a store that declared no write time.
+    expect(fullQueueWaitMs(4)).toBeCloseTo(fullQueueWaitMs(1), 6);
+  });
+
+  it("weights the queue by the copies that hold it, not by the offered mix", () => {
+    // What replication DOES change is which requests one machine's queue is
+    // made of: every write, and a quarter of the reads. Four fifths of the
+    // slots are writes at three times the service — 1 + 2 × 0.8 = 2.6 reads
+    // each — where the offered mix alone would have said half of them.
+    expect(fullQueueWaitMs(4, { p50: 30, p99: 120 })).toBeCloseTo(512 * 2.6, 6);
   });
 
   it("keeps the reported utilisation and the shed rate on the same number", () => {

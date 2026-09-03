@@ -37,6 +37,22 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **A full queue drains at the pace of the writes in it (2026-09-03), and
+ * nothing here moved.** The drain read `queueDepth ÷ rpsPerReplica` as if
+ * every queued request were a read; it is stretched now by how much longer
+ * the average request in ONE machine's queue takes — the write DURATION,
+ * weighted by the copies that hold it, and deliberately not the replication
+ * multiplier, which says how full a fleet is and nothing about one machine's
+ * wall clock. Charging the copies too was measured first: 46 figures, all
+ * `checkout.fan-out`, its headline p50 at 8× from 397 to 767ms on a store
+ * that had declared no write time. The landed form is 1 for every such store,
+ * so the registry corpus was byte-identical until `storage.sql` declared one
+ * above. Every case here declares a single READ segment, where the ratio is 1
+ * by construction. `design/fix.ts` replays the same drain now: it had kept the
+ * fleet-sized queue over the reachable rate that the walk gave up the same
+ * day, and a charge with no duration axis.
+ * `docs/scoping/scope-simulation-audit.md` N5, §5 item 19
+ *
  * **A bounded queue drains at one replica's rate, not the fleet's reachable
  * rate (2026-09-03), and nothing here moved.** `queueDepth × replicas ÷
  * effectiveRps` cancelled to `queueDepth ÷ rpsPerReplica` everywhere the two

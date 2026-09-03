@@ -1,5 +1,5 @@
 import { forSegmentOr, ratesAt, type SegmentRates, totalRateAt } from "./by-segment";
-import { capacityAt, chargedLoad } from "./design-index";
+import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
 import {
   attenuateResidual,
   breakerOpenFraction,
@@ -263,10 +263,27 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   // adding replicas lengthen the plateau: `feed.read-path`'s `posts` read
   // 169.5ms at 8× where one replica's queue drains in 103.3ms.
   // `docs/scoping/scope-simulation-audit.md` N5
+  //
+  // The slots drain at a rate stated in reads, and a queue of commits is not a
+  // queue of reads: `queuedServiceRatioAt` is how much longer the average
+  // request in one machine's queue takes. Only the DURATION of a write reaches
+  // the drain — the replication charge that `chargedServed` carries is about
+  // how full the fleet is, and a wall clock on one machine does not run faster
+  // or slower for the copies the other machines apply.
   const replicasRunning = entry ? scaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
   const queueSlots = replicasRunning > 0 ? (entry?.resolved.queueDepth ?? 0) * replicasRunning : 0;
+  const queuedRatio = entry
+    ? queuedServiceRatioAt(
+        entry,
+        ratesAt(served, nodeId),
+        designIndex.writeSegmentIds,
+        offeredTotal,
+      )
+    : 1;
   const drainMs =
-    running && running.nominalRps > 0 ? (queueSlots / running.nominalRps) * 1000 : Infinity;
+    running && running.nominalRps > 0
+      ? ((queueSlots * queuedRatio) / running.nominalRps) * 1000
+      : Infinity;
 
   /*
    * A full queue is STATED here rather than left to emerge, and it has to be.

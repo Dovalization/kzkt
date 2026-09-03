@@ -365,11 +365,20 @@ adding replicas LENGTHENED the plateau, overstating `feed.read-path`'s `posts` b
 (169.5ms against 103.3ms). Skew reduces what a fleet can reach without slowing the box a hot shard
 sits on. `docs/scoping/scope-simulation-audit.md` N5.
 
-What is still open is the other half of the same item: the drain counts every queued request as
-one read, where `ρ` and `servedFraction` both charge a write to every replica of an unsharded
-primary. Charging it here too nearly doubles `checkout.fan-out`'s headline p50 at 8× (397ms to
-767ms), which moves a scenario's cliff — so it waits for the corpus retune rather than landing
-alone. Item 19 there.
+**The slots drain at the pace of what is in them.** A queue of commits is not a queue of reads,
+so the drain is stretched by `queuedServiceRatio`: how much longer than a read the average request
+in ONE machine's queue takes — the write's declared duration, weighted by the share of that
+machine's queue that is writes. That share is weighted by copies, because replication changes
+WHICH requests a machine's queue holds (every write, and its share of the reads), and it stops
+there: the replication multiplier that `ρ` and `servedFraction` carry says how full the fleet is,
+and a wall clock on one machine does not run slower for the copies the other machines apply.
+Charging the copies onto the drain was measured first and declined — it doubled
+`checkout.fan-out`'s plateau (397ms to 767ms at 8×) on a store that had declared no write time.
+With no write time declared the ratio is exactly 1 at any replica count, which is what the
+per-replica reading above requires; `storage.sql`'s 2× takes that scenario's ledger from 128ms to
+249ms at a full queue. Landed 2026-09-03 with the retune. `design/fix.ts` replays the same drain —
+it had kept the fleet-sized queue over `effectiveRps` and a charge with no duration axis.
+`docs/scoping/scope-simulation-audit.md` §5 item 19.
 
 One smaller thing about the plateau, in the safe direction: a queue too shallow for its own
 congestion — `service + drain` below `service × congestion(shedAbove)` — would show latency
@@ -650,7 +659,8 @@ signed off, not landed, so all but the last of these are still open.
 8. ~~The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue.~~ **Fixed** — §1.6.
 9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
 10. ~~The skewed drain is fleet-sized.~~ **Fixed** — §2.4. Its other half, the write charge on
-    the drain, is open and waits for the corpus retune rather than landing alone.
+    the drain, landed with the corpus retune on 2026-09-03 — as the write's duration, and not
+    the copies.
 11. ~~The `queueing` word at 0.7.~~ **Fixed** — §1.5.
 12. The p50 understated at wide parallelism — §2.3. Its repair was measured and declined (§4c of the audit): it is entangled with the variability floor and the two only move together.
 13. ~~A node reads `shedding` while serving every request.~~ **Fixed** — §1.5. It was the one

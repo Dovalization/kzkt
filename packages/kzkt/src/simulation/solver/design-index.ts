@@ -4,11 +4,14 @@ import {
   type Capacity,
   chargedForUtilisation,
   hasMeasuredServiceTime,
+  queuedServiceRatio,
   resolveCapacity,
   type ResolvedCapacity,
   scaledReplicas,
   toCapacity,
   writeChargeMultiplier,
+  writeCostMultiplier,
+  writeServiceRatio,
 } from "./node";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -229,6 +232,29 @@ export const chargedLoad = (
       entry.resolved,
     ),
   );
+
+/**
+ * How much longer than a read the average request queued at one of this node's
+ * machines takes — `queuedServiceRatio`, read from the same entry `chargedLoad`
+ * reads, so the drain and the charge cannot disagree about which requests are
+ * writes or how many copies hold them.
+ */
+export const queuedServiceRatioAt = (
+  entry: DesignIndexEntry,
+  rates: SegmentRates,
+  writeSegmentIds: ReadonlySet<string>,
+  offeredTotal: number,
+): number =>
+  queuedServiceRatio({
+    offeredRps: totalRate(rates),
+    writeRps: writeRate(rates, writeSegmentIds),
+    copiesPerShard: writeCostMultiplier(
+      entry.component?.archetype,
+      scaledReplicas(entry.node, entry.resolved, offeredTotal),
+      capacityAt(entry, offeredTotal),
+    ),
+    writeServiceRatio: writeServiceRatio(entry.resolved),
+  });
 
 /**
  * This node's capacity at the load it is being offered.

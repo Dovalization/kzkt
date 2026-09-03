@@ -6,9 +6,12 @@ import {
   hasMeasuredServiceTime,
   nodeCongestion,
   nodeLatencyMs,
+  queuedServiceRatio,
   resolveCapacity,
   toCapacity,
+  writeChargeMultiplier,
   writeCostMultiplier,
+  writeServiceRatio,
 } from "kzkt/simulation/solver/node";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
@@ -119,6 +122,12 @@ const predicateThreshold = (value: unknown, field: string): number => {
   );
 };
 
+/** `resolved`, with the candidate's shard count in place of the declared one. */
+const withShards = (resolved: ResolvedCapacity, shardCount: number): ResolvedCapacity => ({
+  ...resolved,
+  sharding: { ...resolved.sharding, shardCount },
+});
+
 /**
  * What a node WOULD reach at a hypothetical `replicas`/`shardCount`, through
  * the solver's own arithmetic rather than a copy of it.
@@ -139,9 +148,7 @@ const effectiveNodeRps = (
   resolved: ResolvedCapacity,
   replicas: number,
   shardCount: number,
-): number =>
-  toCapacity(replicas, { ...resolved, sharding: { ...resolved.sharding, shardCount } })
-    .effectiveRps;
+): number => toCapacity(replicas, withShards(resolved, shardCount)).effectiveRps;
 
 /**
  * What share of a node's offered load is writes, from the solved state.
@@ -181,15 +188,34 @@ const chargedRate = (
   chargedForUtilisation(
     load.offeredRps,
     load.offeredRps * load.writeShare,
-    writeCostMultiplier(
+    writeChargeMultiplier(
       "datastore",
       fleet.replicas,
-      toCapacity(fleet.replicas, {
-        ...resolved,
-        sharding: { ...resolved.sharding, shardCount: fleet.shardCount },
-      }),
+      toCapacity(fleet.replicas, withShards(resolved, fleet.shardCount)),
+      resolved,
     ),
   );
+
+/**
+ * A candidate fleet's drain plateau — the walk's, for the same caller: one
+ * replica's queue at one replica's rate, stretched by how much longer the
+ * average request queued at one machine takes than a read.
+ */
+const drainPlateauMs = (
+  load: { offeredRps: number; writeShare: number },
+  resolved: ResolvedCapacity,
+  fleet: { replicas: number; shardCount: number },
+): number => {
+  const capacity = toCapacity(fleet.replicas, withShards(resolved, fleet.shardCount));
+  const queuedRatio = queuedServiceRatio({
+    offeredRps: load.offeredRps,
+    writeRps: load.offeredRps * load.writeShare,
+    copiesPerShard: writeCostMultiplier("datastore", fleet.replicas, capacity),
+    writeServiceRatio: writeServiceRatio(resolved),
+  });
+
+  return ((resolved.queueDepth * fleet.replicas * queuedRatio) / capacity.nominalRps) * 1000;
+};
 
 /**
  * The smallest integer `n ≥ from` for which `clears(n)` holds, given
@@ -456,7 +482,10 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
       acceptedRps / effectiveRps,
       hasMeasuredServiceTime(toNode, components.get(toNode.component)),
     );
-    const drainMs = ((resolved.queueDepth * replicas) / effectiveRps) * 1000;
+    const drainMs = drainPlateauMs({ offeredRps, writeShare }, resolved, {
+      replicas,
+      shardCount: atShardCount,
+    });
     const isQueueFull = charged >= effectiveRps;
     const nodeP99 = nodeLatencyMs(resolved.serviceTimeMs.p99, congestion, drainMs, isQueueFull);
     const nodeP50 = nodeLatencyMs(resolved.serviceTimeMs.p50, congestion, drainMs, isQueueFull);

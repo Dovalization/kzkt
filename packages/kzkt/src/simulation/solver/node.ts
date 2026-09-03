@@ -631,6 +631,42 @@ export const chargedForUtilisation = (
 ): number => offeredRps + writeRps * (multiplier - 1);
 
 /**
+ * How much longer than a read the average request in ONE machine's queue
+ * takes, which is what stretches a bounded queue's drain.
+ *
+ * The duration axis of the write charge and deliberately not the replication
+ * axis. `chargedForUtilisation` counts a write once per copy because a fleet's
+ * capacity is the sum of its machines and every copy does the work — a
+ * statement about how full the fleet is. A drain is a wall clock on one
+ * machine: its queue holds `queueDepth` requests whatever the fleet's size,
+ * and replication changes WHICH requests are in it — every write, and this
+ * machine's share of the reads — not how long each one takes. So the mix is
+ * weighted by copies and the service by the ratio, and with no write time
+ * declared this is exactly 1 at any replica count, which is what "the queue is
+ * per replica" requires. Charging the copies here as well doubled
+ * `checkout.fan-out`'s plateau on a two-replica store that declared no write
+ * time at all. `docs/MODEL.md` §2.4.
+ */
+export const queuedServiceRatio = ({
+  offeredRps,
+  writeRps,
+  copiesPerShard,
+  writeServiceRatio,
+}: {
+  offeredRps: number;
+  writeRps: number;
+  copiesPerShard: number;
+  writeServiceRatio: number;
+}): number => {
+  const machineLoad = chargedForUtilisation(offeredRps, writeRps, copiesPerShard);
+  if (machineLoad <= 0) return 1;
+
+  return (
+    chargedForUtilisation(offeredRps, writeRps, copiesPerShard * writeServiceRatio) / machineLoad
+  );
+};
+
+/**
  * Where the congestion curve is cut off.
  *
  * At exactly ρ = 1 the real answer is infinity and a chart cannot draw that.
