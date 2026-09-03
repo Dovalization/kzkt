@@ -534,9 +534,15 @@ starter is nine nodes, and a generated tree makes size the only variable.
 When a benchmark moves and nobody knows why, the drill-down is
 `node --cpu-prof --import tsx <script>` — it attributes self-time per function,
 which is how the solver's hot path was found to have no hotspot at all: the cost
-is spread across `node.ts` and `walk.ts` roughly evenly, with no redundancy to
-remove. `docs/scoping/scope-solver-performance.md` records that pass, including
-the two optimisations that were tried and measured as not worth it.
+is spread across `node.ts` and `walk.ts` roughly evenly. **What a profile does
+not show is redundancy**, and there was a quarter of the solve's worth — the
+walk re-derived a node's segment-independent terms once per segment, found by
+reading the loop rather than the profile. And a profile is of the DESIGN it ran
+on: that one had no retries, and a design with them costs five times per round
+in a mixture inversion the bench never timed until it gained `retriedTree`.
+`docs/scoping/scope-solver-performance.md` records both passes, including the
+two optimisations that were tried and measured as not worth it, and the one
+number move it declined to make.
 
 **A story does not get the typefaces for free.** `next/font` mints a hashed
 family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.

@@ -174,3 +174,82 @@ which is exactly what nearly happened here.
 have no business failing a pull request, so the CI guard is a **ratio** between two sizes timed back
 to back — loose enough not to flake, tight enough to catch a walk going quadratic.
 `CLAUDE.md` carries the convention.
+
+## A second pass, the same day: what the bench was not timing
+
+Asked "how can we improve solve performance" once the baseline above existed. Two findings, both
+measured before anything was written — and the first is the reason the profile above concluded
+"nothing to snipe at": it was a profile of a design with no retries.
+
+### The retry branch, which the fixture never entered
+
+The bench tree has `fanout: 1` and nothing else on its edges. The same tree with
+`retry: { attempts: 3 }` and `timeoutMs: 200` on every one of them:
+
+| variant     | rounds          | mean   | per round |
+| ----------- | --------------- | ------ | --------- |
+| plain, 1×   | 7               | 14.4ms | 2.1ms     |
+| retried, 1× | 7               | 69.7ms | 10.0ms    |
+| retried, 2× | 21              | 182ms  | 8.7ms     |
+| retried, 4× | 64, oscillating | 524ms  | 8.2ms     |
+
+Same round count, **4.85× per round.** The cost is `retriedWaitMs`: it inverts the attempt mixture
+by bisection — `BISECTION_STEPS = 32`, each step one `normalCdf` per attempt count, 128 per call —
+twice per child per node per segment per round. On this tree that is roughly 900,000 normal CDFs
+per solve, which is the 55ms. It fires on every retried edge with ANY nonzero failure rate, and
+`baseErrorRate` guarantees nonzero, so at 1× it runs at full cost for a second-attempt mass of a
+tenth of a percent.
+
+Two more facts in that table. The convergence tail triples at 2×: retries feed load back, so the
+fixed point has a tail the plain tree does not. And a design that never settles pays all 64 rounds,
+nine times the settled cost, which is the worst case on the slider.
+
+**Cutting the bisection is a numerics decision, and it was deliberately not taken here.** Fewer
+steps, an adaptive tolerance, or a Newton solve on the mixture CDF — smooth and monotone, so five to
+eight evaluations would reach what thirty-two halvings reach — all move the last digits, so the
+parity suite re-pins and it needs sign-off like every other solver number move. The estimate is 2 to
+3× on a retried design. Skipping the mixture when the retry mass is small is ALSO a number move: at
+p = 0.001 the second attempt shifts the p99 by a measurable amount, and there is no threshold below
+which the answer is exactly the single-attempt quantile.
+
+`tests/bench/designs.ts` carries `retriedTree` now, so the harness times this branch on every run.
+
+### A quarter of the plain solve was the walk repeating itself
+
+`walkNode` derived its node-local half — capacity at this load, the charged load, utilisation, the
+Erlang-B recursion, drain time, whether the queue is full, the node's own failure rate — once per
+SEGMENT, and none of it depends on the segment. `nodeRoundTerms` derives them once per node per
+round (`b25f708`):
+
+| size      | before  | after   |
+| --------- | ------- | ------- |
+| 51 nodes  | 2.63ms  | 1.99ms  |
+| 251 nodes | 14.42ms | 10.78ms |
+
+1.34×, and 4% on the retried variant, where the bisection dominates. `servedRates` still computes
+`capacityAt` and the charged offered load a second time per node per round, before the walk;
+sharing them is the next step of the same change, an estimated 10%, unmeasured.
+
+Three smaller ones landed beside it, each byte-identical. `contributorsTo` read every edge for
+every node, the same O(V × E) the critical path had (`af5be76`). `hasMeasuredServiceTime` scanned
+the component's params on every walk and now resolves once on the design index entry (`f1ee9bf`).
+And `hasConverged` rebuilt the residual over a fresh set union per node when `toUndampedDelta` had
+just computed it (`e25f819` — measured within noise, landed because the function now reads the
+residual its own docstring says it tests).
+
+**How "byte-identical" was established**, since the parity suite pins one corpus. Thirty-nine solves
+dumped to JSON at the commit before the first change: all four scenario starters at 1×, 1.5×, 2×, 4×
+and 8×, plus the 51- and 251-node trees plain, retried and autoscaled at 1×, 2× and 4×, and the
+retried tree at 8×. The last two oscillate, which is the only way to exercise the damping path.
+Every commit was diffed against that set. The one constraint the diff would not have caught on
+this corpus and was held by reading instead: `segmentDeltas` emits `before`'s keys first, because
+two readers sum a delta map and a floating-point sum depends on the order of its terms.
+
+### Where the plain solve's time goes now
+
+10.65ms at 251 nodes, and the retried variant adds 58ms on top of it. Seven rounds for a tree five
+deep, so depth is most of the count and the tail is one round. A Gauss–Seidel sweep in topological
+order would collapse the depth part on an acyclic design and leave the retry tail — up to 2× on the
+plain tree, less with retries, and a change to evaluation order and trajectory that moves numbers.
+The flat layout above is still the ceiling. Neither is proposed; the bisection is the one that
+matters at real sizes, and it is waiting on a decision rather than on work.
