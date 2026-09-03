@@ -1,5 +1,7 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
+import { toSigma } from "./lognormal";
+
 import type { NodeInstance } from "kzkt/design/design";
 import type {
   Archetype,
@@ -756,8 +758,8 @@ const EXPONENTIAL_VARIABILITY = 1;
  * Derived rather than declared, from the pair the registry already states.
  * Reading it as log-normal is the same shape `solver/walk.ts` already fits a
  * latency distribution to, so this adds no assumption the model was not
- * already making: `p99 / p50 = exp(2.326 σ)` inverts to σ, and `Cs² = e^{σ²} −
- * 1`.
+ * already making: `p99 / p50 = exp(Z99 σ)` inverts to σ — which is `toSigma`,
+ * the one spelling of that z-score — and `Cs² = e^{σ²} − 1`.
  *
  * **Below exponential only on a measured tail, and that gate is the point.**
  * `hasMeasuredServiceTime` above answers the question; this takes the answer.
@@ -826,12 +828,7 @@ export const serviceTimeVariability = (
   if (serviceTimeMs.p50 <= 0 || serviceTimeMs.p99 < serviceTimeMs.p50) {
     return EXPONENTIAL_VARIABILITY;
   }
-  // `2.326` is `lognormal.ts`'s `Z99` to four digits, and that file argues two
-  // spellings of one z-score are a bug. Reading `toSigma` instead moves a
-  // fat-tail fixture by 0.006%, which is a solver number move however small —
-  // `docs/scoping/scope-simulation-audit.md` §5, waiting with the rest.
-  const sigma = Math.log(serviceTimeMs.p99 / serviceTimeMs.p50) / 2.326;
-  const declared = Math.exp(sigma ** 2) - 1;
+  const declared = Math.exp(toSigma(serviceTimeMs.p50, serviceTimeMs.p99) ** 2) - 1;
 
   return isMeasured ? declared : Math.max(declared, EXPONENTIAL_VARIABILITY);
 };

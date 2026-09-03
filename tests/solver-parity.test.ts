@@ -37,6 +37,18 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **`serviceTimeVariability` reads `toSigma` rather than a hardcoded `2.326`
+ * (2026-09-03), and nothing here moved.** The two spellings of `Z99` differ by
+ * 1.5 × 10⁻⁴, which moves `Cs²` by 0.03% to 0.12% depending on how wide the
+ * tail is. It reaches no figure in this corpus, and no figure in the registry
+ * corpus either — all 6,762 settled numbers across the four scenarios at seven
+ * traffic factors are byte-identical, because not one shipped `serviceTimeMs`
+ * is measured or `benchmarked`, so every `Cs²` is floored at exponential
+ * before the z-score can matter. The single figure that moved anywhere is
+ * `tests/solve.test.ts`'s shedder fixture, the one place a fat tail is
+ * declared: 127.255196816606 to 127.2472105654592.
+ * `docs/scoping/scope-simulation-audit.md` §5 item 18
+ *
  * **The retried wait's bisection went from 32 to 20 halvings (2026-09-03), and
  * nothing here moved at the resolution it is pinned at.** The search resolves a
  * bracket of seconds to microseconds now rather than nanoseconds — the

@@ -360,7 +360,11 @@ describe("saturation", () => {
     // is fatter than exponential — `Cs²` works out to 1.66, above the 1 that
     // `serviceTimeVariability` floors an unmeasured tail at — and the floor is
     // one-sided on purpose, so a fat tail raises congestion on any provenance.
-    // This fixture is the only place in the corpus where that direction shows.
+    // This fixture is the only place in the corpus where that direction shows,
+    // which is why it is also the only figure that moved when that function
+    // stopped spelling `Z99` as `2.326` and read `toSigma` instead
+    // (2026-09-03): 127.255196816606 → 127.2472105654592, six parts per
+    // hundred thousand. `docs/scoping/scope-simulation-audit.md` §5 item 18.
     const shedder: ComponentDefinition = {
       schema: "sdc/component@1",
       id: "service.shedder",
@@ -393,7 +397,7 @@ describe("saturation", () => {
     );
 
     expect(result.nodes.svc?.servedRps).toBeCloseTo(800, 6);
-    expect(result.nodes.svc?.latencyMs).toBeCloseTo(127.255196816606, 6);
+    expect(result.nodes.svc?.latencyMs).toBeCloseTo(127.2472105654592, 6);
   });
 
   it("gives a bounded queue no throughput of its own", () => {
