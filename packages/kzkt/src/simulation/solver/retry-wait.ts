@@ -1,4 +1,4 @@
-import { clampRate, normalCdf, quantileAt, toSigma } from "./lognormal";
+import { clampRate, normalCdf, normalQuantile, quantileAt, toSigma } from "./lognormal";
 
 /**
  * What a retried call costs its caller, as a quantile of the TOTAL wait.
@@ -229,6 +229,36 @@ const mixtureAt = (
 
 const NEWTON_MAX_ITERATIONS = 40;
 
+/**
+ * Where the search starts: the heaviest component's own quantile, which is
+ * one `normalQuantile` and lands inside a real lobe of the mixture.
+ *
+ * From the bracket's midpoint, half of Newton's iterations were the safeguard
+ * walking in — the midpoint sits two to six times above the answer, where the
+ * density is tiny and every step lands outside the bracket. From here the
+ * search is in its quadratic regime at once: two iterations where there were
+ * eight on the retried bench, and five where there were nine in a storm.
+ *
+ * The heaviest component rather than a log-normal moment-matched to the whole
+ * mixture, though that one is a shade faster when the mixture is unimodal. A
+ * retry mixture is bimodal at moderate failure rates, and a single log-normal
+ * fitted to the lot lands in the valley between the lobes — the same failure
+ * this file recorded when it tried one as the ESTIMATE — so in a storm it
+ * takes seven iterations, half of them bisections, where this takes five.
+ * `docs/scoping/scope-solver-performance.md` has all six variants measured.
+ *
+ * A point mass is its own quantile; a mass at zero has no start to offer and
+ * the midpoint is used. Whatever comes back is clamped into the bracket by the
+ * caller, so a seed can only ever shorten the search, never leave it.
+ */
+const seedWait = (heaviest: FittedComponent, quantile: number): number | undefined => {
+  if (heaviest.pointMass !== undefined) {
+    return heaviest.pointMass > 0 ? heaviest.pointMass : undefined;
+  }
+
+  return Math.exp(heaviest.median + heaviest.sigma * normalQuantile(quantile));
+};
+
 interface Search {
   low: number;
   high: number;
@@ -257,11 +287,12 @@ interface Search {
  * Newton step: wherever any component is continuous the CDF is strictly
  * increasing, so a converged step is the unique root.
  *
- * Deterministic: fixed bracket, fixed start at its midpoint, and the same
- * inputs walk the same path (invariant 1).
+ * Deterministic: fixed bracket, a start that is a function of the mixture and
+ * the level (`seedWait`), and the same inputs walk the same path (invariant 1).
  */
 const solveLevel = (
   components: readonly FittedComponent[],
+  heaviest: FittedComponent,
   quantile: number,
   ceiling: number,
 ): number => {
@@ -295,7 +326,10 @@ const solveLevel = (
     });
   };
 
-  return step({ low: 0, high: ceiling, at: ceiling / 2, lastStep: ceiling, iterations: 0 });
+  const seed = seedWait(heaviest, quantile);
+  const start = seed !== undefined && seed > 0 && seed < ceiling ? seed : ceiling / 2;
+
+  return step({ low: 0, high: ceiling, at: start, lastStep: ceiling, iterations: 0 });
 };
 
 /**
@@ -354,6 +388,9 @@ export const fitRetriedWait = (call: {
   const components = probabilities.map((probability, count) =>
     fitComponent(probability, count * mean, count * variance),
   );
+  const heaviest = components.reduce((best, each) =>
+    each.probability > best.probability ? each : best,
+  );
 
   /*
    * With a timeout this is a HARD bound and not a bracket hint: every attempt
@@ -382,7 +419,7 @@ export const fitRetriedWait = (call: {
     const ceiling =
       timeoutMs === undefined ? mostAttempts * (networkMs + reach) * 4 : mostAttempts * timeoutMs;
 
-    return solveLevel(components, quantile, ceiling);
+    return solveLevel(components, heaviest, quantile, ceiling);
   };
 };
 

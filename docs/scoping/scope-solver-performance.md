@@ -280,13 +280,44 @@ every pure-staircase case identical to the bisection to within one halving. Newt
 taken only on a Newton step, and the CDF is strictly increasing wherever any component is
 continuous, so a converged step is the unique root.
 
-Not done: a better start than the bracket midpoint. Half the iterations are the safeguard walking in
-from the middle — the midpoint sits two to six times above the answer, where the density is tiny
-and every Newton step lands outside the bracket — and the single-attempt component's own quantile,
-one `normalQuantile`, would start most calls within a few percent of the root. An estimated 8
-iterations to 4 or 5, about 1.3× on a retried design, unmeasured, and another move inside the same
-tolerance. **Sequenced after the Worker's clone measurement below, decided 2026-09-03**: the Worker
-is the larger lever, and this one is worth the same whether or not the solve moves off the thread.
+### Then the start: two seeds and two spaces, measured, one landed
+
+Half the iterations were the safeguard walking in from the bracket's midpoint, which sits two to
+six times above the answer, where the density is tiny and every Newton step lands outside the
+bracket. Two seeds and two spaces were proposed — the heaviest component's own quantile or a
+log-normal moment-matched to the whole mixture, each in linear or log space — and all six were run
+through the iteration counter, the 85 edge pins, the retried bench and the 39-solve bound. The
+retried tree at 1× is the low-failure, unimodal regime; checkout at 8× is a storm at 91% errors,
+which is the bimodal one.
+
+| seed, space            | iterations, tree 251 at 1× | iterations, checkout at 8× | bench 51 | bench 251 |
+| ---------------------- | -------------------------- | -------------------------- | -------- | --------- |
+| midpoint, linear (was) | 8.05                       | 9.3                        | 4.41ms   | 25.3ms    |
+| **component, linear**  | **1.94**                   | **5.1**                    | 3.16ms   | 17.8ms    |
+| moments, linear        | 1.71                       | 7.3                        | 3.29ms   | 17.1ms    |
+| midpoint, log          | 7.31                       | 11.0                       | 4.31ms   | 24.6ms    |
+| component, log         | 2.94                       | 6.2                        | 3.41ms   | 19.3ms    |
+| moments, log           | 2.71                       | 9.8                        | 3.43ms   | 19.2ms    |
+
+**Both seeds work and log space does not.** Either seed takes the low-failure case from eight
+iterations to two with no safeguard bisections at all, and the retried bench drops 1.4×. Log space
+loses in every pairing: the tangent is a better model there and the midpoint variant does take
+fewer iterations, but each iteration pays an extra exponential and the floor costs an evaluation of
+its own, so the bench comes out level without a seed and worse with one — the seeds already land in
+the terminal regime, which is what log space was supposed to buy.
+
+**The two seeds split where the bimodality caveat said they would.** At 1× the moment-matched
+surrogate is a shade ahead, 1.71 iterations against 1.94, which is the 0.7ms between them. In the
+storm it falls apart — 7.3 iterations, 45% of them safeguard bisections — because one log-normal
+fitted to a bimodal mixture lands in the valley between the lobes, the same failure this file
+recorded when it tried one log-normal as the ESTIMATE. The heaviest component's quantile stays
+inside a real lobe and holds at 5.1. The storm is the case a real design under the slider hits,
+and 4% on the bench is not worth a seed that degrades there.
+
+Landed: the heaviest component's quantile in linear space, one `normalQuantile` call. Within
+1.2 × 10⁻⁶% of the midpoint start on every settled figure and 2 × 10⁻⁹% on checkout — a hundred
+times smaller than the last move, since both converge on the same root inside the same tolerance
+from different sides — and no pin changed.
 
 ### A quarter of the plain solve was the walk repeating itself
 

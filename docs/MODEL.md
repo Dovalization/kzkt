@@ -452,6 +452,12 @@ side so that it lands on `inf{x : F(x) ≥ q}`, the left edge of the tread, whic
 convention a mixture with atoms takes. It was thirty-two plain halvings until 2026-09-03, then
 twenty, then this: Newton lands within 5 × 10⁻⁶% of where thirty-two halvings landed on every
 settled figure in the corpus and the bench trees, at under half the cost, and no test pin changed.
+The search starts from the heaviest component's own quantile rather than the bracket's midpoint,
+one inverse normal, which is inside a real lobe of the mixture: two iterations where there were
+eight, five where there were nine in a storm, and within 2 × 10⁻⁹% of the midpoint start on the
+corpus. A log-normal moment-matched to the whole mixture was measured as the alternative and
+declined — a shade faster when the mixture is unimodal, and in a storm it lands between the two
+lobes, the same failure the estimator recorded when it tried one log-normal for the lot.
 Two consequences are deliberate rather than defects: sibling edges whose waits differ by less than
 the tolerance can tie or untie, and a tie marks both as setting the caller's wait; and a solve that
 never settles reports a last pass that any change to the trajectory rewrites, which the finding

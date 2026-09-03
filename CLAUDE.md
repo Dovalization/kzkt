@@ -562,7 +562,8 @@ in a mixture inversion the bench never timed until it gained `retriedTree`.
 two optimisations that were tried and measured as not worth it, and the two
 number moves it made — twelve bisection halvings that resolved below the CDF
 they were searching, then a Newton search that lands where thirty-two of them
-did at under half the cost — with the bound on each.
+did at under half the cost, then a start for that search inside the mixture's
+heaviest lobe — with the bound on each.
 
 **A story does not get the typefaces for free.** `next/font` mints a hashed
 family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.

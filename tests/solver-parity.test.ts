@@ -46,7 +46,9 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * every rung, on `waitMs` alone; every design without a live retry is
  * byte-identical. The bisection then became a safeguarded Newton search to
  * the same tolerance, the same day: it lands within 5 × 10⁻⁶% of where
- * thirty-two halvings did, and nothing here moved at all.
+ * thirty-two halvings did, and nothing here moved at all. The search then
+ * started from the heaviest component's quantile instead of the bracket's
+ * midpoint — within 2 × 10⁻⁹% on this corpus, and again nothing moved.
  * `docs/scoping/scope-solver-performance.md`
  *
  * **A hot shard's ceiling became the machine it lives on (2026-08-31), and
