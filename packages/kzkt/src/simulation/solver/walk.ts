@@ -8,7 +8,7 @@ import {
   edgeFailureRate,
   edgeReach,
   edgeRetryBudget,
-  edgeWaitMs,
+  edgeWaitByQuantile,
   fanoutAmplifiedFailure,
   residualFailure,
 } from "./edge";
@@ -415,20 +415,23 @@ function walkNode(
   // The timeout side stays per call, deliberately: each of the N calls races
   // the timeout on its own, and what fan-out multiplies about FAILURE is
   // already `fanoutAmplifiedFailure`'s to say.
+  //
+  // Fitted once per child and read at both tracks — the mixture a retried call
+  // inverts depends on the edge and its target, not on the level. Only for the
+  // children the p99 can see: a child under that gate is under the p50's too.
+  const waits = children
+    .filter(({ reach }) => reach > 1 - TRACKS.p99)
+    .map(({ edge, reach, result, edgeFailure }) => ({
+      reach,
+      waitMs: edgeWaitByQuantile(edge, segmentId, {
+        target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
+        failureRate: edgeFailure,
+        parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
+      }),
+    }));
+
   const waitOn = (q: number): number =>
-    Math.max(
-      0,
-      ...children
-        .filter(({ reach }) => reach > 1 - q)
-        .map(({ edge, result, edgeFailure }) =>
-          edgeWaitMs(edge, segmentId, {
-            target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
-            failureRate: edgeFailure,
-            quantile: q,
-            parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
-          }),
-        ),
-    );
+    Math.max(0, ...waits.filter(({ reach }) => reach > 1 - q).map(({ waitMs }) => waitMs(q)));
 
   const downstreamMs = waitOn(TRACKS.p99);
   const downstreamP50Ms = waitOn(TRACKS.p50);

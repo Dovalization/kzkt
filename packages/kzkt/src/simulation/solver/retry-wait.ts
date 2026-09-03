@@ -207,20 +207,25 @@ const fittedBelow = (mean: number, variance: number): ((wait: number) => number)
 const BISECTION_STEPS = 20;
 
 /**
- * The q-quantile of the total wait across every attempt this policy makes.
+ * The total wait across every attempt this policy makes, as a function of the
+ * level asked for.
+ *
+ * Fitted once and read at every track: the moments, the attempt law and the
+ * mixture depend on the edge and its target, not on the quantile, and the walk
+ * reads both tracks of every child. Only the bracket and the search depend on
+ * the level, so only they are inside the function returned.
  *
  * Bisected rather than solved, because a mixture of log-normals has no
  * inverse in closed form. Deterministic and allocation-light: the bracket is
  * fixed, the step count is fixed, and there is no convergence test to make the
  * answer depend on where it started (invariant 1).
  */
-export const retriedWaitMs = (call: {
+export const fitRetriedWait = (call: {
   target: { p50Ms: number; p99Ms: number };
   networkMs: number;
   timeoutMs: number | undefined;
   failureRate: number;
   attempts: number;
-  quantile: number;
   /**
    * The share of requests a budget lets follow the whole policy —
    * `retriedFraction`. `1` is no budget, and reproduces the old law exactly.
@@ -228,10 +233,10 @@ export const retriedWaitMs = (call: {
   permitted: number;
   /** `fallback: "shed"`: the doomed final attempt fails fast instead of waiting. */
   hasShedFallback: boolean;
-}): number => {
-  const { target, networkMs, timeoutMs, failureRate, attempts, quantile } = call;
+}): ((quantile: number) => number) => {
+  const { target, networkMs, timeoutMs, failureRate, attempts } = call;
   const { mean, variance } = attemptMoments({ ...target, networkMs, timeoutMs });
-  if (mean <= 0) return 0;
+  if (mean <= 0) return () => 0;
 
   const probabilities = attemptLaw({
     failureRate: clampRate(failureRate),
@@ -264,26 +269,29 @@ export const retriedWaitMs = (call: {
    * quantile because independent attempts do not share a bad day.
    */
   const mostAttempts = probabilities.length - 1;
-  /*
-   * The basis is the level actually being asked for, not the p99. A fanned-out
-   * caller waits for the slowest of N, which is read at `q^(1/N)` — 0.9993 for
-   * a hundred and fifty calls at the p99 — and a bracket built from the p99
-   * alone can sit BELOW the answer there. `Math.max` keeps the old bound as a
-   * floor, so every level at or under the p99 brackets exactly as it did.
-   */
-  const reach = Math.max(target.p99Ms, quantileAt(target.p50Ms, target.p99Ms, quantile));
-  const ceiling =
-    timeoutMs === undefined ? mostAttempts * (networkMs + reach) * 4 : mostAttempts * timeoutMs;
 
-  return [...Array(BISECTION_STEPS).keys()].reduce(
-    (bracket) => {
-      const middle = (bracket.low + bracket.high) / 2;
-      return below(middle) < quantile
-        ? { low: middle, high: bracket.high }
-        : { low: bracket.low, high: middle };
-    },
-    { low: 0, high: ceiling },
-  ).low;
+  return (quantile) => {
+    /*
+     * The basis is the level actually being asked for, not the p99. A fanned-out
+     * caller waits for the slowest of N, which is read at `q^(1/N)` — 0.9993 for
+     * a hundred and fifty calls at the p99 — and a bracket built from the p99
+     * alone can sit BELOW the answer there. `Math.max` keeps the old bound as a
+     * floor, so every level at or under the p99 brackets exactly as it did.
+     */
+    const reach = Math.max(target.p99Ms, quantileAt(target.p50Ms, target.p99Ms, quantile));
+    const ceiling =
+      timeoutMs === undefined ? mostAttempts * (networkMs + reach) * 4 : mostAttempts * timeoutMs;
+
+    return [...Array(BISECTION_STEPS).keys()].reduce(
+      (bracket) => {
+        const middle = (bracket.low + bracket.high) / 2;
+        return below(middle) < quantile
+          ? { low: middle, high: bracket.high }
+          : { low: bracket.low, high: middle };
+      },
+      { low: 0, high: ceiling },
+    ).low;
+  };
 };
 
 /**
