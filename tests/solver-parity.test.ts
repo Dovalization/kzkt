@@ -37,6 +37,17 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **A node's headline latency is over the segments that reach it
+ * (2026-09-03), and nothing here moved.** The walk answers every (node,
+ * segment) pair and the card took the maximum over all of them, so a segment
+ * `carries` keeps off a node could own its figure. Harmless while every
+ * segment saw one service time at a node; with `storage.sql` declaring a
+ * write time, `feed.read-path`'s `authors` — reads only, by `carries` —
+ * reported the write's 64ms. Eighteen figures in the registry corpus, all that
+ * node, and no grade. Every case here declares one segment, which reaches
+ * everything it is walked at. `docs/scoping/scope-simulation-audit.md` §5
+ * item 20
+ *
  * **A full queue drains at the pace of the writes in it (2026-09-03), and
  * nothing here moved.** The drain read `queueDepth ÷ rpsPerReplica` as if
  * every queued request were a read; it is stretched now by how much longer

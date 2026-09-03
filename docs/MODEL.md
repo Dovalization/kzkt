@@ -589,6 +589,15 @@ and maxed after** — fitting one curve across those two maxima described no pat
 Fixed 2026-09-03; it moves `system.p95` alone, on eleven of the corpus's settled figures, and no
 scenario grades on it. `docs/scoping/scope-simulation-audit.md` P4.
 
+**A node's own maximum is over the segments that reach it.** The walk answers every (node,
+segment) pair — a retry path or a cycle seed may need one nothing currently flows through — and
+`NodeState.latencyMs` took the maximum over all of them, so a segment `carries` keeps off a node
+could own its figure. Harmless while every segment saw one service time at a node; the first
+declared write time found it, with `feed.read-path`'s `authors` reporting the write's 64ms on a
+store its writes never reach. The headline and its split read the arriving segments now, and a
+node nothing reaches keeps every segment so an idle card still shows a service time. Fixed
+2026-09-03. `docs/scoping/scope-simulation-audit.md` §5 item 20.
+
 A segment whose `source` names no node in the design is **dropped by `entryRates` and raises
 `solve.segment-source-missing`**. It used to be injected, dropped by propagation, and counted in
 both denominators anyway — a phantom half of the traffic diluting availability to 0.95 on a design
@@ -669,3 +678,7 @@ signed off, not landed, so all but the last of these are still open.
 14. ~~The headline `p95` is fitted across two segments' maxima.~~ **Fixed** — §5. Listed last
     because it was `P4` rather than one of the thirteen: a presentation defect on a figure no
     surface in the app reads, which is why it survived 2,009 tests.
+15. ~~A node's headline latency includes segments that never reach it.~~ **Fixed** — §5. Not an
+    audit finding: it was invisible until the first component declared a write time, because
+    until then every segment saw one service time at a node and the maximum could not tell
+    them apart. Found by the retune on 2026-09-03, and it survived 2,014 tests the same way.

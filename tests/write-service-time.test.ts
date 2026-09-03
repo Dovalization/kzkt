@@ -190,6 +190,24 @@ describe("a write that costs more than a read", () => {
     expect(fullQueueWaitMs(4, { p50: 30, p99: 120 })).toBeCloseTo(512 * 2.6, 6);
   });
 
+  it("reports the latency of the segments that reach a node, not of every segment walked", () => {
+    // `carries` keeps the writes off the only edge into the store, so the card
+    // shows a read's service time. The walk still answers the write segment at
+    // that node — a retry path may need it — and the maximum over every answer
+    // put a 120ms tail on a store whose writes never arrive.
+    const readsOnly = {
+      ...design,
+      edges: design.edges.map((edge) => ({ ...edge, carries: ["r"] })),
+    };
+    const state = solve(
+      { design: readsOnly, workload, registryVersion: "test", trafficFactor: 1 },
+      { components: registry({ p50: 30, p99: 120 }) },
+    ).nodes.store;
+
+    expect(state?.latencyMs).toBeCloseTo(40, 6);
+    expect(state?.latencyBreakdownMs?.serviceMs).toBe(40);
+  });
+
   it("keeps the reported utilisation and the shed rate on the same number", () => {
     // They were computed in three places and two bypassed `chargedLoad`, so a
     // node could refuse traffic while its own derivation called it idle.

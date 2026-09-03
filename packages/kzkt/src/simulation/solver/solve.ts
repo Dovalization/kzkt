@@ -101,6 +101,13 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     }),
   );
 
+  const latencyByNodeSegment = whereTrafficArrives(flow.latencyByNodeSegment, flow.offered);
+  const latencyP50ByNodeSegment = whereTrafficArrives(flow.latencyP50ByNodeSegment, flow.offered);
+  const latencySplitByNodeSegment = whereTrafficArrives(
+    flow.latencySplitByNodeSegment,
+    flow.offered,
+  );
+
   /**
    * The split belonging to the segment that PRODUCED `latencyMs`, not a split
    * collapsed on its own.
@@ -110,8 +117,8 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
    * three bars adding up to more than the number beside them.
    */
   const nodeLatencySplit = (nodeId: string): LatencySplit | undefined => {
-    const bySegment = flow.latencyByNodeSegment.get(nodeId);
-    const splits = flow.latencySplitByNodeSegment.get(nodeId);
+    const bySegment = latencyByNodeSegment.get(nodeId);
+    const splits = latencySplitByNodeSegment.get(nodeId);
     if (!bySegment || !splits) return undefined;
 
     const worst = [...bySegment.entries()].reduce<
@@ -129,12 +136,12 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     [...settledNodes].map(([nodeId, settled]) => [
       nodeId,
       toNodeState(settled, {
-        latencyMs: worstSegmentValue(flow.latencyByNodeSegment, nodeId),
+        latencyMs: worstSegmentValue(latencyByNodeSegment, nodeId),
         latencySplit: nodeLatencySplit(nodeId),
         failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
-        latencyBySegment: ratesAt(flow.latencyByNodeSegment, nodeId),
-        latencyP50BySegment: ratesAt(flow.latencyP50ByNodeSegment, nodeId),
+        latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
+        latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),
         contributors: contributorsTo(nodeId, designIndex, flow),
       }),
     ]),
@@ -151,13 +158,40 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     system: systemMetrics(
       nodes,
       entries,
-      flow.latencyByNodeSegment,
-      flow.latencyP50ByNodeSegment,
+      latencyByNodeSegment,
+      latencyP50ByNodeSegment,
       flow.failureByNodeSegment,
     ),
     findings: solveFindings(flow, unreached),
   };
 }
+
+/**
+ * Each node's walked values, cut down to the segments that actually arrive
+ * there.
+ *
+ * The walk answers every (node, segment) pair, and has to: a retry path or a
+ * cycle seed may need a segment nothing currently flows through. A node's
+ * HEADLINE is over the traffic it carries. Taking the maximum over every
+ * segment was harmless while each saw the same service time at a node; once a
+ * write costs more than a read, `feed.read-path`'s `authors` reported the
+ * write figure on a store its writes never reach — `carries` keeps them off
+ * the one edge into it. A node nothing reaches keeps every segment, so an idle
+ * card still shows a service time rather than a zero.
+ */
+const whereTrafficArrives = <T>(
+  byNodeSegment: ReadonlyMap<string, ReadonlyMap<string, T>>,
+  offered: ReadonlyMap<string, SegmentRates>,
+): Map<string, Map<string, T>> =>
+  new Map(
+    [...byNodeSegment].map(([nodeId, walked]) => {
+      const arriving = ratesAt(offered, nodeId);
+      const reaching = new Map(
+        [...walked].filter(([segmentId]) => (arriving.get(segmentId) ?? 0) > 0),
+      );
+      return [nodeId, reaching.size > 0 ? reaching : new Map(walked)];
+    }),
+  );
 
 /**
  * The worst segment's walk, as the node's one number.
