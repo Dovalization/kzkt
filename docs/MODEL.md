@@ -551,16 +551,22 @@ only unsettled outputs.
 | -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `totalRps`     | sum of every entry rate                                    |                                                                                                                                      |
 | `p50`, `p99`   | max over **entry** nodes, each already a max over segments | the slowest path is what a caller waits for; a nightly batch at half a percent owns the tail on purpose — overstating a tail is safe |
-| `p95`          | interpolated from the (p50, p99) pair                      | nothing states a p95                                                                                                                 |
+| `p95`          | max over entry nodes of each segment's own fitted p95      | nothing states a p95; fitted per pair so the curve describes a path that exists                                                      |
 | `errorRate`    | entry-rate-weighted walked failure at entry nodes          | replaced hop-weighted shedding that counted a request three times                                                                    |
 | `availability` | `1 − errorRate`                                            |                                                                                                                                      |
 | `costUnits`    | straight sum over nodes, every node once                   | provisioned, not served                                                                                                              |
 
-Because the p50 and the p99 are maxed independently, the headline `p95` is fitted to a pair that
-can come from two different segments and then describes no path. And a segment whose `source`
-names no node in the design is injected by `entryRates`, dropped by propagation, and counted in
-both denominators — a phantom half of the traffic dilutes availability to 0.95. Deleting a node
-repoints nothing, so this is reachable. Both listed.
+The p50 and the p99 are maxed independently, so **the `p95` is fitted per (entry, segment) pair
+and maxed after** — fitting one curve across those two maxima described no path, and gave
+`feed.read-path` a p95 of 55.7ms between a 17ms median and a 91ms tail that no traffic walks.
+Fixed 2026-09-03; it moves `system.p95` alone, on eleven of the corpus's settled figures, and no
+scenario grades on it. `docs/scoping/scope-simulation-audit.md` P4.
+
+A segment whose `source` names no node in the design is **dropped by `entryRates` and raises
+`solve.segment-source-missing`**. It used to be injected, dropped by propagation, and counted in
+both denominators anyway — a phantom half of the traffic diluting availability to 0.95 on a design
+where every real request succeeded. Deleting a node repoints no workload, so this is reachable by
+ordinary use rather than by malformed input. `docs/scoping/scope-simulation-audit.md` P1.
 
 The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
 16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. Under the
@@ -631,3 +637,6 @@ signed off, not landed, so all but the last of these are still open.
 13. ~~A node reads `shedding` while serving every request.~~ **Fixed** — §1.5. It was the one
     defect found by opening the board rather than by reading the code, and the only one of the
     thirteen whose repair moved nothing in the test suite.
+14. ~~The headline `p95` is fitted across two segments' maxima.~~ **Fixed** — §5. Listed last
+    because it was `P4` rather than one of the thirteen: a presentation defect on a figure no
+    surface in the app reads, which is why it survived 2,009 tests.

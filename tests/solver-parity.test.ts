@@ -37,6 +37,17 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **The headline `p95` is fitted per segment rather than across them
+ * (2026-09-03), and nothing here moved.** `system.p50` and `system.p99` each
+ * take their own maximum, so on a design where different segments own them a
+ * single log-normal fitted to that pair described neither population. Every
+ * case below declares one segment through `createDefaultWorkload`, where the
+ * two owners cannot differ and the fit is the same fit. In the registry corpus
+ * it moves `system.p95` on eleven of 6,762 settled figures and nothing else —
+ * `feed.read-path` by up to 16%, `checkout.fan-out` by up to 1% — and no
+ * scenario grades on `p95`, so no SLO crossing moves with it.
+ * `docs/scoping/scope-simulation-audit.md` P4, §5 item 13
+ *
  * **`serviceTimeVariability` reads `toSigma` rather than a hardcoded `2.326`
  * (2026-09-03), and nothing here moved.** The two spellings of `Z99` differ by
  * 1.5 × 10⁻⁴, which moves `Cs²` by 0.03% to 0.12% depending on how wide the

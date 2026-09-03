@@ -148,7 +148,13 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
     edges,
-    system: systemMetrics(nodes, entries, flow.latencyP50ByNodeSegment, flow.failureByNodeSegment),
+    system: systemMetrics(
+      nodes,
+      entries,
+      flow.latencyByNodeSegment,
+      flow.latencyP50ByNodeSegment,
+      flow.failureByNodeSegment,
+    ),
     findings: solveFindings(flow, unreached),
   };
 }
@@ -169,6 +175,36 @@ const worstSegmentValue = (
 ): number => Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
 
 /**
+ * The worst segment's p95, fitted where it was walked.
+ *
+ * The other two headline quantiles each take their own maximum, which is
+ * right: the slowest path at the median need not be the slowest at the tail.
+ * Fitting a curve ACROSS those two maxima is what was wrong — a p50 of 20 from
+ * one segment under a p99 of 36 from another gave a p95 of 30.3 describing
+ * neither. Each pair is read at 95 where the walk produced it, and the
+ * maximum comes after. `docs/scoping/scope-simulation-audit.md` P4
+ *
+ * The union of both maps rather than either one, because a segment missing
+ * from one of them is a pair with a zero half, not a pair to skip — which is
+ * the reading `ratesAt`'s own `?? 0` already takes everywhere else.
+ */
+const worstSegmentP95 = (
+  latencyByNodeSegment: ReadonlyMap<string, SegmentRates>,
+  latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
+  nodeId: string,
+): number => {
+  const p99BySegment = ratesAt(latencyByNodeSegment, nodeId);
+  const p50BySegment = ratesAt(latencyP50ByNodeSegment, nodeId);
+
+  return Math.max(
+    0,
+    ...[...new Set([...p99BySegment.keys(), ...p50BySegment.keys()])].map((segmentId) =>
+      interpolateP95(p50BySegment.get(segmentId) ?? 0, p99BySegment.get(segmentId) ?? 0),
+    ),
+  );
+};
+
+/**
  * The headline: one throughput, one latency curve, one availability —
  * collapses the whole graph's `NodeState`s and entry rates to the four
  * numbers the header shows. Nothing reads it back.
@@ -176,6 +212,7 @@ const worstSegmentValue = (
 const systemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
+  latencyByNodeSegment: ReadonlyMap<string, SegmentRates>,
   latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
   failureByNodeSegment: ReadonlyMap<string, SegmentRates>,
 ): SolveResult["system"] => {
@@ -199,10 +236,19 @@ const systemMetrics = (
   // a tail is the safe direction for a tool whose whole claim is that it does
   // not overclaim. A real decision, not an oversight.
   const entryIds = [...entries.keys()];
-  const p99 = Math.max(0, ...entryIds.map((nodeId) => nodes[nodeId]?.latencyMs ?? 0));
+  const p99 = Math.max(
+    0,
+    ...entryIds.map((nodeId) => worstSegmentValue(latencyByNodeSegment, nodeId)),
+  );
   const p50 = Math.max(
     0,
     ...entryIds.map((nodeId) => worstSegmentValue(latencyP50ByNodeSegment, nodeId)),
+  );
+  const p95 = Math.max(
+    0,
+    ...entryIds.map((nodeId) =>
+      worstSegmentP95(latencyByNodeSegment, latencyP50ByNodeSegment, nodeId),
+    ),
   );
 
   // The chance a request that ENTERED the system ultimately failed — the
@@ -239,7 +285,7 @@ const systemMetrics = (
     // the registry's declared pairs run 45/12, 18/3 and 4/1, so the components
     // do not even share a tail shape.
     p50,
-    p95: interpolateP95(p50, p99),
+    p95,
     p99,
     errorRate,
     availability: 1 - errorRate,

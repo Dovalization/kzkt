@@ -3,6 +3,7 @@ import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loade
 import { gradeSlos } from "kzkt/scenario/slo";
 import { isSettled } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
+import { interpolateP95 } from "kzkt/simulation/solver/lognormal";
 import { toSegmentEntryRates } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -44,6 +45,31 @@ describe("solving the feed scenario", () => {
     // seeded a lone client, which had no path to have a floor.
     expect(result.system.errorRate).toBeCloseTo(0.000472, 6);
     expect(isSettled(result)).toBe(true);
+  });
+
+  it("fits the headline p95 per segment rather than across them", () => {
+    /*
+     * This scenario's two segments do not agree on which is slowest, and the
+     * headline takes each quantile's own maximum — so `system.p50` came from
+     * one of them and `system.p99` from the other, and one log-normal fitted
+     * across that pair described neither population: 55.7ms between a 17ms
+     * median and a 91ms tail that no traffic actually walks. Each pair is read
+     * at 95 where it was walked now, and the maximum comes after.
+     * `docs/scoping/scope-simulation-audit.md` P4
+     */
+    const result = solve(
+      { design, workload: scenario.workload, registryVersion: "test", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+
+    expect(result.system.p95).toBeCloseTo(46.7083714117, 9);
+    // The guard, and the reason this is asserted as a comparison rather than
+    // only as a literal: the day the corpus stops splitting the two quantiles
+    // across segments, these two agree and this test would pass without
+    // exercising anything.
+    expect(result.system.p95).toBeLessThan(
+      interpolateP95(result.system.p50, result.system.p99) - 1e-9,
+    );
   });
 
   it("splits it 95/5, which is what the panel and the solver both read", () => {
