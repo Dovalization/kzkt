@@ -281,8 +281,12 @@ taken only on a Newton step, and the CDF is strictly increasing wherever any com
 continuous, so a converged step is the unique root.
 
 Not done: a better start than the bracket midpoint. Half the iterations are the safeguard walking in
-from the middle, and the single-attempt component's own quantile would start most calls near the
-answer — an estimated 8 iterations to 4 or 5, unmeasured.
+from the middle — the midpoint sits two to six times above the answer, where the density is tiny
+and every Newton step lands outside the bracket — and the single-attempt component's own quantile,
+one `normalQuantile`, would start most calls within a few percent of the root. An estimated 8
+iterations to 4 or 5, about 1.3× on a retried design, unmeasured, and another move inside the same
+tolerance. **Sequenced after the Worker's clone measurement below, decided 2026-09-03**: the Worker
+is the larger lever, and this one is worth the same whether or not the solve moves off the thread.
 
 ### A quarter of the plain solve was the walk repeating itself
 
@@ -323,5 +327,32 @@ order would collapse the depth part on an acyclic design and leave the retry tai
 plain tree, less with retries, and a change to evaluation order and trajectory that moves numbers.
 The flat layout above is still the ceiling. Neither is proposed. The retried wall moved from about
 60 nodes per frame to about 165 across the day, and a Web Worker is what removes it rather than
-moves it; the structured-clone cost of a result is the measurement that decides whether that is
-worth the change to `solution-provider.tsx`.
+moves it.
+
+### The clone cost, measured: a Worker is affordable
+
+The worry in "What this argues for" above was that a `SolveResult` — a `Derivation` per node, an
+`EdgeState` per edge, findings — might cost as much to move across a Worker boundary as to
+compute. Node's `v8.serialize` is the value serialiser `postMessage` uses, so the two halves of a
+round trip can be timed apart: the serialise happens on the worker, the deserialise on the main
+thread, and the main thread also serialises the input.
+
+| design      | solve  | result | serialise (worker) | deserialise (main) | input (main) |
+| ----------- | ------ | ------ | ------------------ | ------------------ | ------------ |
+| checkout, 9 | 0.70ms | 10 KB  | 0.020ms            | 0.041ms            | 0.008ms      |
+| tree 51     | 2.57ms | 70 KB  | 0.149ms            | 0.322ms            | 0.026ms      |
+| tree 251    | 11.0ms | 346 KB | 0.684ms            | 1.425ms            | 0.122ms      |
+| retried 251 | 24.7ms | 353 KB | 0.703ms            | 1.476ms            | 0.143ms      |
+| tree 501    | 24.3ms | 701 KB | 1.428ms            | 3.115ms            | 0.246ms      |
+
+**The main thread's share of a round trip is about 1.5ms at 251 nodes, 13% of the plain solve and 6%
+of the retried one, and it grows at 1.4 KB and 6µs per node.** It does not rival the solve at any
+size, and a frame can absorb it up to a couple of thousand nodes. What a Worker buys is the whole
+solve off the thread: the board keeps drawing at frame rate on any design, and what the user sees
+instead is the figures lagging the slider by one solve — 25ms on the retried 251-node tree, three
+frames — which is the trade a debounced input already makes.
+
+What it costs is the seam, not the clone. `solve()` is pure with no DOM, store or clock, so moving
+it is mechanical; what changes is that `solution` becomes a value that ARRIVES rather than one
+that is computed in a memo, and every synchronous caller of `solve()` on the main thread has to
+choose between going through the Worker and staying where it is.
