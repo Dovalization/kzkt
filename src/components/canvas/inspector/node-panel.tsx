@@ -1,5 +1,8 @@
 "use client";
 
+import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
+
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -34,6 +37,21 @@ interface NodeNameFieldProps {
   component: ComponentDefinition;
 }
 
+interface AutoscaleFieldProps {
+  node: NodeInstance;
+}
+
+/**
+ * The ceiling a fleet gets when autoscaling is switched on.
+ *
+ * Turning it on has to write a number, because `maxReplicas` is required —
+ * "an autoscaler with no ceiling is not a thing anyone deploys". Four times the
+ * floor is as arbitrary as the insertion default of `replicas: 1` and is
+ * defended the same way: it is a starting point the reader can see and change,
+ * not a claim. `+ 1` so a fleet of zero still gets a ceiling above its floor.
+ */
+const openingCeiling = (replicas: number): number => Math.max(replicas * 4, replicas + 1);
+
 export function NodePanel({ node, component, state }: NodePanelProps) {
   const store = useDesignStore();
 
@@ -47,6 +65,10 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       <Separator />
       <section className="flex flex-col gap-3 p-4">
         <NodeNameField node={node} component={component} />
+      </section>
+      <Separator />
+      <section className="flex flex-col gap-3 p-4">
+        <AutoscaleField node={node} />
       </section>
 
       {state && (
@@ -195,5 +217,132 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
         What this node is called on the board. Empty falls back to {component.name}.
       </span>
     </label>
+  );
+}
+
+/**
+ * Whether this fleet answers load by growing, and how far it may go.
+ *
+ * **The field the solver has read since Phase 46 and nothing could write.**
+ * Eleven nodes across three starter scenarios declare a policy, `costUnits`
+ * moves because of it, and until this existed a reader could see the bill
+ * change and had no way to find out why or turn it off.
+ *
+ * Sparse the way `label` and `params` are: unticking removes the key rather
+ * than storing a policy meaning "no". `targetUtilisation` goes further and
+ * stays absent unless typed — the placeholder shows what absence resolves to,
+ * which is `NodeNameField`'s bargain and for the same reason. Writing the
+ * default in would make every autoscaled node look deliberately tuned.
+ */
+function AutoscaleField({ node }: AutoscaleFieldProps) {
+  const store = useDesignStore();
+  const policy = node.autoscale;
+
+  const ceiling = useTextBuffer(policy === undefined ? "" : policy.maxReplicas.toString());
+  const hold = useTextBuffer(
+    policy?.targetUtilisation === undefined
+      ? ""
+      : Math.round(policy.targetUtilisation * 100).toString(),
+  );
+
+  const write = (next: NodeInstance["autoscale"], label: string): void => {
+    store
+      .getState()
+      .dispatch(
+        next === undefined
+          ? ({ op: "unsetAutoscale", nodeId: node.id } as const)
+          : ({ op: "setAutoscale", nodeId: node.id, autoscale: next } as const),
+        label,
+        { coalesceKey: `autoscale:${node.id}` },
+      );
+  };
+
+  const holdPlaceholder = `${Math.round(DEFAULT_AUTOSCALE_TARGET * 100).toString()}%`;
+
+  const toggle = (checked: boolean): void => {
+    if (!checked) {
+      write(undefined, "fixed the fleet");
+      return;
+    }
+
+    const maxReplicas = openingCeiling(node.replicas);
+    ceiling.setText(maxReplicas.toString());
+    write({ maxReplicas }, `autoscales to ×${maxReplicas.toString()}`);
+  };
+
+  const commitCeiling = (raw: string): void => {
+    ceiling.setText(raw);
+    if (policy === undefined) return;
+
+    // A half-typed number is not an edit. The buffer keeps what was typed; the
+    // document only moves when it parses to a fleet.
+    const maxReplicas = Number.parseInt(raw, 10);
+    if (!Number.isInteger(maxReplicas) || maxReplicas < 1) return;
+
+    write({ ...policy, maxReplicas }, `autoscales to ×${maxReplicas.toString()}`);
+  };
+
+  const commitHold = (raw: string): void => {
+    hold.setText(raw);
+    if (policy === undefined) return;
+
+    if (raw.trim() === "") {
+      const { targetUtilisation, ...withoutTarget } = policy;
+      write(withoutTarget, "holds at the default");
+      return;
+    }
+
+    const percent = Number.parseFloat(raw);
+    if (!Number.isFinite(percent) || percent <= 0 || percent > 100) return;
+
+    write({ ...policy, targetUtilisation: percent / 100 }, `holds at ${percent.toString()}%`);
+  };
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm text-muted-foreground">Fleet</legend>
+
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />
+        <span className="text-foreground">Autoscales with load</span>
+      </label>
+
+      {policy === undefined ? (
+        <span className="text-sm text-muted-foreground-subtle">
+          A fixed fleet answers a spike by shedding, and its bill does not move with traffic.
+        </span>
+      ) : (
+        <>
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-muted-foreground">Ceiling</span>
+            <Input
+              inputMode="numeric"
+              value={ceiling.text}
+              onChange={(event) => {
+                commitCeiling(event.target.value);
+              }}
+            />
+            <span className="text-sm text-muted-foreground-subtle">
+              The most it may ever run. Below the {node.replicas} it already has, the floor wins.
+            </span>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-muted-foreground">Holds at</span>
+            <Input
+              inputMode="numeric"
+              placeholder={holdPlaceholder}
+              value={hold.text}
+              onChange={(event) => {
+                commitHold(event.target.value);
+              }}
+            />
+            <span className="text-sm text-muted-foreground-subtle">
+              The utilisation it scales to keep. Empty holds at the default.
+            </span>
+          </label>
+        </>
+      )}
+    </fieldset>
   );
 }
