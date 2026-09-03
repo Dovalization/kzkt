@@ -356,3 +356,28 @@ What it costs is the seam, not the clone. `solve()` is pure with no DOM, store o
 it is mechanical; what changes is that `solution` becomes a value that ARRIVES rather than one
 that is computed in a memo, and every synchronous caller of `solve()` on the main thread has to
 choose between going through the Worker and staying where it is.
+
+### Landed, the same day
+
+The Next.js docs have no first-class API for a computational Worker — their only worker feature
+is `next/script`'s Partytown strategy for third-party scripts, unstable and not for the App Router
+— and the supported mechanism is the standard `new Worker(new URL("./solve.worker.ts",
+import.meta.url))`, which Turbopack bundles as its own chunk. Verified by looking rather than by
+reading: the running app fetched `turbopack-worker-[client-fs]__…js`, the slider moved every card,
+the header and the edge marks, and the console carried no fallback message, which with a `Worker`
+present means the replies did it.
+
+The seam turned out to be one call site. `solution-provider.tsx` was one `useMemo`; it is now the
+memo for the INPUT, a memo for the inline answer wherever there is no Worker (the server, jsdom —
+so every component test is unchanged), and state for the arrived answer, seeded inline so the
+first render has one and hydration matches. The protocol is a sequence id per request, a reply to
+a superseded request dropped, and at most one input queued while one is in flight.
+`eslint-plugin-react-hooks@7` shaped it: a synchronous `setState` inside an effect is an error
+there, so the inline path is a memo rather than an effect, and the arrived answer lands only
+through the reply handler.
+
+Two things it deliberately does not do. The five occasional callers of `solve()` — headroom's nine
+rungs per edit, the timeline, the conflict dialog, blast radius, the fix search — stay on the main
+thread; headroom is the next customer. And a worker that fails to load does not fail silently: the
+provider falls back to inline and writes to the console, because a board frozen on its first
+answer with nothing to read is the failure this repository has been bitten by before.

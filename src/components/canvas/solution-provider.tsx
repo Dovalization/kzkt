@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { solve } from "kzkt/simulation/solver";
 
@@ -8,6 +8,7 @@ import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";
 import { components, registryVersion, scenarios } from "./registry";
 
+import type { SolveReply, SolveRequest } from "./solve.worker";
 import type { Design } from "kzkt/design/design";
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -53,11 +54,13 @@ export const workloadForSolve = (
 ): WorkloadInput => scenario?.workload ?? storeWorkload;
 
 /**
- * The current answer, computed once and shared.
+ * The current answer, computed once and shared — off the main thread where
+ * there is one to use, and held until the next answer arrives.
  *
- * `solve` is pure, which is what makes `useMemo` sound here rather than a
- * gamble: same design, same workload, same traffic, same result — so the only
- * thing memoisation can get wrong is running more often than it needs to.
+ * `solve` is pure, which is what makes both halves sound rather than a
+ * gamble: same design, same workload, same traffic, same result — so a
+ * Worker computes exactly what a memo would have, and the only thing either
+ * can get wrong is running more often than it needs to.
  *
  * A context rather than a hook each consumer calls, because purity makes a
  * second call correct but not free. The board and the inspector both need the
@@ -67,6 +70,15 @@ export const workloadForSolve = (
  * Subscribes to the whole design on purpose. Every command can change the
  * numbers, so there is no narrower slice to select; this is the one consumer
  * for which "the document changed" is exactly the question.
+ *
+ * The Worker changes WHEN the answer is current, not what it is. The first
+ * answer is computed inline so `solution` is defined from the first render,
+ * and it is the markup the server produced, so hydration matches. Every input
+ * after that is posted, the last arrived answer is held meanwhile, a reply to
+ * a superseded request is dropped, and while one is in flight the newest input
+ * waits its turn — so a fast slider queues at most one solve. Wherever there
+ * is no Worker — the server, jsdom — the memo is the whole story, as it was.
+ * `docs/scoping/scope-solver-performance.md` has the measurement this rests on.
  */
 /**
  * The design is carried alongside the answer, not just consumed to produce it.
@@ -89,6 +101,41 @@ interface Solved {
 }
 
 const SolutionContext = createContext<Solved | null>(null);
+
+/** `false` on the server and in jsdom, where the answer is computed inline. */
+const isWorkerAvailable = typeof Worker !== "undefined";
+
+const solveInline = (input: SolveInput, scenario: Scenario | undefined): Solved => ({
+  input,
+  solution: solve(input, { components }),
+  scenario,
+});
+
+/** A request the provider posted, kept so its reply can be paired with what it asked. */
+interface Asked {
+  input: SolveInput;
+  scenario: Scenario | undefined;
+}
+
+/**
+ * What is on the wire: the request being answered, and the one waiting behind
+ * it. Mutated in place from the effects and the reply handler, which is the
+ * const-owned object the immutable-flow rule asks a genuine mutation to sit
+ * behind.
+ */
+interface WorkerLine {
+  worker: Worker;
+  inFlight: (Asked & { id: number }) | undefined;
+  pending: Asked | undefined;
+  nextId: number;
+}
+
+const post = (line: WorkerLine, asked: Asked): void => {
+  const id = line.nextId;
+  line.nextId += 1;
+  line.inFlight = { id, ...asked };
+  line.worker.postMessage({ id, input: asked.input } satisfies SolveRequest);
+};
 
 interface SolutionProviderProps {
   children: ReactNode;
@@ -113,15 +160,73 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   const scenario = scenarioById(scenarios, design.scenarioId);
   const workload = workloadForSolve(scenario, storeWorkload);
 
-  const solved = useMemo(() => {
-    const input: SolveInput = {
-      design,
-      workload,
-      registryVersion,
-      trafficFactor,
+  const input = useMemo<SolveInput>(
+    () => ({ design, workload, registryVersion, trafficFactor }),
+    [design, workload, trafficFactor],
+  );
+
+  // Inline wherever there is no Worker — and again if the Worker fails. A
+  // worker that cannot load would otherwise hold the board on its first answer
+  // for ever with nothing in the console, which is the silent failure this
+  // repository has been bitten by before.
+  const [isInline, setIsInline] = useState(!isWorkerAvailable);
+  const inline = useMemo(
+    () => (isInline ? solveInline(input, scenario) : undefined),
+    [isInline, input, scenario],
+  );
+
+  // The Worker's last answer, seeded inline so the first render has one. The
+  // seed is what the effect below skips, since the Worker has nothing to add.
+  const [arrived, setArrived] = useState<Solved | undefined>(() =>
+    isWorkerAvailable ? solveInline(input, scenario) : undefined,
+  );
+  const seededInput = useRef(input);
+  const line = useRef<WorkerLine | undefined>(undefined);
+
+  useEffect(() => {
+    if (isInline) return;
+
+    const worker = new Worker(new URL("./solve.worker.ts", import.meta.url), { type: "module" });
+    const current: WorkerLine = { worker, inFlight: undefined, pending: undefined, nextId: 0 };
+    line.current = current;
+
+    worker.onmessage = (event: MessageEvent<SolveReply>) => {
+      const answered = current.inFlight;
+      if (!answered || answered.id !== event.data.id) return;
+
+      current.inFlight = undefined;
+      setArrived({
+        input: answered.input,
+        solution: event.data.result,
+        scenario: answered.scenario,
+      });
+
+      if (current.pending) {
+        post(current, current.pending);
+        current.pending = undefined;
+      }
     };
-    return { input, solution: solve(input, { components }), scenario };
-  }, [design, workload, trafficFactor, scenario]);
+    worker.onerror = (event) => {
+      console.error("The solve worker failed; solving on the main thread instead.", event);
+      setIsInline(true);
+    };
+
+    return () => {
+      worker.terminate();
+      line.current = undefined;
+    };
+  }, [isInline]);
+
+  useEffect(() => {
+    const current = line.current;
+    if (!current || input === seededInput.current) return;
+
+    if (current.inFlight) current.pending = { input, scenario };
+    else post(current, { input, scenario });
+  }, [input, scenario]);
+
+  const solved = inline ?? arrived;
+  if (!solved) throw new Error("SolutionProvider has neither an inline nor an arrived answer");
 
   return <SolutionContext value={solved}>{children}</SolutionContext>;
 }
