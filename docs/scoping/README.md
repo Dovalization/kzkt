@@ -251,3 +251,18 @@ draft that failed its own p99 at 1× "makes 'it has held for a year' a lie". The
 worth more than the findings were. And **what the comparison actually
 settled**: their vocabulary and content win, ours wins interrogation and reproducible grading, and
 neither half of theirs needs a discrete-event simulator. §15 is the reset that came out of it.
+
+**`scope-solve-cache.md` is the eighteenth kind: a file's own stated open question, answered by
+running the instrument it shipped with.** Dated 2026-09-03. `simulation/cache.ts` says `stats()` is
+there "for deciding whether the capacity is wrong" and nothing outside its test has ever called it.
+Kept for three findings, only one of which is a hit rate. **The docblock describes a consumer that
+was deleted at Phase 38.5** — an eight-point timeline, where the one caller today solves two designs
+per selected commit. **The dominant sequence needs a capacity of one**: walking down a log is 49% at
+every capacity including 1, because a commit's parent is the next commit's own design, so the value
+everybody would attribute to the cache is structural rather than stored. And **the only sequence able
+to reach the 64-entry bound is a traffic drag**, whose entries are answers at traffic factors nobody
+returns to — so the capacity's measured effect is not hit rate but how many dead answers are held,
+which is 1MB on a corpus design and 39MB on an imported one, because the bound is on count while an
+entry's cost scales with the design. Also records what only the running app could say: the cache is
+discarded on a tab switch and on a panel collapse, so nothing reached by clicking ever approaches
+the bound.

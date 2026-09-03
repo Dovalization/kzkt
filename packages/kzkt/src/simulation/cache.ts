@@ -4,8 +4,8 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
- * Answers already computed, kept so the history timeline does not re-derive an
- * unchanged past on every edit.
+ * Answers already computed, kept so reading a design's history does not
+ * re-derive a past it has already derived.
  *
  * Sound only because `solve()` is pure — same input, same output, no clock, no
  * ambient state. That is invariant 1 spending itself on something: a cache in
@@ -20,33 +20,46 @@ import type { SolveInput, SolveResult } from "kzkt/simulation/output";
  *
  * Measured before it was written, because `solveKey` had been waiting for a
  * consumer since Phase 2 and "the timeline will need a cache" is the kind of
- * claim that builds the wrong thing. A solve costs ~0.14 ms at 6 nodes, ~0.36 ms at
- * 13 and ~1.7 ms at 31.
+ * claim that builds the wrong thing. Measured again on 2026-09-03, because the
+ * timeline it was written for was deleted at Phase 38.5 and the paragraph here
+ * still described it. `docs/scoping/scope-solve-cache.md` has the tables.
  *
- * It buys the EDIT path. Change the design and every point behind you has an
- * unchanged design, workload and traffic factor, so an eight-point timeline is
- * eight hits and one real solve.
+ * The consumer is `commit-log.tsx`, and selecting a commit solves TWO designs:
+ * that commit and its parent. So the sequence it exists for — reading down a
+ * log — is one hit and one miss per click at ANY capacity, one included,
+ * because a commit's parent is the next commit's own design. That 49% is
+ * structural rather than stored.
+ *
+ * What the capacity buys is going back UP a log, and returning to a commit
+ * already seen: 26% at a single entry against 75% unbounded over a walk down
+ * and back. It stops separating from unbounded below about 32 commits — and a
+ * cache lives only while the History tab is the mounted one, since the panel
+ * renders the active tab alone.
  *
  * It does NOT buy the traffic slider. `trafficFactor` is part of the key — it
  * has to be, or the cache returns yesterday's answer at twice the load — so
- * every frame of a drag is a new key and a guaranteed miss. At 31 nodes an
- * eight-point timeline re-solving per frame is ~800 ms of work per second of
- * drag, and no cache fixes that. What the timeline does about it — it defers to
- * `useDeferredValue`, so the board stays live and this settles when the main
- * thread is idle — is its decision, not this file's.
+ * every step of a drag is a new key and a guaranteed miss. The half that was
+ * never priced is that those misses are RETAINED and evict what was worth
+ * keeping: after a drag with a commit expanded, a walk down the log performs as
+ * though the capacity were two.
  */
 
 /**
- * Enough for a timeline plus the live answer, and bounded because a session is
- * long. Entries are not small: `NodeState.trace` carries an equation and its
- * terms per node, so a 30-node result is kilobytes rather than bytes.
+ * Bounded because a session is long — and the bound is on COUNT while an
+ * entry's cost is a function of the design, since `NodeState.trace` carries an
+ * equation and its terms per node. About 20KB an entry at eight nodes and
+ * 600KB at 251, so a full cache is 1MB on a corpus design and 39MB on an
+ * imported one.
+ *
+ * Nothing reached by clicking gets near it. What can is a traffic drag, whose
+ * entries are all dead ones.
  */
 const DEFAULT_CAPACITY = 64;
 
 export interface SolveCache {
   /** The cached answer, or a fresh one, which is the same answer. */
   solve: (input: SolveInput) => SolveResult;
-  /** For tests and for deciding whether the capacity is wrong. */
+  /** For tests, and for the measurement that decided the capacity above. */
   stats: () => { hits: number; misses: number; size: number };
 }
 
