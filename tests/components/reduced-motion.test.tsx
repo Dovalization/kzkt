@@ -13,14 +13,15 @@ import { onReducedMotion, REDUCED_MOTION_QUERY } from "@/shared/lib/motion";
  */
 const stubReducedMotion = (initiallyReduced: boolean) => {
   const listeners = new Set<() => void>();
-  let matches = initiallyReduced;
+  // A const-owned box rather than a `let`, which is the escape the rule names.
+  const state = { matches: initiallyReduced };
 
   vi.stubGlobal(
     "matchMedia",
     (query: string) =>
       ({
         get matches() {
-          return query === REDUCED_MOTION_QUERY && matches;
+          return query === REDUCED_MOTION_QUERY && state.matches;
         },
         media: query,
         onchange: null,
@@ -34,7 +35,7 @@ const stubReducedMotion = (initiallyReduced: boolean) => {
 
   return {
     set: (next: boolean) => {
-      matches = next;
+      state.matches = next;
       for (const listener of listeners) listener();
     },
     listenerCount: () => listeners.size,

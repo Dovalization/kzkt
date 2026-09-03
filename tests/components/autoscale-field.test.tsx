@@ -5,7 +5,7 @@ import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loade
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
+import { useDesign } from "@/components/canvas/design-provider";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
@@ -32,8 +32,26 @@ const seeded = (): Design => {
 const components = loadComponentRegistry();
 
 /** Reads the live document, so an assertion cannot pass against a stale mount. */
+/**
+ * The written policy as JSON, so an assertion reads the live document.
+ *
+ * A component capturing the store into an outer object was the first shape, and
+ * `react-hooks` rejects it — assigning to a variable declared outside a
+ * component is exactly what an effect is for. Rendering the value is simpler
+ * anyway: it reads through the same subscription the panel does, so it cannot
+ * go stale the way a `getState()` snapshot taken once at mount can.
+ */
+function PolicyProbe({ nodeId }: { nodeId: string }) {
+  const node = useDesign((state) =>
+    state.design.nodes.find((candidate) => candidate.id === nodeId),
+  );
+  return <output aria-label="policy">{JSON.stringify(node?.autoscale ?? null)}</output>;
+}
+
 function AutoscaleProbe({ nodeId }: { nodeId: string }) {
-  const node = useDesign((state) => state.design.nodes.find((candidate) => candidate.id === nodeId));
+  const node = useDesign((state) =>
+    state.design.nodes.find((candidate) => candidate.id === nodeId),
+  );
   return (
     <output>{node?.autoscale === undefined ? "fixed" : `to ${node.autoscale.maxReplicas}`}</output>
   );
@@ -49,7 +67,9 @@ function Harness({ design, nodeId }: { design: Design; nodeId: string }) {
 }
 
 function PanelFor({ nodeId }: { nodeId: string }) {
-  const node = useDesign((state) => state.design.nodes.find((candidate) => candidate.id === nodeId));
+  const node = useDesign((state) =>
+    state.design.nodes.find((candidate) => candidate.id === nodeId),
+  );
   if (!node) throw new Error(`no node \`${nodeId}\``);
 
   const component = components.get(node.component);
@@ -130,36 +150,28 @@ describe("the autoscale field", () => {
     const user = userEvent.setup();
     const design = seeded();
     const node = fixedNode(design);
-    const store = { current: undefined as ReturnType<typeof useDesignStore> | undefined };
-
-    function Capture() {
-      store.current = useDesignStore();
-      return null;
-    }
-
     render(
       <CanvasProviders scene={scene(design)}>
-        <Capture />
+        <PolicyProbe nodeId={node.id} />
         <PanelFor nodeId={node.id} />
       </CanvasProviders>,
     );
 
+    const written = () => screen.getByLabelText("policy");
+    const ceiling = JSON.stringify({ maxReplicas: node.replicas * 4 });
+
     await user.click(screen.getByRole("checkbox", { name: /autoscales with load/i }));
 
-    const written = () =>
-      store.current?.getState().design.nodes.find((candidate) => candidate.id === node.id)
-        ?.autoscale;
-
     // The placeholder states the default; the document does not carry it.
-    expect(written()).toEqual({ maxReplicas: node.replicas * 4 });
+    expect(written()).toHaveTextContent(ceiling);
     expect(screen.getByRole("textbox", { name: /holds at/i })).toHaveValue("");
 
     await user.type(screen.getByRole("textbox", { name: /holds at/i }), "55");
-    expect(written()?.targetUtilisation).toBeCloseTo(0.55, 5);
+    expect(written()).toHaveTextContent('"targetUtilisation":0.55');
 
     await act(async () => {
       await user.clear(screen.getByRole("textbox", { name: /holds at/i }));
     });
-    expect(written()).toEqual({ maxReplicas: node.replicas * 4 });
+    expect(written()).toHaveTextContent(ceiling);
   });
 });
