@@ -541,9 +541,10 @@ reading the loop rather than the profile. And a profile is of the DESIGN it ran
 on: that one had no retries, and a design with them costs five times per round
 in a mixture inversion the bench never timed until it gained `retriedTree`.
 `docs/scoping/scope-solver-performance.md` records both passes, including the
-two optimisations that were tried and measured as not worth it, and the one
-number move it made — twelve bisection halvings that resolved below the CDF
-they were searching — with the bound on what moved.
+two optimisations that were tried and measured as not worth it, and the two
+number moves it made — twelve bisection halvings that resolved below the CDF
+they were searching, then a Newton search that lands where thirty-two of them
+did at under half the cost — with the bound on each.
 
 **A story does not get the typefaces for free.** `next/font` mints a hashed
 family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.

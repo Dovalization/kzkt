@@ -75,8 +75,8 @@ export const tree = (nodeCount: number): Design => {
  * The same tree with every edge retrying against a timeout — the shape a real
  * design has. Checkout retries on every call; the plain tree above never enters
  * `retriedWaitMs` at all, and that branch is the most expensive thing in the
- * walk: over three times the per-round cost, measured, on a mixture inversion
- * the bench had never timed. `docs/scoping/scope-solver-performance.md`
+ * walk, a mixture inversion the bench had never timed until this fixture.
+ * `docs/scoping/scope-solver-performance.md` has what it cost at each step.
  *
  * At 1× the failure rate is only the registry's `baseErrorRate`, which is
  * enough — `isRetried` needs nonzero, not large — so this measures the branch's

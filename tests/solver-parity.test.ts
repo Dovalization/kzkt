@@ -44,7 +44,10 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * halvings were resolving below it, and they were most of what a retried
  * design cost per round. `checkout.fan-out` moved by 18 parts per million at
  * every rung, on `waitMs` alone; every design without a live retry is
- * byte-identical. `docs/scoping/scope-solver-performance.md`
+ * byte-identical. The bisection then became a safeguarded Newton search to
+ * the same tolerance, the same day: it lands within 5 × 10⁻⁶% of where
+ * thirty-two halvings did, and nothing here moved at all.
+ * `docs/scoping/scope-solver-performance.md`
  *
  * **A hot shard's ceiling became the machine it lives on (2026-08-31), and
  * nothing here moved.** `toCapacity` took one shard's ceiling as

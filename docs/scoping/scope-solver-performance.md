@@ -238,6 +238,52 @@ already says the numbers are not an answer.
 
 `tests/bench/designs.ts` carries `retriedTree` now, so the harness times this branch on every run.
 
+### Then the mixture was fitted once, and the bisection became Newton
+
+Two more on the same branch, the same day. **Fitting the mixture once for both tracks** (`ed79b1c`)
+was byte-identical and worth 6%, under the 10% estimated: the walk reads every child at the p50 and
+the p99, and `edgeWaitMs` rebuilt the moments, the attempt law and the fitted components on each
+call when only the bracket and the search depend on the level. `fitRetriedWait` fits once and
+returns the quantile function, `edgeWaitByQuantile` does the same one level up, and the walk fits
+each child once for the children the p99 can see. Six percent says the build is a smaller share of
+the branch than the search, which the constant's old docstring had said the other way round.
+
+**The bisection became a safeguarded Newton search, signed off on the prototype's numbers.** A
+Newton step wherever it lands inside the bracket and at least halves the previous step, a bisection
+of the bracket otherwise; the bracket is the one the bisection used and never widens, so the search
+cannot do worse than bisection, and the tolerance is the same `ceiling / 2²⁰`. The CDF and its
+density come from one `z` per component, so an iteration costs about what a bisection step did —
+the old search took a log per component per step and this takes one.
+
+| retried tree | 20-step bisection | Newton |
+| ------------ | ----------------- | ------ |
+| 51 nodes     | 8.3ms             | 4.5ms  |
+| 251 nodes    | 47.6ms            | 25.4ms |
+
+1.87×, above the 1.3–1.5× estimated, at a mean of 8.3 iterations and a maximum of 11 on any settled
+design, half of them safeguard bisections.
+
+**The bound is smaller than the last move's, and the reason is worth having.** Against the 20-step
+output, settled figures move by at most 0.02% — the same magnitude as the previous move, in the
+opposite direction. Against the ORIGINAL 32-step output they move by at most 5 × 10⁻⁶%: Newton
+lands within eight digits of where thirty-two halvings landed, so the move is the 20-step bias
+being taken back out rather than a new approximation. Every test passed with no pin changed. The
+critical-path flips are the same sibling ties at the nanosecond level, resolving the other way.
+
+**The bug the tests caught.** The first cut returned early on a zero residual. On a point-mass
+mixture — a degenerate pair, or a timeout inside the round trip — the residual is exactly zero
+across a whole tread of the staircase, and the quantile is that tread's left edge,
+`inf{x : F(x) ≥ q}`. It answered 300 where the answer is 200 and 100 where the answer is 0, and two
+`edge.test.ts` pins failed by exactly that. The search reads `F ≥ q` as the high side the way the
+bisection did, and returns the bracket's low end whenever the bisection resolved it, which makes
+every pure-staircase case identical to the bisection to within one halving. Newton's own stop is
+taken only on a Newton step, and the CDF is strictly increasing wherever any component is
+continuous, so a converged step is the unique root.
+
+Not done: a better start than the bracket midpoint. Half the iterations are the safeguard walking in
+from the middle, and the single-attempt component's own quantile would start most calls near the
+answer — an estimated 8 iterations to 4 or 5, unmeasured.
+
 ### A quarter of the plain solve was the walk repeating itself
 
 `walkNode` derived its node-local half — capacity at this load, the charged load, utilisation, the
@@ -276,6 +322,6 @@ deep, so depth is most of the count and the tail is one round. A Gauss–Seidel 
 order would collapse the depth part on an acyclic design and leave the retry tail — up to 2× on the
 plain tree, less with retries, and a change to evaluation order and trajectory that moves numbers.
 The flat layout above is still the ceiling. Neither is proposed. The retried wall moved from about
-60 nodes per frame to about 80, and a Web Worker is what removes it rather than moves it; the
-structured-clone cost of a result is the measurement that decides whether that is worth the change
-to `solution-provider.tsx`.
+60 nodes per frame to about 165 across the day, and a Web Worker is what removes it rather than
+moves it; the structured-clone cost of a result is the measurement that decides whether that is
+worth the change to `solution-provider.tsx`.

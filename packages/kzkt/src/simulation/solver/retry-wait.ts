@@ -177,32 +177,138 @@ const attemptLaw = (call: {
   );
 };
 
-/** One log-normal fitted to a stated mean and variance, as a CDF. */
-const fittedBelow = (mean: number, variance: number): ((wait: number) => number) => {
-  if (variance <= 0) return (wait) => (wait >= mean ? 1 : 0);
+/**
+ * One component of the mixture: a log-normal fitted to a stated mean and
+ * variance, weighted by how likely its attempt count is. A spread of zero is a
+ * point mass at `mean` — a step in the CDF, and no density for a slope to read.
+ */
+interface FittedComponent {
+  probability: number;
+  pointMass: number | undefined;
+  median: number;
+  sigma: number;
+}
+
+const fitComponent = (probability: number, mean: number, variance: number): FittedComponent => {
+  if (variance <= 0) return { probability, pointMass: mean, median: 0, sigma: 0 };
 
   const sigma = Math.sqrt(Math.log(1 + variance / (mean * mean)));
   const median = Math.log(mean) - (sigma * sigma) / 2;
 
-  return (wait) => normalCdf((Math.log(wait) - median) / sigma);
+  return { probability, pointMass: undefined, median, sigma };
+};
+
+const SQRT_TWO_PI = Math.sqrt(2 * Math.PI);
+
+/** The mixture's CDF and density at one wait, each component's from the same `z`. */
+const mixtureAt = (
+  components: readonly FittedComponent[],
+  wait: number,
+): { below: number; density: number } => {
+  const logWait = Math.log(wait);
+
+  return components.reduce(
+    (sum, each) => {
+      if (each.pointMass !== undefined) {
+        return {
+          below: sum.below + each.probability * (wait >= each.pointMass ? 1 : 0),
+          density: sum.density,
+        };
+      }
+      const z = (logWait - each.median) / each.sigma;
+      return {
+        below: sum.below + each.probability * normalCdf(z),
+        density:
+          sum.density +
+          (each.probability * Math.exp((-z * z) / 2)) / (SQRT_TWO_PI * each.sigma * wait),
+      };
+    },
+    { below: 0, density: 0 },
+  );
+};
+
+const NEWTON_MAX_ITERATIONS = 40;
+
+interface Search {
+  low: number;
+  high: number;
+  at: number;
+  lastStep: number;
+  iterations: number;
+}
+
+/**
+ * The level's wait: safeguarded Newton on the mixture CDF, inside a bracket
+ * that never widens.
+ *
+ * A Newton step is taken wherever it lands inside the bracket and at least
+ * halves the previous step; otherwise the bracket is bisected. So the search
+ * cannot do worse than bisection, and on the smooth stretches it converges
+ * quadratically — eight iterations where twenty halvings were needed, at the
+ * same tolerance, landing within 5 × 10⁻⁶% of where thirty-two landed.
+ *
+ * Two readings are conventions rather than details. `F ≥ q` is the high side,
+ * exactly as the bisection read it: on a staircase — every component a point
+ * mass — the residual is zero across a whole tread and the density is zero
+ * everywhere, so only the bracket can find the tread's left edge,
+ * `inf{x : F(x) ≥ q}`, which is the quantile of a mixture with atoms. A zero
+ * residual is therefore not an answer, and a search the bisection resolved
+ * returns the bracket's low end. And Newton's own stop is taken only on a
+ * Newton step: wherever any component is continuous the CDF is strictly
+ * increasing, so a converged step is the unique root.
+ *
+ * Deterministic: fixed bracket, fixed start at its midpoint, and the same
+ * inputs walk the same path (invariant 1).
+ */
+const solveLevel = (
+  components: readonly FittedComponent[],
+  quantile: number,
+  ceiling: number,
+): number => {
+  const tolerance = ceiling / 2 ** BISECTION_STEPS;
+
+  const step = (search: Search): number => {
+    const { below, density } = mixtureAt(components, search.at);
+    // `F ≥ q` is the high side, exactly as the bisection read it. On a
+    // staircase the residual is zero across a whole tread, and the quantile is
+    // the tread's LEFT edge — `inf{x : F(x) ≥ q}` — which only a bracket that
+    // keeps closing from above can find. A zero residual is not an answer.
+    const residual = below - quantile;
+    const low = residual < 0 ? search.at : search.low;
+    const high = residual < 0 ? search.high : search.at;
+    if (high - low <= tolerance) return low;
+
+    const newtonStep = density > 0 ? residual / density : Infinity;
+    const newtonAt = search.at - newtonStep;
+    const isNewtonStepTaken =
+      newtonAt > low && newtonAt < high && Math.abs(newtonStep) < Math.abs(search.lastStep) / 2;
+
+    if (isNewtonStepTaken && Math.abs(newtonStep) <= tolerance) return newtonAt;
+    if (search.iterations + 1 >= NEWTON_MAX_ITERATIONS) return low;
+
+    return step({
+      low,
+      high,
+      at: isNewtonStepTaken ? newtonAt : (low + high) / 2,
+      lastStep: isNewtonStepTaken ? newtonStep : (high - low) / 2,
+      iterations: search.iterations + 1,
+    });
+  };
+
+  return step({ low: 0, high: ceiling, at: ceiling / 2, lastStep: ceiling, iterations: 0 });
 };
 
 /**
- * Twenty halvings, set by what sits underneath the search rather than by taste.
+ * The search's resolution — the bracket over `2²⁰` — and the most halvings the
+ * safeguard in `solveLevel` can take before it stops.
  *
- * The bracket is `attempts × timeout`, or four times the summed per-attempt
- * reach without one — seconds at the extreme — and twenty halvings resolve it
- * to a few microseconds, forty times inside the tenth of a millisecond latency
- * is read at. Past that the search resolves below the `normalCdf` the mixture
- * is a sum of, whose own error is 7.5 × 10⁻⁸.
- *
- * It was 32, and the twelve halvings above that floor were most of what a
- * retried design cost per round: each step is one `normalCdf` per attempt
- * count, twice per child per node per segment per round. The measurement, the
- * bound on what moved, and the two things it changes on purpose are in
- * `docs/scoping/scope-solver-performance.md`; `docs/MODEL.md` §3.4 has the
- * reasoning. A Newton step from a bracketed start is the next lever, not a
- * coarser search.
+ * Set by what sits underneath rather than by taste. The bracket is
+ * `attempts × timeout`, or four times the summed per-attempt reach without one
+ * — seconds at the extreme — so this resolves it to a few microseconds, forty
+ * times inside the tenth of a millisecond latency is read at, and already below
+ * the `normalCdf` the mixture is a sum of, whose own error is 7.5 × 10⁻⁸.
+ * `docs/MODEL.md` §3.4; `docs/scoping/scope-solver-performance.md` has what it
+ * was before and what each change moved.
  */
 const BISECTION_STEPS = 20;
 
@@ -215,10 +321,8 @@ const BISECTION_STEPS = 20;
  * reads both tracks of every child. Only the bracket and the search depend on
  * the level, so only they are inside the function returned.
  *
- * Bisected rather than solved, because a mixture of log-normals has no
- * inverse in closed form. Deterministic and allocation-light: the bracket is
- * fixed, the step count is fixed, and there is no convergence test to make the
- * answer depend on where it started (invariant 1).
+ * Searched rather than solved, because a mixture of log-normals has no
+ * inverse in closed form — `solveLevel` is the search.
  */
 export const fitRetriedWait = (call: {
   target: { p50Ms: number; p99Ms: number };
@@ -247,13 +351,9 @@ export const fitRetriedWait = (call: {
   // Indexed BY count now, so slot 0 is a call that paid nothing — a fitted
   // pair of zeroes is the point mass `fittedBelow` already returns for a
   // spread of zero, so the sum below needs no arm for it.
-  const conditionals = probabilities.map((probability, count) => ({
-    probability,
-    below: fittedBelow(count * mean, count * variance),
-  }));
-
-  const below = (wait: number): number =>
-    conditionals.reduce((sum, each) => sum + each.probability * each.below(wait), 0);
+  const components = probabilities.map((probability, count) =>
+    fitComponent(probability, count * mean, count * variance),
+  );
 
   /*
    * With a timeout this is a HARD bound and not a bracket hint: every attempt
@@ -282,15 +382,7 @@ export const fitRetriedWait = (call: {
     const ceiling =
       timeoutMs === undefined ? mostAttempts * (networkMs + reach) * 4 : mostAttempts * timeoutMs;
 
-    return [...Array(BISECTION_STEPS).keys()].reduce(
-      (bracket) => {
-        const middle = (bracket.low + bracket.high) / 2;
-        return below(middle) < quantile
-          ? { low: middle, high: bracket.high }
-          : { low: bracket.low, high: middle };
-      },
-      { low: 0, high: ceiling },
-    ).low;
+    return solveLevel(components, quantile, ceiling);
   };
 };
 
