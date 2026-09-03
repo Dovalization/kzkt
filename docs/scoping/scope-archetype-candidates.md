@@ -287,3 +287,49 @@ should, 9 that we express as fields, and 4 declined.** The real deficit is **sev
 which six are a YAML file each and one needs an archetype** — and the single most valuable of them,
 object storage, is absent from this repository entirely: it appears in no component, no scenario,
 no roadmap entry and no design document.
+
+---
+
+## 7. A fifth field candidate: what a component says on its face
+
+Found while comparing card faces, and it belongs here because it is the same shape of gap as §2 —
+an expressiveness limit with the machinery already built.
+
+**Our node face is keyed on the archetype.** `node-figures.ts` holds
+`FIGURES: Record<Archetype, Figure[]>`, so all five datastores draw the same three figures: usage,
+p99 and skew. `bodyRows` picks from it and drops any figure that resolves to `undefined`.
+
+**Theirs is keyed on the kind.** `readoutFor(kind, stats, cfg, backlog)` in `Canvas.tsx` is an
+exhaustive switch over all 33 kinds with a `never` check after it, returning a primary value, two
+secondaries, plus `load`, `health`, `spark` and a `losing` flag. Search leads with **stale**, graph
+and vector with **query cost**, cold storage with **restore time**, a rate limiter with **refused**,
+a shard with **hot** against **cold**.
+
+Three of their rules are worth taking whole:
+
+- **Never show a number that is structurally always zero for this kind.** The failure that taught
+  them is in the comment: a generic fallback made _"the autoscaler read '0% util, 0ms p99, 0 queue'
+  forever and look broken"_, and the same all-zero triple printed on the cron, the region, the rate
+  limiter and the breaker.
+- **A word is a legitimate value** — "open", "warming", "dark" — when the word is the truth. Every
+  figure we draw is a number, which is why a policy or a control-plane component would be
+  unreadable on our face today.
+- **The meter and the health must be driven by what means trouble for THIS kind**, never a
+  utilisation that is hardwired to zero.
+
+And one specific choice worth copying outright: their client's headline is what it **sent**, not its
+throughput, because throughput counts successes — _"during a total collapse it is genuinely 0 and
+the node read '0/s rps, 100% err', which looks like a client that has stopped generating load rather
+than one whose every request is dying."_ Our `client` archetype draws p99 alone, which has the same
+shape of problem.
+
+**What this would cost us is small, and it is not an engine change.** `FIGURES` becomes a lookup on
+component id that falls back to the archetype, so nothing in the registry has to change for the
+fourteen components happy with their archetype's set, and `storage.search` can lead with a staleness
+figure the day one exists. It is a `board/` change, not a `packages/kzkt/` one — the face is not the
+solver.
+
+**It does depend on §2.1 and on the declined staleness item.** A search index leading with _stale_
+needs a staleness output to read; a time-series store leading with _append_ against _range_ needs
+per-segment rates the face can ask for. So the honest ordering is that the readout table is worth
+having anyway for the components we ship today, and it gets better exactly as those two land.
