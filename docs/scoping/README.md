@@ -208,6 +208,20 @@ replication lag and index lag are real design questions, and they need a new out
 than an archetype, because our model measures rate, latency, error and cost and has nowhere to put
 an answer about visibility.
 
+**`scope-corpus-retune.md` is the sixteenth kind: what a deferred number would have cost, measured
+before deferring it.** Dated 2026-09-03. `Capacity.writeServiceTimeMs` is built and no component
+declares one, because every model change that moves a number forces a scenario re-measure and
+`checkout.fan-out`'s cliff has already moved twice that way. Kept for three measurements the retune
+should not have to repeat. **A 2x write on `storage.sql` moves that cliff from 4x–6x to 2x–3x.**
+**Adding replicas cannot fix it** — 2 to 5 replicas moves the ledger from 40% to 39%, because
+`writeCostMultiplier` is `replicas / shardCount` and a replica adds capacity and write charge in
+equal measure, which is that component's own headline caveat working as designed and a repair
+proposed here before it was measured. And **the workload was probably always the wrong number**: at
+a 35% write share the scenario has exactly the shape it was authored with, quiet at 4x and apart at
+6x, with nothing else changed — and a checkout where two thirds of requests are order writes is not
+a mix anybody has. The rule it proposes is in `ROADMAP.md`: land mechanisms when ready, land
+corpus-moving numbers in one pass.
+
 **`scope-competitor-hands-on.md` is the thirteenth kind: both products opened and used, side by
 side.** Dated 2026-09-02, and it exists because `CLAUDE.md` says to — _"where the only witness to a
 value is the running product, budget for looking at it."_ The same three-tier system built in each,
