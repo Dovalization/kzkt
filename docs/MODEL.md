@@ -332,8 +332,9 @@ replace the multiplicative one: at one server it understates the p99 by 3.5×.
 ### 2.4 The drain plateau, and the shed band
 
 A bounded queue cannot hold more wait than its own drain time: at a full queue every admitted
-request waits behind `queueDepth × replicas` requests draining at `effectiveRps`, so latency
-plateaus at `service + drain` on both quantiles and what grows past that is loss.
+request waits behind `queueDepth × replicas` requests draining at `nominalRps` — which is
+`queueDepth ÷ rpsPerReplica`, one replica's queue at one replica's rate — so latency plateaus at
+`service + drain` on both quantiles and what grows past that is loss.
 `walk.ts`, `node.ts` `nodeLatencyMs`, `docs/MILESTONE-13.md`.
 
 **A queue fills at capacity, not at the shed threshold.** `walkNode` reads
@@ -359,9 +360,19 @@ capacity the model treats a declared shedder as holding its queue short, which i
 about `shedAbove` and not an independently established fact.
 `docs/scoping/scope-simulation-audit.md` §2.
 
-Two smaller things about the plateau, both in the safe direction: under shard skew the drain
-divides a fleet-sized queue by a skew-reduced rate, overstating `feed.read-path`'s `posts` by
-1.775× at 8× (169.5ms against the per-replica 103ms); and a queue too shallow for its own
+**The rate is the fleet's own, not the fleet's reachable rate.** It divided by `effectiveRps`
+until 2026-09-03, which is skew-reduced — so a fleet-sized queue drained at a hot shard's rate and
+adding replicas LENGTHENED the plateau, overstating `feed.read-path`'s `posts` by 1.775× at 8×
+(169.5ms against 103.3ms). Skew reduces what a fleet can reach without slowing the box a hot shard
+sits on. `docs/scoping/scope-simulation-audit.md` N5.
+
+What is still open is the other half of the same item: the drain counts every queued request as
+one read, where `ρ` and `servedFraction` both charge a write to every replica of an unsharded
+primary. Charging it here too nearly doubles `checkout.fan-out`'s headline p50 at 8× (397ms to
+767ms), which moves a scenario's cliff — so it waits for the corpus retune rather than landing
+alone. Item 19 there.
+
+One smaller thing about the plateau, in the safe direction: a queue too shallow for its own
 congestion — `service + drain` below `service × congestion(shedAbove)` — would show latency
 falling when shedding starts, which no shipped component reaches.
 
@@ -631,7 +642,8 @@ signed off, not landed, so all but the last of these are still open.
 7. ~~Fan-out is retried as a batch in the wait and per call in load and failure.~~ **Fixed** — §3.4.
 8. ~~The card's queue figure is the thread-pool overflow while the latency carries the M/M/c queue.~~ **Fixed** — §1.6.
 9. `skewPenalty` is not the ratio it promises under write traffic — follows from 1.
-10. The skewed drain is fleet-sized — §2.4.
+10. ~~The skewed drain is fleet-sized.~~ **Fixed** — §2.4. Its other half, the write charge on
+    the drain, is open and waits for the corpus retune rather than landing alone.
 11. ~~The `queueing` word at 0.7.~~ **Fixed** — §1.5.
 12. The p50 understated at wide parallelism — §2.3. Its repair was measured and declined (§4c of the audit): it is entangled with the variability floor and the two only move together.
 13. ~~A node reads `shedding` while serving every request.~~ **Fixed** — §1.5. It was the one

@@ -637,6 +637,31 @@ describe("backpressure", () => {
     expect(relieved.nodes.api?.status).toBe("healthy");
   });
 
+  it("drains a skewed store's queue at one replica's rate, not the fleet's", () => {
+    /*
+     * A queue is per replica — twice the machines is twice the queue and the
+     * same drain time — and that cancellation is what the skew term broke: the
+     * slots scaled with the fleet while `effectiveRps` was held down to what a
+     * hot shard can reach, so adding replicas made the plateau LONGER. It is
+     * `queueDepth / rpsPerReplica` now, which is the same number at every
+     * fleet size. `docs/scoping/scope-simulation-audit.md` N5
+     *
+     * Driven past capacity so the queue is actually full and the drain is the
+     * number being read, rather than the congestion factor.
+     */
+    const skewed = { shardCount: 8, keySkew: 0.9, queueDepth: 200 };
+    const drainOf = (dbReplicas: number) =>
+      solve(at(8, chain({ api: 20, db: dbReplicas }, skewed)), components).nodes.db
+        ?.latencyBreakdownMs?.queueingMs ?? 0;
+
+    // Full, or this measures the congestion branch and proves nothing.
+    expect(solve(at(8, chain({ api: 20, db: 1 }, skewed)), components).nodes.db?.status).toBe(
+      "saturated",
+    );
+    expect(drainOf(1)).toBeGreaterThan(0);
+    expect(drainOf(4)).toBeCloseTo(drainOf(1), 9);
+  });
+
   it("measures occupancy against replicas, not against one of them", () => {
     // `concurrency` is per replica — `DeclaredCapacity` says so — and using it raw
     // made a six-replica service look six times more crowded than it was.

@@ -37,6 +37,18 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **A bounded queue drains at one replica's rate, not the fleet's reachable
+ * rate (2026-09-03), and nothing here moved.** `queueDepth × replicas ÷
+ * effectiveRps` cancelled to `queueDepth ÷ rpsPerReplica` everywhere the two
+ * rates agree, which is everywhere unskewed — and this corpus holds no sharded
+ * store with a skewed key, the same reason `writeCostMultiplier` and the hot
+ * shard's ceiling left it untouched. In the registry corpus it moves 32
+ * figures, all of them `feed.read-path` at 8× and 12×: `posts` from 169.5ms to
+ * 103.3ms, the headline p50 from 168.5 to 102.3 and the p99 from 228.5 to
+ * 219.0. That scenario's p99 objective is 200ms, so it fails at 8× before and
+ * after and no grade moves with it.
+ * `docs/scoping/scope-simulation-audit.md` N5, §5 item 7
+ *
  * **The headline `p95` is fitted per segment rather than across them
  * (2026-09-03), and nothing here moved.** `system.p50` and `system.p99` each
  * take their own maximum, so on a design where different segments own them a

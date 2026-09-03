@@ -245,20 +245,28 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
 
   // A bounded queue cannot hold more wait than its own drain time. At the
   // ceiling, a request's worst case is the whole declared queue ahead of it,
-  // which drains at the node's full service rate: `queueDepth × replicas ÷
-  // effectiveRps`. So the latency plateau past saturation is a number the
-  // contributor stated rather than the arbitrary end of the 1/(1−ρ) clamp —
-  // and identical latency at 133% and 533% is what a bounded queue actually
-  // does: past full, latency saturates and what grows is loss. An undeclared
-  // queue resolves to `Infinity` and keeps the clamp as its only ceiling.
-  // Slots scale with the fleet: a queue is per replica, so twice the machines
-  // is twice the queue and the same drain time. `scaledReplicas` rather than
-  // `node.replicas`, or a grown fleet would drain a fleet-sized backlog through
-  // a queue sized for the floor.
+  // which drains at the rate the machine holding it serves: `queueDepth ×
+  // replicas ÷ nominalRps`, which is `queueDepth ÷ rpsPerReplica`. So the
+  // latency plateau past saturation is a number the contributor stated rather
+  // than the arbitrary end of the 1/(1−ρ) clamp — and identical latency at
+  // 133% and 533% is what a bounded queue actually does: past full, latency
+  // saturates and what grows is loss. An undeclared queue resolves to
+  // `Infinity` and keeps the clamp as its only ceiling. `scaledReplicas`
+  // rather than `node.replicas`, or a grown fleet would drain a fleet-sized
+  // backlog through a queue sized for the floor.
+  //
+  // **`nominalRps` and not `effectiveRps`, which is the fleet's REACHABLE
+  // rate.** A queue is per replica, so twice the machines is twice the queue
+  // and the same drain time — and that cancellation only holds against the
+  // fleet's own throughput. Skew reduces what the fleet can reach without
+  // slowing the box a hot shard sits on, so dividing by `effectiveRps` made
+  // adding replicas lengthen the plateau: `feed.read-path`'s `posts` read
+  // 169.5ms at 8× where one replica's queue drains in 103.3ms.
+  // `docs/scoping/scope-simulation-audit.md` N5
   const replicasRunning = entry ? scaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
   const queueSlots = replicasRunning > 0 ? (entry?.resolved.queueDepth ?? 0) * replicasRunning : 0;
   const drainMs =
-    running && running.effectiveRps > 0 ? (queueSlots / running.effectiveRps) * 1000 : Infinity;
+    running && running.nominalRps > 0 ? (queueSlots / running.nominalRps) * 1000 : Infinity;
 
   /*
    * A full queue is STATED here rather than left to emerge, and it has to be.
