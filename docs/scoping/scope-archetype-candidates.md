@@ -188,3 +188,88 @@ and it closes a gap our own solver documents against itself.
 
 Every item here moves solver numbers, so each one is a sign-off gate before it lands, and each needs
 its error re-measured across the registry the way `docs/MODEL.md` §2 records the congestion factor's.
+
+---
+
+## 6. The registries, side by side
+
+Added after the first pass answered the wrong question. §1–§5 ask what the **engine** needs; this
+asks what the **registry** has, which is the cheaper and more urgent question — a component is a
+~110-line YAML, `category` and `icon` are open strings, and nothing else is touched.
+
+Their defaults are `capacity` (slots per instance) / `serviceMs` / `serviceCv` / `queueLimit`; ours
+are `rpsPerReplica` / `serviceTimeMs.p50` / `p99` / `concurrency`. The two parameterisations are
+inverses (`scope-competitor-engine.md` §2.1), so the columns are not directly comparable and are
+here to show what each registry chose to say, not to be divided by one another.
+
+### 6.1 Both have it — 13
+
+| Component        | Theirs (cap / ms / cv / queue)    | Ours (rps / p50-p99 / conc)                  |
+| ---------------- | --------------------------------- | -------------------------------------------- |
+| client           | 1 / 0 / 0 / 0                     | `traffic.client` — no capacity               |
+| load balancer    | 256 / 0.5 / 0.2 / 1024            | `net.load_balancer` 50k / 2-8 / 8192         |
+| API gateway      | 64 / 2 / 0.3 / 256                | `net.api_gateway` 15k / 6-20 / 4096          |
+| app server       | 8 / 25 / 0.6 / 64                 | `compute.app_server` 3k / 12-45 / 128        |
+| worker           | 4 / 25 / 0.6 / 0                  | `compute.worker` 500 / 50-220 / 64           |
+| websocket        | 400 / 5 / 0.4 / 0                 | `compute.realtime` derived / 900k hold / 50k |
+| cache            | 32 / 3 / 0.4 / 256                | `cache.redis` 50k / 1-4 / 4096               |
+| CDN              | 256 / 2 / 0.3 / 2048              | `cache.cdn` 200k / 1-6 / 16384               |
+| relational store | `db` 6 / 30 / 0.7 / 32            | `storage.sql` 4k / 6-32 / 128                |
+| search index     | 12 / 8 / 0.5 / 128                | `storage.search` 2k / 15-90 / 128            |
+| vector store     | 16 / 0.5 / 0.4 / 128              | `storage.vector` 1.5k / 10-60 / 64           |
+| queue            | 1 / 1 / 0.2 / 5000                | `queue.broker` 30k / 3-15 / 4096             |
+| log / stream     | `streambroker` 1 / 1 / 0.2 / 2000 | `stream.log` 40k / 4-18 / 8192               |
+
+### 6.2 Ours only — 2
+
+| Component          | Note                                                                                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storage.keyvalue` | A durable KV store distinct from the cache running the same engine. They have no counterpart — their `cache` is the only in-memory kind.                                      |
+| `storage.nosql`    | **They do not distinguish SQL from NoSQL at all** — one `db` kind covers both. We ship the pair, at 4k/6-32 and 12k/3-18, and the difference is a real one a design turns on. |
+
+### 6.3 Theirs only, and we should have it — 7
+
+| Theirs         | Their defaults             | Our archetype | Verdict                                                                                                                                                                                                                                    |
+| -------------- | -------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `objectstore`  | 64 / 90ms / 0.4 / 1024     | `datastore`   | **Author it.** The glaring absence — S3 is in almost every real architecture and we cannot draw it. High latency, effectively unbounded capacity, `queueDepth: 0` (it returns SlowDown rather than queueing).                              |
+| `pubsub`       | 1 / 0.5ms / 0.2 / 0        | `stream`      | **Author it.** Our `stream` archetype is defined as "fans one message out to N consumers", which IS pub/sub — and `stream.log` is the wrong sole occupant. A topic has no retention, no cursor, at-most-once; the lesson is amplification. |
+| `coldstorage`  | 24 / **2800ms** / 0.3 / 64 | `datastore`   | **Author it.** Seconds of latency, a slot quota, no queue. "Fine behind a queue, hopeless for anything a user waits on" is a mistake we cannot currently stage.                                                                            |
+| `sidecar`      | 32 / 2ms / 0.2 / 64        | `proxy`       | **Author it.** One per hop; the lesson is that a mesh is never free — five hops is five taxes.                                                                                                                                             |
+| `timeseriesdb` | 16 / 1.5ms / 0.4 / 1024    | `datastore`   | **Blocked on §2.1.** Its whole identity is two-class cost — cheap appends, expensive range queries. Authoring it before per-segment service time exists would give both the same number and lose the point.                                |
+| `graphdb`      | 8 / 6ms / 0.5 / 64         | `datastore`   | Marginal — a datastore with a bigger service time. Their depth exponent is arithmetic a contributor should do once, not behaviour.                                                                                                         |
+| `lambda`       | 1 / 25ms / 0.5 / 0         | **none**      | Needs the eighth archetype (§3). Bimodal service time whose mix depends on arrival rate.                                                                                                                                                   |
+
+### 6.4 Theirs only, because we say it as a field — 9
+
+This is where the "33 versus 15" comparison misleads. **Nine of their kinds are policy drawn as a
+node**, and eight of those ship `serviceMs: 0, capacity: 1` — they are not servers at all.
+
+| Theirs        | Ours                                                |
+| ------------- | --------------------------------------------------- |
+| `breaker`     | `Edge.circuitBreaker.openFraction`                  |
+| `autoscaler`  | `Node.autoscale`                                    |
+| `ratelimiter` | `shedAbove`, or `net.api_gateway`                   |
+| `loadshedder` | `shedAbove`                                         |
+| `replica`     | `Node.replicas` + `writeCostMultiplier`             |
+| `shard`       | `datastore.sharding{shardCount, strategy, keySkew}` |
+| `writebehind` | `Edge.awaited`                                      |
+| `retryqueue`  | `queue.broker` + `Edge.retry`                       |
+| `bulkhead`    | **nothing yet** — the one real gap here, §2.3       |
+
+Neither shape is wrong. Theirs is more legible on a canvas — a breaker is a thing you can see and
+point at. Ours keeps the node count down and puts the policy on the thing it modifies, which is
+where it actually lives. `docs/DESIGN.md`'s "advisory must not nag" argues our way; their board
+argues theirs.
+
+### 6.5 Theirs only, declined — 4
+
+`cron` and `region` need a clock (§4). `transcoder` and `edgecompute` are `compute.worker` and
+`cache.cdn` with different numbers, and clear nobody's bar for a distinct component.
+
+### 6.6 What the count actually says
+
+33 versus 15 reads as a rout and is not. Decomposed: **13 shared, 2 ours alone, 7 they have that we
+should, 9 that we express as fields, and 4 declined.** The real deficit is **seven components, of
+which six are a YAML file each and one needs an archetype** — and the single most valuable of them,
+object storage, is absent from this repository entirely: it appears in no component, no scenario,
+no roadmap entry and no design document.
