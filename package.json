@@ -24,6 +24,7 @@
     "start": "next start",
     "storybook": "storybook dev -p 6006",
     "test": "vitest run --project node --project dom",
+    "bench": "vitest bench --project bench --run",
     "test:stories": "vitest run --project stories",
     "test:watch": "vitest --project node --project dom",
     "typecheck": "tsc --noEmit"

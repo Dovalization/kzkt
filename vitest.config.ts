@@ -57,6 +57,27 @@ export default defineConfig({
         },
       },
       {
+        /*
+         * Benchmarks, reported rather than asserted — `vitest bench`, which is
+         * tinybench and ships with vitest, so the standard costs no dependency.
+         *
+         * Its own project for the reason `stories` has one: it is slow, it is
+         * machine-dependent, and a number that varies with what else the
+         * machine is doing has no business failing a pull request. What DOES
+         * guard against a regression is `tests/solver-scaling.test.ts`, which
+         * asserts a shape rather than a duration and runs with everything else.
+         *
+         * `*.bench.ts` rather than `*.test.ts`, so `node`'s include cannot
+         * collect these and run them as tests with no assertions in them.
+         */
+        extends: true,
+        test: {
+          name: "bench",
+          environment: "node",
+          include: ["tests/bench/**/*.bench.ts"],
+        },
+      },
+      {
         extends: true,
         test: {
           name: "dom",

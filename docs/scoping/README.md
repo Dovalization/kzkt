@@ -208,6 +208,19 @@ replication lag and index lag are real design questions, and they need a new out
 than an archetype, because our model measures rate, latency, error and cost and has nowhere to put
 an answer about visibility.
 
+**`scope-solver-performance.md` is the seventeenth kind: a profiling pass, including the two
+optimisations that were tried and measured as not worth keeping.** Dated 2026-09-03, prompted by
+asking whether the engine would be faster in another language. Kept for four things. **There is no
+hotspot** — self-time spreads evenly across `node.ts` and `walk.ts`, the expensive setup runs
+exactly once per node, and the fixed point's eleven rounds are right for the depth. **A `WeakMap`
+memo on the hottest function made it slower**, because the rates objects are fresh each round and
+there was nothing to hit; the prediction was wrong and measuring cost ten minutes to find out.
+**The frame budget had been quoted at twice its real size** all through the investigation, from
+reading `solution-provider`'s "two full graph walks per frame" as a description rather than as the
+argument for the context that prevents them — which moves the wall from ~120 nodes to ~300. And the
+number that settles the language question: **a flat `Float64Array` layout is 12.4x faster in the
+same language**, where Python measured 3.4x SLOWER on solver-shaped code and 10.7x on numeric.
+
 **`scope-corpus-retune.md` is the sixteenth kind: what a deferred number would have cost, measured
 before deferring it.** Dated 2026-09-03. `Capacity.writeServiceTimeMs` is built and no component
 declares one, because every model change that moves a number forces a scenario re-measure and

@@ -512,6 +512,32 @@ so a violation fails the suite — it started at `"todo"` and was tightened once
 backlog it found was cleared (`ROADMAP.md`). `.github/workflows/check.yml` runs
 `pnpm check` plus the story suite.
 
+**Performance is measured two ways, and the split is the point.** `pnpm bench`
+(`vitest bench --project bench`, which is tinybench and ships with vitest, so the
+standard costs no dependency) times `tests/bench/**/*.bench.ts` and **reports** —
+hz, mean, p99, and a relative-margin-of-error per case. Nothing there asserts,
+because a duration depends on the machine and on what else it is doing, and a
+number like that fails a pull request for reasons unrelated to the pull request.
+It is allow-listed out of `pnpm test` for that reason rather than the story
+suite's.
+
+What guards a regression instead is `tests/solver-scaling.test.ts`, which asserts
+a **shape**: two sizes timed back to back in one process, and a bound on the
+RATIO. It exists to catch one thing — a walk going quadratic, which is what an
+accidental scan inside the per-node loop would do — and its bound is deliberately
+loose, because a tight bound on a timing test is how a suite starts flaking.
+
+`tests/bench/designs.ts` generates the fixtures both use. The corpus is the right
+fixture for anything about MEANING and the wrong one for scale: its largest
+starter is nine nodes, and a generated tree makes size the only variable.
+
+When a benchmark moves and nobody knows why, the drill-down is
+`node --cpu-prof --import tsx <script>` — it attributes self-time per function,
+which is how the solver's hot path was found to have no hotspot at all: the cost
+is spread across `node.ts` and `walk.ts` roughly evenly, with no redundancy to
+remove. `docs/scoping/scope-solver-performance.md` records that pass, including
+the two optimisations that were tried and measured as not worth it.
+
 **A story does not get the typefaces for free.** `next/font` mints a hashed
 family name and `layout.tsx` puts it on `<html>`; Storybook renders no layout.
 `preview.tsx` puts `fontVariables` on the document root — and it has to be the

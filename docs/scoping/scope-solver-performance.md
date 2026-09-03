@@ -1,0 +1,108 @@
+# Where the solver's time goes — 2026-09-03
+
+**A profiling pass, prompted by asking whether the engine would be faster in another language.** It
+would not, and the more useful answer is that there is nothing wrong with it: no hotspot, no
+redundant work, no runaway iteration. Two optimisations were tried and measured as not worth
+keeping, and one number this project had been quoting was wrong by a factor of two.
+
+## What the board actually recomputes per frame
+
+`solution` changes on every pointer move of the traffic slider, and three things are memoised on it:
+the solve, `collectFindings` in `findings-provider`, and — through the solve cache key —
+`canonicalDesignForm`.
+
+| nodes | solve   | findings | canonical | per frame         |
+| ----- | ------- | -------- | --------- | ----------------- |
+| 9     | 0.45ms  | 0.03ms   | 0.01ms    | **3% of a frame** |
+| 51    | 2.82ms  | 0.13ms   | 0.08ms    | 18%               |
+| 121   | 5.80ms  | 0.28ms   | 0.18ms    | 36%               |
+| 251   | 13.72ms | 0.65ms   | 0.32ms    | 86%               |
+| 501   | 32.74ms | 1.32ms   | 0.59ms    | 204%              |
+
+**`collectFindings` is 4% of the solve and `canonicalDesignForm` is 2%** — eighteen rules across
+five hundred nodes cost 1.3ms. Both are ruled out. The solve is the whole cost.
+
+**The frame budget was quoted at twice its real size for most of this investigation**, from a
+misreading of `solution-provider.tsx` — its "two full graph walks per frame" describes what happens
+WITHOUT the context, which is the argument for having one. Solve runs once. That moves the point
+where dragging stops being smooth from about 120 nodes to about 300.
+
+## The profile: there is no hotspot
+
+`node --cpu-prof` over 120 solves of a 501-node design attributes self-time roughly evenly —
+`node.ts` ~15%, `walk.ts` ~14%, then `edge.ts`, `by-segment.ts`, `graph.ts`, `node-state.ts` at
+about 2% each. Nothing to snipe at.
+
+Call counts per solve, on 501 nodes:
+
+```
+capacityAt             36,555        resolveCapacity   501   ← once per node
+scaledReplicas         32,055        toCapacity        501   ← once per node
+writeChargeMultiplier  23,538
+chargedLoad            22,536        ← 45 per node
+```
+
+The expensive setup runs **exactly once per node**, which is correct. The 45 is
+`2 (served + offered) × 2 segments × ~11 rounds` of the fixed point — and eleven rounds is right for
+a tree six levels deep plus a convergence tail, against a `MAX_ITERATIONS` of 64 that never binds.
+
+## Two optimisations, measured and dropped
+
+**A `WeakMap` memo on `chargedLoad` made it SLOWER** — 30.6ms to 32.4ms at 501 nodes. The
+hypothesis was that 45 calls per node repeated the same answer; they do not. `ratesAt` returns a
+fresh map each round, so there is nothing to hit and the memo is pure overhead. The prediction was
+wrong and the measurement cost ten minutes to disprove it.
+
+**Removing an allocation from `totalRate` and `writeRate` was worth 4%.** Both built an array per
+call — `[...rates.values()].reduce(…)` and `[...rates]` — roughly 45,000 allocations per solve.
+Rewriting them as loops is correct and identical, and it needs a `let`, which
+`no-restricted-syntax` bans. Iterator helpers (`rates.values().reduce(…)`) would satisfy both but
+need a `lib` past ES2022 with a browser target. Not proportionate for 4%; reverted.
+
+## The language question, answered with numbers
+
+Two microbenchmarks, same algorithm both sides, identical results to the last digit:
+
+| shape                                           | node    | python 3.11 | ratio     |
+| ----------------------------------------------- | ------- | ----------- | --------- |
+| solver-shaped: string keys, maps, small objects | 0.126ms | 0.427ms     | **3.4x**  |
+| pure scalar float loop                          | 68ms    | 732ms       | **10.7x** |
+
+So the gap is **3–11x depending on code shape**, and the solver sits at the low end — its hot path
+is string-keyed `Map` lookups, which are C inside CPython and not in V8's JIT sweet spot either.
+An earlier claim of "10–50x" in conversation was the worst case quoted as the general one.
+
+And the comparison that settles it, in the SAME language:
+
+| representation                                     | per solve |
+| -------------------------------------------------- | --------- |
+| string keys, `Map`, objects (what the solver does) | 0.133ms   |
+| flat `Float64Array` + CSR children, no allocation  | 0.0107ms  |
+
+**12.4x, in TypeScript.** More than porting to any other language would buy, and available without
+one. Rust or WASM on top of a flat layout is realistically another 2x, not another 12x — once the
+loop is over typed arrays, TurboFan is already close to native.
+
+## What this argues for
+
+Nothing, yet. At 3% of a frame on real designs and a wall near 300 nodes, this is a capacity
+question for later rather than a defect now. The largest starter in the corpus is nine nodes; the
+only realistic route to a design big enough to matter is an import.
+
+Ranked for the day it does matter:
+
+1. **Throttle the slider above ~250 nodes.** One line, invisible below it.
+2. **A Web Worker** — `solve()` is pure with no DOM, store or clock, so it moves easily. But it
+   removes the BLOCKING rather than the work, and the result is a large object graph — per-node
+   states, derivations, findings — whose structured-clone cost has not been measured and could
+   exceed the solve. Measure before planning.
+3. **The flat layout**, for the 12x, at the cost of the readable walk and the per-node `Derivation`
+   — which is a documented invariant and one of the two things the competitor comparison found we
+   actually win on. A bad trade for a problem nobody has.
+
+## The standard this pass established
+
+`pnpm bench` reports; `tests/solver-scaling.test.ts` asserts. Durations are machine-dependent and
+have no business failing a pull request, so the CI guard is a **ratio** between two sizes timed back
+to back — loose enough not to flake, tight enough to catch a walk going quadratic.
+`CLAUDE.md` carries the convention.
