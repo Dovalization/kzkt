@@ -100,6 +100,23 @@ Ranked for the day it does matter:
    — which is a documented invariant and one of the two things the competitor comparison found we
    actually win on. A bad trade for a problem nobody has.
 
+## A caveat the harness earned on its first day
+
+The bench's first run collected **36 samples** for the 251-node solve, because tinybench runs for a
+wall-clock budget and the sample count falls as a case gets more expensive. A `p99` of 36 samples is
+the maximum — so the case whose tail matters most was the one reporting a statistic it could not
+support. Fixed with a 200-sample floor.
+
+That immediately reported a **p99 of 41ms against a 15.6ms mean**, which looked like a serious
+finding and is not one. The same workload timed in a bare `tsx` process reports 14.06ms mean and an
+18.46ms p99 — a **1.3x** tail rather than 2.7x — and widening the young generation
+(`--max-semi-space-size=64`) moved neither, so it is not the solver's allocation either. The spread
+belongs to the vitest worker.
+
+**`mean` and `p75` are what `pnpm bench` is for.** A tail worth budgeting a frame against has to be
+measured somewhere quieter. Worth knowing before somebody reads a 41ms p99 as a reason to optimise —
+which is exactly what nearly happened here.
+
 ## The standard this pass established
 
 `pnpm bench` reports; `tests/solver-scaling.test.ts` asserts. Durations are machine-dependent and

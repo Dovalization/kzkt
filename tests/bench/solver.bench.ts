@@ -20,6 +20,33 @@ import { benchWorkload, tree } from "./designs";
  * guard against a regression is `tests/solver-scaling.test.ts`, which asserts a
  * SHAPE instead.
  */
+
+/**
+ * A floor on samples, because the tail is the number a frame budget wants and
+ * the default gave it away.
+ *
+ * tinybench runs for a wall-clock budget, so the sample count falls as the case
+ * gets more expensive — the first run of this file collected 6,747 samples for
+ * `canonicalDesignForm` and **36** for the 251-node solve. A `p99` of 36 samples
+ * is just the maximum, so exactly the case whose tail matters most was the one
+ * reporting a statistic it could not support.
+ *
+ * 200 because p99 needs at least a hundred observations to be a percentile
+ * rather than a max, and a hundred more is cheap: the slowest case here is about
+ * 14ms, so the floor costs under three seconds and only binds where the default
+ * was already failing.
+ *
+ * **Read the tail columns with suspicion even so.** Raising the floor revealed a
+ * p99 of 41ms against a 15.6ms mean on the 251-node solve — and the same
+ * workload timed in a bare `tsx` process reports 14.06ms mean against an 18.46ms
+ * p99, a 1.3x tail rather than 2.7x. Widening the young generation moved neither,
+ * so it is not the solver allocating: the spread is this harness, and a major
+ * collection landing inside a timed iteration is the likely shape of it.
+ *
+ * So `mean` and `p75` are what this file is for. A tail worth budgeting against
+ * has to be measured somewhere quieter than a vitest worker.
+ */
+const MIN_SAMPLES = { iterations: 200 } as const;
 const components = loadComponentRegistry();
 const rules = loadRuleRegistry();
 
@@ -30,16 +57,28 @@ for (const size of [50, 250]) {
   const context = ruleContext(design, solution, components, benchWorkload);
 
   describe(`${design.nodes.length.toString()} nodes`, () => {
-    bench("solve", () => {
-      solve(input, { components });
-    });
+    bench(
+      "solve",
+      () => {
+        solve(input, { components });
+      },
+      MIN_SAMPLES,
+    );
 
-    bench("collectFindings", () => {
-      collectFindings(rules, context);
-    });
+    bench(
+      "collectFindings",
+      () => {
+        collectFindings(rules, context);
+      },
+      MIN_SAMPLES,
+    );
 
-    bench("canonicalDesignForm", () => {
-      canonicalDesignForm(design);
-    });
+    bench(
+      "canonicalDesignForm",
+      () => {
+        canonicalDesignForm(design);
+      },
+      MIN_SAMPLES,
+    );
   });
 }
