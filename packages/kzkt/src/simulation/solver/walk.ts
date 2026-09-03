@@ -16,7 +16,7 @@ import { TRACKS } from "./lognormal";
 import { scaledReplicas } from "./node";
 import { hasMeasuredServiceTime, nodeCongestion, nodeLatencyMs } from "./node";
 
-import type { DesignIndex } from "./design-index";
+import type { DesignIndex, DesignIndexEntry } from "./design-index";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
 
 /**
@@ -154,20 +154,34 @@ interface RoundWalk {
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   /** Shared across every node and segment in the round; see the note above. */
   memo: Map<string, WalkResult>;
+  /** One node's own terms, derived once per round and read by every segment's walk. */
+  nodeTerms: Map<string, NodeRoundTerms>;
 }
 
-function walkNode(
-  round: RoundWalk,
-  nodeId: string,
-  segmentId: string,
-  visiting: ReadonlySet<string>,
-): WalkResult {
-  const { designIndex, offered, served, memo } = round;
+/**
+ * What a node is this round, before any segment is asked about: how congested
+ * its queue is, how long that queue takes to drain, whether it is full, and
+ * what share of arrivals it fails on its own account.
+ *
+ * None of it depends on the segment. The operating point is set by the node's
+ * TOTAL served and offered load, and every term here is a function of that
+ * total and of the fleet — so deriving them inside the per-segment walk did the
+ * same work once per segment, which was a quarter of the solve on a two-segment
+ * workload. `docs/scoping/scope-solver-performance.md`
+ */
+interface NodeRoundTerms {
+  entry: DesignIndexEntry | undefined;
+  congestion: number;
+  drainMs: number;
+  isQueueFull: boolean;
+  nodeFailureRate: number;
+}
 
-  const memoKey = `${nodeId} ${segmentId}`;
-  const cached = memo.get(memoKey);
+const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
+  const cached = round.nodeTerms.get(nodeId);
   if (cached) return cached;
 
+  const { designIndex, offered, served } = round;
   const entry = designIndex.nodes.get(nodeId);
   const offeredTotal = totalRateAt(offered, nodeId);
   const servedTotal = totalRateAt(served, nodeId);
@@ -251,22 +265,6 @@ function walkNode(
     running && running.effectiveRps > 0 ? (queueSlots / running.effectiveRps) * 1000 : Infinity;
 
   /*
-   * The service time for THIS segment, which is the node's default unless the
-   * component said a write costs more.
-   *
-   * Only the latency reads it. Everything that sizes the node — `parallelServers`,
-   * the congestion width, `Cs²` — stays on the default, because those are
-   * properties of a fleet and a fleet has one of each whatever mix it serves.
-   * The extra work a write does is charged to CAPACITY separately, through
-   * `writeServiceRatio` in `chargedLoad`.
-   */
-  const serviceTime =
-    (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
-    entry?.resolved.serviceTimeMs;
-  const serviceP99 = serviceTime?.p99 ?? 0;
-  const serviceP50 = serviceTime?.p50 ?? 0;
-
-  /*
    * A full queue is STATED here rather than left to emerge, and it has to be.
    *
    * This was `min(service × congestion, service + drainMs)`, which reached the
@@ -300,11 +298,49 @@ function walkNode(
    */
   const isQueueFull =
     running !== undefined && running.effectiveRps > 0 && chargedOffered >= running.effectiveRps;
-  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isQueueFull);
-  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isQueueFull);
 
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
+
+  const terms: NodeRoundTerms = { entry, congestion, drainMs, isQueueFull, nodeFailureRate };
+  round.nodeTerms.set(nodeId, terms);
+  return terms;
+};
+
+function walkNode(
+  round: RoundWalk,
+  nodeId: string,
+  segmentId: string,
+  visiting: ReadonlySet<string>,
+): WalkResult {
+  const { designIndex, memo } = round;
+
+  const memoKey = `${nodeId} ${segmentId}`;
+  const cached = memo.get(memoKey);
+  if (cached) return cached;
+
+  const { entry, congestion, drainMs, isQueueFull, nodeFailureRate } = nodeRoundTerms(
+    round,
+    nodeId,
+  );
+
+  /*
+   * The service time for THIS segment, which is the node's default unless the
+   * component said a write costs more.
+   *
+   * Only the latency reads it. Everything that sizes the node — `parallelServers`,
+   * the congestion width, `Cs²` — stays on the default, because those are
+   * properties of a fleet and a fleet has one of each whatever mix it serves.
+   * The extra work a write does is charged to CAPACITY separately, through
+   * `writeServiceRatio` in `chargedLoad`.
+   */
+  const serviceTime =
+    (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
+    entry?.resolved.serviceTimeMs;
+  const serviceP99 = serviceTime?.p99 ?? 0;
+  const serviceP50 = serviceTime?.p50 ?? 0;
+  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isQueueFull);
+  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isQueueFull);
 
   if (visiting.has(nodeId)) {
     // The guard still stops the recursion — walking on would not terminate —
@@ -532,6 +568,7 @@ export function resolveRoundFacts(
     served,
     previous,
     memo: new Map<string, WalkResult>(),
+    nodeTerms: new Map<string, NodeRoundTerms>(),
   };
   const latencyByNodeSegment = new Map<string, Map<string, number>>();
   const latencySplitByNodeSegment = new Map<string, Map<string, LatencySplit>>();
