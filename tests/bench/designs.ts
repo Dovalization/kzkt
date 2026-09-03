@@ -38,11 +38,36 @@ export const tree = (nodeCount: number): Design => {
     };
   });
 
+  /*
+   * A layout, because without one this fixture is not a design anybody has.
+   *
+   * `resolvePositions` falls back to `fallbackPosition(index)` for an
+   * unpositioned node, which lays them out in declaration order — so a tree edge
+   * from node i to node 3i+1 spans most of the board, and every measurement
+   * taken on it describes a graph whose connected nodes are as far apart as
+   * possible. A real design is hand-placed or auto-laid-out; either way a child
+   * sits near its parent.
+   *
+   * Depth down, breadth across, on the 24-unit grid the board uses.
+   */
+  const depthOf = (index: number): number => Math.floor(Math.log(2 * index + 3) / Math.log(3));
+  const seenAtDepth = new Map<number, number>();
+  const layout = Object.fromEntries(
+    generated.map(({ node }, index) => {
+      const depth = depthOf(index);
+      const column = seenAtDepth.get(depth) ?? 0;
+      seenAtDepth.set(depth, column + 1);
+
+      return [node.id, { x: column * 240, y: (depth + 1) * 168 }];
+    }),
+  );
+
   return {
     schema: "sdc/design@1",
     title: "Generated",
     nodes: [client, ...generated.map((each) => each.node)],
     edges: generated.map((each) => each.edge),
+    layout: { client: { x: 0, y: 0 }, ...layout },
   };
 };
 
