@@ -222,7 +222,11 @@ number that settles the language question: **a flat `Float64Array` layout is 12.
 same language**, where Python measured 3.4x SLOWER on solver-shaped code and 10.7x on numeric.
 
 **`scope-corpus-retune.md` is the sixteenth kind: what a deferred number would have cost, measured
-before deferring it.** Dated 2026-09-03. `Capacity.writeServiceTimeMs` is built and no component
+before deferring it — and then the pass itself, later the same day.** Dated 2026-09-03. The second
+half records what landed in what order and what each step moved: the drain's other half as the
+write's duration and not the copies, `storage.sql`'s write time, and the mix — plus the two defects
+the first declared number exposed, a segment that never reached a node owning its card, and a fix
+resolver that had drifted from the walk. Grades net: none moved. `Capacity.writeServiceTimeMs` is built and no component
 declares one, because every model change that moves a number forces a scenario re-measure and
 `checkout.fan-out`'s cliff has already moved twice that way. Kept for three measurements the retune
 should not have to repeat. **A 2x write on `storage.sql` moves that cliff from 4x–6x to 2x–3x.**

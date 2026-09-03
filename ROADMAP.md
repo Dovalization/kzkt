@@ -2631,25 +2631,30 @@ One finding is a live defect rather than a plan change, recorded under Not sched
 
 ## Next up, not started
 
-- **Retune the scenarios, once, against a model that has stopped moving.** _(Queued 2026-09-03.)_
-  Soon, and deliberately not now.
+- ~~**Retune the scenarios, once, against a model that has stopped moving.**~~ _(Queued
+  2026-09-03; **landed the same day.**)_
 
   Every solver change that moves a number forces a scenario re-measure, and `checkout.fan-out`'s
-  cliff has already moved twice for that reason — 4x→8x as authored, 4x→6x once a write was charged
+  cliff had already moved twice for that reason — 4x→8x as authored, 4x→6x once a write was charged
   to every replica, and 2x→3x under a write duration on the SQL store. Each move rewrote the
-  scenario's measured note and between two and eight pinned assertions. Doing that per model change
-  is a cost worth batching.
+  scenario's measured note and between two and eight pinned assertions.
 
-  **The rule that came out of it: land model mechanisms whenever they are ready, land the numbers
-  that move the corpus in one pass.** A mechanism declaring nothing is additive by construction and
-  provably so — `Capacity.writeServiceTimeMs` shipped with a test asserting a solve is byte-identical
-  with it absent. A number is never additive.
+  **The rule that came out of it, and it held: land model mechanisms whenever they are ready, land
+  the numbers that move the corpus in one pass.** A mechanism declaring nothing is additive by
+  construction and provably so — `Capacity.writeServiceTimeMs` shipped with a test asserting a
+  solve is byte-identical with it absent. A number is never additive.
 
-  `docs/scoping/scope-corpus-retune.md` holds what is already measured so the pass does not start
-  cold: what `storage.sql` at 2x does to checkout, why adding replicas cannot fix it — writes do not
-  scale with replicas, which is that component's own headline caveat — and the finding that most
-  likely settles it, that **checkout's 65% write share was probably always the wrong number** and a
-  35% mix restores the authored shape with no component touched.
+  What the one pass was: the drain's other half (audit item 19, as the write's DURATION and not the
+  replication multiplier — the 767ms the audit row carried was the copies on a per-machine wall
+  clock, reproduced and declined), `storage.sql` declaring a write at twice a read, and **checkout's
+  65% write share, which was the wrong number**: at 35% the scenario has the shape it was authored
+  with, quiet at 4x and apart from 4.5x, and no grade in the corpus moved net. The first declared
+  number also found two defects that 2,014 passing tests could not see while every segment cost the
+  same — a segment `carries` keeps off a node owning that node's card, and the fix resolver replaying
+  a drain the walk had given up. `docs/scoping/scope-corpus-retune.md` has each step's diff. What
+  stays queued behind the same gate is unchanged: a capacity-only write cost for `storage.search`
+  and `storage.vector`, `storage.nosql`'s quorum, `storage.object`'s rate, and per-segment cost
+  within a kind.
 
   Queued behind the same gate: a capacity-only write cost for `storage.search` and `storage.vector`,
   whose indexing is asynchronous so the latency does not move; whether `storage.nosql` can declare

@@ -156,7 +156,7 @@ const statuses = (readings: ReturnType<typeof gradeSlos>) =>
  */
 describe.each([
   { id: "ingest.write-path", rps: 6000, split: [5820, 180] },
-  { id: "checkout.fan-out", rps: 1200, split: [780, 420] },
+  { id: "checkout.fan-out", rps: 1200, split: [420, 780] },
   { id: "feed.read-path", rps: 4000, split: [3800, 200] },
 ])("$id's declared load", ({ id, rps, split }) => {
   const scenario = scenarioOrThrow(id);
@@ -347,15 +347,16 @@ describe("the checkout scenario's starter", () => {
 
   it("comes apart at six, where the ledger runs out of primary", () => {
     /*
-     * The cliff, and it is between 4x and 6x rather than between 6x and 8x
-     * because a write is now charged to every copy that holds it. `ledger` is
-     * an unsharded relational store on two replicas: one primary takes every
-     * write, so it serves 3,600 a second and refuses the rest, and the
-     * declared retries turn that refusal into more load. It used to report
-     * 122% utilisation while serving every request.
-     * `docs/scoping/scope-simulation-audit.md` N1.
+     * The cliff is between 4x and 4.5x. `ledger` is an unsharded relational
+     * store on two replicas: one primary takes every write, each landing on
+     * both copies and taking twice as long as a read, so at 4x it sits at
+     * 89.9% — a tenth of a point under its shed threshold — and at 4.5x it
+     * serves 2,020 a second of 3,622 and refuses the rest, which the declared
+     * retries turn into more load. It used to report 122% utilisation while
+     * serving every request. `docs/scoping/scope-simulation-audit.md` N1,
+     * `docs/scoping/scope-corpus-retune.md`.
      *
-     * This is the rung the whole change moves, and nothing pinned it — the
+     * This is the rung the write charge moved, and nothing pinned it — the
      * suite was green through the move before this test existed.
      */
     const { result, slos } = solveStarter("checkout.fan-out", 6);

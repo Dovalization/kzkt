@@ -37,6 +37,19 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **The corpus retune (2026-09-03): `storage.sql` declares a write at twice a
+ * read, and `checkout.fan-out`'s mix flips to 35% orders. Nothing here moved**
+ * — no case in this file uses `storage.sql`, and none declares a write
+ * segment. In the registry corpus the two together move 700 figures, every one
+ * of them `checkout.fan-out`: it rests at 117ms rather than 89, is quiet at 4×
+ * with the ledger at 89.9% against a 90% threshold, and comes apart from 4.5×
+ * — 6× goes from 492ms and 19% errors to 910ms and 17%, 8× from 495ms and 71%
+ * to 917ms and 68%. The p99 near 900ms is the ledger's queue of commits
+ * draining at a write's pace. The write time alone, on the old mix, failed
+ * the 4× rung (the ledger at 162% by 2.5×); the mix restores the authored
+ * shape, and it was the number that was wrong.
+ * `docs/scoping/scope-corpus-retune.md`
+ *
  * **A node's headline latency is over the segments that reach it
  * (2026-09-03), and nothing here moved.** The walk answers every (node,
  * segment) pair and the card took the maximum over all of them, so a segment

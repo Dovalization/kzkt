@@ -44,11 +44,12 @@ _(Phase 46, 2026-08-31 — `docs/MILESTONE-46.md`)_.
   **What is still known to be wrong, so nobody re-derives it as news.** The factor is a mean
   ratio applied to both quantiles, and at wide parallelism that overstates the p99 by 5–24% at
   ρ ≥ 0.9 and **understates the p50 by 2–8%** — the first number in the model known to err in
-  the unsafe direction. The full-queue branch that replaced the old `min` fires at the shed
-  threshold rather than at capacity, so every scenario steps there. And the write charge that
-  makes a store's utilisation the primary's reaches the status and nothing else — a store at
-  300% sheds nothing. `docs/scoping/scope-simulation-audit.md` has each one reproduced and the
-  decision it waits on; none is a change to make quietly.
+  the unsafe direction. Two others stood here — the full-queue branch firing at the shed
+  threshold rather than at capacity, and a write charge that reached the status and nothing
+  else, so a store at 300% shed nothing — and both landed on 2026-09-01; the corpus was then
+  retuned once against the settled model on 2026-09-03 (`docs/scoping/scope-corpus-retune.md`).
+  `docs/MODEL.md` §8 is the live list, and `docs/scoping/scope-simulation-audit.md` has each one
+  reproduced with the decision it waited on; none is a change to make quietly.
 
 The rule those three were written under is unchanged and is not conditional on them: **do
 not let the UI imply more than the model says.** Overclaiming loses an engineering team

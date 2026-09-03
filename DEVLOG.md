@@ -5479,3 +5479,68 @@ count stays a reading, which is the card's own rule about exactly one editable r
 `node.ts` crossed its 1000-line budget on the way and was split at the section marker it had
 already drawn: capacity on one side, the settled answer on the other, `SettledNode` the whole
 of the contract between them.
+
+## The retune, once — and the number it was waiting on was the workload
+
+`scope-corpus-retune.md` was written in the morning to defer this, on a rule worth keeping: land
+a model mechanism whenever it is ready, because one that declares nothing is additive and provably
+so, and land the numbers that move the corpus in one pass, because a number never is. By the
+afternoon the audit's un-landed items were in and the model had stopped moving, so the pass ran.
+Three things went in, each diffed over every settled figure in the corpus before the next.
+
+### The drain's other half, and the half of it that was wrong
+
+Audit item 19 said: charge writes on the drain as well. The row carried a measurement — checkout's
+headline p50 at 8× from 397ms to 767ms — and the first thing this pass did was reproduce it
+exactly, forty-six figures, so the record could say what it was. It was the replication
+multiplier applied to the drain: every write counted once per copy, on a store that had declared
+no write time at all, doubling the plateau of a two-replica ledger.
+
+That is the reading item 7 had just ruled out. A queue is per replica — twice the machines is
+twice the queue and the same drain time — so the copies say how full the FLEET is, and a wall
+clock on one machine does not run slower for the copies the other machines apply. What a write
+does to a drain is take longer, and what replication does is change which requests one machine's
+queue holds: every write, and its share of the reads. `queuedServiceRatio` is that — the write's
+duration, weighted by the share of one machine's queue that is writes, and that share weighted by
+copies — and with no write time declared it is exactly 1 at any replica count. Byte-identical on
+the corpus, which is the property that let it land before the number rather than with it.
+
+Reading the drain's second reader found it had drifted twice. `design/fix.ts` still replayed the
+fleet-sized queue over the reachable rate — the reading the walk gave up that morning — and
+charged a candidate for replication alone, with no duration axis. A fix on a store with a declared
+write time would have searched for a replica count the board disagreed with, which is exactly
+the failure the one-expression rule on `nodeLatencyMs` exists to prevent, one function over.
+
+### The first declared number, and what it found
+
+`storage.sql` at `writeServiceTimeMs: { p50: 12, p99: 64 }` — twice the read, the conservative
+end of a commit and an fsync, and explicitly not the replica ack, which is already charged as
+capacity. Checkout on the old mix did what the morning's table said: quiet to 2×, apart at 2.5×.
+
+And `feed.read-path`'s `authors` reported 64ms of service on a store its writes never reach. The
+walk answers every (node, segment) pair, and has to — a retry path or a cycle seed may need a
+segment nothing currently flows through — and the card took the maximum over all of them, so the
+write segment `carries` keeps off that node owned its figure. Nothing could see this while every
+segment cost the same at a node, which is the whole reason it survived: **an additive mechanism
+is provably harmless and provably untested in the same breath.** The write-time field shipped
+with a test that a solve is byte-identical with it absent, and that test is true and says nothing
+about what happens once it is present. Eighteen figures, all that node, and the headline reads the
+arriving segments now.
+
+### The workload was the wrong number
+
+At 35% orders the scenario has exactly the shape it was authored with — quiet at 4×, apart from
+4.5×, 17% errors at 6× and 68% at 8× — with no component and no replica count touched, and the p99
+near 900ms past the cliff is the ledger's queue of commits draining at a write's pace. Two thirds
+of a checkout's requests being order writes was never a mix anybody runs; it lasted because a
+write cost what a read cost, so nothing depended on which way the split went.
+
+The 4× rung sits at 89.86% on a ledger that sheds above 90%, and sheds from 4.1×. Recorded rather
+than tuned away: that figure is arithmetic on declared rates with no fit and no retry in it, so it
+does not drift the way a fitted quantile does, and on the nine-rung ladder 30% and 35% read the
+same. A reader dragging the slider past 4× sees the ledger's gauge at its tick before anything
+fails, which is the trap the brief is about.
+
+Net across the corpus: no grade moved. Six pins in `tests/solve.test.ts` built on the registry's
+SQL store now carry its 2× — the same properties at a new level — and the scenario log's resting
+p99 went from 89ms to 117ms, which is the one figure a user would notice.

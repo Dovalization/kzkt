@@ -39,6 +39,9 @@ capacity:
   serviceTimeMs:
     p50: 6
     p99: 32
+  writeServiceTimeMs:
+    p50: 12
+    p99: 64
   concurrency: 128
   queueDepth: 512
   shedAbove: 0.9
@@ -55,6 +58,14 @@ capacity:
       note: >-
         A transaction's round trip, not a single point read — the join and
         commit cost storage.nosql's point-lookup latency does not carry.
+    writeServiceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        Twice the read: a write commits and fsyncs on the primary where a read
+        does not, and twice is the conservative end of that. It does NOT
+        include waiting for a replica to acknowledge — replication is already
+        charged as capacity, every replica applying every write, and charging
+        it here as well would count it twice.
     queueDepth:
       tier: rule_of_thumb
       note: >-

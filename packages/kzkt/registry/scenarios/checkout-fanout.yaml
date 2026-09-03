@@ -25,11 +25,13 @@ requirements:
 #
 # What is deliberately NOT here is a second `compute.app_server` — a payments
 # service was the obvious ninth node and it fails this scenario's own error
-# budget at rest. `errorRate <= 0.1%` against a starter that sits at 0.064%
+# budget at rest. `errorRate <= 0.1%` against a starter that sat at 0.064%
 # leaves room for four components at `baseErrorRate: 0.0001` and none at an app
 # server's 0.0005. Measured: the payments version reports 0.140% at 1x, so the
 # scenario would fail its own SLO before anybody touched it, which
-# `tests/scenario-solve.test.ts` calls not hard but broken.
+# `tests/scenario-solve.test.ts` calls not hard but broken. Both figures date
+# from the 65% write mix; the starter rests at 0.068% now, and an app server's
+# 0.05% on every request still puts payments over the line.
 starter:
   nodes:
     - id: client
@@ -63,12 +65,13 @@ starter:
       label: Receipts
       component: queue.broker
       replicas: 2
-    # Three, not four. A worker serves 500 rps per replica against 780 receipts
-    # a second, so two leaves it queueing at rest and paints the board amber
-    # before anything is wrong. Four would be the round number and it collides
-    # with `tests/cli/main.test.ts`, which corrupts the FIRST `replicas: 4` in
-    # the written file and expects to land on `orders` — and `mailer` sorts
-    # ahead of it.
+    # Three. It was "three, not four": at the 780 receipts a second the
+    # workload declared until 2026-09-03, two workers at 500 rps each queued at
+    # rest and painted the board amber before anything was wrong, and four
+    # collides with `tests/cli/main.test.ts`, which corrupts the FIRST
+    # `replicas: 4` in the written file and expects to land on `orders` — and
+    # `mailer` sorts ahead of it. At 420 a second two would do; the count
+    # stayed because the retune moved the workload, not the fleet.
     - id: mailer
       label: Receipt mailer
       component: compute.worker
@@ -150,6 +153,13 @@ starter:
     notify: { x: 288, y: 240 }
     mailer: { x: 576, y: 240 }
 
+# A third of requests are orders and two thirds are people looking at their
+# order history. It was the other way round until 2026-09-03 — two thirds
+# writes — and that mix was never a checkout anybody runs; it survived because a
+# write cost what a read cost, so nothing depended on which way the split went.
+# Once `storage.sql` said a write takes twice as long and lands on both copies,
+# the ledger came apart at 2.5x on the old mix, and it is the mix that was
+# wrong. `docs/scoping/scope-corpus-retune.md`.
 workload:
   rps: 1200
   segments:
@@ -157,17 +167,19 @@ workload:
       label: Orders
       source: client
       kind: write
-      rate: { share: 0.65 }
+      rate: { share: 0.35 }
     - id: browse
       label: Order history
       source: client
       kind: read
-      rate: { share: 0.35 }
+      rate: { share: 0.65 }
 
-# Measured against the starter above, and the two that matter are unchanged from
-# the four-node version this widened: it is quiet at 4x (p99 144.0ms) and comes
-# apart at 8x (481.6ms, 57.8%). What moved is the resting figure — 86.6ms became
-# 97.9ms, because a checkout now waits on a ledger as well as on its records.
+# Measured against the starter above, 2026-09-03: it rests at 117.0ms and 0.07%,
+# is quiet at 4x (130.4ms, with the ledger at 89.9% against a shed threshold of
+# 90%), and comes apart from 4.5x — 888.5ms and 7.4% there, 909.8ms and 17.4% at
+# 6x, 916.9ms and 68.1% at 8x. The plateau is the ledger's queue of commits
+# draining at a write's pace, which is why the p99 sits near 900ms rather than
+# the 480ms it read when a write cost a read.
 slos:
   - metric: p99
     op: "<="

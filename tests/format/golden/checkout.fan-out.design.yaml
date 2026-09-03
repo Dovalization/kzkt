@@ -118,13 +118,13 @@ workload:
       label: Order history
       source: client
       rate:
-        share: 0.35
+        share: 0.65
       kind: read
     orders:
       label: Orders
       source: client
       rate:
-        share: 0.65
+        share: 0.35
       kind: write
 layout:
   client:

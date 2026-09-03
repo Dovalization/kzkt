@@ -244,18 +244,20 @@ describe("saturation", () => {
      * `docs/scoping/scope-simulation-audit.md` N1.
      *
      * Offered the same 8,000 rps twice: as reads it serves 7,200, as writes
-     * 3,600. Exactly half, and the CONTRAST is the assertion — a single number
-     * here would pass on any multiplier at all.
+     * 1,800. A quarter — half for the second copy every write lands on, half
+     * again because `storage.sql` says a write takes twice as long — and the
+     * CONTRAST is the assertion; a single number here would pass on any
+     * multiplier at all.
      */
     const reading = ledgerAt(8000);
     const writing = ledgerAt(8000, "write");
 
     expect(reading?.servedRps).toBeCloseTo(7200, 6);
-    expect(writing?.servedRps).toBeCloseTo(3600, 6);
+    expect(writing?.servedRps).toBeCloseTo(1800, 6);
     // The rate that arrived is untouched — what a write costs is charged
     // against capacity, never against the number the face reports.
     expect(writing?.offeredRps).toBeCloseTo(reading?.offeredRps ?? -1, 6);
-    expect(writing?.utilisation).toBeCloseTo((reading?.utilisation ?? 0) * 2, 6);
+    expect(writing?.utilisation).toBeCloseTo((reading?.utilisation ?? 0) * 4, 6);
   });
 
   it("charges the write to the queue as well as to the ceiling", () => {
@@ -263,21 +265,21 @@ describe("saturation", () => {
      * The half a shedding fixture cannot reach. Below the shed threshold
      * nothing is refused, so the only thing a write can cost is CONGESTION —
      * and the walk had its own uncharged reading of utilisation, which no test
-     * touched until a mutation went looking. At 3,400 rps this store is at 85%
-     * of its primary and 42.5% of its fleet; the first queues and the second
+     * touched until a mutation went looking. At 1,700 rps this store is at 85%
+     * of its primary and 21.25% of its fleet; the first queues and the second
      * does not.
      */
-    const reading = ledgerAt(3400);
-    const writing = ledgerAt(3400, "write");
+    const reading = ledgerAt(1700);
+    const writing = ledgerAt(1700, "write");
 
     // The LATENCY is the discriminator, not the status: both read `healthy`,
     // because neither is blocked and the status no longer speaks for
-    // throughput. 85% of a primary against 42.5% of a fleet, and only the first
-    // queues.
+    // throughput. 85% of a primary against 21.25% of a fleet, and only the
+    // first queues — on top of the 64ms a write's own tail declares.
     expect(reading?.servedRps).toBe(writing?.servedRps);
-    expect(reading?.utilisation).toBeCloseTo((writing?.utilisation ?? 0) / 2, 6);
-    expect(reading?.latencyMs).toBeCloseTo(32.0004, 3);
-    expect(writing?.latencyMs).toBeCloseTo(35.0683, 3);
+    expect(reading?.utilisation).toBeCloseTo((writing?.utilisation ?? 0) / 4, 6);
+    expect(reading?.latencyMs).toBeCloseTo(32.0, 3);
+    expect(writing?.latencyMs).toBeCloseTo(70.1366, 3);
   });
 
   it("sheds every segment in proportion rather than choosing between them", () => {
@@ -2058,20 +2060,23 @@ describe("writes do not scale with read replicas", () => {
 
   it("keeps an unsharded store saturated however many replicas absorb the reads", () => {
     // 4 replicas x 4000 rps looks like 16k of headroom against 10k offered.
-    // The 2k of writes all land on one machine, and that machine is the store.
-    expect(utilisationOf("storage.sql", 4, 10_000, 0.2)).toBeCloseTo(1, 10);
+    // The 2k of writes all land on one machine, and that machine is the store —
+    // at twice a read each, since `storage.sql` declares a write time, so the
+    // primary is half again over.
+    expect(utilisationOf("storage.sql", 4, 10_000, 0.2)).toBeCloseTo(1.5, 10);
     expect(utilisationOf("storage.sql", 4, 10_000, 0)).toBeCloseTo(0.625, 10);
   });
 
   it("still lets replicas help, because reads are most of the load", () => {
-    expect(utilisationOf("storage.sql", 8, 10_000, 0.2)).toBeCloseTo(0.75, 10);
+    expect(utilisationOf("storage.sql", 8, 10_000, 0.2)).toBeCloseTo(1.25, 10);
   });
 
   it("charges a write-only workload the same at any replica count", () => {
     // Nothing to distribute: every write is on every replica, so the fleet
-    // sustains exactly one machine's worth.
-    expect(utilisationOf("storage.sql", 1, 4_000, 1)).toBeCloseTo(1, 10);
-    expect(utilisationOf("storage.sql", 9, 4_000, 1)).toBeCloseTo(1, 10);
+    // sustains exactly one machine's worth — of writes, which is half a
+    // machine's worth of requests on this store.
+    expect(utilisationOf("storage.sql", 1, 4_000, 1)).toBeCloseTo(2, 10);
+    expect(utilisationOf("storage.sql", 9, 4_000, 1)).toBeCloseTo(2, 10);
   });
 
   it("caps a sharded store's writes at one machine per partition", () => {
@@ -2139,7 +2144,10 @@ describe("writes do not scale with read replicas", () => {
       expect.arrayContaining([
         { label: "reads", value: 8_000, unit: "rps" },
         { label: "writes", value: 2_000, unit: "rps" },
-        { label: "writeCost", value: 4, unit: "count" },
+        // Four copies, each taking twice as long — and the slower half shown
+        // on its own, or a reader could not rebuild the 8 from the 4 beside it.
+        { label: "writeCost", value: 8, unit: "count" },
+        { label: "writeSlowdown", value: 2, unit: "count" },
       ]),
     );
   });
