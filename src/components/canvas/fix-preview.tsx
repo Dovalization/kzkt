@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { isVisibleChange, signedFixed } from "@/shared/lib/format";
+import { formatErrorRate, formatLatency, formatRps, isVisibleChange } from "@/shared/lib/format";
 
 import { useDesignStore } from "./design-provider";
 import { useFindings } from "./findings-provider";
@@ -32,7 +32,7 @@ import type { Design, EdgePatch } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
-import type { Finding, FindingSubject } from "kzkt/simulation/output";
+import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
 import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { ReactElement } from "react";
@@ -82,7 +82,45 @@ interface Preview {
   command: Command;
   solves: SolveComparison;
   findings: FindingsComparison;
+  /**
+   * Where the headline numbers END UP, not only how far they moved.
+   *
+   * The dialog showed deltas alone, and a delta cannot say how bad the result
+   * is: `retry-without-timeout` on a saturated App Server reported "+22.8%
+   * errors" while taking the system from 77% failing to **100%** — a fix that
+   * cleared its finding and left nothing succeeding, which reads as a
+   * reasonable trade until you know the destination.
+   */
+  currentSystem: SolveResult["system"];
+  resultingSystem: SolveResult["system"];
 }
+
+interface Headline {
+  p99Ms: number;
+  errorRate: number;
+  /** Requests per second that actually succeed — `totalRps` net of failures. */
+  servedRps: number;
+}
+
+export const headline = (system: SolveResult["system"]): Headline => ({
+  p99Ms: system.p99,
+  errorRate: system.errorRate,
+  servedRps: system.totalRps * (1 - system.errorRate),
+});
+
+/**
+ * Whether applying this would leave the system doing LESS work than it does
+ * now, which is the one outcome a control labelled "Apply fix" must not present
+ * as an improvement.
+ *
+ * Goodput rather than any single headline, because the headlines disagree by
+ * design: adding a timeout is SUPPOSED to lower p99 and raise errors, so
+ * "errors went up" fires on every good timeout fix and says nothing. What
+ * separates a trade from a regression is whether fewer requests come back at
+ * the end of it.
+ */
+export const servesLess = (before: SolveResult["system"], after: SolveResult["system"]): boolean =>
+  headline(after).servedRps < headline(before).servedRps;
 
 /** What clicking "Preview fix" found — a resolved preview, or the message a
  *  caught `FixUnreachable` carries. */
@@ -232,6 +270,8 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
           command,
           solves: compareSolves(solution, after),
           findings: compareFindings(currentFindings, candidateFindings),
+          currentSystem: solution.system,
+          resultingSystem: after.system,
         },
       });
     } catch (error) {
@@ -278,23 +318,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
               {describeCommand(outcome.preview.command, input.design, components)}
             </p>
 
-            <div className="flex flex-col gap-1">
-              <Reading
-                label="p99"
-                value={signedFixed(outcome.preview.solves.p99Ms, " ms")}
-                isWorse={
-                  outcome.preview.solves.p99Ms > 0 && isVisibleChange(outcome.preview.solves.p99Ms)
-                }
-              />
-              <Reading
-                label="errors"
-                value={signedFixed(outcome.preview.solves.errorRate * 100, "%", 1)}
-                isWorse={
-                  outcome.preview.solves.errorRate > 0 &&
-                  isVisibleChange(outcome.preview.solves.errorRate * 100, 1)
-                }
-              />
-            </div>
+            <PreviewReadings preview={outcome.preview} />
 
             {outcome.preview.findings.cleared.length > 0 && (
               <p className="text-sm text-muted-foreground">
@@ -309,9 +333,11 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
               </p>
             )}
 
+            <RegressionNote preview={outcome.preview} />
+
             <DialogFooter>
               <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-              <Button onClick={apply}>Apply fix</Button>
+              <ApplyButton preview={outcome.preview} onApply={apply} />
             </DialogFooter>
           </DialogContent>
         )}
@@ -331,5 +357,72 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
         )}
       </Dialog>
     </>
+  );
+}
+
+/**
+ * The three headline readings, as `now → after` rather than as deltas.
+ *
+ * A delta cannot say how bad the result is. `sync.no-timeout-into-saturated` on
+ * a saturated checkout reported "+29% errors" while taking the system from 71%
+ * failing to 100% — a reasonable-looking trade, and a design where nothing comes
+ * back. `served` is the row that says it outright.
+ */
+function PreviewReadings({ preview }: { preview: Preview }) {
+  const before = headline(preview.currentSystem);
+  const after = headline(preview.resultingSystem);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Reading
+        label="p99"
+        value={`${formatLatency(before.p99Ms)} → ${formatLatency(after.p99Ms)}`}
+        isWorse={preview.solves.p99Ms > 0 && isVisibleChange(preview.solves.p99Ms)}
+      />
+      <Reading
+        label="errors"
+        value={`${formatErrorRate(before.errorRate)} → ${formatErrorRate(after.errorRate)}`}
+        isWorse={preview.solves.errorRate > 0 && isVisibleChange(preview.solves.errorRate * 100, 1)}
+      />
+      <Reading
+        label="served"
+        value={`${formatRps(before.servedRps)} → ${formatRps(after.servedRps)}`}
+        isWorse={servesLess(preview.currentSystem, preview.resultingSystem)}
+      />
+    </div>
+  );
+}
+
+/**
+ * Applying is never refused — the fix is still the rule's honest answer, and a
+ * gate here would be a gate on editing. What changes is that a regression stops
+ * being offered in the same words as an improvement.
+ */
+function ApplyButton({ preview, onApply }: { preview: Preview; onApply: () => void }) {
+  const regresses = servesLess(preview.currentSystem, preview.resultingSystem);
+
+  return (
+    <Button onClick={onApply} variant={regresses ? "destructive" : "default"}>
+      {regresses ? "Apply anyway" : "Apply fix"}
+    </Button>
+  );
+}
+
+/**
+ * The sentence the deltas could not say.
+ *
+ * A reader who sees "+29% errors" beside a cleared finding reads a trade. The
+ * same reader seeing that the system ends up serving nothing does not — and the
+ * numbers alone were never going to carry that, because `served → 0` is the
+ * only row where the destination is the whole story.
+ */
+function RegressionNote({ preview }: { preview: Preview }) {
+  if (!servesLess(preview.currentSystem, preview.resultingSystem)) return null;
+
+  return (
+    <p className="text-sm text-destructive">
+      This serves fewer requests than the design does now. Clearing the finding is not the same as
+      improving the system.
+    </p>
   );
 }

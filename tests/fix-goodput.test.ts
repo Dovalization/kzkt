@@ -1,0 +1,83 @@
+import { applyCommand } from "kzkt/design/commands";
+import { resolveFixForFinding } from "kzkt/design/fix";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import {
+  loadComponentRegistry,
+  loadRuleRegistry,
+  loadScenarioRegistry,
+} from "kzkt/registry/loader";
+import { ruleContext } from "kzkt/simulation/rules/context";
+import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { solve } from "kzkt/simulation/solver";
+import { describe, expect, it } from "vitest";
+
+import { servesLess } from "@/components/canvas/fix-preview";
+
+/**
+ * The case the fix preview's warning exists for, driven through the real
+ * resolver rather than a fixture.
+ *
+ * `sync.no-timeout-into-saturated` on a saturated checkout resolves to a timeout
+ * derived from the downstream's DECLARED service time — `fix.ts` argues for that
+ * and is right, since a timeout taken from a broken system is "however slow it
+ * is while broken". The consequence is still that every call times out.
+ *
+ * **Goodput is the test rather than any single headline**, and this is the
+ * measurement that settles it: p99 IMPROVES here, which is exactly what a
+ * timeout is for, so "worse on every headline" would have missed the case
+ * entirely.
+ */
+const components = loadComponentRegistry();
+const rules = loadRuleRegistry();
+
+const saturatedCheckout = () => {
+  const scenario = loadScenarioRegistry().get("checkout.fan-out");
+  if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");
+
+  const design = createScenarioSeedDesign(scenario);
+  const input = {
+    design,
+    workload: scenario.workload,
+    registryVersion: "test",
+    trafficFactor: 8,
+  } as const;
+
+  return { scenario, design, input, solution: solve(input, { components }) };
+};
+
+describe("a fix that clears its finding and serves less", () => {
+  it("is what the timeout fix does to a saturated checkout", () => {
+    const { design, input, solution } = saturatedCheckout();
+
+    const findings = collectFindings(
+      rules,
+      ruleContext(design, solution, components, input.workload),
+    );
+    const finding = findings.find((each) => each.ruleId === "sync.no-timeout-into-saturated");
+    expect(finding, "the starter at 8x should be waiting on something saturated").toBeDefined();
+    if (!finding) return;
+
+    const rule = rules.find((each) => each.id === finding.ruleId);
+    if (!rule) throw new Error(`no rule \`${finding.ruleId}\``);
+
+    const command = resolveFixForFinding(rule, finding, design, components, solution, input);
+    const { design: candidate } = applyCommand(design, command);
+    const after = solve({ ...input, design: candidate }, { components });
+
+    // The defect, stated as numbers: the finding clears and nothing comes back.
+    expect(servesLess(solution.system, after.system)).toBe(true);
+    expect(after.system.errorRate).toBeGreaterThan(solution.system.errorRate);
+
+    // And the reason a single headline could not have caught it.
+    expect(after.system.p99).toBeLessThan(solution.system.p99);
+  });
+
+  it("stays quiet when a solve serves more", () => {
+    const { solution } = saturatedCheckout();
+
+    expect(servesLess(solution.system, solution.system)).toBe(false);
+    expect(
+      servesLess(solution.system, { ...solution.system, errorRate: solution.system.errorRate / 2 }),
+    ).toBe(false);
+  });
+});

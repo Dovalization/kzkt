@@ -149,6 +149,16 @@ export const Fixing: Story = {
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
 
-    await expect(await screen.findByRole("button", { name: /apply fix/i })).toBeVisible();
+    /*
+     * "Apply anyway", not "Apply fix". At 12x the first fix on this board is a
+     * timeout against a saturated downstream, and applying it clears the finding
+     * while leaving the system serving less than it does now — so the dialog
+     * says so and stops offering it in the same words as an improvement. The
+     * label IS the assertion: a scene where the fix helped would read
+     * "Apply fix", and reading that here would mean the warning had stopped
+     * firing.
+     */
+    await expect(await screen.findByRole("button", { name: /apply anyway/i })).toBeVisible();
+    await expect(screen.getByText(/serves fewer requests than the design does now/i)).toBeVisible();
   },
 };
