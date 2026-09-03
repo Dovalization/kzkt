@@ -1,9 +1,11 @@
 import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edge-geometry";
+import { resolvePositions } from "./layout";
 import { nodeBounds } from "./node-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
 import type { Design, Edge } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /** The same lookup `edgeAnchors` takes, so every caller already holds one. */
 export type EndpointLookup = (nodeId: string) => EdgeEndpoint | undefined;
@@ -232,11 +234,21 @@ export function resolveEdgeAnchors(
     return at ? [nodeBounds(at)] : [];
   });
 
+  /*
+   * Sides keyed by the end that claimed them, rather than two `claims.find(…)`
+   * per edge over a list as long as the design — which was O(E squared) on a
+   * function the pointer path calls.
+   */
+  const sideByEnd = claims.reduce<Map<string, Side>>(
+    (sides, claim) => sides.set(`${claim.edgeId}:${claim.end}`, claim.side),
+    new Map(),
+  );
+
   return design.edges.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
     const from = placed.get(`${edge.id}:from`);
     const to = placed.get(`${edge.id}:to`);
-    const fromSide = claims.find((c) => c.edgeId === edge.id && c.end === "from")?.side;
-    const toSide = claims.find((c) => c.edgeId === edge.id && c.end === "to")?.side;
+    const fromSide = sideByEnd.get(`${edge.id}:from`);
+    const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
     return attachments.set(edge.id, {
@@ -354,4 +366,51 @@ export const candidateAnchors = (
     side,
     point: pointOnSide(here.position, side, 0.5),
   }));
+};
+
+/**
+ * The same anchors, for a reader whose positions come from the DOCUMENT — and
+ * remembered against the design that produced them.
+ *
+ * **This is the pointer path, and it was recomputing everything on every move.**
+ * `pickAt` runs on `pointermove` with no throttle, and it genuinely needs `via`:
+ * a hit test given only the two sides walks a path the router already moved off
+ * the cards. So the routing cannot be skipped — but a design does not change
+ * while a mouse crosses it, and the store replaces the object on every edit, so
+ * identity is exactly the right key. One computation per edit rather than one
+ * per pointer event.
+ *
+ * Separate from `resolveEdgeAnchors` rather than replacing it, because the
+ * RENDERER's lookup is not derivable this way: `edge-labels` reads a live
+ * position off each renderable, which is what a node being dragged actually
+ * sits at and is not what `resolvePositions` would say. Memoising that on the
+ * design would hand the renderer a stale answer for the whole of a drag.
+ *
+ * `components` is compared because nothing stops a second registry, and the
+ * guard costs one reference check.
+ */
+const anchorsByDesign = new WeakMap<
+  Design,
+  { components: ReadonlyMap<string, ComponentDefinition>; anchors: Map<string, EdgeAttachment> }
+>();
+
+export const documentEdgeAnchors = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): Map<string, EdgeAttachment> => {
+  const cached = anchorsByDesign.get(design);
+  if (cached && cached.components === components) return cached.anchors;
+
+  const positions = resolvePositions(design);
+  const anchors = resolveEdgeAnchors(design, (nodeId) => {
+    const position = positions.get(nodeId);
+    if (!position) return undefined;
+
+    const node = design.nodes.find((candidate) => candidate.id === nodeId);
+    return { position, component: node ? components.get(node.component) : undefined };
+  });
+
+  anchorsByDesign.set(design, { components, anchors });
+
+  return anchors;
 };

@@ -1,0 +1,102 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { describe, expect, it } from "vitest";
+
+import { documentEdgeAnchors } from "@/board/edge-anchors";
+
+import type { Design } from "kzkt/design/design";
+
+/**
+ * That `documentEdgeAnchors` remembers, and that remembering is safe.
+ *
+ * It exists because `pickAt` runs on `pointermove` with no throttle and was
+ * recomputing every anchor in the design each time — 29.8ms per move on 201
+ * nodes, which is nearly two frames to answer what the pointer is over. The
+ * routing cannot be skipped (a hit test needs the same `via` the renderer
+ * strokes), so what changed is how often it runs.
+ *
+ * Keyed on the design OBJECT, which is sound for one reason worth stating: every
+ * mutation goes through a `Command` and returns a new design (invariant 8), so a
+ * changed document is always a changed reference. A design mutated in place
+ * would go stale, and nothing in this codebase does that.
+ */
+const components = loadComponentRegistry();
+
+const design = (nodes: [string, string][], edges: [string, string, string][]): Design => ({
+  schema: "sdc/design@1",
+  title: "Anchors",
+  nodes: nodes.map(([id, component]) => ({ id, component, replicas: 1 })),
+  edges: edges.map(([id, from, to]) => ({
+    id,
+    from: { node: from },
+    to: { node: to },
+    mode: "sync",
+    fanout: 1,
+  })),
+});
+
+const chain = () =>
+  design(
+    [
+      ["client", "traffic.client"],
+      ["api", "compute.app_server"],
+      ["db", "storage.nosql"],
+    ],
+    [
+      ["client-api", "client", "api"],
+      ["api-db", "api", "db"],
+    ],
+  );
+
+describe("documentEdgeAnchors", () => {
+  it("hands the same design the same map, rather than an equal one", () => {
+    const held = chain();
+
+    // Identity, not deep equality: an equal map recomputed each time would pass
+    // a `toEqual` and would be the bug this exists to remove.
+    expect(documentEdgeAnchors(held, components)).toBe(documentEdgeAnchors(held, components));
+  });
+
+  it("answers a different design separately", () => {
+    const two = chain();
+    const three = design(
+      [
+        ["client", "traffic.client"],
+        ["api", "compute.app_server"],
+        ["db", "storage.nosql"],
+        ["cache", "cache.redis"],
+      ],
+      [
+        ["client-api", "client", "api"],
+        ["api-db", "api", "db"],
+        ["api-cache", "api", "cache"],
+      ],
+    );
+
+    expect([...documentEdgeAnchors(two, components).keys()].sort()).toEqual([
+      "api-db",
+      "client-api",
+    ]);
+    expect([...documentEdgeAnchors(three, components).keys()].sort()).toEqual([
+      "api-cache",
+      "api-db",
+      "client-api",
+    ]);
+  });
+
+  it("re-answers an edited design, because an edit is a new object", () => {
+    const before = chain();
+    const anchors = documentEdgeAnchors(before, components);
+
+    // What a `Command` produces: the same content plus one edge, as a new value.
+    const after: Design = {
+      ...before,
+      edges: [
+        ...before.edges,
+        { id: "db-client", from: { node: "db" }, to: { node: "client" }, mode: "sync", fanout: 1 },
+      ],
+    };
+
+    expect(documentEdgeAnchors(after, components)).not.toBe(anchors);
+    expect(documentEdgeAnchors(after, components).has("db-client")).toBe(true);
+  });
+});

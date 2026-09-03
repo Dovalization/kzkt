@@ -1,7 +1,7 @@
 import { nodeById } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
-import { candidateAnchors, type EdgeAttachment, resolveEdgeAnchors } from "./edge-anchors";
+import { candidateAnchors, documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
@@ -310,7 +310,7 @@ export function pickAt(
    * temporal-dead-zone throw.
    */
   const positions = resolvePositions(design);
-  const attachments = toAttachments(design, components, positions);
+  const attachments = documentEdgeAnchors(design, components);
 
   const endpointLookup = (nodeId: string): EdgeEndpoint | undefined => {
     const position = positions.get(nodeId);
@@ -396,19 +396,6 @@ const groupAt = (design: Design, world: Point): Hit | undefined => {
  * side. Asked one edge at a time, every edge on a side would land on the same
  * point — see `resolveEdgeAnchors`.
  */
-const toAttachments = (
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-  positions: ReadonlyMap<string, Point>,
-): Map<string, EdgeAttachment> =>
-  resolveEdgeAnchors(design, (nodeId) => {
-    const position = positions.get(nodeId);
-    if (!position) return undefined;
-
-    const node = nodeById(design, nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
-  });
-
 const toSpan = (attachment: EdgeAttachment | undefined): [Point, Point] | undefined =>
   attachment ? [attachment.from, attachment.to] : undefined;
 
