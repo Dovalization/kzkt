@@ -300,6 +300,26 @@ export function attachKeyboardControls({
       return;
     }
 
+    /*
+     * Frame the design, and the one way back from a camera that has left it.
+     *
+     * `panCamera` clamps nothing — only zoom has a range — so the focus can be
+     * walked anywhere and the board scrolled empty, with no bound to stop it and
+     * nothing to return to. Bounding the pan would be the wrong repair: panning
+     * to empty space is how a node gets placed somewhere new.
+     *
+     * Shift+1 is the shortcut Figma and Excalidraw both use for zoom-to-fit, so
+     * a reader who has used either already has it. `"!"` is accepted alongside
+     * `"1"` because that is what a US layout actually delivers with Shift held,
+     * and a shortcut that silently does nothing on the most common keyboard
+     * would be worse than not having one.
+     */
+    if (event.shiftKey && (event.key === "1" || event.key === "!")) {
+      event.preventDefault();
+      interaction.getState().requestFraming();
+      return;
+    }
+
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
       onDeleteKey();

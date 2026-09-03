@@ -1,8 +1,9 @@
 "use client";
 
-import { Pause, Play, Timer, X } from "lucide-react";
+import { Frame, Pause, Play, Timer, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -59,6 +60,7 @@ export function TrafficBar() {
         </Tooltip>
       </TooltipProvider>
 
+      <FitControl />
       <div className="flex items-center border-l border-border pl-2">
         <TrafficControl />
       </div>
@@ -93,5 +95,47 @@ export function TrafficBar() {
         </span>
       </div>
     </header>
+  );
+}
+
+/**
+ * Frame the whole design, for the camera that has wandered off it.
+ *
+ * Beside the transport rather than over the canvas: `CLAUDE.md` rules out an
+ * HTML overlay anchored to the board, and this belongs with the other control
+ * that acts on how the board is being watched rather than on what it contains.
+ *
+ * It shares `requestFraming` with Start over rather than framing here, because
+ * the camera the fit is computed against lives in the board's own effect — the
+ * store carries the REQUEST and `board.tsx` answers it, which is why the field
+ * is a counter and not a flag.
+ */
+function FitControl() {
+  const interaction = useInteractionStore();
+  const requestFraming = () => {
+    interaction.getState().requestFraming();
+  };
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              aria-label="Frame the whole design"
+              variant="outline"
+              size="icon-sm"
+              className="shrink-0"
+              onClick={requestFraming}
+            />
+          }
+        >
+          <Frame aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent>
+          Frame the whole design <Kbd>⇧1</Kbd>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
