@@ -95,6 +95,7 @@ describe("registry/components", () => {
       ["compute.realtime", "async"],
       ["queue.broker", "async"],
       ["stream.log", "async"],
+      ["stream.topic", "async"],
     ]);
   });
 

@@ -1,0 +1,93 @@
+schema: sdc/component@1
+id: stream.topic
+name: Pub/Sub Topic
+archetype: stream
+category: Async
+summary: >-
+  One publish, one delivery per subscriber. A topic keeps nothing: there is no
+  cursor to rewind and no backlog to replay, so a subscriber that was not
+  listening missed it. What it does have is MULTIPLICATION — wiring a fifth
+  subscriber onto a publisher makes a fifth copy of its whole load, and the
+  publisher's own numbers never move.
+
+caveats:
+  - Does NOT retain — a subscriber added tomorrow gets nothing that was
+    published today, which is the whole difference from stream.log
+  - Does NOT let a slow subscriber slow the others, and does not let it catch
+    up either; delivery is at-most-once and now
+  - Does NOT keep your total load where you left it — each subscriber
+    multiplies it, and the count is the thing to watch rather than the rate
+
+icon: stream
+
+# A publish is fire-and-forget: the publisher is acknowledged and the deliveries
+# happen without it, the same first guess `stream.log` and `queue.broker` take.
+inboundEdgeMode: async
+
+ports:
+  in:
+    - key: publish
+      label: Published by
+      required: true
+      accepts: [service, proxy, queue]
+  out:
+    - key: subscribers
+      label: Delivered to
+      accepts: [service, queue, datastore]
+
+params:
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Provider, delivery protocol, filter policies, DLQ...
+
+capacity:
+  rpsPerReplica: 30000
+  serviceTimeMs:
+    p50: 10
+    p99: 45
+  concurrency: 8192
+  # An accept buffer, not retention — the field where this and `stream.log`
+  # differ by three orders of magnitude, on purpose.
+  queueDepth: 1000
+  shedAbove: 0.98
+  baseErrorRate: 0.0002
+  costUnits: 0.5
+
+  confidence:
+    rpsPerReplica:
+      tier: vendor_claim
+      note: >-
+        SNS documents 30,000 publishes per second for a standard topic in its
+        largest regions, and less elsewhere. Generic across providers on purpose;
+        the interesting number in a pub/sub design is almost never the topic's
+        ceiling, it is what the fan-out did to everything downstream.
+    serviceTimeMs:
+      tier: estimate
+      note: >-
+        The publish acknowledgement, not the delivery. What a subscriber
+        experiences is that subscriber's own latency plus however long the
+        provider took to get there, and this component models only the first
+        half — the edge to each subscriber carries the rest.
+    queueDepth:
+      tier: estimate
+      note: >-
+        Deliberately small, and the contrast is the point: `stream.log` declares
+        1,000,000 because a log RETAINS, and a topic retains nothing. This is a
+        burst buffer in front of the publish path rather than anything a
+        subscriber can read from, so it is sized like an accept queue.
+    concurrency:
+      tier: estimate
+      note: >-
+        Publisher and subscriber connections against a managed service. No
+        vendor default is worth quoting for a thing with no fixed fleet, so this
+        is deployment-shaped and honestly labelled — it is not what runs out.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Below `stream.log`'s 1.2, which is priced for the retained log it holds.
+        A topic stores nothing and is billed per message delivered, so the
+        weight sits closer to a broker's than to a log's. The real cost of a
+        topic is never the topic; it is the N services now doing N times the
+        work, and the board shows that on them.

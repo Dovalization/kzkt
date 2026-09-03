@@ -1,0 +1,107 @@
+schema: sdc/component@1
+id: net.sidecar
+name: Service Mesh Sidecar
+archetype: proxy
+category: Traffic & Edge
+summary: >-
+  The proxy that runs beside one service and handles every call in and out of
+  it — retries, timeouts, mTLS, and the metrics you actually get to look at.
+  Individually almost free. The point of drawing one is that a mesh is a sidecar
+  at EVERY hop, so a five-hop chain pays the tax five times, and the sum is a
+  number nobody estimates correctly from the per-hop figure.
+
+caveats:
+  - Does NOT come for free at scale — one is nothing, and one per hop of a deep
+    chain is a latency budget you did not plan for
+  - Does NOT make a dependency more reliable by itself; it makes retries and
+    timeouts CONFIGURABLE, which is only an improvement if you configure them
+  - Does NOT reduce the calls being made — it is on the path of every one of
+    them, including the ones a cache should have absorbed
+  - Does NOT run for free either; a container beside every replica is real CPU
+    and memory, charged per replica rather than per fleet
+
+icon: proxy
+
+ports:
+  in:
+    - key: inbound
+      label: Calls in
+      required: true
+      accepts: [service, proxy, client]
+  out:
+    - key: outbound
+      label: Calls out
+      accepts: [service, datastore, cache, queue]
+
+params:
+  - key: serviceTimeP50Ms
+    label: Added latency (p50)
+    kind: number
+    min: 0
+    max: 20
+    step: 0.1
+    default: 1
+    affects: [serviceTimeP50Ms]
+    help: >-
+      What this proxy adds to a single hop. The figure that matters is this one
+      multiplied by how many hops your mesh actually has — which is what putting
+      one on each of them shows.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Envoy, Linkerd, mTLS, retry and outlier-ejection policy...
+
+capacity:
+  rpsPerReplica: 25000
+  serviceTimeMs:
+    p50: 1
+    p99: 5
+  concurrency: 4096
+  queueDepth: 512
+  shedAbove: 0.98
+  baseErrorRate: 0.0001
+  costUnits: 0.25
+
+  confidence:
+    rpsPerReplica:
+      tier: rule_of_thumb
+      note: >-
+        One Envoy-shaped proxy alongside one service replica. Below
+        `net.load_balancer`'s 50,000 rather than at it: a sidecar is sized for
+        the pod it rides on and shares that pod's CPU, where a load balancer is
+        a machine whose only job is forwarding.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        Sub-millisecond to low single digits per hop, which is what published
+        mesh benchmarks land on for a proxy doing mTLS and no policy evaluation.
+        Half `net.load_balancer`'s 2ms because a sidecar's hop is loopback
+        rather than a network one.
+
+        This is the number the component exists to make visible, so it is also
+        the one exposed as a param: a reader who thinks their mesh costs more
+        should be able to say so and watch the chain grow.
+    queueDepth:
+      tier: vendor_claim
+      note: >-
+        The socket accept queue, the same 511 the kernel grants nginx and Envoy
+        alike, rounded to the model's grid. A sidecar queues connections, never
+        requests — the request it is proxying is waiting on the service behind
+        it, and that queue belongs to the service.
+    concurrency:
+      tier: rule_of_thumb
+      note: >-
+        Half `net.api_gateway`'s, on the reasoning that a sidecar holds
+        connections for ONE service rather than for a whole fleet behind an
+        address. Deployment-shaped rather than a documented default.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        Charged per replica, which is the honest shape and the expensive part:
+        a mesh is one of these beside every replica of every service, so a
+        modest weight multiplied across a fleet is where the bill actually
+        appears. Below `net.api_gateway`'s 0.5 — a sidecar does less per
+        request than a gateway does — and above `net.load_balancer`'s 0.3 per
+        unit, because there are so many more of them.
