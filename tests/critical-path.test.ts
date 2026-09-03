@@ -48,6 +48,40 @@ describe("criticalPathEdges", () => {
       .toEqual(["a", "b"]);
   });
 
+  it("takes every flagged edge out of one node, not just the first", () => {
+    /*
+     * A fan-out on the path, which nothing here covered until `criticalPathEdges`
+     * stopped scanning every edge per step and started grouping them by source
+     * (2026-09-03). Grouping is exactly the change that could quietly return one
+     * edge where there were three, and a suite that cannot tell those apart is
+     * not covering the walk — a mutation returning only the first outgoing edge
+     * passed all six of the tests here.
+     */
+    const graph = design([
+      ["in", "client", "api"],
+      ["fan-1", "api", "ledger"],
+      ["fan-2", "api", "records"],
+      ["fan-3", "api", "search"],
+      ["deep", "records", "replica"],
+    ]);
+
+    const flagged = {
+      in: state(true),
+      "fan-1": state(true),
+      "fan-2": state(true),
+      "fan-3": state(true),
+      deep: state(true),
+    };
+
+    expect([...criticalPathEdges(graph, flagged, new Set(["client"]))].sort()).toEqual([
+      "deep",
+      "fan-1",
+      "fan-2",
+      "fan-3",
+      "in",
+    ]);
+  });
+
   it("leaves out a flagged edge nothing reaches", () => {
     /*
      * THE case this module exists for.
