@@ -11,7 +11,7 @@ import {
 
 import type { DesignIndex } from "./design-index";
 import type { Flow } from "./graph";
-import type { Design, NodeInstance } from "kzkt/design/design";
+import type { NodeInstance } from "kzkt/design/design";
 import type { Archetype } from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
 
@@ -207,12 +207,10 @@ export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState
  */
 export const contributorsTo = (
   nodeId: string,
-  design: Design,
   designIndex: DesignIndex,
   flow: Flow,
 ): NonNullable<Derivation["contributors"]> => {
-  const contributions = design.edges
-    .filter((edge) => edge.to.node === nodeId)
+  const contributions = (designIndex.incomingEdges.get(nodeId) ?? [])
     .flatMap((edge) => {
       const sourceEntry = designIndex.nodes.get(edge.from.node);
 

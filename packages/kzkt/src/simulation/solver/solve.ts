@@ -135,7 +135,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
         latencyBySegment: ratesAt(flow.latencyByNodeSegment, nodeId),
         latencyP50BySegment: ratesAt(flow.latencyP50ByNodeSegment, nodeId),
-        contributors: contributorsTo(nodeId, input.design, designIndex, flow),
+        contributors: contributorsTo(nodeId, designIndex, flow),
       }),
     ]),
   );

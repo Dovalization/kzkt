@@ -50,6 +50,12 @@ export interface DesignIndex {
    */
   waitEligibleEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
+   * Every edge, grouped by the node it lands on, in declaration order — for the
+   * readings that ask what fed a node. `contributorsTo` filtered `design.edges`
+   * per node, which is every edge for every node.
+   */
+  incomingEdges: ReadonlyMap<string, readonly Edge[]>;
+  /**
    * The one thing here that comes from the workload rather than the design.
    *
    * It rides along because every consumer of it already holds this index and
@@ -82,7 +88,14 @@ export function buildDesignIndex(
       return byNode;
     }, new Map<string, Edge[]>());
 
-  return { nodes, edges: design.edges, waitEligibleEdges, writeSegmentIds };
+  const incomingEdges = design.edges.reduce((byTarget, edge) => {
+    const intoTarget = byTarget.get(edge.to.node);
+    if (intoTarget) intoTarget.push(edge);
+    else byTarget.set(edge.to.node, [edge]);
+    return byTarget;
+  }, new Map<string, Edge[]>());
+
+  return { nodes, edges: design.edges, waitEligibleEdges, incomingEdges, writeSegmentIds };
 }
 
 /**
