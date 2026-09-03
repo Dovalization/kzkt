@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { gradeSlos } from "kzkt/scenario/slo";
+import { gradeDesign } from "kzkt/scenario/slo";
 import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
@@ -14,7 +14,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useAttempts } from "./attempt-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useScenario, useSolution } from "./solution-provider";
+import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 import { useTextBuffer } from "./use-text-buffer";
 
 import type { Slo } from "kzkt/scenario/scenario";
@@ -83,6 +83,7 @@ interface CostRateFieldProps {
 export function ScenarioLog() {
   const scenario = useScenario();
   const solution = useSolution();
+  const solveInput = useSolveInput();
   const interaction = useInteractionStore();
   const costRate = useInteraction((state) => state.costRate);
   const { verdict, isRevealed, submit, startFresh, startOver } = useAttempts();
@@ -90,7 +91,13 @@ export function ScenarioLog() {
 
   if (!scenario) return null;
 
-  const readings = gradeSlos(scenario.slos, solution.system, costRate);
+  const readings = gradeDesign(
+    scenario.slos,
+    solveInput.design,
+    solveInput.workload,
+    solution.system,
+    costRate,
+  );
   const met = readings.filter((reading) => reading.status === "pass").length;
   const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
   const isEveryObjectiveMet = met === gradable;

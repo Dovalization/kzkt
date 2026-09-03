@@ -1,5 +1,7 @@
 import type { Slo } from "./scenario";
+import type { Design } from "kzkt/design/design";
 import type { SolveResult } from "kzkt/simulation/output";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Grading a scenario's SLOs against a solve.
@@ -63,3 +65,54 @@ export const gradeSlos = (
   system: SolveResult["system"],
   costRate?: number,
 ): SloReading[] => slos.map((slo) => gradeSlo(slo, system, costRate));
+
+/**
+ * Whether this design does anything at all with the traffic it is given.
+ *
+ * **A design that carries none of its workload grades as perfect**, and that is
+ * the failure this exists to stop. A lone entry node reports 500 rps served at
+ * 0ms with 100% availability and no cost, because every metric an SLO can name
+ * is a question about how the SERVED traffic fared, and traffic that reaches
+ * nothing fares beautifully. `collab.live-room` opens in exactly that state —
+ * build-from-nothing, by design — so before this it scored 2/2 at a thousand
+ * times its load and could be submitted, unaltered, as a pass.
+ *
+ * The test is topological rather than numeric on purpose: it asks whether an
+ * entry has an edge out, which no solver output can be tuned into accidentally
+ * satisfying. Keyed on ANY segment leaving, not every one — a design partway
+ * through being wired is being worked on, and the moment one path exists there
+ * is something real to measure.
+ *
+ * Not a gate. Nothing is blocked, nothing is refused, and the traffic slider
+ * stays free — `docs/MILESTONE-4.5.md` settles that and this does not reopen
+ * it. What changes is only that the grade stops claiming to have measured
+ * something it never saw.
+ */
+export const carriesItsTraffic = (design: Design, workload: WorkloadInput): boolean =>
+  workload.segments.some((segment) =>
+    design.edges.some(
+      (edge) =>
+        edge.from.node === segment.source &&
+        (edge.carries === undefined || edge.carries.includes(segment.id)),
+    ),
+  );
+
+/**
+ * The reading every surface should show, design included.
+ *
+ * One function rather than a predicate each caller pairs with `gradeSlos`,
+ * because there are two of them — the live quest log and a submitted verdict —
+ * and a caller that forgot the pairing would report a pass the other called
+ * unmeasurable. `gradeSlos` stays exported for what it is: the pure grading of
+ * a solve, with no opinion about the design behind it.
+ */
+export const gradeDesign = (
+  slos: readonly Slo[],
+  design: Design,
+  workload: WorkloadInput,
+  system: SolveResult["system"],
+  costRate?: number,
+): SloReading[] =>
+  carriesItsTraffic(design, workload)
+    ? gradeSlos(slos, system, costRate)
+    : slos.map((slo) => ({ slo, status: "not-modelled" as const }));

@@ -212,11 +212,15 @@ an answer about visibility.
 side.** Dated 2026-09-02, and it exists because `CLAUDE.md` says to — _"where the only witness to a
 value is the running product, budget for looking at it."_ The same three-tier system built in each,
 then every surface exercised. Kept for what only using it could find. **Three defects of ours**: a
-fix preview that clears its finding and leaves the system 100% failing, scenarios that pass on
-arrival because the traffic multiplier opens at 1×, and a camera with no recovery — scroll pans
-rather than zooms, there is no fit control, and the board can be scrolled empty with no way back
-but a reload. **A retraction**, because a fourth was wrong: `checkout.fan-out` showing four of its
-eight nodes was a restored attempt, not a framing bug, and the store was one query away the whole
-time — the method failure is worth more than the finding was. And **what the comparison actually
+fix preview that clears its finding and leaves the system 100% failing, a camera with no recovery —
+scroll pans rather than zooms, there is no fit control, and the board can be scrolled empty with no
+way back but a reload — and `collab.live-room`, which could not be FAILED at any load, since a lone
+entry node reports its whole workload served at 0ms and every SLO metric asks how the served traffic
+fared. **Two retractions**, and both came from checking a claim against this repository's own
+record. `checkout.fan-out` showing four of its eight nodes was a restored attempt, not a framing bug,
+and the store was one query away the whole time. And "scenarios pass on arrival" is not a defect at
+all: `docs/MILESTONE-4.5.md` tabulates what each starter _holds to_ and gives the reason — a first
+draft that failed its own p99 at 1× "makes 'it has held for a year' a lie". The method failures are
+worth more than the findings were. And **what the comparison actually
 settled**: their vocabulary and content win, ours wins interrogation and reproducible grading, and
 neither half of theirs needs a discrete-event simulator. §15 is the reset that came out of it.
