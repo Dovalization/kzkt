@@ -14,7 +14,7 @@ import {
 } from "./edge";
 import { TRACKS } from "./lognormal";
 import { scaledReplicas } from "./node";
-import { hasMeasuredServiceTime, nodeCongestion, nodeLatencyMs } from "./node";
+import { nodeCongestion, nodeLatencyMs } from "./node";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
@@ -240,11 +240,7 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   // error on the same simulations ran **+96% to +1920%** — a factor of ten at
   // ρ = 0.9 on an app server. `docs/scoping/scope-queueing-discipline.md`
   const congestion = entry
-    ? nodeCongestion(
-        entry.resolved,
-        utilisation,
-        hasMeasuredServiceTime(entry.node, entry.component),
-      )
+    ? nodeCongestion(entry.resolved, utilisation, entry.hasMeasuredServiceTime)
     : 1;
 
   // A bounded queue cannot hold more wait than its own drain time. At the

@@ -3,6 +3,7 @@ import { addSegmentRate, type SegmentRates, totalRate, writeRate } from "./by-se
 import {
   type Capacity,
   chargedForUtilisation,
+  hasMeasuredServiceTime,
   resolveCapacity,
   type ResolvedCapacity,
   scaledReplicas,
@@ -36,6 +37,12 @@ export interface DesignIndexEntry {
   component: ComponentDefinition | undefined;
   resolved: ResolvedCapacity;
   capacity: Capacity;
+  /**
+   * Whether the service-time pair was measured rather than assumed — a fact
+   * about the node and its component, answered once here rather than by
+   * scanning the component's params on every walk.
+   */
+  hasMeasuredServiceTime: boolean;
 }
 
 export interface DesignIndex {
@@ -77,7 +84,16 @@ export function buildDesignIndex(
       const component = components.get(node.component);
       const resolved = resolveCapacity(node, component);
       const capacity = toCapacity(node.replicas, resolved);
-      return [node.id, { node, component, resolved, capacity }];
+      return [
+        node.id,
+        {
+          node,
+          component,
+          resolved,
+          capacity,
+          hasMeasuredServiceTime: hasMeasuredServiceTime(node, component),
+        },
+      ];
     }),
   );
 
