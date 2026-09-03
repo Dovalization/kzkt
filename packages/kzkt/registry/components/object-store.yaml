@@ -1,0 +1,103 @@
+schema: sdc/component@1
+id: storage.object
+name: Object Store
+archetype: datastore
+category: Storage
+summary: >-
+  Durable storage for whole blobs — uploads, assets, backups, the data lake.
+  Effectively unbounded in size and cheap per byte, at a first-byte latency an
+  order of magnitude above any database here. Its ceiling is per PREFIX rather
+  than per machine, and it refuses rather than queues: there is no backlog to
+  drain, only a slow-down response the caller has to handle.
+
+caveats:
+  - Does NOT queue — a request past the ceiling is refused immediately, so a
+    burst that a database would absorb in a backlog arrives here as errors
+  - Does NOT go faster on one prefix — the limit is per prefix, so spreading
+    the keyspace is the only way up, however much you are storing
+  - Does NOT answer like a database — first-byte latency is tens to hundreds
+    of milliseconds, which is fine behind a queue and wrong on a page load
+  - Does NOT let you query what is inside an object; listing and searching are
+    a different component's job
+
+icon: database
+
+ports:
+  in:
+    - key: objects
+      label: Reads and writes
+      required: true
+      accepts: [service, cache, proxy]
+
+params:
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Provider, storage class, prefix layout, lifecycle rules...
+
+capacity:
+  rpsPerReplica: 5500
+  serviceTimeMs:
+    p50: 90
+    p99: 350
+  concurrency: 16384
+  # The field this component exists to state. Nothing else in the corpus
+  # declares zero, and it is what makes the shed cliff arrive with no plateau
+  # in front of it.
+  queueDepth: 0
+  shedAbove: 0.9
+  baseErrorRate: 0.0001
+  costUnits: 0.4
+
+  confidence:
+    rpsPerReplica:
+      tier: vendor_claim
+      note: >-
+        S3 documents 5,500 GET/HEAD per second per partitioned prefix, and 3,500
+        for writes. The read figure is taken because the archetype models one
+        rate and reads dominate every design that reaches for this.
+
+        **A "replica" here is a PREFIX, not a machine** — the same move
+        `cache.cdn` makes with a point of presence, and for a better reason: the
+        published limit is per prefix, so the count is the one thing a design
+        can actually change. Nobody provisions an object store; they spread the
+        keyspace.
+    serviceTimeMs:
+      tier: rule_of_thumb
+      note: >-
+        First byte on a small object. The commonly published band is 100–200ms
+        for a standard storage class, and this sits at the fast end of it with a
+        tail that is real — an object store's p99 is far from its median.
+
+        A LARGE object is bandwidth rather than latency, which this model does
+        not carry at all: `serviceTimeMs` is one figure per component and a
+        gigabyte is not a slower millisecond. Size is the first thing to replace
+        this number over.
+    concurrency:
+      tier: estimate
+      note: >-
+        A managed service behind one address rather than a process with a
+        connection table, so no vendor default applies and the honest model is
+        that concurrency never binds — the published ceiling is a REQUEST RATE,
+        which `rpsPerReplica` already states. Large enough to stay out of the
+        way, and deliberately not a claim about a real limit.
+    queueDepth:
+      tier: vendor_claim
+      note: >-
+        Zero, and it is the whole point of the component. S3 answers a request
+        past its per-prefix ceiling with `503 SlowDown` rather than holding it,
+        so there is no backlog and no drain: load above the line becomes errors
+        in the same instant.
+
+        Every other store in this corpus buys time with a queue. This one hands
+        the problem back, which is why a queue in front of it is the repair
+        rather than a nicety.
+    costUnits:
+      tier: rule_of_thumb
+      note: >-
+        The cheapest durable store here by a wide margin — priced per request
+        and per byte at a scale no self-run store matches, and well below
+        `storage.keyvalue`'s 1.0 for the same reason a CDN sits below an app
+        server. Above `cache.cdn`'s 0.2 because this keeps the bytes rather than
+        borrowing them.
