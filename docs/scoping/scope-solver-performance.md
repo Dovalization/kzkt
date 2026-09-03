@@ -100,6 +100,57 @@ Ranked for the day it does matter:
    — which is a documented invariant and one of the two things the competitor comparison found we
    actually win on. A bad trade for a problem nobody has.
 
+## The pointer path, which was worse than the solver
+
+Measured after the above, and the reason the frame budget above is only half the story: `pickAt`
+runs on every `pointermove` with **no throttle**, and it was recomputing every edge anchor in the
+design each time.
+
+| nodes | before  | after   |
+| ----- | ------- | ------- |
+| 51    | 2.12ms  | 0.010ms |
+| 101   | 7.65ms  | 0.018ms |
+| 201   | 29.78ms | 0.037ms |
+| 401   | —       | 0.085ms |
+
+**29.8ms to answer what the pointer is over**, at a design size a quarter of where the solver
+starts to hurt. The profile put 90% of it in `edge-anchors.ts`.
+
+Three changes, in order of what they were worth:
+
+1. **`documentEdgeAnchors` memoises on the design object.** The routing cannot be skipped — a hit
+   test needs the same `via` the renderer strokes — but a design does not change while a mouse
+   crosses it, and invariant 8 guarantees every edit returns a NEW object, so identity is a key that
+   cannot go stale and needs no invalidation. Worth ~900x.
+2. **`clearTurns` scores only the cards a route could reach.** Ten candidate routes over three
+   segments each meant thirty `overlapAlong` calls per card per edge. Worth 2.0x to 2.4x.
+3. **`resolveEdgeAnchors` keys its side lookup** instead of two `claims.find(…)` per edge, which was
+   O(E squared). Measured as noise, kept because it is free and correct.
+
+**The renderer had to be excluded from (1), and the typechecker is the only reason it was.**
+`render/edge-labels.ts` computes anchors from LIVE positions read off each renderable, which is
+where a node being dragged actually sits — not what the document says. Memoising that on the design
+would freeze every edge for the whole of a drag. A grep for callers missed it; `tsc` did not.
+
+## What is still superlinear, and when it would matter
+
+`resolveEdgeAnchors` on a miss still grows faster than the design — 2.56ms, 7.27ms, 31.5ms across
+101, 201 and 401 nodes — because the narrowing in (2) is itself a scan of every card per edge.
+
+**It matters for DRAGS rather than edits.** `dragNodes` dispatches a `move` command every time the
+pointer crosses a snap cell, so the design object changes repeatedly mid-drag and the memo misses
+each time. On a 400-node board that is a dropped frame per grid crossing.
+
+Not fixed, deliberately: real designs are nine nodes, and the fix is only worth writing when
+somebody has a board where it shows. Two candidates, both exact because cards are a uniform
+192 x 120 so `maxX` is always `minX + 192`:
+
+- **Sort the cards by `minX` once and binary-search the window** an edge's bounds can reach.
+  O(N log N) once, O(log N + k) per edge. Simplest, and the search loop fights the
+  `no-restricted-syntax` immutable-flow rule.
+- **Bucket the cards into a grid** and query the cells an edge touches. More code, no ordering
+  assumption, and the cell size is a tuning parameter that would need its own justification.
+
 ## A caveat the harness earned on its first day
 
 The bench's first run collected **36 samples** for the 251-node solve, because tinybench runs for a
