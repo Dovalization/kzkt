@@ -244,17 +244,31 @@ here to show what each registry chose to say, not to be divided by one another.
 This is where the "33 versus 15" comparison misleads. **Nine of their kinds are policy drawn as a
 node**, and eight of those ship `serviceMs: 0, capacity: 1` — they are not servers at all.
 
-| Theirs        | Ours                                                |
-| ------------- | --------------------------------------------------- |
-| `breaker`     | `Edge.circuitBreaker.openFraction`                  |
-| `autoscaler`  | `Node.autoscale`                                    |
-| `ratelimiter` | `shedAbove`, or `net.api_gateway`                   |
-| `loadshedder` | `shedAbove`                                         |
-| `replica`     | `Node.replicas` + `writeCostMultiplier`             |
-| `shard`       | `datastore.sharding{shardCount, strategy, keySkew}` |
-| `writebehind` | `Edge.awaited`                                      |
-| `retryqueue`  | `queue.broker` + `Edge.retry`                       |
-| `bulkhead`    | **nothing yet** — the one real gap here, §2.3       |
+| Theirs        | Where it lives for us                             | Level                        | User-settable?                 |
+| ------------- | ------------------------------------------------- | ---------------------------- | ------------------------------ |
+| `breaker`     | `Edge.circuitBreaker.openFraction`                | edge field                   | yes                            |
+| `autoscaler`  | `Node.autoscale`                                  | node field                   | yes                            |
+| `replica`     | `Node.replicas`, charged by `writeCostMultiplier` | node field                   | yes                            |
+| `shard`       | `sharding.shardCount` / `keySkew`                 | capacity, exposed as a param | yes, on the six that expose it |
+| `writebehind` | `Edge.awaited` with `mode: async`                 | edge field                   | yes                            |
+| `retryqueue`  | `queue.broker` node **plus** `Edge.retry`         | component and field          | yes                            |
+| `ratelimiter` | `shedAbove`                                       | capacity, **registry-fixed** | **no**                         |
+| `loadshedder` | `shedAbove`                                       | capacity, **registry-fixed** | **no**                         |
+| `bulkhead`    | **nothing** — §2.3                                | —                            | **no**                         |
+
+**Two of those nine are not a field a user can reach.** `shedAbove` appears in no component's
+`params`, so it has no `affects` target anywhere in the registry — the whole set is
+`serviceTimeP50Ms`, `serviceTimeP99Ms`, `concurrency`, `hitRate`, `shardCount`, `keySkew` and
+`queueDepth`. A component's shedding threshold is whatever its registry author chose, and **a user
+cannot place, tune or reason about admission control at all.** Calling that "we say it as a field"
+was too generous: for rate limiting and load shedding we do not say it, and the honest count of
+things they express here and we cannot is **three, not one**.
+
+Worth stating in the other direction, because it is the same invisibility from the other side.
+**We carry policy they have no node for**: `Edge.fallback` (`stale_cache`, `default_value`, `shed`),
+a per-segment `Edge.timeoutMs` where theirs is per node, `Edge.retry.budget` which they have no
+counterpart for at all, and `Edge.networkMs` — where their `bandwidthRps` and `lossRate` are
+declared and inert. The expressiveness is ours; the legibility is theirs.
 
 Neither shape is wrong. Theirs is more legible on a canvas — a breaker is a thing you can see and
 point at. Ours keeps the node count down and puts the policy on the thing it modifies, which is
