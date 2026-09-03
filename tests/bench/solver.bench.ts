@@ -5,7 +5,7 @@ import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { bench, describe } from "vitest";
 
-import { benchWorkload, tree } from "./designs";
+import { benchWorkload, retriedTree, tree } from "./designs";
 
 /**
  * Everything the board recomputes when the traffic slider moves.
@@ -53,6 +53,7 @@ const rules = loadRuleRegistry();
 for (const size of [50, 250]) {
   const design = tree(size);
   const input = { design, workload: benchWorkload, registryVersion: "bench", trafficFactor: 1 };
+  const retriedInput = { ...input, design: retriedTree(size) };
   const solution = solve(input, { components });
   const context = ruleContext(design, solution, components, benchWorkload);
 
@@ -61,6 +62,14 @@ for (const size of [50, 250]) {
       "solve",
       () => {
         solve(input, { components });
+      },
+      MIN_SAMPLES,
+    );
+
+    bench(
+      "solve, every edge retried",
+      () => {
+        solve(retriedInput, { components });
       },
       MIN_SAMPLES,
     );
