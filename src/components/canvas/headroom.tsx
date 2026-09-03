@@ -1,9 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { solve } from "kzkt/simulation/solver";
-import { type BreakingPoint, breakingPoints, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
+import {
+  type BreakingPoint,
+  breakingPointsAlongLadder,
+  type LadderInput,
+  TRAFFIC_LADDER,
+} from "kzkt/simulation/traffic-sweep";
 
 import { Button } from "@/components/ui/button";
 import { BACKGROUND_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -16,6 +20,7 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { useSolveInput } from "./solution-provider";
+import { useSolveWorker } from "./use-solve-worker";
 
 /**
  * How much more traffic this design has in it, and what runs out first.
@@ -52,8 +57,10 @@ const SWEEP_MS = 5000;
 const SWEEP_HOLD_MS = 900;
 
 export interface Headroom {
-  /** Absent until asked. Empty means nothing gives way anywhere on the ladder. */
+  /** Absent until answered. Empty means nothing gives way anywhere on the ladder. */
   points: BreakingPoint[] | undefined;
+  /** Asked and not yet answered is the one state the button has to say something about. */
+  hasAsked: boolean;
   ask: () => void;
 }
 
@@ -104,18 +111,26 @@ export function useBreakingPoints(enabled: boolean): BreakingPoint[] | undefined
    *
    * Once asked, it stays live: edit the design and the answer moves, which is
    * the point. Add replicas to whatever gives way first and watch the marks
-   * slide right under you.
+   * slide right under you. The last ladder is held while the next one is
+   * solved, so an edit never flickers back to the ask.
    */
-  return useMemo(() => {
-    if (!enabled) return undefined;
+  const input = useMemo<LadderInput>(
+    () => ({ design, workload, registryVersion }),
+    [design, workload, registryVersion],
+  );
+  const { isInline, latest, ask } = useSolveWorker(enabled);
+  const inline = useMemo(
+    () => (enabled && isInline ? breakingPointsAlongLadder(input, components) : undefined),
+    [enabled, isInline, input],
+  );
 
-    return breakingPoints(
-      TRAFFIC_LADDER.map((trafficFactor) => ({
-        trafficFactor,
-        solution: solve({ design, workload, registryVersion, trafficFactor }, { components }),
-      })),
-    );
-  }, [enabled, design, workload, registryVersion]);
+  useEffect(() => {
+    if (enabled) ask({ kind: "ladder", input });
+  }, [enabled, ask, input]);
+
+  if (!enabled) return undefined;
+
+  return inline ?? (latest?.answer.kind === "ladder" ? latest.answer.points : undefined);
 }
 
 export function useHeadroom(): Headroom {
@@ -123,6 +138,7 @@ export function useHeadroom(): Headroom {
 
   return {
     points: useBreakingPoints(hasAsked),
+    hasAsked,
     ask: () => {
       setHasAsked(true);
     },
@@ -199,11 +215,12 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
         variant="outline"
         size="sm"
         className="self-start"
+        disabled={headroom.hasAsked}
         onClick={() => {
           headroom.ask();
         }}
       >
-        What breaks first?
+        {headroom.hasAsked ? "Working…" : "What breaks first?"}
       </Button>
     );
   }

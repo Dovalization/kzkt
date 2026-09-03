@@ -390,17 +390,23 @@ disagreement, it's rework.
 **Rendering has two modes.** Dirty-set, render-on-demand while editing (ticker stopped);
 live ticker while simulating. Get this in early — retrofitting it is unpleasant.
 
-**The solve runs in a Web Worker, and the provider holds the last answer.** `solve()` is pure,
-so `components/canvas/solve.worker.ts` is the whole of it: the same function against the same
-bundled registry, a thread away — never a server, which invariant 12 and the "Do not" list forbid.
-`solution-provider.tsx` computes the first answer inline, so `solution` is defined from the first
-render and hydration matches; posts every input after it with a sequence id; drops a reply to a
-request that was superseded; and queues at most one input while one is in flight, so a fast slider
-never piles up solves. Where there is no `Worker` — the server, jsdom — the memo is the whole
-story, which is why no component test changed. A worker that fails to load falls back to inline
-AND says so in the console, because the alternative is a board frozen on its first answer with
-nothing to read. The measurement it rests on: the main thread's share of a round trip is 1.5ms at
-251 nodes against an 11–25ms solve. `docs/scoping/scope-solver-performance.md`
+**The solve runs in a Web Worker, and the last answer is held.** `solve()` is pure, so
+`components/canvas/solve.worker.ts` is one line: `postMessage(answer(request))`, the same function
+against the same bundled registry, a thread away — never a server, which invariant 12 and the "Do
+not" list forbid. `solve-protocol.ts` is what crosses the boundary: two kinds of question, the live
+answer the board draws and the nine-rung ladder headroom asks for, the ladder as ONE request
+because its answer is a fact about the whole ladder. `use-solve-worker.ts` is the protocol every
+caller gets for free — a sequence id per request, a reply to a superseded request dropped, at most
+one question queued while one is in flight, and the last answer held until the next lands — and
+each caller gets its own worker, deliberately, so a quarter-second ladder never sits in front of the
+live answer on one thread. `solution-provider.tsx` computes its first answer inline, so `solution`
+is defined from the first render and hydration matches, and `useSolveInput()` is the SOLVED input:
+what is on screen, which is what headroom ladders, so an edit reaches headroom one live reply
+later. Where there is no `Worker` — the server, jsdom — `isInline` is true from the first render
+and the memo is the whole story, which is why no component test changed. A worker that fails to
+load falls back to inline AND says so in the console, because the alternative is a board frozen on
+its first answer with nothing to read. The measurement it rests on: the main thread's share of a
+round trip is 1.5ms at 251 nodes against an 11–25ms solve. `docs/scoping/scope-solver-performance.md`
 
 ## Layout
 

@@ -376,8 +376,29 @@ a superseded request dropped, and at most one input queued while one is in fligh
 there, so the inline path is a memo rather than an effect, and the arrived answer lands only
 through the reply handler.
 
-Two things it deliberately does not do. The five occasional callers of `solve()` — headroom's nine
-rungs per edit, the timeline, the conflict dialog, blast radius, the fix search — stay on the main
-thread; headroom is the next customer. And a worker that fails to load does not fail silently: the
-provider falls back to inline and writes to the console, because a board frozen on its first
-answer with nothing to read is the failure this repository has been bitten by before.
+Two things it deliberately does not do. The four occasional callers of `solve()` that remain — the
+timeline, the conflict dialog, blast radius, the fix search — stay on the main thread. And a worker
+that fails to load does not fail silently: the provider falls back to inline and writes to the
+console, because a board frozen on its first answer with nothing to read is the failure this
+repository has been bitten by before.
+
+### Headroom followed, and the plumbing became a hook
+
+Headroom's nine rungs per edit were the worker's second customer, and the second customer is where
+the worker plumbing stopped being the provider's own: `use-solve-worker.ts` holds the protocol —
+sequence ids, a superseded reply dropped, one question queued, the last answer held, the fallback —
+and the provider and headroom each call it. Not a shared worker: a nine-rung ladder on a large
+design is a quarter of a second, and behind it on one thread the live answer would wait its turn,
+so each caller gets its own instance. The ladder crosses the boundary as ONE request, answered by
+`breakingPointsAlongLadder` in the package — the one function both the main thread and the worker
+run for a ladder, so the two cannot answer differently.
+
+Two things the change decided. The button says "Working…" while a ladder is in flight, because a
+click that shows nothing for a quarter of a second reads as a click that did nothing. And headroom
+ladders the SOLVED design rather than the store's: `useSolveInput()` is the input the board is
+showing, which is what the provider's docstring promised its readers, so an edit reaches headroom
+one live reply later and the marks never describe a design the board has not drawn yet. The test
+for that property first failed on its own fixture — halving a single SQL primary's replicas moves
+no rung, because a write is charged to every replica and the two cancel, which
+`writeCostMultiplier`'s docstring says — and the fixture spreads the records store to sixteen
+copies instead.

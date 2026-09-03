@@ -1,13 +1,10 @@
 import { useEffect } from "react";
 
 import { act, render, screen } from "@testing-library/react";
-import { loadComponentRegistry } from "kzkt/registry/loader";
-import { solve } from "kzkt/simulation/solver";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
-
-import type { SolveReply, SolveRequest } from "@/components/canvas/solve.worker";
+import { StandInWorker } from "./stand-in-worker";
 
 /**
  * The protocol between the provider and its worker, with the worker played by
@@ -21,42 +18,6 @@ import type { SolveReply, SolveRequest } from "@/components/canvas/solve.worker"
  * hands the solve back rather than freezing the board. Those are the claims a
  * unit test can make, and each was checked against a provider that broke it.
  */
-
-const components = loadComponentRegistry();
-
-class StandInWorker {
-  static readonly created: StandInWorker[] = [];
-
-  onmessage: ((event: MessageEvent<SolveReply>) => void) | null = null;
-  onerror: ((event: ErrorEvent) => void) | null = null;
-  readonly requests: SolveRequest[] = [];
-  isTerminated = false;
-
-  constructor() {
-    StandInWorker.created.push(this);
-  }
-
-  postMessage(request: SolveRequest): void {
-    this.requests.push(request);
-  }
-
-  terminate(): void {
-    this.isTerminated = true;
-  }
-
-  /** Answers one request with the real solver, the way the worker would. */
-  reply(id: number): void {
-    const request = this.requests.find((each) => each.id === id);
-    if (!request) throw new Error(`no request ${String(id)} to reply to`);
-
-    const result = solve(request.input, { components });
-    this.onmessage?.(new MessageEvent<SolveReply>("message", { data: { id, result } }));
-  }
-
-  fail(): void {
-    this.onerror?.(new ErrorEvent("error", { message: "stand-in failure" }));
-  }
-}
 
 vi.stubGlobal("Worker", StandInWorker);
 
@@ -100,6 +61,10 @@ const mount = () => {
 
 const solved = () => screen.getByTestId("solved").textContent ?? "";
 
+/** The traffic each request asked for, in the order they went out. */
+const askedFactors = (worker: StandInWorker) =>
+  worker.requests.map((each) => (each.kind === "solve" ? each.input.trafficFactor : each.kind));
+
 const setTraffic = (factor: number) => {
   act(() => {
     tap.store?.setState({ trafficFactor: factor });
@@ -125,7 +90,7 @@ describe("the solve worker protocol", () => {
 
     setTraffic(2);
 
-    expect(worker.requests.map((each) => each.input.trafficFactor)).toEqual([2]);
+    expect(askedFactors(worker)).toEqual([2]);
     expect(solved()).toBe("1x 1200");
 
     act(() => {
@@ -143,7 +108,7 @@ describe("the solve worker protocol", () => {
     setTraffic(4);
 
     // One request on the wire, whatever the slider did meanwhile.
-    expect(worker.requests.map((each) => each.input.trafficFactor)).toEqual([2]);
+    expect(askedFactors(worker)).toEqual([2]);
 
     act(() => {
       worker.reply(0);
@@ -152,7 +117,7 @@ describe("the solve worker protocol", () => {
     // The reply lands, and only the NEWEST waiting input goes out — 3 was
     // superseded before it was ever posted.
     expect(solved()).toBe("2x 2400");
-    expect(worker.requests.map((each) => each.input.trafficFactor)).toEqual([2, 4]);
+    expect(askedFactors(worker)).toEqual([2, 4]);
 
     act(() => {
       worker.reply(1);

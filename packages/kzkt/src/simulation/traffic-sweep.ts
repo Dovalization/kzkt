@@ -1,5 +1,8 @@
+import { solve } from "./solver";
+
 import type { NodeStatus } from "kzkt/primitives";
-import type { SolveResult } from "kzkt/simulation/output";
+import type { ComponentDefinition } from "kzkt/registry/component";
+import type { SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Which node gives way first as traffic climbs a fixed set of rungs — a
@@ -84,3 +87,22 @@ export const breakingPoints = (
         left.atTrafficFactor - right.atTrafficFactor || right.utilisation - left.utilisation,
     );
 };
+
+/** A solve's input with the slider left out: the ladder supplies its own. */
+export type LadderInput = Omit<SolveInput, "trafficFactor">;
+
+/**
+ * `breakingPoints` over every rung of `TRAFFIC_LADDER`, solved here. The one
+ * function both the main thread and the solve worker run for a ladder, so the
+ * two cannot answer differently.
+ */
+export const breakingPointsAlongLadder = (
+  input: LadderInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): BreakingPoint[] =>
+  breakingPoints(
+    TRAFFIC_LADDER.map((trafficFactor) => ({
+      trafficFactor,
+      solution: solve({ ...input, trafficFactor }, { components }),
+    })),
+  );

@@ -1,0 +1,44 @@
+import { solve } from "kzkt/simulation/solver";
+import {
+  type BreakingPoint,
+  breakingPointsAlongLadder,
+  type LadderInput,
+} from "kzkt/simulation/traffic-sweep";
+
+import { components } from "./registry";
+
+import type { SolveInput, SolveResult } from "kzkt/simulation/output";
+
+/**
+ * What crosses the worker boundary, and what the worker does with it.
+ *
+ * Two kinds of question, one thread: the live answer the board draws, and the
+ * nine-rung ladder headroom asks for. The ladder is one request rather than
+ * nine because its answer — which node gives way first — is a fact about the
+ * whole ladder, and nine replies would make the caller reassemble it.
+ *
+ * `answer` is here rather than in the worker file so the stand-in a test plays
+ * the worker with replies with exactly what the worker would: the worker is
+ * `postMessage(answer(request))` and nothing else.
+ */
+export type SolveAsk =
+  { kind: "solve"; input: SolveInput } | { kind: "ladder"; input: LadderInput };
+
+export type SolveAnswer =
+  { kind: "solve"; result: SolveResult } | { kind: "ladder"; points: BreakingPoint[] };
+
+/**
+ * `id` is the caller's sequence number, echoed back so a reply that lands
+ * after a newer request was posted can be told from the one being waited on.
+ */
+export type SolveRequest = SolveAsk & { id: number };
+export type SolveReply = SolveAnswer & { id: number };
+
+export const answer = (request: SolveRequest): SolveReply =>
+  request.kind === "solve"
+    ? { id: request.id, kind: "solve", result: solve(request.input, { components }) }
+    : {
+        id: request.id,
+        kind: "ladder",
+        points: breakingPointsAlongLadder(request.input, components),
+      };
