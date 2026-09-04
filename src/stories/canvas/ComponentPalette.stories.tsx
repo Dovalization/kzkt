@@ -142,17 +142,19 @@ export const Searched: Story = {
 };
 
 /**
- * Enter places the highlighted row and dismisses.
+ * Enter ARMS placement. Nothing is written to the document yet.
  *
- * Narrow, commit, carry on — without leaving the field, which is what a command
- * palette is for. `cmdk` highlights the top match as you type, so the row that
- * lands is the one you can see is selected.
+ * The node lands where you put it — the palette closes, the component rides the
+ * cursor, and a click on the board commits it. That is the rule the board did
+ * not have: a port drag creates its node the instant you let go, wherever you
+ * let go, and this one creates nothing until you say so.
  */
-export const Placed: Story = {
+export const Armed: Story = {
   render: () => (
     <>
       <ComponentPalette />
       <PlacedNodes />
+      <Inspector />
     </>
   ),
   play: async ({ canvas, userEvent }) => {
@@ -161,7 +163,7 @@ export const Placed: Story = {
     const placed = canvas.getByTestId("placed");
     // Read rather than written down: the seeded starter has nine nodes today
     // and a story asserting that number would fail the day it gains a tenth.
-    const before = Number(placed.textContent?.split(" ")[0]);
+    const before = placed.textContent;
 
     await userEvent.type(
       await screen.findByRole("combobox", { name: "Search components" }),
@@ -169,12 +171,15 @@ export const Placed: Story = {
     );
     await userEvent.keyboard("{Enter}");
 
-    await expect(placed).toHaveTextContent(`${before + 1} placed`);
-    // Dismissed on the way, so the board it just changed is visible again.
-    // `waitFor`, because the dialog closes on a commit and then animates out.
+    // The palette is out of the way, and the document is untouched.
     await waitFor(() => {
       expect(screen.queryByRole("combobox")).toBeNull();
     });
+    await expect(placed).toHaveTextContent(before ?? "");
+
+    // And the inspector holds on the component being carried, so the panel does
+    // not blink out between choosing a thing and putting it down.
+    await expect(screen.getByText(/Takes work now and hands it over later/)).toBeVisible();
   },
 };
 

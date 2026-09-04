@@ -24,6 +24,7 @@ import { edgeBadges, renderEdges } from "./edge-layer";
 import {
   type NodeStage,
   type PendingConnection,
+  type RenderableNode,
   renderableNodes,
   renderNodes,
   renderOverlay,
@@ -46,7 +47,7 @@ import {
 import type { EdgeEndpoint } from "@/board/edge-geometry";
 import type { EdgeMarkKind } from "@/board/edge-marks";
 import type { EdgeSide } from "@/board/picking";
-import type { Point } from "@/board/projection";
+import type { Point, Projector } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
@@ -154,6 +155,15 @@ export interface BoardViewState {
   /** The rubber-band line while an edge is being pulled from a port. */
   pending: PendingConnection | undefined;
   /**
+   * A component being carried, drawn where it would land.
+   *
+   * The REAL face at reduced alpha rather than a placeholder: the card is
+   * 192×120 and carries five figures, and half the reason to position one by
+   * hand is to not overlap something. A name plate would be more work to draw
+   * and would say less about the footprint being committed to.
+   */
+  placing: { component: string; at: Point } | undefined;
+  /**
    * Governs the two render modes. While this returns false the loop runs
    * strictly on demand with the ticker stopped; while it returns true the loop
    * re-arms itself every frame. Editing is the former, a running simulation the
@@ -178,6 +188,51 @@ export interface BoardView {
 
 /** Longest interval a single frame may advance the animation clock by. */
 const MAX_FRAME_MS = 100;
+
+/**
+ * How faint a carried component is.
+ *
+ * Enough that the grid and anything under it still read through — the point of
+ * positioning by hand is to see what you are about to cover — and not so faint
+ * that its own figures stop being legible.
+ */
+const GHOST_ALPHA = 0.5;
+
+/**
+ * The id a carried component draws under.
+ *
+ * Reserved rather than generated: nothing in a `Design` can collide with it,
+ * every id there is a uuid, and a stable id is what lets the stage pool keep one
+ * container across the whole gesture instead of building a new one per frame.
+ */
+const GHOST_ID = "__placing";
+
+/** A carried component as one more thing to draw, or nothing to draw. */
+const toGhost = (
+  placing: { component: string; at: Point } | undefined,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  projector: Projector,
+): RenderableNode | undefined => {
+  if (!placing) return undefined;
+
+  const component = components.get(placing.component);
+  if (!component) return undefined;
+
+  const depth = projector.depthAt(placing.at);
+  // Behind the camera, the same filter `renderableNodes` applies to a real one.
+  if (depth <= 0) return undefined;
+
+  return {
+    id: GHOST_ID,
+    position: placing.at,
+    label: undefined,
+    component,
+    replicas: 1,
+    autoscales: false,
+    depth,
+    state: undefined,
+  };
+};
 
 /** The renderable state, plus the bookkeeping only the frame loop touches. */
 interface LoopState extends BoardViewState {
@@ -287,6 +342,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     solution: undefined,
     components: new Map(),
     pending: undefined,
+    placing: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
     selectedGroups: new Set(),
@@ -357,9 +413,20 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       return candidateAnchors(lookup, nodeId);
     };
 
-    const renderables = loop.design
+    const placed = loop.design
       ? renderableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
+
+    /*
+     * The ghost is just another renderable, which is what makes it cost nothing:
+     * the card, the type icon, the label and the replica stack all draw from
+     * this list, so a carried component gets every one of them for free and
+     * looks like exactly what it is about to become. It carries no `state`,
+     * because nothing has been solved for a node that does not exist — so it
+     * draws the way any unsolved node draws.
+     */
+    const ghost = toGhost(loop.placing, loop.components, projector);
+    const renderables = ghost ? [...placed, ghost] : placed;
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
 
     renderReplicaStacks(stacks, projector, renderables);
@@ -396,6 +463,17 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       tier,
       toCandidates,
     );
+    /*
+     * Dimmed after the fact rather than through the render path, because every
+     * one of those functions would need a "this one is a ghost" argument to say
+     * the same thing. The stage is one container per node and alpha composites
+     * the whole of it, card and glyphs together.
+     */
+    if (ghost) {
+      const stage = nodeStages.get(ghost.id);
+      if (stage) stage.container.alpha = GHOST_ALPHA;
+    }
+
     const typeIcon = typeIconResolver("canvas-label-dim");
     renderIcons(nodeStage, iconPool, renderables, (renderable) => {
       const icon = typeIcon(renderable);

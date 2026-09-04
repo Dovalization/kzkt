@@ -168,7 +168,8 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
   const hasSubject = useInteraction(
     (state) =>
       state.selection.nodes.size + state.selection.edges.size + state.selection.groups.size > 0 ||
-      state.previewedComponent !== undefined,
+      state.previewedComponent !== undefined ||
+      state.gesture.kind === "placing",
   );
   // Closed on arrival: nothing is selected, so there is nothing to show, and an
   // empty panel over a quarter of the board is worse than no panel.

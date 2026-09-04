@@ -62,6 +62,23 @@ export type Gesture =
       fromSide: EdgeSide;
       toScreen: Point;
     }
+  /**
+   * Carrying a component that has not been placed yet.
+   *
+   * **The one gesture here that outlives the pointer.** Every other kind is held
+   * between a down and an up; this one is armed by choosing a row in the palette
+   * and lives until a click commits it or Escape abandons it. Nothing is written
+   * to the document until then, which is the rule the board did not have — a
+   * port drag creates its node the instant you let go, wherever you let go.
+   *
+   * `at` is a WORLD point of its own rather than a function of the cursor, and
+   * that is what makes the arrows work: the pointer writes it on move, an arrow
+   * key offsets it, and both are writing the same field. It also means panning
+   * slides the board under a stationary ghost — aim, bring the target into view,
+   * commit — where a screen-anchored ghost would drag along with the camera and
+   * have nowhere to put a nudge.
+   */
+  | { kind: "placing"; component: string; at: Point }
   | {
       kind: "marquee";
       fromScreen: Point;

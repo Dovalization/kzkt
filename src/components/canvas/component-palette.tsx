@@ -5,7 +5,6 @@ import { useSyncExternalStore } from "react";
 
 import { Star } from "lucide-react";
 
-import { selectNodes } from "@/board/store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +26,6 @@ import {
   subscribeToStarred,
   toggleStar,
 } from "./component-preferences";
-import { useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PalettePreview } from "./palette-preview";
 import { components } from "./registry";
@@ -149,7 +147,6 @@ export function ComponentPalette() {
  * lifetime, not an effect that resets two fields on close.
  */
 function PaletteBody() {
-  const design = useDesignStore();
   const interaction = useInteractionStore();
   const listRef = useRef<HTMLDivElement>(null);
   const [isScoped, setScoped] = useState(false);
@@ -248,25 +245,26 @@ function PaletteBody() {
   };
 
   /**
-   * Choosing a row places the component and dismisses.
+   * Choosing a row ARMS placement rather than placing anything.
    *
-   * Selected on arrival, which opens the inspector on it. A node that lands
-   * with no name, no replica count and nothing selected is a card somebody has
-   * to go and find before they can say anything about it.
+   * The node lands where you put it — which is what the docked palette's drag
+   * gave and the dialog took away, now with a keyboard route the drag never had.
+   * Nothing is written to the document until the click that commits it, so
+   * choosing the wrong row costs a keystroke rather than an undo.
+   *
+   * It starts at the CAMERA FOCUS rather than under the pointer. Somebody who
+   * armed this from the keyboard has not touched the mouse, and a ghost that
+   * appeared wherever the cursor was resting would put the node somewhere they
+   * never looked. The first pointer MOVE takes it from there.
    */
-  const place = (component: ComponentDefinition) => {
-    const { camera, setSelection, setPaletteOpen } = interaction.getState();
-    const nodeId = crypto.randomUUID();
+  const carry = (component: ComponentDefinition) => {
+    const { camera, setGesture, setPaletteOpen } = interaction.getState();
 
-    design.getState().dispatch(
-      {
-        op: "addNode",
-        node: { id: nodeId, component: component.id, replicas: 1 },
-        layout: { x: camera.focusX, y: camera.focusY },
-      },
-      `added ${component.name}`,
-    );
-    setSelection(selectNodes([nodeId]));
+    setGesture({
+      kind: "placing",
+      component: component.id,
+      at: { x: camera.focusX, y: camera.focusY },
+    });
     setPaletteOpen(false);
   };
 
@@ -366,7 +364,7 @@ function PaletteBody() {
                     starred.has(component.id) ? `${component.name}, starred` : component.name
                   }
                   onSelect={() => {
-                    place(component);
+                    carry(component);
                   }}
                 >
                   <span className="min-w-0 flex-1 truncate">{component.name}</span>
@@ -402,7 +400,7 @@ function PaletteBody() {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>⏎</Kbd> place <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd> {STARRED.toLowerCase()}
+        <Kbd>⏎</Kbd> position <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd> {STARRED.toLowerCase()}
       </p>
     </Command>
   );

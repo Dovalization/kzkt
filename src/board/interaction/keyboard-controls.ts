@@ -1,5 +1,6 @@
 import { type DesignStore } from "kzkt/design/store";
 
+import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { groupMemberNodeIds } from "@/board/layout";
 import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from "@/board/store";
 
@@ -224,6 +225,26 @@ export const duplicateNodes = (
   };
 };
 
+/**
+ * One grid step per press, in the direction the key names — in WORLD units.
+ *
+ * A lookup rather than four branches, and it serves two things that turn out to
+ * be the same gesture: nudging a component that has not been placed yet, and
+ * nudging the ones that have. Placement is reachable with no pointer at all —
+ * `⌘⇧P`, type, `⏎`, nudge, click — and so is tidying a layout afterwards.
+ *
+ * **Up is `+y`, which is the opposite of what a screen-space habit writes.**
+ * `projection.ts` maps world `y` to `centerY - …`, so the board's axis runs the
+ * maths way and a `-1` for `ArrowUp` sends the node down the screen. Shipped
+ * that way once; `nudge-direction.test.ts` is what stops it happening twice.
+ */
+export const NUDGE: Record<string, { x: number; y: number } | undefined> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: 1 },
+  ArrowDown: { x: 0, y: -1 },
+};
+
 export function attachKeyboardControls({
   interaction,
   design,
@@ -270,6 +291,36 @@ export function attachKeyboardControls({
     setSelection(selectNodes(dissolution.nodeIds));
   };
 
+  /**
+   * The selection, moved one grid step. The same command a drag emits.
+   *
+   * `nodeDragCommands` snaps and drops the nodes that did not move, so a nudge
+   * is a drag with a delta of exactly one cell — which is what keeps a node
+   * pushed by the arrows on the same coordinates as one dragged there.
+   *
+   * Coalesced by the SELECTION, so a burst of presses is one undo. `coalesceKey`
+   * folds into the previous entry only, so a nudge after some other edit starts
+   * a new one rather than reaching back past it.
+   */
+  const onNudgeKey = (step: { x: number; y: number }) => {
+    const { selection, snapStep } = interaction.getState();
+    const nodeIds = [...selection.nodes];
+    if (nodeIds.length === 0) return;
+
+    const moves = nodeDragCommands(
+      dragTarget(design.getState().design),
+      nodeIds,
+      { x: step.x * snapStep, y: step.y * snapStep },
+      snapStep,
+    );
+    if (moves.length === 0) return;
+
+    const label = moves.length > 1 ? "moved nodes" : "moved node";
+    design.getState().dispatch({ op: "batch", label, commands: moves }, label, {
+      coalesceKey: `nudge:${nodeIds.join(",")}`,
+    });
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     // `metaKey` on a Mac and `ctrlKey` everywhere else. Both are accepted on
     // both platforms rather than sniffed, because getting it wrong is silent.
@@ -291,6 +342,35 @@ export function attachKeyboardControls({
       const { isPaletteOpen, setPaletteOpen } = interaction.getState();
       setPaletteOpen(!isPaletteOpen);
       return;
+    }
+
+    /*
+     * Carrying a component takes the arrows and Escape, ahead of everything.
+     *
+     * Above the typing guard because nothing in the palette has focus by then —
+     * it closed when the component was taken — and above the accel keys because
+     * a carry is a mode, and a mode's own keys win while it is on.
+     */
+    const carried = interaction.getState().gesture;
+    if (carried.kind === "placing") {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        interaction.getState().setGesture({ kind: "idle" });
+        return;
+      }
+
+      const step = NUDGE[event.key];
+      if (step) {
+        event.preventDefault();
+        // The same ladder the pointer snaps to, so nudging and dragging cannot
+        // put two nodes on coordinates that disagree.
+        const { snapStep, setGesture } = interaction.getState();
+        setGesture({
+          ...carried,
+          at: { x: carried.at.x + step.x * snapStep, y: carried.at.y + step.y * snapStep },
+        });
+        return;
+      }
     }
 
     if (isTyping(event.target)) return;
@@ -341,6 +421,13 @@ export function attachKeyboardControls({
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
       onDeleteKey();
+      return;
+    }
+
+    const step = NUDGE[event.key];
+    if (step) {
+      event.preventDefault();
+      onNudgeKey(step);
     }
   };
 

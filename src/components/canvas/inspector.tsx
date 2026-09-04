@@ -39,7 +39,17 @@ import { useSolution } from "./solution-provider";
  */
 export function Inspector() {
   const selection = useInteraction((state) => state.selection);
-  const previewedComponent = useInteraction((state) => state.previewedComponent);
+  /*
+   * The palette's highlight, and then the thing being carried — the panel keeps
+   * describing a component from the moment it is pointed at until the moment it
+   * becomes a node, at which point the selection below takes over and the same
+   * panel says more about the same thing.
+   */
+  const previewedComponent = useInteraction(
+    (state) =>
+      state.previewedComponent ??
+      (state.gesture.kind === "placing" ? state.gesture.component : undefined),
+  );
   const solution = useSolution();
 
   // Narrower than the whole design: each only re-renders when the selected

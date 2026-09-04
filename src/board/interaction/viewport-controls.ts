@@ -3,6 +3,7 @@ import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
+import { snapPoint } from "@/board/grid";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import {
   boardShowing,
@@ -88,6 +89,12 @@ export interface ViewportControlsOptions {
    * React, so the decision is handed up rather than reached for here.
    */
   onInsertRequested: (request: InsertionRequest) => void;
+  /**
+   * Called when a carried component is put down, with the world point it landed
+   * on. The document write is a `Command` and lives with the design store, so
+   * the decision is handed up the way `onInsertRequested` is.
+   */
+  onPlaced: (componentId: string, at: Point) => void;
 }
 
 export function attachViewportControls({
@@ -99,6 +106,7 @@ export function attachViewportControls({
   edgeMarks,
   nodeFindings,
   onInsertRequested,
+  onPlaced,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
 
@@ -199,6 +207,21 @@ export function attachViewportControls({
 
   const onPointerDown = (event: PointerEvent) => {
     if (!onBoardSurface(event)) return;
+
+    /*
+     * A carried component lands here, and nothing else happens.
+     *
+     * Ahead of the blur and the hit test, because a click that places a node is
+     * not also a click that selects whatever was under it. The node this creates
+     * gets the selection instead, which `onPlaced` arranges.
+     */
+    const carried = interaction.getState().gesture;
+    if (carried.kind === "placing") {
+      event.preventDefault();
+      interaction.getState().setGesture({ kind: "idle" });
+      onPlaced(carried.component, carried.at);
+      return;
+    }
 
     /*
      * Touching the board takes focus off whatever field had it.
@@ -310,6 +333,20 @@ export function attachViewportControls({
   const onContextMenu = (event: MouseEvent) => {
     if (!onBoardSurface(event)) return;
 
+    /*
+     * While carrying, a right-click abandons and the menu does not open.
+     *
+     * Clicking empty board MEANS something now, so the usual "click away to
+     * cancel" is gone and Escape would be the only way out. This is the
+     * convention every CAD tool has, and a context menu mid-carry has nothing
+     * to offer anyway.
+     */
+    if (interaction.getState().gesture.kind === "placing") {
+      event.preventDefault();
+      interaction.getState().setGesture({ kind: "idle" });
+      return;
+    }
+
     const point = localPoint(event);
     const currentDesign = design.getState().design;
     const hit = pickAt(currentDesign, components, projector(), point, showing());
@@ -356,6 +393,23 @@ export function attachViewportControls({
   const onPointerMove = (event: PointerEvent) => {
     const { gesture, setGesture, setCamera, camera, hovered, setHovered } = interaction.getState();
 
+    /*
+     * The pointer takes the ghost, in WORLD coordinates and on the grid.
+     *
+     * Snapped to the same ladder a dragged node snaps to, so a node you place
+     * and a node you move land on coordinates that can agree.
+     */
+    if (gesture.kind === "placing") {
+      if (!onBoardSurface(event)) return;
+
+      const world = projector().unprojectGround(localPoint(event));
+      if (!world) return;
+
+      const at = snapPoint(world, interaction.getState().snapStep);
+      if (at.x !== gesture.at.x || at.y !== gesture.at.y) setGesture({ ...gesture, at });
+      return;
+    }
+
     if (gesture.kind === "idle") {
       // Hover only means anything at rest. Mid-gesture the pointer is already
       // committed to something, and a face swapping its controls in under a drag
@@ -390,7 +444,11 @@ export function attachViewportControls({
       return;
     }
 
-    setGesture({ ...gesture, toScreen: point });
+    // Only the two that track a screen point. `placing` tracks a WORLD one and
+    // is written where the projector is, and `idle` has nothing to update.
+    if (gesture.kind === "connect" || gesture.kind === "marquee") {
+      setGesture({ ...gesture, toScreen: point });
+    }
   };
 
   const finishConnect = (

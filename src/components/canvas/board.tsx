@@ -17,6 +17,7 @@ import {
 } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
+import { selectNodes } from "@/board/store";
 import {
   type BoardView,
   type BoardViewState,
@@ -37,7 +38,7 @@ import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
-import type { Camera } from "@/board/projection";
+import type { Camera, Point } from "@/board/projection";
 import type { Gesture } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { DesignStore } from "kzkt/design/store";
@@ -59,6 +60,10 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 const componentList = [...components.values()];
+
+/** What the renderer draws as a ghost, or nothing while no component is carried. */
+const carriedComponent = (gesture: Gesture): { component: string; at: Point } | undefined =>
+  gesture.kind === "placing" ? { component: gesture.component, at: gesture.at } : undefined;
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? toScreenRect(gesture.fromScreen, gesture.toScreen) : undefined;
@@ -247,6 +252,32 @@ export function Board() {
   }, []);
 
   /**
+   * A carried component becomes a node, where it was put down.
+   *
+   * Selected on arrival, which turns the inspector's component preview into the
+   * node's own panel — same panel, same place, more detail, so committing reads
+   * as a promotion rather than a context switch.
+   */
+  const placeCarried = useCallback(
+    (componentId: string, at: Point) => {
+      const component = components.get(componentId);
+      if (!component) return;
+
+      const nodeId = crypto.randomUUID();
+      designStore.getState().dispatch(
+        {
+          op: "addNode",
+          node: { id: nodeId, component: componentId, replicas: 1 },
+          layout: { x: at.x, y: at.y },
+        },
+        `added ${component.name}`,
+      );
+      interaction.getState().setSelection(selectNodes([nodeId]));
+    },
+    [designStore, interaction],
+  );
+
+  /**
    * Framing on demand, for a document that was replaced rather than edited.
    *
    * The open-time fit below happens once and deliberately does not repeat —
@@ -321,6 +352,7 @@ export function Board() {
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         pending: pendingConnection(gesture, designStore, components),
+        placing: carriedComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -357,6 +389,7 @@ export function Board() {
       update({
         marquee: marqueeRect(state.gesture),
         pending: pendingConnection(state.gesture, designStore, components),
+        placing: carriedComponent(state.gesture),
       });
     });
 
@@ -374,6 +407,7 @@ export function Board() {
       // The badge row's length depends on it, and the pointer counts those marks.
       nodeFindings: () => nodeFindingsRef.current,
       onInsertRequested,
+      onPlaced: placeCarried,
     });
 
     // Window-scoped, because nothing on the board can hold focus — a listener
@@ -393,7 +427,7 @@ export function Board() {
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [designStore, interaction, onInsertRequested]);
+  }, [designStore, interaction, onInsertRequested, placeCarried]);
 
   const insertComponent = (component: ComponentDefinition, request: InsertionRequest) => {
     const nodeId = crypto.randomUUID();
