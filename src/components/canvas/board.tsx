@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { nodeById } from "kzkt/design/lookup";
 import { criticalPathEdges } from "kzkt/simulation/critical-path";
@@ -11,12 +11,10 @@ import { fitCamera } from "@/board/camera";
 import { candidateAnchors } from "@/board/edge-anchors";
 import { edgeMarkList } from "@/board/edge-marks";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
-import {
-  attachViewportControls,
-  type InsertionRequest,
-} from "@/board/interaction/viewport-controls";
+import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
+import { createProjector } from "@/board/projection";
 import { selectNodes } from "@/board/store";
 import {
   type BoardView,
@@ -27,18 +25,18 @@ import {
 
 import { BoardContextMenu } from "./board-context-menu";
 import { ComponentPalette } from "./component-palette";
-import { readInsertionCounts, recordInsertion } from "./component-preferences";
+import { recordInsertion } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
-import { InsertionMenu } from "./insertion-menu";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
-import type { Camera, Point } from "@/board/projection";
+import type { Camera, Point, Projector } from "@/board/projection";
+import type { PlacementSource } from "@/board/store";
 import type { Gesture } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { DesignStore } from "kzkt/design/store";
@@ -59,8 +57,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * with no canvas at all.
  */
 
-const componentList = [...components.values()];
-
 /** What the renderer draws as a ghost, or nothing while no component is carried. */
 const carriedComponent = (gesture: Gesture): { component: string; at: Point } | undefined =>
   gesture.kind === "placing" ? { component: gesture.component, at: gesture.at } : undefined;
@@ -73,12 +69,31 @@ const pendingConnection = (
   gesture: Gesture,
   design: DesignStore,
   components: ReadonlyMap<string, ComponentDefinition>,
+  projector: Projector,
 ): PendingConnection | undefined => {
-  if (gesture.kind !== "connect") return undefined;
+  /*
+   * Two gestures draw the same line, which is the point of the whole shape: an
+   * edge pulled out of a port, and that same edge once it has been told what to
+   * reach and is following the thing it will reach. The second is the first
+   * with its loose end tied to a ghost.
+   */
+  const from =
+    gesture.kind === "connect"
+      ? {
+          node: gesture.fromNode,
+          side: gesture.fromSide,
+          // Unprojected here, because the router works in world units — the same
+          // ones a committed edge is routed in.
+          toWorld: projector.unprojectGround(gesture.toScreen),
+        }
+      : gesture.kind === "placing" && gesture.from
+        ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
+        : undefined;
+  if (!from?.toWorld) return undefined;
 
   const designDocument = design.getState().design;
-  const node = nodeById(designDocument, gesture.fromNode);
-  const position = resolvePositions(designDocument).get(gesture.fromNode);
+  const node = nodeById(designDocument, from.node);
+  const position = resolvePositions(designDocument).get(from.node);
   const component = node ? components.get(node.component) : undefined;
   if (!position || !component) return undefined;
 
@@ -89,11 +104,11 @@ const pendingConnection = (
    * jumped to its right edge first. `candidateAnchors` is what drew the dot, so
    * asking it is what keeps the line under the pointer.
    */
-  const anchor = candidateAnchors(() => ({ position, component }), gesture.fromNode).find(
-    (each) => each.side === gesture.fromSide,
+  const anchor = candidateAnchors(() => ({ position, component }), from.node).find(
+    (each) => each.side === from.side,
   );
 
-  return { fromWorld: anchor?.point ?? position, toScreen: gesture.toScreen };
+  return { fromWorld: anchor?.point ?? position, fromSide: from.side, toWorld: from.toWorld };
 };
 
 /**
@@ -131,7 +146,6 @@ export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
-  const [insertion, setInsertion] = useState<InsertionRequest | undefined>(undefined);
   const solution = useSolution();
   const findings = useFindings();
 
@@ -246,32 +260,65 @@ export function Board() {
     viewRef.current?.update({ nodeFindings });
   }, [nodeFindings]);
 
-  // Stable, or the effect below tears the canvas down on every render.
-  const onInsertRequested = useCallback((request: InsertionRequest) => {
-    setInsertion(request);
-  }, []);
-
   /**
    * A carried component becomes a node, where it was put down.
    *
+   * With the edge that asked for it, when there was one — as ONE batch, so half
+   * an insertion is not a state anybody can reach and one Cmd+Z takes both back.
+   *
    * Selected on arrival, which turns the inspector's component preview into the
-   * node's own panel — same panel, same place, more detail, so committing reads
+   * node's own panel: same panel, same place, more detail, so committing reads
    * as a promotion rather than a context switch.
    */
   const placeCarried = useCallback(
-    (componentId: string, at: Point) => {
+    (componentId: string, at: Point, from: PlacementSource | undefined) => {
       const component = components.get(componentId);
       if (!component) return;
 
       const nodeId = crypto.randomUUID();
+      const label = `added ${component.name}`;
+      const inbound = component.ports.in?.[0]?.key;
+
       designStore.getState().dispatch(
         {
-          op: "addNode",
-          node: { id: nodeId, component: componentId, replicas: 1 },
-          layout: { x: at.x, y: at.y },
+          op: "batch",
+          label,
+          commands: [
+            {
+              op: "addNode",
+              node: { id: nodeId, component: componentId, replicas: 1 },
+              layout: { x: at.x, y: at.y },
+            },
+            ...(from
+              ? [
+                  {
+                    op: "addEdge" as const,
+                    edge: {
+                      id: crypto.randomUUID(),
+                      from: { node: from.node, port: from.port },
+                      to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
+                      // The component just chosen is the one being connected
+                      // TO, so it is the one that decides.
+                      mode: component.inboundEdgeMode ?? ("sync" as const),
+                      fanout: 1,
+                    },
+                  },
+                ]
+              : []),
+          ],
         },
-        `added ${component.name}`,
+        label,
       );
+
+      // Recorded against the SOURCE archetype, so the habit transfers: what
+      // somebody usually hangs off a service is the same in every design they
+      // open. `component-preferences.ts` has why it is not the node id.
+      const sourceNode = from ? nodeById(designStore.getState().design, from.node) : undefined;
+      const sourceArchetype = sourceNode
+        ? components.get(sourceNode.component)?.archetype
+        : undefined;
+      if (sourceArchetype) recordInsertion(sourceArchetype, componentId);
+
       interaction.getState().setSelection(selectNodes([nodeId]));
     },
     [designStore, interaction],
@@ -313,6 +360,10 @@ export function Board() {
     // start firing before that. Both are no-ops until it does, so the checks
     // live here rather than at each of the six call sites below.
     const update = (patch: Partial<BoardViewState>) => view.current?.update(patch);
+
+    /** The camera as a projector, for the one line that needs to project. */
+    const toProjector = (camera: Camera) =>
+      createProjector(camera, { width: host.clientWidth, height: host.clientHeight });
     const requestRender = () => view.current?.requestRender();
 
     const pending = createBoardView(host).then((created) => {
@@ -351,7 +402,7 @@ export function Board() {
         hovered,
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
-        pending: pendingConnection(gesture, designStore, components),
+        pending: pendingConnection(gesture, designStore, components, toProjector(framed ?? camera)),
         placing: carriedComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
@@ -388,7 +439,12 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        pending: pendingConnection(state.gesture, designStore, components),
+        pending: pendingConnection(
+          state.gesture,
+          designStore,
+          components,
+          toProjector(state.camera),
+        ),
         placing: carriedComponent(state.gesture),
       });
     });
@@ -406,7 +462,11 @@ export function Board() {
       edgeMarks: () => edgeMarksRef.current,
       // The badge row's length depends on it, and the pointer counts those marks.
       nodeFindings: () => nodeFindingsRef.current,
-      onInsertRequested,
+      onEdgeReleased: () => {
+        // The edge is asking what it should reach, and the palette answers. The
+        // gesture is left standing, so the dangling line stays drawn under it.
+        interaction.getState().setPaletteOpen(true);
+      },
       onPlaced: placeCarried,
     });
 
@@ -427,74 +487,7 @@ export function Board() {
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [designStore, interaction, onInsertRequested, placeCarried]);
-
-  const insertComponent = (component: ComponentDefinition, request: InsertionRequest) => {
-    const nodeId = crypto.randomUUID();
-    const inbound = component.ports.in?.[0]?.key;
-
-    // One batch, so the node and the edge that justified it undo together. Half
-    // an insertion is not a state anyone asked for.
-    designStore.getState().dispatch(
-      {
-        op: "batch",
-        label: `added ${component.name}`,
-        commands: [
-          {
-            op: "addNode",
-            node: { id: nodeId, component: component.id, replicas: 1 },
-            layout: { x: request.atWorld.x, y: request.atWorld.y },
-          },
-          {
-            op: "addEdge",
-            edge: {
-              id: crypto.randomUUID(),
-              from: { node: request.fromNode, port: request.fromPort },
-              to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-              // The component just chosen from the menu is the one being
-              // connected TO, so it is the one that decides.
-              mode: component.inboundEdgeMode ?? "sync",
-              fanout: 1,
-            },
-          },
-        ],
-      },
-      `added ${component.name}`,
-    );
-
-    // Recorded against the SOURCE archetype, so the habit transfers: what
-    // somebody usually hangs off a service is the same in every design they
-    // open. `component-preferences.ts` has why it is not the node id.
-    const from = sourceComponent(request)?.archetype;
-    if (from) recordInsertion(from, component.id);
-
-    setInsertion(undefined);
-  };
-
-  /** The component behind the port being dragged from, if it resolves. */
-  const sourceComponent = (request: InsertionRequest) => {
-    const node = nodeById(designStore.getState().design, request.fromNode);
-    return node ? components.get(node.component) : undefined;
-  };
-
-  const accepts = (request: InsertionRequest) =>
-    sourceComponent(request)?.ports.out?.find((port) => port.key === request.fromPort)?.accepts;
-
-  /**
-   * What has been inserted from an archetype like this one before.
-   *
-   * Read at menu time rather than held in state: it changes when the menu is
-   * used, and a copy taken on mount would rank the second insertion by what was
-   * true before the first.
-   */
-  const usedHere = (request: InsertionRequest) => {
-    const archetype = sourceComponent(request)?.archetype;
-    return archetype ? readInsertionCounts(archetype) : undefined;
-  };
-
-  const dismiss = () => {
-    setInsertion(undefined);
-  };
+  }, [designStore, interaction, placeCarried]);
 
   return (
     <BoardContextMenu hostRef={hostRef}>
@@ -502,18 +495,6 @@ export function Board() {
       <EdgeOverlayPanel hostRef={hostRef} />
       <ScenarioLog />
       <ComponentPalette />
-      {insertion && (
-        <InsertionMenu
-          components={componentList}
-          accepts={accepts(insertion)}
-          usedHere={usedHere(insertion)}
-          at={insertion.atScreen}
-          onChoose={(component) => {
-            insertComponent(component, insertion);
-          }}
-          onDismiss={dismiss}
-        />
-      )}
     </BoardContextMenu>
   );
 }

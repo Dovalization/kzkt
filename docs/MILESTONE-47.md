@@ -231,16 +231,65 @@ row on screen. It reads `cmdk`'s filtered count now.
 
 ---
 
-## 9. What is open
+## 9. Placement mode
+
+Choosing a row ARMS placement rather than placing anything. The component rides the cursor as
+a ghost, the arrows nudge it, a click commits it and Escape abandons it — and **nothing is
+written to the document until that click.** That is a rule the board did not have: a port
+drag used to create its node the instant you let go, wherever you let go.
+
+`Gesture` gains `placing`, the one kind that **outlives the pointer**; every other is held
+between a down and an up. Its `at` is a WORLD point of its own rather than a function of the
+cursor, which is what makes the arrows possible at all — the pointer writes it on move, an
+arrow offsets it, both write the same field — and it means panning slides the board under a
+stationary ghost, so you can aim, bring the target into view, and commit.
+
+**One gesture, three shapes.** An edge pulled out of a port and released over empty board
+does not die: the gesture stands, the dangling line stays drawn, and the palette opens
+ranked by that port's `accepts` with what you have inserted from this archetype before.
+Choosing an answer carries the edge along, so positioning the node drags the connection with
+it, and the click writes node and edge as ONE batch — half an insertion is not a state
+anybody can reach, and one `⌘Z` takes both back.
+
+`InsertionMenu` is gone. Its two jobs were ranking by `accepts` and ranking by what you have
+used, and the palette already did the second.
+
+**`accepts` still ranks and never forbids.** The armed palette lists everything in two
+groups — `Usually after X` and `Unusual here` — and both are selectable. A questionable
+topology gets a rule finding, which is what invariant 7 has always said, rather than a row
+you cannot click.
+
+The ghost is the REAL node face at half alpha, because it is one more `RenderableNode` —
+card, type icon, label and replica stack all draw from that list, so it shows the 192×120
+footprint being committed to. The pending EDGE is routed by `edgePath`, the same function
+every committed edge uses: it was a straight line for as long as it only existed between a
+down and an up, and a preview shaped unlike the thing it previews is a preview that lies
+about where the edge will go. It carries the ghost's alpha in `--canvas-label-dim` rather
+than the canvas blue, and no flow dashes — nothing is flowing down a connection that does
+not exist.
+
+The arrows also nudge the SELECTION, which turns out to be the same gesture one step later.
+`nodeDragCommands` is shared, so a node pushed by the keyboard and one dragged to the same
+place land on coordinates that agree, and a burst of presses coalesces into one undo.
+
+**Up was down for a round.** `projection.ts` maps world `y` to `centerY - …`, so the board's
+axis runs the maths way and a screen-space habit writes both keys inverted.
+`tests/nudge-direction.test.ts` asserts it through the projector rather than against a
+constant — what is pinned is that pressing up moves the node up the screen.
+
+---
+
+## 10. What is open
 
 - **Drop-at-the-pointer**, if the modal turns out to be the wrong trade. It needs a
   non-modal variant, not a re-introduction of the dock.
 - **The palette and the inspector can overlap on a narrow viewport.** The dialog is centred
   and the panel is a right sidebar; on a wide screen they do not meet. Not yet looked at
   below `md`.
-- **Placement is still at the camera focus.** A placement MODE — the cursor carrying a
-  transient node, click to place, Escape to cancel — is scoped and not built. It is also
-  the shape manual edge drawing would use.
+- **Sticky placement.** A modifier on the commit click would keep the mode armed for the
+  next one, the way Figma and Illustrator do. Left out deliberately: nobody knows yet
+  whether laying out five nodes in a row is the common case or the imagined one, and it is
+  cheap to add later and hard to remove once learned.
 - **A second toggle** would earn `aria-pressed` on the `outline` and `secondary` button
   variants; only `ghost` has it.
 - **`ImportForm.stories.tsx` is flaky** — two failures in one run, green in the three

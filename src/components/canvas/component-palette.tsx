@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
+import { nodeById } from "kzkt/design/lookup";
 import { Star } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,10 +27,13 @@ import {
   subscribeToStarred,
   toggleStar,
 } from "./component-preferences";
+import { readInsertionCounts } from "./component-preferences";
+import { useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PalettePreview } from "./palette-preview";
 import { components } from "./registry";
 
+import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { KeyboardEvent } from "react";
 
@@ -95,6 +99,16 @@ const STARRED = "Starred";
  * per row, which `cmdk` needs — it keys both the highlight and its mounted-item
  * registry by value.
  */
+/** The component behind the node an edge is being pulled from. */
+const sourceComponent = (
+  nodeId: string,
+  design: Design,
+): { component: ComponentDefinition } | undefined => {
+  const node = nodeById(design, nodeId);
+  const component = node ? components.get(node.component) : undefined;
+  return component ? { component } : undefined;
+};
+
 const rowValue = (component: ComponentDefinition): string =>
   `${component.name} ${component.category}`;
 
@@ -147,6 +161,7 @@ export function ComponentPalette() {
  * lifetime, not an effect that resets two fields on close.
  */
 function PaletteBody() {
+  const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const listRef = useRef<HTMLDivElement>(null);
   const [isScoped, setScoped] = useState(false);
@@ -178,9 +193,40 @@ function PaletteBody() {
   // the highlight back as — one spelling, written once.
   const byValue = new Map(all.map((component) => [rowValue(component), component]));
 
-  const groups: [string, ComponentDefinition[]][] = isScoped
-    ? [[STARRED, starredComponents]]
-    : byCategory(all);
+  /*
+   * Opened FROM a port, the list answers a narrower question.
+   *
+   * The port says what it usually reaches, and this browser says what has
+   * actually been hung off an archetype like this one before. Both are
+   * orderings — `accepts` RANKS and never forbids (invariant 7), so everything
+   * stays listed and stays selectable. What the second group does is say so out
+   * loud: a component outside `accepts` is unusual here, not unavailable, and a
+   * reader who picks one gets a rule finding rather than a refusal.
+   */
+  const pulledEdge = useInteraction((state) =>
+    state.gesture.kind === "connect" ? state.gesture : undefined,
+  );
+  const source = pulledEdge && sourceComponent(pulledEdge.fromNode, designStore.getState().design);
+  const accepts = source?.component.ports.out?.find(
+    (port) => port.key === pulledEdge?.fromPort,
+  )?.accepts;
+  const used = source ? readInsertionCounts(source.component.archetype) : undefined;
+
+  const isSuggested = (component: ComponentDefinition) =>
+    accepts?.includes(component.archetype) ?? false;
+  const byUse = (left: ComponentDefinition, right: ComponentDefinition) =>
+    (used?.get(right.id) ?? 0) - (used?.get(left.id) ?? 0);
+
+  const suggested: [string, ComponentDefinition[]][] = [
+    [`Usually after ${source?.component.name ?? "this"}`, all.filter(isSuggested).sort(byUse)],
+    ["Unusual here", all.filter((component) => !isSuggested(component)).sort(byUse)],
+  ];
+
+  const groups: [string, ComponentDefinition[]][] = pulledEdge
+    ? suggested.filter(([, list]) => list.length > 0)
+    : isScoped
+      ? [[STARRED, starredComponents]]
+      : byCategory(all);
 
   /**
    * The row a key acts on: the one under the pointer, else the highlighted one.
@@ -264,6 +310,11 @@ function PaletteBody() {
       kind: "placing",
       component: component.id,
       at: { x: camera.focusX, y: camera.focusY },
+      // The edge that asked the question comes along, so positioning the node
+      // drags the connection with it.
+      from: pulledEdge
+        ? { node: pulledEdge.fromNode, port: pulledEdge.fromPort, side: pulledEdge.fromSide }
+        : undefined,
     });
     setPaletteOpen(false);
   };

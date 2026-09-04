@@ -25,6 +25,19 @@ import type { EdgeSide } from "@/board/picking";
  * pointer can be in — the `move` arm, added in step 3b, needed no changes to
  * the existing ones.
  */
+/**
+ * The port a carried component was chosen FOR.
+ *
+ * `side` rides along because it is the only part of a port drag that is a
+ * DECISION rather than a gesture — without it the router would pick a side from
+ * where the node ended up and quietly overrule the one that was pulled from.
+ */
+export interface PlacementSource {
+  node: string;
+  port: string;
+  side: EdgeSide;
+}
+
 export type Gesture =
   | { kind: "idle" }
   | { kind: "pan"; lastScreen: Point }
@@ -78,7 +91,20 @@ export type Gesture =
    * commit — where a screen-anchored ghost would drag along with the camera and
    * have nowhere to put a nudge.
    */
-  | { kind: "placing"; component: string; at: Point }
+  | {
+      kind: "placing";
+      component: string;
+      at: Point;
+      /**
+       * The port this was chosen FOR, when it was.
+       *
+       * An edge pulled into empty space asks what it should reach; choosing an
+       * answer carries the edge along, so positioning the node drags the
+       * connection with it. Absent when the palette was opened on its own,
+       * which is a node with nothing attached.
+       */
+      from: PlacementSource | undefined;
+    }
   | {
       kind: "marquee";
       fromScreen: Point;

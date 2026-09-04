@@ -14,7 +14,12 @@ import {
   toScreenRect,
 } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
-import { EMPTY_SELECTION, type InteractionStore, selectEdge } from "@/board/store";
+import {
+  EMPTY_SELECTION,
+  type InteractionStore,
+  type PlacementSource,
+  selectEdge,
+} from "@/board/store";
 
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
@@ -88,13 +93,14 @@ export interface ViewportControlsOptions {
    * Called when an edge is released on empty board. The insertion menu is
    * React, so the decision is handed up rather than reached for here.
    */
-  onInsertRequested: (request: InsertionRequest) => void;
+  /** Called when an edge is let go over empty board, and wants a target. */
+  onEdgeReleased: () => void;
   /**
    * Called when a carried component is put down, with the world point it landed
    * on. The document write is a `Command` and lives with the design store, so
    * the decision is handed up the way `onInsertRequested` is.
    */
-  onPlaced: (componentId: string, at: Point) => void;
+  onPlaced: (componentId: string, at: Point, from: PlacementSource | undefined) => void;
 }
 
 export function attachViewportControls({
@@ -105,7 +111,7 @@ export function attachViewportControls({
   solution,
   edgeMarks,
   nodeFindings,
-  onInsertRequested,
+  onEdgeReleased,
   onPlaced,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -219,7 +225,7 @@ export function attachViewportControls({
     if (carried.kind === "placing") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
-      onPlaced(carried.component, carried.at);
+      onPlaced(carried.component, carried.at, carried.from);
       return;
     }
 
@@ -462,6 +468,7 @@ export function attachViewportControls({
     // connection.
     const targetNode = hitNodeId(target);
     if (targetNode !== undefined && targetNode !== gesture.fromNode) {
+      interaction.getState().setGesture({ kind: "idle" });
       connect(gesture, {
         node: targetNode,
         port: target?.kind === "port" ? target.port : undefined,
@@ -469,15 +476,21 @@ export function attachViewportControls({
       return;
     }
 
-    const world = projector().unprojectGround(point);
-    if (target || !world) return;
+    /*
+     * Released over empty board: the edge is asking what it should reach.
+     *
+     * The gesture is NOT cleared, so the dangling line stays drawn while the
+     * palette answers — and the palette reads the port straight off it rather
+     * than being handed a copy that could disagree. Board pointer events stop
+     * arriving anyway, because the dialog's own backdrop is over the canvas, so
+     * the loose end stays where it was let go.
+     */
+    if (target) {
+      interaction.getState().setGesture({ kind: "idle" });
+      return;
+    }
 
-    onInsertRequested({
-      fromNode: gesture.fromNode,
-      fromPort: gesture.fromPort,
-      atScreen: point,
-      atWorld: world,
-    });
+    onEdgeReleased();
   };
 
   const onPointerUp = (event: PointerEvent) => {
@@ -485,12 +498,16 @@ export function attachViewportControls({
     if (gesture.kind === "idle") return;
 
     if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
-    setGesture({ kind: "idle" });
 
+    // `connect` decides for itself whether the gesture is over: released on a
+    // node it is, and released on empty board it lives on while the palette
+    // answers what the edge should reach.
     if (gesture.kind === "connect") {
       finishConnect(gesture, localPoint(event));
       return;
     }
+
+    setGesture({ kind: "idle" });
 
     if (gesture.kind !== "marquee") return;
 

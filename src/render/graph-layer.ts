@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
+import { edgePath } from "@/board/edge-geometry";
 import { placedNodes } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
 import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
@@ -37,7 +38,10 @@ import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 
 export interface PendingConnection {
   fromWorld: Point;
-  toScreen: Point;
+  /** The side it was pulled from, which the finished edge will pin. */
+  fromSide: EdgeSide;
+  /** WORLD, not screen — the line is routed the way a real edge is routed. */
+  toWorld: Point;
 }
 
 /** A world-space rectangle as a closed screen path. Every face part is one. */
@@ -664,6 +668,35 @@ const drawSelectionBounds = (graphics: Graphics, projector: Projector, bounds: W
   graphics.stroke({ color: PALETTE.nodeSelected, width: 1.5, alpha: 0.85, cap: "butt" });
 };
 
+/**
+ * The pending edge's weight and fade.
+ *
+ * The width is `edge-layer`'s own `EDGE_WIDTH.min` — the thickness an edge with
+ * no traffic on it is drawn at — written here rather than imported because a
+ * pending line is not a rate ramp and reaching into that module for one end of
+ * one scale would tie two unrelated things together. The alpha matches the
+ * ghost card's, so the node and the edge that will reach it fade as one.
+ */
+const PENDING_EDGE_WIDTH = 1.6;
+const PENDING_ALPHA = 0.5;
+
+/**
+ * Which side a loose end arrives on, while there is no node to ask.
+ *
+ * A real edge takes both sides from `candidateAnchors`, which needs a target —
+ * and the whole point of this line is that there is not one yet. The dominant
+ * axis is the best available guess and it is the one a reader would make: an end
+ * dragged out to the right arrives on a left edge, one dragged upward arrives on
+ * a bottom.
+ */
+const arrivingSide = (from: Point, to: Point): EdgeSide => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "left" : "right";
+  return dy >= 0 ? "bottom" : "top";
+};
+
 /** Screen space, so it stays a rectangle while everything under it does not. */
 export const renderOverlay = (
   graphics: Graphics,
@@ -686,14 +719,49 @@ export const renderOverlay = (
 
   if (!pending) return;
 
-  const start = projector.project(pending.fromWorld);
-  graphics
-    .moveTo(start.x, start.y)
-    .lineTo(pending.toScreen.x, pending.toScreen.y)
-    .stroke({ color: PALETTE.nodeSelected, width: 2, alpha: 0.9, cap: "round" });
-  graphics
-    .circle(pending.toScreen.x, pending.toScreen.y, 4)
-    .fill({ color: PALETTE.nodeSelected, alpha: 0.9 });
+  /*
+   * Routed by `edgePath`, the same function every committed edge is drawn with.
+   *
+   * It was a straight `lineTo` for as long as the line only existed between a
+   * pointer-down and a pointer-up. Now that it survives the pointer — held while
+   * the palette asks what the edge should reach, and again while the answer is
+   * being positioned — it is on screen next to real edges for long enough to be
+   * compared with them, and a preview shaped unlike the thing it previews is a
+   * preview that lies about where the edge will go.
+   */
+  const path = edgePath(pending.fromWorld, pending.toWorld, {
+    fromSide: pending.fromSide,
+    toSide: arrivingSide(pending.fromWorld, pending.toWorld),
+  }).map((point) => projector.project(point));
+
+  const [head, ...rest] = path;
+  if (!head) return;
+
+  /*
+   * The weight a placed edge has, in the colour one does not.
+   *
+   * `EDGE_WIDTH.min` is what an edge carrying nothing is drawn at, which is
+   * exactly what this is — nothing flows down a connection that does not exist
+   * yet. Matching it is the point: a preview drawn thinner than the thing it
+   * previews reads as a different kind of object, and the reader has to learn
+   * that it becomes one.
+   *
+   * The COLOUR is what says it is not real. Grey rather than the canvas blue,
+   * at the alpha the ghost node carries, so the pair reads as one unplaced
+   * thing rather than as a live edge reaching for a faint box.
+   */
+  graphics.moveTo(head.x, head.y);
+  for (const point of rest) graphics.lineTo(point.x, point.y);
+  graphics.stroke({
+    color: PALETTE.labelDim,
+    width: PENDING_EDGE_WIDTH,
+    alpha: PENDING_ALPHA,
+    cap: "round",
+    join: "round",
+  });
+
+  const tip = projector.project(pending.toWorld);
+  graphics.circle(tip.x, tip.y, 4).fill({ color: PALETTE.labelDim, alpha: PENDING_ALPHA });
 };
 
 /**
