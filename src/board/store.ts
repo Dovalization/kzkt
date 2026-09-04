@@ -38,6 +38,9 @@ export interface PlacementSource {
   side: EdgeSide;
 }
 
+/** Nothing in progress, and the only gesture that is a constant. */
+const IDLE = { kind: "idle" } as const;
+
 export type Gesture =
   | { kind: "idle" }
   | { kind: "pan"; lastScreen: Point }
@@ -412,7 +415,24 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),
 
-      setPaletteOpen: (open) => set({ isPaletteOpen: open }),
+      /*
+       * Closing the palette abandons the edge that opened it.
+       *
+       * The rule lives HERE rather than in the dialog's `onOpenChange`, because
+       * the palette closes three ways — Escape, a click outside, and the
+       * ⌘⇧P toggle — and only the first two go through that callback. A store
+       * setter is the one place all three pass.
+       *
+       * `placing` is untouched on purpose: choosing a row sets that gesture and
+       * THEN closes the palette, which is the one dismissal that is not an
+       * abandonment. Only a `connect` still standing is a question nobody
+       * answered.
+       */
+      setPaletteOpen: (open) =>
+        set({
+          isPaletteOpen: open,
+          ...(!open && get().gesture.kind === "connect" ? { gesture: IDLE } : {}),
+        }),
 
       setPreviewedComponent: (componentId) => set({ previewedComponent: componentId }),
     };

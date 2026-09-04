@@ -251,6 +251,11 @@ Choosing an answer carries the edge along, so positioning the node drags the con
 it, and the click writes node and edge as ONE batch — half an insertion is not a state
 anybody can reach, and one `⌘Z` takes both back.
 
+Dismissing the palette abandons the edge that opened it, and that rule lives on the store
+setter rather than in the dialog's `onOpenChange` — the palette closes three ways and only
+two of them go through that callback. `placing` is untouched, because choosing a row sets
+that gesture and THEN closes the palette: the one dismissal that is not an abandonment.
+
 `InsertionMenu` is gone. Its two jobs were ranking by `accepts` and ranking by what you have
 used, and the palette already did the second.
 
@@ -274,7 +279,7 @@ place land on coordinates that agree, and a burst of presses coalesces into one 
 
 **Up was down for a round.** `projection.ts` maps world `y` to `centerY - …`, so the board's
 axis runs the maths way and a screen-space habit writes both keys inverted.
-`tests/nudge-direction.test.ts` asserts it through the projector rather than against a
+`tests/placement-gesture.test.ts` asserts it through the projector rather than against a
 constant — what is pinned is that pressing up moves the node up the screen.
 
 ---

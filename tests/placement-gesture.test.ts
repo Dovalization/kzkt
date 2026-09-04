@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { NUDGE } from "@/board/interaction/keyboard-controls";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { createInteractionStore } from "@/board/store";
 
 import type { Design } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -130,5 +131,60 @@ describe("which way an arrow points", () => {
 
     expect(screenX(forKey("ArrowRight"))).toBeGreaterThan(screenX({ x: 0, y: 0 }));
     expect(screenX(forKey("ArrowLeft"))).toBeLessThan(screenX({ x: 0, y: 0 }));
+  });
+});
+
+describe("dismissing the palette", () => {
+  /*
+   * An edge pulled into empty space opens the palette and stays drawn while it
+   * waits for an answer. Every way of closing the palette without giving one is
+   * an abandonment, and the edge has to go with it — a dangling connection is a
+   * state nothing else in the app can produce.
+   *
+   * Against the STORE rather than the dialog, because the palette closes three
+   * ways and only two of them go through `onOpenChange`: Escape, a click
+   * outside, and the ⌘⇧P toggle. The setter is the one place all three meet.
+   */
+  const pulling = () => {
+    const store = createInteractionStore();
+    store.getState().setGesture({
+      kind: "connect",
+      fromNode: "api",
+      fromPort: "calls",
+      fromSide: "right",
+      toScreen: { x: 10, y: 10 },
+    });
+    store.getState().setPaletteOpen(true);
+    return store;
+  };
+
+  it("abandons the edge the palette was opened for", () => {
+    const store = pulling();
+    store.getState().setPaletteOpen(false);
+
+    expect(store.getState().gesture).toEqual({ kind: "idle" });
+  });
+
+  it("keeps a component that has already been taken", () => {
+    // Choosing a row sets `placing` and THEN closes the palette. That is the
+    // one dismissal that is not an abandonment.
+    const store = pulling();
+    store.getState().setGesture({
+      kind: "placing",
+      component: "storage.sql",
+      at: { x: 0, y: 0 },
+      from: { node: "api", port: "calls", side: "right" },
+    });
+    store.getState().setPaletteOpen(false);
+
+    expect(store.getState().gesture).toMatchObject({ kind: "placing", component: "storage.sql" });
+  });
+
+  it("leaves an idle board alone", () => {
+    const store = createInteractionStore();
+    store.getState().setPaletteOpen(true);
+    store.getState().setPaletteOpen(false);
+
+    expect(store.getState().gesture).toEqual({ kind: "idle" });
   });
 });

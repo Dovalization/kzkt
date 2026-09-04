@@ -236,7 +236,7 @@ export const duplicateNodes = (
  * **Up is `+y`, which is the opposite of what a screen-space habit writes.**
  * `projection.ts` maps world `y` to `centerY - …`, so the board's axis runs the
  * maths way and a `-1` for `ArrowUp` sends the node down the screen. Shipped
- * that way once; `nudge-direction.test.ts` is what stops it happening twice.
+ * that way once; `placement-gesture.test.ts` is what stops it happening twice.
  */
 export const NUDGE: Record<string, { x: number; y: number } | undefined> = {
   ArrowLeft: { x: -1, y: 0 },
