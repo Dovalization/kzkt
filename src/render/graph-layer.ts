@@ -21,6 +21,7 @@ import { type Point, type Projector, type WorldRect } from "@/board/projection";
 import { BADGE_LEVEL_COLOUR, isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
+import { strokeFlowDashes } from "./flow-dashes";
 import { PALETTE, themeColour } from "./theme";
 
 import type { EdgeSide } from "@/board/picking";
@@ -674,8 +675,12 @@ const drawSelectionBounds = (graphics: Graphics, projector: Projector, bounds: W
  * The width is `edge-layer`'s own `EDGE_WIDTH.min` — the thickness an edge with
  * no traffic on it is drawn at — written here rather than imported because a
  * pending line is not a rate ramp and reaching into that module for one end of
- * one scale would tie two unrelated things together. The alpha matches the
- * ghost card's, so the node and the edge that will reach it fade as one.
+ * one scale would tie two unrelated things together. It is a WORLD width, so it
+ * is scaled by the projector exactly as a real edge's is; drawn raw it came out
+ * a third of the thickness and read as a different kind of object.
+ *
+ * The alpha matches the ghost card's, so the node and the edge that will reach
+ * it fade as one.
  */
 const PENDING_EDGE_WIDTH = 1.6;
 const PENDING_ALPHA = 0.5;
@@ -750,14 +755,35 @@ export const renderOverlay = (
    * at the alpha the ghost node carries, so the pair reads as one unplaced
    * thing rather than as a live edge reaching for a faint box.
    */
+  const width = Math.max(1, PENDING_EDGE_WIDTH * projector.scaleAt(pending.toWorld));
+
   graphics.moveTo(head.x, head.y);
   for (const point of rest) graphics.lineTo(point.x, point.y);
   graphics.stroke({
     color: PALETTE.labelDim,
-    width: PENDING_EDGE_WIDTH,
-    alpha: PENDING_ALPHA,
+    width,
+    alpha: PENDING_ALPHA * 0.6,
     cap: "round",
     join: "round",
+  });
+
+  /*
+   * The dash train, at a FIXED phase.
+   *
+   * An edge on this board does not read as a line — it reads as a train of
+   * dashes riding one, and a solid stroke at the right thickness still looks
+   * like a different kind of object beside them. Same pattern, same 1.35×
+   * track width, in grey at the ghost's alpha.
+   *
+   * Phase zero rather than the clock: the dashes are what an edge LOOKS like,
+   * and the motion is what says traffic is going down it. Nothing is going down
+   * a connection that does not exist yet, so it holds still.
+   */
+  strokeFlowDashes(graphics, path, {
+    phase: 0,
+    color: PALETTE.labelDim,
+    width: width * 1.35,
+    alpha: PENDING_ALPHA,
   });
 
   const tip = projector.project(pending.toWorld);
