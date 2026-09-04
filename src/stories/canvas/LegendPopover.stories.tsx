@@ -1,5 +1,6 @@
 import { expect, screen } from "storybook/test";
 
+import { STATUS_LABEL } from "@/components/canvas/inspector/status";
 import { LegendPopover } from "@/components/canvas/legend-popover";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -48,10 +49,32 @@ export const StatusExplained: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /legend/i }));
 
-    const waiting = await screen.findByRole("button", { name: /waiting/i });
-    await userEvent.click(waiting);
+    const queueing = await screen.findByRole("button", { name: /queueing/i });
+    await userEvent.click(queueing);
 
-    await expect(waiting).toHaveAttribute("aria-expanded", "true");
+    await expect(queueing).toHaveAttribute("aria-expanded", "true");
     await expect(await screen.findByText(/in-flight requests exceed/i)).toBeVisible();
+  },
+};
+
+/**
+ * The legend calls a status what the rest of the app calls it.
+ *
+ * It did not until 2026-09-04: four of the six rows carried a private gloss
+ * ("Keeping up", "Waiting", "Refusing new work", "Losing requests") that
+ * appeared on no other surface, so a reader who opened the legend to decode an
+ * amber node was taught a word the node itself never uses.
+ *
+ * Asserted against `STATUS_LABEL` rather than against six literals, which is
+ * what makes this a guard rather than a copy: renaming a status in one place
+ * and not the other fails here instead of shipping two vocabularies again.
+ */
+export const SpeaksTheAppsVocabulary: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /legend/i }));
+
+    for (const label of Object.values(STATUS_LABEL)) {
+      await expect(await screen.findByRole("button", { name: label })).toBeVisible();
+    }
   },
 };

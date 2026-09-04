@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { BACKGROUND_TONE, STATUS_COLOUR } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
+import { STATUS_LABEL } from "./inspector/status";
 import { WeaveSwatch } from "./weave-swatch";
 
 /**
@@ -35,7 +36,6 @@ import { WeaveSwatch } from "./weave-swatch";
  */
 interface StatusRowProps {
   level: keyof typeof STATUS_COLOUR;
-  meaning: string;
 }
 
 export function LegendPopover() {
@@ -56,8 +56,8 @@ export function LegendPopover() {
           segment panel use, and it stays open while a reader looks at the board.
         */}
         <LegendSection title="Status">
-          {STATUS_KEY.map(({ level, meaning }) => (
-            <StatusRow key={level} level={level} meaning={meaning} />
+          {STATUS_KEY.map((level) => (
+            <StatusRow key={level} level={level} />
           ))}
         </LegendSection>
 
@@ -112,21 +112,33 @@ export function LegendPopover() {
 }
 
 /**
- * The ramp, named — the six colours `STATUS_COLOUR` declares, in the order it
- * declares them, which is already worst-to-best-to-off-ramp.
+ * The ramp — the six colours `STATUS_COLOUR` declares, in the order it declares
+ * them, which is already worst-to-best-to-off-ramp.
+ *
+ * **The words are `STATUS_LABEL`'s, which is the app's.** They were a private
+ * set until 2026-09-04 — "Keeping up", "Waiting", "Refusing new work", "Losing
+ * requests" — and four of the six disagreed with what every other surface says
+ * about the same status. A reader opened the legend to learn what amber meant,
+ * was told "Waiting", selected the node and read "Queueing". The legend is the
+ * one place whose whole job is decoding the rest of the interface, so it is the
+ * one place that cannot use its own vocabulary.
+ *
+ * Nothing was lost by dropping them. The plain-English gloss was never the
+ * explanation — `STATUS_MEANING` is, it is a sentence rather than two words,
+ * and the row expands to it. What the gloss added was a second name.
  *
  * A node's words, not an edge's. "retrying" names an attempt count that only
  * exists on a track, and forcing one wording to cover both would blur a
  * distinction the engine itself keeps apart — `node-badges.ts` and
  * `edge-marks.ts` are two modules for exactly that reason.
  */
-const STATUS_KEY: { level: keyof typeof STATUS_COLOUR; meaning: string }[] = [
-  { level: "healthy", meaning: "Keeping up" },
-  { level: "queueing", meaning: "Waiting" },
-  { level: "shedding", meaning: "Refusing new work" },
-  { level: "saturated", meaning: "Losing requests" },
-  { level: "down", meaning: "Down" },
-  { level: "idle", meaning: "Nothing moving" },
+const STATUS_KEY: (keyof typeof STATUS_COLOUR)[] = [
+  "healthy",
+  "queueing",
+  "shedding",
+  "saturated",
+  "down",
+  "idle",
 ];
 
 function LegendSection({ title, children }: { title: string; children: ReactNode }) {
@@ -145,7 +157,7 @@ function LegendRow({ children }: { children: ReactNode }) {
 }
 
 /** One status, and the sentence behind it — on request, in place. */
-function StatusRow({ level, meaning }: StatusRowProps) {
+function StatusRow({ level }: StatusRowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dot = cn("size-2.5 shrink-0 rounded-full", BACKGROUND_TONE[STATUS_COLOUR[level]]);
 
@@ -160,7 +172,7 @@ function StatusRow({ level, meaning }: StatusRowProps) {
         className="-mx-1 flex items-center gap-2 rounded-sm px-1 py-0.5 text-left text-sm transition-colors outline-none hover:bg-accent/40 focus-ring"
       >
         <span aria-hidden className={dot} />
-        <span className="flex-1 text-muted-foreground">{meaning}</span>
+        <span className="flex-1 text-muted-foreground">{STATUS_LABEL[level]}</span>
         <ChevronDown
           aria-hidden
           className={cn(
