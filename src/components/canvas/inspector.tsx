@@ -4,6 +4,7 @@ import { edgeById, nodeById } from "kzkt/design/lookup";
 
 import { useDesign } from "./design-provider";
 import { ArrangePanel } from "./inspector/arrange-panel";
+import { ComponentPanel } from "./inspector/component-panel";
 import { EdgePanel } from "./inspector/edge-panel";
 import { GroupPanel } from "./inspector/group-panel";
 import { NodePanel } from "./inspector/node-panel";
@@ -21,6 +22,13 @@ import { useSolution } from "./solution-provider";
  * properties — and a tool that makes them harder to reach than a replica count
  * has quietly decided they matter less.
  *
+ * **It also describes what is not there yet.** The palette highlights a
+ * catalogue entry, and this states what one IS — summary, caveats and the
+ * registry's declared figures — before anything has been placed. That branch
+ * wins while the palette is open, because the palette is a dialog over
+ * everything and the selection behind it is not what the reader is looking at.
+ * `inspector/component-panel.tsx` has why the palette does not show it itself.
+ *
  * **The empty state is a sentence now, and it is nearly unreachable.** It used
  * to hold the traffic sweep, on the argument that "nothing selected" was a dead
  * end and a question about the whole design was what belonged there. The panel
@@ -31,6 +39,7 @@ import { useSolution } from "./solution-provider";
  */
 export function Inspector() {
   const selection = useInteraction((state) => state.selection);
+  const previewedComponent = useInteraction((state) => state.previewedComponent);
   const solution = useSolution();
 
   // Narrower than the whole design: each only re-renders when the selected
@@ -47,6 +56,14 @@ export function Inspector() {
   const group = useDesign((state) =>
     groupId ? state.design.groups?.find((each) => each.id === groupId) : undefined,
   );
+
+  /*
+   * The palette wins while it is open, and it is a dialog over everything, so
+   * describing the selection behind it would be describing something the reader
+   * cannot see. It clears when the palette closes and the selection is back.
+   */
+  const previewed = previewedComponent ? components.get(previewedComponent) : undefined;
+  if (previewed) return <ComponentPanel key={previewed.id} component={previewed} />;
 
   // Several nodes have no shared numbers to report, so the panel answers the
   // one question a SET can answer — where they sit. Ahead of the node case

@@ -29,7 +29,7 @@ import {
 } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { PaletteBrief } from "./palette-brief";
+import { PalettePreview } from "./palette-preview";
 import { components } from "./registry";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -393,7 +393,7 @@ function PaletteBody() {
           ))}
         </CommandList>
 
-        <PaletteBrief byValue={byValue} />
+        <PalettePreview byValue={byValue} />
       </div>
 
       {/* `-mx-1 -mb-1` past `Command`'s own padding, so the bar meets the

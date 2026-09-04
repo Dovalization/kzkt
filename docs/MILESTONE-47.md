@@ -131,25 +131,40 @@ Nothing is released, so that cost nothing; after a release it is a migration.
 components since they were written, and were readable in **no surface at all**. You chose a
 component by its name and found out what it does by placing it and reading the inspector.
 
-It is a pane beside the list, always there, with nothing to press.
+**The palette does not show them. The inspector does.**
 
-**Two shapes were built before that one, and each lost for a reason worth keeping.** First a
-strip at the foot of the dialog: two lines standing — the sharpest caveat and the figures —
-with the rest behind `⌥⏎`. That is the shape the scoping artifact picked, and it was wrong
-twice. The strip takes height from the list it sits under, which is the space the palette
-exists to show. And **a toggle makes a reader ask for something they wanted by default** —
-the detail is not an advanced view, it is the reason to read a catalogue at all.
+Four shapes were built inside the palette first, and each lost to a rule the next one had
+to keep:
 
-Ruling out vertical cost and ruling out a toggle leaves horizontal and always-on, which is
-the pane. The dialog is `44rem` instead of `28rem` for it, taken knowingly: reading is what
-the pane is for.
+| Shape                               | Lost to                                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| a strip at the foot, `⌥⏎` to expand | it took height from the nineteen rows the palette exists to show — and **a toggle makes a reader ask for something they wanted by default** |
+| a column inside the dialog          | fixed both, and cost `44rem` — a document window for a control whose job is to place a node in two seconds                                  |
+| the same column at 50/50            | better proportions, same objection                                                                                                          |
+| a card floating beside the dialog   | costs the palette nothing and reads as a second surface with no home                                                                        |
 
-Inside it, the prose scrolls and **the figures do not**. A component with four caveats would
-otherwise push its own numbers out of the pane, and the numbers are the half a reader came
-to compare. The pane keeps its width with nothing highlighted, and `Command` keeps a fixed
-height, so neither the box nor the column ever resizes under the cursor.
+The common factor in all four is a paragraph of prose beside a two-second picker. The fix
+was not a fifth arrangement of it.
 
-`⌥⏎` is gone with the toggle, and the key family is `⏎` place, `⇧⏎` star, `⌥S` starred.
+**The inspector already is the surface for "what is this thing".** It has the room, it has
+the reader's attention when they care, and it states a figure the one way `Reading` states
+figures. So the palette says which catalogue entry it is pointing at — `previewedComponent`
+on the interaction store — and `inspector/component-panel.tsx` says what one IS. That branch
+wins over the selection while the palette is open, because the palette is a dialog over
+everything and the selection behind it is not what the reader is looking at.
+
+The sidebar opens for it too. `SelectionDrivenSidebar` used to open on a selection; it opens
+on a SUBJECT now, and a highlighted catalogue entry is one — a panel that stayed shut through
+the palette would put a component's caveats behind a control nobody opens mid-flow.
+
+`PalettePreview` draws nothing at all. It exists because `useCommandState` only works inside
+`Command`, and it clears the field on unmount so closing the palette hands the panel back to
+whatever was selected behind it.
+
+The tier marks are `ConfidenceMark`, the same ones the node panel uses, so a `rule_of_thumb`
+throughput reads as one in both places.
+
+`⌥⏎` went with the toggle. The key family is `⏎` place, `⇧⏎` star, `⌥S` starred.
 
 The tier mark is `ConfidenceMark`, the same one the inspector uses, so a `rule_of_thumb`
 throughput reads as one here too. The pane is `aria-live="polite"` and outside the listbox,
@@ -220,8 +235,12 @@ row on screen. It reads `cmdk`'s filtered count now.
 
 - **Drop-at-the-pointer**, if the modal turns out to be the wrong trade. It needs a
   non-modal variant, not a re-introduction of the dock.
-- **The pane is `hidden` below `md`.** A narrow viewport gets the list and no detail, rather
-  than a squeezed list — the palette's own job wins. Nothing yet says so on screen.
+- **The palette and the inspector can overlap on a narrow viewport.** The dialog is centred
+  and the panel is a right sidebar; on a wide screen they do not meet. Not yet looked at
+  below `md`.
+- **Placement is still at the camera focus.** A placement MODE — the cursor carrying a
+  transient node, click to place, Escape to cancel — is scoped and not built. It is also
+  the shape manual edge drawing would use.
 - **A second toggle** would earn `aria-pressed` on the `outline` and `secondary` button
   variants; only `ghost` has it.
 - **`ImportForm.stories.tsx` is flaky** — two failures in one run, green in the three

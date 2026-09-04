@@ -158,18 +158,26 @@ export function Workspace({ account, scene, provenance, readOnly = false }: Work
  * `onOpenChange` keeps the toggle in `InspectorToggle` working between changes.
  */
 function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
-  const hasSelection = useInteraction(
+  /*
+   * Two things give the panel something to say, and the palette is the second.
+   * A highlighted catalogue entry is not a selection — nothing is placed — but
+   * it is the one thing the reader is looking at while the palette is open, and
+   * a panel that stayed shut through it would put a component's caveats behind
+   * a control nobody opens mid-flow.
+   */
+  const hasSubject = useInteraction(
     (state) =>
-      state.selection.nodes.size + state.selection.edges.size + state.selection.groups.size > 0,
+      state.selection.nodes.size + state.selection.edges.size + state.selection.groups.size > 0 ||
+      state.previewedComponent !== undefined,
   );
   // Closed on arrival: nothing is selected, so there is nothing to show, and an
   // empty panel over a quarter of the board is worse than no panel.
   const [isOpen, setIsOpen] = useState(false);
-  const [lastSelection, setLastSelection] = useState(hasSelection);
+  const [lastSubject, setLastSubject] = useState(hasSubject);
 
-  if (lastSelection !== hasSelection) {
-    setLastSelection(hasSelection);
-    setIsOpen(hasSelection);
+  if (lastSubject !== hasSubject) {
+    setLastSubject(hasSubject);
+    setIsOpen(hasSubject);
   }
 
   return (

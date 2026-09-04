@@ -206,6 +206,15 @@ export interface InteractionState {
    * data.
    */
   isPaletteOpen: boolean;
+  /**
+   * The component the palette is pointing at, which the inspector describes.
+   *
+   * A component rather than a node, and that is the whole of what makes it a
+   * separate field: nothing has been placed, so there is no selection to hang
+   * it on and no `NodeState` to report. The palette says which catalogue entry
+   * is highlighted; the inspector already knows how to state what one IS.
+   */
+  previewedComponent: string | undefined;
   setCamera: (camera: Camera) => void;
   /** Ask the board to frame the whole design. See `framingRequest`. */
   requestFraming: () => void;
@@ -236,6 +245,7 @@ export interface InteractionState {
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
   setPaletteOpen: (open: boolean) => void;
+  setPreviewedComponent: (componentId: string | undefined) => void;
 }
 
 export type InteractionStore = StoreApi<InteractionState>;
@@ -319,6 +329,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // Closed. It is a dialog over the middle of the board, so leaving it up
       // would mean the board opens with its own canvas covered.
       isPaletteOpen: false,
+      previewedComponent: undefined,
 
       setCamera: (next) => set({ camera: next }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
@@ -359,6 +370,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setSnapStep: (step) => set({ snapStep: step }),
 
       setPaletteOpen: (open) => set({ isPaletteOpen: open }),
+
+      setPreviewedComponent: (componentId) => set({ previewedComponent: componentId }),
     };
   });
 }

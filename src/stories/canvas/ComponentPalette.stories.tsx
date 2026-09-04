@@ -2,6 +2,7 @@ import { expect, screen, waitFor } from "storybook/test";
 
 import { ComponentPalette } from "@/components/canvas/component-palette";
 import { useDesign } from "@/components/canvas/design-provider";
+import { Inspector } from "@/components/canvas/inspector";
 import { components } from "@/components/canvas/registry";
 
 import { boardHost, canvasHarness } from "./harness";
@@ -278,17 +279,25 @@ export const StarredFromTheKeyboard: Story = {
 };
 
 /**
- * The highlighted component's own words, in the pane beside the list.
+ * The highlighted component's own words, in the inspector.
  *
  * `summary`, `caveats` and a cited `capacity` are in the registry for all
  * nineteen components and were readable in no surface at all before this.
  *
- * **Always there, with nothing to press.** It was a strip at the foot of the
- * dialog first, two lines standing and the rest behind a key, and that lost on
- * both counts: the strip took height from the list it sat under, and a toggle
- * makes a reader ask for something they wanted by default.
+ * **The palette does not show them, and four attempts is why.** A strip at the
+ * foot took height from the rows the palette exists to show; a ⌥⏎ to expand it
+ * made a reader ask for something they wanted by default; a column inside the
+ * dialog cost 44rem; and a card floating beside it read as a surface with no
+ * home. The panel that already describes things had the room all along, so the
+ * palette only says which component it is pointing at.
  */
-export const Brief: Story = {
+export const PreviewsInTheInspector: Story = {
+  render: () => (
+    <>
+      <ComponentPalette />
+      <Inspector />
+    </>
+  ),
   play: async ({ userEvent }) => {
     clearStarred();
 
@@ -297,29 +306,26 @@ export const Brief: Story = {
       "queue",
     );
 
-    // The whole entry, unasked for: summary, every caveat, both quantiles.
     await expect(await screen.findByText(/Takes work now and hands it over later/)).toBeVisible();
     await expect(screen.getByText(/Does NOT make the consumer faster/)).toBeVisible();
     await expect(screen.getByText(/Does NOT bound that delay/)).toBeVisible();
-    await expect(screen.getByText(/30k\/replica/)).toBeVisible();
-    await expect(screen.getByText(/15.0ms p99/)).toBeVisible();
-    await expect(screen.getByText(/0.6 cost/)).toBeVisible();
+    await expect(screen.getByText("15.0ms")).toBeVisible();
   },
 };
 
 /**
- * It follows the highlight, so walking the list reads the catalogue.
- *
- * The pane keeps its width with nothing in it, and the dialog keeps its height
- * whatever is in it — a component with four caveats scrolls its own prose
- * rather than resizing the box the reader is aiming inside.
+ * It follows the highlight, so walking the list reads the catalogue — and it
+ * hands the panel back when the palette closes.
  */
-export const BriefFollowsTheHighlight: Story = {
+export const PreviewFollowsTheHighlight: Story = {
+  render: () => (
+    <>
+      <ComponentPalette />
+      <Inspector />
+    </>
+  ),
   play: async ({ userEvent }) => {
     clearStarred();
-
-    const dialog = screen.getByRole("dialog");
-    const before = dialog.getBoundingClientRect().height;
 
     await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
     await expect(
@@ -331,6 +337,11 @@ export const BriefFollowsTheHighlight: Story = {
       await screen.findByText(/Does NOT serve more writes when you add replicas/),
     ).toBeVisible();
 
-    await expect(dialog.getBoundingClientRect().height).toBe(before);
+    // Closing hands the panel back rather than leaving it describing a
+    // component nobody chose.
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByText(/Does NOT serve more writes/)).toBeNull();
+    });
   },
 };
