@@ -26,6 +26,7 @@ import {
 
 import { BoardContextMenu } from "./board-context-menu";
 import { ComponentPalette } from "./component-palette";
+import { readInsertionCounts, recordInsertion } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
@@ -427,13 +428,34 @@ export function Board() {
       `added ${component.name}`,
     );
 
+    // Recorded against the SOURCE archetype, so the habit transfers: what
+    // somebody usually hangs off a service is the same in every design they
+    // open. `component-preferences.ts` has why it is not the node id.
+    const from = sourceComponent(request)?.archetype;
+    if (from) recordInsertion(from, component.id);
+
     setInsertion(undefined);
   };
 
-  const accepts = (request: InsertionRequest) => {
+  /** The component behind the port being dragged from, if it resolves. */
+  const sourceComponent = (request: InsertionRequest) => {
     const node = nodeById(designStore.getState().design, request.fromNode);
-    const component = node ? components.get(node.component) : undefined;
-    return component?.ports.out?.find((port) => port.key === request.fromPort)?.accepts;
+    return node ? components.get(node.component) : undefined;
+  };
+
+  const accepts = (request: InsertionRequest) =>
+    sourceComponent(request)?.ports.out?.find((port) => port.key === request.fromPort)?.accepts;
+
+  /**
+   * What has been inserted from an archetype like this one before.
+   *
+   * Read at menu time rather than held in state: it changes when the menu is
+   * used, and a copy taken on mount would rank the second insertion by what was
+   * true before the first.
+   */
+  const usedHere = (request: InsertionRequest) => {
+    const archetype = sourceComponent(request)?.archetype;
+    return archetype ? readInsertionCounts(archetype) : undefined;
   };
 
   const dismiss = () => {
@@ -450,6 +472,7 @@ export function Board() {
         <InsertionMenu
           components={componentList}
           accepts={accepts(insertion)}
+          usedHere={usedHere(insertion)}
           at={insertion.atScreen}
           onChoose={(component) => {
             insertComponent(component, insertion);

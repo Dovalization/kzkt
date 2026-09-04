@@ -36,6 +36,11 @@ interface InsertionMenuProps {
   components: ComponentDefinition[];
   /** The dragged port's `accepts`, if it declared any. */
   accepts: readonly Archetype[] | undefined;
+  /**
+   * How often each component has been inserted from an archetype like this one,
+   * in this browser. Absent where the source node does not resolve.
+   */
+  usedHere: ReadonlyMap<string, number> | undefined;
   /** Board-relative, where the drag was released. */
   at: { x: number; y: number };
   onChoose: (component: ComponentDefinition) => void;
@@ -45,6 +50,7 @@ interface InsertionMenuProps {
 export function InsertionMenu({
   components,
   accepts,
+  usedHere,
   at,
   onChoose,
   onDismiss,
@@ -114,17 +120,39 @@ export function InsertionMenu({
     };
   }, [onDismiss]);
 
+  /**
+   * What you have actually reached for here, above what the registry suggests.
+   *
+   * `accepts` is the registry's opinion about what connects to what: a good
+   * default, and a fixed one. A count of your own insertions from this
+   * archetype is better the moment there is one, because it is about you rather
+   * than about the catalogue — and it is empty on a first run, which is exactly
+   * when `accepts` is the only thing worth having.
+   *
+   * It RANKS and never filters, so invariant 7 holds as it always did:
+   * everything stays reachable and "show all" still reveals the rest.
+   */
+  const usedCount = (component: ComponentDefinition) => usedHere?.get(component.id) ?? 0;
+  const isUsed = (component: ComponentDefinition) => usedCount(component) > 0;
+  const used = components.filter(isUsed).sort((left, right) => usedCount(right) - usedCount(left));
+
   const isSuggested = (component: ComponentDefinition) =>
     accepts?.includes(component.archetype) ?? false;
-  const suggested = components.filter(isSuggested);
-  const rest = components.filter((component) => !isSuggested(component));
+  // Used components are lifted OUT of both lists rather than left to appear
+  // twice: a menu listing one component in two places has told somebody there
+  // are two of them.
+  const suggested = components.filter((each) => isSuggested(each) && !isUsed(each));
+  const rest = components.filter((each) => !isSuggested(each) && !isUsed(each));
   // A port with no `accepts`, or one whose suggestions matched nothing, has no
   // ranking to show — so it lists everything rather than an empty menu with a
   // "show all" underneath it.
-  const listed = showAll || suggested.length === 0 ? [...suggested, ...rest] : suggested;
+  const listed =
+    showAll || suggested.length + used.length === 0
+      ? [...used, ...suggested, ...rest]
+      : [...used, ...suggested];
   // Only worth offering when it would reveal something: a port with no
   // `accepts` already lists everything, and so does one that accepts them all.
-  const canShowMore = !showAll && suggested.length > 0 && rest.length > 0;
+  const canShowMore = !showAll && suggested.length + used.length > 0 && rest.length > 0;
 
   return (
     <div
