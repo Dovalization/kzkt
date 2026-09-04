@@ -499,7 +499,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       const layout = cardBodyLayout(renderable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(renderable.position));
 
-      return bodyRows(renderable.state, renderable.component?.archetype).flatMap((row, index) => {
+      return bodyRows(
+        renderable.state,
+        renderable.component?.archetype,
+        renderable.component?.capacity.shedAbove,
+      ).flatMap((row, index) => {
         const slot = layout.rows[index];
         const icon = rowIcon(row);
         if (!slot || !icon) return [];

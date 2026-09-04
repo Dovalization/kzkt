@@ -77,7 +77,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           <section className="flex flex-col gap-1 p-4">
             <Reading
               label={STATUS_LABEL[state.status]}
-              value={formatUtilisation(state.utilisation)}
+              value={formatUtilisation(state.utilisation, component.capacity.shedAbove)}
             />
             {/* Capitalised at the call site, not inside `Reading`. That component also renders
               the WHY panel's derivation terms, which are identifiers lifted out of the

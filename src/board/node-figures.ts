@@ -33,7 +33,13 @@ import type { NodeState } from "kzkt/simulation/output";
 
 interface Figure {
   label: string;
-  read: (state: NodeState) => string | undefined;
+  /**
+   * `shedAbove` is the component's own threshold, and only `usage` reads it —
+   * it is what stops a rounded percentage landing on a line the gauge draws
+   * beside it. Passed rather than resolved here, because `node-figures` knows
+   * nothing about the registry and should not start.
+   */
+  read: (state: NodeState, shedAbove?: number) => string | undefined;
 }
 
 /**
@@ -56,7 +62,8 @@ const USAGE: Figure = {
   // instead of a multiple. `1` is exactly at capacity, so this reads past 100%
   // routinely, which is the point: that is what saturated actually looks like.
   label: "usage",
-  read: (state) => (state.utilisation > 0 ? formatUtilisation(state.utilisation) : undefined),
+  read: (state, shedAbove) =>
+    state.utilisation > 0 ? formatUtilisation(state.utilisation, shedAbove) : undefined,
 };
 
 /**
@@ -287,6 +294,7 @@ export const ROWS = 4;
 export const bodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
+  shedAbove?: number,
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
   // property of the document rather than of a run, and `stepperLayout` is pinned to row
@@ -295,7 +303,7 @@ export const bodyRows = (
   if (!state) return [replicas];
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
-    const value = figure.read(state);
+    const value = figure.read(state, shedAbove);
     return value === undefined ? [] : [{ label: figure.label, value }];
   });
 

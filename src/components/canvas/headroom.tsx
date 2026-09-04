@@ -257,6 +257,15 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
     });
   };
 
+  /**
+   * The threshold the rung's percentage is read against, so a breaking point
+   * cannot print the number of the line it has just crossed.
+   * `shared/lib/format.ts`, `formatUtilisation`.
+   */
+  const toShedThreshold = (nodeId: string): number | undefined =>
+    components.get(design.nodes.find((node) => node.id === nodeId)?.component ?? "")?.capacity
+      .shedAbove;
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
@@ -276,7 +285,10 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
           <HeadroomBar
             key={point.nodeId}
             label={nodeLabel(point.nodeId, design, components)}
-            detail={`${STATUS_VERB[point.status]} · ${formatUtilisation(point.utilisation)}`}
+            detail={`${STATUS_VERB[point.status]} · ${formatUtilisation(
+              point.utilisation,
+              toShedThreshold(point.nodeId),
+            )}`}
             fraction={point.atTrafficFactor / ceiling}
             tone={STATUS_COLOUR[point.status]}
             value={formatFactor(point.atTrafficFactor)}

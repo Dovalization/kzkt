@@ -46,6 +46,29 @@ describe("formatUtilisation", () => {
     expect(formatUtilisation(Number.POSITIVE_INFINITY)).toBe(">999%");
     expect(formatUtilisation(Number.NaN)).toBe(">999%");
   });
+
+  it("does not round a reading onto the shed threshold it has not reached", () => {
+    // `checkout.fan-out`'s ledger at 4x: 89.86% against a `shedAbove` of 0.9,
+    // refusing nothing, printed as `90%` beside a tick drawn at exactly 90%.
+    expect(formatUtilisation(0.8986, 0.9)).toBe("89%");
+    // And the reading that HAS reached it still prints at the line.
+    expect(formatUtilisation(0.9, 0.9)).toBe("90%");
+    expect(formatUtilisation(0.904, 0.9)).toBe("90%");
+  });
+
+  it("does not round a reading onto capacity it has not reached", () => {
+    // The end of the track is a line too, and it needs no component to know it.
+    expect(formatUtilisation(0.996)).toBe("99%");
+    expect(formatUtilisation(1.004)).toBe("100%");
+  });
+
+  it("leaves a reading nowhere near a line exactly where it was", () => {
+    // The rule is about rounding ACROSS a line, not about rounding: everything
+    // between the ticks reads as it always did.
+    expect(formatUtilisation(0.674, 0.9)).toBe("67%");
+    expect(formatUtilisation(0.676, 0.9)).toBe("68%");
+    expect(formatUtilisation(3.2, 0.9)).toBe("320%");
+  });
 });
 
 describe("formatRps", () => {

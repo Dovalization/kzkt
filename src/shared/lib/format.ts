@@ -184,12 +184,46 @@ export const formatErrorRate = (errorRate: number): string => {
 export const isVisibleChange = (delta: number, digits = 0): boolean =>
   Math.abs(Number(delta.toFixed(digits))) > 0;
 
+/** Capacity, as a percentage — the end of the gauge's track. */
+const AT_CAPACITY = 100;
+
+/**
+ * The same side of a line as the number it is rounded from.
+ *
+ * `Math.round` alone printed 89.86% as `90%` beside a `shedAbove` tick at 90%,
+ * so a node refusing nothing read as one sitting on its threshold — and the
+ * tick's whole value is that it stays put while the fill moves past it
+ * (`render/graph-layer.ts`). The same at the end of the track: 99.6% is not
+ * capacity, and a card that says it is has the reader looking for a shed rate
+ * that is zero.
+ *
+ * Both directions rather than a floor, because a floor understates every
+ * reading to fix a few: what is wrong is not rounding up, it is rounding ACROSS.
+ * A value that has reached the line still prints at or above it.
+ */
+const keepOnSide = (rounded: number, exact: number, boundary: number): number => {
+  if (exact < boundary && rounded >= boundary) return Math.ceil(boundary) - 1;
+  if (exact >= boundary && rounded < boundary) return Math.ceil(boundary);
+
+  return rounded;
+};
+
 /**
  * A node's utilisation as a percentage. `1` is exactly at capacity, so this
  * reads past 100% routinely and that is the point.
+ *
+ * `shedAbove` is the component's own, read from the same place the gauge's tick
+ * is so the two cannot disagree — and omitted where there is no tick to compare
+ * against, which is every caller that is not a node's utilisation.
  */
-export const formatUtilisation = (utilisation: number): string => {
-  const percent = Math.round(utilisation * 100);
+export const formatUtilisation = (utilisation: number, shedAbove?: number): string => {
+  const exact = utilisation * 100;
+  const hasShedThreshold = shedAbove !== undefined && shedAbove > 0 && shedAbove < 1;
+  const boundaries = hasShedThreshold ? [shedAbove * 100, AT_CAPACITY] : [AT_CAPACITY];
+  const percent = boundaries.reduce(
+    (rounded, boundary) => keepOnSide(rounded, exact, boundary),
+    Math.round(exact),
+  );
 
   return Number.isFinite(percent) && percent <= MAX_QUOTED_PERCENT
     ? `${percent.toString()}%`

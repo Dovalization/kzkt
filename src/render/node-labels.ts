@@ -288,7 +288,11 @@ export const renderLabels = (
      * index and both left holes — a client's suppressed `usage` stranded `p99` in
      * the right-hand column with nothing beside it.
      */
-    const rows = bodyRows(state, renderable.component?.archetype);
+    const rows = bodyRows(
+      state,
+      renderable.component?.archetype,
+      renderable.component?.capacity.shedAbove,
+    );
 
     labels.rows.forEach(({ label, value }, index) => {
       const slot = layout.rows[index];
