@@ -68,6 +68,7 @@ export function createScenarioSeedDesign(scenario: Scenario): Design {
     title: scenario.title,
     nodes: starter ? starter.nodes : loneEntryNode(),
     edges: starter?.edges ?? [],
+    ...(starter?.groups ? { groups: starter.groups } : {}),
     ...(starter?.layout ? { layout: starter.layout } : {}),
     scenarioId: scenario.id,
   };

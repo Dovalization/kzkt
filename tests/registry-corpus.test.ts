@@ -291,6 +291,12 @@ describe("a malformed rule", () => {
   });
 });
 
+const scenarioOrThrow = (id: string) => {
+  const scenario = loadScenarioRegistry().get(id);
+  if (!scenario) throw new Error(`the corpus should carry \`${id}\``);
+  return scenario;
+};
+
 describe("registry/scenarios", () => {
   it("ships the exercise set, not just the one that proved the pipeline", () => {
     const scenarios = loadScenarioRegistry();
@@ -300,6 +306,7 @@ describe("registry/scenarios", () => {
       "collab.live-room",
       "feed.read-path",
       "ingest.write-path",
+      "region.split",
       "timeline.fan-out",
     ]);
   });
@@ -342,6 +349,22 @@ describe("registry/scenarios", () => {
     [...loadScenarioRegistry().values()].forEach((scenario) =>
       expect(findIntegrityProblems(createScenarioSeedDesign(scenario), components)).toEqual([]),
     );
+  });
+
+  it("carries a starter's groups onto the seeded design", () => {
+    /*
+     * The schema gap that read as a content gap. Three shipped rules key on a
+     * group tag and no scenario could demonstrate any of them, because
+     * `ScenarioDesignStarter` had no `groups` — and Zod strips what it does not
+     * know, so a `groups:` block parsed cleanly and vanished. Asserted on the
+     * SEED rather than the starter, because the seed is what the solver and the
+     * rules actually see.
+     */
+    const seeded = createScenarioSeedDesign(scenarioOrThrow("region.split"));
+    const zones = seeded.groups?.filter((group) => group.tags.includes("trust_zone")) ?? [];
+
+    expect(zones).toHaveLength(2);
+    expect(zones.flatMap((group) => group.children)).toContain("ledger");
   });
 
   it("keys every scenario by its own id", () => {

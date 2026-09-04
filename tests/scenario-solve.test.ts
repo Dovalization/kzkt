@@ -159,6 +159,7 @@ describe.each([
   { id: "checkout.fan-out", rps: 1200, split: [420, 780] },
   { id: "feed.read-path", rps: 4000, split: [3800, 200] },
   { id: "timeline.fan-out", rps: 8000, split: [7920, 80] },
+  { id: "region.split", rps: 6000, split: [5700, 300] },
 ])("$id's declared load", ({ id, rps, split }) => {
   const scenario = scenarioOrThrow(id);
 
@@ -432,5 +433,66 @@ describe("the timeline scenario's starter", () => {
 
     expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
     expect(result.nodes.api?.status).not.toBe("healthy");
+  });
+});
+
+describe("the region scenario's starter", () => {
+  /*
+   * The corpus's first design that declares where its services SIT, and the
+   * first that does not meet its objectives at rest.
+   *
+   * Being over at rest is the premise rather than an accident: the brief says
+   * the p99 has been over since the compute moved, so a starter that met its
+   * budget would contradict its own fiction — which is the actual objection
+   * `docs/MILESTONE-4.5.md` raised against `ingest`'s first draft.
+   */
+  it("declares two trust zones, and the crossing is one edge", () => {
+    const { design } = solveStarter("region.split", 1);
+    const zones = design.groups?.filter((group) => group.tags.includes("trust_zone")) ?? [];
+    const crossing = design.edges.find((edge) => edge.id === "api-ledger");
+
+    expect(zones).toHaveLength(2);
+    expect(crossing?.networkMs).toBe(70);
+    expect(crossing?.mode).toBe("sync");
+  });
+
+  it("is over its budget at rest, and no amount of traffic is why", () => {
+    // A hop is a constant. The p99 is the same at 1x and at 4x, so a reader who
+    // reaches for the traffic slider learns that this one is not about load.
+    const rest = solveStarter("region.split", 1);
+    const busy = solveStarter("region.split", 4);
+
+    expect(statuses(rest.slos)).toEqual({ p99: "fail", errorRate: "pass" });
+    expect(busy.result.system.p99).toBeCloseTo(rest.result.system.p99, 0);
+  });
+
+  it("is met once the crossing stops being on the caller's clock", () => {
+    /*
+     * The repair, and the only kind that works. Two obvious moves do not —
+     * doubling the API tier and serving reads locally both leave the p99 where
+     * it was — and the measured note beside the starter has those figures.
+     */
+    const scenario = scenarioOrThrow("region.split");
+    const design = createScenarioSeedDesign(scenario);
+    const inOneRegion = {
+      ...design,
+      edges: design.edges.map((edge) =>
+        edge.id === "api-ledger" ? { ...edge, networkMs: 0 } : edge,
+      ),
+    };
+    const result = solve(
+      {
+        design: inOneRegion,
+        workload: scenario.workload,
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      { components: COMPONENTS },
+    );
+
+    expect(statuses(gradeSlos(scenario.slos, result.system))).toEqual({
+      p99: "pass",
+      errorRate: "pass",
+    });
   });
 });

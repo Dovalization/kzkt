@@ -1,4 +1,4 @@
-import { Edge, LayoutHint, NodeInstance } from "kzkt/design/design";
+import { Edge, Group, LayoutHint, NodeInstance } from "kzkt/design/design";
 import { SchemaFileBase, Unit } from "kzkt/primitives";
 import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
@@ -82,6 +82,19 @@ export const ScenarioDesignStarter = z.object({
   nodes: z.array(NodeInstance).min(1),
   edges: z.array(Edge),
   layout: z.record(z.string(), LayoutHint).optional(),
+  /**
+   * Zones, ownership, deployments — the boxes a rule can reason across.
+   *
+   * Absent until 2026-09-04, which was a schema gap wearing a content gap's
+   * clothes. Three shipped rules key on a group tag (`network.cross-zone-sync-
+   * call`, `ownership.crosses-into-datastore`, `spof.replicas-share-deployment`)
+   * and no scenario could demonstrate any of them, because a starter had no way
+   * to say a group existed. Worse than merely absent: Zod strips what it does
+   * not know, so a `groups:` block in a scenario file parsed cleanly and
+   * vanished — the same silent-drop failure `CLAUDE.md` names on
+   * `kzkt.config.yaml`.
+   */
+  groups: z.array(Group).optional(),
 });
 export type ScenarioDesignStarter = z.infer<typeof ScenarioDesignStarter>;
 
