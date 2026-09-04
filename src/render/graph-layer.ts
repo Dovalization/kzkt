@@ -21,7 +21,6 @@ import { type Point, type Projector, type WorldRect } from "@/board/projection";
 import { BADGE_LEVEL_COLOUR, isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
-import { strokeFlowDashes } from "./flow-dashes";
 import { PALETTE, themeColour } from "./theme";
 
 import type { EdgeSide } from "@/board/picking";
@@ -672,18 +671,60 @@ const drawSelectionBounds = (graphics: Graphics, projector: Projector, bounds: W
 /**
  * The pending edge's weight and fade.
  *
- * The width is `edge-layer`'s own `EDGE_WIDTH.min` — the thickness an edge with
- * no traffic on it is drawn at — written here rather than imported because a
- * pending line is not a rate ramp and reaching into that module for one end of
- * one scale would tie two unrelated things together. It is a WORLD width, so it
- * is scaled by the projector exactly as a real edge's is; drawn raw it came out
- * a third of the thickness and read as a different kind of object.
+ * A WORLD width, scaled by the projector exactly as a real edge's is — drawn
+ * raw it came out a third of the thickness and read as a different kind of
+ * object.
+ *
+ * **Deliberately NOT `edge-layer`'s `EDGE_WIDTH.min`.** That is the bottom of a
+ * rate ramp, and a pending edge carries no rate at all — so `min` is not the
+ * honest answer to "how thick", it is an answer to a question nobody asked. A
+ * carrying edge on a live board sits around 4.8, and a hairline beside those
+ * reads as a different kind of mark rather than as the edge it is about to be.
+ * What the weight says here is "a connection will be here", not "this much
+ * traffic", so it is picked to sit among them.
  *
  * The alpha matches the ghost card's, so the node and the edge that will reach
  * it fade as one.
  */
-const PENDING_EDGE_WIDTH = 1.6;
+const PENDING_EDGE_WIDTH = 4;
 const PENDING_ALPHA = 0.5;
+
+/** How tightly a pending edge turns, in screen pixels. */
+const CORNER_RADIUS = 10;
+
+/**
+ * A polyline with its corners rounded, as a path on `graphics`.
+ *
+ * `arcTo` takes the corner and the point beyond it and fits a circle of the
+ * given radius into the turn, which is exactly the shape wanted and is the one
+ * primitive that does not need the angles worked out by hand.
+ *
+ * The radius is CLAMPED to half the shorter of the two segments meeting at each
+ * corner. Without that, a short segment between two turns would have both arcs
+ * eat past its middle and the path would double back on itself — which on this
+ * board is not hypothetical: `edgePath` emits a stub of `ORTHOGONAL_STUB` at
+ * each end, and a node dropped close to its source makes exactly that shape.
+ */
+const traceRounded = (graphics: Graphics, points: readonly Point[], radius: number): void => {
+  const [first] = points;
+  const last = points[points.length - 1];
+  if (!first || !last) return;
+
+  graphics.moveTo(first.x, first.y);
+
+  // Every interior point is a corner; the two ends are not.
+  points.slice(1, -1).forEach((corner, offset) => {
+    const previous = points[offset];
+    const next = points[offset + 2];
+    if (!previous || !next) return;
+
+    const before = Math.hypot(corner.x - previous.x, corner.y - previous.y);
+    const after = Math.hypot(next.x - corner.x, next.y - corner.y);
+    graphics.arcTo(corner.x, corner.y, next.x, next.y, Math.min(radius, before / 2, after / 2));
+  });
+
+  graphics.lineTo(last.x, last.y);
+};
 
 /**
  * Which side a loose end arrives on, while there is no node to ask.
@@ -739,7 +780,7 @@ export const renderOverlay = (
     toSide: arrivingSide(pending.fromWorld, pending.toWorld),
   }).map((point) => projector.project(point));
 
-  const [head, ...rest] = path;
+  const [head] = path;
   if (!head) return;
 
   /*
@@ -755,35 +796,30 @@ export const renderOverlay = (
    * at the alpha the ghost node carries, so the pair reads as one unplaced
    * thing rather than as a live edge reaching for a faint box.
    */
-  const width = Math.max(1, PENDING_EDGE_WIDTH * projector.scaleAt(pending.toWorld));
+  /*
+   * SOLID, where a live edge is a moving dash train.
+   *
+   * The dashes were tried and are the wrong borrow: on this board they are the
+   * FLOW, and a train of them — even held still — says traffic where there is
+   * none. A solid line of the same weight is what a real edge is underneath its
+   * flow anyway, so the pending one reads as that edge before anything runs
+   * through it.
+   *
+   * The elbows are rounded by the PATH, not by the stroke's join. A join only
+   * softens the outer side of a corner and leaves the inner one square, which
+   * is what made this read as a right angle beside edges that visibly curve —
+   * a live edge looks round because its dash train walks the corner in short
+   * round-capped segments, and a solid line has to earn it geometrically.
+   */
+  const width = Math.max(1.5, PENDING_EDGE_WIDTH * projector.scaleAt(pending.toWorld));
 
-  graphics.moveTo(head.x, head.y);
-  for (const point of rest) graphics.lineTo(point.x, point.y);
+  traceRounded(graphics, path, CORNER_RADIUS);
   graphics.stroke({
     color: PALETTE.labelDim,
     width,
-    alpha: PENDING_ALPHA * 0.6,
+    alpha: PENDING_ALPHA,
     cap: "round",
     join: "round",
-  });
-
-  /*
-   * The dash train, at a FIXED phase.
-   *
-   * An edge on this board does not read as a line — it reads as a train of
-   * dashes riding one, and a solid stroke at the right thickness still looks
-   * like a different kind of object beside them. Same pattern, same 1.35×
-   * track width, in grey at the ghost's alpha.
-   *
-   * Phase zero rather than the clock: the dashes are what an edge LOOKS like,
-   * and the motion is what says traffic is going down it. Nothing is going down
-   * a connection that does not exist yet, so it holds still.
-   */
-  strokeFlowDashes(graphics, path, {
-    phase: 0,
-    color: PALETTE.labelDim,
-    width: width * 1.35,
-    alpha: PENDING_ALPHA,
   });
 
   const tip = projector.project(pending.toWorld);
