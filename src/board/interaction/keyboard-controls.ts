@@ -271,11 +271,29 @@ export function attachKeyboardControls({
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (isTyping(event.target)) return;
-
     // `metaKey` on a Mac and `ctrlKey` everywhere else. Both are accepted on
     // both platforms rather than sniffed, because getting it wrong is silent.
     const isAccel = event.metaKey || event.ctrlKey;
+
+    /*
+     * The component palette, on the shortcut a command palette has everywhere.
+     *
+     * ABOVE the typing guard, and that placement is the point: what this opens
+     * is a search field, so it has to work from inside one — including from the
+     * inspector, where somebody naming a node reaches for the next component.
+     *
+     * `event.code` rather than `event.key`: with Shift held, `key` is `"P"`,
+     * and a Mac layout can deliver `"π"` instead. The physical key is the thing
+     * being pressed either way.
+     */
+    if (isAccel && event.shiftKey && event.code === "KeyP") {
+      event.preventDefault();
+      const { isPaletteOpen, setPaletteOpen } = interaction.getState();
+      setPaletteOpen(!isPaletteOpen);
+      return;
+    }
+
+    if (isTyping(event.target)) return;
 
     if (isAccel && event.key.toLowerCase() === "z") {
       event.preventDefault();

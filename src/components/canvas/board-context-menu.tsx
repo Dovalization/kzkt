@@ -4,6 +4,7 @@ import {
   BringToFront,
   Copy,
   Group,
+  PlusSquare,
   SendToBack,
   SquareDashedMousePointer,
   Trash2,
@@ -104,6 +105,11 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         selection.groups.has(group.id) || group.children.some((id) => selection.nodes.has(id)),
     ),
   );
+
+  /** Show the catalogue, with the cursor already in its search field. */
+  const addNode = () => {
+    interaction.getState().setPaletteOpen(true);
+  };
 
   /** The one item for bare board, and the only one here that is not an edit. */
   const selectAll = () => {
@@ -251,6 +257,19 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
             Select all
           </ContextMenuItem>
         )}
+        <ContextMenuSeparator />
+        {/*
+          Opens the palette rather than adding anything, and the wording is
+          deliberate about that. A right-click has a point on the board, so "Add
+          node" could reasonably drop one there — but which one, and a menu of
+          nineteen components inside a context menu is the browse this palette
+          exists to be. What the item does is take you to the catalogue, and a
+          drag from there is what puts a node where you want it.
+        */}
+        <ContextMenuItem onClick={addNode}>
+          <PlusSquare />
+          Add node
+        </ContextMenuItem>
         <ContextMenuSeparator />
         {/*
           Always shown, because it is about the BOARD rather than about what was

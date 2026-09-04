@@ -196,6 +196,16 @@ export interface InteractionState {
    * each step divides the next.
    */
   snapStep: SnapStep;
+  /**
+   * Whether the component palette is open.
+   *
+   * Here rather than in the palette's own `useState` because nothing that opens
+   * it is anywhere near it in the tree — the Cmd/Ctrl+Shift+P shortcut lives on
+   * a window listener and Add node lives in the board's context menu. UI state
+   * on the same carve-out `snapStep` sits in: which panel is open is not Design
+   * data.
+   */
+  isPaletteOpen: boolean;
   setCamera: (camera: Camera) => void;
   /** Ask the board to frame the whole design. See `framingRequest`. */
   requestFraming: () => void;
@@ -225,6 +235,7 @@ export interface InteractionState {
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
+  setPaletteOpen: (open: boolean) => void;
 }
 
 export type InteractionStore = StoreApi<InteractionState>;
@@ -305,6 +316,9 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       isRunning: true,
       gesture: { kind: "idle" },
       snapStep: GRID_STEP,
+      // Closed. It is a dialog over the middle of the board, so leaving it up
+      // would mean the board opens with its own canvas covered.
+      isPaletteOpen: false,
 
       setCamera: (next) => set({ camera: next }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
@@ -343,6 +357,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setHovered: (hovered) => set({ hovered }),
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),
+
+      setPaletteOpen: (open) => set({ isPaletteOpen: open }),
     };
   });
 }

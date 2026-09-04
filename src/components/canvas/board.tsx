@@ -25,6 +25,7 @@ import {
 } from "@/render/board-view";
 
 import { BoardContextMenu } from "./board-context-menu";
+import { ComponentPalette } from "./component-palette";
 import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
@@ -444,6 +445,7 @@ export function Board() {
       <StatusBadgeTooltip hostRef={hostRef} />
       <EdgeOverlayPanel hostRef={hostRef} />
       <ScenarioLog />
+      <ComponentPalette />
       {insertion && (
         <InsertionMenu
           components={componentList}

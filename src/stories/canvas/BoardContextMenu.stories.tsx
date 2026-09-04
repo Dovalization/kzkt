@@ -20,10 +20,11 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * mechanism undo, diff and history are built on, which is why none of them is
  * an ad-hoc mutation with a bespoke inverse.
  *
- * One item is not: **Snap to grid sets a board PREFERENCE**, not the document.
- * It is always shown, because it is about the board rather than about what was
- * right-clicked, and it is the reason a story here opens the menu at all —
- * without that, the menu content exists in no story and axe never sees it.
+ * Two are not. **Snap to grid sets a board PREFERENCE**, not the document, and
+ * it is the reason a story here opens the menu at all — without that, the menu
+ * content exists in no story and axe never sees it. **Add node opens the
+ * component palette** and adds nothing by itself; which component, and where,
+ * are questions a menu of nineteen entries is the wrong shape for.
  */
 const meta = {
   title: "Canvas/BoardContextMenu",
@@ -100,4 +101,23 @@ export const OneNode: Story = {
 export const AnEdge: Story = {
   decorators: [canvasHarness({ scene: designScene(), edgeId: EDGE.ordersToRecords })],
   render: onBoard,
+};
+
+/**
+ * Add node, which is a route to the palette rather than an edit.
+ *
+ * Always shown, like Snap to grid and for the same reason: it is about the
+ * board rather than about whatever was right-clicked.
+ */
+export const AddNode: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  render: onBoard,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: canvas.getByText(/right-click anywhere/i),
+    });
+
+    await expect(await screen.findByRole("menuitem", { name: "Add node" })).toBeVisible();
+  },
 };

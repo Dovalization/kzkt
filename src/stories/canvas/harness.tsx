@@ -248,6 +248,8 @@ interface Seeded {
    * the board would have written.
    */
   hovered?: Hovered;
+  /** Opens the component palette, which is closed until something triggers it. */
+  paletteOpen?: boolean;
   /** Which point in the log the diff is pinned against. */
 }
 
@@ -264,19 +266,21 @@ function Seed({
   groupId,
   trafficFactor,
   hovered,
+  paletteOpen,
   children,
 }: Seeded & { children: ReactNode }) {
   const interaction = useInteractionStore();
 
   useEffect(() => {
-    const { setSelection, setTrafficFactor, setHovered } = interaction.getState();
+    const { setSelection, setTrafficFactor, setHovered, setPaletteOpen } = interaction.getState();
 
     if (trafficFactor !== undefined) setTrafficFactor(trafficFactor);
     if (hovered !== undefined) setHovered(hovered);
+    if (paletteOpen !== undefined) setPaletteOpen(paletteOpen);
     if (edgeId) setSelection(selectEdge(edgeId));
     else if (groupId) setSelection(selectGroup(groupId));
     else if (nodeId) setSelection(selectNodes([nodeId]));
-  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered]);
+  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered, paletteOpen]);
 
   return children;
 }
@@ -308,6 +312,7 @@ export const canvasHarness = (
         {...(options.groupId !== undefined && { groupId: options.groupId })}
         {...(options.trafficFactor !== undefined && { trafficFactor: options.trafficFactor })}
         {...(options.hovered !== undefined && { hovered: options.hovered })}
+        {...(options.paletteOpen !== undefined && { paletteOpen: options.paletteOpen })}
       >
         <div className={options.className ?? ""}>
           <Story />
