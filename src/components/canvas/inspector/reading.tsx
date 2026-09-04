@@ -1,12 +1,16 @@
 import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
+import type { ReactNode } from "react";
+
 interface ReadingProps {
   label: string;
   /** Pre-formatted, including its unit. This decides layout, never precision. */
   value: string;
   /** Draws the value as a consequence rather than a fact. */
   isWorse?: boolean;
+  /** A mark beside the label — how good the registry's figure is, where it is soft. */
+  mark?: ReactNode;
 }
 
 /**
@@ -17,10 +21,13 @@ interface ReadingProps {
  * string copied around: a stack of readings that disagree about alignment
  * reads as unrelated facts instead of one measurement.
  */
-export function Reading({ label, value, isWorse = false }: ReadingProps) {
+export function Reading({ label, value, isWorse = false, mark }: ReadingProps) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
+        {label}
+        {mark}
+      </span>
       <span className={cn("font-mono text-sm", isWorse && TEXT_TONE[STATUS_COLOUR.saturated])}>
         {value}
       </span>

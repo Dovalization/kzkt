@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
   capitaliseLabel,
+  formatCostUnits,
   formatErrorRate,
   formatLatency,
   formatRps,
@@ -17,7 +18,7 @@ import {
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { BlastRadius } from "./blast-radius";
-import { toSoftTier } from "./confidence-mark";
+import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
 import { Reading } from "./reading";
@@ -55,6 +56,16 @@ const openingCeiling = (replicas: number): number => Math.max(replicas * 4, repl
 
 export function NodePanel({ node, component, state }: NodePanelProps) {
   const store = useDesignStore();
+  /*
+   * How good the cost weight is, read by the capacity field's own name.
+   *
+   * `costUnits` has no param and no `SolverField`, so no design can override it
+   * — which is exactly the case `toTermSoftTier` is conservative for, and here
+   * it is unconditionally the registry's own figure. Fifteen of the eighteen
+   * are a rule of thumb and say so; the three that are a published price carry
+   * no mark. `docs/MODEL.md` §5.1.
+   */
+  const costTier = toTermSoftTier(component, "costUnits");
 
   return (
     <div className="flex flex-col">
@@ -117,6 +128,15 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               adjacent rows both saying `queue` would have made the pair worse
               rather than better. */}
             <Reading label={capitaliseLabel("backlog")} value={formatRps(state.queueDepth)} />
+            {/* The fleet's weight, not one replica's — `toCapacity` has already
+              multiplied by `replicas`, so this moves when a scaler grows the
+              node. Last in the section because it is the one figure here that
+              is about what is provisioned rather than what is happening. */}
+            <Reading
+              label={capitaliseLabel("cost")}
+              value={`${formatCostUnits(state.costUnits)} units`}
+              mark={costTier && <ConfidenceMark {...costTier} />}
+            />
           </section>
         </>
       )}

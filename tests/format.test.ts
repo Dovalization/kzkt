@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   capitaliseLabel,
   ERROR_FLOOR,
+  formatCostUnits,
   formatErrorRate,
   formatLatency,
   formatRps,
@@ -282,5 +283,26 @@ describe("isVisibleChange", () => {
   it("takes the digits the caller prints at", () => {
     expect(isVisibleChange(0.0001 * 100, 1)).toBe(false);
     expect(isVisibleChange(0.001 * 100, 1)).toBe(true);
+  });
+});
+
+describe("formatCostUnits", () => {
+  it("prints a weight at the precision it was authored with", () => {
+    // The registry states `3` and `1.85`. Padding the first to `3.00` would
+    // imply it was measured to the same place, and it was not.
+    expect(formatCostUnits(3)).toBe("3");
+    expect(formatCostUnits(1.85)).toBe("1.85");
+    expect(formatCostUnits(0.25)).toBe("0.25");
+  });
+
+  it("rounds a summed fleet rather than printing its float", () => {
+    // A total is `costUnits x replicas` summed over nodes, so it arrives with
+    // whatever binary floating point left on it.
+    expect(formatCostUnits(1.6500000000000001)).toBe("1.65");
+    expect(formatCostUnits(24.400000000000002)).toBe("24.4");
+  });
+
+  it("says nothing rather than NaN", () => {
+    expect(formatCostUnits(Number.NaN)).toBe("—");
   });
 });

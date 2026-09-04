@@ -230,6 +230,17 @@ export const formatUtilisation = (utilisation: number, shedAbove?: number): stri
     : `>${String(MAX_QUOTED_PERCENT)}%`;
 };
 
+/**
+ * A dimensionless cost weight, at the precision it is authored with.
+ *
+ * Two decimals at most and trailing zeros dropped, because the registry states
+ * `1.85` and `3` and a column showing `1.85` beside `3.00` implies the second
+ * was measured to the same place. `scenario/slo.ts` is still the only place a
+ * currency appears — this is the unit, not a bill.
+ */
+export const formatCostUnits = (costUnits: number): string =>
+  Number.isFinite(costUnits) ? String(Number(costUnits.toFixed(2))) : "—";
+
 /** Largest first, so the first match is the right one. */
 const RATE_UNITS = [
   { scale: 1e6, suffix: "M" },
