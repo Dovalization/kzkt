@@ -1,8 +1,12 @@
+import { expect, within } from "storybook/test";
+
 import { DerivationPanel } from "@/components/canvas/inspector/derivation-panel";
+import { components } from "@/components/canvas/registry";
 
 import { canvasHarness, NODE, solveSeeded } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Derivation } from "kzkt/simulation/output";
 
 /**
@@ -38,15 +42,57 @@ const traceOrThrow = (id: string, trafficFactor: number): Derivation => {
   return trace;
 };
 
+/**
+ * The component behind a seeded node, for the confidence mark beside a term
+ * that names one of its registry figures.
+ */
+const componentOrThrow = (componentId: string): ComponentDefinition => {
+  const component = components.get(componentId);
+  if (!component) throw new Error(`the registry should carry \`${componentId}\``);
+  return component;
+};
+
 /** An app server keeping up. */
-export const Healthy: Story = { args: { derivation: traceOrThrow(NODE.orders, 1) } };
+export const Healthy: Story = {
+  args: {
+    derivation: traceOrThrow(NODE.orders, 1),
+    component: componentOrThrow("compute.app_server"),
+  },
+};
 
 /** The same node at twelve times the traffic, so the terms carry different weight. */
-export const UnderLoad: Story = { args: { derivation: traceOrThrow(NODE.orders, 12) } };
+export const UnderLoad: Story = {
+  args: {
+    derivation: traceOrThrow(NODE.orders, 12),
+    component: componentOrThrow("compute.app_server"),
+  },
+};
 
 /**
  * A datastore, whose contributing edges are the interesting half — the
  * per-edge shares are clickable, which is how a reader gets from a number back
  * to the thing that caused it.
  */
-export const Datastore: Story = { args: { derivation: traceOrThrow(NODE.records, 4) } };
+export const Datastore: Story = {
+  args: {
+    derivation: traceOrThrow(NODE.records, 4),
+    component: componentOrThrow("storage.nosql"),
+  },
+};
+
+/**
+ * `rpsPerReplica` is the figure every bottleneck turns on and a rule of thumb
+ * on fourteen of the sixteen components that state it, so the equation's own
+ * inputs are where saying so changes what a reader does with the answer.
+ */
+export const ATermThatIsAGuess: Story = {
+  args: {
+    derivation: traceOrThrow(NODE.orders, 4),
+    component: componentOrThrow("compute.app_server"),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByText("rule of thumb")).toBeInTheDocument();
+  },
+};

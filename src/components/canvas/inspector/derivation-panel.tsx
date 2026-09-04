@@ -5,11 +5,19 @@ import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
 
 import { useInteractionStore } from "../interaction-provider";
+import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
 
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Derivation } from "kzkt/simulation/output";
 
 interface DerivationPanelProps {
   derivation: Derivation;
+  /**
+   * For the tier beside a term that names a registry figure. The equation's
+   * inputs are where a reader argues with the number, so it is where knowing
+   * that `rpsPerReplica` is a rule of thumb actually changes what they do.
+   */
+  component: ComponentDefinition;
 }
 
 const round = (value: number) =>
@@ -40,7 +48,7 @@ const formatTermValue = (term: Derivation["terms"][number]): string => {
  * beside it is what turns a percentage into something arguable: a reader who
  * disagrees can see exactly which input they disagree with.
  */
-export function DerivationPanel({ derivation }: DerivationPanelProps) {
+export function DerivationPanel({ derivation, component }: DerivationPanelProps) {
   const interaction = useInteractionStore();
 
   return (
@@ -52,12 +60,19 @@ export function DerivationPanel({ derivation }: DerivationPanelProps) {
         <p className="font-mono text-sm leading-relaxed text-foreground">{derivation.equation}</p>
 
         <dl className="flex flex-col gap-1">
-          {derivation.terms.map((term) => (
-            <div key={term.label} className="flex items-baseline justify-between gap-3">
-              <dt className="text-sm text-muted-foreground">{term.label}</dt>
-              <dd className="font-mono text-sm">{formatTermValue(term)}</dd>
-            </div>
-          ))}
+          {derivation.terms.map((term) => {
+            const soft = toTermSoftTier(component, term.label);
+
+            return (
+              <div key={term.label} className="flex items-baseline justify-between gap-3">
+                <dt className="flex items-baseline gap-2 text-sm text-muted-foreground">
+                  {term.label}
+                  {soft && <ConfidenceMark {...soft} />}
+                </dt>
+                <dd className="font-mono text-sm">{formatTermValue(term)}</dd>
+              </div>
+            );
+          })}
         </dl>
 
         {derivation.contributors && derivation.contributors.length > 0 && (

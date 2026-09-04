@@ -17,6 +17,7 @@ import {
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { BlastRadius } from "./blast-radius";
+import { toSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
 import { Reading } from "./reading";
@@ -134,6 +135,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
                 // sparse.
                 value={node.params?.[spec.key]}
                 provenance={node.provenance?.[spec.key]?.source}
+                confidence={toSoftTier(component, spec, node.params?.[spec.key])}
                 onChange={(value) => {
                   store
                     .getState()
@@ -149,7 +151,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
 
-      {state?.trace && <DerivationPanel derivation={state.trace} />}
+      {state?.trace && <DerivationPanel derivation={state.trace} component={component} />}
 
       <BlastRadius node={node} hasCapacity={(component.capacity.rpsPerReplica ?? 0) > 0} />
 

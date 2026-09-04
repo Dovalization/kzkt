@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useTextBuffer } from "../use-text-buffer";
+import { ConfidenceMark } from "./confidence-mark";
 import { FieldSelect } from "./field-select";
 
 import type { ProvenanceSource } from "@/components/ui/icons";
@@ -29,6 +30,14 @@ interface ParamFieldProps {
    * per-figure claim only means something if a reader can see which is which.
    */
   provenance: ProvenanceSource | undefined;
+  /**
+   * How good the REGISTRY's number is, when the registry's number is the one in
+   * force. Resolved by the caller, which has the component; `toSoftTier` is
+   * where the "in force" half is decided, and it is why this and `provenance`
+   * are never both set — one describes a figure the design supplied and the
+   * other a figure it did not.
+   */
+  confidence: { label: string; explains: string } | undefined;
   onChange: (value: ParamValue) => void;
 }
 
@@ -52,7 +61,7 @@ const PROVENANCE_NOTE: Record<ProvenanceSource, { label: string; explains: strin
   derived: { label: "derived", explains: "Back-computed from something measured." },
 };
 
-export function ParamField({ spec, value, provenance, onChange }: ParamFieldProps) {
+export function ParamField({ spec, value, provenance, confidence, onChange }: ParamFieldProps) {
   // The union is narrowed by `kind`, but the lookup table cannot prove to the
   // compiler that it picked the matching renderer, so this is asserted once
   // here rather than repeated as a cast in each arm above.
@@ -73,6 +82,7 @@ export function ParamField({ spec, value, provenance, onChange }: ParamFieldProp
         <span className="flex items-baseline gap-2">
           {spec.label}
           {provenance && <ProvenanceMark source={provenance} />}
+          {confidence && <ConfidenceMark {...confidence} />}
         </span>
         {unit && <span className="font-mono text-muted-foreground-subtle">{unit}</span>}
       </span>

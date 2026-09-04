@@ -1,5 +1,6 @@
-import { fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 
+import { toSoftTier } from "@/components/canvas/inspector/confidence-mark";
 import { ParamField } from "@/components/canvas/inspector/param-field";
 import { components } from "@/components/canvas/registry";
 
@@ -36,7 +37,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { onChange: fn() },
+  args: { onChange: fn(), confidence: undefined },
 } satisfies Meta<typeof ParamField>;
 
 export default meta;
@@ -141,8 +142,9 @@ export const FromTheCorpus: Story = {
  * `ROADMAP.md`: on registry defaults the tool reasons, and on measured figures
  * it sizes. A reader who cannot tell one field from the other has to take the
  * whole design on trust, which is the mode this replaced — so the two sources
- * are drawn beside the label, and an unsourced field says nothing rather than
- * claiming to be a guess.
+ * are drawn beside the label, and a field the design has not sourced says
+ * nothing HERE — what it says instead is how good the registry's own number is,
+ * which is the story below.
  */
 export const WhereTheNumberCameFrom: Story = {
   args: { spec: NUMBER, value: undefined, provenance: undefined },
@@ -153,4 +155,86 @@ export const WhereTheNumberCameFrom: Story = {
       <ParamField {...args} spec={NUMBER} value={undefined} provenance={undefined} />
     </div>
   ),
+};
+
+/**
+ * How good the registry's number is, for the fields where the answer is soft.
+ *
+ * The other half of the pair above, and the half that was missing: `confidence`
+ * is authored on 93 figures across the corpus and was rendered nowhere, so
+ * every number read as equally solid. Only `rule_of_thumb` and `estimate` are
+ * marked — a mark on all four tiers would be on almost every field, and one
+ * that is always there carries nothing.
+ *
+ * Resolved from a real component rather than hand-written, so a registry that
+ * re-tiers a figure moves this story with it.
+ */
+export const HowGoodTheNumberIs: Story = {
+  args: { spec: NUMBER, value: undefined, provenance: undefined },
+  render: (args) => {
+    const store = components.get("storage.sql");
+    const cache = components.get("cache.redis");
+
+    return (
+      <div className="flex flex-col gap-4">
+        {store?.params.map((spec) => (
+          <ParamField
+            {...args}
+            key={spec.key}
+            spec={spec}
+            value={undefined}
+            confidence={toSoftTier(store, spec, undefined)}
+          />
+        ))}
+        {cache?.params.map((spec) => (
+          <ParamField
+            {...args}
+            key={spec.key}
+            spec={spec}
+            value={undefined}
+            confidence={toSoftTier(cache, spec, undefined)}
+          />
+        ))}
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // `cache.redis` cites `hitRate` as an estimate, which is the softest thing
+    // the registry says and the one a reader most needs warned about.
+    await expect(canvas.getByText("estimate")).toBeInTheDocument();
+  },
+};
+
+/**
+ * The mark describes the REGISTRY's figure, so it goes the moment the design
+ * supplies its own — otherwise it would be rating a number nobody in the
+ * registry wrote. That is why `toSoftTier` takes the value at all.
+ */
+export const SetByTheDesignSaysNothing: Story = {
+  args: { spec: NUMBER, value: undefined, provenance: undefined },
+  render: (args) => {
+    const cache = components.get("cache.redis");
+    const spec = cache?.params[0];
+    if (!cache || !spec) throw new Error("the registry should carry `cache.redis` with a param");
+
+    return (
+      <div className="flex flex-col gap-4">
+        <ParamField
+          {...args}
+          spec={spec}
+          value={undefined}
+          confidence={toSoftTier(cache, spec, undefined)}
+        />
+        <ParamField {...args} spec={spec} value={0.42} confidence={toSoftTier(cache, spec, 0.42)} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // One field, not two: the set one has nothing to say about the registry.
+    await expect(canvas.getAllByText("estimate")).toHaveLength(1);
+  },
 };

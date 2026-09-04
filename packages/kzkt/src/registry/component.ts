@@ -383,6 +383,35 @@ const capacityValuesByArchetype: Record<
   keySkew: (capacity) => [{ path: ["sharding", "keySkew"], value: capacity.sharding?.keySkew }],
 };
 
+/**
+ * Which `confidence` entry describes a solver field's registry value.
+ *
+ * `confidence` is keyed by the capacity field a figure is authored on, and a
+ * solver field is not always that name: the two service-time quantiles are two
+ * halves of ONE cited pair, and `errorRate` lives at `baseErrorRate` — the same
+ * five mismatches `capacityValuesByArchetype` spells out above, for the same
+ * reason.
+ *
+ * `undefined` is an answer rather than a gap. The sharding fields are
+ * structural, deliberately outside `CITED_CAPACITY_FIELDS`, and carry no tier
+ * at all — so a reader asking how good a shard count is gets nothing, which is
+ * correct: it is the user's topology, not our estimate of a machine.
+ *
+ * Exhaustive over `SolverField`, so a tenth field fails to compile here as it
+ * does in the two maps above.
+ */
+export const CONFIDENCE_KEY: Record<SolverField, string | undefined> = {
+  rpsPerReplica: "rpsPerReplica",
+  serviceTimeP50Ms: "serviceTimeMs",
+  serviceTimeP99Ms: "serviceTimeMs",
+  concurrency: "concurrency",
+  queueDepth: "queueDepth",
+  errorRate: "baseErrorRate",
+  hitRate: "hitRate",
+  shardCount: undefined,
+  keySkew: undefined,
+};
+
 export const componentDefBase = SchemaFileBase.extend({
   schema: z.literal("sdc/component@1"),
   /** Stable id used by designs: "storage.nosql", "cache.redis". */

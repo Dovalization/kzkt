@@ -9,6 +9,7 @@ import {
   Server,
   Sigma,
   Users,
+  Waves,
   Waypoints,
 } from "lucide-react";
 
@@ -86,3 +87,21 @@ export const PROVENANCE_ICON: Record<ProvenanceSource, LucideIcon> = {
   measured: Ruler,
   derived: Sigma,
 };
+
+/**
+ * The mark for a registry figure that rests on somebody's judgement.
+ *
+ * One icon rather than one per tier, because the reader's question is whether
+ * to trust the number and `rule_of_thumb` and `estimate` answer it the same
+ * way; which of the two it is belongs in the tooltip. `benchmarked` and
+ * `vendor_claim` get no mark at all, so the mark carries information instead of
+ * decorating every field — see `confidence-mark.tsx` for why absence is the
+ * safe reading here and not merely the quiet one.
+ *
+ * Waves for the mathematician's `≈`, which is what the figure is. It is the
+ * nearest glyph lucide has: there is no tilde, `CircleDashed` reads as
+ * "loading", and a `Pencil` reads as "editable" on a field that is. It does not
+ * collide with an archetype mark or with either provenance mark, and it
+ * survives `size-3.5`, which is the constraint that decided the other two.
+ */
+export const SOFT_FIGURE_ICON: LucideIcon = Waves;
