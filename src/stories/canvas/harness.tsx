@@ -16,6 +16,7 @@ import { toRepositoryId } from "@/workspace/repository";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { Hovered } from "@/board/hovered";
+import type { EdgeSide } from "kzkt/design/design";
 import type { Design } from "kzkt/design/design";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 import type { ReactNode, RefObject } from "react";
@@ -250,6 +251,13 @@ interface Seeded {
   hovered?: Hovered;
   /** Opens the component palette, which is closed until something triggers it. */
   paletteOpen?: boolean;
+  /**
+   * Starts an edge out of a port, the state a drag leaves behind.
+   *
+   * A story has no pointer, and this gesture is the one that outlives one — so
+   * it is seeded the same way a selection is, rather than dragged.
+   */
+  connectingFrom?: { node: string; port: string; side: EdgeSide };
   /** Which point in the log the diff is pinned against. */
 }
 
@@ -267,6 +275,7 @@ function Seed({
   trafficFactor,
   hovered,
   paletteOpen,
+  connectingFrom,
   children,
 }: Seeded & { children: ReactNode }) {
   const interaction = useInteractionStore();
@@ -276,11 +285,22 @@ function Seed({
 
     if (trafficFactor !== undefined) setTrafficFactor(trafficFactor);
     if (hovered !== undefined) setHovered(hovered);
+    // Ahead of the palette, because opening it is what a released edge does and
+    // closing it is what abandons one — the order is the behaviour.
+    if (connectingFrom) {
+      interaction.getState().setGesture({
+        kind: "connect",
+        fromNode: connectingFrom.node,
+        fromPort: connectingFrom.port,
+        fromSide: connectingFrom.side,
+        toScreen: { x: 40, y: 40 },
+      });
+    }
     if (paletteOpen !== undefined) setPaletteOpen(paletteOpen);
     if (edgeId) setSelection(selectEdge(edgeId));
     else if (groupId) setSelection(selectGroup(groupId));
     else if (nodeId) setSelection(selectNodes([nodeId]));
-  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered, paletteOpen]);
+  }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered, paletteOpen, connectingFrom]);
 
   return children;
 }
@@ -313,6 +333,7 @@ export const canvasHarness = (
         {...(options.trafficFactor !== undefined && { trafficFactor: options.trafficFactor })}
         {...(options.hovered !== undefined && { hovered: options.hovered })}
         {...(options.paletteOpen !== undefined && { paletteOpen: options.paletteOpen })}
+        {...(options.connectingFrom !== undefined && { connectingFrom: options.connectingFrom })}
       >
         <div className={options.className ?? ""}>
           <Story />

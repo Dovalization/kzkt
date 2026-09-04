@@ -3,9 +3,10 @@ import { expect, screen, waitFor } from "storybook/test";
 import { ComponentPalette } from "@/components/canvas/component-palette";
 import { useDesign } from "@/components/canvas/design-provider";
 import { Inspector } from "@/components/canvas/inspector";
+import { useInteraction } from "@/components/canvas/interaction-provider";
 import { components } from "@/components/canvas/registry";
 
-import { boardHost, canvasHarness } from "./harness";
+import { boardHost, canvasHarness, NODE } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -72,6 +73,11 @@ const clearStarred = () => {
  * `Placed` story is about is whether choosing a row reaches the document, and
  * the document is what the store holds.
  */
+function BoardGesture() {
+  const kind = useInteraction((state) => state.gesture.kind);
+  return <p data-testid="gesture">{kind}</p>;
+}
+
 function PlacedNodes() {
   const count = useDesign((state) => state.design.nodes.length);
   return <p data-testid="placed">{count} placed</p>;
@@ -348,5 +354,45 @@ export const PreviewFollowsTheHighlight: Story = {
     await waitFor(() => {
       expect(screen.queryByText(/Does NOT serve more writes/)).toBeNull();
     });
+  },
+};
+
+/**
+ * Every way of closing the palette abandons the edge that opened it.
+ *
+ * The dangling line survives while the palette asks what it should reach, and a
+ * dismissal is a question nobody answered. `placement-gesture.test.ts` covers
+ * the store rule; this covers the WIRING, which is the half a unit test cannot
+ * see — the palette closes three ways and only two of them reach the dialog's
+ * `onOpenChange`.
+ */
+export const OutsideClickAbandonsTheEdge: Story = {
+  decorators: [
+    boardHost(),
+    canvasHarness({
+      paletteOpen: true,
+      connectingFrom: { node: NODE.orders, port: "calls", side: "right" },
+    }),
+  ],
+  render: () => (
+    <>
+      <ComponentPalette />
+      <BoardGesture />
+    </>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    clearStarred();
+
+    await expect(canvas.getByTestId("gesture")).toHaveTextContent("connect");
+
+    // The backdrop, which is what a click outside the dialog lands on.
+    const backdrop = document.querySelector("[data-slot=dialog-overlay]");
+    if (!(backdrop instanceof HTMLElement)) throw new Error("the dialog should have a backdrop");
+    await userEvent.click(backdrop);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("combobox")).toBeNull();
+    });
+    await expect(canvas.getByTestId("gesture")).toHaveTextContent("idle");
   },
 };
