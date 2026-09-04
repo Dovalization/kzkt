@@ -270,3 +270,20 @@ which is 1MB on a corpus design and 39MB on an imported one, because the bound i
 entry's cost scales with the design. Also records what only the running app could say: the cache is
 discarded on a tab switch and on a panel collapse, so nothing reached by clicking ever approaches
 the bound.
+
+**`scope-competitor-replication.md` is the nineteenth kind: a competitor's example gallery rebuilt
+on our own registry, lesson by lesson.** Dated 2026-09-03. The three earlier another project notes read
+their code, read their engine and used both products; none ran their CONTENT through our solver.
+All twelve of their examples are built here and asked one question each — does the lesson
+reproduce, and at what multiple. Ten do. **The one that does not is their flagship**: on a plain
+three-tier read path our `storage.sql` never passes 71% at any load, because `compute.app_server`
+at 3,000 rps per replica saturates first and sheds everything above — and it is weaker than four
+of our six stores, so **every database lesson in their gallery needs the app tier over-provisioned
+before it can be told at all.** Theirs is calibrated so the store is always the weak point; ours so
+the compute tier is, which is a real consequence of describing a Postgres rather than a teaching
+prop. **Where we win is the hot key**: replicas 2 through 8 of an eight-shard store serve an
+identical 13,091 rps, exactly as the inspector's own help text promises, with a `Skew ×6.6` row and
+`datastore.hot-partition` naming it — a plateau that is exact rather than simulated. Also records
+the two that are out of reach and why (autoscaling's transient, replica staleness), the retry-storm
+timeout that reaches 100% errors, and one defect: **`cache.on-write-path` fires on a write segment
+declared at share 0**, nagging about a configuration with no consequence.
