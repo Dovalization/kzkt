@@ -158,6 +158,7 @@ describe.each([
   { id: "ingest.write-path", rps: 6000, split: [5820, 180] },
   { id: "checkout.fan-out", rps: 1200, split: [420, 780] },
   { id: "feed.read-path", rps: 4000, split: [3800, 200] },
+  { id: "timeline.fan-out", rps: 8000, split: [7920, 80] },
 ])("$id's declared load", ({ id, rps, split }) => {
   const scenario = scenarioOrThrow(id);
 
@@ -374,5 +375,62 @@ describe("the checkout scenario's starter", () => {
     // Not a gentle slope — under half the errors would still be a passing
     // design at 4x. This is the cliff a retry storm puts in.
     expect(result.system.errorRate).toBeGreaterThan(0.5);
+  });
+});
+
+describe("the timeline scenario's starter", () => {
+  /*
+   * The one scenario in the corpus whose failure the objectives cannot see, and
+   * the assertions are that gap rather than any single figure.
+   *
+   * Every other starter announces itself — `checkout` fails both objectives
+   * together, `ingest` fails its error budget at 2x. Here the delivery fleet is
+   * over its ceiling from 2x and both objectives report met until 3x, so a
+   * reader watching the header has a full octave of a system that is fine and
+   * is not. `docs/scoping/scope-competitor-replication.md` §6.
+   */
+  it("arrives with the fan-out already declared, and nothing wrong yet", () => {
+    // The premise has to be in the starter: a reader cannot notice a consumer
+    // falling behind if they had to build the consumer first.
+    const { design, result, slos } = solveStarter("timeline.fan-out", 1);
+    const toFanout = design.edges.find((edge) => edge.id === "api-fanout");
+
+    expect(toFanout?.fanout).toBe(150);
+    expect(toFanout?.mode).toBe("async");
+    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    expect(result.nodes.delivery?.status).toBe("healthy");
+  });
+
+  it("loses its delivery fleet at two, while both objectives still report met", () => {
+    /*
+     * The scenario. `delivery` is offered exactly twice what it can serve, so
+     * it sheds — and the posts are 1% of the traffic behind an async edge, so
+     * neither the tail nor the error rate moves enough to notice.
+     */
+    const { result, slos } = solveStarter("timeline.fan-out", 2);
+    const delivery = result.nodes.delivery;
+
+    expect(delivery?.servedRps).toBeLessThan(delivery?.offeredRps ?? 0);
+    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    // Eight milliseconds and four hundredths of a percent from rest, which is
+    // the whole of what the header has to say about a fleet that is gone.
+    expect(result.system.p99).toBeLessThan(120);
+    expect(result.system.errorRate).toBeLessThan(0.001);
+  });
+
+  it("still reports met at 2.75x, which is the trap stated as a number", () => {
+    const { result, slos } = solveStarter("timeline.fan-out", 2.75);
+
+    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    expect(result.nodes.delivery?.status).toBe("saturated");
+  });
+
+  it("fails at three, on the tier that is not the problem", () => {
+    // What a header-watching reader eventually sees is the API tier, which is a
+    // second problem arriving later. Diagnosing that one never finds this one.
+    const { result, slos } = solveStarter("timeline.fan-out", 3);
+
+    expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
+    expect(result.nodes.api?.status).not.toBe("healthy");
   });
 });

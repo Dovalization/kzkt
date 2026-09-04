@@ -300,6 +300,7 @@ describe("registry/scenarios", () => {
       "collab.live-room",
       "feed.read-path",
       "ingest.write-path",
+      "timeline.fan-out",
     ]);
   });
 
