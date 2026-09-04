@@ -692,6 +692,37 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(readsOnly, 1)).not.toContain("cache.on-write-path");
   });
 
+  it("cache.on-write-path: nothing about a write segment that carries no traffic", () => {
+    /*
+     * A traffic class somebody has parked. Declaring a segment at a rate of
+     * zero is a real thing to author — it is how you turn one on later — and
+     * the rule promised the reader that "every one of those writes still
+     * reaches the datastore behind it" when there were none of them.
+     *
+     * Same topology and the same declared kinds as the tripping case, so what
+     * is being tested is the RATE and nothing else.
+     */
+    const parked: WorkloadInput = {
+      rps: 2000,
+      segments: [
+        { id: "reads", label: "Reads", source: "client", rate: { share: 1 } },
+        { id: "writes", label: "Writes", source: "client", rate: { share: 0 }, kind: "write" },
+      ],
+    };
+
+    expect(firedOn(cachedStore(cache(3)), 1, parked)).not.toContain("cache.on-write-path");
+    // The same segment with traffic in it still trips, or this passes for the
+    // wrong reason — a topology that could never have fired either way.
+    expect(firedOn(cachedStore(cache(3)), 1, READ_WRITE)).toContain("cache.on-write-path");
+  });
+
+  it("cache.on-write-path: says nothing different when the slider is at zero", () => {
+    // The declared rate, never the resolved one. Reading resolved rates would
+    // silence every kind-based rule at a traffic factor of zero, which is a
+    // slider position rather than a fact about the design.
+    expect(firedOn(cachedStore(cache(3)), 0, READ_WRITE)).toContain("cache.on-write-path");
+  });
+
   it("spof: nothing about a single-replica cache, which is a different finding", () => {
     // The arm that moved. A cache is reconstructible from the source of truth
     // — that is what makes it a cache — so "losing it loses the data" was the

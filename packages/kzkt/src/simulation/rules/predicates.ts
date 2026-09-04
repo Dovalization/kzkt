@@ -177,6 +177,10 @@ const carriesAny = (edge: Edge, expected: string | string[]): boolean => {
  * declares one. A workload with no write segment makes this false
  * everywhere, which is the honest answer and not a rule quietly matching
  * nothing: there genuinely are no writes to put on the wrong path.
+ *
+ * A workload declaring one at a rate of ZERO reads the same way, because
+ * `RuleContext.segmentKinds` is built from `toActiveSegmentKinds` and a parked
+ * traffic class never reaches this map.
  */
 const carriesKind = (
   edge: Edge,

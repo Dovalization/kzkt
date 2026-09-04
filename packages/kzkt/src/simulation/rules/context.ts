@@ -1,4 +1,4 @@
-import { toSegmentKinds } from "../workload";
+import { toActiveSegmentKinds } from "../workload";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -25,13 +25,18 @@ export interface RuleContext {
   /** Built once per evaluation; `from`/`to` resolve an endpoint per edge. */
   nodesById: ReadonlyMap<string, NodeInstance>;
   /**
-   * What each declared segment is, for `carriesKind`.
+   * What each segment CARRYING TRAFFIC is, for `carriesKind`.
    *
    * Kinds and not the segments, on the same reasoning as `DesignIndex`: a
    * rule asks whether an edge carries a write, never what the write is
    * called. The `label` a message would want is the language layer's, and
    * this layer's messages are authored in the registry rather than assembled
    * from data.
+   *
+   * `toActiveSegmentKinds` rather than the solver's `toSegmentKinds`, so a
+   * segment declared at a rate of zero is absent here. A rule asking what an
+   * edge carries is asking about traffic, and a parked traffic class is not
+   * traffic — see that function for the failure it fixes.
    */
   segmentKinds: ReadonlyMap<string, TrafficSegmentKind>;
   /**
@@ -58,6 +63,6 @@ export const ruleContext = (
   solution,
   components,
   nodesById: new Map(design.nodes.map((node) => [node.id, node])),
-  segmentKinds: toSegmentKinds(workload),
+  segmentKinds: toActiveSegmentKinds(workload),
   nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.node)),
 });

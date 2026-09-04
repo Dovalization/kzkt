@@ -182,6 +182,37 @@ export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, Tra
   new Map(workload.segments.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
+ * The same map, minus the segments that carry nothing.
+ *
+ * A segment declared at a rate of zero is a traffic class somebody has parked —
+ * a real thing to author, and how you turn one on later — but it is not traffic.
+ * A RULE asking what an edge carries is asking about traffic, so
+ * `cache.on-write-path` fired on a cache that nothing writes through and
+ * promised the reader that "every one of those writes still reaches the
+ * datastore behind it" when there were none. An advisory surface nagging about
+ * a configuration with no consequence is the failure `docs/DESIGN.md` rules out
+ * by name.
+ *
+ * The DECLARED rate, never the resolved one, and that is the whole reason this
+ * takes a workload rather than a solve. A share of zero is zero at every
+ * traffic factor, so the declaration answers it — where reading resolved rates
+ * would silence every kind-based rule at a factor of zero, which is a slider
+ * position rather than a fact about the design.
+ *
+ * The solver keeps `toSegmentKinds` above, unfiltered. A zero-rate write
+ * contributes zero to `writeRate` either way, so charging it changes no number,
+ * and dropping it there would quietly rewrite what a design says about itself.
+ */
+export const toActiveSegmentKinds = (
+  workload: WorkloadInput,
+): ReadonlyMap<string, TrafficSegmentKind> =>
+  new Map(
+    workload.segments
+      .filter((each) => ("share" in each.rate ? each.rate.share : each.rate.rps) > 0)
+      .map((each) => [each.id, each.kind ?? "read"]),
+  );
+
+/**
  * The segments a cache cannot absorb. Empty for every workload authored before
  * `kind` existed, so the model behaves exactly as it did.
  */

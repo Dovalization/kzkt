@@ -3,7 +3,9 @@ import { solve } from "kzkt/simulation/solver";
 import {
   createDefaultWorkload,
   readWriteSegmentsFrom,
+  toActiveSegmentKinds,
   toSegmentEntryRates,
+  toSegmentKinds,
   toSimpleWorkload,
 } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -185,5 +187,47 @@ describe("the read/write split", () => {
     };
 
     expect(toSimpleWorkload(workload)).toBeUndefined();
+  });
+});
+
+describe("the segments a rule can see", () => {
+  const parked: WorkloadInput = {
+    rps: 1000,
+    segments: [
+      { id: "reads", label: "Reads", source: "client", rate: { share: 1 } },
+      { id: "shares", label: "Parked", source: "client", rate: { share: 0 }, kind: "write" },
+      { id: "absolute", label: "Also parked", source: "client", rate: { rps: 0 }, kind: "write" },
+    ],
+  };
+
+  it("leaves out a segment declared at no rate at all", () => {
+    // A parked traffic class is a real thing to author and is not traffic. A
+    // rule asking what an edge carries is asking about traffic.
+    expect([...toActiveSegmentKinds(parked).keys()]).toEqual(["reads"]);
+  });
+
+  it("keeps the solver's own view of them, which is every declared segment", () => {
+    // Unfiltered on purpose: a zero-rate write contributes zero to `writeRate`
+    // either way, so charging it moves no number, and dropping it there would
+    // quietly rewrite what a design says about itself.
+    expect([...toSegmentKinds(parked).keys()]).toEqual(["reads", "shares", "absolute"]);
+  });
+
+  it("reads the declared rate, not the resolved one", () => {
+    // There is no traffic factor here, and that is the point: a share of zero
+    // is zero at every factor, so the declaration answers it. Resolving would
+    // make a slider at zero silence every kind-based rule.
+    const live: WorkloadInput = {
+      rps: 1000,
+      segments: [
+        { id: "writes", label: "Writes", source: "client", rate: { share: 1 }, kind: "write" },
+      ],
+    };
+
+    expect(toActiveSegmentKinds(live).get("writes")).toBe("write");
+  });
+
+  it("defaults an unstated kind to read, the same way the solver does", () => {
+    expect(toActiveSegmentKinds(parked).get("reads")).toBe("read");
   });
 });
