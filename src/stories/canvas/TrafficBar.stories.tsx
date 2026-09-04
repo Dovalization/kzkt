@@ -1,3 +1,5 @@
+import { expect, within } from "storybook/test";
+
 import { TrafficBar } from "@/components/canvas/traffic-bar";
 
 import { canvasHarness, designScene, scenarioScene } from "./harness";
@@ -41,4 +43,41 @@ export const UnderLoad: Story = {
  */
 export const InAScenario: Story = {
   decorators: [canvasHarness({ scene: scenarioScene() })],
+};
+
+/**
+ * A canvas with nothing wired up yet, where the honest answer to both figures
+ * is that there is not one.
+ *
+ * Every metric here is a question about how the SERVED traffic fared, and
+ * traffic that reaches nothing fares beautifully — so this read `p99 0.0ms ·
+ * 0.0% errors` until 2026-09-04, an empty board reporting a perfect system.
+ * The grading layer had already refused to grade it and said why; the header
+ * had not been told. It uses the grading layer's own predicate now rather than
+ * a second reading of it.
+ */
+export const NothingWiredUpYet: Story = {
+  decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // Both readouts, and both by their own text: the latency figure alone and
+    // the error one, which carries its unit.
+    await expect(canvas.getAllByText("—")).toHaveLength(1);
+    await expect(canvas.getByText("— errors")).toBeVisible();
+    // The figures it would otherwise have claimed.
+    await expect(canvas.queryByText(/0\.0ms/)).toBeNull();
+    await expect(canvas.queryByText(/0\.0% errors/)).toBeNull();
+  },
+};
+
+/** And the same bar on a design that DOES carry its traffic still reports. */
+export const StillReportsWhenWired: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.queryByText("—")).toBeNull();
+    await expect(canvas.queryByText("— errors")).toBeNull();
+  },
 };

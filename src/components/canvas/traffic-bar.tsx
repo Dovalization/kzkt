@@ -1,5 +1,6 @@
 "use client";
 
+import { carriesItsTraffic } from "kzkt/scenario/slo";
 import { Frame, Pause, Play, Timer, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
-import { useSolution } from "./solution-provider";
+import { useSolution, useSolveInput } from "./solution-provider";
 import { SweepTransport } from "./sweep-transport";
 import { TrafficControl } from "./traffic-control";
 
@@ -26,10 +27,22 @@ import { TrafficControl } from "./traffic-control";
  * control or a stat, so it lives over the canvas — see `ScenarioLog`.
  */
 
+/**
+ * What a headline figure says when there is nothing to measure.
+ *
+ * An em dash rather than a zero, and rather than hiding the row: the reader
+ * should see that the tool has a p99 to report and has declined to, which is a
+ * different statement from a fast system and from a missing feature.
+ * `formatCostUnits` already uses it for the same job.
+ */
+const NOTHING_MEASURED = "—";
+
 export function TrafficBar() {
   const interaction = useInteractionStore();
   const isRunning = useInteraction((state) => state.isRunning);
   const solution = useSolution();
+  const { design, workload } = useSolveInput();
+  const isMeasurable = carriesItsTraffic(design, workload);
 
   const { setRunning } = interaction.getState();
   const flowLabel = isRunning ? "Freeze the flow animation" : "Animate the flow";
@@ -70,13 +83,29 @@ export function TrafficBar() {
           decoration rather than a position. */}
       <SweepTransport />
 
+      {/*
+        Both figures go to a dash when nothing carries the traffic, which is the
+        same answer `gradeDesign` already gives and for the same reason: every
+        metric here is a question about how the SERVED traffic fared, and
+        traffic that reaches nothing fares beautifully. A lone entry node reads
+        `p99 0.0ms · 0.0% errors` otherwise — an empty canvas reporting a
+        perfect system, which is the overclaim `CLAUDE.md` puts above every
+        other rule about this surface.
+
+        The predicate is the grading layer's own rather than a second reading of
+        it. `slo.ts` has the argument, including why it is topological: no
+        solver output can be tuned into accidentally satisfying it.
+      */}
       <div className="ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground">
         {/* `Timer` and `X` are the same icons `type-icons.ts` draws beside a
             node's own P99 and errors rows — one vocabulary, learned once,
             whether the figure is about a node or about the system. */}
         <span className="flex items-center gap-1.5">
           <Timer aria-hidden className="size-3.5" />
-          p99 <LiveFigure width={7}>{formatLatency(solution.system.p99)}</LiveFigure>
+          p99{" "}
+          <LiveFigure width={7}>
+            {isMeasurable ? formatLatency(solution.system.p99) : NOTHING_MEASURED}
+          </LiveFigure>
         </span>
         {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the
@@ -87,11 +116,15 @@ export function TrafficBar() {
         <span
           className={cn(
             "flex items-center gap-1.5",
-            solution.system.errorRate >= ERROR_FLOOR && "text-destructive",
+            isMeasurable && solution.system.errorRate >= ERROR_FLOOR && "text-destructive",
           )}
         >
           <X aria-hidden className="size-3.5" />
-          <LiveFigure width={11}>{formatErrorRate(solution.system.errorRate)} errors</LiveFigure>
+          <LiveFigure width={11}>
+            {isMeasurable
+              ? `${formatErrorRate(solution.system.errorRate)} errors`
+              : `${NOTHING_MEASURED} errors`}
+          </LiveFigure>
         </span>
       </div>
     </header>
