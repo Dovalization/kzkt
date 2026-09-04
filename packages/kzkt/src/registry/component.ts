@@ -179,6 +179,25 @@ export type ConfidenceTier = z.infer<typeof ConfidenceTier>;
 export const Cited = z.object({
   tier: ConfidenceTier,
   url: z.string().optional(),
+  /**
+   * The day the `url` was read, as `YYYY-MM-DD`.
+   *
+   * Required whenever there IS a url, and the check below enforces it. A
+   * citation to a page is a claim about what that page said, and a page is not
+   * a fixed thing: a price is revised, an instance class is retired, a default
+   * is changed. Without the date the reader cannot tell a figure confirmed this
+   * week from one confirmed before the product existed, and a stale citation
+   * presented authoritatively is worse than the honest `rule_of_thumb` this
+   * type's own docblock says it would be replacing.
+   *
+   * Absent for the tiers that cite nothing, which is most of them — a
+   * practitioner tagging `rule_of_thumb` has no page to date, and demanding one
+   * is exactly the friction that comment warns against.
+   */
+  readOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "readOn is a calendar day, as YYYY-MM-DD")
+    .optional(),
   note: z.string().optional(),
 });
 export type Cited = z.infer<typeof Cited>;
@@ -518,6 +537,18 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
         code: "custom",
         path: ["capacity", "confidence", field],
         message: `cites a confidence tier for capacity.${field}, which this component does not set`,
+      }),
+    );
+
+  // A page is not a fixed thing, so a link without a read date is a claim
+  // nobody can audit — see `Cited.readOn`.
+  Object.entries(cited)
+    .filter(([, entry]) => entry.url !== undefined && entry.readOn === undefined)
+    .forEach(([field]) =>
+      ctx.addIssue({
+        code: "custom",
+        path: ["capacity", "confidence", field, "readOn"],
+        message: `cites a url for capacity.${field} without the day it was read`,
       }),
     );
 

@@ -46,7 +46,7 @@ capacity:
   queueDepth: 512
   shedAbove: 0.9
   baseErrorRate: 0.0001
-  costUnits: 3
+  costUnits: 1.85
   confidence:
     rpsPerReplica:
       tier: rule_of_thumb
@@ -82,8 +82,13 @@ capacity:
         is the clearest case of the field's meaning: a connection is held for
         the whole transaction, so slots run out long before throughput does.
     costUnits:
-      tier: rule_of_thumb
+      tier: vendor_claim
+      url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json
+      readOn: "2026-09-03"
       note: >-
-        Priced above storage.nosql's per-replica weight: the same throughput
-        usually needs a bigger box here, since sharding is not on the table
-        for spreading load across smaller ones instead.
+        RDS db.m6i.large running PostgreSQL Single-AZ at $0.1780 an hour
+        against the app server's EC2 m6i.large at $0.0960, both 2 vCPU and
+        8 GiB, us-east-1 on demand. A managed relational instance is a little
+        under twice a plain one of the same size — the premium is the
+        management, not the machine. It was 3.0 until 2026-09-03, a
+        rule of thumb that read the premium as much larger than it is.

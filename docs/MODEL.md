@@ -581,7 +581,7 @@ only unsettled outputs.
 | `p95`          | max over entry nodes of each segment's own fitted p95      | nothing states a p95; fitted per pair so the curve describes a path that exists                                                      |
 | `errorRate`    | entry-rate-weighted walked failure at entry nodes          | replaced hop-weighted shedding that counted a request three times                                                                    |
 | `availability` | `1 − errorRate`                                            |                                                                                                                                      |
-| `costUnits`    | straight sum over nodes, every node once                   | provisioned, not served                                                                                                              |
+| `costUnits`    | straight sum over nodes, every node once                   | provisioned, not served; three weights are a published price, the rest a rule of thumb (§5.1)                                        |
 
 The p50 and the p99 are maxed independently, so **the `p95` is fitted per (entry, segment) pair
 and maxed after** — fitting one curve across those two maxima described no path, and gave
@@ -597,6 +597,28 @@ declared write time found it, with `feed.read-path`'s `authors` reporting the wr
 store its writes never reach. The headline and its split read the arriving segments now, and a
 node nothing reaches keeps every segment so an idle card still shows a service time. Fixed
 2026-09-03. `docs/scoping/scope-simulation-audit.md` §5 item 20.
+
+### 5.1 What a cost weight rests on
+
+`costUnits` is dimensionless and relative, with **one app server replica as the unit** — a
+definition rather than a measurement. Three weights are the vendor's own arithmetic: an on-demand
+hourly price over the app server's, at the same 2 vCPU machine size in us-east-1, read from the
+bulk price list on 2026-09-03 and cited with that date.
+
+| component            | weight | published price                      |
+| -------------------- | -----: | ------------------------------------ |
+| `compute.app_server` |    1.0 | EC2 m6i.large, $0.0960               |
+| `storage.sql`        |   1.85 | RDS db.m6i.large, $0.1780            |
+| `cache.redis`        |   1.65 | ElastiCache cache.m7g.large, $0.1580 |
+
+**The other fifteen cannot be sourced this way, and that is a fact about the products rather than
+a backlog.** A CDN, a queue, an object store and a managed pub/sub are billed per request or per
+gigabyte; there is no price for one replica of them because you do not rent one. Their weights are
+a rule of thumb by necessity, they say so, and the inspector marks them.
+
+What the vendor supplies is the price. **Which product a component represents is ours** — that a
+SQL Store is a managed relational instance rather than a self-hosted one is an assumption about
+how you deploy, and it is the whole of the judgement in these three figures.
 
 A segment whose `source` names no node in the design is **dropped by `entryRates` and raises
 `solve.segment-source-missing`**. It used to be injected, dropped by propagation, and counted in

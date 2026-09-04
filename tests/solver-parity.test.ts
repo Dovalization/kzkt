@@ -37,6 +37,26 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Deliberate moves since the pin ───────────────────────────
  *
+ * **Three cost weights are a published price rather than a judgement
+ * (2026-09-03), and nothing here moved.** `storage.sql` went 3.0 to 1.85 and
+ * `cache.redis` 0.8 to 1.65, each the vendor's own on-demand hourly rate over
+ * the app server's, at the same 2 vCPU machine size in us-east-1 — RDS
+ * db.m6i.large at $0.1780 and ElastiCache cache.m7g.large at $0.1580 against
+ * EC2 m6i.large at $0.0960, all read from the bulk price list on the day. The
+ * app server is unchanged because it is the numeraire. No case in this file
+ * grades on cost.
+ *
+ * In the registry corpus it moves 35 figures, every one of them `costUnits` on
+ * a node or the headline: `feed.read-path` down 12.4%, `checkout.fan-out` down
+ * 2.7% — its cache rising and its ledger falling nearly cancel — and
+ * `ingest.write-path` not at all, since it runs neither component. The only
+ * cost objective in the corpus is ingest's, so no grade moves at any rate.
+ * **Both old figures were wrong in opposite directions**: a managed relational
+ * instance is under twice a plain one of the same size rather than three times,
+ * and managed Redis costs MORE than the app server whose reads it absorbs
+ * rather than less, because what is being rented is memory.
+ * `docs/scoping/scope-competitor-replication.md` §9
+ *
  * **The corpus retune (2026-09-03): `storage.sql` declares a write at twice a
  * read, and `checkout.fan-out`'s mix flips to 35% orders. Nothing here moved**
  * — no case in this file uses `storage.sql`, and none declares a write

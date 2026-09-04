@@ -107,7 +107,13 @@ capacity:
         count, because that is the thing a request occupies while it waits on
         something downstream — which is the whole reason this field exists.
     costUnits:
-      tier: rule_of_thumb
+      tier: vendor_claim
+      url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json
+      readOn: "2026-09-03"
       note: >-
-        The baseline unit every other component's weight is relative to — a
-        small general-purpose compute instance running one replica.
+        The baseline unit every other component's weight is relative to, and
+        the one figure here that is a definition rather than a measurement:
+        one replica is one EC2 m6i.large, 2 vCPU and 8 GiB, at $0.0960 an hour
+        on demand in us-east-1. Every other weight is a published price over
+        that one, at the same machine size, so the ratios are the vendor's
+        arithmetic. Which product a component represents is ours.

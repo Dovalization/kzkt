@@ -121,6 +121,37 @@ describe("registry/components", () => {
     );
   });
 
+  it("holds the sourced cost weights to the prices they cite", () => {
+    /*
+     * The three figures that are a published ratio rather than a judgement, and
+     * the only guard tying each to its own citation. Every one is an on-demand
+     * us-east-1 price for a 2 vCPU machine, read 2026-09-03 from the vendor's
+     * own bulk price list — so the comparison is like for like and the ratio is
+     * the vendor's arithmetic rather than ours.
+     *
+     * `costUnits` moved on two of them and the whole suite passed, which is why
+     * this exists: a weight can drift from the sentence beside it with nothing
+     * to notice, and a note claiming a price the number no longer reflects is
+     * worse than the rule of thumb it replaced.
+     */
+    const HOURLY = {
+      "compute.app_server": 0.096, // EC2 m6i.large
+      "storage.sql": 0.178, // RDS db.m6i.large, PostgreSQL Single-AZ
+      "cache.redis": 0.158, // ElastiCache cache.m7g.large, Redis
+    };
+    const baseline = HOURLY["compute.app_server"];
+
+    Object.entries(HOURLY).forEach(([id, hourly]) => {
+      const cited = registry.get(id)?.capacity.confidence?.costUnits;
+
+      expect(registry.get(id)?.capacity.costUnits).toBeCloseTo(hourly / baseline, 2);
+      // Sourced, dated, and claiming the vendor rather than a practitioner.
+      expect(cited?.tier).toBe("vendor_claim");
+      expect(cited?.readOn).toBe("2026-09-03");
+      expect(cited?.url).toMatch(/^https:\/\/pricing\.us-east-1\.amazonaws\.com\//);
+    });
+  });
+
   it("keys every component by its own id", () => {
     [...registry.entries()].forEach(([id, component]) => expect(component.id).toBe(id));
   });
@@ -148,6 +179,15 @@ describe("a malformed component", () => {
   it("rejects a capacity number with no confidence tier", () => {
     expect(() => parseBroken("uncited-capacity.yaml")).toThrow(
       /capacity\.confidence\.rpsPerReplica[\s\S]*cites no confidence tier/,
+    );
+  });
+
+  it("rejects a citation that links a page without dating it", () => {
+    // A page is not a fixed thing. Without the day it was read, a reader cannot
+    // tell a price confirmed this week from one confirmed before the instance
+    // class existed. `Cited.readOn`.
+    expect(() => parseBroken("undated-citation.yaml")).toThrow(
+      /capacity\.confidence\.costUnits\.readOn[\s\S]*without the day it was read/,
     );
   });
 
