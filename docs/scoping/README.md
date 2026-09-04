@@ -287,3 +287,20 @@ identical 13,091 rps, exactly as the inspector's own help text promises, with a 
 the two that are out of reach and why (autoscaling's transient, replica staleness), the retry-storm
 timeout that reaches 100% errors, and one defect: **`cache.on-write-path` fires on a write segment
 declared at share 0**, nagging about a configuration with no consequence.
+
+**Extended the same day with their five reconstructions and a cross-engine comparison.** The
+reconstructions are their strongest content — a real system each, a cited source, and a specific
+failure at a specific multiple, which is what makes them checkable. **Twitter/X lands its multiple
+exactly**: at 2× the fanout group saturates and the headline p99 and error rate do not move at
+all, so reads stay green while timelines go stale and the only thing that says otherwise is
+`async.silent-loss` — the rule `scope-competitor-hands-on.md` said we shipped with no design
+demonstrating it. Netflix reproduces all four of its sub-claims and WhatsApp all three, with a
+0.0% error rate at every rung beside a delivery backlog in the thousands. Spotify gives the
+amplitude and not the rhythm (six milliseconds between the two steady states; "every 20s" needs a
+clock we do not have), and Stripe's gateway sheds at 8× rather than 4× because on our numbers the
+unsharded ledger gives way first. **§7 is the engines compared rather than the content**: their own
+database preset, 6 servers at a 30ms mean with `serviceCv 0.7`, run as a virtual-clock M/G/c with
+gamma service against our closed form on the identical queue — agreement within 2% to ρ = 0.7, and
+every error above it an overstatement, because our variability floor computes with `Cs² = 1` where
+their preset declares 0.49. Also records what the first pass got wrong: four of the five
+reconstructions were sized broken at 1×, which tests the sizing rather than the claim.
