@@ -260,9 +260,14 @@ that gesture and THEN closes the palette: the one dismissal that is not an aband
 used, and the palette already did the second.
 
 **`accepts` still ranks and never forbids.** The armed palette lists everything in two
-groups — `Usually after X` and `Unusual here` — and both are selectable. A questionable
+groups — `Suggested` and `Everything else` — and both are selectable. A questionable
 topology gets a rule finding, which is what invariant 7 has always said, rather than a row
 you cannot click.
+
+The headings say WHICH and the field says what FOR. They named the source component at
+first — `Usually after App Server` — which made the pair long twice over and unbalanced
+against its other half; the placeholder carries it now, once, where a reader is already
+looking: **Search to follow App Server**.
 
 The ghost is the REAL node face at half alpha, because it is one more `RenderableNode` —
 card, type icon, label and replica stack all draw from that list, so it shows the 192×120

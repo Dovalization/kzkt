@@ -217,10 +217,30 @@ function PaletteBody() {
   const byUse = (left: ComponentDefinition, right: ComponentDefinition) =>
     (used?.get(right.id) ?? 0) - (used?.get(left.id) ?? 0);
 
+  /*
+   * The headings say WHICH, and the field says what for.
+   *
+   * They named the source component — "Usually after App Server" — and the pair
+   * was then long twice over and unbalanced against its other half. The context
+   * belongs in the field, once, where a reader is already looking: two short
+   * parallel headings sort the list, and the placeholder says what it is being
+   * sorted FOR.
+   */
   const suggested: [string, ComponentDefinition[]][] = [
-    [`Usually after ${source?.component.name ?? "this"}`, all.filter(isSuggested).sort(byUse)],
-    ["Unusual here", all.filter((component) => !isSuggested(component)).sort(byUse)],
+    ["Suggested", all.filter(isSuggested).sort(byUse)],
+    ["Everything else", all.filter((component) => !isSuggested(component)).sort(byUse)],
   ];
+
+  /*
+   * Armed from a port, the field names the node the edge came out of — because
+   * the headings no longer do, and a reader mid-gesture should not have to
+   * remember which port they pulled.
+   */
+  const searchPlaceholder = source
+    ? `Search to follow ${source.component.name}`
+    : isScoped
+      ? "Search starred"
+      : "Search components";
 
   const groups: [string, ComponentDefinition[]][] = pulledEdge
     ? suggested.filter(([, list]) => list.length > 0)
@@ -352,7 +372,7 @@ function PaletteBody() {
           value={search}
           onValueChange={setSearch}
           onKeyDown={onFieldKeyDown}
-          placeholder={isScoped ? "Search starred" : "Search components"}
+          placeholder={searchPlaceholder}
           // `outline`, so the count reads as a fact about the list rather than
           // as something to press. A filled chip is a second surface inside the
           // field's own, and `default` is the canvas blue, which on a field

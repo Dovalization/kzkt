@@ -1,4 +1,4 @@
-import { expect, screen, waitFor } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { ComponentPalette } from "@/components/canvas/component-palette";
 import { useDesign } from "@/components/canvas/design-provider";
@@ -394,5 +394,46 @@ export const OutsideClickAbandonsTheEdge: Story = {
       expect(screen.queryByRole("combobox")).toBeNull();
     });
     await expect(canvas.getByTestId("gesture")).toHaveTextContent("idle");
+  },
+};
+
+/**
+ * Armed from a port, the list answers a narrower question.
+ *
+ * `accepts` RANKS and never forbids, so everything stays listed and stays
+ * selectable — what the second group does is say out loud that a component is
+ * unusual here, not unavailable. A reader who picks one gets a rule finding
+ * rather than a refusal, which is invariant 7 showing through to the copy.
+ *
+ * The headings say WHICH and the field says what FOR. They named the source
+ * component once — "Usually after App Server" — and the pair was long twice
+ * over and unbalanced against its other half.
+ */
+export const ArmedFromAPort: Story = {
+  decorators: [
+    boardHost(),
+    canvasHarness({
+      paletteOpen: true,
+      connectingFrom: { node: NODE.orders, port: "calls", side: "right" },
+    }),
+  ],
+  play: async () => {
+    clearStarred();
+
+    const field = await screen.findByRole("combobox", { name: "Search components" });
+    await expect(field).toHaveAttribute("placeholder", expect.stringContaining("Search to follow"));
+
+    const headings = [...document.querySelectorAll("[cmdk-group-heading]")].map(
+      (heading) => heading.textContent,
+    );
+    await expect(headings).toEqual(["Suggested", "Everything else"]);
+
+    // Both groups hold rows, and both are selectable. `accepts` orders the
+    // list; it does not shorten it.
+    for (const heading of headings) {
+      const group = screen.getByText(heading ?? "").closest("[cmdk-group]");
+      if (!(group instanceof HTMLElement)) throw new Error("a heading should sit in its group");
+      await expect(within(group).getAllByRole("option").length).toBeGreaterThan(0);
+    }
   },
 };
