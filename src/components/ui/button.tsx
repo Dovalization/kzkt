@@ -17,8 +17,23 @@ const buttonVariants = cva(
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+        /*
+         * `aria-pressed` beside `aria-expanded`, and for the same reason: both
+         * are states a BUTTON is in, so the button owns how they look rather
+         * than each caller inventing it. A ghost toggle whose only "on" signal
+         * is the colour of the glyph inside it is a state somebody has to be
+         * told about.
+         *
+         * Tailwind's built-in `aria-*` variants match on the VALUE — this is
+         * `[aria-pressed="true"]`, not the attribute being present — so an
+         * unpressed button rendering `aria-pressed="false"` is untouched. The
+         * `data-*` variants are the ones that do not work that way; see the
+         * note in `command.tsx`.
+         *
+         * The other variants can have it the day something presses them.
+         */
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground dark:hover:bg-muted/50",
         /*
          * The tint is 10%, and the `dark:` overrides that used to raise it are
          * gone. `globals.css` defines `dark` as `&`, so every `dark:` utility
