@@ -149,7 +149,10 @@ export const matchesNode = (
     ) &&
     // Topology rather than solved state, so an unreached node still answers
     // with the edges it was drawn with — see `NodePredicate.hasDownstream`.
-    ifStated(where.hasDownstream, (want) => context.nodesWithDownstream.has(node.id) === want)
+    ifStated(where.hasDownstream, (want) => context.nodesWithDownstream.has(node.id) === want) &&
+    // The document's own answer, for the same reason: a policy to grow is
+    // something a design states, not something a solve derives.
+    ifStated(where.autoscales, (want) => (node.autoscale !== undefined) === want)
   );
 };
 

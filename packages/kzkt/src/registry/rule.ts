@@ -110,6 +110,25 @@ export const NodePredicate = z.object({
      * reached still answers with the edges it was drawn with.
      */
     hasDownstream: z.boolean().optional(),
+
+    /**
+     * Whether this node declares a policy to grow — `Node.autoscale` present.
+     *
+     * A DESIGN question, like `hasDownstream` beside it, so an unreached node
+     * still answers with what it was drawn with. Not a number: `maxReplicas` is
+     * a ceiling somebody's platform is configured for, and a rule asking
+     * whether it is big enough would be guessing at a deployment it cannot see.
+     * Whether there is a policy at all is a fact the document states.
+     *
+     * The gap it exists to close is that `absent` means FIXED, which is right —
+     * a fleet nobody said would grow should not be modelled as growing — and is
+     * also how a blank canvas produces a stateless tier that saturates before
+     * anything behind it can. Measured: with a fixed app tier in front of it a
+     * `storage.sql` never passes 71% at any load; with the same tier
+     * autoscaling it reaches 500%.
+     * `docs/scoping/scope-competitor-replication.md` §2.
+     */
+    autoscales: z.boolean().optional(),
   }),
 });
 export type NodePredicate = z.infer<typeof NodePredicate>;

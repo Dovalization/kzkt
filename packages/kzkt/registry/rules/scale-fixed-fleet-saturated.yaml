@@ -1,0 +1,62 @@
+schema: sdc/rule@1
+id: scale.fixed-fleet-saturated
+severity: warn
+title: Saturated, with no room to grow
+
+message: >-
+  This tier is out of capacity and its fleet is fixed, so the traffic above its
+  ceiling is being refused rather than answered by another replica.
+
+explain: >-
+  A stateless tier is the one part of a system that answers a spike by getting
+  bigger, and this one has no policy to. `replicas` is a fixed count unless the
+  node also declares `autoscale`, which is the honest default — a fleet nobody
+  said would grow should not be modelled as growing. What it costs is worth
+  seeing: a fixed tier that saturates first becomes an accidental load shedder,
+  and everything behind it reads healthy because it never receives the traffic
+  this one is turning away. Turning the load up further will not show you which
+  store gives way, because this node is capping what reaches them. Two repairs,
+  and which is right is a fact about your deployment rather than about the
+  model. If the fleet really is fixed — a licensed appliance, a reserved
+  instance count, a machine under somebody's desk — then raise `replicas` and
+  the reading is already honest. If it is not, tick "Autoscales with load" and
+  set the ceiling your platform is actually configured for; the fleet is then
+  sized to the offered load, and the next thing to give way is the one that
+  would give way in production.
+
+# No `fix`. Every other capacity rule can name the number that clears it,
+# because the number is a property of the component; this one cannot, because
+# `maxReplicas` is a property of somebody's account and their budget. A fix
+# button here would write a ceiling the tool invented into a document, which is
+# the failure `docs/DESIGN.md`'s fix preview exists to avoid — and the same
+# argument that keeps the insertion default at `replicas: 1`.
+#
+# `archetype: [service, proxy]` and nothing else, deliberately. A datastore with
+# no autoscale policy is CORRECT rather than an omission — a relational primary
+# does not answer a spike by adding machines, which is that component's own
+# headline caveat — and firing on one would be advice to do the thing the
+# registry says does not work. Queues and streams are sized by partitions.
+# `spof.single-instance-store` is the rule that speaks for a store.
+#
+# Why this exists at all: on our registry `compute.app_server` is weaker per
+# replica than four of six stores, so a fresh three-tier design saturates its
+# app tier first and pins the store below 71% at ANY traffic. The corpus does
+# not have the problem — all three starters autoscale their stateless tiers —
+# so this is about the blank canvas, and it was found by building twelve of a
+# competitor's own examples and sizing four of them wrong the same way.
+# `docs/scoping/scope-competitor-replication.md` §2.
+match:
+  kind: node
+  where:
+    node:
+      archetype: [service, proxy]
+      status: [saturated, shedding]
+      autoscales: false
+
+# The status is a last-pass reading at an unsettled solve, the same reasoning
+# `service.blocked-not-busy` applies to its own solved-state field.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
+  - solve.sync-cycle-latency-unbounded

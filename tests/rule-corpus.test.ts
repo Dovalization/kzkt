@@ -94,6 +94,22 @@ const chain = (
  */
 const ROOMY_STORE = { replicas: 8, params: { shardCount: 8 } };
 
+/**
+ * The same chain with a policy to grow on the stateless tier, which is what
+ * `scale.fixed-fleet-saturated` asks for and what all three shipped starters
+ * already declare.
+ */
+const autoscaledChain = (apiReplicas: number, dbReplicas: number) => {
+  const base = chain(apiReplicas, dbReplicas);
+
+  return {
+    ...base,
+    nodes: base.nodes.map((node) =>
+      node.id === "api" ? { ...node, autoscale: { maxReplicas: 40 } } : node,
+    ),
+  };
+};
+
 interface RuleCase {
   ruleId: string;
   /** What the repair actually is, so a reader can check it is a real fix. */
@@ -178,6 +194,27 @@ const firedAndForgotten = (consumerReplicas: number, rest: Partial<Edge> = {}): 
   );
 
 const CASES: RuleCase[] = [
+  {
+    /*
+     * A fixed app tier, driven past its own ceiling.
+     *
+     * The repair is the one the rule's explain names and the only one that is
+     * a correction rather than a re-reading: declare that the tier grows. The
+     * OTHER repair it offers — raise `replicas` — is deliberately not used
+     * here, because it clears the finding by making the reading honest rather
+     * than by fixing anything, and a case built on it would pass while proving
+     * the weaker thing.
+     *
+     * `chain` puts a store behind it, which is the point rather than scenery:
+     * the store sits below its own ceiling at every rung this case runs,
+     * because the fixed tier in front is refusing the traffic that would have
+     * loaded it. That is the failure the rule exists to name.
+     */
+    ruleId: "scale.fixed-fleet-saturated",
+    repair: "declare that the tier grows with load",
+    trips: { design: chain(1, 8), trafficFactor: 8 },
+    repaired: { design: autoscaledChain(1, 8), trafficFactor: 8 },
+  },
   {
     /*
      * One worker behind a fire-and-forget edge, offered four times what it can
@@ -553,8 +590,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships eighteen rules, not sixty", () => {
-    expect(RULES).toHaveLength(18);
+  it("ships nineteen rules, not sixty", () => {
+    expect(RULES).toHaveLength(19);
   });
 
   it("tests every rule it ships", () => {
@@ -619,6 +656,22 @@ describe.each(CASES)("$ruleId", ({ ruleId, repair, trips, repaired }) => {
  * "something is busy".
  */
 describe("what the rules deliberately do not say", () => {
+  it("fixed-fleet: nothing about a saturated STORE, which cannot answer a spike by growing", () => {
+    // A relational primary does not scale out, which is that component's own
+    // headline caveat — so advising a policy to grow would be advice to do the
+    // thing the registry says does not work. `spof.single-instance-store`
+    // speaks for a store instead.
+    const found = firedOn(chain(40, 1), 8);
+
+    expect(found).not.toContain("scale.fixed-fleet-saturated");
+    expect(found).toContain("spof.single-instance-store");
+  });
+
+  it("fixed-fleet: nothing about a fixed tier that is comfortably below its ceiling", () => {
+    // Being fixed is not the finding. Running out while fixed is.
+    expect(firedOn(chain(1, 8), 0.5)).not.toContain("scale.fixed-fleet-saturated");
+  });
+
   it("spof: nothing about a single-replica stateless service", () => {
     // One app server is a number you change on the node face, and often the
     // right call. One datastore is a different kind of decision.
