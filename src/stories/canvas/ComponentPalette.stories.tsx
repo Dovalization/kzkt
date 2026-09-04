@@ -276,3 +276,67 @@ export const StarredFromTheKeyboard: Story = {
     await expect(await screen.findByRole("option", { name: /, starred$/ })).toBeVisible();
   },
 };
+
+/**
+ * The highlighted component's own words, standing at the foot of the dialog.
+ *
+ * `summary`, `caveats` and a cited `capacity` are in the registry for all
+ * nineteen components and were readable in no surface at all before this. The
+ * standing pair is the sharpest caveat and the figures, because a "does NOT" is
+ * the field that changes a decision.
+ */
+export const Brief: Story = {
+  play: async ({ userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "queue",
+    );
+
+    await expect(await screen.findByText(/Does NOT make the consumer faster/)).toBeVisible();
+    await expect(screen.getByText(/30k\/replica/)).toBeVisible();
+    await expect(screen.getByText(/0.6 cost/)).toBeVisible();
+
+    // The summary is the half held back until asked for.
+    await expect(screen.queryByText(/Takes work now and hands it over later/)).toBeNull();
+  },
+};
+
+/**
+ * ⌥⏎ opens the whole entry, and the dialog does not move.
+ *
+ * The strip that is already on screen gets taller; the list gives up the height
+ * and scrolls. A panel that grew past the reader's cursor would have moved the
+ * thing they were about to click.
+ */
+export const BriefExpanded: Story = {
+  play: async ({ userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "queue",
+    );
+    await screen.findByText(/Does NOT make the consumer faster/);
+
+    const dialog = screen.getByRole("dialog");
+    const before = dialog.getBoundingClientRect().height;
+
+    await userEvent.keyboard("{Alt>}{Enter}{/Alt}");
+
+    // The summary, every caveat, and the second quantile.
+    await expect(await screen.findByText(/Takes work now and hands it over later/)).toBeVisible();
+    await expect(screen.getByText(/Does NOT bound that delay/)).toBeVisible();
+    await expect(screen.getByText(/15.0ms p99/)).toBeVisible();
+
+    // Same box. This is the assertion the whole shape was chosen for.
+    await expect(dialog.getBoundingClientRect().height).toBe(before);
+
+    // And ⌥⏎ closes it again, since it is a toggle rather than a door.
+    await userEvent.keyboard("{Alt>}{Enter}{/Alt}");
+    await waitFor(() => {
+      expect(screen.queryByText(/Takes work now and hands it over later/)).toBeNull();
+    });
+  },
+};

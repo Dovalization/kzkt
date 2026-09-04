@@ -16,6 +16,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  useCommandState,
 } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/shared/utils/cn";
@@ -28,6 +29,7 @@ import {
 } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { PaletteBrief } from "./palette-brief";
 import { components } from "./registry";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -87,6 +89,17 @@ import type { KeyboardEvent } from "react";
 
 const STARRED = "Starred";
 
+/**
+ * What a row is called in `cmdk`'s own index.
+ *
+ * The name, so typing "sql" finds the SQL Store rather than matching an id
+ * nobody sees; the category rides along, so "storage" finds all of them. Unique
+ * per row, which `cmdk` needs — it keys both the highlight and its mounted-item
+ * registry by value.
+ */
+const rowValue = (component: ComponentDefinition): string =>
+  `${component.name} ${component.category}`;
+
 /** Registry order within a category, categories in first-seen order. */
 const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]][] => {
   const grouped = new Map<string, ComponentDefinition[]>();
@@ -137,6 +150,9 @@ function PaletteBody() {
   const interaction = useInteractionStore();
   const listRef = useRef<HTMLDivElement>(null);
   const [isScoped, setScoped] = useState(false);
+  // Sticky once asked for: somebody comparing three stores asks once, not once
+  // per store. It resets with the dialog, like the scope and the search.
+  const [isBriefExpanded, setBriefExpanded] = useState(false);
   // Controlled only so Backspace can tell an empty field from a typed one.
   // `cmdk` filters on this value either way.
   const [search, setSearch] = useState("");
@@ -161,6 +177,10 @@ function PaletteBody() {
    * height, and the star marks a component in place, which is the question the
    * group could not answer from inside a category.
    */
+  // Keyed by the `value` each row hands `cmdk`, which is what the brief reads
+  // the highlight back as — one spelling, written once.
+  const byValue = new Map(all.map((component) => [rowValue(component), component]));
+
   const groups: [string, ComponentDefinition[]][] = isScoped
     ? [[STARRED, starredComponents]]
     : byCategory(all);
@@ -196,6 +216,12 @@ function PaletteBody() {
    * were tried and were confusable in both spellings, and "starred" wants the
    * letter S for showing them anyway.
    *
+   * `⌥⏎` opens the brief at the foot of the dialog and closes it again — the
+   * third thing done to the highlighted ROW, so it is the third spelling of the
+   * key that acts on one. Windows spells Properties `Alt+Enter` for the same
+   * reason. Like `⇧⏎` it has to stop propagating, since `cmdk` reads a bare
+   * `Enter` off its root without checking any modifier.
+   *
    * `⌥S` shows only the starred. A modifier because the field owns every
    * unmodified character: a bare S is somebody typing "sql", not a shortcut.
    *
@@ -203,6 +229,13 @@ function PaletteBody() {
    * it is an ordinary Backspace, so correcting a typo never drops the scope.
    */
   const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" && event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      setBriefExpanded(!isBriefExpanded);
+      return;
+    }
+
     if (event.key === "Enter" && event.shiftKey) {
       const componentId = targetComponent();
       if (!componentId) return;
@@ -263,7 +296,10 @@ function PaletteBody() {
       // `Command` pads by 1 all round, which puts the field four pixels off the
       // top edge — tight for the first thing in a summoned dialog. The other
       // three sides stay where the rows want them.
-      className="pt-2"
+      // A fixed height, so the dialog is the same box whether the brief is
+      // open or shut: expanding changes the split between the list and the
+      // strip, never the outline the reader is aiming inside.
+      className="h-[26rem] pt-2"
     >
       {/* `mx-1` puts this row on the same left and right edges as the rows
           below it: `Command` pads by 1 and `CommandGroup` pads by 1 again. */}
@@ -290,7 +326,7 @@ function PaletteBody() {
               variant="outline"
               className="shrink-0 font-mono text-muted-foreground tabular-nums"
             >
-              {isScoped ? starredComponents.length : components.size}
+              <MatchCount />
             </Badge>
           }
         />
@@ -317,7 +353,7 @@ function PaletteBody() {
         </Button>
       </div>
 
-      <CommandList ref={listRef}>
+      <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
         <CommandEmpty>
           {isScoped && starredComponents.length === 0
             ? "Nothing starred yet. ⇧⏎ on a component stars it."
@@ -329,12 +365,7 @@ function PaletteBody() {
             {list.map((component) => (
               <CommandItem
                 key={`${heading}:${component.id}`}
-                // The name, so typing "sql" finds the SQL Store rather than
-                // matching an id nobody sees. The category rides along, so
-                // "storage" finds all of them. Unique per row, which `cmdk`
-                // needs: it keys both the highlight and its mounted-item
-                // registry by value, and nothing is listed twice now.
-                value={`${component.name} ${component.category}`}
+                value={rowValue(component)}
                 // What Q reads back off the row under the pointer.
                 data-component={component.id}
                 // What the star says visually. A screen reader gets it here
@@ -370,14 +401,28 @@ function PaletteBody() {
         ))}
       </CommandList>
 
+      <PaletteBrief byValue={byValue} isExpanded={isBriefExpanded} />
+
       {/* `-mx-1 -mb-1` past `Command`'s own padding, so the bar meets the
           panel on all three of its edges — bleeding sideways while stopping
           four pixels short of the bottom is the shape of an accident. Its own
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>⏎</Kbd> place <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd> {STARRED.toLowerCase()}
+        <Kbd>⏎</Kbd> place <Kbd>⇧⏎</Kbd> star <Kbd>⌥⏎</Kbd> brief <Kbd>⌥S</Kbd>{" "}
+        {STARRED.toLowerCase()}
       </p>
     </Command>
   );
+}
+
+/**
+ * How many rows the list is showing, which is not how many exist.
+ *
+ * `cmdk` does the filtering, so it is the only thing that knows — and a badge
+ * inside a search field reading 19 while one row is on screen is answering a
+ * question nobody asked.
+ */
+function MatchCount() {
+  return <>{useCommandState((state) => state.filtered.count)}</>;
 }

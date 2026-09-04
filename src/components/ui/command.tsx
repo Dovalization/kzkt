@@ -1,6 +1,6 @@
 "use client";
 
-import { Command as CommandPrimitive } from "cmdk";
+import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import { SearchIcon } from "lucide-react";
 
 import {
@@ -201,4 +201,5 @@ export {
   CommandList,
   CommandSeparator,
   CommandShortcut,
+  useCommandState,
 };
