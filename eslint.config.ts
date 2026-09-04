@@ -155,6 +155,28 @@ export default defineConfig([
           message:
             "Use const and immutable flow. If mutation is genuinely required, isolate it behind a const-owned object or helper.",
         },
+        /*
+         * A thing that navigates is an anchor, whatever it looks like.
+         *
+         * `Button render={<Link/>}` keeps Base UI's `nativeButton` true, and it
+         * says so at runtime: native button semantics are gone. The tempting
+         * silence is `nativeButton={false}`, which is worse — a screen reader
+         * then announces a link as a button, and has told somebody the wrong
+         * thing about what pressing it does.
+         *
+         * The pattern was already decided and written down twice
+         * (`app/connections/page.tsx`, `auth/connection-list.tsx`) and three
+         * call sites did the opposite anyway, on two pages that have no story
+         * for the axe pass to run against. So the guard is here rather than in
+         * a story: a rule reaches every file, including the ones nobody has
+         * written a story for yet.
+         */
+        {
+          selector:
+            "JSXElement[openingElement.name.name='Button'] > JSXOpeningElement > JSXAttribute[name.name='render'][value.expression.openingElement.name.name='Link']",
+          message:
+            "This navigates, so make it a Link wearing buttonVariants rather than a Button rendering a Link — see app/not-found.tsx.",
+        },
       ],
     },
   },

@@ -1,8 +1,9 @@
 import Link from "next/link";
 
 import { sceneHref } from "@/app/scenes";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeading } from "@/components/ui/page-shell";
+import { cn } from "@/shared/utils/cn";
 
 /**
  * Why a repository could not be read, when the answer is not "it is not there".
@@ -58,9 +59,15 @@ export function Unreachable({ reason, host }: UnreachableProps) {
       />
 
       {reason === "unauthorized" && (
-        <Button render={<Link href={sceneHref.connections()} />} className="self-start" size="sm">
+        // An anchor wearing `buttonVariants`, for the reason `not-found.tsx`
+        // spells out: this navigates, and a `Button` rendering a `Link` either
+        // warns or lies about what pressing it does.
+        <Link
+          href={sceneHref.connections()}
+          className={cn(buttonVariants({ size: "sm" }), "self-start")}
+        >
           Open connections
-        </Button>
+        </Link>
       )}
     </>
   );
