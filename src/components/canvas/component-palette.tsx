@@ -125,7 +125,10 @@ export function ComponentPalette() {
       }}
       title="Components"
       description="Search the catalogue and place a component on the board"
-      className="w-[28rem]"
+      // Both, and the second is the one that does the work: `DialogContent`
+      // caps itself at `sm:max-w-sm`, so a width alone is silently ignored
+      // above that breakpoint — which is every desktop this is used on.
+      className="w-[44rem] sm:max-w-[44rem]"
       // The board is the thing being added to, so it stays legible: no dim and
       // no blur, just a surface over it. `bg-transparent` rather than no
       // overlay at all — the backdrop is what a click outside lands on.
@@ -150,9 +153,6 @@ function PaletteBody() {
   const interaction = useInteractionStore();
   const listRef = useRef<HTMLDivElement>(null);
   const [isScoped, setScoped] = useState(false);
-  // Sticky once asked for: somebody comparing three stores asks once, not once
-  // per store. It resets with the dialog, like the scope and the search.
-  const [isBriefExpanded, setBriefExpanded] = useState(false);
   // Controlled only so Backspace can tell an empty field from a typed one.
   // `cmdk` filters on this value either way.
   const [search, setSearch] = useState("");
@@ -216,12 +216,6 @@ function PaletteBody() {
    * were tried and were confusable in both spellings, and "starred" wants the
    * letter S for showing them anyway.
    *
-   * `⌥⏎` opens the brief at the foot of the dialog and closes it again — the
-   * third thing done to the highlighted ROW, so it is the third spelling of the
-   * key that acts on one. Windows spells Properties `Alt+Enter` for the same
-   * reason. Like `⇧⏎` it has to stop propagating, since `cmdk` reads a bare
-   * `Enter` off its root without checking any modifier.
-   *
    * `⌥S` shows only the starred. A modifier because the field owns every
    * unmodified character: a bare S is somebody typing "sql", not a shortcut.
    *
@@ -229,13 +223,6 @@ function PaletteBody() {
    * it is an ordinary Backspace, so correcting a typo never drops the scope.
    */
   const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && event.altKey) {
-      event.preventDefault();
-      event.stopPropagation();
-      setBriefExpanded(!isBriefExpanded);
-      return;
-    }
-
     if (event.key === "Enter" && event.shiftKey) {
       const componentId = targetComponent();
       if (!componentId) return;
@@ -353,33 +340,38 @@ function PaletteBody() {
         </Button>
       </div>
 
-      <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
-        <CommandEmpty>
-          {isScoped && starredComponents.length === 0
-            ? "Nothing starred yet. ⇧⏎ on a component stars it."
-            : "No component matches."}
-        </CommandEmpty>
+      {/* Two columns under the one field: the list, and the entry for whatever
+          is highlighted in it. The brief is `hidden` below `md` — a pane that
+          squeezed the list on a narrow viewport would cost the palette the
+          thing it is for. */}
+      <div className="flex min-h-0 flex-1">
+        <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
+          <CommandEmpty>
+            {isScoped && starredComponents.length === 0
+              ? "Nothing starred yet. ⇧⏎ on a component stars it."
+              : "No component matches."}
+          </CommandEmpty>
 
-        {groups.map(([heading, list]) => (
-          <CommandGroup key={heading} heading={heading}>
-            {list.map((component) => (
-              <CommandItem
-                key={`${heading}:${component.id}`}
-                value={rowValue(component)}
-                // What Q reads back off the row under the pointer.
-                data-component={component.id}
-                // What the star says visually. A screen reader gets it here
-                // rather than from the mark, since the mark is decoration.
-                aria-label={
-                  starred.has(component.id) ? `${component.name}, starred` : component.name
-                }
-                onSelect={() => {
-                  place(component);
-                }}
-              >
-                <span className="min-w-0 flex-1 truncate">{component.name}</span>
+          {groups.map(([heading, list]) => (
+            <CommandGroup key={heading} heading={heading}>
+              {list.map((component) => (
+                <CommandItem
+                  key={`${heading}:${component.id}`}
+                  value={rowValue(component)}
+                  // What Q reads back off the row under the pointer.
+                  data-component={component.id}
+                  // What the star says visually. A screen reader gets it here
+                  // rather than from the mark, since the mark is decoration.
+                  aria-label={
+                    starred.has(component.id) ? `${component.name}, starred` : component.name
+                  }
+                  onSelect={() => {
+                    place(component);
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{component.name}</span>
 
-                {/*
+                  {/*
                   A MARK, never a control — an `<svg>` inside a `role="option"`
                   is legal where a button is not, which is the whole reason this
                   is drawn rather than pressed. It answers "is this one starred"
@@ -392,16 +384,17 @@ function PaletteBody() {
                   CHANGES what is listed pops; the marks it leaves behind are
                   drawn the way a hairline is.
                 */}
-                {starred.has(component.id) && (
-                  <Star aria-hidden className="size-3.5 text-muted-foreground" />
-                )}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        ))}
-      </CommandList>
+                  {starred.has(component.id) && (
+                    <Star aria-hidden className="size-3.5 text-muted-foreground" />
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
 
-      <PaletteBrief byValue={byValue} isExpanded={isBriefExpanded} />
+        <PaletteBrief byValue={byValue} />
+      </div>
 
       {/* `-mx-1 -mb-1` past `Command`'s own padding, so the bar meets the
           panel on all three of its edges — bleeding sideways while stopping
@@ -409,8 +402,7 @@ function PaletteBody() {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>⏎</Kbd> place <Kbd>⇧⏎</Kbd> star <Kbd>⌥⏎</Kbd> brief <Kbd>⌥S</Kbd>{" "}
-        {STARRED.toLowerCase()}
+        <Kbd>⏎</Kbd> place <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd> {STARRED.toLowerCase()}
       </p>
     </Command>
   );

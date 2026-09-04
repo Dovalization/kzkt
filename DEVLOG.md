@@ -5544,3 +5544,95 @@ fails, which is the trap the brief is about.
 Net across the corpus: no grade moved. Six pins in `tests/solve.test.ts` built on the registry's
 SQL store now carry its 2× — the same properties at a new level — and the scenario log's resting
 p99 went from 89ms to 117ms, which is the one figure a user would notice.
+
+---
+
+## Phase 47 — a palette you summon, and a component that says what it is
+
+Two features that look like one control. ⌘⇧P opens a catalogue over the middle of the board;
+beside the list, always, is what the highlighted component says about itself.
+
+The second one is the part I did not expect to be building. `summary`, `caveats` and a cited
+`capacity` have been in the registry for all nineteen components since they were written —
+authored prose, a "does NOT" list per component, throughput and latency and cost with a
+confidence tier on each — and they were readable in **no surface at all**. You chose a
+component by its name, placed it, and read the inspector to find out what you had done.
+
+### The constraint that decided everything
+
+I wanted a star you could click on each row. You cannot have one, and the reason is worth
+writing down because it took three attempts to believe.
+
+A `cmdk` row is `role="option"` inside a `role="listbox"`, and both roles are written after
+the caller's props are spread, so neither can be overridden. **A listbox may contain no
+focusable element anywhere.** A button inside the row fails `nested-interactive`. Beside the
+row, inside the list, it fails `aria-required-children` — "element has children which are not
+allowed: button". And `aria-hidden` with `tabIndex={-1}` fails `nested-interactive` again,
+because axe asks whether a descendant is FOCUSABLE and a `tabindex="-1"` button still is.
+Each attempt was built, each was refused by the story suite's axe pass, and the third is the
+one I would have shipped by hand: it looks hidden, it is not.
+
+So starring became a key and the star became a mark — an `<svg>`, which is legal in an
+option. The mark on a row is an outlined grey star; the toggle that changes what is listed is
+a filled amber one. Solid is the control, outline is the mark.
+
+### Letters were the wrong kind of key
+
+The first spelling was ⌥Q to favourite and ⌥F to filter. Then ⌥F to favourite and ⌥S to
+filter. Both were two keys one letter apart, and the first had the obvious mnemonic for
+"favourite" sitting on the action that is not it.
+
+The fix was to stop picking letters. The things you do to a highlighted row are the key that
+already acts on one, plus a modifier: ⏎ places, ⇧⏎ stars. Arrows were never available —
+`cmdk` binds ⌘↓/⌘↑ to first and last and ⌥↓/⌥↑ to jump groups. ⌥S, the one remaining letter
+and now uncontested, shows only the starred.
+
+Two traps came with it. `cmdk` handles `Enter` on its root and does not check `shiftKey`, so
+⇧⏎ is bound on the input — a descendant — and `stopPropagation` is what stops one keystroke
+both starring a component and placing it. And on macOS ⌥+letter delivers a different `key`:
+⌥S is "ß", ⌥Q is "œ", and ⌥E/⌥I/⌥U/⌥N are dead keys that begin an accent composition.
+Everything reads `event.code`.
+
+There is no bare Q or S either. The dialog focuses its search field on open and never lets
+go, so an unmodified letter there is not a shortcut with a fallback — it is a character
+somebody is typing.
+
+### Two shapes for the brief, and the objection that killed the first
+
+The brief was a strip at the foot of the dialog first: two lines standing — the sharpest
+caveat and the figures — with the rest behind ⌥⏎. That is what the scoping artifact chose,
+and it was wrong on both counts it was chosen for. The strip takes height from the list the
+palette exists to show. And **a toggle makes a reader ask for something they wanted by
+default**: the detail is not an advanced view, it is the reason to read a catalogue.
+
+Ruling out vertical cost and ruling out a toggle leaves horizontal and always-on. The dialog
+is 44rem instead of 28rem, the pane sits beside the list, and there is no key for it. Inside
+it the prose scrolls and the figures do not — a component with four caveats would otherwise
+push its own numbers out of the pane, and the numbers are the half you came to compare.
+
+### What the tests could not see
+
+Six, every one found by opening the app. Two are worth repeating.
+
+**Every row in the list was painted as the highlighted one.** shadcn ships
+`data-selected:bg-muted` on `CommandItem`. In Tailwind v4 the bare `data-selected:` variant
+matches on the ATTRIBUTE BEING PRESENT, and `cmdk` writes `data-selected="false"` on every
+row it is not on. The attribute was right the whole time and the paint was not — which is
+why the story now asserts that the computed colours DIFFER rather than asserting the
+attribute. Tailwind's `aria-*` variants match on the value, which is why `aria-pressed` on
+the ghost button is safe. Same file, opposite rule.
+
+**The dialog had been 24rem for the whole session.** `DialogContent` caps itself at
+`sm:max-w-sm`, so `w-[28rem]` never applied. Invisible until the pane landed beside the list
+and squeezed every component name to "API Gat…".
+
+The others: sixteen pixels of dead space on every row from an always-rendered `CheckIcon`
+nothing sets `data-checked` on; a palette that focused the star instead of the field, twice,
+the second time because `autoFocus` looked redundant after the title came out; a count badge
+reading 19 with one row on screen; and a story of mine that sampled a colour mid-`transition`
+and compared it with itself.
+
+Then a decision reversed on the record. The palette was docked to the board's corner first,
+rows as drag sources, so a drop landed where you released it. A modal cannot be dragged out
+of — so drop-at-the-pointer is gone, and the board's drop handler went with the dock rather
+than being left as machinery nothing can reach.

@@ -278,12 +278,15 @@ export const StarredFromTheKeyboard: Story = {
 };
 
 /**
- * The highlighted component's own words, standing at the foot of the dialog.
+ * The highlighted component's own words, in the pane beside the list.
  *
  * `summary`, `caveats` and a cited `capacity` are in the registry for all
- * nineteen components and were readable in no surface at all before this. The
- * standing pair is the sharpest caveat and the figures, because a "does NOT" is
- * the field that changes a decision.
+ * nineteen components and were readable in no surface at all before this.
+ *
+ * **Always there, with nothing to press.** It was a strip at the foot of the
+ * dialog first, two lines standing and the rest behind a key, and that lost on
+ * both counts: the strip took height from the list it sat under, and a toggle
+ * makes a reader ask for something they wanted by default.
  */
 export const Brief: Story = {
   play: async ({ userEvent }) => {
@@ -294,49 +297,40 @@ export const Brief: Story = {
       "queue",
     );
 
-    await expect(await screen.findByText(/Does NOT make the consumer faster/)).toBeVisible();
+    // The whole entry, unasked for: summary, every caveat, both quantiles.
+    await expect(await screen.findByText(/Takes work now and hands it over later/)).toBeVisible();
+    await expect(screen.getByText(/Does NOT make the consumer faster/)).toBeVisible();
+    await expect(screen.getByText(/Does NOT bound that delay/)).toBeVisible();
     await expect(screen.getByText(/30k\/replica/)).toBeVisible();
+    await expect(screen.getByText(/15.0ms p99/)).toBeVisible();
     await expect(screen.getByText(/0.6 cost/)).toBeVisible();
-
-    // The summary is the half held back until asked for.
-    await expect(screen.queryByText(/Takes work now and hands it over later/)).toBeNull();
   },
 };
 
 /**
- * ⌥⏎ opens the whole entry, and the dialog does not move.
+ * It follows the highlight, so walking the list reads the catalogue.
  *
- * The strip that is already on screen gets taller; the list gives up the height
- * and scrolls. A panel that grew past the reader's cursor would have moved the
- * thing they were about to click.
+ * The pane keeps its width with nothing in it, and the dialog keeps its height
+ * whatever is in it — a component with four caveats scrolls its own prose
+ * rather than resizing the box the reader is aiming inside.
  */
-export const BriefExpanded: Story = {
+export const BriefFollowsTheHighlight: Story = {
   play: async ({ userEvent }) => {
     clearStarred();
-
-    await userEvent.type(
-      await screen.findByRole("combobox", { name: "Search components" }),
-      "queue",
-    );
-    await screen.findByText(/Does NOT make the consumer faster/);
 
     const dialog = screen.getByRole("dialog");
     const before = dialog.getBoundingClientRect().height;
 
-    await userEvent.keyboard("{Alt>}{Enter}{/Alt}");
+    await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
+    await expect(
+      await screen.findByText(/In-memory key-value cache in front of a datastore/),
+    ).toBeVisible();
 
-    // The summary, every caveat, and the second quantile.
-    await expect(await screen.findByText(/Takes work now and hands it over later/)).toBeVisible();
-    await expect(screen.getByText(/Does NOT bound that delay/)).toBeVisible();
-    await expect(screen.getByText(/15.0ms p99/)).toBeVisible();
+    await userEvent.hover(screen.getByRole("option", { name: "SQL Store" }));
+    await expect(
+      await screen.findByText(/Does NOT serve more writes when you add replicas/),
+    ).toBeVisible();
 
-    // Same box. This is the assertion the whole shape was chosen for.
     await expect(dialog.getBoundingClientRect().height).toBe(before);
-
-    // And ⌥⏎ closes it again, since it is a toggle rather than a door.
-    await userEvent.keyboard("{Alt>}{Enter}{/Alt}");
-    await waitFor(() => {
-      expect(screen.queryByText(/Takes work now and hands it over later/)).toBeNull();
-    });
   },
 };

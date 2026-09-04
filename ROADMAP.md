@@ -2580,6 +2580,40 @@ console link as how you sign in twice with one GitHub account. Nothing replaces 
 A leftover from Phase 26 went with it: the sign-in page still offered "Try a scenario without
 signing in", which stopped being true when scenarios went behind the gate.
 
+### Phase 47 — a palette you summon, and a component that says what it is
+
+**Built 2026-09-04. Closed 2026-09-04.** Full breakdown in `docs/MILESTONE-47.md`. Five commits.
+⌘⇧P opens a centred catalogue over the board; `⏎` places at the camera focus, `⇧⏎` stars the row
+under the pointer, `⌥S` shows only the starred. Beside the list, always, is the first surface
+anywhere that shows a component's `summary`, `caveats` and cited `capacity` — three fields that
+have been in the registry for all nineteen components since they were written and were readable
+nowhere.
+
+**The insertion menu also learns.** A count of what has been inserted from each SOURCE ARCHETYPE
+ranks above `accepts`, which is the registry's opinion about what connects to what — a good
+default, and a fixed one. It ranks and never filters, so invariant 7 holds as it always did.
+
+**One decision is reversed, and named rather than buried.** The palette was docked to the board's
+corner first, with rows as drag sources, so a drop landed where you released it. Summoned costs
+nothing at rest and a docked catalogue covers a corner permanently — but a modal cannot be dragged
+out of, so **drop-at-the-pointer is gone** and the board's drop handler went with the dock.
+Placement by pointer now exists only on the port-drag path, which is also the path that knows
+where the edge should go.
+
+**The shape was argued down twice by things that could not be argued with.** A star you can click
+is impossible: a `cmdk` row is `role="option"` inside a `role="listbox"`, and three placements —
+inside the row, beside it, and `aria-hidden` with `tabIndex={-1}` — each failed a different axe
+rule. `tabindex="-1"` removes an element from the tab order and NOT from `nested-interactive`,
+which is the part worth remembering. And the brief was a strip at the foot of the dialog with the
+rest behind a key, until the two objections that killed it: the strip takes height from the list
+the palette exists to show, and **a toggle makes a reader ask for something they wanted by
+default.**
+
+Six defects were found by opening the app, none of which a passing suite could see —
+including shadcn's own `data-selected:` variant, which matches on the attribute BEING PRESENT
+while `cmdk` writes `data-selected="false"` on every unselected row, so every row in the list was
+painted as the highlighted one.
+
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.

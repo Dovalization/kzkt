@@ -117,6 +117,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/MILESTONE-44.md`    | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Closed.                                   |
 | `docs/MILESTONE-45.md`    | Phase 45 in detail — an edge you can aim, and three rules that had to go. Closed.                                         |
 | `docs/MILESTONE-46.md`    | Phase 46 in detail — the three numbers the sizing claim was sequenced behind. Closed.                                     |
+| `docs/MILESTONE-47.md`    | Phase 47 in detail — the component palette, and a component that says what it is. Closed.                                 |
 | `docs/MODEL.md`           | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver. |
 | `docs/scoping/`           | Working notes — evidence, and the measurements that changed a plan. Not decisions. Ten kinds; its README says which.      |
 | `packages/kzkt/registry/` | Real files that parse. Keep them valid — they're the test corpus.                                                         |
