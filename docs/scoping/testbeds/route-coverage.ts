@@ -116,13 +116,23 @@ const routed = (design: Design) => {
 const coverage = (design: Design) => {
   const { positions, paths } = routed(design);
   const cards = [...positions.values()].map((at) => nodeBounds(at));
-  const fulls = [...positions.values()].map((at) => nodeHitBounds(at));
+
+  /*
+   * An edge's own two nodes' bands are excluded, because the router excludes
+   * them: a stub leaving a card cannot avoid the label and badge row pressed
+   * against it. What is left is band an edge crossed that it could have gone
+   * around, which is the only part that means anything.
+   */
+  const bandOf = new Map([...positions].map(([id, at]) => [id, nodeHitBounds(at)] as const));
 
   let throughCard = 0;
   let throughFull = 0;
   const cutting: string[] = [];
 
   paths.forEach(({ edge, path }) => {
+    const others = [...bandOf].flatMap(([id, box]) =>
+      id === edge.from.node || id === edge.to.node ? [] : [box],
+    );
     let mine = 0;
     path.forEach((point, index) => {
       const previous = path[index - 1];
@@ -132,14 +142,14 @@ const coverage = (design: Design) => {
         throughCard += value;
         mine += value;
       });
-      fulls.forEach((box) => {
+      others.forEach((box) => {
         throughFull += overlapAlong(previous, point, box);
       });
     });
     if (mine > 0) cutting.push(`${edge.id}=${String(Math.round(mine))}`);
   });
 
-  return { throughCard, band: throughFull - throughCard, cutting };
+  return { throughCard, band: throughFull, cutting };
 };
 
 /** The same drawing the board would produce, as SVG, for reading by eye. */

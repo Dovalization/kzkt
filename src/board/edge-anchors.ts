@@ -1,6 +1,6 @@
 import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edge-geometry";
 import { resolvePositions } from "./layout";
-import { nodeHitBounds } from "./node-frame";
+import { drawnNodeHeight, nodeHitBounds } from "./node-frame";
 import { NODE_FOOTPRINT, nodeBounds } from "./node-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
@@ -43,7 +43,7 @@ export interface EdgeSides {
    * **Nested, so a fan of edges arriving on one side stops reading as a comb.**
    * Every edge on a side used to turn one stub out, which put every turn on a
    * single line hard against the card — three edges into the Object Store made
-   * three corners stacked in twenty-four units. Standing each one a little
+   * three corners isStacked in twenty-four units. Standing each one a little
    * further off than the last nests the approaches instead, which is what
    * `libavoid` calls nudging.
    *
@@ -78,6 +78,23 @@ export interface EdgeAttachment extends EdgeSides {
  * — `storage.sql` declares no `out` and must still be able to feed a search
  * index. Invariant 7.
  *
+ * **A MIXED pair was tried here and measured out.** Cards overlapping on
+ * neither axis are diagonal, and an L — out of the source's bottom, into the
+ * target's side — draws them with one bend where this needs two, the first of
+ * which is a stub hugging the card it just left. It is the better shape and it
+ * is not free: a vertical leg travels along the target's own ROW, which in a
+ * columnar layout is the row other cards sit on, so it clips their labels and
+ * badge rows. Measured at 336 units of band crossing on `checkout.fan-out` as
+ * authored against 0, and four of the five starters worse.
+ *
+ * The cost is structural rather than a tuning failure — the search has freedom
+ * in a mixed pair and still cannot find clear ground, because the row IS
+ * occupied. Lifting it needs the band to be only as wide as it is drawn, which
+ * is the stability this file gave up on purpose: reserving per finding would
+ * move every route the moment the traffic slider made a badge appear.
+ *
+ * `docs/scoping/scope-layered-layout.md` has the numbers.
+ *
  * **A vertical pair only when the cards actually sit above one another.** It was
  * whichever direction reached furthest, on the centres — and that made the
  * choice depend on a distance rather than on a relationship. Two nodes a column
@@ -92,10 +109,11 @@ export interface EdgeAttachment extends EdgeSides {
  * whose centre delta was taller than it was wide, and it entered its target from
  * the top while the identically-placed `queue -> worker` entered from the left.
  *
- * Cards overlapping in `x` is what "above one another" means, and the card is a
- * fixed size, so `|dx| < NODE_FOOTPRINT.width` is the whole test. Below it the
- * old rule still decides, and `left`/`right` still lead so an exact diagonal
- * takes a side rather than a corner.
+ * Overlap is measured on what a node DRAWS, which is why the two axes use
+ * different extents: a label and a badge row add height and no width. Where the
+ * cards overlap both ways they are on top of each other, and the old
+ * reaches-furthest rule breaks the tie — `left`/`right` still lead so an exact
+ * diagonal takes a side rather than a corner.
  *
  * Worth the change on the numbers as well as the reading: it took band crossing
  * on the pipeline from 55 units to 0, and made every auto-laid starter in the
@@ -107,13 +125,65 @@ const facing = (from: Point, towards: Point): Side => {
   // World y grows toward the top of the screen, so a target with greater y is
   // above and wants the `top` side.
   const dy = towards.y - from.y;
-  if (Math.abs(dx) >= NODE_FOOTPRINT.width) return dx > 0 ? "right" : "left";
+  const isSideBySide = Math.abs(dy) < drawnNodeHeight();
+  const isStacked = Math.abs(dx) < NODE_FOOTPRINT.width;
+
+  if (!isStacked) return dx > 0 ? "right" : "left";
+  if (!isSideBySide) return dy > 0 ? "top" : "bottom";
 
   const reach: Record<Side, number> = { right: dx, left: -dx, top: dy, bottom: -dy };
 
   return (["right", "left", "top", "bottom"] as Side[]).reduce((best, side) =>
     reach[side] > reach[best] ? side : best,
   );
+};
+
+/**
+ * Slots along one side, each as near as it can get to where its edge is going.
+ *
+ * Evenly spaced was the first answer and it costs straightness: an edge running
+ * the width of the board arrives at whatever fraction its index happened to
+ * win, so the last thing it does is step a few units sideways to reach it. On a
+ * long horizontal run that step is the only bend in the drawing and it reads as
+ * a mistake.
+ *
+ * So each slot ASKS for the coordinate its far end sits at, and the answers are
+ * then separated — the same one-dimensional problem the layout solves between
+ * items in a column, and solved the same way: place in order, push each clear of
+ * the one before, then shift the whole run back inside if it has overflowed. An
+ * edge that wants somewhere nobody else does gets it exactly, which is what
+ * makes a lone long edge straight.
+ *
+ * Falls back to even spacing when the side cannot hold them all at `minGap`,
+ * because a crowded side is better evenly crowded than piled against one end.
+ */
+const slotsAlong = (
+  span: { low: number; high: number },
+  desired: readonly number[],
+  minGap: number,
+): number[] => {
+  const room = span.high - span.low;
+  if (desired.length === 0) return [];
+  if (room < minGap * (desired.length - 1)) {
+    return desired.map((_, index) => span.low + (room * (index + 1)) / (desired.length + 1));
+  }
+
+  const forward = desired.reduce<number[]>((placed, want, index) => {
+    const previous = placed[index - 1];
+    const floor = previous === undefined ? span.low : previous + minGap;
+    return [...placed, Math.max(floor, Math.min(want, span.high))];
+  }, []);
+
+  // One pass back, so an overflow at the top pushes the run down rather than
+  // piling every slot onto the last legal coordinate.
+  return forward
+    .reduceRight<number[]>((placed, at, index) => {
+      const next = placed[0];
+      const ceiling = next === undefined ? span.high : next - minGap;
+      void index;
+      return [Math.max(span.low, Math.min(at, ceiling)), ...placed];
+    }, [])
+    .map((at) => Math.max(span.low, Math.min(at, span.high)));
 };
 
 /**
@@ -163,6 +233,12 @@ interface Claim {
   side: Side;
   /** Where the OTHER end of this edge is, which is what orders the slots. */
   towards: Point;
+  /**
+   * Where this end's line wants to meet the other — the point between the two
+   * nodes, or the nearest waypoint when the edge carries a route. It is what a
+   * slot asks to be placed at, and `towards` still orders them.
+   */
+  aimsAt: Point;
 }
 
 /**
@@ -203,7 +279,31 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
      */
     const pinned = design.routes?.[edge.id]?.[end]?.side;
 
-    return { edgeId: edge.id, end, nodeId, side: pinned ?? facing(at, towards), towards };
+    /*
+     * Where this end's line actually heads, which is the far node only for an
+     * edge nobody has routed. An edge carrying waypoints turns onto the first
+     * of them immediately, so a slot aimed at the far node lands a few units
+     * off the corridor and spends the difference on a step nobody wanted.
+     *
+     * The SIDE is still chosen from the two nodes: which face an edge leaves by
+     * is a fact about the two cards, and a corridor is a consequence of it.
+     */
+    const waypoints = design.routes?.[edge.id]?.via ?? [];
+    const nearest = end === "from" ? waypoints[0] : waypoints[waypoints.length - 1];
+    // The MIDPOINT, not the far end. Both ends asking for the far end's
+    // coordinate can never agree unless the two nodes already sit on one line;
+    // both asking for the point between them agree whenever a straight line is
+    // geometrically possible at all, which is what makes one come out straight.
+    const between: Point = { x: (at.x + towards.x) / 2, y: (at.y + towards.y) / 2 };
+
+    return {
+      edgeId: edge.id,
+      end,
+      nodeId,
+      side: pinned ?? facing(at, towards),
+      towards,
+      aimsAt: nearest ?? between,
+    };
   };
 
   return design.edges.flatMap((edge) => {
@@ -247,14 +347,29 @@ export function resolveEdgeAnchors(
         : left.towards.y - right.towards.y,
     );
 
+    const centre = ordered[0] ? lookup(ordered[0].nodeId)?.position : undefined;
+    const box = centre ? nodeBounds(centre) : undefined;
+    const isVerticalSide = side === "left" || side === "right";
+    const span = box
+      ? isVerticalSide
+        ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
+        : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET }
+      : { low: 0, high: 0 };
+
+    const wanted = ordered.map((entry) => (isVerticalSide ? entry.aimsAt.y : entry.aimsAt.x));
+    const slots = slotsAlong(span, wanted, LANE_PITCH);
+
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;
-      if (!at) return;
+      const slot = slots[index];
+      if (!at || slot === undefined) return;
 
-      placed.set(
-        `${entry.edgeId}:${entry.end}`,
-        pointOnSide(at, side, (index + 1) / (ordered.length + 1)),
-      );
+      const bounds = nodeBounds(at);
+      const along = isVerticalSide
+        ? (slot - bounds.minY) / (bounds.maxY - bounds.minY)
+        : (slot - bounds.minX) / (bounds.maxX - bounds.minX);
+
+      placed.set(`${entry.edgeId}:${entry.end}`, pointOnSide(at, side, along));
       // Nested outward in the order the slots already run, so the approaches do
       // not cross each other on their way in — the same ordering the slots use,
       // for the same reason.
@@ -294,10 +409,26 @@ export function resolveEdgeAnchors(
    * instead would move every route on the board the moment the traffic slider
    * made a badge appear.
    */
-  const bands = design.nodes.flatMap((node) => {
-    const at = lookup(node.id)?.position;
-    return at ? [nodeHitBounds(at)] : [];
-  });
+  const bandByNode = new Map(
+    design.nodes.flatMap((node) => {
+      const at = lookup(node.id)?.position;
+      return at ? [[node.id, nodeHitBounds(at)] as const] : [];
+    }),
+  );
+
+  /*
+   * Every band except the two an edge is attached to.
+   *
+   * A stub leaving a card cannot avoid that card's own label or badge row —
+   * they sit directly above and below it, so a vertical side is unreachable
+   * without passing through one. Charging the edge for that is charging it for
+   * being attached, and it made every one-bend route score worse than a
+   * two-bend one that hugged the card instead. Other nodes' bands still count.
+   */
+  const bandsAround = (edge: Edge): WorldRect[] =>
+    [...bandByNode].flatMap(([nodeId, box]) =>
+      nodeId === edge.from.node || nodeId === edge.to.node ? [] : [box],
+    );
 
   /*
    * Sides keyed by the end that claimed them, rather than two `claims.find(…)`
@@ -400,7 +531,7 @@ export function resolveEdgeAnchors(
             toSide,
             { from: fromStub, to: toStub },
             cards,
-            bands,
+            bandsAround(edge),
             lanes,
           );
 
@@ -444,6 +575,9 @@ const LANE_PITCH = 24;
  * most of them.
  */
 const STUB_PITCH = LANE_PITCH;
+
+/** How far a slot stays clear of a side's own corners. */
+const SLOT_INSET = LANE_PITCH;
 
 /**
  * How far either way the cross-axis corridor is searched, in `LANE_PITCH` steps.

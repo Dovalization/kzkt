@@ -421,6 +421,48 @@ The case is now a test that states the limit, the way the aligned-nodes one did 
 became a capability. What would lift it is letting the edge take a different SIDE, which is
 the escalation below.
 
+### Slots that ask where they are going
+
+Anchors were spread evenly along a side, `(i + 1) / (n + 1)`. An edge running the width of
+the board therefore arrived at whatever fraction its index won, and its last act was a step
+sideways to reach it — on a long straight run, the only bend in the drawing.
+
+Each slot now asks for the point BETWEEN its two nodes and the answers are separated only as
+far as they must be, which is the same one-dimensional problem the layout solves down a
+column. The midpoint rather than the far end matters: two ends each asking for the other's
+coordinate can only agree when the nodes already sit on one line, where asking for the point
+between them agrees whenever a straight line is possible at all. Bends across the pipeline
+went 16 to 14, with `app -> sql` and `cdn -> object` straightening.
+
+A side may carry several edges — that is what ports are for — so this is about where each sits
+when they share, not about avoiding sharing.
+
+### A mixed pair on a diagonal, built and reverted
+
+An edge leaving its source's bottom and entering its target's side draws with one bend where a
+matched pair needs two, and the first of those two is a stub hugging the card it just left. It
+is the better shape, it is what a reader expects, and it was built.
+
+**It costs band crossing, structurally.** A mixed pair's long leg travels along the target's
+own row, which in a columnar layout is the row other cards sit on, so it clips their labels and
+badge rows:
+
+|               | `checkout.fan-out` authored | auto-laid, four starters |
+| ------------- | --------------------------- | ------------------------ |
+| matched pairs | 0                           | 0                        |
+| mixed pairs   | **336**                     | 96 / 96 / 29 / 29        |
+
+Attributing it took four bisects, and the first three were wrong: reverting the slot placement
+made it WORSE (552), reverting the aim made it worse, and excluding the endpoints' own bands
+changed nothing. Only removing the diagonal branch entirely restored zero — and the earlier
+"revert" of it had flipped which end took which axis rather than removing it, which is why it
+looked innocent.
+
+The cost is not a tuning failure: the search has freedom in a mixed pair and still finds
+nothing, because the row IS occupied. Lifting it needs the band to be only as wide as it is
+drawn, and that is the stability this file gave up on purpose — reserving per finding would
+move every route the moment the traffic slider made a badge appear.
+
 ### The excluded half, measured rather than assumed
 
 Half the trials were dropped for leaving two cards under two stubs apart. Calling those "no

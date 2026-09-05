@@ -301,6 +301,73 @@ describe("two edges over the same ground", () => {
   });
 });
 
+describe("where a slot sits on its side", () => {
+  /*
+   * Evenly spaced was the first answer and it costs straightness: an edge
+   * running the width of the board arrives at whatever fraction its index
+   * happened to win, so the last thing it does is step sideways to reach it. On
+   * a long horizontal run that step is the only bend in the drawing.
+   *
+   * A side can carry several edges — that is what ports are for — so the
+   * question is not how to avoid sharing but where each sits when it does. Each
+   * asks for the point BETWEEN the two nodes, and the answers are separated only
+   * as much as they must be. The midpoint rather than the far end, because two
+   * ends each asking for the other's coordinate can only agree when the nodes
+   * already sit on one line; asking for the point between them agrees whenever a
+   * straight line is possible at all.
+   */
+  const nearlyLevel: Record<string, Point> = { a: { x: 0, y: 24 }, sink: { x: 800, y: 0 } };
+  const oneEdge = [
+    { id: "a-sink", from: { node: "a" }, to: { node: "sink" }, mode: "sync" as const, fanout: 1 },
+  ];
+
+  it("meets in the middle, so the line comes out straight", () => {
+    const lone: Design = { ...design(nearlyLevel), edges: oneEdge };
+    const attachment = resolveEdgeAnchors(lone, lookupIn(nearlyLevel)).get("a-sink");
+    if (!attachment) throw new Error("no attachment");
+
+    expect(attachment.from.y).toBe(attachment.to.y);
+    expect(new Set(edgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size).toBe(
+      1,
+    );
+  });
+
+  it("separates two that want the same place", () => {
+    // Both sources on the sink's own line, so both midpoints land on the same
+    // coordinate and the only thing keeping them apart is the separation.
+    const twoSources: Record<string, Point> = {
+      a: { x: 0, y: 0 },
+      b: { x: -400, y: 0 },
+      sink: { x: 800, y: 0 },
+    };
+    const crowded: Design = {
+      ...design(twoSources),
+      edges: [
+        ...oneEdge,
+        { id: "b-sink", from: { node: "b" }, to: { node: "sink" }, mode: "sync", fanout: 1 },
+      ],
+    };
+    const anchors = resolveEdgeAnchors(crowded, lookupIn(twoSources));
+    const apart = Math.abs((anchors.get("a-sink")?.to.y ?? 0) - (anchors.get("b-sink")?.to.y ?? 0));
+
+    expect(apart).toBeGreaterThanOrEqual(24);
+  });
+
+  it("keeps every slot on the side it belongs to", () => {
+    // A far end way off the card must still land ON the card, or the line
+    // detaches from the thing it connects.
+    const distant: Record<string, Point> = { a: { x: 0, y: 4000 }, sink: { x: 800, y: 0 } };
+    const attachment = resolveEdgeAnchors(
+      { ...design(distant), edges: oneEdge },
+      lookupIn(distant),
+    ).get("a-sink");
+    const box = nodeBounds({ x: 800, y: 0 });
+
+    expect(attachment?.to.y).toBeGreaterThanOrEqual(box.minY);
+    expect(attachment?.to.y).toBeLessThanOrEqual(box.maxY);
+  });
+});
+
 describe("a fan arriving on one side", () => {
   /*
    * Every edge on a side used to stand one stub off its card, which put every
