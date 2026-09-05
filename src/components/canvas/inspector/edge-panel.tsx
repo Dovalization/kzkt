@@ -2,7 +2,6 @@
 
 import { forSegment, forSegmentOr, mergeBySegment, toModelLimits } from "kzkt/simulation/solver";
 
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -16,37 +15,9 @@ import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { Reading } from "./reading";
 
-import type { Edge, EdgePatch, EdgeRoute, EdgeSide, RetryPolicy } from "kzkt/design/design";
+import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { TrafficSegment } from "kzkt/simulation/workload";
-
-/** The absence of a pin, spelled so a select can carry it. Not a fifth side. */
-const AUTOMATIC = "automatic";
-
-/**
- * Which face of each card this edge leaves and arrives on.
- *
- * `EdgeRoute.from.side` and `to.side` have been in the schema and honoured by
- * the router since Phase 45 — _"a pin wins outright, and it is now the ONLY
- * thing that can put an edge on a side its neighbour does not face"_ — and the
- * only way to set one was to pull an edge off a port while creating it. Which
- * meant a side could be chosen once, at the moment of least information, and
- * never again.
- *
- * `Automatic` is the absence of a pin rather than a fifth side, so it clears the
- * key rather than writing a value: invariant 5 binds `routes` the way it binds
- * `layout`, and an edge nobody has aimed should carry nothing.
- *
- * A side per END, because they are independent questions — an edge can be
- * aimed out of one card without any opinion about how it meets the other.
- */
-const SIDE_OPTIONS = [
-  { value: AUTOMATIC, label: "Automatic" },
-  { value: "top", label: "Top" },
-  { value: "right", label: "Right" },
-  { value: "bottom", label: "Bottom" },
-  { value: "left", label: "Left" },
-];
 
 interface EdgePanelProps {
   edge: Edge;
@@ -358,9 +329,6 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
         <EdgeNetworkField edge={edge} />
 
-        <EdgeSideFields edge={edge} />
-        <EdgeBendsField edge={edge} />
-
         {/*
           Only worth showing when there is a choice to make. With one segment,
           "carries: [x] User traffic" is a checkbox that can only be wrong —
@@ -658,111 +626,5 @@ function EdgeNameField({ edge }: { edge: Edge }) {
         Drawn beside this edge on the board. Empty draws nothing.
       </span>
     </label>
-  );
-}
-
-/**
- * The way back to the generated route, and the only one there is.
- *
- * **The same word the two selects above it use, deliberately.** It said
- * "Straighten" first and that claims an outcome it does not produce: clearing
- * `via` hands the shape back to the router, which usually still turns two or
- * three times. What actually changes is WHO decides — which is exactly what
- * "Automatic" means one row up, for the sides.
- *
- * A route is pinned by anything that writes `via` — the auto-layout does it for
- * an edge it had to subdivide, and sliding a run does it here — so this is not
- * a claim about who drew what. Sliding writes waypoints and nothing on the
- * board takes them off again
- * — a handle that cleared the bend it sits on would be a second thing to hit at
- * the same place as the one that moves it. So the undo lives here, in the panel
- * that already owns "Automatic" for the two sides, and says the same thing
- * about the middle.
- *
- * Absent until there is something to clear, which is the reading a design
- * nobody has bent should get: a permanently greyed control is a claim that
- * something is missing.
- */
-function EdgeBendsField({ edge }: { edge: Edge }) {
-  const store = useDesignStore();
-  const route = useDesign((state) => state.design.routes?.[edge.id]);
-  const bends = route?.via?.length ?? 0;
-  if (bends === 0) return null;
-
-  const toAutomatic = () => {
-    const next: EdgeRoute = { ...route };
-    delete next.via;
-
-    const label = "let the edge route itself";
-    const isEmpty = next.from === undefined && next.to === undefined;
-
-    store
-      .getState()
-      .dispatch(
-        isEmpty
-          ? { op: "unsetEdgeRoute", edgeId: edge.id }
-          : { op: "setEdgeRoute", edgeId: edge.id, route: next },
-        label,
-      );
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Bends</span>
-      <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={toAutomatic}>
-          Automatic
-        </Button>
-        <span className="text-sm text-muted-foreground-subtle">
-          {bends === 1 ? "Pinned to 1 point" : `Pinned to ${bends.toString()} points`}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function EdgeSideFields({ edge }: { edge: Edge }) {
-  const store = useDesignStore();
-  const route = useDesign((state) => state.design.routes?.[edge.id]);
-
-  const setSide = (end: "from" | "to", value: string) => {
-    const side = value === AUTOMATIC ? undefined : (value as EdgeSide);
-    const next: EdgeRoute = {
-      ...route,
-      ...(side ? { [end]: { side } } : {}),
-    };
-    if (!side) delete next[end];
-
-    const label = `aimed the edge's ${end === "from" ? "start" : "end"}`;
-    const isEmpty = next.from === undefined && next.to === undefined && next.via === undefined;
-
-    store
-      .getState()
-      .dispatch(
-        isEmpty
-          ? { op: "unsetEdgeRoute", edgeId: edge.id }
-          : { op: "setEdgeRoute", edgeId: edge.id, route: next },
-        label,
-      );
-  };
-
-  return (
-    <div className="flex gap-3">
-      {(["from", "to"] as const).map((end) => (
-        <label key={end} className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-sm text-muted-foreground">
-            {end === "from" ? "Leaves by" : "Arrives at"}
-          </span>
-          <FieldSelect
-            value={route?.[end]?.side ?? AUTOMATIC}
-            options={SIDE_OPTIONS}
-            onValueChange={(value) => {
-              setSide(end, value);
-            }}
-            ariaLabel={end === "from" ? "Leaves by" : "Arrives at"}
-          />
-        </label>
-      ))}
-    </div>
   );
 }
