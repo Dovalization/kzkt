@@ -278,6 +278,61 @@ describe("two edges over the same ground", () => {
   });
 });
 
+describe("what cannot move is routed first", () => {
+  /*
+   * An edge carrying declared waypoints does not consult the lanes at all — its
+   * shape was decided by a layout that reserved it a corridor. Walking the
+   * document in order let a FREE edge take that corridor before the pinned one
+   * had claimed it, and the pinned edge then drew straight through, because by
+   * then it was not choosing anything.
+   *
+   * On the nine-node pipeline that put 288 units of an async edge exactly
+   * underneath a sync one, and the only thing that gave it away was the dashes
+   * reappearing at either end. `docs/scoping/scope-layered-layout.md`
+   */
+  /*
+   * Two edges whose middle runs want the SAME vertical corridor and whose spans
+   * along it overlap — both conditions matter, since two runs on one line at
+   * disjoint heights are not sharing anything.
+   */
+  const positions: Record<string, Point> = {
+    a: { x: 0, y: 0 },
+    b: { x: 600, y: 400 },
+    c: { x: 0, y: 300 },
+    d: { x: 600, y: 700 },
+  };
+
+  /** The pinned edge is listed SECOND, which is what used to lose it the lane. */
+  const bothWays: Design = {
+    ...design(positions),
+    edges: [
+      { id: "free", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+      { id: "pinned", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+    ],
+    routes: {
+      pinned: {
+        via: [
+          { x: 300, y: 300 },
+          { x: 300, y: 700 },
+        ],
+      },
+    },
+  };
+
+  const verticalRunOf = (document: Design, edgeId: string): number | undefined => {
+    const attachment = resolveEdgeAnchors(document, lookupIn(positions)).get(edgeId);
+    return attachment?.via?.[0]?.x;
+  };
+
+  it("leaves the free edge off the corridor a pinned one declared", () => {
+    expect(verticalRunOf(bothWays, "free")).not.toBe(300);
+  });
+
+  it("keeps the pinned edge on the corridor it was given", () => {
+    expect(verticalRunOf(bothWays, "pinned")).toBe(300);
+  });
+});
+
 describe("declared waypoints", () => {
   /*
    * `EdgeRoute.via` has been in the schema since Phase 45 and the file format

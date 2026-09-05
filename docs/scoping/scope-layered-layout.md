@@ -370,6 +370,27 @@ route nobody chose."_ **Nothing implemented it**, which cost nothing while nothi
 it used to be. `nodeDragCommands` drops them now, only for edges an endpoint of which moved,
 and only where there is something to drop.
 
+### Found by looking at the drawing: an edge underneath another
+
+288 world units of the async `App Server -> Message Queue` sat exactly under the sync
+`CDN -> Object Store`, both at y = 254.75, with the solid one drawn later and covering it.
+The only visible evidence was the dashes reappearing at either end. `Lanes` exists to stop
+precisely this.
+
+**The cause is not the scoring, it is the order.** An edge carrying declared waypoints does
+not consult the lanes at all — its shape was decided by a layout that reserved it a corridor.
+Walking the document in order let a FREE edge take that corridor before the pinned one had
+claimed it, and the pinned edge then drew straight through, because by then it was not
+choosing anything. Claiming in constraint order — what cannot move first, then what can —
+costs one partition and removes every coincident run on this design.
+
+**The tier order was wrong as well, and changed nothing measurable.** It was `card, band,
+lane`; it is `card, lane, band` now. The argument is about what a reader LOSES rather than how
+untidy it looks: a line through a card misreads the topology, two edges drawn as one line is
+the same harm one step quieter, and a line across a label band costs nothing because the line
+and the label are both still legible. It was reordered while chasing the overlap above, did
+not fix it, and is kept on the argument rather than on a measurement.
+
 ### The excluded half, measured rather than assumed
 
 Half the trials were dropped for leaving two cards under two stubs apart. Calling those "no

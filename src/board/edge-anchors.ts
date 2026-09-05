@@ -263,7 +263,7 @@ export function resolveEdgeAnchors(
     new Map(),
   );
 
-  // Filled as the reduce goes, so each edge avoids the corridors the ones before
+  // Filled as the walk goes, so each edge avoids the corridors the ones before
   // it took. Order-dependent by construction — see `Lanes`.
   const lanes: Lanes = { horizontal: new Map(), vertical: new Map() };
 
@@ -309,28 +309,45 @@ export function resolveEdgeAnchors(
     ];
   };
 
-  return design.edges.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
+  const isPinned = (edge: Edge): boolean => (design.routes?.[edge.id]?.via ?? []).length > 0;
+
+  /*
+   * The edges with nowhere else to go, FIRST.
+   *
+   * An edge carrying declared waypoints does not consult the lanes at all — its
+   * shape is already decided, by a layout that reserved it a corridor. Walking
+   * the document in order let a free edge pick a corridor before a pinned one
+   * had claimed it, and the pinned edge then drew straight through, because by
+   * then it was not choosing anything. 288 units of an async edge came out
+   * exactly underneath a sync one that way, on a nine-node board, and the only
+   * thing that gave it away was the dashes reappearing at either end.
+   *
+   * Claiming in constraint order is the standard repair and it costs one
+   * partition: what cannot move is placed first, and what can then routes
+   * around it. The result is a map, so this changes what the edges avoid and
+   * nothing about what is returned.
+   */
+  const inClaimOrder = [
+    ...design.edges.filter(isPinned),
+    ...design.edges.filter((edge) => !isPinned(edge)),
+  ];
+
+  return inClaimOrder.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
     const from = placed.get(`${edge.id}:from`);
     const to = placed.get(`${edge.id}:to`);
     const fromSide = sideByEnd.get(`${edge.id}:from`);
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
+    const leaving = step(from, fromSide, ORTHOGONAL_STUB);
+    const arriving = step(to, toSide, ORTHOGONAL_STUB);
     const waypoints = design.routes?.[edge.id]?.via;
     const via =
       waypoints && waypoints.length > 0
-        ? throughWaypoints(
-            step(from, fromSide, ORTHOGONAL_STUB),
-            fromSide,
-            waypoints,
-            step(to, toSide, ORTHOGONAL_STUB),
-          )
+        ? throughWaypoints(leaving, fromSide, waypoints, arriving)
         : clearTurns(from, fromSide, to, toSide, cards, bands, lanes);
-    const drawn = [
-      step(from, fromSide, ORTHOGONAL_STUB),
-      ...via,
-      step(to, toSide, ORTHOGONAL_STUB),
-    ];
+
+    const drawn = [leaving, ...via, arriving];
     drawn.forEach((point, index) => {
       const previous = drawn[index - 1];
       if (previous) claimLane(lanes, previous, point);
@@ -378,14 +395,20 @@ const CROSS_REACH = 12;
  * cosmetic. Any weighted sum has a length at which the cheap kind outweighs the
  * dear one: at a quarter weight, 300 units along another edge scores worse than
  * 60 units straight through a card, so the router would cut the card to keep
- * its line to itself. Ordering the kinds says what is actually meant — never
- * trade a card for anything, never trade the band a node draws in for a shared
- * corridor — and there is no length at which it stops meaning it.
+ * its line to itself. Ordering the kinds says what is actually meant, and there
+ * is no length at which it stops meaning it.
  *
- * `card` is the face: a line through it is wrong. `band` is the label above and
- * the badge row below, which a node occupies and `nodeHitBounds` already
- * measures for the pointer: a line through it is ugly. `lane` is a run some
- * other edge has already taken: a line along it is two lines drawn as one.
+ * **The order is what a reader LOSES, not how untidy it looks**, and it was
+ * written the other way round first. `card` is the face: a line through it
+ * misreads the topology. `lane` is a run another edge has already taken, and it
+ * is the same kind of harm one step quieter — two edges drawn as one line, where
+ * nothing on the board says there are two. `band` is the label above a node and
+ * the marks below it: a line across those is untidy and costs nothing, because
+ * the line and the label are both still there to read.
+ *
+ * Ranking `band` above `lane` put 288 units of an async edge exactly underneath
+ * a sync one on a nine-node board, and the only reason anyone could tell was
+ * that the dashes reappeared at either end.
  */
 interface Coverage {
   card: number;
@@ -396,9 +419,9 @@ interface Coverage {
 const isBetterThan = (candidate: Coverage, winner: Coverage): boolean =>
   candidate.card !== winner.card
     ? candidate.card < winner.card
-    : candidate.band !== winner.band
-      ? candidate.band < winner.band
-      : candidate.lane < winner.lane;
+    : candidate.lane !== winner.lane
+      ? candidate.lane < winner.lane
+      : candidate.band < winner.band;
 
 /**
  * The runs already committed, so the next edge can avoid drawing on top of them.
