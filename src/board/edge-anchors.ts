@@ -363,6 +363,15 @@ const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
 const LANE_PITCH = 24;
 
 /**
+ * How far either way the cross-axis corridor is searched, in `LANE_PITCH` steps.
+ *
+ * Twelve is 288 world units, which clears a card and the band it draws in with
+ * room to spare — the point being that this family only earns its place when it
+ * can reach PAST whatever the Z was stuck on.
+ */
+const CROSS_REACH = 12;
+
+/**
  * What a candidate costs, worst kind of collision first.
  *
  * Compared as a TUPLE rather than summed, and the difference is not
@@ -525,11 +534,42 @@ const clearTurns = (
 
   // The expected shape first, so it wins whenever nothing is in the way and ties
   // go to it: the midpoint for a Z, the plain corner for the other pair.
+  const isSameAxis = isVertical(fromSide) === isVertical(toSide);
   const spread = turnCandidates(along(leaving), along(arriving));
-  const candidates =
-    isVertical(fromSide) === isVertical(toSide) ? spread : [along(arriving), ...spread];
+  const candidates = isSameAxis ? spread : [along(arriving), ...spread];
 
-  const routes = candidates.map((at) => zigZag(leaving, arriving, isOnVerticalAxis, at));
+  /*
+   * The same Z, turned onto the other axis — and it is the whole of the repair
+   * for the one shape the search could not reach.
+   *
+   * A Z leaves its middle run free and its two LEGS pinned, at whatever
+   * coordinate each anchor sits on. When both endpoints share a row, that is
+   * exactly the row anything between them is on, and no value of the free
+   * coordinate lifts a leg off it — measured at 12 of 28 single-node drags
+   * putting a line through a card. Turning the Z the other way swaps which part
+   * is free: the legs become short runs out of each stub, and the long one
+   * moves to a corridor this can choose.
+   *
+   * Listed second, so a tie still goes to the shape a reader expects. Offered
+   * only for a same-axis pair, because the other pair already has the freedom —
+   * its two stubs travel on different axes, so its corner is not pinned to
+   * either anchor's line.
+   *
+   * The reach is deliberately larger than `turnCandidates` gives: with both
+   * anchors on one row its span is zero, and it falls back to four stubs, which
+   * does not clear a card that is 120 tall before its name and marks.
+   */
+  const across = (point: Point): number => (isOnVerticalAxis ? point.x : point.y);
+  const crossing = isSameAxis
+    ? Array.from({ length: CROSS_REACH * 2 + 1 }, (_, index) => index - CROSS_REACH).map(
+        (steps) => (across(leaving) + across(arriving)) / 2 + steps * LANE_PITCH,
+      )
+    : [];
+
+  const routes = [
+    ...candidates.map((at) => zigZag(leaving, arriving, isOnVerticalAxis, at)),
+    ...crossing.map((at) => zigZag(leaving, arriving, !isOnVerticalAxis, at)),
+  ];
 
   /*
    * The cards this edge could possibly touch, rather than every card on the

@@ -134,6 +134,55 @@ describe("which way an arrow points", () => {
   });
 });
 
+describe("waypoints a move invalidates", () => {
+  /*
+   * `EdgeRoute.via` states this policy in its own docstring — drop an edge's
+   * waypoints when either of its nodes moves, rather than translating them into
+   * a route nobody chose — and nothing implemented it, because until auto-layout
+   * learned to subdivide a long edge, nothing wrote a `via` for a move to
+   * invalidate.
+   */
+  const routed = (): Design => ({
+    ...design(),
+    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+    routes: { "api-db": { via: [{ x: 120, y: 240 }] } },
+  });
+
+  const opsOf = (from: Design, nodeIds: string[]) =>
+    nodeDragCommands(dragTarget(from), nodeIds, { x: GRID, y: 0 }, GRID).map(
+      (command) => command.op,
+    );
+
+  it("drops them when an endpoint moves", () => {
+    expect(opsOf(routed(), ["api"])).toContain("unsetEdgeRoute");
+  });
+
+  it("drops them when the other endpoint moves", () => {
+    expect(opsOf(routed(), ["db"])).toContain("unsetEdgeRoute");
+  });
+
+  it("says nothing about an edge neither end of which moved", () => {
+    const third = {
+      ...routed(),
+      nodes: [...routed().nodes, { id: "cache", component: "cache.redis", replicas: 1 }],
+      layout: { ...routed().layout, cache: { x: 400, y: 400 } },
+    };
+
+    expect(opsOf(third, ["cache"])).not.toContain("unsetEdgeRoute");
+  });
+
+  it("leaves a drag on a board with no routes exactly as it was", () => {
+    // The common case by far, and it must not gain a command it never had.
+    expect(opsOf(design(), ["api"])).toEqual(["move"]);
+  });
+
+  it("names nothing at all when the move itself is a no-op", () => {
+    const commands = nodeDragCommands(dragTarget(routed()), ["api"], { x: 0, y: 0 }, GRID);
+
+    expect(commands).toEqual([]);
+  });
+});
+
 describe("dismissing the palette", () => {
   /*
    * An edge pulled into empty space opens the palette and stays drawn while it

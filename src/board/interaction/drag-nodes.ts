@@ -44,7 +44,7 @@ export function nodeDragCommands(
   delta: Point,
   step: Parameters<typeof snapPoint>[1],
 ): Command[] {
-  return nodeIds.flatMap((nodeId) => {
+  const moves = nodeIds.flatMap((nodeId) => {
     const position = target.positions.get(nodeId);
     if (!position) return [];
 
@@ -53,7 +53,31 @@ export function nodeDragCommands(
 
     return [moveTo(target.design, nodeId, to, step)];
   });
+
+  return moves.length === 0 ? [] : [...moves, ...droppedRoutes(target.design, nodeIds)];
 }
+
+/**
+ * The waypoints a move invalidates.
+ *
+ * `EdgeRoute.via` states this policy in its own docstring — _"the policy is to
+ * drop an edge's waypoints when either of its nodes moves — translating them
+ * proportionally sounds kinder and produces a route nobody chose"_ — and
+ * nothing implemented it, because until auto-layout learned to subdivide a long
+ * edge, nothing wrote a `via` for a move to invalidate.
+ *
+ * Only where there is something to drop, so an ordinary drag on a board with no
+ * routes at all still dispatches exactly the moves it always did.
+ */
+const droppedRoutes = (design: Design, nodeIds: readonly string[]): Command[] => {
+  const moved = new Set(nodeIds);
+
+  return design.edges.flatMap<Command>((edge) =>
+    (moved.has(edge.from.node) || moved.has(edge.to.node)) && design.routes?.[edge.id]?.via
+      ? [{ op: "unsetEdgeRoute", edgeId: edge.id }]
+      : [],
+  );
+};
 
 /** Every node's position for a design, in the shape a drag needs. */
 export const dragTarget = (design: Design): DragTarget => ({

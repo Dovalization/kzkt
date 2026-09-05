@@ -97,16 +97,36 @@ describe("routing around the cards", () => {
   });
 
   /*
-   * The limit, stated rather than discovered later. Two nodes on the same axis
-   * leave the middle run ZERO length — the Z degenerates to a straight line —
-   * so there is no free coordinate and nothing to search. Escaping would mean a
-   * different SHAPE, a detour out and back, which is what a waypoint or a real
-   * pathfinder would be for. `docs/MILESTONE-45.md` keeps both as open work.
+   * This was the stated LIMIT, and it is now a capability — the assertion
+   * survives inverted rather than deleted, because what it pins is the same
+   * fact either way.
+   *
+   * Two nodes on one axis leave the middle run zero length, so a Z has nothing
+   * to search: its free coordinate moves the run and its two LEGS stay on the
+   * anchors' own lines, which is where the blocker is. The repair was not a
+   * pathfinder but the same Z turned onto the other axis, where the legs are
+   * short runs out of each stub and the long one is free.
+   * `docs/scoping/scope-layered-layout.md` §10
    */
-  it("cannot route around a card directly between two aligned nodes", () => {
+  it("routes around a card directly between two aligned nodes", () => {
     const aligned = { a: { x: 0, y: 0 }, b: { x: 0, y: 480 }, blocker: { x: 0, y: 240 } };
 
-    expect(intrusion(pathBetween(aligned), aligned.blocker)).toBeGreaterThan(1);
+    expect(intrusion(pathBetween(aligned), aligned.blocker)).toBe(0);
+  });
+
+  it("does not pay for that when the way is clear", () => {
+    /*
+     * The cross-axis family is listed SECOND, so a tie goes to the shape a
+     * reader expects. Both families clear this span, and they are told apart by
+     * which axis the long run sits on: a Z between two horizontal stubs turns
+     * twice on one X, and the cross-axis version turns twice on one Y.
+     */
+    const clear = { a: { x: 0, y: 0 }, b: { x: 600, y: 96 } };
+    const path = pathBetween(clear);
+    const turns = path.slice(2, -2);
+
+    expect(turns).toHaveLength(2);
+    expect(turns[0]?.x).toBe(turns[1]?.x);
   });
 });
 

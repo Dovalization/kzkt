@@ -157,21 +157,35 @@ if (checkout?.starter) {
     [240, 0],
     [-240, 0],
   ];
-  /** Two cards sharing ground is the user making a mess, not the router failing. */
-  const anyCardsOverlap = (design: Design): boolean => {
+  /**
+   * Whether two cards are close enough that a route between them has nowhere
+   * to go.
+   *
+   * Not just overlapping. A stub is `ORTHOGONAL_STUB` long and starts ON a
+   * card's edge, so two cards less than two stubs apart leave every route
+   * between them partly inside one of them — and no amount of searching helps,
+   * because the stub length is fixed and the anchor is where it is. That is a
+   * layout being too tight, not the router failing, and counting it as a router
+   * failure is what the first version of this measurement did.
+   */
+  const tooTight = (design: Design): boolean => {
     const boxes = [...resolvePositions(design).values()].map((at) => nodeBounds(at));
+    const room = 48;
     return boxes.some((left, index) =>
       boxes
         .slice(index + 1)
         .some(
           (right) =>
-            left.maxX > right.minX &&
-            left.minX < right.maxX &&
-            left.maxY > right.minY &&
-            left.minY < right.maxY,
+            left.maxX + room > right.minX &&
+            left.minX - room < right.maxX &&
+            left.maxY + room > right.minY &&
+            left.minY - room < right.maxY,
         ),
     );
   };
+
+  /** Which cuts survive when the layout's own waypoints are dropped. */
+  const cutWithoutRoutes = (design: Design): number => coverage({ ...design, routes: {} }).card;
 
   const trials = laid.nodes.flatMap((node) =>
     steps.map(([dx, dy]) => {
@@ -182,24 +196,31 @@ if (checkout?.starter) {
         layout: { ...laid.layout, [node.id]: { ...at, x: at.x + (dx ?? 0), y: at.y + (dy ?? 0) } },
       };
       const far = Math.max(Math.abs(dx ?? 0), Math.abs(dy ?? 0));
-      return { far, overlapping: anyCardsOverlap(moved), cut: coverage(moved).card };
+      return {
+        far,
+        tight: tooTight(moved),
+        cut: coverage(moved).card,
+        cutIfRoutesDropped: cutWithoutRoutes(moved),
+      };
     }),
   );
 
   [96, 240].forEach((far) => {
-    const clean = trials.filter((trial) => trial && trial.far === far && !trial.overlapping);
-    const cutting = clean.filter((trial) => (trial?.cut ?? 0) > 0);
+    const roomy = trials.filter((trial) => trial && trial.far === far && !trial.tight);
+    const cutting = roomy.filter((trial) => (trial?.cut ?? 0) > 0);
+    const staleOnly = cutting.filter((trial) => (trial?.cutIfRoutesDropped ?? 0) === 0);
+
     console.log(
-      `drag one node ${String(far)} units, no cards left overlapping:`,
-      `${String(cutting.length)} of ${String(clean.length)} cut a card`,
+      `drag one node ${String(far)} units, every card still two stubs clear:`,
+      `${String(cutting.length)} of ${String(roomy.length)} cut a card`,
       cutting.length > 0
-        ? `(worst ${String(Math.round(Math.max(...cutting.map((t) => t?.cut ?? 0))))} units)`
+        ? `(${String(staleOnly.length)} of those only because a layout waypoint went stale)`
         : "",
     );
   });
 
-  const messy = trials.filter((trial) => trial?.overlapping).length;
+  const tight = trials.filter((trial) => trial?.tight).length;
   console.log(
-    `(${String(messy)} of ${String(trials.length)} moves left two cards overlapping and are excluded)`,
+    `(${String(tight)} of ${String(trials.length)} moves left two cards under two stubs apart, excluded)`,
   );
 }

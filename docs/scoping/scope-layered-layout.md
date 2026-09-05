@@ -322,23 +322,57 @@ drag one node  96 units:  12 of 28 cut a card  (worst 335 units)
 drag one node 240 units:   0 of 16 cut a card
 ```
 
-**Forty-three percent of small drags from a perfect layout draw a line through a card.** The
-240-unit result is the same finding from the other side: a large move takes a node clear of
-its neighbours and the route has room again, while a nudge pushes it into the corridor its
-own edges were using and `clearTurns` has one coordinate to fix it with.
+~~**Forty-three percent of small drags from a perfect layout draw a line through a card.**~~
+**That number was an artefact of this measurement and is withdrawn.** "No cards overlapping"
+is not a strict enough filter. A stub is `ORTHOGONAL_STUB` long and starts ON a card's edge,
+so two cards less than two stubs apart leave every route between them partly inside one of
+them — and no search helps, because the stub length is fixed and the anchor is where it is.
+Half the trials were that, counted as routing failures.
 
-So the layout button does not protect a board — the next nudge undoes it — and §8's
-recommendation to defer the router was right on the evidence available then and wrong on
-this. Two candidate repairs, neither built:
+Filtered properly — every card still two stubs clear of every other:
 
-- **A five-point route.** Give `clearTurns` a second free coordinate: today a same-axis pair
-  is a Z with one free number, and the legs are stuck on the anchors' own rows. Turning
-  immediately out of each stub frees them. Contained in one function, `O(k²)` candidates
-  where `k` is about ten, and a strict superset of the shapes it draws today.
-- **Re-picking the sides.** Bigger than it looks: `claimSides` runs over the WHOLE design
-  before any anchor is placed, so that edges sharing a side can be spread along it. Choosing
-  a different side for one edge invalidates that spread, which means iterating claim, place
-  and route rather than adding a loop.
+```
+drag one node  96 units:  0 of 16 cut a card
+drag one node 240 units:  0 of 16 cut a card
+(32 of 64 moves left two cards under two stubs apart, excluded)
+```
 
-The first is worth measuring against this same testbed before anyone commits to a visibility
-graph.
+**Zero, before the repair and after it.** The interactive router is not indicated by any
+evidence here.
+
+### The repair, and what it was actually worth
+
+The cheap candidate was built and measured against a control. It is smaller than "a
+five-point route": the fix is **the same Z turned onto the other axis**, which `zigZag`
+already draws. A Z leaves its middle run free and its two LEGS pinned on the anchors' own
+lines; turning it the other way makes the legs short runs out of each stub and frees the long
+one. Listed second among the candidates, so a tie still goes to the shape a reader expects.
+
+|        | `checkout.fan-out` as authored | drags (filtered) |
+| ------ | ------------------------------ | ---------------- |
+| before | **192** cut                    | 0 of 32          |
+| after  | **0**                          | 0 of 32          |
+
+**It buys exactly one thing, and that thing is real**: the one starter in the shipped corpus
+that drew a line through a card no longer does. It buys nothing on drags, because there was
+nothing there to buy.
+
+A test had pinned the limitation it removes — _"cannot route around a card directly between
+two aligned nodes"_ — with the reasoning written out. It survives inverted rather than
+deleted, because what it pins is the same fact either way.
+
+### And one live bug, found by reading the failures instead of the totals
+
+`EdgeRoute.via`'s own docstring states a policy: _"the policy is to drop an edge's waypoints
+when either of its nodes moves — translating them proportionally sounds kinder and produces a
+route nobody chose."_ **Nothing implemented it**, which cost nothing while nothing wrote a
+`via` — and §8 made the layout write them. A dragged node kept a corridor reserved for where
+it used to be. `nodeDragCommands` drops them now, only for edges an endpoint of which moved,
+and only where there is something to drop.
+
+### What is still not built, and now on weaker grounds than before
+
+The orthogonal visibility graph and A*. Nothing measured here calls for it: the corpus routes
+clean, and a drag on a board with room routes clean. What would change that is a design
+denser than any in the corpus — the failures excluded above are all a layout with no room in
+it, and the honest repair for those is spacing, not searching.
