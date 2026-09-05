@@ -664,6 +664,12 @@ function EdgeNameField({ edge }: { edge: Edge }) {
 /**
  * The way back to the generated route, and the only one there is.
  *
+ * **The same word the two selects above it use, deliberately.** It said
+ * "Straighten" first and that claims an outcome it does not produce: clearing
+ * `via` hands the shape back to the router, which usually still turns two or
+ * three times. What actually changes is WHO decides — which is exactly what
+ * "Automatic" means one row up, for the sides.
+ *
  * A route is pinned by anything that writes `via` — the auto-layout does it for
  * an edge it had to subdivide, and sliding a run does it here — so this is not
  * a claim about who drew what. Sliding writes waypoints and nothing on the
@@ -683,11 +689,11 @@ function EdgeBendsField({ edge }: { edge: Edge }) {
   const bends = route?.via?.length ?? 0;
   if (bends === 0) return null;
 
-  const straighten = () => {
+  const toAutomatic = () => {
     const next: EdgeRoute = { ...route };
     delete next.via;
 
-    const label = "straightened the edge";
+    const label = "let the edge route itself";
     const isEmpty = next.from === undefined && next.to === undefined;
 
     store
@@ -704,8 +710,8 @@ function EdgeBendsField({ edge }: { edge: Edge }) {
     <div className="flex flex-col gap-1">
       <span className="text-sm text-muted-foreground">Bends</span>
       <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={straighten}>
-          Straighten
+        <Button type="button" variant="outline" size="sm" onClick={toAutomatic}>
+          Automatic
         </Button>
         <span className="text-sm text-muted-foreground-subtle">
           {bends === 1 ? "Pinned to 1 point" : `Pinned to ${bends.toString()} points`}
