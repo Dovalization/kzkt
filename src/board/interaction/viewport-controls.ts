@@ -48,14 +48,6 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
 /** Below this a drag is a click. Without it every click runs a zero-area marquee. */
 const MOVE_THRESHOLD = 4;
 
-export interface InsertionRequest {
-  fromNode: string;
-  fromPort: string;
-  /** Where to put the menu, and where the node lands if one is chosen. */
-  atScreen: Point;
-  atWorld: Point;
-}
-
 export interface ViewportControlsOptions {
   host: HTMLElement;
   interaction: InteractionStore;
@@ -89,16 +81,12 @@ export interface ViewportControlsOptions {
    * node resolves to the one before it.
    */
   nodeFindings: () => ReadonlyMap<string, Finding>;
-  /**
-   * Called when an edge is released on empty board. The insertion menu is
-   * React, so the decision is handed up rather than reached for here.
-   */
   /** Called when an edge is let go over empty board, and wants a target. */
   onEdgeReleased: () => void;
   /**
    * Called when a carried component is put down, with the world point it landed
    * on. The document write is a `Command` and lives with the design store, so
-   * the decision is handed up the way `onInsertRequested` is.
+   * the decision is handed up the way `onEdgeReleased` is.
    */
   onPlaced: (componentId: string, at: Point, from: PlacementSource | undefined) => void;
 }
@@ -204,12 +192,26 @@ export function attachViewportControls({
   /**
    * The board's own surface, as opposed to a DOM overlay sitting on it.
    *
-   * The insertion menu is a child of the host so it can position against it,
-   * and without this the board captured the pointer on `pointerdown` and the
-   * menu's button never received a `click` — it highlighted on hover and did
-   * nothing. Any later overlay gets the same protection for free.
+   * An overlay is a child of the host so it can position against it, and
+   * without this the board captured the pointer on `pointerdown` and the
+   * overlay's own controls never received a `click` — they highlighted on hover
+   * and did nothing.
    */
   const onBoardSurface = (event: Event) => event.target instanceof HTMLCanvasElement;
+
+  /**
+   * Where the pointer is on the board, on the grid.
+   *
+   * The one answer both halves of a placement take — the ghost follows it while
+   * carrying, and the node lands on it when the click arrives — so a ghost that
+   * looks right and a node that lands elsewhere is not expressible. Two
+   * implementations of "unproject, then snap" is how they stop agreeing, the
+   * same argument `nodeDragCommands` is shared for.
+   */
+  const groundUnderPointer = (event: PointerEvent): Point | undefined => {
+    const world = projector().unprojectGround(localPoint(event));
+    return world ? snapPoint(world, interaction.getState().snapStep) : undefined;
+  };
 
   const onPointerDown = (event: PointerEvent) => {
     if (!onBoardSurface(event)) return;
@@ -220,12 +222,19 @@ export function attachViewportControls({
      * Ahead of the blur and the hit test, because a click that places a node is
      * not also a click that selects whatever was under it. The node this creates
      * gets the selection instead, which `onPlaced` arranges.
+     *
+     * **It lands where the CLICK is, not where the ghost was.** Those are the
+     * same point whenever a pointer has moved, and they are not when one has
+     * not — arming puts the ghost at the camera focus deliberately, so somebody
+     * who armed from the keyboard and then clicked once got a node at the
+     * middle of the view rather than under their cursor. A click states a
+     * position; the ghost is a preview of one.
      */
     const carried = interaction.getState().gesture;
     if (carried.kind === "placing") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
-      onPlaced(carried.component, carried.at, carried.from);
+      onPlaced(carried.component, groundUnderPointer(event) ?? carried.at, carried.from);
       return;
     }
 
@@ -408,10 +417,8 @@ export function attachViewportControls({
     if (gesture.kind === "placing") {
       if (!onBoardSurface(event)) return;
 
-      const world = projector().unprojectGround(localPoint(event));
-      if (!world) return;
-
-      const at = snapPoint(world, interaction.getState().snapStep);
+      const at = groundUnderPointer(event);
+      if (!at) return;
       if (at.x !== gesture.at.x || at.y !== gesture.at.y) setGesture({ ...gesture, at });
       return;
     }

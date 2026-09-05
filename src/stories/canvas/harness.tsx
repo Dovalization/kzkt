@@ -375,8 +375,8 @@ export const boardHost = (className = "h-[560px] w-[820px]") => {
  *
  * A render prop rather than the `boardHost` decorator above, because a
  * decorator cannot hand the story the ref it created. `boardHost` stays for the
- * components that only need the element to exist (`InsertionMenu` measures its
- * `offsetParent`), and this is for the ones that need to hold it.
+ * components that only need the element to exist, and this is for the ones that
+ * need to hold it.
  */
 export function BoardHost({
   children,
