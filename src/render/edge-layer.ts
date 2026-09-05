@@ -1,6 +1,7 @@
 import { type Graphics } from "pixi.js";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { BEND_HANDLE_RADIUS, segmentHandles } from "@/board/edge-bends";
 import {
   EDGE_BADGE_RADIUS,
   edgeApexPoint,
@@ -360,6 +361,45 @@ const END_HANDLE_RADIUS = 6;
  * also the order the hit test assumes, since a handle sits on its card's own
  * boundary and a node that won the pointer would make it unreachable.
  */
+const renderRunHandles = (
+  graphics: Graphics,
+  projector: Projector,
+  design: Design,
+  attachments: ReadonlyMap<string, EdgeAttachment>,
+  placing: ReadonlySet<string>,
+): void => {
+  placing.forEach((edgeId) => {
+    const attachment = attachments.get(edgeId);
+    if (!attachment) return;
+
+    segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).forEach(
+      ({ at, isHorizontal }) => {
+        const screen = projector.project(at);
+        const [half, thin] = [BEND_HANDLE_RADIUS * 2, BEND_HANDLE_RADIUS * 0.6];
+
+        /*
+         * A bar ACROSS the run, which is the axis a drag moves it along.
+         *
+         * A disc was the first shape and said nothing: every handle looked the
+         * same, and none of them showed that a horizontal run only moves up and
+         * down. The bar is the constraint drawn — it lies across the line, so
+         * the way it points is the way it goes.
+         */
+        graphics
+          .roundRect(
+            screen.x - (isHorizontal ? thin : half),
+            screen.y - (isHorizontal ? half : thin),
+            (isHorizontal ? thin : half) * 2,
+            (isHorizontal ? half : thin) * 2,
+            thin,
+          )
+          .fill({ color: PALETTE.field })
+          .stroke({ color: PALETTE.nodeSelected, width: 1.5 });
+      },
+    );
+  });
+};
+
 const renderEndHandles = (
   graphics: Graphics,
   projector: Projector,
@@ -573,6 +613,9 @@ export const renderEdges = (
     renderEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
 
+  // Bends first, so an end handle sitting near one is the mark on top — it is
+  // the control with somewhere else to go, and the hit test prefers it too.
+  renderRunHandles(graphics, projector, design, attachments, selected);
   renderEndHandles(graphics, projector, attachments, selected);
 };
 

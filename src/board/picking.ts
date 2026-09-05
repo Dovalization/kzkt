@@ -2,6 +2,7 @@ import { nodeById } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
 import { candidateAnchors, documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
+import { segmentHandles } from "./edge-bends";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
@@ -195,6 +196,19 @@ export type Hit =
    */
   | { kind: "edgeEnd"; edgeId: string; end: "from" | "to" }
   /**
+   * A straight run of an edge in placement, which can be slid sideways.
+   *
+   * Its position among the runs the edge offers rather than what a drag writes:
+   * `segmentHandles` answers that from the route as it stands, and the route
+   * changes under the first frame of the drag. The gesture asks it once and then
+   * holds the two entries it got — see `viaWithSegmentAt`.
+   *
+   * Checked before the nodes for the same reason an end is, and AFTER the ends:
+   * a run's middle can fall near an endpoint on a short edge, and the end is the
+   * one with somewhere else to go.
+   */
+  | { kind: "edgeBend"; edgeId: string; run: number }
+  /**
    * A group's own region, away from any node or edge — groups draw BEHIND
    * everything else, so this is the last thing checked, not the first.
    */
@@ -226,6 +240,7 @@ export const hitNodeId = (hit: Hit | undefined): string | undefined => {
     case "edge":
     case "edgeBadge":
     case "edgeEnd":
+    case "edgeBend":
     case "group":
       return undefined;
     default: {
@@ -353,6 +368,9 @@ export function pickAt(
   const grabbedEnd = edgeEndAt(world, showing.placingEdges, attachments, projector);
   if (grabbedEnd) return grabbedEnd;
 
+  const grabbedBend = edgeBendAt(design, world, showing.placingEdges, attachments, projector);
+  if (grabbedBend) return grabbedBend;
+
   const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
       const hit = hitWithin(
@@ -450,6 +468,37 @@ const edgeEndAt = (
     if (near(attachment.from)) return { kind: "edgeEnd", edgeId, end: "from" };
     if (near(attachment.to)) return { kind: "edgeEnd", edgeId, end: "to" };
     return undefined;
+  }, undefined);
+};
+
+/**
+ * A run of an edge in placement, if the pointer is on its handle.
+ *
+ * The same screen-space reach an end handle takes, for the same reason, and more
+ * of it than the smaller mark is drawn at — this is the finer of the two
+ * controls and gains the most from being forgiving.
+ */
+const edgeBendAt = (
+  design: Design,
+  world: Point,
+  placing: ReadonlySet<string> | undefined,
+  attachments: ReadonlyMap<string, EdgeAttachment>,
+  projector: Projector,
+): Hit | undefined => {
+  if (!placing || placing.size === 0) return undefined;
+
+  return [...placing].reduce<Hit | undefined>((found, edgeId) => {
+    if (found) return found;
+
+    const attachment = attachments.get(edgeId);
+    if (!attachment) return undefined;
+
+    const run = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).findIndex(
+      ({ at }) =>
+        Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
+    );
+
+    return run === -1 ? undefined : { kind: "edgeBend", edgeId, run };
   }, undefined);
 };
 

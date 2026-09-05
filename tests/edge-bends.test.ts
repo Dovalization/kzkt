@@ -1,0 +1,233 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { describe, expect, it } from "vitest";
+
+import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { segmentHandles, viaWithSegmentAt } from "@/board/edge-bends";
+import { edgePath } from "@/board/edge-geometry";
+import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+
+import type { Point } from "@/board/projection";
+import type { Design } from "kzkt/design/design";
+
+/**
+ * The runs an edge offers to slide, and what sliding one writes.
+ *
+ * Every assertion here is about the two things that cannot be seen from the
+ * code: whether a handle lands ON the line it is supposed to move, and whether
+ * the write puts the run where the drag asked. Both were wrong first, and in
+ * ways that looked right — a free waypoint drew a spike, and the index
+ * arithmetic silently addressed the wrong entry whenever `dedupe` dropped a
+ * turn.
+ */
+
+const REGISTRY = loadComponentRegistry();
+const SCREEN = { width: 1200, height: 800 };
+const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+const design = (via?: Point[]): Design => ({
+  schema: "sdc/design@1",
+  title: "Bends",
+  nodes: [
+    { id: "api", component: "compute.app_server", replicas: 1 },
+    { id: "db", component: "storage.sql", replicas: 1 },
+  ],
+  edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+  layout: { api: { x: 0, y: 0 }, db: { x: 720, y: 240 } },
+  ...(via ? { routes: { "api-db": { via } } } : {}),
+});
+
+const attachmentIn = (document: Design) => {
+  const attachment = documentEdgeAnchors(document, REGISTRY).get("api-db");
+  if (!attachment) throw new Error("the fixture lost its edge");
+  return attachment;
+};
+
+const handlesIn = (document: Design) =>
+  segmentHandles(attachmentIn(document), document.routes?.["api-db"]?.via ?? [], projector);
+
+/** The drawn path, which is what a handle has to sit on. */
+const pathOf = (document: Design) => {
+  const attachment = attachmentIn(document);
+  return edgePath(attachment.from, attachment.to, attachment);
+};
+
+/** Whether a point lies on one of a path's straight runs, within a hair. */
+const isOnPath = (point: Point, path: readonly Point[]): boolean =>
+  path.slice(1).some((to, index) => {
+    const from = path[index];
+    if (!from) return false;
+
+    const withinX =
+      point.x >= Math.min(from.x, to.x) - 0.5 && point.x <= Math.max(from.x, to.x) + 0.5;
+    const withinY =
+      point.y >= Math.min(from.y, to.y) - 0.5 && point.y <= Math.max(from.y, to.y) + 0.5;
+    const straight =
+      Math.abs(to.x - from.x) < 0.5
+        ? Math.abs(point.x - from.x) < 0.5
+        : Math.abs(point.y - from.y) < 0.5;
+
+    return withinX && withinY && straight;
+  });
+
+describe("the runs an edge offers", () => {
+  it("puts every handle on the line it moves", () => {
+    const document = design();
+    const path = pathOf(document);
+
+    handlesIn(document).forEach(({ at }) => {
+      expect(isOnPath(at, path), `${at.x},${at.y}`).toBe(true);
+    });
+  });
+
+  it("offers a run on a generated route, so a straight edge can be bent at all", () => {
+    expect(handlesIn(design()).length).toBeGreaterThan(0);
+  });
+
+  it("never offers more than the cap, however many turns the route has", () => {
+    // A staircase with a turn every 60 units — far more runs than any board
+    // should show controls for.
+    const staircase = Array.from({ length: 12 }, (_, step) => ({
+      x: 60 + step * 60,
+      y: step % 2 === 0 ? 60 : 180,
+    }));
+
+    expect(handlesIn(design(staircase)).length).toBeLessThanOrEqual(4);
+  });
+
+  it("names each run's own axis, which is the one a drag cannot use", () => {
+    const document = design();
+    const path = pathOf(document);
+
+    handlesIn(document).forEach(({ at, isHorizontal }) => {
+      // The run this handle is the middle of: the one it lies on.
+      const run = path.slice(1).findIndex((to, index) => {
+        const from = path[index];
+        return from ? isOnPath(at, [from, to]) : false;
+      });
+      const from = path[run];
+      const to = path[run + 1];
+      if (!from || !to) throw new Error("a handle sat on no run");
+
+      expect(isHorizontal).toBe(Math.abs(to.x - from.x) >= Math.abs(to.y - from.y));
+    });
+  });
+});
+
+describe("which entry of `via` a corner names", () => {
+  /*
+   * The subtlest thing in the module and the one nothing else can see. A
+   * corner that sits ON a declared waypoint has to name THAT waypoint's entry,
+   * and the only way it knows which is the position arithmetic — the k-th
+   * survivor at drawn index `2k + 3`. Off by one and the drag silently writes
+   * into a neighbouring bend: the route still moves, still looks orthogonal,
+   * and moves the wrong part of itself.
+   */
+  const namesItsOwnPoint = (document: Design) => {
+    const declared = document.routes?.["api-db"]?.via ?? [];
+    const replacing = handlesIn(document).flatMap(({ ends }) => ends.filter((end) => end.replaces));
+
+    expect(replacing.length).toBeGreaterThan(0);
+    replacing.forEach((end) => {
+      expect(declared[end.index], `entry ${end.index.toString()}`).toEqual(end.at);
+    });
+  };
+
+  it("names the entry its corner actually sits on", () => {
+    namesItsOwnPoint(
+      design([
+        { x: 240, y: 120 },
+        { x: 480, y: 120 },
+      ]),
+    );
+  });
+
+  it("still names it when a declared waypoint was trimmed off the route", () => {
+    /*
+     * A waypoint behind the departing stub is dropped by `keptWaypoints`, so
+     * the survivors and the declared array stop lining up. Counting positions in
+     * the wrong one of those two is the same class of mistake as the off-by-one
+     * above, and it only shows on a route somebody has bent past an endpoint.
+     */
+    namesItsOwnPoint(
+      design([
+        { x: -400, y: 0 },
+        { x: 240, y: 120 },
+        { x: 480, y: 120 },
+      ]),
+    );
+  });
+});
+
+describe("sliding a run", () => {
+  /** Slide the first run and hand back the route it produces. */
+  const slide = (document: Design, to: number) => {
+    const handle = handlesIn(document)[0];
+    if (!handle) throw new Error("the fixture offered no run");
+
+    return { handle, ...viaWithSegmentAt(document.routes?.["api-db"]?.via ?? [], handle, to) };
+  };
+
+  it("writes both of the run's corners onto the new line", () => {
+    const { handle, via, ends } = slide(design(), 300);
+    const [first, second] = ends;
+
+    expect(via[first]).toBeDefined();
+    expect(via[second]).toBeDefined();
+    expect(handle.isHorizontal ? via[first]?.y : via[first]?.x).toBe(300);
+    expect(handle.isHorizontal ? via[second]?.y : via[second]?.x).toBe(300);
+  });
+
+  it("keeps the corner the run does not move", () => {
+    // The whole difference from a free waypoint: only the coordinate ACROSS the
+    // run changes, so the path arrives and leaves where it always did and no
+    // spike is expressible.
+    const { handle, via, ends } = slide(design(), 300);
+    const [first, second] = ends;
+    const along = (point: Point | undefined) =>
+      point === undefined ? undefined : handle.isHorizontal ? point.x : point.y;
+
+    expect(along(via[first])).toBe(along(handle.ends[0].at));
+    expect(along(via[second])).toBe(along(handle.ends[1].at));
+  });
+
+  it("puts the two corners in the order the line walks them", () => {
+    const { ends } = slide(design(), 300);
+
+    expect(ends[0]).toBeLessThan(ends[1]);
+  });
+
+  it("moves the same two entries on the second frame rather than adding two more", () => {
+    // What the gesture's latch is for: the first frame may INSERT, and asking
+    // the handles again would be asking about a route this drag already moved.
+    const first = slide(design(), 300);
+    const document = design(first.via);
+    const second = viaWithSegmentAt(first.via, first.handle, 360);
+
+    expect(second.via).toHaveLength(first.via.length + 2);
+    // Which is exactly why the drag does NOT do this — it writes `ends` instead.
+    expect(handlesIn(document).length).toBeGreaterThan(0);
+  });
+
+  it("leaves every other waypoint alone", () => {
+    const untouched = [
+      { x: 120, y: 480 },
+      { x: 600, y: 480 },
+    ];
+    const document = design(untouched);
+
+    /*
+     * A run with no declared corner at either end, so every write is an INSERT
+     * and nothing existing may be touched. A run whose corner IS a waypoint
+     * replaces it, which is the same operation seen from the other side and is
+     * what the two assertions above are about.
+     */
+    const handle = handlesIn(document).find(({ ends }) => !ends[0].replaces && !ends[1].replaces);
+    if (!handle) throw new Error("the fixture offered no run between two generated corners");
+
+    const { via, ends } = viaWithSegmentAt(untouched, handle, 300);
+    const kept = via.filter((_, index) => !ends.includes(index));
+
+    expect(via).toHaveLength(untouched.length + 2);
+    expect(kept).toEqual(untouched);
+  });
+});

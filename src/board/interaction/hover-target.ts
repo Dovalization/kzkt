@@ -90,19 +90,20 @@ export const hoveredAt = (
 ): Hovered | undefined => {
   const hit = pickAt(design, components, projector, point, showing);
   /*
-   * Neither a group nor an end handle. A group's bare region has nothing of its
-   * own to show, the same reading an empty patch of board gets; a handle is a
-   * thing you GRAB, and a panel about it would sit under the pointer that is
-   * about to drag it.
+   * Neither a group nor a handle. A group's bare region has nothing of its own
+   * to show, the same reading an empty patch of board gets; a handle is a thing
+   * you GRAB, and a panel about it would sit under the pointer that is about to
+   * drag it.
    */
-  if (!hit || hit.kind === "group" || hit.kind === "edgeEnd") return undefined;
+  if (!hit || hit.kind === "group" || hit.kind === "edgeEnd" || hit.kind === "edgeBend")
+    return undefined;
 
   return resolve(hit, design, components, projector, point, showing);
 };
 
 const resolve = (
-  // Never a group or an end handle — `hoveredAt` filters both out first.
-  hit: Exclude<Hit, { kind: "group" } | { kind: "edgeEnd" }>,
+  // Never a group or a handle — `hoveredAt` filters all three out first.
+  hit: Exclude<Hit, { kind: "group" } | { kind: "edgeEnd" } | { kind: "edgeBend" }>,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,

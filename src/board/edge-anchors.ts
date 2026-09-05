@@ -323,6 +323,51 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
  * anchor points were the alternative and fail in both directions at once — they
  * run out on a busy node and draw empty sockets on a quiet one.
  */
+/**
+ * Which declared waypoints an edge actually walks through, by index.
+ *
+ * Waypoints that lie PAST the stub they are heading for are dropped.
+ *
+ * A route is written by the layout, which knows where the two cards are and not
+ * how far off them this particular edge stands: a side carrying three edges
+ * nests them a lane apart, so the third's stub is 72 out where the corridor
+ * exit was placed for 24. Walking to the waypoint and then back to the stub
+ * draws a reversal — the line goes right, then left, then in, which is the
+ * "broken" shape rather than a long way round.
+ *
+ * Trimmed rather than clamped: a waypoint past the stub has nothing left to
+ * say, and moving it would put a bend where the layout never asked for one.
+ *
+ * **Indices rather than points, and exported rather than private, because two
+ * readers need the same answer.** The router walks the survivors; the board
+ * hangs a drag handle on each one and has to know which entry of the DECLARED
+ * array that handle writes back to. Re-deriving the test on the board's side
+ * would be two implementations of one decision, and they would disagree the
+ * first time either moved.
+ */
+export const keptWaypoints = (
+  declared: readonly Point[],
+  leaving: Point,
+  fromSide: Side,
+  arriving: Point,
+  toSide: Side,
+): number[] => {
+  const beyond = (point: Point, at: Point, side: Side): boolean =>
+    side === "left"
+      ? point.x > at.x
+      : side === "right"
+        ? point.x < at.x
+        : side === "bottom"
+          ? point.y < at.y
+          : point.y > at.y;
+
+  return declared.reduce<number[]>(
+    (kept, point, index) =>
+      beyond(point, arriving, toSide) || beyond(point, leaving, fromSide) ? kept : [...kept, index],
+    [],
+  );
+};
+
 export function resolveEdgeAnchors(
   design: Design,
   lookup: EndpointLookup,
@@ -467,30 +512,8 @@ export function resolveEdgeAnchors(
     arriving: Point,
     toSide: Side,
   ): Point[] => {
-    /*
-     * Waypoints that lie PAST the stub they are heading for are dropped.
-     *
-     * A route is written by the layout, which knows where the two cards are and
-     * not how far off them this particular edge stands: a side carrying three
-     * edges nests them a lane apart, so the third's stub is 72 out where the
-     * corridor exit was placed for 24. Walking to the waypoint and then back to
-     * the stub draws a reversal — the line goes right, then left, then in, which
-     * is the "broken" shape rather than a long way round.
-     *
-     * Trimmed rather than clamped: a waypoint past the stub has nothing left to
-     * say, and moving it would put a bend where the layout never asked for one.
-     */
-    const beyond = (point: Point, at: Point, side: Side): boolean =>
-      side === "left"
-        ? point.x > at.x
-        : side === "right"
-          ? point.x < at.x
-          : side === "bottom"
-            ? point.y < at.y
-            : point.y > at.y;
-
-    const waypoints = declared.filter(
-      (point) => !beyond(point, arriving, toSide) && !beyond(point, leaving, fromSide),
+    const waypoints = keptWaypoints(declared, leaving, fromSide, arriving, toSide).map(
+      (index) => declared[index] as Point,
     );
 
     const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(

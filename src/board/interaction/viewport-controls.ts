@@ -4,6 +4,7 @@ import { type DesignStore } from "kzkt/design/store";
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { segmentHandles, viaWithSegmentAt } from "@/board/edge-bends";
 import { snapPoint } from "@/board/grid";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import {
@@ -209,10 +210,13 @@ export function attachViewportControls({
    * implementations of "unproject, then snap" is how they stop agreeing, the
    * same argument `nodeDragCommands` is shared for.
    */
-  const groundUnderPointer = (event: PointerEvent): Point | undefined => {
-    const world = projector().unprojectGround(localPoint(event));
+  const snappedGround = (point: Point): Point | undefined => {
+    const world = projector().unprojectGround(point);
     return world ? snapPoint(world, interaction.getState().snapStep) : undefined;
   };
+
+  const groundUnderPointer = (event: PointerEvent): Point | undefined =>
+    snappedGround(localPoint(event));
 
   const onPointerDown = (event: PointerEvent) => {
     if (!onBoardSurface(event)) return;
@@ -313,6 +317,25 @@ export function attachViewportControls({
         anchorNode,
         anchorSide,
         toScreen: point,
+      });
+      return;
+    }
+
+    /*
+     * A bend, picked up. Unlike an end, this writes as it moves — see the
+     * gesture's own note for why a route cannot be previewed any other way.
+     */
+    if (hit.kind === "edgeBend") {
+      const handle = runHandle(hit.edgeId, hit.run);
+      if (!handle) return;
+
+      interaction.getState().setGesture({
+        kind: "bend",
+        edgeId: hit.edgeId,
+        run: hit.run,
+        ends: undefined,
+        isHorizontal: handle.isHorizontal,
+        coalesceKey: crypto.randomUUID(),
       });
       return;
     }
@@ -432,6 +455,73 @@ export function attachViewportControls({
     interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
   };
 
+  /** One of the runs an edge offers, as the handles stand right now. */
+  const runHandle = (edgeId: string, run: number) => {
+    const attachment = documentEdgeAnchors(design.getState().design, components).get(edgeId);
+    if (!attachment) return undefined;
+
+    return segmentHandles(
+      attachment,
+      design.getState().design.routes?.[edgeId]?.via ?? [],
+      projector(),
+    )[run];
+  };
+
+  /**
+   * One frame of a run being slid, which is its two corners written.
+   *
+   * Only the coordinate ACROSS the run moves — the drag is constrained to the
+   * one axis an orthogonal run can travel on, so a horizontal stretch takes the
+   * pointer's `y` and ignores its `x` entirely. Snapped to the same grid a node
+   * lands on, so a route lines up with the cards it passes.
+   */
+  const dragRun = (
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
+    point: Point,
+  ) => {
+    const at = snappedGround(point);
+    if (!at) return;
+
+    const across = gesture.isHorizontal ? at.y : at.x;
+    const route = design.getState().design.routes?.[gesture.edgeId];
+    const declared = route?.via ?? [];
+    const held = gesture.ends;
+
+    /*
+     * The first frame asks the handles where this run's corners go; every frame
+     * after writes the two entries that answer produced. Asking again would be
+     * asking about a route this same drag has already moved, which inserts a
+     * third corner and a fourth.
+     */
+    const written = held
+      ? {
+          via: declared.map((corner, index) =>
+            held.includes(index)
+              ? gesture.isHorizontal
+                ? { x: corner.x, y: across }
+                : { x: across, y: corner.y }
+              : corner,
+          ),
+          ends: held,
+        }
+      : (() => {
+          const handle = runHandle(gesture.edgeId, gesture.run);
+          return handle ? viaWithSegmentAt(declared, handle, across) : undefined;
+        })();
+    if (!written) return;
+
+    const label = "moved edge";
+    design
+      .getState()
+      .dispatch(
+        { op: "setEdgeRoute", edgeId: gesture.edgeId, route: { ...route, via: written.via } },
+        label,
+        { coalesceKey: gesture.coalesceKey },
+      );
+
+    interaction.getState().setGesture({ ...gesture, ends: written.ends });
+  };
+
   const onPointerMove = (event: PointerEvent) => {
     const { gesture, setGesture, setCamera, camera, hovered, setHovered } = interaction.getState();
 
@@ -491,7 +581,12 @@ export function attachViewportControls({
       return;
     }
 
-    if (gesture.kind === "reconnect") setGesture({ ...gesture, toScreen: point });
+    if (gesture.kind === "reconnect") {
+      setGesture({ ...gesture, toScreen: point });
+      return;
+    }
+
+    if (gesture.kind === "bend") dragRun(gesture, point);
   };
 
   const finishConnect = (

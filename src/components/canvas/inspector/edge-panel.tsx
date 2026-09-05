@@ -2,6 +2,7 @@
 
 import { forSegment, forSegmentOr, mergeBySegment, toModelLimits } from "kzkt/simulation/solver";
 
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -358,6 +359,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <EdgeNetworkField edge={edge} />
 
         <EdgeSideFields edge={edge} />
+        <EdgeBendsField edge={edge} />
 
         {/*
           Only worth showing when there is a choice to make. With one segment,
@@ -656,6 +658,60 @@ function EdgeNameField({ edge }: { edge: Edge }) {
         Drawn beside this edge on the board. Empty draws nothing.
       </span>
     </label>
+  );
+}
+
+/**
+ * The way back to the generated route, and the only one there is.
+ *
+ * A route is pinned by anything that writes `via` — the auto-layout does it for
+ * an edge it had to subdivide, and sliding a run does it here — so this is not
+ * a claim about who drew what. Sliding writes waypoints and nothing on the
+ * board takes them off again
+ * — a handle that cleared the bend it sits on would be a second thing to hit at
+ * the same place as the one that moves it. So the undo lives here, in the panel
+ * that already owns "Automatic" for the two sides, and says the same thing
+ * about the middle.
+ *
+ * Absent until there is something to clear, which is the reading a design
+ * nobody has bent should get: a permanently greyed control is a claim that
+ * something is missing.
+ */
+function EdgeBendsField({ edge }: { edge: Edge }) {
+  const store = useDesignStore();
+  const route = useDesign((state) => state.design.routes?.[edge.id]);
+  const bends = route?.via?.length ?? 0;
+  if (bends === 0) return null;
+
+  const straighten = () => {
+    const next: EdgeRoute = { ...route };
+    delete next.via;
+
+    const label = "straightened the edge";
+    const isEmpty = next.from === undefined && next.to === undefined;
+
+    store
+      .getState()
+      .dispatch(
+        isEmpty
+          ? { op: "unsetEdgeRoute", edgeId: edge.id }
+          : { op: "setEdgeRoute", edgeId: edge.id, route: next },
+        label,
+      );
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">Bends</span>
+      <div className="flex items-center gap-3">
+        <Button type="button" variant="outline" size="sm" onClick={straighten}>
+          Straighten
+        </Button>
+        <span className="text-sm text-muted-foreground-subtle">
+          {bends === 1 ? "Pinned to 1 point" : `Pinned to ${bends.toString()} points`}
+        </span>
+      </div>
+    </div>
   );
 }
 
