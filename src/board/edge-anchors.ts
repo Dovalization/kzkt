@@ -463,9 +463,36 @@ export function resolveEdgeAnchors(
   const throughWaypoints = (
     leaving: Point,
     fromSide: Side,
-    waypoints: readonly Point[],
+    declared: readonly Point[],
     arriving: Point,
+    toSide: Side,
   ): Point[] => {
+    /*
+     * Waypoints that lie PAST the stub they are heading for are dropped.
+     *
+     * A route is written by the layout, which knows where the two cards are and
+     * not how far off them this particular edge stands: a side carrying three
+     * edges nests them a lane apart, so the third's stub is 72 out where the
+     * corridor exit was placed for 24. Walking to the waypoint and then back to
+     * the stub draws a reversal — the line goes right, then left, then in, which
+     * is the "broken" shape rather than a long way round.
+     *
+     * Trimmed rather than clamped: a waypoint past the stub has nothing left to
+     * say, and moving it would put a bend where the layout never asked for one.
+     */
+    const beyond = (point: Point, at: Point, side: Side): boolean =>
+      side === "left"
+        ? point.x > at.x
+        : side === "right"
+          ? point.x < at.x
+          : side === "bottom"
+            ? point.y < at.y
+            : point.y > at.y;
+
+    const waypoints = declared.filter(
+      (point) => !beyond(point, arriving, toSide) && !beyond(point, leaving, fromSide),
+    );
+
     const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(
       ({ at, isHorizontal, turns }, waypoint) => ({
         at: waypoint,
@@ -523,7 +550,7 @@ export function resolveEdgeAnchors(
     const waypoints = design.routes?.[edge.id]?.via;
     const via =
       waypoints && waypoints.length > 0
-        ? throughWaypoints(leaving, fromSide, waypoints, arriving)
+        ? throughWaypoints(leaving, fromSide, waypoints, arriving, toSide)
         : clearTurns(
             from,
             fromSide,

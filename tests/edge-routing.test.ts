@@ -534,6 +534,24 @@ describe("declared waypoints", () => {
     });
   });
 
+  it("drops a waypoint that lies past the stub it is heading for", () => {
+    /*
+     * A route is written by the layout, which knows where the two cards are and
+     * not how far off them a particular edge stands — a side carrying three
+     * edges nests them a lane apart, so a stub can be further out than the
+     * corridor exit was placed for. Walking to the waypoint and back to the stub
+     * draws a reversal: right, then left, then in.
+     */
+    const past = pathOf(withVia([{ x: 900, y: 0 }]));
+    const reversals = past.filter((point, index) => {
+      const a = past[index - 2];
+      const b = past[index - 1];
+      return a && b && (b.x - a.x) * (point.x - b.x) < 0;
+    });
+
+    expect(reversals).toHaveLength(0);
+  });
+
   it("leaves an edge with none to the router", () => {
     expect(pathOf(withVia())).toEqual(pathOf(withVia([])));
   });

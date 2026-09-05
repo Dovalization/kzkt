@@ -437,6 +437,24 @@ went 16 to 14, with `app -> sql` and `cdn -> object` straightening.
 A side may carry several edges — that is what ports are for — so this is about where each sits
 when they share, not about avoiding sharing.
 
+### A route that doubled back
+
+Three edges arriving on one side are nested a lane apart, so the third's stub stands 72 units
+off the card where the layout's corridor exit was placed for 24. The drawn line went out to
+the corridor exit, back to the stub, and then in — right, left, in, which reads as broken
+rather than as a long way round.
+
+A route is written by the layout, which knows where the two cards are and not how far off
+them a particular edge stands. Waypoints lying PAST the stub they head for are now trimmed
+rather than clamped: one that far along has nothing left to say, and moving it would put a
+bend where the layout never asked for one. No edge on the pipeline doubles back.
+
+**What is left at that node is not a defect.** Three edges converge on the Object Store and
+its left side is 120 units tall; at most one of them can align with the corridor its chain was
+given, because Brandes-Köpf aligns a target with its MEDIAN predecessor and there is only one
+median. The other two step once at the end. That is the drawing being honest about three
+things arriving at one place.
+
 ### A mixed pair on a diagonal, built and reverted
 
 An edge leaving its source's bottom and entering its target's side draws with one bend where a
