@@ -370,9 +370,42 @@ route nobody chose."_ **Nothing implemented it**, which cost nothing while nothi
 it used to be. `nodeDragCommands` drops them now, only for edges an endpoint of which moved,
 and only where there is something to drop.
 
-### What is still not built, and now on weaker grounds than before
+### The excluded half, measured rather than assumed
 
-The orthogonal visibility graph and A*. Nothing measured here calls for it: the corpus routes
-clean, and a drag on a board with room routes clean. What would change that is a design
-denser than any in the corpus — the failures excluded above are all a layout with no room in
-it, and the honest repair for those is spacing, not searching.
+Half the trials were dropped for leaving two cards under two stubs apart. Calling those "no
+room, so shorten the stub" was a guess, and it is wrong. With the loose filter — only
+genuinely overlapping cards excluded — and `ORTHOGONAL_STUB` varied:
+
+| stub         | trials cutting | units cut |
+| ------------ | -------------- | --------- |
+| 24 (shipped) | 12 of 28       | 2024      |
+| 12           | 12 of 28       | 1520      |
+| 6            | 12 of 28       | 1268      |
+| 2            | 12 of 28       | 1097      |
+
+**The stub is about half the magnitude and none of the incidence.** A twelfth of the shipped
+length still cuts the same twelve trials, so the residual is not a stub poking into a
+neighbour — it is other edges' corridors having nowhere clear to run once the cards close up.
+An adaptive stub would make the same drawing wrong by less, which is not worth a change to
+geometry two modules share.
+
+### What to do: nothing, and the trigger to watch
+
+Every failure that survives measurement is a board with the room squeezed out of it. On a
+board with room — the corpus as authored, and anything the layout button has touched —
+routing is clean, before this repair and after.
+
+Two escalations stay sized and unbuilt:
+
+- **A joint search over both coordinates.** Today each family varies ONE number; a genuine
+  five-point route varies where the legs turn as well, at `k²` candidates. It is the next
+  cheap thing and it is the one to measure first.
+- **An orthogonal visibility graph with A\*** — Wybrow et al., or the 1-bend variant. The
+  right answer for a genuinely dense board and much the largest piece here.
+
+**Neither is indicated by anything measured.** The trigger to watch for is a design that is
+dense _because the system is_, rather than because somebody dragged two cards together: every
+failure above is self-inflicted and self-correcting, since the move that caused it is one
+undo or one press of the layout button away. A corpus design that cannot be laid out with
+room — or a user board that arrives that way — is what would change the answer, and none
+exists today.
