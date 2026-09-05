@@ -1,4 +1,8 @@
-import type { Design, Edge, EdgeRoute, LayoutHint } from "./design";
+import { balancedCoordinates } from "./brandes-koepf";
+import { drawnNodeHeight } from "./node-frame";
+import { NODE_FOOTPRINT } from "./node-geometry";
+
+import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
 
 /**
  * A layered left-to-right placement for a design that arrived without one.
@@ -52,30 +56,22 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "./design";
  */
 
 /**
- * What the drawing is made of, so the layout can size what it reserves.
+ * Clear space between two adjacent items in a column, and between two columns.
  *
- * `nodeSize` is a node's DRAWN extent, which is not its card: on the board a
- * name sits above the card and a row of status marks below it, and a layout
- * that reserved only the card would overlap them. The package cannot import
- * `board/node-frame.ts` to ask, so the caller tells it — and the default is the
- * board's own answer, which is what keeps a CLI-side import looking like the
- * app's.
+ * A gap rather than a pitch, which is the whole of what §3 of the scoping note
+ * is about: the DISTANCE between two items is `(h1 + h2) / 2 + gap` over what
+ * each of them draws, so a constant pitch is only ever right when everything is
+ * the same size — and a bend is not the size of a card.
  */
-export interface LayeredLayoutOptions {
-  /** A node's drawn extent, everything it puts on the board included. */
-  nodeSize: { width: number; height: number };
-  /** Clear space between two adjacent items in a column. */
-  rowGap: number;
-  /** Clear space between one column's right edge and the next column's left. */
-  columnGap: number;
-}
+const ROW_GAP = 24;
+const COLUMN_GAP = 96;
 
-/** 192 × 120 of card, 26 of name above it, 29 of status marks below. */
-export const DEFAULT_LAYOUT_OPTIONS: LayeredLayoutOptions = {
-  nodeSize: { width: 192, height: 175 },
-  rowGap: 24,
-  columnGap: 96,
-};
+/**
+ * A node's drawn extent, which is not its card: a name sits above it and a row
+ * of status marks below. `node-frame.ts` measures the same thing for the
+ * pointer, and a layout that reserved only the card would overlap both.
+ */
+const nodeSize = () => ({ width: NODE_FOOTPRINT.width, height: drawnNodeHeight() });
 
 /** The spine, and the band under it. */
 const SPINE = 0;
@@ -91,7 +87,7 @@ const itemKey = (item: Item): string =>
   item.kind === "node" ? `n:${item.id}` : `b:${item.edgeId}:${String(item.index)}`;
 
 /** A bend is a line, so it reserves a line. */
-const extentOf = (item: Item, options: LayeredLayoutOptions): number =>
+const toExtent = (item: Item, options: LayoutMetrics): number =>
   item.kind === "node" ? options.nodeSize.height : 0;
 
 /**
@@ -189,11 +185,18 @@ const chainsByEdge = (design: Design, depths: ReadonlyMap<string, number>): Map<
 /** A node's place in its column, as a signed offset from the column's middle. */
 const centred = (row: number, size: number): number => row - (size - 1) / 2;
 
+/** Which items each item connects to, one layer either side. */
+interface Links {
+  before: Map<string, Item[]>;
+  after: Map<string, Item[]>;
+}
+
 interface Placement {
   /** Every column's items, in the order they sit, keyed by band and depth. */
   columns: Map<string, Item[]>;
-  depthOf: Map<string, number>;
-  bandOf: Map<string, number>;
+  depthByKey: Map<string, number>;
+  bandByKey: Map<string, number>;
+  links: Links;
 }
 
 /**
@@ -215,13 +218,13 @@ const placeItems = (
   bands: ReadonlyMap<string, number>,
   chains: ReadonlyMap<string, Item[]>,
 ): Placement => {
-  const depthOf = new Map<string, number>();
-  const bandOf = new Map<string, number>();
+  const depthByKey = new Map<string, number>();
+  const bandByKey = new Map<string, number>();
   const order = new Map<string, number>();
 
   design.nodes.forEach((node, index) => {
-    depthOf.set(itemKey({ kind: "node", id: node.id }), depths.get(node.id) ?? 0);
-    bandOf.set(itemKey({ kind: "node", id: node.id }), bands.get(node.id) ?? SPINE);
+    depthByKey.set(itemKey({ kind: "node", id: node.id }), depths.get(node.id) ?? 0);
+    bandByKey.set(itemKey({ kind: "node", id: node.id }), bands.get(node.id) ?? SPINE);
     order.set(itemKey({ kind: "node", id: node.id }), index);
   });
 
@@ -232,8 +235,8 @@ const placeItems = (
     const band = bands.get(edge.to.node) ?? SPINE;
 
     (chains.get(edge.id) ?? []).forEach((bend) => {
-      depthOf.set(itemKey(bend), from + 1 + (bend.kind === "bend" ? bend.index : 0));
-      bandOf.set(itemKey(bend), band);
+      depthByKey.set(itemKey(bend), from + 1 + (bend.kind === "bend" ? bend.index : 0));
+      bandByKey.set(itemKey(bend), band);
       order.set(itemKey(bend), design.nodes.length + edgeIndex);
     });
   });
@@ -244,7 +247,7 @@ const placeItems = (
   ];
 
   const columnKey = (item: Item): string =>
-    `${String(bandOf.get(itemKey(item)) ?? SPINE)}:${String(depthOf.get(itemKey(item)) ?? 0)}`;
+    `${String(bandByKey.get(itemKey(item)) ?? SPINE)}:${String(depthByKey.get(itemKey(item)) ?? 0)}`;
 
   const columns = items.reduce<Map<string, Item[]>>(
     (byKey, item) => byKey.set(columnKey(item), [...(byKey.get(columnKey(item)) ?? []), item]),
@@ -287,8 +290,8 @@ const placeItems = (
   const sweep = (towards: "before" | "after", deepestFirst: boolean): void => {
     const byDepth = [...columns.entries()].sort(
       ([, left], [, right]) =>
-        ((depthOf.get(itemKey(left[0] ?? { kind: "node", id: "" })) ?? 0) -
-          (depthOf.get(itemKey(right[0] ?? { kind: "node", id: "" })) ?? 0)) *
+        ((depthByKey.get(itemKey(left[0] ?? { kind: "node", id: "" })) ?? 0) -
+          (depthByKey.get(itemKey(right[0] ?? { kind: "node", id: "" })) ?? 0)) *
         (deepestFirst ? -1 : 1),
     );
 
@@ -319,38 +322,81 @@ const placeItems = (
   sweep("after", true);
   sweep("before", false);
 
-  return { columns, depthOf, bandOf };
+  return { columns, depthByKey, bandByKey, links: { before, after } };
 };
 
 /**
- * Where each item sits down the column, from the separation recurrence.
+ * Where each item sits across its layer, per band.
  *
- * `y(i+1) − y(i) ≥ (h(i) + h(i+1)) / 2 + gap`, taken as an equality because the
- * column is being packed rather than solved. Counts DOWN the screen; the caller
- * negates once, because the board's axis runs the maths way and `projection.ts`
- * maps world `y` to `centerY − …`.
+ * The separation recurrence is what `brandes-koepf.ts` is given rather than what
+ * this computes: packing each column independently is correct and produces a
+ * staircase, because nothing then says that a chain of bends belongs on ONE
+ * line. Alignment into blocks is what says it.
+ *
+ * **Run per band**, because the two bands are a design decision rather than a
+ * consequence of the graph — the spine is what a caller waits on — and one pass
+ * over both would let the boundary between them wander column by column. A
+ * chain always lives in one band (a bend takes the band its edge is heading
+ * into), so no block is split by doing it this way.
+ *
+ * Counts DOWN the screen; the caller negates once, because the board's axis runs
+ * the maths way and `projection.ts` maps world `y` to `centerY − …`.
  */
-const downTheColumn = (column: readonly Item[], options: LayeredLayoutOptions): number[] => {
-  const offsets = column.reduce<number[]>((running, item, index) => {
-    const previous = column[index - 1];
-    if (!previous) return [0];
+const downTheBand = (
+  band: number,
+  { columns, depthByKey, links }: Placement,
+  options: LayoutMetrics,
+): Map<string, number> => {
+  const inBand = [...columns.entries()].filter(([key]) => key.startsWith(`${String(band)}:`));
+  if (inBand.length === 0) return new Map();
 
-    const gap = (extentOf(previous, options) + extentOf(item, options)) / 2 + options.rowGap;
-    return [...running, (running[index - 1] ?? 0) + gap];
-  }, []);
+  const byDepth = [...inBand].sort(
+    ([, left], [, right]) => depthOfColumn(left, depthByKey) - depthOfColumn(right, depthByKey),
+  );
+  const keysIn = new Set(byDepth.flatMap(([, column]) => column.map(itemKey)));
+  const within = (of: ReadonlyMap<string, Item[]>) =>
+    new Map(
+      [...of].flatMap(([key, items]) =>
+        keysIn.has(key) ? [[key, items.map(itemKey).filter((other) => keysIn.has(other))]] : [],
+      ),
+    );
 
-  const first = column[0];
-  const last = column[column.length - 1];
-  if (!first || !last) return offsets;
+  const extents = new Map(
+    byDepth.flatMap(([, column]) => column.map((item) => [itemKey(item), toExtent(item, options)])),
+  );
+  const bends = new Set(
+    byDepth.flatMap(([, column]) =>
+      column.filter((item) => item.kind === "bend").map((item) => itemKey(item)),
+    ),
+  );
 
-  // Centred on the column's own drawn middle, so a wide fan sits either side of
-  // whatever caused it rather than hanging below it.
-  const top = (offsets[0] ?? 0) - extentOf(first, options) / 2;
-  const bottom = (offsets[offsets.length - 1] ?? 0) + extentOf(last, options) / 2;
-  const middle = (top + bottom) / 2;
+  const placed = balancedCoordinates({
+    layers: byDepth.map(([, column]) => column.map(itemKey)),
+    predecessors: within(links.before),
+    successors: within(links.after),
+    isBend: (key) => bends.has(key),
+    separation: (first, second) =>
+      ((extents.get(first) ?? 0) + (extents.get(second) ?? 0)) / 2 + options.rowGap,
+  });
 
-  return offsets.map((offset) => offset - middle);
+  return placed;
 };
+
+/** A column's depth, taken off any member — they all share one. */
+const depthOfColumn = (
+  column: readonly Item[],
+  depthByKey: ReadonlyMap<string, number>,
+): number => {
+  const [first] = column;
+  return first ? (depthByKey.get(itemKey(first)) ?? 0) : 0;
+};
+
+/** What the recurrence needs to know about the things it is spacing. */
+interface LayoutMetrics {
+  nodeSize: { width: number; height: number };
+  rowGap: number;
+  columnGap: number;
+}
 
 /** What `layeredLayout` produces: positions for the nodes, routes for the rest. */
 export interface LayeredLayout {
@@ -359,24 +405,20 @@ export interface LayeredLayout {
   routes: Record<string, EdgeRoute>;
 }
 
-export const layeredLayout = (
-  design: Design,
-  options: LayeredLayoutOptions = DEFAULT_LAYOUT_OPTIONS,
-): LayeredLayout => {
+export const layeredLayout = (design: Design, rowGap: number = ROW_GAP): LayeredLayout => {
+  const options: LayoutMetrics = { nodeSize: nodeSize(), rowGap, columnGap: COLUMN_GAP };
   const callers = callersByNode(design);
   const depths = depthByNode(design, callers);
   const bands = bandByNode(design, callers, depths);
   const chains = chainsByEdge(design, depths);
-  const { columns, depthOf, bandOf } = placeItems(design, depths, bands, chains);
+  const { columns, depthByKey, bandByKey, links } = placeItems(design, depths, bands, chains);
 
   const columnPitch = options.nodeSize.width + options.columnGap;
-  const down = new Map<string, number>();
-  columns.forEach((column) => {
-    downTheColumn(column, options).forEach((offset, row) => {
-      const item = column[row];
-      if (item) down.set(itemKey(item), offset);
-    });
-  });
+  const placement = { columns, depthByKey, bandByKey, links };
+  const down = new Map([
+    ...downTheBand(SPINE, placement, options),
+    ...downTheBand(AFTER_THE_ANSWER, placement, options),
+  ]);
 
   /*
    * Where the second band starts, below everything on the spine.
@@ -391,7 +433,7 @@ export const layeredLayout = (
       .flatMap(([, column]) =>
         column.map((item) => {
           const at = down.get(itemKey(item)) ?? 0;
-          const half = extentOf(item, options) / 2;
+          const half = toExtent(item, options) / 2;
           return edge === "top" ? at - half : at + half;
         }),
       );
@@ -406,11 +448,11 @@ export const layeredLayout = (
     : 0;
 
   const at = (item: Item): { x: number; y: number } => ({
-    x: (depthOf.get(itemKey(item)) ?? 0) * columnPitch,
+    x: (depthByKey.get(itemKey(item)) ?? 0) * columnPitch,
     // Negated: the recurrence counts down the screen and world `y` counts up it.
     y: -(
       (down.get(itemKey(item)) ?? 0) +
-      (bandOf.get(itemKey(item)) === AFTER_THE_ANSWER ? bandOffset : 0)
+      (bandByKey.get(itemKey(item)) === AFTER_THE_ANSWER ? bandOffset : 0)
     ),
   });
 

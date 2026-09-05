@@ -1,5 +1,6 @@
-import { layeredLayout } from "kzkt/design/auto-layout";
 import { describe, expect, it } from "vitest";
+
+import { layeredLayout } from "@/board/auto-layout";
 
 import type { Design, Edge } from "kzkt/design/design";
 
@@ -161,6 +162,23 @@ describe("properness", () => {
 
     expect(alone.down("b")).toBe(alone.down("a"));
     expect(shared.down("b")).not.toBe(shared.down("a"));
+  });
+
+  it("runs a long edge on one line, not a staircase", () => {
+    /*
+     * What Brandes-Köpf bought. A chain of bends is aligned into one block and
+     * a block gets one coordinate, so an edge crossing three layers is drawn
+     * straight. Packing each column on its own gave every bend its own
+     * barycentre and the edge stepped once per column.
+     */
+    const { routes } = laid(
+      ["a", "b", "c", "d"],
+      [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("cd", "c", "d"), edge("ad", "a", "d")],
+    );
+    const corridor = (routes["ad"]?.via ?? []).map((point) => point.y);
+
+    expect(corridor.length).toBeGreaterThan(2);
+    expect(new Set(corridor).size).toBe(1);
   });
 
   it("writes nothing for an edge that runs backwards", () => {

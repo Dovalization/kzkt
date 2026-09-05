@@ -13,12 +13,12 @@
 // their own drawn extents plus `rowGap`, which is what this sweeps instead. See
 // `docs/scoping/scope-layered-layout.md`, and note that its §2 table is the
 // BEFORE — taken against the constant this replaced.
-import { DEFAULT_LAYOUT_OPTIONS, layeredLayout } from "kzkt/design/auto-layout";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 
+import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
-import { drawnNodeHeight, nodeHitBounds } from "@/board/node-frame";
+import { nodeHitBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 
 import type { Point, WorldRect } from "@/board/projection";
@@ -66,11 +66,7 @@ const BASE: Design = {
 const components = loadComponentRegistry();
 
 const atRowSpacing = (rowGap: number): Design => {
-  const laid = layeredLayout(BASE, {
-    ...DEFAULT_LAYOUT_OPTIONS,
-    nodeSize: { width: 192, height: drawnNodeHeight() },
-    rowGap,
-  });
+  const laid = layeredLayout(BASE, rowGap);
 
   return { ...BASE, ...laid };
 };

@@ -1,6 +1,4 @@
-import { DEFAULT_LAYOUT_OPTIONS, layeredLayout } from "kzkt/design/auto-layout";
-
-import { drawnNodeHeight } from "./node-frame";
+import { layeredLayout } from "./auto-layout";
 import { NODE_FOOTPRINT } from "./node-geometry";
 
 import type { Point } from "./projection";
@@ -15,9 +13,11 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
  * none of this reaches for the store.
  *
  * Alignment reads the RESOLVED positions rather than `design.layout`, so it
- * works on a node that has never been placed. That is also why this is in
- * `board/` and `layeredLayout` is in the package: the fallback for an
- * unpositioned node is a board concept, and a CLI has no opinion about it.
+ * works on a node that has never been placed — which is a board concept, and
+ * the reason none of this is in the package. `layeredLayout` moved out of it
+ * for the same reason and a stronger one: a position is a fact about a BOARD,
+ * sized from what a card draws, and the package had to be handed those numbers
+ * to do anything with them.
  */
 
 /** Which edge of the selection to line up on, or which centreline. */
@@ -156,13 +156,7 @@ export function arrangeByFlow(
     edges: design.edges.filter((edge) => within.has(edge.from.node) && within.has(edge.to.node)),
   };
 
-  const laid = layeredLayout(subgraph, {
-    ...DEFAULT_LAYOUT_OPTIONS,
-    // What a node DRAWS, which is not its card: the name sits above it and the
-    // status marks below. `node-frame.ts` measures the same thing for the
-    // pointer, and a layout that reserved only the card would overlap both.
-    nodeSize: { width: NODE_FOOTPRINT.width, height: drawnNodeHeight() },
-  });
+  const laid = layeredLayout(subgraph);
   const toCentre = (points: readonly Point[]): Point => ({
     x: (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2,
     y: (Math.min(...points.map((p) => p.y)) + Math.max(...points.map((p) => p.y))) / 2,

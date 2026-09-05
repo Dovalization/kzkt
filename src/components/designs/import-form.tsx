@@ -7,6 +7,7 @@ import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/import-traces";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
+import { layeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,6 +45,31 @@ interface SourceConfig {
   nothingRead: string;
 }
 
+/**
+ * The imported design, laid out.
+ *
+ * The importers used to do this and no longer can. A position is a fact about a
+ * BOARD — how big a card is, what its name and its status marks add to it — and
+ * `layeredLayout` reads that geometry directly rather than being handed numbers
+ * the package would have to restate. This is the only place an import is ever
+ * opened, so it is the place that knows.
+ *
+ * Without it every imported design falls to `board/layout.ts`'s one-row safety
+ * net, which calls itself "a safety net rather than a layout engine" and is
+ * unreadable past about six services.
+ */
+const laidOut = (result: ImportResult): ImportResult => {
+  const { layout, routes } = layeredLayout(result.design);
+  return {
+    ...result,
+    design: {
+      ...result.design,
+      layout,
+      ...(Object.keys(routes).length > 0 ? { routes } : {}),
+    },
+  };
+};
+
 const SOURCES: Record<ImportSource, SourceConfig> = {
   kubernetes: {
     name: "Kubernetes",
@@ -57,7 +83,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // every page load, only to whoever actually opens this form with this
       // source selected.
       const { importManifests } = await import("kzkt/design/kubernetes-import/import-manifests");
-      return importManifests(() => crypto.randomUUID(), manifestText);
+      return laidOut(importManifests(() => crypto.randomUUID(), manifestText));
     },
   },
   otel: {
@@ -72,7 +98,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // With the registry, so the preview can put what the trace MEASURED
       // beside what the component assumed. Without it the import still works
       // and simply says nothing about timing.
-      return importTraces(() => crypto.randomUUID(), traceJsonText, components);
+      return laidOut(importTraces(() => crypto.randomUUID(), traceJsonText, components));
     },
   },
 };

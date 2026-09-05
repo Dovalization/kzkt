@@ -1,4 +1,3 @@
-import { layeredLayout } from "../auto-layout";
 import { workloadComponentId } from "./component-mapping";
 import { inferEdges, workloadsForService } from "./edges";
 import { isK8sWorkload, parseManifests } from "./manifest";
@@ -115,9 +114,11 @@ export function importManifests(idFactory: () => string, manifestText: string): 
     edges: [...workloadEdges, ...entryEdges],
   };
 
-  // The same gap the trace importer had: no `layout` means every node lands in
-  // one row, which stops being readable at about six services.
-  const design: Design = { ...placed, ...layeredLayout(placed) };
+  // No `layout`, deliberately. A position is a fact about a BOARD — how big a
+  // card is, what its name and marks add to it — and none of that is knowable
+  // here. `/import` lays the design out on arrival, which is the only place it
+  // is ever opened. `docs/scoping/scope-layered-layout.md`
+  const design: Design = placed;
 
   // A manifest states desired state, never observed behaviour: there is no
   // duration anywhere in a Deployment. Empty rather than optional, so a reader

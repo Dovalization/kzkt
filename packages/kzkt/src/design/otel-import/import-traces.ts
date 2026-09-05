@@ -1,4 +1,3 @@
-import { layeredLayout } from "../auto-layout";
 import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
 import { entryServiceName, inferEdges } from "./edges";
@@ -125,10 +124,8 @@ export function importTraces(
     edges: [...edges, ...entryEdges],
   };
 
-  // Laid out from the topology the trace just described. Without this every
-  // imported design falls to `board/layout.ts`'s one-row safety net, which is
-  // unreadable past about six services.
-  const design: Design = { ...placed, ...layeredLayout(placed) };
+  // No `layout`, deliberately — see `kubernetes-import/import-manifests.ts`.
+  const design: Design = placed;
   const observed = observedTimings(spans, design, components);
 
   return { design: withMeasuredServiceTimes(design, observed), skipped, observed };

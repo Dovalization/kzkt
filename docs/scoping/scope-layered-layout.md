@@ -247,8 +247,29 @@ the row its bends reserved and passes 51 world units clear. The 110 units of ban
 that survive are the stub residue §2 identified, which no spacing removes and properness
 does not touch.
 
+**Then Brandes-Köpf, the same day**, with both erratum fixes and all four extremal passes.
+A chain of bends is aligned into one block and a block gets one coordinate, so a long edge
+is drawn as a line rather than stepping once per column — which took the band crossing from
+110 to **55**, because the staircase legs were what remained of it.
+
+```
+GAP   channel   band crossed   card cut
+0          0           247          0
+24        24            55          0
+96        96            55          0
+```
+
 The interactive router is untouched, deliberately — §8's argument was that a good layout
-shrinks the routing problem, and the 110 is what is left of it on this design.
+shrinks the routing problem, and 55 units of stub is what is left of it on this design.
+
+**It also moved out of the package.** `layeredLayout` lived in `packages/kzkt/` because the
+two importers called it — and the importers turn out to be reachable only from
+`src/components/designs/import-form.tsx`, an app component, never from the CLI. The package
+placement bought nothing and cost the thing that matters here: a position is sized from what
+a card DRAWS, so the package had to be handed `192 × 175` as a default it had no business
+knowing, restating `node-frame.ts`'s numbers a second time. It reads them directly now, and
+the importers emit no `layout` at all — `/import` lays the design out on arrival, which is
+the only place an import is ever opened.
 
 ## 9. What would make this wrong
 
@@ -262,12 +283,15 @@ shrinks the routing problem, and the 110 is what is left of it on this design.
 - **If the badge band should not be reserved unconditionally.** `nodeHitBounds` reserves it
   whether or not a badge draws, which is what stops routes jumping when the traffic slider
   makes a finding appear. The cost is height on a board with no findings at all.
-- **If the four extremal layouts are not worth 4×.** BK's balancing is what produces its
-  symmetry, and the current single-pass placement has never been compared against it on
-  this corpus. It is linear either way, but it is four times a linear thing.
+- **The property test is the only thing holding compaction up.** `tests/brandes-koepf.test.ts`
+  asserts the separation constraint over a hundred generated layerings, and that is what
+  caught the erratum's undocumented shift-accumulation flaw when it was mutated out — no
+  hand-written fixture did. A compaction bug in a shape those hundred do not reach would
+  ship silently.
 - **The measurement is one design.** Nine nodes, ten edges, one topology. Every number in §2
   and §8 is from `docs/scoping/testbeds/route-coverage.ts` over that design and nothing else.
-- **Long edges are not straightened.** A chain of bends gets its row per column from that
-  column's own barycentre, so a long edge can come out as a staircase rather than a straight
-  line. Brandes–Köpf aligns a chain into one block and gives it one coordinate, which is what
-  §4 buys and this build does not.
+- **Rüegg's inner shift is not built, and may be wanted later.** It offsets a node within
+  its block so an edge between two differently-sized nodes with FIXED ports is still
+  straight. This board has no fixed ports at layout time — an anchor is chosen by
+  `resolveEdgeAnchors` from where the other node ended up — so there is nothing to correct
+  for today. The day a component declares where an edge attaches, there is.

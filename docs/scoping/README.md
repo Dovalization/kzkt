@@ -289,7 +289,10 @@ extends Brandes–Köpf for nodes of differing size WITH ports, motivated by dat
 and the 2020 erratum names two flaws to avoid, one of them undocumented before it. §7 records
 a claim made and withdrawn: interval-graph colouring is exact for the channel only until
 somebody drags a node, after which the general problem is back and `Lanes` is a first-fit
-approximation of what the literature calls nudging. Nothing in it is built.
+approximation of what the literature calls nudging. **Its layout half was then built the same
+day** — properness, per-pair separation and Brandes-Köpf with both erratum fixes — and the
+build moved `layeredLayout` OUT of the package, because its only callers were app-side and a
+position is sized from what a card draws. Its routing half is deliberately not built.
 
 **`scope-competitor-replication.md` is the nineteenth kind: a competitor's example gallery rebuilt
 on our own registry, lesson by lesson.** Dated 2026-09-03. The three earlier another project notes read
