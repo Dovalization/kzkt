@@ -8,8 +8,9 @@ import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
-import { candidateAnchors } from "@/board/edge-anchors";
+import { candidateAnchors, type EndpointLookup } from "@/board/edge-anchors";
 import { edgeMarkList } from "@/board/edge-marks";
+import { type PendingEnd, previewRoute } from "@/board/edge-preview";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
@@ -101,44 +102,52 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
 const anchorUnder = (
   world: Point,
   design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
+  lookup: EndpointLookup,
   projector: Projector,
-): { point: Point; side: EdgeSide } | undefined => {
-  const positions = resolvePositions(design);
-  const lookup = (id: string) => {
-    const position = positions.get(id);
-    if (!position) return undefined;
-
-    const node = nodeById(design, id);
-    return { position, component: node ? components.get(node.component) : undefined };
-  };
+): { node: string; point: Point; side: EdgeSide } | undefined => {
   const reach = candidateReach(projector, world);
 
-  return design.nodes.reduce<{ point: Point; side: EdgeSide } | undefined>((found, node) => {
-    if (found) return found;
+  return design.nodes.reduce<{ node: string; point: Point; side: EdgeSide } | undefined>(
+    (found, node) => {
+      if (found) return found;
 
-    const anchors = candidateAnchors(lookup, node.id);
-    const side = candidateSideAt(anchors, world, reach);
-    const anchor = side ? anchors.find((each) => each.side === side) : undefined;
+      const anchors = candidateAnchors(lookup, node.id);
+      const side = candidateSideAt(anchors, world, reach);
+      const anchor = side ? anchors.find((each) => each.side === side) : undefined;
 
-    return anchor ? { point: anchor.point, side: anchor.side } : undefined;
-  }, undefined);
+      return anchor ? { node: node.id, point: anchor.point, side: anchor.side } : undefined;
+    },
+    undefined,
+  );
 };
 
 /** The rubber band starts at the port it was pulled from, not the node's centre. */
-/** Where the loose end is pointing: the anchor under it, else the ground itself. */
+/**
+ * Where the loose end is pointing, and the route it would take to get there.
+ *
+ * Over an anchor, both are exact and come from the same resolve the release
+ * will do. Over open board there is no route to resolve, so the elbow the
+ * renderer draws is the honest answer and `path` is absent.
+ */
 const aimedAt = (
   toScreen: Point,
-  design: DesignStore,
-  components: ReadonlyMap<string, ComponentDefinition>,
+  design: Design,
+  lookup: EndpointLookup,
   projector: Projector,
-): { toWorld: Point; toSide?: EdgeSide } | undefined => {
+  pending: Omit<PendingEnd, "onto">,
+): { toWorld: Point; toSide?: EdgeSide; path?: readonly Point[] } | undefined => {
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
-  const anchor = anchorUnder(world, design.getState().design, components, projector);
+  const anchor = anchorUnder(world, design, lookup, projector);
+  if (!anchor) return { toWorld: world };
 
-  return anchor ? { toWorld: anchor.point, toSide: anchor.side } : { toWorld: world };
+  const path = previewRoute(design, lookup, {
+    ...pending,
+    onto: { node: anchor.node, side: anchor.side },
+  });
+
+  return { toWorld: anchor.point, toSide: anchor.side, ...(path ? { path } : {}) };
 };
 
 const pendingConnection = (
@@ -153,6 +162,16 @@ const pendingConnection = (
    * reach and is following the thing it will reach. The second is the first
    * with its loose end tied to a ghost.
    */
+  const designDocument = design.getState().design;
+  const positions = resolvePositions(designDocument);
+  const lookup: EndpointLookup = (id) => {
+    const position = positions.get(id);
+    if (!position) return undefined;
+
+    const node = nodeById(designDocument, id);
+    return { position, component: node ? components.get(node.component) : undefined };
+  };
+
   const from =
     gesture.kind === "connect"
       ? {
@@ -160,7 +179,15 @@ const pendingConnection = (
           side: gesture.fromSide,
           // Unprojected here, because the router works in world units — the same
           // ones a committed edge is routed in.
-          ...aimedAt(gesture.toScreen, design, components, projector),
+          ...aimedAt(gesture.toScreen, designDocument, lookup, projector, {
+            edgeId: undefined,
+            end: "to",
+            anchor: {
+              node: gesture.fromNode,
+              port: gesture.fromPort,
+              side: gesture.fromSide,
+            },
+          }),
         }
       : // An end picked up off an existing edge draws the same line from the end
         // that stayed put — the third gesture to share this shape.
@@ -168,16 +195,23 @@ const pendingConnection = (
         ? {
             node: gesture.anchorNode,
             side: gesture.anchorSide,
-            ...aimedAt(gesture.toScreen, design, components, projector),
+            ...aimedAt(gesture.toScreen, designDocument, lookup, projector, {
+              edgeId: gesture.edgeId,
+              end: gesture.end,
+              anchor: {
+                node: gesture.anchorNode,
+                port: undefined,
+                side: gesture.anchorSide,
+              },
+            }),
           }
         : gesture.kind === "placing" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
   if (!from?.toWorld) return undefined;
 
-  const designDocument = design.getState().design;
   const node = nodeById(designDocument, from.node);
-  const position = resolvePositions(designDocument).get(from.node);
+  const position = positions.get(from.node);
   const component = node ? components.get(node.component) : undefined;
   if (!position || !component) return undefined;
 
@@ -197,6 +231,7 @@ const pendingConnection = (
     fromSide: from.side,
     toWorld: from.toWorld,
     ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
+    ...("path" in from && from.path ? { path: from.path } : {}),
   };
 };
 

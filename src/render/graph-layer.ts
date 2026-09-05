@@ -43,6 +43,15 @@ export interface PendingConnection {
   /** WORLD, not screen — the line is routed the way a real edge is routed. */
   toWorld: Point;
   /**
+   * The route it would take, resolved against the design it would land in.
+   *
+   * Present only while the end is over an anchor, where the answer exists and is
+   * exact. Absent, the elbow below is drawn instead — which is the right shape
+   * for a line reaching into open board, and the wrong one for a line aimed at a
+   * card, since avoiding cards is something only the router does.
+   */
+  path?: readonly Point[];
+  /**
    * The side it will arrive by, when the loose end is on an anchor.
    *
    * Absent while it is over open board, where there is nothing to arrive at and
@@ -784,10 +793,13 @@ export const renderOverlay = (
    * compared with them, and a preview shaped unlike the thing it previews is a
    * preview that lies about where the edge will go.
    */
-  const path = edgePath(pending.fromWorld, pending.toWorld, {
-    fromSide: pending.fromSide,
-    toSide: pending.toSide ?? arrivingSide(pending.fromWorld, pending.toWorld),
-  }).map((point) => projector.project(point));
+  const path = (
+    pending.path ??
+    edgePath(pending.fromWorld, pending.toWorld, {
+      fromSide: pending.fromSide,
+      toSide: pending.toSide ?? arrivingSide(pending.fromWorld, pending.toWorld),
+    })
+  ).map((point) => projector.project(point));
 
   const [head] = path;
   if (!head) return;
