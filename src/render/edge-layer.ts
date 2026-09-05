@@ -17,6 +17,7 @@ import { FLOW_SPEED, strokeFlowDashes } from "./flow-dashes";
 import { IDLE_ALPHA, PALETTE, themeColour } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
+import type { EdgeAttachment } from "@/board/edge-anchors";
 import type { Design } from "kzkt/design/design";
 import type { Severity } from "kzkt/registry/rule";
 import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";
@@ -349,6 +350,36 @@ const strokePath = (graphics: Graphics, points: readonly Point[]): void => {
   });
 };
 
+/** How big an end handle is drawn, in screen pixels. Matches an edge mark. */
+const END_HANDLE_RADIUS = 6;
+
+/**
+ * The two ends of every edge in placement, as something to grab.
+ *
+ * Drawn LAST so they sit over the lines and the cards they touch — which is
+ * also the order the hit test assumes, since a handle sits on its card's own
+ * boundary and a node that won the pointer would make it unreachable.
+ */
+const renderEndHandles = (
+  graphics: Graphics,
+  projector: Projector,
+  attachments: ReadonlyMap<string, EdgeAttachment>,
+  placing: ReadonlySet<string>,
+): void => {
+  placing.forEach((edgeId) => {
+    const attachment = attachments.get(edgeId);
+    if (!attachment) return;
+
+    [attachment.from, attachment.to].forEach((at) => {
+      const screen = projector.project(at);
+      graphics
+        .circle(screen.x, screen.y, END_HANDLE_RADIUS)
+        .fill({ color: PALETTE.field })
+        .stroke({ color: PALETTE.nodeSelected, width: 2 });
+    });
+  });
+};
+
 /**
  * Edges as curves, bowed toward the viewer.
  *
@@ -371,6 +402,12 @@ export const renderEdges = (
   findingByEdge: ReadonlyMap<string, Finding>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
   criticalEdges: ReadonlySet<string>,
+  /**
+   * The edge whose end is being held, if any. Its own line is not drawn — the
+   * pending one has taken its place, and drawing both would show the old
+   * connection beside the one being aimed.
+   */
+  reconnecting: string | undefined,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -386,6 +423,8 @@ export const renderEdges = (
   const attachments = resolveEdgeAnchors(design, lookup);
 
   design.edges.forEach((edge) => {
+    if (edge.id === reconnecting) return;
+
     const attachment = attachments.get(edge.id);
     if (!attachment) return;
 
@@ -533,6 +572,8 @@ export const renderEdges = (
   edgeBadges(design, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
     renderEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
+
+  renderEndHandles(graphics, projector, attachments, selected);
 };
 
 /** One disc on an edge: which edge, which kind, what colour, and where. */

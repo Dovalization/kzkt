@@ -34,8 +34,24 @@ import type { EdgeSide } from "@/board/picking";
  */
 export interface PlacementSource {
   node: string;
-  port: string;
+  /**
+   * The port the edge leaves by, when the end that stayed put names one.
+   *
+   * Always present for a fresh pull, which starts AT a port. Optional because a
+   * repointed end's anchor is an ordinary edge endpoint, and `Edge.from`'s own
+   * `port` is optional — a design that never named one is not obliged to now.
+   */
+  port?: string;
   side: EdgeSide;
+  /**
+   * The end of an EXISTING edge this placement is answering for, when it is.
+   *
+   * A fresh pull mints an edge; a picked-up end already has one, and the
+   * question the palette answers is the same either way — what should this
+   * reach? Carrying the edge's id here is what lets one arming path serve both,
+   * and `node`/`port`/`side` then describe the end that STAYED put.
+   */
+  repoints?: { edgeId: string; end: "from" | "to" };
 }
 
 /** Nothing in progress, and the only gesture that is a constant. */
@@ -107,6 +123,29 @@ export type Gesture =
        * which is a node with nothing attached.
        */
       from: PlacementSource | undefined;
+    }
+  /**
+   * One end of an existing edge, picked up and following the pointer.
+   *
+   * **Nothing is written until it lands**, which is the rule node placement
+   * already follows and the reason a dismissal can put the edge back: the
+   * document still says what it always said, so reverting is doing nothing.
+   * The board hides the edge's own line while its end is held, or the old
+   * connection would be drawn alongside the one being aimed.
+   *
+   * Held between a pointer down and an up like `connect`, unless it is let go
+   * over empty board — then the palette answers what it should reach, and the
+   * gesture outlives the pointer the way `placing` does.
+   */
+  | {
+      kind: "reconnect";
+      edgeId: string;
+      /** The end being moved. The other stays where it is. */
+      end: "from" | "to";
+      /** The node the line stays anchored to, and the side it leaves by. */
+      anchorNode: string;
+      anchorSide: EdgeSide;
+      toScreen: Point;
     }
   | {
       kind: "marquee";

@@ -5,7 +5,7 @@ import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { NODE_FOOTPRINT, stepperLayout } from "@/board/node-geometry";
-import { hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
+import { boardShowing, hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 
@@ -476,5 +476,103 @@ describe("an autoscaled node's count is a reading", () => {
 
   it("selects an autoscaled one rather than stepping it", () => {
     expect(stepperHit(withPolicy(board()))).toEqual({ kind: "node", nodeId: "middle" });
+  });
+});
+
+/**
+ * The two grab handles an edge in placement draws.
+ *
+ * Both bugs these pin were the same mistake in opposite directions — the
+ * pointer and the eye disagreeing about a mark — and neither is visible from
+ * the code that draws it. The handle is drawn at a fixed SCREEN radius, so a
+ * world-unit tolerance made the drawn disc bigger than its target at any zoom
+ * below 1; and `boardShowing` returns almost nothing at `shape`, so a handle
+ * that goes on drawing there had to be exempted by name.
+ */
+describe("picking up an edge's end", () => {
+  /** `END_HANDLE_REACH`, which `picking.ts` keeps private. In screen pixels. */
+  const END_HANDLE_TEST_REACH = 9;
+
+  const wired = (): Design => ({
+    ...board(),
+    edges: [
+      { id: "left-right", from: { node: "left" }, to: { node: "right" }, mode: "sync", fanout: 1 },
+    ],
+  });
+
+  const endPixel = (design: Design, projector: Projector, end: "from" | "to") =>
+    projector.project(attachmentIn(design, "left-right")[end]);
+
+  const placing = { placingEdges: new Set(["left-right"]) };
+
+  it("takes each end from its own drawn point, at every camera", () => {
+    CAMERAS.forEach(({ name, camera }) => {
+      const design = wired();
+      const projector = createProjector(camera, SCREEN);
+
+      (["from", "to"] as const).forEach((end) => {
+        expect(
+          pickAt(design, REGISTRY, projector, endPixel(design, projector, end), placing),
+          `${name} · ${end}`,
+        ).toEqual({ kind: "edgeEnd", edgeId: "left-right", end });
+      });
+    });
+  });
+
+  it("offers nothing on an edge that is drawing no handles", () => {
+    const design = wired();
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const hit = pickAt(design, REGISTRY, projector, endPixel(design, projector, "to"), {});
+
+    expect(hit).not.toMatchObject({ kind: "edgeEnd" });
+  });
+
+  it("keeps a constant screen reach as the board zooms out", () => {
+    // The bug this replaced: a world tolerance is divided by the scale on the
+    // way to screen pixels, so at 0.3 zoom a 10-unit reach was three pixels
+    // under a disc drawn at six. A point a fixed number of PIXELS off the mark
+    // has to hit from every camera or it is the same bug again.
+    const nudged = { x: END_HANDLE_TEST_REACH, y: 0 };
+
+    CAMERAS.forEach(({ name, camera }) => {
+      const design = wired();
+      const projector = createProjector(camera, SCREEN);
+      const at = endPixel(design, projector, "to");
+      const hit = pickAt(
+        design,
+        REGISTRY,
+        projector,
+        { x: at.x + nudged.x, y: at.y + nudged.y },
+        placing,
+      );
+
+      expect(hit, name).toMatchObject({ kind: "edgeEnd", end: "to" });
+    });
+  });
+
+  it("wins over the card the handle sits on", () => {
+    // A handle is drawn on its node's own boundary, so the two overlap by
+    // design. The node winning would make every handle on a card unreachable.
+    const design = wired();
+    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const hit = pickAt(design, REGISTRY, projector, endPixel(design, projector, "to"), placing);
+
+    expect(hitNodeId(hit)).toBeUndefined();
+  });
+
+  it("is still offered at a tier that draws no figures", () => {
+    // `boardShowing` returns almost nothing at `shape`, and a handle drawn there
+    // and not offered is a mark plainly on screen that cannot be picked up.
+    const showing = boardShowing(
+      { nodes: new Set(), edges: new Set(["left-right"]) },
+      undefined,
+      {},
+      new Map(),
+      new Map(),
+      "shape",
+    );
+
+    expect(showing.placingEdges).toEqual(new Set(["left-right"]));
+    expect(showing.marks).toBeUndefined();
   });
 });

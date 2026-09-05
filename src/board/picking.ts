@@ -62,6 +62,15 @@ export interface BoardShowing {
    * `Finding` here would put a rules-layer type in the geometry.
    */
   edgeMarks?: ReadonlyMap<string, readonly EdgeMarkKind[]>;
+  /**
+   * The edges drawing an END HANDLE, which is every selected one.
+   *
+   * Selecting an edge puts it in placement, the way choosing a component from
+   * the palette puts a node in one: its two ends become things you can pick up
+   * and put somewhere else. Nothing is drawn for an unselected edge, so nothing
+   * is hittable — the rule this whole type exists for.
+   */
+  placingEdges?: ReadonlySet<string>;
 }
 
 /**
@@ -77,7 +86,7 @@ export interface BoardShowing {
  * badge row does not make the node's own plates vanish under the pointer.
  */
 export const boardShowing = (
-  selection: { nodes: ReadonlySet<string> },
+  selection: { nodes: ReadonlySet<string>; edges: ReadonlySet<string> },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
   nodeFindings: ReadonlyMap<string, Finding>,
@@ -86,18 +95,27 @@ export const boardShowing = (
   tier: DetailTier,
 ): BoardShowing => {
   /*
-   * Nothing but the cards themselves at `shape`, which is the whole reason this
-   * type is called what it is. The badges, the stepper plates and the edge marks
-   * are all undrawn there, and a hit test that still offered them would hand back
-   * a target for something invisible — the pointer disagreeing with the eye, which
-   * is exactly what `BoardShowing` exists to prevent.
+   * The cards themselves at `shape`, plus the end handles, and nothing else.
+   *
+   * The badges, the stepper plates and the edge marks are all undrawn there, and
+   * a hit test that still offered them would hand back a target for something
+   * invisible — the pointer disagreeing with the eye, which is the whole reason
+   * this type is called what it is.
+   *
+   * An end handle is the one thing that survives, because it is not a FIGURE.
+   * The rest are readings the board drops as it zooms out; a handle is drawn
+   * because somebody selected the edge, at every tier, and it goes on being
+   * drawn while they are zoomed out looking for where to put it. Leaving it out
+   * made the pointer disagree with the eye in the other direction — a mark
+   * plainly on screen that could not be picked up.
    */
-  if (!drawsFigures(tier)) return {};
+  if (!drawsFigures(tier)) return { placingEdges: selection.edges };
 
   const addressed = new Set(selection.nodes);
   if (hoveredNode !== undefined) addressed.add(hoveredNode);
 
   return {
+    placingEdges: selection.edges,
     marks: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
@@ -166,6 +184,17 @@ export type Hit =
   | { kind: "edgeBadge"; edgeId: string; mark: EdgeMarkKind }
   | { kind: "edge"; edgeId: string }
   /**
+   * One end of an edge in placement, which can be picked up and put on another
+   * node.
+   *
+   * Checked BEFORE the nodes, which is the one place the pointer deliberately
+   * prefers something over a card. A handle sits ON its card's boundary, so a
+   * node that won would make it unreachable — and it is only ever drawn for a
+   * selected edge, so what is being preferred is a small target the reader
+   * asked for.
+   */
+  | { kind: "edgeEnd"; edgeId: string; end: "from" | "to" }
+  /**
    * A group's own region, away from any node or edge — groups draw BEHIND
    * everything else, so this is the last thing checked, not the first.
    */
@@ -196,6 +225,7 @@ export const hitNodeId = (hit: Hit | undefined): string | undefined => {
       return hit.nodeId;
     case "edge":
     case "edgeBadge":
+    case "edgeEnd":
     case "group":
       return undefined;
     default: {
@@ -320,6 +350,9 @@ export function pickAt(
     return { position, component: node ? components.get(node.component) : undefined };
   };
 
+  const grabbedEnd = edgeEndAt(world, showing.placingEdges, attachments, projector);
+  if (grabbedEnd) return grabbedEnd;
+
   const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
       const hit = hitWithin(
@@ -379,6 +412,47 @@ const candidateBounds = (point: Point): WorldRect => ({
  * phase does not resolve (`docs/MILESTONE-6.md`); pick-priority among nested
  * groups is part of that, not decided here either.
  */
+/**
+ * How far from an end handle the pointer may be and still take it, in SCREEN
+ * pixels.
+ *
+ * Screen rather than world, because the handle is drawn at a fixed screen size:
+ * a world tolerance shrinks with the zoom while the disc does not, so at half
+ * scale the drawn mark is bigger than the thing you can hit — the pointer
+ * disagreeing with the eye, which is what `BoardShowing` exists to prevent.
+ * A little larger than the drawn radius, which is the usual courtesy for a
+ * small round target.
+ */
+const END_HANDLE_REACH = 10;
+
+/**
+ * One end of an edge in placement, if the pointer is on it.
+ *
+ * Only for edges DRAWING a handle, which is the rule the whole `BoardShowing`
+ * type exists for: an unselected edge draws none, so none is hittable.
+ */
+const edgeEndAt = (
+  world: Point,
+  placing: ReadonlySet<string> | undefined,
+  attachments: ReadonlyMap<string, EdgeAttachment>,
+  projector: Projector,
+): Hit | undefined => {
+  if (!placing || placing.size === 0) return undefined;
+
+  const near = (at: Point): boolean =>
+    Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at);
+
+  return [...placing].reduce<Hit | undefined>((found, edgeId) => {
+    if (found) return found;
+
+    const attachment = attachments.get(edgeId);
+    if (!attachment) return undefined;
+    if (near(attachment.from)) return { kind: "edgeEnd", edgeId, end: "from" };
+    if (near(attachment.to)) return { kind: "edgeEnd", edgeId, end: "to" };
+    return undefined;
+  }, undefined);
+};
+
 const groupAt = (design: Design, world: Point): Hit | undefined => {
   const hit = (design.groups ?? []).find((group) => {
     const bounds = groupBounds(design, group);

@@ -67,21 +67,46 @@ export function placeNodeCommands({
   sourceAt,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
-  const aimed = from && sourceAt && agreesWithPull(from.side, sourceAt, at);
+  const aimed = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
+
+  const added: Command = {
+    op: "addNode",
+    node: { id: nodeId, component: component.id, replicas: 1 },
+    layout: { x: at.x, y: at.y },
+  };
+
+  /*
+   * An end that was already attached to something is MOVED, not minted.
+   *
+   * The held end takes the new node and the anchored end is untouched, so the
+   * edge's mode, fan-out, retries and timeout all survive — which is the whole
+   * reason somebody drags an end rather than deleting the edge and drawing
+   * another. Which port depends on which end is held: dragging the `to` end
+   * arrives at the new component, dragging the `from` end leaves by it.
+   */
+  if (from?.repoints) {
+    const { edgeId: held, end } = from.repoints;
+    const port = end === "to" ? inbound : component.ports.out?.[0]?.key;
+
+    return [
+      added,
+      {
+        op: "patchEdge",
+        edgeId: held,
+        patch: { [end]: { node: nodeId, ...(port ? { port } : {}) } },
+      },
+    ];
+  }
 
   return [
-    {
-      op: "addNode",
-      node: { id: nodeId, component: component.id, replicas: 1 },
-      layout: { x: at.x, y: at.y },
-    },
+    added,
     ...(from
       ? [
           {
             op: "addEdge" as const,
             edge: {
               id: edgeId,
-              from: { node: from.node, port: from.port },
+              from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
               to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
               // The component just chosen is the one being connected TO, so it
               // is the one that decides.

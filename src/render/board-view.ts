@@ -154,6 +154,8 @@ export interface BoardViewState {
   marquee: ScreenRect | undefined;
   /** The rubber-band line while an edge is being pulled from a port. */
   pending: PendingConnection | undefined;
+  /** The edge whose end is being held, whose own line is not drawn. */
+  reconnecting: string | undefined;
   /**
    * A component being carried, drawn where it would land.
    *
@@ -342,6 +344,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     solution: undefined,
     components: new Map(),
     pending: undefined,
+    reconnecting: undefined,
     placing: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
@@ -445,6 +448,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         drawsFigures(tier) ? loop.edgeMarks : EMPTY_EDGE_MARKS,
         loop.edgeFindings,
         loop.criticalEdges,
+        loop.reconnecting,
         loop.solution,
         loop.elapsed,
       );

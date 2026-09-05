@@ -353,6 +353,51 @@ export function attachKeyboardControls({
      * a carry is a mode, and a mode's own keys win while it is on.
      */
     const carried = interaction.getState().gesture;
+
+    /*
+     * An edge end being held takes Escape and Delete, ahead of everything.
+     *
+     * Escape puts it back, and putting it back is doing nothing: the document
+     * still says what it always said, because a reconnect writes nothing until
+     * it lands. Delete removes the edge outright, which is the other thing
+     * somebody holding a loose end plainly means.
+     */
+    if (carried.kind === "reconnect") {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        interaction.getState().setGesture({ kind: "idle" });
+        return;
+      }
+
+      /*
+       * Delete waits on the typing guard, where Escape above it does not.
+       *
+       * The `placing` branch below can sit over that guard because "nothing in
+       * the palette has focus by then — it closed when the component was
+       * taken". A held END is the case that breaks the assumption: let go over
+       * empty board it OUTLIVES the pointer, standing while the palette asks
+       * what it should reach — so the search field has focus and a Backspace in
+       * it is somebody fixing a typo. Unguarded, correcting "sql" deleted the
+       * edge, which is the exact failure `isTyping` was written for.
+       *
+       * Escape is safe over the guard because it means the same thing in both
+       * places: put this back. `cmdk` closes the palette on it and the gesture
+       * ends, which is one dismissal rather than two readings of one key.
+       */
+      if ((event.key === "Backspace" || event.key === "Delete") && !isTyping(event.target)) {
+        event.preventDefault();
+        interaction.getState().setGesture({ kind: "idle" });
+        const label = "deleted edge";
+        design
+          .getState()
+          .dispatch(
+            { op: "batch", label, commands: [{ op: "removeEdge", edgeId: carried.edgeId }] },
+            label,
+          );
+        return;
+      }
+    }
+
     if (carried.kind === "placing") {
       if (event.key === "Escape") {
         event.preventDefault();

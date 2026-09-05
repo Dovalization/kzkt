@@ -62,6 +62,20 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 const carriedComponent = (gesture: Gesture): { component: string; at: Point } | undefined =>
   gesture.kind === "placing" ? { component: gesture.component, at: gesture.at } : undefined;
 
+/**
+ * The edge whose own line is hidden while one of its ends is being held.
+ *
+ * Two gestures hold one, not one: the end follows the pointer, and then — if it
+ * was let go over empty board — it follows the ghost of the node the palette
+ * was asked for. Missing the second left the old connection drawn beside the
+ * one being aimed, which is the thing hiding it exists to prevent.
+ */
+const reconnectingEdge = (gesture: Gesture): string | undefined => {
+  if (gesture.kind === "reconnect") return gesture.edgeId;
+
+  return gesture.kind === "placing" ? gesture.from?.repoints?.edgeId : undefined;
+};
+
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? toScreenRect(gesture.fromScreen, gesture.toScreen) : undefined;
 
@@ -87,9 +101,17 @@ const pendingConnection = (
           // ones a committed edge is routed in.
           toWorld: projector.unprojectGround(gesture.toScreen),
         }
-      : gesture.kind === "placing" && gesture.from
-        ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
-        : undefined;
+      : // An end picked up off an existing edge draws the same line from the end
+        // that stayed put — the third gesture to share this shape.
+        gesture.kind === "reconnect"
+        ? {
+            node: gesture.anchorNode,
+            side: gesture.anchorSide,
+            toWorld: projector.unprojectGround(gesture.toScreen),
+          }
+        : gesture.kind === "placing" && gesture.from
+          ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
+          : undefined;
   if (!from?.toWorld) return undefined;
 
   const designDocument = design.getState().design;
@@ -386,6 +408,7 @@ export function Board() {
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         pending: pendingConnection(gesture, designStore, components, toProjector(framed ?? camera)),
+        reconnecting: reconnectingEdge(gesture),
         placing: carriedComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
@@ -428,6 +451,7 @@ export function Board() {
           components,
           toProjector(state.camera),
         ),
+        reconnecting: reconnectingEdge(state.gesture),
         placing: carriedComponent(state.gesture),
       });
     });

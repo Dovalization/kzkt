@@ -123,3 +123,62 @@ describe("placing a carried component", () => {
     expect(edge).toMatchObject({ edge: { mode: "async" } });
   });
 });
+
+/**
+ * A placement that answers a HELD end rather than a fresh pull.
+ *
+ * Letting an edge's end go over empty board asks the same question a port drag
+ * asks — what should this reach? — and the palette arms the same gesture. What
+ * separates them is that this edge already exists, so the placement moves it
+ * rather than minting a second one, and everything the edge was declared with
+ * survives because nothing rewrites it.
+ */
+describe("placing for an end lifted off an edge", () => {
+  const repointing = (end: "from" | "to"): PlacementSource => ({
+    node: "client",
+    port: "calls",
+    side: "right",
+    repoints: { edgeId: "existing", end },
+  });
+
+  it("moves the edge it names instead of adding one", () => {
+    const commands = place("storage.sql", repointing("to"));
+
+    expect(commands).toHaveLength(2);
+    expect(commands.map((command) => command.op)).toEqual(["addNode", "patchEdge"]);
+  });
+
+  it("points the held end at the node just placed", () => {
+    const [, patch] = place("storage.sql", repointing("to"));
+
+    expect(patch).toMatchObject({ edgeId: "existing", patch: { to: { node: "placed" } } });
+  });
+
+  it("arrives by the new component's inbound port when the `to` end is held", () => {
+    const inbound = componentNamed("storage.sql").ports.in?.[0]?.key;
+    const [, patch] = place("storage.sql", repointing("to"));
+
+    expect(inbound).toBeDefined();
+    expect(patch).toMatchObject({ patch: { to: { port: inbound } } });
+  });
+
+  it("leaves by the new component's outbound port when the `from` end is held", () => {
+    // The other direction, which is the half a fresh pull can never reach: an
+    // edge dragged backwards makes the new node the SOURCE, so an inbound key
+    // here would name a port the traffic never uses.
+    const outbound = componentNamed("compute.app_server").ports.out?.[0]?.key;
+    const [, patch] = place("compute.app_server", repointing("from"));
+
+    expect(outbound).toBeDefined();
+    expect(patch).toMatchObject({ patch: { from: { node: "placed", port: outbound } } });
+  });
+
+  it("pins no side, because a grabbed handle chose none", () => {
+    // `agreesWithPull` reads a side that was DECIDED — pulling right means
+    // right. Grabbing an end decides nothing about sides, so a pin here would
+    // be the router's own guess written into the document as if somebody meant it.
+    const commands = place("storage.sql", repointing("to"), { x: 240, y: 0 });
+
+    expect(commands.some((command) => command.op === "setEdgeRoute")).toBe(false);
+  });
+});

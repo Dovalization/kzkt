@@ -3,6 +3,7 @@ import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
+import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { snapPoint } from "@/board/grid";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import {
@@ -291,6 +292,31 @@ export function attachViewportControls({
     // reading a node's badge gets, where addressing a mark addresses the thing
     // the mark is about. It also puts the finding's own edge under the
     // inspector, which is where the numbers behind the claim are.
+    /*
+     * An end handle, picked up. Nothing is written until it lands somewhere —
+     * the same rule a carried component follows, and what lets a dismissal put
+     * the edge back by doing nothing at all.
+     */
+    if (hit.kind === "edgeEnd") {
+      const edge = design.getState().design.edges.find((each) => each.id === hit.edgeId);
+      const anchorNode = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
+      // The side the edge already leaves the OTHER end by, so the line being
+      // dragged starts exactly where the drawn one did.
+      const attachment = documentEdgeAnchors(design.getState().design, components).get(hit.edgeId);
+      const anchorSide = hit.end === "from" ? attachment?.toSide : attachment?.fromSide;
+      if (!anchorNode || !anchorSide) return;
+
+      interaction.getState().setGesture({
+        kind: "reconnect",
+        edgeId: hit.edgeId,
+        end: hit.end,
+        anchorNode,
+        anchorSide,
+        toScreen: point,
+      });
+      return;
+    }
+
     if (hit.kind === "edge" || hit.kind === "edgeBadge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
       return;
@@ -462,7 +488,10 @@ export function attachViewportControls({
     // is written where the projector is, and `idle` has nothing to update.
     if (gesture.kind === "connect" || gesture.kind === "marquee") {
       setGesture({ ...gesture, toScreen: point });
+      return;
     }
+
+    if (gesture.kind === "reconnect") setGesture({ ...gesture, toScreen: point });
   };
 
   const finishConnect = (
@@ -501,6 +530,50 @@ export function attachViewportControls({
     onEdgeReleased();
   };
 
+  /**
+   * An end put down.
+   *
+   * Onto a node it re-points; onto empty board the palette answers what it
+   * should reach, exactly as a fresh drag does — so the gesture is left standing
+   * and the loose line stays drawn under the dialog. Anywhere else is an
+   * abandonment, and abandoning is doing nothing, because nothing was written.
+   */
+  const finishReconnect = (
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "reconnect" }>,
+    point: Point,
+  ) => {
+    const target = pickAt(design.getState().design, components, projector(), point, showing());
+    const targetNode = hitNodeId(target);
+
+    if (targetNode !== undefined && targetNode !== gesture.anchorNode) {
+      interaction.getState().setGesture({ kind: "idle" });
+
+      const edge = design.getState().design.edges.find((each) => each.id === gesture.edgeId);
+      if (!edge) return;
+
+      const end = gesture.end === "from" ? edge.from : edge.to;
+      if (end.node === targetNode) return;
+
+      const label = "reconnected edge";
+      design.getState().dispatch(
+        {
+          op: "patchEdge",
+          edgeId: gesture.edgeId,
+          patch: { [gesture.end]: { node: targetNode } },
+        },
+        label,
+      );
+      return;
+    }
+
+    if (!target) {
+      onEdgeReleased();
+      return;
+    }
+
+    interaction.getState().setGesture({ kind: "idle" });
+  };
+
   const onPointerUp = (event: PointerEvent) => {
     const { gesture, setGesture, setSelection } = interaction.getState();
     if (gesture.kind === "idle") return;
@@ -512,6 +585,11 @@ export function attachViewportControls({
     // answers what the edge should reach.
     if (gesture.kind === "connect") {
       finishConnect(gesture, localPoint(event));
+      return;
+    }
+
+    if (gesture.kind === "reconnect") {
+      finishReconnect(gesture, localPoint(event));
       return;
     }
 

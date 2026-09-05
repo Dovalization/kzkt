@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
-import { nodeById } from "kzkt/design/lookup";
+import { edgeById, nodeById } from "kzkt/design/lookup";
 import { Star } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PalettePreview } from "./palette-preview";
 import { components } from "./registry";
 
+import type { PlacementSource } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { KeyboardEvent } from "react";
@@ -206,9 +207,50 @@ function PaletteBody() {
   const pulledEdge = useInteraction((state) =>
     state.gesture.kind === "connect" ? state.gesture : undefined,
   );
-  const source = pulledEdge && sourceComponent(pulledEdge.fromNode, designStore.getState().design);
+  const heldEnd = useInteraction((state) =>
+    state.gesture.kind === "reconnect" ? state.gesture : undefined,
+  );
+
+  /*
+   * The end waiting on an answer, however it came to be loose.
+   *
+   * A port pulled into empty space and an end lifted off an existing edge ask
+   * the palette the same question — what should this reach? — so one shape
+   * arms both, and `repoints` is the whole of the difference: with it,
+   * `placeNodeCommands` MOVES the edge it names instead of minting one, which
+   * is what keeps the edge's mode, fan-out, timeout and retries.
+   */
+  const askingEnd = ((): PlacementSource | undefined => {
+    if (pulledEdge)
+      return { node: pulledEdge.fromNode, port: pulledEdge.fromPort, side: pulledEdge.fromSide };
+    if (!heldEnd) return undefined;
+
+    const edge = edgeById(designStore.getState().design, heldEnd.edgeId);
+    const anchored = heldEnd.end === "from" ? edge?.to : edge?.from;
+    if (!anchored) return undefined;
+
+    return {
+      node: heldEnd.anchorNode,
+      ...(anchored.port ? { port: anchored.port } : {}),
+      side: heldEnd.anchorSide,
+      repoints: { edgeId: heldEnd.edgeId, end: heldEnd.end },
+    };
+  })();
+
+  /*
+   * Suggestions rank what comes AFTER something, so they need the anchored end
+   * to be the edge's source. A `to` end lifted off an edge qualifies — the
+   * `from` it still hangs from is a source. A `from` end does not: its anchor is
+   * the TARGET, and "usually after Object Store" would rank the list backwards.
+   * The ordinary category listing is the honest answer there.
+   */
+  const asksWhatFollows = askingEnd && askingEnd.repoints?.end !== "from";
+  const source =
+    asksWhatFollows && askingEnd
+      ? sourceComponent(askingEnd.node, designStore.getState().design)
+      : undefined;
   const accepts = source?.component.ports.out?.find(
-    (port) => port.key === pulledEdge?.fromPort,
+    (port) => port.key === askingEnd?.port,
   )?.accepts;
   const used = source ? readInsertionCounts(source.component.archetype) : undefined;
 
@@ -242,7 +284,7 @@ function PaletteBody() {
       ? "Search starred"
       : "Search components";
 
-  const groups: [string, ComponentDefinition[]][] = pulledEdge
+  const groups: [string, ComponentDefinition[]][] = source
     ? suggested.filter(([, list]) => list.length > 0)
     : isScoped
       ? [[STARRED, starredComponents]]
@@ -330,11 +372,9 @@ function PaletteBody() {
       kind: "placing",
       component: component.id,
       at: { x: camera.focusX, y: camera.focusY },
-      // The edge that asked the question comes along, so positioning the node
+      // The end that asked the question comes along, so positioning the node
       // drags the connection with it.
-      from: pulledEdge
-        ? { node: pulledEdge.fromNode, port: pulledEdge.fromPort, side: pulledEdge.fromSide }
-        : undefined,
+      from: askingEnd,
     });
     setPaletteOpen(false);
   };
