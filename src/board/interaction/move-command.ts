@@ -33,3 +33,33 @@ export const moveTo = (
     ...(layer === undefined ? {} : { layer }),
   },
 });
+
+/**
+ * The `move`s that take a set of nodes to new positions.
+ *
+ * Skips the nodes already there, so an arrange that changes nothing dispatches
+ * nothing and leaves no history entry. The comparison is against the SNAPPED
+ * target rather than the raw one: `layeredLayout` centres a column on
+ * `(row - (n - 1) / 2) × 168`, which is a half-step for an even column, and
+ * `arrangeByFlow` then translates the whole thing by an arbitrary offset to
+ * keep the cluster where it sat — so the positions arriving here are routinely
+ * off the ladder a drag snaps to.
+ *
+ * Shared by the arrange panel and the bar's own auto-layout, which is the point:
+ * two implementations of "move these, snapped" is how one of them stops
+ * snapping.
+ */
+export const movesTo = (
+  design: Pick<Design, "layout">,
+  from: ReadonlyMap<string, Point>,
+  to: ReadonlyMap<string, Point>,
+  step: SnapStep,
+): Command[] =>
+  [...to.entries()].flatMap((entry) => {
+    const [nodeId, at] = entry;
+    const before = from.get(nodeId);
+    const after = snapPoint(at, step);
+    if (before && before.x === after.x && before.y === after.y) return [];
+
+    return [moveTo(design, nodeId, after, step)];
+  });

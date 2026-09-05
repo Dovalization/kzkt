@@ -19,16 +19,16 @@ import {
   type DistributeAxis,
   distributeNodes,
 } from "@/board/arrange";
+import { movesTo } from "@/board/interaction/move-command";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useDesignStore } from "../design-provider";
-import { useInteraction } from "../interaction-provider";
+import { useInteraction, useInteractionStore } from "../interaction-provider";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
-import type { Command } from "kzkt/design/history";
 import type { ReactNode } from "react";
 
 /**
@@ -85,6 +85,7 @@ const DISTRIBUTIONS: { axis: DistributeAxis; label: string; icon: ReactNode }[] 
 
 export function ArrangePanel() {
   const store = useDesignStore();
+  const interaction = useInteractionStore();
   const selection = useInteraction((state) => state.selection);
   const nodeIds = [...selection.nodes];
 
@@ -103,17 +104,7 @@ export function ArrangePanel() {
     const { design } = store.getState();
     const positions = resolvePositions(design);
     const moved = positionsToMoved(design, positions);
-    const commands = [...moved.entries()].flatMap<Command>(([nodeId, to]) => {
-      const at = positions.get(nodeId);
-      if (at && at.x === to.x && at.y === to.y) return [];
-
-      // Spread over the existing hint rather than replacing it: `LayoutHint` is
-      // a loose object and carries `layer`, so a move that wrote only x and y
-      // would silently flatten a node's paint order (invariant 5's one
-      // legitimate renderer field).
-      const hint = design.layout?.[nodeId];
-      return [{ op: "move", nodeId, to: { ...hint, x: to.x, y: to.y } }];
-    });
+    const commands = movesTo(design, positions, moved, interaction.getState().snapStep);
 
     if (commands.length === 0) return;
     store.getState().dispatch({ op: "batch", label, commands }, label);
@@ -184,7 +175,7 @@ export function ArrangePanel() {
 
       <p className="text-sm leading-relaxed text-muted-foreground-subtle">
         Arranging by flow reads the calls between the selected nodes only, and keeps the group where
-        it already sits. Select everything to lay out the whole design.
+        it already sits. The same button on the bar above lays out the whole design.
       </p>
     </div>
   );
