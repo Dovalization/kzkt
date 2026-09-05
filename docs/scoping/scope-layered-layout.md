@@ -273,10 +273,7 @@ the only place an import is ever opened.
 
 ## 9. What would make this wrong
 
-- **If dragging turns out to dominate.** The case for fixing layout first is that a good
-  layout shrinks the routing problem. If most boards in use are hand-arranged, the layout
-  work buys a button nobody presses and the visibility graph is the real job. Nothing here
-  measures how often the layout button is used, because it shipped yesterday.
+- ~~**If dragging turns out to dominate.**~~ **Measured, and it fires** — see §10.
 - **If `δ = 24` is wrong.** Every derived spacing in §3 is `h + δ`, and `δ` is a look rather
   than a fact. It is set to one grid step because `LANE_PITCH` and `GRID_STEP` are both 24;
   no measurement says two lines 24 units apart read as two lines.
@@ -295,3 +292,53 @@ the only place an import is ever opened.
   straight. This board has no fixed ports at layout time — an anchor is chosen by
   `resolveEdgeAnchors` from where the other node ended up — so there is nothing to correct
   for today. The day a component declares where an edge attaches, there is.
+
+## 10. Measured after the fact: the hazard in §9 fires
+
+`docs/scoping/testbeds/route-fragility.ts`, run once the layout work was in. Two parts, and
+they say opposite things.
+
+**Hand-authored boards route almost clean.** Every shipped starter, as its author placed it:
+
+| Starter             | nodes | edges | card cut, as authored       | after auto-layout |
+| ------------------- | ----- | ----- | --------------------------- | ----------------- |
+| `checkout.fan-out`  | 8     | 8     | **192** (`orders → ledger`) | 0                 |
+| `feed.read-path`    | 7     | 7     | 0                           | 0                 |
+| `ingest.write-path` | 7     | 6     | 0                           | 0                 |
+| `region.split`      | 5     | 4     | 0                           | 0                 |
+| `timeline.fan-out`  | 6     | 5     | 0                           | 0                 |
+
+One in five, and it is the same signature as §3: 192 units, one full card width, an edge
+whose endpoints share a row. Auto-layout fixes it. On this evidence the router is fine and
+the button is the whole answer.
+
+**It is not, because a clean board does not stay clean.** From the auto-laid
+`checkout.fan-out`, every node moved on its own by one step in eight directions, discarding
+the moves that leave two cards overlapping — those are the user making a mess, not the
+router failing:
+
+```
+drag one node  96 units:  12 of 28 cut a card  (worst 335 units)
+drag one node 240 units:   0 of 16 cut a card
+```
+
+**Forty-three percent of small drags from a perfect layout draw a line through a card.** The
+240-unit result is the same finding from the other side: a large move takes a node clear of
+its neighbours and the route has room again, while a nudge pushes it into the corridor its
+own edges were using and `clearTurns` has one coordinate to fix it with.
+
+So the layout button does not protect a board — the next nudge undoes it — and §8's
+recommendation to defer the router was right on the evidence available then and wrong on
+this. Two candidate repairs, neither built:
+
+- **A five-point route.** Give `clearTurns` a second free coordinate: today a same-axis pair
+  is a Z with one free number, and the legs are stuck on the anchors' own rows. Turning
+  immediately out of each stub frees them. Contained in one function, `O(k²)` candidates
+  where `k` is about ten, and a strict superset of the shapes it draws today.
+- **Re-picking the sides.** Bigger than it looks: `claimSides` runs over the WHOLE design
+  before any anchor is placed, so that edges sharing a side can be spread along it. Choosing
+  a different side for one edge invalidates that spread, which means iterating claim, place
+  and route rather than adding a loop.
+
+The first is worth measuring against this same testbed before anyone commits to a visibility
+graph.
