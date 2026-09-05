@@ -1,0 +1,162 @@
+import { layeredLayout } from "kzkt/design/auto-layout";
+import { describe, expect, it } from "vitest";
+
+import type { Design, Edge } from "kzkt/design/design";
+
+/**
+ * The shape a design with no layout is given.
+ *
+ * Asserted as RELATIONS — this is left of that, these two share a row, the
+ * async branch is below the spine — never as coordinates. The spacings are a
+ * look, and pinning them would turn every visual adjustment into a test edit.
+ */
+
+const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
+  id,
+  from: { node: from },
+  to: { node: to },
+  mode: "sync",
+  fanout: 1,
+  ...rest,
+});
+
+const design = (nodes: string[], edges: Edge[]): Design => ({
+  schema: "sdc/design@1",
+  title: "layout",
+  nodes: nodes.map((id) => ({ id, component: "compute.app_server", replicas: 1 })),
+  edges,
+});
+
+const laid = (nodes: string[], edges: Edge[]) => {
+  const positions = layeredLayout(design(nodes, edges));
+  return {
+    x: (id: string) => positions[id]?.x ?? 0,
+    /**
+     * How far DOWN the board a node sits — world `y` negated.
+     *
+     * The board's axis runs the maths way, so a bigger `y` is higher up the
+     * screen. Asserting on the raw value reads inverted at every call site and
+     * is the sign error this layout shipped with once already.
+     */
+    down: (id: string) => -(positions[id]?.y ?? 0),
+    ids: Object.keys(positions),
+  };
+};
+
+describe("columns", () => {
+  it("puts a chain in call order, left to right", () => {
+    const { x } = laid(["a", "b", "c"], [edge("ab", "a", "b"), edge("bc", "b", "c")]);
+
+    expect(x("a")).toBeLessThan(x("b"));
+    expect(x("b")).toBeLessThan(x("c"));
+  });
+
+  it("places a node after the longest way to reach it", () => {
+    // `d` is called directly by `a` AND through `b` and `c`. At its SHORTEST
+    // depth its own inbound edge from `c` would point backwards.
+    const { x } = laid(
+      ["a", "b", "c", "d"],
+      [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("cd", "c", "d"), edge("ad", "a", "d")],
+    );
+
+    expect(x("d")).toBeGreaterThan(x("c"));
+  });
+
+  it("places every node, cycle included", () => {
+    // A retry loop is real in a trace, and a walk that recursed on it would
+    // never return.
+    const { ids } = laid(["a", "b"], [edge("ab", "a", "b"), edge("ba", "b", "a")]);
+
+    expect(ids.sort()).toEqual(["a", "b"]);
+  });
+});
+
+describe("the async band", () => {
+  const pipeline = () =>
+    laid(
+      ["client", "api", "store", "queue", "worker"],
+      [
+        edge("c-a", "client", "api"),
+        edge("a-s", "api", "store"),
+        edge("a-q", "api", "queue", { mode: "async" }),
+        edge("q-w", "queue", "worker"),
+      ],
+    );
+
+  it("drops what is only reachable through a queue below the spine", () => {
+    const { down } = pipeline();
+
+    expect(down("queue")).toBeGreaterThan(down("api"));
+    expect(down("worker")).toBeGreaterThan(down("api"));
+  });
+
+  it("keeps the request path on one row", () => {
+    const { down } = pipeline();
+
+    expect(down("client")).toBe(down("api"));
+    expect(down("store")).toBe(down("api"));
+  });
+
+  it("keeps an AWAITED async call on the spine", () => {
+    /*
+     * `awaited` is the whole reason the band is not keyed on `mode`. The caller
+     * blocks on this one, the solver puts it on the critical path, and a layout
+     * that filed it under "after the answer" would contradict the number the
+     * board draws.
+     */
+    const { down } = laid(
+      ["client", "api", "sidecar"],
+      [
+        edge("c-a", "client", "api"),
+        edge("a-s", "api", "sidecar", { mode: "async", awaited: true }),
+      ],
+    );
+
+    expect(down("sidecar")).toBe(down("api"));
+  });
+
+  it("leaves a design with no async edges on one row", () => {
+    const { down } = laid(["a", "b", "c"], [edge("ab", "a", "b"), edge("bc", "b", "c")]);
+
+    expect(new Set([down("a"), down("b"), down("c")]).size).toBe(1);
+  });
+});
+
+describe("ordering within a column", () => {
+  it("puts each node at the mean row of the nodes that call it", () => {
+    /*
+     * The crossing this exists to remove. `a → x`, `b → y`, `c → z`, with the
+     * targets written in the order z, y, x — document order draws three lines
+     * across each other and a barycentre sweep draws three parallel ones.
+     */
+    const { down } = laid(
+      ["a", "b", "c", "z", "y", "x"],
+      [edge("ax", "a", "x"), edge("by", "b", "y"), edge("cz", "c", "z")],
+    );
+
+    const callers = [down("a"), down("b"), down("c")];
+    const targets = [down("x"), down("y"), down("z")];
+
+    expect(targets).toEqual(callers);
+  });
+
+  it("keeps document order when nothing connects", () => {
+    // No edges, so no barycentre has anything to say and the order a reader
+    // wrote is the only order there is.
+    const { down } = laid(["a", "b", "c"], []);
+
+    expect(down("a")).toBeLessThan(down("b"));
+    expect(down("b")).toBeLessThan(down("c"));
+  });
+
+  it("centres a fan on the node that caused it", () => {
+    const { down } = laid(
+      ["hub", "one", "two", "three"],
+      [edge("h1", "hub", "one"), edge("h2", "hub", "two"), edge("h3", "hub", "three")],
+    );
+
+    expect(down("hub")).toBe(down("two"));
+    expect(down("one")).toBeLessThan(down("hub"));
+    expect(down("three")).toBeGreaterThan(down("hub"));
+  });
+});
