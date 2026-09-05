@@ -14,7 +14,7 @@ import { type Point, type Projector } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
 import { FLOW_SPEED, strokeFlowDashes } from "./flow-dashes";
-import { PALETTE, themeColour } from "./theme";
+import { IDLE_ALPHA, PALETTE, themeColour } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { Design } from "kzkt/design/design";
@@ -64,7 +64,32 @@ const AMPLIFICATION = { floor: 1.05, full: 2 };
  */
 const EDGE_WIDTH = { min: 1.6, max: 6.5, reference: 50_000 };
 
+/**
+ * Whether anything goes down here at all.
+ *
+ * Exactly zero rather than a threshold. A branch nothing reaches computes to a
+ * true zero — the multiplications that get there have a zero in them — so the
+ * test needs no epsilon, and a trickle of 0.2 rps is traffic somebody can point
+ * at rather than an absence.
+ */
+const isIdle = (state: EdgeState | undefined): boolean => (state?.attemptedRps ?? 0) <= 0;
+
+/**
+ * How thick an edge with NO rate is drawn, in world units.
+ *
+ * The same 4 as `graph-layer`'s `PENDING_EDGE_WIDTH`, for the argument written
+ * there and never applied here: `EDGE_WIDTH.min` "is the bottom of a rate ramp",
+ * so it answers "how much traffic" with the smallest possible amount — where the
+ * true answer is that the question does not apply. A hairline among carrying
+ * edges reads as a broken or disabled edge, which is a claim the model never
+ * makes; at a carrying edge's own weight, greyed and still, it reads as what it
+ * is.
+ */
+const IDLE_WIDTH = 4;
+
 const edgeWidth = (state: EdgeState | undefined): number => {
+  if (isIdle(state)) return IDLE_WIDTH;
+
   const rate = state?.attemptedRps ?? 0;
   const ramp = Math.log10(1 + rate) / Math.log10(1 + EDGE_WIDTH.reference);
 
@@ -105,8 +130,20 @@ export const amplificationRamp = (state: EdgeState | undefined): number => {
  * least representative design in the corpus. Kind stays in the panel, where
  * `carries` is stated in words.
  */
-const edgeColour = (isSelected: boolean): number =>
-  isSelected ? PALETTE.nodeSelected : PALETTE.edge;
+const edgeColour = (isSelected: boolean, state: EdgeState | undefined): number => {
+  if (isSelected) return PALETTE.nodeSelected;
+
+  /*
+   * Grey, and specifically NOT amber or red.
+   *
+   * `trackColour` states the board's one rule — "warm means something is wrong,
+   * and nothing else does" — and an edge carrying nothing is not a fault the
+   * model has found. An orphaned branch often IS a problem, and saying so is a
+   * rule's job, with the repair attached; painting it warm here would be the UI
+   * making a claim the solver never made.
+   */
+  return isIdle(state) ? PALETTE.labelDim : PALETTE.edge;
+};
 
 /**
  * How solid the edge's own line is.
@@ -117,7 +154,13 @@ const edgeColour = (isSelected: boolean): number =>
  * carried health. Hue carries KIND now, so opacity riding a health ramp would
  * be the one channel left saying something the colour beside it does not.
  */
-const edgeAlpha = (state: EdgeState | undefined): number => (state ? 0.6 : 0.9);
+const edgeAlpha = (state: EdgeState | undefined): number => {
+  // Under a carrying edge's own line, so a dead branch recedes behind the live
+  // one it hangs off rather than competing with it at equal weight.
+  if (isIdle(state)) return IDLE_ALPHA;
+
+  return state ? 0.6 : 0.9;
+};
 
 /**
  * Where a track's colour comes off the ramp.
@@ -363,7 +406,7 @@ export const renderEdges = (
     const isSelected = selected.has(edge.id);
     const state = solution?.edges[edge.id];
     const width = Math.max(1, edgeWidth(state) * projector.scaleAt(bowPoint));
-    const colour = edgeColour(isSelected);
+    const colour = edgeColour(isSelected, state);
     const alpha = edgeAlpha(state);
 
     /*
@@ -422,7 +465,10 @@ export const renderEdges = (
      */
     graphics
       .circle(startScreen.x, startScreen.y, Math.max(2, PORT_RADIUS * projector.scaleAt(bowPoint)))
-      .fill({ color: PALETTE.portOut, alpha: 0.85 });
+      .fill({
+        color: isIdle(state) ? PALETTE.labelDim : PALETTE.portOut,
+        alpha: isIdle(state) ? IDLE_ALPHA : 0.85,
+      });
 
     // The traffic, coloured by what kind of traffic it is — which is a fact
     // about the FLOW, not about the pipe. The line underneath keeps hue for

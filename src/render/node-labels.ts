@@ -8,7 +8,7 @@ import { type Point, type Projector } from "@/board/projection";
 import { isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 
-import { PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
+import { IDLE_ALPHA, PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
@@ -294,9 +294,29 @@ export const renderLabels = (
       renderable.component?.capacity.shedAbove,
     );
 
+    /*
+     * A node nothing reaches shows what a request WOULD cost, dimmed to say so.
+     *
+     * The figures are not wrong at zero — a p99 is a per-request cost, and it is
+     * the reading somebody wants while a design is half-wired and no client has
+     * been attached yet, so blanking the rows would take the useful answer away
+     * along with the misleading one. What is wrong is presenting them at the
+     * same strength as a live board's, beside a meter reading `0 / 15k rps`:
+     * that reads as "this node is taking 415ms", which is a claim about now that
+     * the model never made.
+     *
+     * The rows only. The name, the count and the meter are true whatever the
+     * traffic, and the same `IDLE_ALPHA` an idle EDGE recedes to — one rule across both:
+     * nothing flows here.
+     */
+    const readingAlpha = state && state.offeredRps <= 0 ? IDLE_ALPHA : 1;
+
     labels.rows.forEach(({ label, value }, index) => {
       const slot = layout.rows[index];
       const row = rows[index];
+
+      label.alpha = readingAlpha;
+      value.alpha = readingAlpha;
 
       // Blanked rather than left holding whatever it last showed, which is what a node
       // recovering from saturation would otherwise do with its vacated fault rows.

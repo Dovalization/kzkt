@@ -161,6 +161,16 @@ export const TEXT_SIZE = {
  * matched by hand; naming the token is what stops them drifting apart the way
  * the label colours did.
  */
+/**
+ * How strongly something carrying NO traffic is drawn.
+ *
+ * Shared between an idle edge's line and an idle node's readings because it is
+ * one rule stated in two places — nothing flows here — and two constants would
+ * drift into two different claims. High enough to read as a drawn thing rather
+ * than a ghost: the mark is not disabled, and nothing about it is unavailable.
+ */
+export const IDLE_ALPHA = 0.65;
+
 export const PALETTE = {
   get field() {
     return themeColour("canvas-field");
