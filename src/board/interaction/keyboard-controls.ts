@@ -375,6 +375,21 @@ export function attachKeyboardControls({
 
     if (isTyping(event.target)) return;
 
+    /*
+     * Escape drops the selection.
+     *
+     * The only way out was clicking empty board, which the inspector makes
+     * awkward: selecting opens it over a third of the canvas, and the empty
+     * board left to click may be under the panel that opened. Below the typing
+     * guard so it never fights a field, and below the carry branch above, which
+     * claims Escape first because a mode's own keys win while it is on.
+     */
+    if (event.key === "Escape") {
+      event.preventDefault();
+      interaction.getState().setSelection(EMPTY_SELECTION);
+      return;
+    }
+
     if (isAccel && event.key.toLowerCase() === "z") {
       event.preventDefault();
       // Shift is redo, which is the convention everywhere except Windows, where
