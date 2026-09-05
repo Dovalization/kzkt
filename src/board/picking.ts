@@ -52,6 +52,17 @@ export interface BoardShowing {
   marks?: ReadonlyMap<string, readonly number[]>;
   addressed?: ReadonlySet<string>;
   /**
+   * Whether an edge is in the air, so every card offers its four sides.
+   *
+   * **`graph-layer` draws them on the same condition, and that is the whole
+   * point.** Its rule is `isConnecting || isAddressed`; this had only the second
+   * half, and a gesture CLEARS the hover — so while an edge was being dragged,
+   * four dots were painted on every card on the board and not one of them could
+   * be hit. Dots everywhere, targets nowhere: the pointer and the eye
+   * disagreeing, which is the thing this type exists to stop.
+   */
+  isConnecting?: boolean;
+  /**
    * The marks each edge is DRAWING, in the order they are drawn.
    *
    * The order is load-bearing rather than incidental: the row is packed, so a
@@ -87,7 +98,11 @@ export interface BoardShowing {
  * badge row does not make the node's own plates vanish under the pointer.
  */
 export const boardShowing = (
-  selection: { nodes: ReadonlySet<string>; edges: ReadonlySet<string> },
+  selection: {
+    nodes: ReadonlySet<string>;
+    edges: ReadonlySet<string>;
+    isConnecting?: boolean;
+  },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
   nodeFindings: ReadonlyMap<string, Finding>,
@@ -110,7 +125,8 @@ export const boardShowing = (
    * made the pointer disagree with the eye in the other direction — a mark
    * plainly on screen that could not be picked up.
    */
-  if (!drawsFigures(tier)) return { placingEdges: selection.edges };
+  if (!drawsFigures(tier))
+    return { placingEdges: selection.edges, isConnecting: selection.isConnecting === true };
 
   const addressed = new Set(selection.nodes);
   if (hoveredNode !== undefined) addressed.add(hoveredNode);
@@ -125,6 +141,7 @@ export const boardShowing = (
     ),
     addressed,
     edgeMarks,
+    isConnecting: selection.isConnecting === true,
   };
 };
 
@@ -274,6 +291,8 @@ const hitWithin = (
   isStepperShown: boolean,
   /** The sides this node offers a drag from, which is what it draws. */
   candidates: readonly { side: EdgeSide; point: Point }[],
+  /** How far from an anchor's centre still counts, in world units. */
+  reach: number,
 ): Hit | undefined => {
   /*
    * The CANDIDATE sides, which is what the card draws, and the port NAME from
@@ -282,11 +301,9 @@ const hitWithin = (
    * is the component's own vocabulary.
    */
   const port = outPortKey(component);
-  const candidate = candidates.find((anchor) =>
-    containsPoint(candidateBounds(anchor.point), world),
-  );
+  const candidate = candidateSideAt(candidates, world, reach);
   if (candidate && port !== undefined) {
-    return { kind: "port", nodeId, port, side: "out", anchorSide: candidate.side };
+    return { kind: "port", nodeId, port, side: "out", anchorSide: candidate };
   }
 
   /*
@@ -380,8 +397,12 @@ export function pickAt(
         world,
         showing.marks?.get(node.id) ?? [],
         (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
-        // Only an ADDRESSED node draws candidates, so only one offers them.
-        showing.addressed?.has(node.id) === true ? candidateAnchors(endpointLookup, node.id) : [],
+        // What `graph-layer` draws, on its own condition: every card while an
+        // edge is in the air, and the addressed one otherwise.
+        showing.isConnecting === true || showing.addressed?.has(node.id) === true
+          ? candidateAnchors(endpointLookup, node.id)
+          : [],
+        candidateReach(projector, world),
       );
       if (!hit) return nearest;
 
@@ -411,11 +432,44 @@ export function pickAt(
 export type EdgeSide = "top" | "bottom" | "left" | "right";
 
 /** A candidate anchor's hit box. Generous, the way a port's always was. */
-const candidateBounds = (point: Point): WorldRect => ({
-  minX: point.x - PORT_RADIUS,
-  maxX: point.x + PORT_RADIUS,
-  minY: point.y - PORT_RADIUS,
-  maxY: point.y + PORT_RADIUS,
+/**
+ * The candidate side a point is on, if any — geometry, with no port in it.
+ *
+ * Split out because a DROP asks a different question from a drag's start. To
+ * begin a connection a node needs somewhere for traffic to leave, so `hitWithin`
+ * pairs this with an out port and offers nothing without one. To land an edge's
+ * end on a side, the port is irrelevant: a store has no `out` and its four
+ * anchors are still the four places an edge can arrive.
+ *
+ * One implementation, so the dot the eye sees and the target the pointer takes
+ * cannot drift apart — which is the whole job of this file.
+ */
+export const candidateSideAt = (
+  candidates: readonly { side: EdgeSide; point: Point }[],
+  world: Point,
+  reach: number,
+): EdgeSide | undefined =>
+  candidates.find((anchor) => containsPoint(candidateBounds(anchor.point, reach), world))?.side;
+
+/**
+ * How far from an anchor a drop still counts, in world units at that point.
+ *
+ * `PORT_RADIUS` is a WORLD size and the dot is drawn at `PORT_RADIUS * scale`
+ * floored at two pixels — so on a board framed at 0.3 the mark is about five
+ * pixels across and its target was the same, which is a thing you aim at rather
+ * than a thing you hit. Floored at the drawn radius so nothing shrinks: this
+ * only ever makes a small mark easier to land on, never a large one sloppier.
+ */
+const CANDIDATE_REACH = 11;
+
+export const candidateReach = (projector: Projector, world: Point): number =>
+  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.scaleAt(world));
+
+const candidateBounds = (point: Point, reach: number): WorldRect => ({
+  minX: point.x - reach,
+  maxX: point.x + reach,
+  minY: point.y - reach,
+  maxY: point.y + reach,
 });
 
 /**

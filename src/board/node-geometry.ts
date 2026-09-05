@@ -1,5 +1,4 @@
 import type { Point, WorldRect } from "./projection";
-import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * Where the parts of a node are, on the ground, in world units.
@@ -93,32 +92,6 @@ export const nodeBounds = (position: Point): WorldRect => ({
   minY: position.y - NODE_FOOTPRINT.height / 2,
   maxY: position.y + NODE_FOOTPRINT.height / 2,
 });
-
-/**
- * Which face of a card a point is nearest, for a drop that landed on it.
- *
- * **Dropping an edge's end ON a side IS the side pin**, which is why this exists
- * rather than a control that asks. `place-node.ts` had already made the argument
- * for the other half of the gesture: a drop onto an existing node "pins
- * unconditionally — there the target was already on the board when the side was
- * chosen, so the pull really is an aim, and its result is visible the moment the
- * pointer lands."
- *
- * Distance to each edge of the rect, smallest wins — so a drop inside the card
- * still names a side rather than nothing, and one outside it names the side it
- * came at. World +y is UP, which is why `top` measures against `maxY`.
- */
-export const sideNearest = (bounds: WorldRect, point: Point): EdgeSide => {
-  const reach = [
-    { side: "left" as const, away: point.x - bounds.minX },
-    { side: "right" as const, away: bounds.maxX - point.x },
-    { side: "bottom" as const, away: point.y - bounds.minY },
-    { side: "top" as const, away: bounds.maxY - point.y },
-  ];
-
-  return reach.reduce((nearest, candidate) => (candidate.away < nearest.away ? candidate : nearest))
-    .side;
-};
 
 export const containsPoint = (rect: WorldRect, point: Point): boolean =>
   point.x >= rect.minX && point.x <= rect.maxX && point.y >= rect.minY && point.y <= rect.maxY;

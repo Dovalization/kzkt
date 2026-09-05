@@ -1,11 +1,18 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { candidateAnchors, resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { NODE_FOOTPRINT, sideNearest, stepperLayout } from "@/board/node-geometry";
-import { boardShowing, hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
+import { NODE_FOOTPRINT, stepperLayout } from "@/board/node-geometry";
+import {
+  boardShowing,
+  candidateSideAt,
+  hitNodeId,
+  nodesInScreenRect,
+  pickAt,
+  toScreenRect,
+} from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 
@@ -578,28 +585,110 @@ describe("picking up an edge's end", () => {
 });
 
 /**
- * Which face of a card a drop landed on.
+ * The anchor a drop landed on, which is the whole of the side-pinning gesture.
  *
- * The whole of the side-pinning gesture rests on this: dropping an edge's end
- * on a side IS the pin, so a drop that names the wrong face aims the edge
- * somewhere nobody pointed. World +y is UP, which is the axis this got wrong
- * twice before in this codebase — see `place-node.ts`'s `agreesWithPull`.
+ * Geometry with no port in it, deliberately: `hitWithin` pairs the same test
+ * with an out port because starting a drag needs somewhere for traffic to
+ * LEAVE, and a store has none — while its four anchors are still the four
+ * places an edge can arrive. A drop that could not name a side on a database
+ * would leave the commonest target on any board unaimable.
  */
-describe("sideNearest", () => {
-  const bounds = { minX: -96, maxX: 96, minY: -60, maxY: 60 };
+describe("candidateSideAt", () => {
+  const anchorsOn = (design: Design, nodeId: string) => {
+    const positions = resolvePositions(design);
+    return candidateAnchors((id) => {
+      const position = positions.get(id);
+      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+    }, nodeId);
+  };
 
-  it("names the face a point outside the card came at", () => {
-    expect(sideNearest(bounds, { x: 200, y: 0 })).toBe("right");
-    expect(sideNearest(bounds, { x: -200, y: 0 })).toBe("left");
-    // World +y is up, so a point ABOVE the card is nearest its top.
-    expect(sideNearest(bounds, { x: 0, y: 200 })).toBe("top");
-    expect(sideNearest(bounds, { x: 0, y: -200 })).toBe("bottom");
+  it("names the side of the anchor the point is on", () => {
+    const design = board();
+    const anchors = anchorsOn(design, "middle");
+
+    anchors.forEach(({ side, point }) => {
+      expect(candidateSideAt(anchors, point, PORT_RADIUS), side).toBe(side);
+    });
   });
 
-  it("still names a face for a drop inside the card", () => {
-    // A drop on the body has to aim somewhere, or landing anywhere but exactly
-    // on an edge would do nothing at all.
-    expect(sideNearest(bounds, { x: 80, y: 0 })).toBe("right");
-    expect(sideNearest(bounds, { x: 0, y: 50 })).toBe("top");
+  it("names nothing for a point on the card but off every anchor", () => {
+    // Which is what makes an abandoned drag write nothing: picking an end up and
+    // putting it back down pins a side only if it landed on one.
+    const design = board();
+    const at = resolvePositions(design).get("middle");
+    if (!at) throw new Error("the fixture lost a node");
+
+    expect(candidateSideAt(anchorsOn(design, "middle"), at, PORT_RADIUS)).toBeUndefined();
+  });
+
+  it("offers a store's anchors, which have no out port behind them", () => {
+    const store: Design = {
+      ...board(),
+      nodes: [{ id: "db", component: "storage.sql", replicas: 1 }],
+      layout: { db: { x: 0, y: 0 } },
+    };
+    const anchors = anchorsOn(store, "db");
+
+    expect(anchors).toHaveLength(4);
+    expect(candidateSideAt(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, PORT_RADIUS)).toBe(
+      anchors[0]?.side,
+    );
+  });
+});
+
+/**
+ * Whether a card offers its four sides to the pointer.
+ *
+ * `graph-layer` paints them on `isConnecting || isAddressed`, and this had only
+ * the second half — while a gesture CLEARS the hover, so mid-drag nothing was
+ * addressed at all. Four dots on every card on the board and not one of them
+ * hittable, which is the exact disagreement `BoardShowing` exists to prevent.
+ */
+describe("candidate anchors while an edge is in the air", () => {
+  const wired = (): Design => board();
+  const projectorAt = (zoom: number) => createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
+
+  const anchorPixel = (design: Design, projector: Projector, nodeId: string, side: string) => {
+    const positions = resolvePositions(design);
+    const anchors = candidateAnchors((id) => {
+      const position = positions.get(id);
+      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+    }, nodeId);
+    const anchor = anchors.find((each) => each.side === side);
+    if (!anchor) throw new Error(`${side} should be a candidate`);
+    return projector.project(anchor.point);
+  };
+
+  it("offers an unaddressed card's anchor mid-drag", () => {
+    const design = wired();
+    const projector = projectorAt(1);
+    const at = anchorPixel(design, projector, "middle", "top");
+
+    expect(pickAt(design, REGISTRY, projector, at, { isConnecting: true })).toMatchObject({
+      kind: "port",
+      nodeId: "middle",
+      anchorSide: "top",
+    });
+  });
+
+  it("offers nothing there when no edge is in the air", () => {
+    const design = wired();
+    const projector = projectorAt(1);
+    const at = anchorPixel(design, projector, "middle", "top");
+
+    expect(pickAt(design, REGISTRY, projector, at, {})).not.toMatchObject({ kind: "port" });
+  });
+
+  it("keeps the anchor reachable on a board framed small", () => {
+    // The dot floors at two pixels as the board zooms out; a world-sized target
+    // does not, so it shrank past the mark it was under. Same class as the end
+    // handle's reach, same fix.
+    const design = wired();
+    const projector = projectorAt(0.3);
+    const at = anchorPixel(design, projector, "middle", "top");
+
+    expect(
+      pickAt(design, REGISTRY, projector, { x: at.x + 8, y: at.y }, { isConnecting: true }),
+    ).toMatchObject({ kind: "port", anchorSide: "top" });
   });
 });

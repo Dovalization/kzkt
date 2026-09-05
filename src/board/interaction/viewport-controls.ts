@@ -3,15 +3,16 @@ import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { candidateAnchors, documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, viaWithSegmentAt } from "@/board/edge-bends";
 import { snapPoint } from "@/board/grid";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import { pinEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds, sideNearest } from "@/board/node-geometry";
 import {
   boardShowing,
+  candidateReach,
+  candidateSideAt,
   type EdgeSide,
   hitNodeId,
   nodesInScreenRect,
@@ -114,8 +115,15 @@ export function attachViewportControls({
   /** What the board is drawing, which is what the pointer has to agree with. */
   const showing = () => {
     const { selection, hovered } = interaction.getState();
+    // What `graph-layer` draws candidates on. A held END counts: the board paints
+    // every card's four sides the moment a line is in the air, and a gesture
+    // clears the hover, so this is the only thing left that can offer them.
+    const isConnecting =
+      interaction.getState().gesture.kind === "connect" ||
+      interaction.getState().gesture.kind === "reconnect";
+
     return boardShowing(
-      selection,
+      { ...selection, isConnecting },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
       nodeFindings(),
@@ -664,26 +672,41 @@ export function attachViewportControls({
     if (!edge) return;
 
     /*
-     * **Where it landed IS the side.**
+     * **Landing on an anchor IS the side, and landing anywhere else is not.**
      *
-     * A port names its own; anywhere else on the card, the nearest face. Which
-     * makes dropping the end back on the node it already sits on a meaningful
-     * gesture rather than a no-op: it is how a side is changed, and it is the
-     * whole reason no menu has to ask.
+     * The board already draws a node's four candidate anchors while an edge is
+     * in the air — `graph-layer` puts a dot on each side of every card the
+     * moment `isConnecting` is true, which a held end makes true. So the sides
+     * are on screen, and dropping on one is a thing somebody did on purpose.
+     *
+     * The nearest FACE was the first rule and it was wrong in the way that
+     * matters: it made an abandoned drag write. Pick an end up, think better of
+     * it, put it back — and the card's nearest side got pinned, a value nobody
+     * chose, from a gesture that meant "never mind". Anywhere but an anchor now
+     * means what it looks like.
      */
     const world = projector().unprojectGround(point);
     const at = resolvePositions(document).get(targetNode);
+    const node = nodeById(document, targetNode);
     const side =
-      target.kind === "port"
-        ? target.anchorSide
-        : world && at
-          ? sideNearest(nodeBounds(at), world)
-          : undefined;
-    if (!side) return;
+      world && at
+        ? candidateSideAt(
+            candidateAnchors(
+              () => ({ position: at, component: components.get(node?.component ?? "") }),
+              targetNode,
+            ),
+            world,
+            candidateReach(projector(), world),
+          )
+        : undefined;
 
-    const pin = pinEdgeSide(document, gesture.edgeId, gesture.end, side);
     const hasMovedNode = edge[gesture.end].node !== targetNode;
-    if (!hasMovedNode && document.routes?.[gesture.edgeId]?.[gesture.end]?.side === side) return;
+    // Dropped on the node it already sits on, and not on one of its anchors:
+    // nothing was asked for, so nothing is written.
+    if (!hasMovedNode && (!side || document.routes?.[gesture.edgeId]?.[gesture.end]?.side === side))
+      return;
+
+    const pin = side ? pinEdgeSide(document, gesture.edgeId, gesture.end, side) : undefined;
 
     /*
      * One batch, so a re-point and the side it landed on are one undo — and so
