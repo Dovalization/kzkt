@@ -392,6 +392,7 @@ export function attachViewportControls({
       gesture.nodeIds,
       { x: world.x - gesture.lastWorld.x, y: world.y - gesture.lastWorld.y },
       interaction.getState().snapStep,
+      interaction.getState().keepsRoutesOnMove,
     );
     // None mid-cell, which is the common case: leaving `lastWorld` where it is
     // is what lets a slow drag accumulate until it crosses a boundary.

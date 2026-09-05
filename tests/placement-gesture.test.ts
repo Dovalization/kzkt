@@ -237,3 +237,31 @@ describe("dismissing the palette", () => {
     expect(store.getState().gesture).toEqual({ kind: "idle" });
   });
 });
+
+describe("keeping the bends somebody drew", () => {
+  /*
+   * The two kinds of route want opposite things. A corridor the LAYOUT wrote
+   * describes where the nodes were, and once they move it describes nothing; a
+   * bend somebody DREW is a decision, and losing it to an unrelated nudge is
+   * what stops people tuning anything. So the drop is a preference, off by
+   * default because the common case is a design nobody has aimed.
+   */
+  const routed = (): Design => ({
+    ...design(),
+    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+    routes: { "api-db": { via: [{ x: 120, y: 240 }] } },
+  });
+
+  const opsOf = (keepsRoutes: boolean) =>
+    nodeDragCommands(dragTarget(routed()), ["api"], { x: GRID, y: 0 }, GRID, keepsRoutes).map(
+      (command) => command.op,
+    );
+
+  it("drops them by default", () => {
+    expect(opsOf(false)).toContain("unsetEdgeRoute");
+  });
+
+  it("keeps them when asked to", () => {
+    expect(opsOf(true)).toEqual(["move"]);
+  });
+});

@@ -10,6 +10,7 @@ import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format
 import { cn } from "@/shared/utils/cn";
 
 import { AutoLayoutControl } from "./auto-layout-control";
+import { BoardSettings } from "./board-settings";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 import { useSolution, useSolveInput } from "./solution-provider";
@@ -76,6 +77,7 @@ export function TrafficBar() {
 
       <AutoLayoutControl />
       <FitControl />
+      <BoardSettings />
       <div className="flex items-center border-l border-border pl-2">
         <TrafficControl />
       </div>

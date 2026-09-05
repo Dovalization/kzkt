@@ -43,6 +43,7 @@ export function nodeDragCommands(
   nodeIds: readonly string[],
   delta: Point,
   step: Parameters<typeof snapPoint>[1],
+  keepsRoutes = false,
 ): Command[] {
   const moves = nodeIds.flatMap((nodeId) => {
     const position = target.positions.get(nodeId);
@@ -54,7 +55,9 @@ export function nodeDragCommands(
     return [moveTo(target.design, nodeId, to, step)];
   });
 
-  return moves.length === 0 ? [] : [...moves, ...droppedRoutes(target.design, nodeIds)];
+  if (moves.length === 0 || keepsRoutes) return moves;
+
+  return [...moves, ...droppedRoutes(target.design, nodeIds)];
 }
 
 /**
@@ -68,6 +71,12 @@ export function nodeDragCommands(
  *
  * Only where there is something to drop, so an ordinary drag on a board with no
  * routes at all still dispatches exactly the moves it always did.
+ *
+ * `keepsRoutes` turns it off, and the reason it is a preference rather than a
+ * rule is that the two kinds of route want opposite things. A corridor the
+ * LAYOUT wrote describes where the nodes were, and once they move it describes
+ * nothing. A bend somebody DREW is a decision, and losing it to an unrelated
+ * nudge is what stops people tuning anything.
  */
 const droppedRoutes = (design: Design, nodeIds: readonly string[]): Command[] => {
   const moved = new Set(nodeIds);

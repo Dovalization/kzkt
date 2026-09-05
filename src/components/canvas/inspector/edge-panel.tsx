@@ -15,9 +15,37 @@ import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { Reading } from "./reading";
 
-import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
+import type { Edge, EdgePatch, EdgeRoute, EdgeSide, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
 import type { TrafficSegment } from "kzkt/simulation/workload";
+
+/** The absence of a pin, spelled so a select can carry it. Not a fifth side. */
+const AUTOMATIC = "automatic";
+
+/**
+ * Which face of each card this edge leaves and arrives on.
+ *
+ * `EdgeRoute.from.side` and `to.side` have been in the schema and honoured by
+ * the router since Phase 45 — _"a pin wins outright, and it is now the ONLY
+ * thing that can put an edge on a side its neighbour does not face"_ — and the
+ * only way to set one was to pull an edge off a port while creating it. Which
+ * meant a side could be chosen once, at the moment of least information, and
+ * never again.
+ *
+ * `Automatic` is the absence of a pin rather than a fifth side, so it clears the
+ * key rather than writing a value: invariant 5 binds `routes` the way it binds
+ * `layout`, and an edge nobody has aimed should carry nothing.
+ *
+ * A side per END, because they are independent questions — an edge can be
+ * aimed out of one card without any opinion about how it meets the other.
+ */
+const SIDE_OPTIONS = [
+  { value: AUTOMATIC, label: "Automatic" },
+  { value: "top", label: "Top" },
+  { value: "right", label: "Right" },
+  { value: "bottom", label: "Bottom" },
+  { value: "left", label: "Left" },
+];
 
 interface EdgePanelProps {
   edge: Edge;
@@ -329,6 +357,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
         <EdgeNetworkField edge={edge} />
 
+        <EdgeSideFields edge={edge} />
+
         {/*
           Only worth showing when there is a choice to make. With one segment,
           "carries: [x] User traffic" is a checkbox that can only be wrong —
@@ -626,5 +656,51 @@ function EdgeNameField({ edge }: { edge: Edge }) {
         Drawn beside this edge on the board. Empty draws nothing.
       </span>
     </label>
+  );
+}
+
+function EdgeSideFields({ edge }: { edge: Edge }) {
+  const store = useDesignStore();
+  const route = useDesign((state) => state.design.routes?.[edge.id]);
+
+  const setSide = (end: "from" | "to", value: string) => {
+    const side = value === AUTOMATIC ? undefined : (value as EdgeSide);
+    const next: EdgeRoute = {
+      ...route,
+      ...(side ? { [end]: { side } } : {}),
+    };
+    if (!side) delete next[end];
+
+    const label = `aimed the edge's ${end === "from" ? "start" : "end"}`;
+    const isEmpty = next.from === undefined && next.to === undefined && next.via === undefined;
+
+    store
+      .getState()
+      .dispatch(
+        isEmpty
+          ? { op: "unsetEdgeRoute", edgeId: edge.id }
+          : { op: "setEdgeRoute", edgeId: edge.id, route: next },
+        label,
+      );
+  };
+
+  return (
+    <div className="flex gap-3">
+      {(["from", "to"] as const).map((end) => (
+        <label key={end} className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm text-muted-foreground">
+            {end === "from" ? "Leaves by" : "Arrives at"}
+          </span>
+          <FieldSelect
+            value={route?.[end]?.side ?? AUTOMATIC}
+            options={SIDE_OPTIONS}
+            onValueChange={(value) => {
+              setSide(end, value);
+            }}
+            ariaLabel={end === "from" ? "Leaves by" : "Arrives at"}
+          />
+        </label>
+      ))}
+    </div>
   );
 }

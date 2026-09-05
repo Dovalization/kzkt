@@ -243,6 +243,15 @@ export interface InteractionState {
    */
   snapStep: SnapStep;
   /**
+   * Whether an edge keeps the bends somebody drew when a node it touches moves.
+   *
+   * Beside `snapStep` because it is the same category — a board preference, not
+   * Design data, which is the carve-out invariant 12 names by pointing at "the
+   * grid step". `components/canvas/board-preferences.ts` is what makes it
+   * survive a reload; this is what the pointer path reads.
+   */
+  keepsRoutesOnMove: boolean;
+  /**
    * Whether the component palette is open.
    *
    * Here rather than in the palette's own `useState` because nothing that opens
@@ -290,6 +299,7 @@ export interface InteractionState {
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
+  setKeepsRoutesOnMove: (keep: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
   setPreviewedComponent: (componentId: string | undefined) => void;
 }
@@ -372,6 +382,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       isRunning: true,
       gesture: { kind: "idle" },
       snapStep: GRID_STEP,
+      keepsRoutesOnMove: false,
       // Closed. It is a dialog over the middle of the board, so leaving it up
       // would mean the board opens with its own canvas covered.
       isPaletteOpen: false,
@@ -414,6 +425,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setHovered: (hovered) => set({ hovered }),
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),
+      setKeepsRoutesOnMove: (keep) => set({ keepsRoutesOnMove: keep }),
 
       /*
        * Closing the palette abandons the edge that opened it.
