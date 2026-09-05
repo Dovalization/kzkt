@@ -36,6 +36,7 @@
     "client-only": "^0.0.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "cn": "^0.2.5",
     "isomorphic-git": "^1.41.9",
     "kzkt": "workspace:*",
     "lucide": "^1.28.0",

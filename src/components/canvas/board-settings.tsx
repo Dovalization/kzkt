@@ -6,10 +6,10 @@ import { Settings2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { setKeepsRoutesOnMove, useKeepsRoutesOnMove } from "./board-preferences";
-import { FieldSelect } from "./inspector/field-select";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 
 /**
@@ -27,15 +27,16 @@ const LABEL = "Board settings";
  *
  * The thing genuinely has two states and a checkbox only names one of them, so
  * a reader has to infer what unticking it does — which is what made the first
- * three attempts at this copy unclear. A select says both out loud, and it is
- * the shape that grows if a third mode ever turns up.
+ * three attempts at this copy unclear. Both are named here, and a segmented
+ * control shows the one you did not choose without being opened, which a select
+ * cannot.
  */
 const MANUAL = "manual";
 const AUTOMATIC = "automatic";
 
 const ROUTING_OPTIONS = [
   { value: AUTOMATIC, label: "Automatic" },
-  { value: MANUAL, label: "Manual once I edit an edge" },
+  { value: MANUAL, label: "Manual" },
 ];
 
 export function BoardSettings() {
@@ -84,21 +85,33 @@ export function BoardSettings() {
         <div className="flex flex-col gap-3">
           <p className="text-sm font-medium">{LABEL}</p>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">Edge routing</span>
-            <FieldSelect
+          <div className="flex flex-col gap-2">
+            <span className="text-sm text-muted-foreground" id="edge-routing-label">
+              Edge routing
+            </span>
+            {/*
+              A segmented control rather than a select, because there are two
+              modes and both fit on one line — so the alternative is READABLE
+              rather than something you open the control to discover.
+            */}
+            <SegmentedControl
+              aria-labelledby="edge-routing-label"
               value={keepsRoutes ? MANUAL : AUTOMATIC}
-              options={ROUTING_OPTIONS}
-              onValueChange={(value) => {
+              onValueChange={(value: unknown) => {
                 setKeepsRoutesOnMove(value === MANUAL);
               }}
-              ariaLabel="Edge routing"
-            />
+            >
+              {ROUTING_OPTIONS.map((option) => (
+                <SegmentedControlItem key={option.value} value={option.value}>
+                  {option.label}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
             <span className="text-sm leading-relaxed text-muted-foreground">
               Automatic re-routes everything as nodes move. Manual leaves any edge you have touched
               alone.
             </span>
-          </label>
+          </div>
         </div>
       </PopoverContent>
     </Popover>
