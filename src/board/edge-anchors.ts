@@ -1,5 +1,6 @@
 import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edge-geometry";
 import { resolvePositions } from "./layout";
+import { nodeHitBounds } from "./node-frame";
 import { nodeBounds } from "./node-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
@@ -235,6 +236,24 @@ export function resolveEdgeAnchors(
   });
 
   /*
+   * What each node occupies BEYOND its face — the label above it and the badge
+   * row below.
+   *
+   * `nodeHitBounds` is already the pointer's answer to "how big is this node",
+   * and the router knowing a smaller one is the drift `edge-geometry.ts` warns
+   * about for the curve itself: two modules deriving the same thing differently,
+   * caught by nothing but a mouse. 55 units of height, all of it drawn.
+   *
+   * Unconditional, which is what makes it usable. Reserving space per FINDING
+   * instead would move every route on the board the moment the traffic slider
+   * made a badge appear.
+   */
+  const bands = design.nodes.flatMap((node) => {
+    const at = lookup(node.id)?.position;
+    return at ? [nodeHitBounds(at)] : [];
+  });
+
+  /*
    * Sides keyed by the end that claimed them, rather than two `claims.find(…)`
    * per edge over a list as long as the design — which was O(E squared) on a
    * function the pointer path calls.
@@ -255,7 +274,7 @@ export function resolveEdgeAnchors(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const via = clearTurns(from, fromSide, to, toSide, cards, lanes);
+    const via = clearTurns(from, fromSide, to, toSide, cards, bands, lanes);
     const drawn = [
       step(from, fromSide, ORTHOGONAL_STUB),
       ...via,
@@ -293,14 +312,33 @@ const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
 const LANE_PITCH = 24;
 
 /**
- * How much an edge already drawn there costs, against a card at the same
- * length.
+ * What a candidate costs, worst kind of collision first.
  *
- * Under one, and that ordering is the whole point: a line through a CARD is
- * wrong, and a line along another line is only ugly. A route that has to pick
- * one takes the ugly one.
+ * Compared as a TUPLE rather than summed, and the difference is not
+ * cosmetic. Any weighted sum has a length at which the cheap kind outweighs the
+ * dear one: at a quarter weight, 300 units along another edge scores worse than
+ * 60 units straight through a card, so the router would cut the card to keep
+ * its line to itself. Ordering the kinds says what is actually meant — never
+ * trade a card for anything, never trade the band a node draws in for a shared
+ * corridor — and there is no length at which it stops meaning it.
+ *
+ * `card` is the face: a line through it is wrong. `band` is the label above and
+ * the badge row below, which a node occupies and `nodeHitBounds` already
+ * measures for the pointer: a line through it is ugly. `lane` is a run some
+ * other edge has already taken: a line along it is two lines drawn as one.
  */
-const LANE_WEIGHT = 0.25;
+interface Coverage {
+  card: number;
+  band: number;
+  lane: number;
+}
+
+const isBetterThan = (candidate: Coverage, winner: Coverage): boolean =>
+  candidate.card !== winner.card
+    ? candidate.card < winner.card
+    : candidate.band !== winner.band
+      ? candidate.band < winner.band
+      : candidate.lane < winner.lane;
 
 /**
  * The runs already committed, so the next edge can avoid drawing on top of them.
@@ -404,6 +442,7 @@ const clearTurns = (
   to: Point,
   toSide: Side,
   obstacles: readonly WorldRect[],
+  bands: readonly WorldRect[],
   lanes: Lanes,
 ): Point[] => {
   const leaving = step(from, fromSide, ORTHOGONAL_STUB);
@@ -411,19 +450,27 @@ const clearTurns = (
   const isOnVerticalAxis = isVertical(fromSide);
   const along = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
 
-  const covered = (turns: Point[], boxes: readonly WorldRect[]): number =>
-    [leaving, ...turns, arriving].reduce((total, point, index, path) => {
-      const previous = path[index - 1];
-      if (!previous) return total;
+  const sumOver = (from: Point, to: Point, boxes: readonly WorldRect[]): number =>
+    boxes.reduce((run, box) => run + overlapAlong(from, to, box), 0);
 
-      const cards = boxes.reduce((run, box) => run + overlapAlong(previous, point, box), 0);
-      const shared = lanesNear(lanes, previous, point).reduce(
-        (run, box) => run + overlapAlong(previous, point, box),
-        0,
-      );
+  const covered = (
+    turns: Point[],
+    nearCards: readonly WorldRect[],
+    nearBands: readonly WorldRect[],
+  ): Coverage =>
+    [leaving, ...turns, arriving].reduce<Coverage>(
+      (total, point, index, path) => {
+        const previous = path[index - 1];
+        if (!previous) return total;
 
-      return total + cards + shared * LANE_WEIGHT;
-    }, 0);
+        return {
+          card: total.card + sumOver(previous, point, nearCards),
+          band: total.band + sumOver(previous, point, nearBands),
+          lane: total.lane + sumOver(previous, point, lanesNear(lanes, previous, point)),
+        };
+      },
+      { card: 0, band: 0, lane: 0 },
+    );
 
   // The expected shape first, so it wins whenever nothing is in the way and ties
   // go to it: the midpoint for a Z, the plain corner for the other pair.
@@ -463,18 +510,21 @@ const clearTurns = (
     minY: Math.min(...points.map((point) => point.y)),
     maxY: Math.max(...points.map((point) => point.y)),
   };
-  const near = obstacles.filter(
-    (box) =>
-      box.maxX >= bounds.minX &&
-      box.minX <= bounds.maxX &&
-      box.maxY >= bounds.minY &&
-      box.minY <= bounds.maxY,
-  );
+  const withinBounds = (box: WorldRect): boolean =>
+    box.maxX >= bounds.minX &&
+    box.minX <= bounds.maxX &&
+    box.maxY >= bounds.minY &&
+    box.minY <= bounds.maxY;
 
-  const scored = routes.map((turns) => ({ turns, covered: covered(turns, near) }));
+  const nearCards = obstacles.filter(withinBounds);
+  const nearBands = bands.filter(withinBounds);
 
+  const scored = routes.map((turns) => ({ turns, covered: covered(turns, nearCards, nearBands) }));
+
+  // Strictly better, so a tie keeps the earlier candidate — which is what puts
+  // the expected shape first in the list and lets it win when nothing is in the way.
   const best = scored.reduce((winner, candidate) =>
-    candidate.covered < winner.covered ? candidate : winner,
+    isBetterThan(candidate.covered, winner.covered) ? candidate : winner,
   );
 
   return best.turns;
