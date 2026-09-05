@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { NODE_FOOTPRINT, stepperLayout } from "@/board/node-geometry";
+import { NODE_FOOTPRINT, sideNearest, stepperLayout } from "@/board/node-geometry";
 import { boardShowing, hitNodeId, nodesInScreenRect, pickAt, toScreenRect } from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
@@ -574,5 +574,32 @@ describe("picking up an edge's end", () => {
 
     expect(showing.placingEdges).toEqual(new Set(["left-right"]));
     expect(showing.marks).toBeUndefined();
+  });
+});
+
+/**
+ * Which face of a card a drop landed on.
+ *
+ * The whole of the side-pinning gesture rests on this: dropping an edge's end
+ * on a side IS the pin, so a drop that names the wrong face aims the edge
+ * somewhere nobody pointed. World +y is UP, which is the axis this got wrong
+ * twice before in this codebase — see `place-node.ts`'s `agreesWithPull`.
+ */
+describe("sideNearest", () => {
+  const bounds = { minX: -96, maxX: 96, minY: -60, maxY: 60 };
+
+  it("names the face a point outside the card came at", () => {
+    expect(sideNearest(bounds, { x: 200, y: 0 })).toBe("right");
+    expect(sideNearest(bounds, { x: -200, y: 0 })).toBe("left");
+    // World +y is up, so a point ABOVE the card is nearest its top.
+    expect(sideNearest(bounds, { x: 0, y: 200 })).toBe("top");
+    expect(sideNearest(bounds, { x: 0, y: -200 })).toBe("bottom");
+  });
+
+  it("still names a face for a drop inside the card", () => {
+    // A drop on the body has to aim somewhere, or landing anywhere but exactly
+    // on an edge would do nothing at all.
+    expect(sideNearest(bounds, { x: 80, y: 0 })).toBe("right");
+    expect(sideNearest(bounds, { x: 0, y: 50 })).toBe("top");
   });
 });

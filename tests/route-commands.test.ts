@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AUTOMATIC, clearEdgeBends, pinEdgeSide } from "@/board/interaction/route-commands";
+import { AUTOMATIC, clearEdgeRoute, pinEdgeSide } from "@/board/interaction/route-commands";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
 
@@ -70,29 +70,28 @@ describe("pinning an edge's side", () => {
   });
 });
 
-describe("clearing an edge's bends", () => {
-  it("drops the waypoints and keeps the sides", () => {
-    const before: EdgeRoute = { from: { side: "right" }, via: [{ x: 24, y: 48 }] };
+describe("clearing an edge's route", () => {
+  it("removes the whole entry, sides and bends together", () => {
+    const before = { from: { side: "right" as const }, via: [{ x: 24, y: 48 }] };
 
-    expect(clearEdgeBends(design(before), "api-db")?.command).toEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { from: { side: "right" } },
-    });
-  });
-
-  it("removes the route entirely when the bends were all of it", () => {
-    expect(clearEdgeBends(design({ via: [{ x: 24, y: 48 }] }), "api-db")?.command).toEqual({
+    expect(clearEdgeRoute(design(before), "api-db")?.command).toEqual({
       op: "unsetEdgeRoute",
       edgeId: "api-db",
     });
   });
 
-  it("has nothing to do on an edge with no bends", () => {
-    // Which is what keeps the menu item off an edge that is already automatic,
-    // rather than offering a row that writes an identical document.
-    expect(clearEdgeBends(design(), "api-db")).toBeUndefined();
-    expect(clearEdgeBends(design({ from: { side: "top" } }), "api-db")).toBeUndefined();
-    expect(clearEdgeBends(design({ via: [] }), "api-db")).toBeUndefined();
+  it("clears an edge that only has a side pinned", () => {
+    expect(clearEdgeRoute(design({ to: { side: "left" } }), "api-db")?.command).toEqual({
+      op: "unsetEdgeRoute",
+      edgeId: "api-db",
+    });
+  });
+
+  it("has nothing to do on an edge the router already owns", () => {
+    // Which is what keeps the item off an edge that is already automatic, rather
+    // than offering a row that writes an identical document.
+    expect(clearEdgeRoute(design(), "api-db")).toBeUndefined();
+    expect(clearEdgeRoute(design({}), "api-db")).toBeUndefined();
+    expect(clearEdgeRoute(design({ via: [] }), "api-db")).toBeUndefined();
   });
 });

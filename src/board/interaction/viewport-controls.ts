@@ -7,6 +7,9 @@ import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, viaWithSegmentAt } from "@/board/edge-bends";
 import { snapPoint } from "@/board/grid";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
+import { pinEdgeSide } from "@/board/interaction/route-commands";
+import { resolvePositions } from "@/board/layout";
+import { nodeBounds, sideNearest } from "@/board/node-geometry";
 import {
   boardShowing,
   type EdgeSide,
@@ -637,36 +640,75 @@ export function attachViewportControls({
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "reconnect" }>,
     point: Point,
   ) => {
-    const target = pickAt(design.getState().design, components, projector(), point, showing());
+    const document = design.getState().design;
+    const target = pickAt(document, components, projector(), point, showing());
     const targetNode = hitNodeId(target);
 
-    if (targetNode !== undefined && targetNode !== gesture.anchorNode) {
-      interaction.getState().setGesture({ kind: "idle" });
-
-      const edge = design.getState().design.edges.find((each) => each.id === gesture.edgeId);
-      if (!edge) return;
-
-      const end = gesture.end === "from" ? edge.from : edge.to;
-      if (end.node === targetNode) return;
-
-      const label = "reconnected edge";
-      design.getState().dispatch(
-        {
-          op: "patchEdge",
-          edgeId: gesture.edgeId,
-          patch: { [gesture.end]: { node: targetNode } },
-        },
-        label,
-      );
-      return;
-    }
-
+    /*
+     * Onto empty board the palette answers what it should reach, exactly as a
+     * fresh drag does — so the gesture is left standing and the loose line stays
+     * drawn under the dialog.
+     */
     if (!target) {
       onEdgeReleased();
       return;
     }
 
     interaction.getState().setGesture({ kind: "idle" });
+
+    // Onto the node at the OTHER end, which would be a self-loop. Abandoning is
+    // doing nothing, because nothing was written.
+    if (targetNode === undefined || targetNode === gesture.anchorNode) return;
+
+    const edge = document.edges.find((each) => each.id === gesture.edgeId);
+    if (!edge) return;
+
+    /*
+     * **Where it landed IS the side.**
+     *
+     * A port names its own; anywhere else on the card, the nearest face. Which
+     * makes dropping the end back on the node it already sits on a meaningful
+     * gesture rather than a no-op: it is how a side is changed, and it is the
+     * whole reason no menu has to ask.
+     */
+    const world = projector().unprojectGround(point);
+    const at = resolvePositions(document).get(targetNode);
+    const side =
+      target.kind === "port"
+        ? target.anchorSide
+        : world && at
+          ? sideNearest(nodeBounds(at), world)
+          : undefined;
+    if (!side) return;
+
+    const pin = pinEdgeSide(document, gesture.edgeId, gesture.end, side);
+    const hasMovedNode = edge[gesture.end].node !== targetNode;
+    if (!hasMovedNode && document.routes?.[gesture.edgeId]?.[gesture.end]?.side === side) return;
+
+    /*
+     * One batch, so a re-point and the side it landed on are one undo — and so
+     * an undo can never leave a route pinning an end that moved back.
+     */
+    const label = hasMovedNode ? "reconnected edge" : "aimed the edge";
+    design.getState().dispatch(
+      {
+        op: "batch",
+        label,
+        commands: [
+          ...(hasMovedNode
+            ? [
+                {
+                  op: "patchEdge" as const,
+                  edgeId: gesture.edgeId,
+                  patch: { [gesture.end]: { node: targetNode } },
+                },
+              ]
+            : []),
+          ...(pin ? [pin.command] : []),
+        ],
+      },
+      label,
+    );
   };
 
   const onPointerUp = (event: PointerEvent) => {

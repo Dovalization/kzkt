@@ -20,12 +20,7 @@ import {
   ungroupSelection,
 } from "@/board/interaction/keyboard-controls";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
-import {
-  AUTOMATIC,
-  clearEdgeBends,
-  pinEdgeSide,
-  SIDE_OPTIONS,
-} from "@/board/interaction/route-commands";
+import { clearEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { selectGroup, selectNodes } from "@/board/store";
 import {
@@ -44,7 +39,6 @@ import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 
 import type { SnapStep } from "@/board/grid";
-import type { EdgeSide } from "@/board/picking";
 import type { Command } from "kzkt/design/history";
 import type { ReactNode, RefObject } from "react";
 
@@ -94,36 +88,27 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const setSnapStep = useInteraction((state) => state.setSnapStep);
 
   /**
-   * The one edge this menu can aim, or nothing.
+   * The one selected edge that has a route to clear, or nothing.
    *
-   * One rather than any, because every item below writes a route keyed by edge
-   * id and a shared control over several would have to answer what "Leaves by"
-   * means when they disagree. Nodes in the selection rule it out too: those get
-   * their own items, and a menu offering both is a menu about two things.
+   * One rather than any, because the item names a single edge's route. Nodes in
+   * the selection rule it out too: those get their own items, and a menu
+   * offering both is a menu about two things.
    */
   const aimedEdge =
     selection.edges.size === 1 && selection.nodes.size === 0 && selection.groups.size === 0
       ? [...selection.edges][0]
       : undefined;
 
-  // Subscribed, not read through `getState`, because the radios render the
-  // current pin and so have to re-render when it changes — the same reason
-  // `snapStep` above is.
-  const route = useDesign((state) => (aimedEdge ? state.design.routes?.[aimedEdge] : undefined));
-
-  const aim = (end: "from" | "to", value: string) => {
-    if (!aimedEdge) return;
-
-    const pin = pinEdgeSide(design.getState().design, aimedEdge, end, value as EdgeSide);
-    if (!pin) return;
-
-    design.getState().dispatch(pin.command, pin.label);
-  };
+  // Subscribed, not read through `getState`, because the item appears and
+  // disappears with the route — the same reason `snapStep` below is.
+  const routedEdge = useDesign((state) =>
+    aimedEdge && clearEdgeRoute(state.design, aimedEdge) ? aimedEdge : undefined,
+  );
 
   const straighten = () => {
-    if (!aimedEdge) return;
+    if (!routedEdge) return;
 
-    const cleared = clearEdgeBends(design.getState().design, aimedEdge);
+    const cleared = clearEdgeRoute(design.getState().design, routedEdge);
     if (!cleared) return;
 
     design.getState().dispatch(cleared.command, cleared.label);
@@ -282,43 +267,20 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           </>
         )}
         {/*
-          An edge's own section, and the reason it is HERE rather than in the
-          inspector: everything in it writes `routes`, which is a sidecar about
-          how the edge is drawn — not a property the solver reads. The panel
-          holds what an edge IS; the board holds how it looks, which is also
-          where the bends themselves are made. `Bring to Front` and `Send to
-          Back` are the precedent, being the same kind of thing about a node.
+          The one route control that is not a drag, and the reason it is the only
+          one: every other decision is made by putting something somewhere —
+          dropping an end on a side pins that side, sliding a run writes the
+          bend. None of those can say "no opinion", which is an absence rather
+          than a place. So it clears the whole entry rather than offering a row
+          per part; ten radio rows for four sides twice over is what a menu looks
+          like when it is doing a gesture's job.
         */}
-        {aimedEdge && (
+        {routedEdge && (
           <>
-            {(["from", "to"] as const).map((end) => (
-              <ContextMenuGroup key={end}>
-                <ContextMenuLabel>{end === "from" ? "Leaves by" : "Arrives at"}</ContextMenuLabel>
-                <ContextMenuRadioGroup
-                  value={route?.[end]?.side ?? AUTOMATIC}
-                  onValueChange={(value) => {
-                    aim(end, value);
-                  }}
-                >
-                  {SIDE_OPTIONS.map(({ value, label }) => (
-                    <ContextMenuRadioItem key={value} value={value}>
-                      {label}
-                    </ContextMenuRadioItem>
-                  ))}
-                </ContextMenuRadioGroup>
-              </ContextMenuGroup>
-            ))}
-            {/* Only when there is something to clear. A permanently dead item is
-                a claim that something is missing. */}
-            {(route?.via?.length ?? 0) > 0 && (
-              <ContextMenuGroup>
-                <ContextMenuLabel>Bends</ContextMenuLabel>
-                <ContextMenuItem onClick={straighten}>
-                  <Spline />
-                  Automatic
-                </ContextMenuItem>
-              </ContextMenuGroup>
-            )}
+            <ContextMenuItem onClick={straighten}>
+              <Spline />
+              Automatic route
+            </ContextMenuItem>
             <ContextMenuSeparator />
           </>
         )}

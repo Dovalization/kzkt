@@ -20,29 +20,8 @@ import type { Command } from "kzkt/design/history";
  * meaningfully changed.
  */
 
-/** The absence of a pin, spelled so a radio group can carry it. Not a fifth side. */
+/** The absence of a pin, spelled so a caller can pass it. Not a fifth side. */
 export const AUTOMATIC = "automatic";
-
-/**
- * Which face of each card an edge leaves and arrives on.
- *
- * `EdgeRoute.from.side` and `to.side` have been in the schema and honoured by
- * the router since Phase 45 — _"a pin wins outright, and it is now the ONLY
- * thing that can put an edge on a side its neighbour does not face"_ — and the
- * only way to set one was to pull an edge off a port while creating it. Which
- * meant a side could be chosen once, at the moment of least information, and
- * never again.
- *
- * A side per END, because they are independent questions — an edge can be aimed
- * out of one card without any opinion about how it meets the other.
- */
-export const SIDE_OPTIONS = [
-  { value: AUTOMATIC, label: "Automatic" },
-  { value: "top", label: "Top" },
-  { value: "right", label: "Right" },
-  { value: "bottom", label: "Bottom" },
-  { value: "left", label: "Left" },
-];
 
 /** Whatever is left of a route, as the command that stores it — or removes it. */
 const stored = (edgeId: string, route: EdgeRoute): Command =>
@@ -75,16 +54,24 @@ export const pinEdgeSide = (
   };
 };
 
-/** Hand an edge's middle back to the router, dropping the points it was pinned to. */
-export const clearEdgeBends = (
+/**
+ * Hand an edge back to the router entirely — sides, bends and all.
+ *
+ * **The one thing dragging cannot say.** Every other route decision is made by
+ * putting something somewhere: dropping an end on a side pins that side,
+ * sliding a run writes the bend. None of those can express "no opinion", which
+ * is an absence rather than a place, so it is the only route control left with
+ * a menu row — and it clears the whole entry rather than one part of it,
+ * because a menu of parts is the thing that got too big.
+ */
+export const clearEdgeRoute = (
   design: Design,
   edgeId: string,
 ): { command: Command; label: string } | undefined => {
   const route = design.routes?.[edgeId];
-  if (!route?.via?.length) return undefined;
+  if (!route || (route.from === undefined && route.to === undefined && !route.via?.length)) {
+    return undefined;
+  }
 
-  const next: EdgeRoute = { ...route };
-  delete next.via;
-
-  return { command: stored(edgeId, next), label: "let the edge route itself" };
+  return { command: { op: "unsetEdgeRoute", edgeId }, label: "let the edge route itself" };
 };
