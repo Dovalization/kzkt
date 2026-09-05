@@ -11,6 +11,7 @@ import { fitCamera } from "@/board/camera";
 import { candidateAnchors } from "@/board/edge-anchors";
 import { edgeMarkList } from "@/board/edge-marks";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
+import { placeNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
@@ -263,9 +264,6 @@ export function Board() {
   /**
    * A carried component becomes a node, where it was put down.
    *
-   * With the edge that asked for it, when there was one — as ONE batch, so half
-   * an insertion is not a state anybody can reach and one Cmd+Z takes both back.
-   *
    * Selected on arrival, which turns the inspector's component preview into the
    * node's own panel: same panel, same place, more detail, so committing reads
    * as a promotion rather than a context switch.
@@ -277,35 +275,18 @@ export function Board() {
 
       const nodeId = crypto.randomUUID();
       const label = `added ${component.name}`;
-      const inbound = component.ports.in?.[0]?.key;
 
       designStore.getState().dispatch(
         {
           op: "batch",
           label,
-          commands: [
-            {
-              op: "addNode",
-              node: { id: nodeId, component: componentId, replicas: 1 },
-              layout: { x: at.x, y: at.y },
-            },
-            ...(from
-              ? [
-                  {
-                    op: "addEdge" as const,
-                    edge: {
-                      id: crypto.randomUUID(),
-                      from: { node: from.node, port: from.port },
-                      to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-                      // The component just chosen is the one being connected
-                      // TO, so it is the one that decides.
-                      mode: component.inboundEdgeMode ?? ("sync" as const),
-                      fanout: 1,
-                    },
-                  },
-                ]
-              : []),
-          ],
+          commands: placeNodeCommands({
+            component,
+            nodeId,
+            edgeId: crypto.randomUUID(),
+            at,
+            from,
+          }),
         },
         label,
       );
