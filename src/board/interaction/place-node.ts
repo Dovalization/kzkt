@@ -1,3 +1,4 @@
+import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Command } from "kzkt/design/history";
@@ -20,19 +21,53 @@ export interface Placement {
   at: Point;
   /** The port the edge was pulled from, when the placement came from one. */
   from: PlacementSource | undefined;
+  /** Where the source node sits, which is what the pulled side is measured against. */
+  sourceAt: Point | undefined;
 }
+
+/**
+ * Whether the placement lies on the side the edge was pulled from.
+ *
+ * The pull is chosen BEFORE the drop point, so it is an instruction only while
+ * the two agree. Pull right and drop to the LEFT and it is a change of mind:
+ * pinning it there sends the route out past everything and back, which is what
+ * this design's App Server did to its Object Store before the guard existed.
+ *
+ * Unlike a drop onto an EXISTING node, which pins unconditionally — there the
+ * target was already on the board when the side was chosen, so the pull really
+ * is an aim, and its result is visible the moment the pointer lands.
+ */
+const agreesWithPull = (side: EdgeSide, source: Point, at: Point): boolean => {
+  switch (side) {
+    case "left":
+      return at.x < source.x;
+    case "right":
+      return at.x > source.x;
+    // World +y is up — `projection.ts` maps it to `centerY - …`.
+    case "top":
+      return at.y > source.y;
+    case "bottom":
+      return at.y < source.y;
+  }
+};
 
 /**
  * One batch, so half an insertion is not a state anybody can reach and one
  * Cmd+Z takes both back.
  *
- * The edge keeps the side it was pulled from. Without that pin the two halves
- * of one gesture disagree: an edge dropped on an existing node leaves the port
- * you aimed, and an edge that creates its target leaves whichever side the
- * router prefers.
+ * The edge keeps the side it was pulled from, but only while the placement is
+ * on that side — see `agreesWithPull`.
  */
-export function placeNodeCommands({ component, nodeId, edgeId, at, from }: Placement): Command[] {
+export function placeNodeCommands({
+  component,
+  nodeId,
+  edgeId,
+  at,
+  from,
+  sourceAt,
+}: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
+  const aimed = from && sourceAt && agreesWithPull(from.side, sourceAt, at);
 
   return [
     {
@@ -54,7 +89,9 @@ export function placeNodeCommands({ component, nodeId, edgeId, at, from }: Place
               fanout: 1,
             },
           },
-          { op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } },
+          ...(aimed
+            ? [{ op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } }]
+            : []),
         ]
       : []),
   ];

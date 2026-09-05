@@ -25,13 +25,17 @@ const componentNamed = (id: string): ComponentDefinition => {
 
 const pulledFrom: PlacementSource = { node: "client", port: "calls", side: "right" };
 
-const place = (componentId: string, from: PlacementSource | undefined) =>
+/** The source sits at the origin; every placement below is measured from it. */
+const SOURCE_AT = { x: 0, y: 0 };
+
+const place = (componentId: string, from: PlacementSource | undefined, at = { x: 96, y: 48 }) =>
   placeNodeCommands({
     component: componentNamed(componentId),
     nodeId: "placed",
     edgeId: "wire",
-    at: { x: 96, y: 48 },
+    at,
     from,
+    sourceAt: from ? SOURCE_AT : undefined,
   });
 
 describe("placing a carried component", () => {
@@ -71,13 +75,33 @@ describe("placing a carried component", () => {
      * the port when it lands on something and forgets when it creates
      * something — an inconsistency with no reason a user could infer.
      */
-    const [, , route] = place("net.load_balancer", pulledFrom);
+    const [, , route] = place("net.load_balancer", pulledFrom, { x: 96, y: 0 });
 
     expect(route).toEqual({
       op: "setEdgeRoute",
       edgeId: "wire",
       route: { from: { side: "right" } },
     });
+  });
+
+  it("drops the pin when the placement went the other way", () => {
+    /*
+     * The side is chosen before the drop point, so the two disagreeing is a
+     * change of mind rather than an aim. Honouring it there routes the edge
+     * out past everything on the board and back — which is what a right-hand
+     * pull dropped to the left did before this guard.
+     */
+    expect(place("net.load_balancer", pulledFrom, { x: -96, y: 0 })).toHaveLength(2);
+  });
+
+  it("reads the board's own axis, not the screen's", () => {
+    // World +y is UP. A pull from the bottom port agrees with a drop BELOW,
+    // which is the lower `y`.
+    const below = place("net.load_balancer", { ...pulledFrom, side: "bottom" }, { x: 0, y: -96 });
+    const above = place("net.load_balancer", { ...pulledFrom, side: "bottom" }, { x: 0, y: 96 });
+
+    expect(below).toHaveLength(3);
+    expect(above).toHaveLength(2);
   });
 
   it("enters by the target's own first inbound port", () => {

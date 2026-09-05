@@ -275,6 +275,7 @@ export function Board() {
 
       const nodeId = crypto.randomUUID();
       const label = `added ${component.name}`;
+      const positions = resolvePositions(designStore.getState().design);
 
       designStore.getState().dispatch(
         {
@@ -286,6 +287,7 @@ export function Board() {
             edgeId: crypto.randomUUID(),
             at,
             from,
+            sourceAt: from ? positions.get(from.node) : undefined,
           }),
         },
         label,
