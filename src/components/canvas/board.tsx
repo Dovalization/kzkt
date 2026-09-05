@@ -8,9 +8,10 @@ import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
-import { candidateAnchors, type EndpointLookup } from "@/board/edge-anchors";
+import { type EndpointLookup } from "@/board/edge-anchors";
 import { edgeMarkList } from "@/board/edge-marks";
 import { type PendingEnd, previewRoute } from "@/board/edge-preview";
+import { candidateAnchors } from "@/board/edge-slots";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
@@ -68,6 +69,18 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /** What the renderer draws as a ghost, or nothing while no component is carried. */
 const carriedComponent = (gesture: Gesture): { component: string; at: Point } | undefined =>
   gesture.kind === "placing" ? { component: gesture.component, at: gesture.at } : undefined;
+
+/**
+ * Whether an END is looking for a side to land on.
+ *
+ * `pending` is not the same question: it is also set while a chosen component
+ * follows the pointer, and there the click PLACES the node — so a card offering
+ * its ports as targets would take that click. `pickAt` gates on the same two
+ * gestures, which is what keeps the dots the eye sees and the targets the
+ * pointer takes one set.
+ */
+const isAiming = (gesture: Gesture): boolean =>
+  gesture.kind === "connect" || gesture.kind === "reconnect";
 
 /**
  * The edge whose own line is hidden while one of its ends is being held.
@@ -509,6 +522,7 @@ export function Board() {
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         pending: pendingConnection(gesture, designStore, components, toProjector(framed ?? camera)),
+        isAiming: isAiming(gesture),
         reconnecting: reconnectingEdge(gesture),
         placing: carriedComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
@@ -552,6 +566,7 @@ export function Board() {
           components,
           toProjector(state.camera),
         ),
+        isAiming: isAiming(state.gesture),
         reconnecting: reconnectingEdge(state.gesture),
         placing: carriedComponent(state.gesture),
       });

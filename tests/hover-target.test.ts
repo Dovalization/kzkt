@@ -1,8 +1,9 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { candidateAnchors, resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgeApexPoint } from "@/board/edge-geometry";
+import { candidateAnchors } from "@/board/edge-slots";
 import { hoveredAt } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";

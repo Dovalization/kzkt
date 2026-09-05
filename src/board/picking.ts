@@ -1,10 +1,11 @@
 import { nodeById } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
-import { candidateAnchors, documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
+import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { segmentHandles } from "./edge-bends";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
+import { candidateAnchors, candidateSlots } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
@@ -397,11 +398,18 @@ export function pickAt(
         world,
         showing.marks?.get(node.id) ?? [],
         (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
-        // What `graph-layer` draws, on its own condition: every card while an
-        // edge is in the air, and the addressed one otherwise.
-        showing.isConnecting === true || showing.addressed?.has(node.id) === true
-          ? candidateAnchors(endpointLookup, node.id)
-          : [],
+        /*
+         * What `graph-layer` draws, on its own condition. While an edge is in
+         * the air a card offers every port it WOULD have — the ones it carries
+         * plus the one being offered — because that is the arrangement the drop
+         * produces. Merely hovered, it offers one per side: the question then is
+         * which side to pull FROM, and a side has one answer to that.
+         */
+        showing.isConnecting === true
+          ? candidateSlots(design, endpointLookup, node.id)
+          : showing.addressed?.has(node.id) === true
+            ? candidateAnchors(endpointLookup, node.id)
+            : [],
         candidateReach(projector, world),
       );
       if (!hit) return nearest;

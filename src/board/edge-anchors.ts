@@ -161,7 +161,7 @@ const facing = (from: Point, towards: Point): Side => {
  * card whose ports are evenly spaced is legible in a way one whose ports drift
  * is not.
  */
-const slotsAlong = (span: { low: number; high: number }, count: number): number[] =>
+export const slotsAlong = (span: { low: number; high: number }, count: number): number[] =>
   Array.from(
     { length: count },
     (_, index) => span.low + ((span.high - span.low) * (index + 1)) / (count + 1),
@@ -174,7 +174,7 @@ const slotsAlong = (span: { low: number; high: number }, count: number): number[
  * horizontal sides, bottom to top on the vertical ones — so a slot is a
  * fraction rather than an index and a side never runs out.
  */
-const pointOnSide = (position: Point, side: Side, along: number): Point => {
+export const pointOnSide = (position: Point, side: Side, along: number): Point => {
   /*
    * The CARD, not the wider box the hit test uses.
    *
@@ -229,7 +229,7 @@ interface Claim {
  * arriving edge was pushed onto a horizontal side and had to travel around to
  * reach it — a detour to honour a constraint that was never about sides.
  */
-const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
+export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
   const claim = (
     edge: Edge,
     end: "from" | "to",
@@ -592,7 +592,7 @@ const LANE_PITCH = 24;
 const STUB_PITCH = LANE_PITCH;
 
 /** How far a slot stays clear of a side's own corners. */
-const SLOT_INSET = LANE_PITCH;
+export const SLOT_INSET = LANE_PITCH;
 
 /**
  * How far either way the cross-axis corridor is searched, in `LANE_PITCH` steps.
@@ -858,39 +858,6 @@ const clearTurns = (
   );
 
   return best.turns;
-};
-
-/**
- * Which sides of a node an edge could be dragged FROM, and where each sits.
- *
- * **The affordance has to match the board, and for a while it did not.** Ports
- * were drawn on the left and right only — `portAnchors`, unchanged since before
- * anchors went to four sides — so a card offered two places to start a drag
- * while its existing edges demonstrably left from four. The dots contradicted
- * the lines beside them.
- *
- * **Nothing narrows the list any more, and two things that did are worth knowing
- * went deliberately.** Sides already RECEIVING went with the side-wide direction
- * rule: an edge may leave a side another edge arrives on, because the two get
- * different ports. The archetype's own `out` sides went with the table itself.
- *
- * The tempting third is `component.ports.out`, and it is the one to leave alone.
- * `storage.sql` declares none, so gating on it would make change-data-capture,
- * replication and a store feeding a search index undrawable — on a board that
- * ships a search index with no way to say how data reaches it. `ports` ranks the
- * insertion menu; it does not gate the geometry. Invariant 7.
- */
-export const candidateAnchors = (
-  lookup: EndpointLookup,
-  nodeId: string,
-): { side: Side; point: Point }[] => {
-  const here = lookup(nodeId);
-  if (!here) return [];
-
-  return (["top", "right", "bottom", "left"] as Side[]).map((side) => ({
-    side,
-    point: pointOnSide(here.position, side, 0.5),
-  }));
 };
 
 /**

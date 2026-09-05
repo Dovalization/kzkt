@@ -1,8 +1,8 @@
 import { Application, Container, Graphics } from "pixi.js";
 
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
-import { candidateAnchors } from "@/board/edge-anchors";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
+import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
@@ -154,6 +154,15 @@ export interface BoardViewState {
   marquee: ScreenRect | undefined;
   /** The rubber-band line while an edge is being pulled from a port. */
   pending: PendingConnection | undefined;
+  /**
+   * Whether an END is in the air, as opposed to a node being positioned.
+   *
+   * Separate from `pending`, which is also set while a chosen component follows
+   * the pointer — there the click PLACES the node, so offering a card's ports as
+   * targets would take that click. This is the question the ports are actually
+   * about: is something looking for a side to land on.
+   */
+  isAiming: boolean;
   /** The edge whose end is being held, whose own line is not drawn. */
   reconnecting: string | undefined;
   /**
@@ -344,6 +353,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     solution: undefined,
     components: new Map(),
     pending: undefined,
+    isAiming: false,
     reconnecting: undefined,
     placing: undefined,
     selection: new Set(),
@@ -413,7 +423,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           : undefined;
       };
 
-      return candidateAnchors(lookup, nodeId);
+      /*
+       * The ports the card WOULD have while an edge is in the air — see
+       * `candidateSlots`. `pickAt` reads the same condition, which is what keeps
+       * the dot the eye sees and the target the pointer takes one set.
+       */
+      return loop.isAiming
+        ? candidateSlots(design, lookup, nodeId)
+        : candidateAnchors(lookup, nodeId);
     };
 
     const placed = loop.design
@@ -462,7 +479,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
         : loop.selection,
       hoveredNodeId(loop.hovered),
-      loop.pending !== undefined,
+      loop.isAiming,
       loop.nodeFindings,
       tier,
       toCandidates,

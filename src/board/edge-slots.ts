@@ -1,0 +1,119 @@
+import {
+  claimSides,
+  type EndpointLookup,
+  pointOnSide,
+  SLOT_INSET,
+  slotsAlong,
+} from "@/board/edge-anchors";
+import { nodeBounds } from "@/board/node-geometry";
+
+import type { Point } from "@/board/projection";
+import type { Design, EdgeSide as Side } from "kzkt/design/design";
+
+/**
+ * The ports a card offers, and where they sit.
+ *
+ * Split from `edge-anchors` on the seam the file-size budget asked for and on
+ * its own merits: that module ROUTES — it decides which side each edge takes and
+ * finds a corridor between them — while this one answers a smaller question that
+ * only the affordance needs. What ports would this card have, and where.
+ *
+ * It reaches back for the machinery rather than reimplementing it, which is the
+ * whole point: a previewed port and a real one go through the same `slotsAlong`
+ * and the same `pointOnSide`, so they cannot land in different places.
+ */
+
+/**
+ * Where `count` edges would sit on one side of a card.
+ *
+ * The same span, the same `slotsAlong` and the same `pointOnSide` a committed
+ * edge goes through, so a previewed port and a real one cannot land in
+ * different places — which is the only thing that makes showing them together
+ * worth doing.
+ */
+export const sideSlots = (position: Point, side: Side, count: number): Point[] => {
+  const box = nodeBounds(position);
+  const isVerticalSide = side === "left" || side === "right";
+  const span = isVerticalSide
+    ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
+    : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET };
+
+  return slotsAlong(span, count).map((slot) =>
+    pointOnSide(
+      position,
+      side,
+      isVerticalSide
+        ? (slot - box.minY) / (box.maxY - box.minY)
+        : (slot - box.minX) / (box.maxX - box.minX),
+    ),
+  );
+};
+
+/**
+ * Every port a card would have while an edge is in the air — the ones it
+ * already carries, plus the one being offered.
+ *
+ * **A dot per SIDE was the first answer and it under-reported.** A side already
+ * carrying two edges was drawn with one dot at its middle, where dropping made
+ * three ports and moved all of them: the reader was shown a place no port would
+ * end up. Counting the side and asking for `n + 1` shows the arrangement the
+ * release produces, which is the only version worth previewing.
+ *
+ * Every slot on a side does the same thing — a pin names the side, not the slot,
+ * and which one the new edge takes is the router's to decide from the ordering.
+ * What the extra dots say is where the side is GOING, and the pending line says
+ * which of them the edge in hand will occupy.
+ */
+export const candidateSlots = (
+  design: Design,
+  lookup: EndpointLookup,
+  nodeId: string,
+): { side: Side; point: Point }[] => {
+  const at = lookup(nodeId)?.position;
+  if (!at) return [];
+
+  const carried = claimSides(design, lookup).reduce<Map<Side, number>>(
+    (counted, claim) =>
+      claim.nodeId === nodeId
+        ? counted.set(claim.side, (counted.get(claim.side) ?? 0) + 1)
+        : counted,
+    new Map(),
+  );
+
+  return (["top", "right", "bottom", "left"] as Side[]).flatMap((side) =>
+    sideSlots(at, side, (carried.get(side) ?? 0) + 1).map((point) => ({ side, point })),
+  );
+};
+
+/**
+ * Which sides of a node an edge could be dragged FROM, and where each sits.
+ *
+ * **The affordance has to match the board, and for a while it did not.** Ports
+ * were drawn on the left and right only — `portAnchors`, unchanged since before
+ * anchors went to four sides — so a card offered two places to start a drag
+ * while its existing edges demonstrably left from four. The dots contradicted
+ * the lines beside them.
+ *
+ * **Nothing narrows the list any more, and two things that did are worth knowing
+ * went deliberately.** Sides already RECEIVING went with the side-wide direction
+ * rule: an edge may leave a side another edge arrives on, because the two get
+ * different ports. The archetype's own `out` sides went with the table itself.
+ *
+ * The tempting third is `component.ports.out`, and it is the one to leave alone.
+ * `storage.sql` declares none, so gating on it would make change-data-capture,
+ * replication and a store feeding a search index undrawable — on a board that
+ * ships a search index with no way to say how data reaches it. `ports` ranks the
+ * insertion menu; it does not gate the geometry. Invariant 7.
+ */
+export const candidateAnchors = (
+  lookup: EndpointLookup,
+  nodeId: string,
+): { side: Side; point: Point }[] => {
+  const here = lookup(nodeId);
+  if (!here) return [];
+
+  return (["top", "right", "bottom", "left"] as Side[]).map((side) => ({
+    side,
+    point: pointOnSide(here.position, side, 0.5),
+  }));
+};

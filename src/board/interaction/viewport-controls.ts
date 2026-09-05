@@ -3,8 +3,9 @@ import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
-import { candidateAnchors, documentEdgeAnchors } from "@/board/edge-anchors";
+import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, viaWithSegmentAt } from "@/board/edge-bends";
+import { candidateAnchors } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import { pinEdgeSide } from "@/board/interaction/route-commands";

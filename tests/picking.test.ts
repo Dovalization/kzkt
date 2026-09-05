@@ -1,8 +1,9 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { candidateAnchors, resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
+import { candidateAnchors } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { NODE_FOOTPRINT, stepperLayout } from "@/board/node-geometry";
 import {

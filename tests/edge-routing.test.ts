@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
+import { candidateSlots } from "@/board/edge-slots";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
 import type { EdgeEndpoint } from "@/board/edge-geometry";
@@ -585,5 +586,73 @@ describe("declared waypoints", () => {
 
   it("leaves an edge with none to the router", () => {
     expect(pathOf(withVia())).toEqual(pathOf(withVia([])));
+  });
+});
+
+/**
+ * The ports a card offers while an edge is in the air.
+ *
+ * A dot per SIDE was the first answer and it under-reported: a side already
+ * carrying two edges was drawn with one dot at its middle, where dropping made
+ * three ports and moved all of them — the reader was shown a place no port
+ * would end up.
+ */
+describe("candidateSlots", () => {
+  const fanned: Record<string, Point> = {
+    hub: { x: 0, y: 0 },
+    a: { x: 600, y: -200 },
+    b: { x: 600, y: 0 },
+    c: { x: 600, y: 200 },
+  };
+
+  const fan = (): Design => ({
+    ...design(fanned),
+    edges: ["a", "b", "c"].map((target) => ({
+      id: `hub-${target}`,
+      from: { node: "hub" },
+      to: { node: target },
+      mode: "sync" as const,
+      fanout: 1,
+    })),
+  });
+
+  const rightSlots = (document: Design) =>
+    candidateSlots(document, lookupIn(fanned), "hub").filter(({ side }) => side === "right");
+
+  it("offers one more than the side already carries", () => {
+    // Three edges leave the hub's right, so a fourth is what a drop would make.
+    expect(rightSlots(fan())).toHaveLength(4);
+  });
+
+  it("offers exactly one on a side nothing uses", () => {
+    const slots = candidateSlots(fan(), lookupIn(fanned), "hub");
+
+    expect(slots.filter(({ side }) => side === "left")).toHaveLength(1);
+    expect(slots.filter(({ side }) => side === "top")).toHaveLength(1);
+  });
+
+  it("puts them where the drop would put them", () => {
+    // The whole point of showing more than one: each dot is a port the release
+    // actually produces, at the coordinate it produces it.
+    const document = fan();
+    const withFourth: Design = {
+      ...document,
+      nodes: [...document.nodes, { id: "d", component: "compute.app_server", replicas: 1 }],
+      edges: [
+        ...document.edges,
+        { id: "hub-d", from: { node: "hub" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+      ],
+    };
+    const positions = { ...fanned, d: { x: 600, y: 400 } };
+    const anchors = resolveEdgeAnchors(withFourth, lookupIn(positions));
+    const landed = ["hub-a", "hub-b", "hub-c", "hub-d"]
+      .map((id) => anchors.get(id)?.from.y ?? 0)
+      .sort((left, right) => left - right);
+
+    const offered = rightSlots(document)
+      .map(({ point }) => point.y)
+      .sort((left, right) => left - right);
+
+    expect(offered).toEqual(landed);
   });
 });
