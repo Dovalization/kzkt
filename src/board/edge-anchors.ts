@@ -244,6 +244,10 @@ export function resolveEdgeAnchors(
     new Map(),
   );
 
+  // Filled as the reduce goes, so each edge avoids the corridors the ones before
+  // it took. Order-dependent by construction — see `Lanes`.
+  const lanes: Lanes = { horizontal: new Map(), vertical: new Map() };
+
   return design.edges.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
     const from = placed.get(`${edge.id}:from`);
     const to = placed.get(`${edge.id}:to`);
@@ -251,13 +255,18 @@ export function resolveEdgeAnchors(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    return attachments.set(edge.id, {
-      from,
-      fromSide,
-      to,
-      toSide,
-      via: clearTurns(from, fromSide, to, toSide, cards),
+    const via = clearTurns(from, fromSide, to, toSide, cards, lanes);
+    const drawn = [
+      step(from, fromSide, ORTHOGONAL_STUB),
+      ...via,
+      step(to, toSide, ORTHOGONAL_STUB),
+    ];
+    drawn.forEach((point, index) => {
+      const previous = drawn[index - 1];
+      if (previous) claimLane(lanes, previous, point);
     });
+
+    return attachments.set(edge.id, { from, fromSide, to, toSide, via });
   }, new Map());
 }
 
@@ -275,6 +284,98 @@ const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
   const high = Math.min(Math.max(...along), alongSpan[1] ?? 0);
 
   return Math.max(0, high - low);
+};
+
+/**
+ * How far apart two parallel runs sit before they read as two lines rather than
+ * one. A grid step: the same ladder every position snaps to.
+ */
+const LANE_PITCH = 24;
+
+/**
+ * How much an edge already drawn there costs, against a card at the same
+ * length.
+ *
+ * Under one, and that ordering is the whole point: a line through a CARD is
+ * wrong, and a line along another line is only ugly. A route that has to pick
+ * one takes the ugly one.
+ */
+const LANE_WEIGHT = 0.25;
+
+/**
+ * The runs already committed, so the next edge can avoid drawing on top of them.
+ *
+ * `edge-geometry.ts` kept "lane assignment" as a later step with its own
+ * trigger, and this is it: two edges crossing the same empty corridor each
+ * picked the midpoint, scored it clear — it IS clear, of cards — and drew one
+ * line where a reader needs two.
+ *
+ * Bucketed by the coordinate a run sits ON, rounded to `LANE_PITCH`, and split
+ * by orientation, because a horizontal run can only ever collide with another
+ * horizontal one. Without the buckets this is every committed run scored
+ * against every candidate segment, which is quadratic in the edge count on a
+ * function the pointer path calls.
+ *
+ * The consequence to know: the result depends on the ORDER `design.edges` is in,
+ * because the first edge to claim a corridor keeps it. That is fine for a
+ * drawing — nothing here is stored, and `canonicalDesignForm` sorts the edges
+ * before anything compares them — but it does mean two designs that differ only
+ * in edge order can draw differently.
+ */
+interface Lanes {
+  horizontal: Map<number, WorldRect[]>;
+  vertical: Map<number, WorldRect[]>;
+}
+
+const isRunHorizontal = (from: Point, to: Point): boolean =>
+  Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
+
+/** A committed run as a thin box, which is what lets `overlapAlong` score it. */
+const asLane = (from: Point, to: Point): { across: number; box: WorldRect } => {
+  const isHorizontal = isRunHorizontal(from, to);
+  const across = isHorizontal ? from.y : from.x;
+  const half = LANE_PITCH / 2;
+
+  return {
+    across,
+    box: isHorizontal
+      ? {
+          minX: Math.min(from.x, to.x),
+          maxX: Math.max(from.x, to.x),
+          minY: across - half,
+          maxY: across + half,
+        }
+      : {
+          minX: across - half,
+          maxX: across + half,
+          minY: Math.min(from.y, to.y),
+          maxY: Math.max(from.y, to.y),
+        },
+  };
+};
+
+/** The three buckets a run at this coordinate could collide in. */
+const bucketsAt = (across: number): number[] => {
+  const bucket = Math.round(across / LANE_PITCH);
+  return [bucket - 1, bucket, bucket + 1];
+};
+
+const claimLane = (lanes: Lanes, from: Point, to: Point): void => {
+  if (from.x === to.x && from.y === to.y) return;
+
+  const { across, box } = asLane(from, to);
+  const side = isRunHorizontal(from, to) ? lanes.horizontal : lanes.vertical;
+  const bucket = Math.round(across / LANE_PITCH);
+
+  side.set(bucket, [...(side.get(bucket) ?? []), box]);
+};
+
+/** Every committed run this segment could lie along. */
+const lanesNear = (lanes: Lanes, from: Point, to: Point): WorldRect[] => {
+  const isHorizontal = isRunHorizontal(from, to);
+  const side = isHorizontal ? lanes.horizontal : lanes.vertical;
+
+  return bucketsAt(isHorizontal ? from.y : from.x).flatMap((bucket) => side.get(bucket) ?? []);
 };
 
 /**
@@ -303,6 +404,7 @@ const clearTurns = (
   to: Point,
   toSide: Side,
   obstacles: readonly WorldRect[],
+  lanes: Lanes,
 ): Point[] => {
   const leaving = step(from, fromSide, ORTHOGONAL_STUB);
   const arriving = step(to, toSide, ORTHOGONAL_STUB);
@@ -314,7 +416,13 @@ const clearTurns = (
       const previous = path[index - 1];
       if (!previous) return total;
 
-      return total + boxes.reduce((run, box) => run + overlapAlong(previous, point, box), 0);
+      const cards = boxes.reduce((run, box) => run + overlapAlong(previous, point, box), 0);
+      const shared = lanesNear(lanes, previous, point).reduce(
+        (run, box) => run + overlapAlong(previous, point, box),
+        0,
+      );
+
+      return total + cards + shared * LANE_WEIGHT;
     }, 0);
 
   // The expected shape first, so it wins whenever nothing is in the way and ties

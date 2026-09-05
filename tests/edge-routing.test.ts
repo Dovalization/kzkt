@@ -200,3 +200,60 @@ describe("the card an edge is arriving at", () => {
     ).toBeLessThan(1);
   });
 });
+
+describe("two edges over the same ground", () => {
+  /*
+   * Lane assignment, which `edge-geometry.ts` kept as a later step with its own
+   * trigger. The trigger was a nine-node board where two edges dropped into the
+   * same empty horizontal corridor: card avoidance called both midpoints clear
+   * — they ARE clear, of cards — so both took it and drew one line where a
+   * reader needs two.
+   *
+   * Two long drops with overlapping spans, so both are Z's whose free
+   * coordinate is the same `y` and whose middle runs share ground in `x`. That
+   * is the shape a fan-out into a row below always produces.
+   */
+  const positions: Record<string, Point> = {
+    a: { x: 0, y: 0 },
+    b: { x: 100, y: 0 },
+    farSink: { x: 600, y: 1200 },
+    nearSink: { x: 500, y: 1200 },
+  };
+
+  const drops: Design = {
+    ...design(positions),
+    edges: [
+      { id: "a-far", from: { node: "a" }, to: { node: "farSink" }, mode: "sync", fanout: 1 },
+      { id: "b-near", from: { node: "b" }, to: { node: "nearSink" }, mode: "sync", fanout: 1 },
+    ],
+  };
+
+  /** The coordinate each edge's middle run sits on — the one free number. */
+  const corridors = (document: Design): number[] =>
+    [...resolveEdgeAnchors(document, lookupIn(positions)).values()].flatMap((attachment) => {
+      const [turn] = attachment.via ?? [];
+      return turn ? [turn.y] : [];
+    });
+
+  it("gives the second edge a corridor of its own", () => {
+    const [first, second] = corridors(drops);
+
+    expect(first).toBeDefined();
+    expect(second).not.toBe(first);
+  });
+
+  it("leaves a lone edge on the midpoint it would have taken anyway", () => {
+    /*
+     * A claim costs a candidate nothing until something is already there, so
+     * one edge is routed exactly as it was before lanes existed: a Z with its
+     * middle run halfway between the two stubs.
+     *
+     * Both stubs stand the same distance out of the same-sized card, so they
+     * are symmetric about the midpoint of the two positions.
+     */
+    const alone: Design = { ...drops, edges: [drops.edges[0]] } as Design;
+    const halfway = ((positions.a?.y ?? 0) + (positions.farSink?.y ?? 0)) / 2;
+
+    expect(corridors(alone)[0]).toBe(halfway);
+  });
+});

@@ -11,6 +11,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteractionStore } from "./interaction-provider";
 
+import type { Command } from "kzkt/design/history";
+
 /**
  * The whole design, laid out by the calls between its nodes.
  *
@@ -24,6 +26,12 @@ import { useInteractionStore } from "./interaction-provider";
  * It does NOT reframe. `arrangeByFlow` translates its result back onto the
  * centre the nodes started from precisely so the camera survives, and a frame
  * on top would spend that. The frame button is the next one along.
+ *
+ * **It drops every aimed side, in the same batch.** A pinned side is a decision
+ * about a layout, and this replaces the layout: an edge pulled from a node's
+ * left because its target was on the left keeps leaving on the left after the
+ * target moves to the right, and then runs backwards under its own card. Asking
+ * the calls to decide the positions and not the routes is half an answer.
  */
 const LABEL = "Lay the design out by flow";
 
@@ -48,7 +56,12 @@ export function AutoLayoutControl() {
       positions,
       design.nodes.map((node) => node.id),
     );
-    const commands = movesTo(design, positions, laid, interaction.getState().snapStep);
+    const moves = movesTo(design, positions, laid, interaction.getState().snapStep);
+    const unpinned: Command[] = Object.keys(design.routes ?? {}).map((edgeId) => ({
+      op: "unsetEdgeRoute",
+      edgeId,
+    }));
+    const commands = [...moves, ...unpinned];
 
     if (commands.length === 0) return;
     dispatch({ op: "batch", label: "arranged by flow", commands }, "arranged by flow");
