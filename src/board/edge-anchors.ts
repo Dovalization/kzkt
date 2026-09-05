@@ -139,52 +139,33 @@ const facing = (from: Point, towards: Point): Side => {
 };
 
 /**
- * Slots along one side, each as near as it can get to where its edge is going.
+ * Slots along one side, spread symmetrically about its centre.
  *
- * Evenly spaced was the first answer and it costs straightness: an edge running
- * the width of the board arrives at whatever fraction its index happened to
- * win, so the last thing it does is step a few units sideways to reach it. On a
- * long horizontal run that step is the only bend in the drawing and it reads as
- * a mistake.
+ * One edge sits in the middle; two sit at a third and two thirds; n divide the
+ * side into n+1. The order is the caller's — it sorts along the side's own axis
+ * so lines do not cross between the card and the fan — and this only decides
+ * how far apart they sit.
  *
- * So each slot ASKS for the coordinate its far end sits at, and the answers are
- * then separated — the same one-dimensional problem the layout solves between
- * items in a column, and solved the same way: place in order, push each clear of
- * the one before, then shift the whole run back inside if it has overflowed. An
- * edge that wants somewhere nobody else does gets it exactly, which is what
- * makes a lone long edge straight.
+ * **This reverses the previous rule and is worth knowing why.** Each slot used
+ * to ASK for the coordinate its far end sat at, and the answers were then
+ * separated: an edge that wanted somewhere nobody else did got it exactly,
+ * which kept a lone long edge perfectly straight. The cost is that a card's
+ * ports then sit wherever the traffic happened to pull them — two edges on one
+ * side bunched at whichever end their targets were, which reads as a mistake in
+ * the drawing rather than as a consequence of the drawing.
  *
- * Falls back to even spacing when the side cannot hold them all at `minGap`,
- * because a crowded side is better evenly crowded than piled against one end.
+ * Symmetric is the call _(2026-09-05)_, and it buys back a smaller version of
+ * the same straightness problem: a long horizontal run now arrives at a slot
+ * chosen without reference to where it came from, so it may step a few units
+ * sideways at the very end. That step is bounded by the side's own width, and a
+ * card whose ports are evenly spaced is legible in a way one whose ports drift
+ * is not.
  */
-const slotsAlong = (
-  span: { low: number; high: number },
-  desired: readonly number[],
-  minGap: number,
-): number[] => {
-  const room = span.high - span.low;
-  if (desired.length === 0) return [];
-  if (room < minGap * (desired.length - 1)) {
-    return desired.map((_, index) => span.low + (room * (index + 1)) / (desired.length + 1));
-  }
-
-  const forward = desired.reduce<number[]>((placed, want, index) => {
-    const previous = placed[index - 1];
-    const floor = previous === undefined ? span.low : previous + minGap;
-    return [...placed, Math.max(floor, Math.min(want, span.high))];
-  }, []);
-
-  // One pass back, so an overflow at the top pushes the run down rather than
-  // piling every slot onto the last legal coordinate.
-  return forward
-    .reduceRight<number[]>((placed, at, index) => {
-      const next = placed[0];
-      const ceiling = next === undefined ? span.high : next - minGap;
-      void index;
-      return [Math.max(span.low, Math.min(at, ceiling)), ...placed];
-    }, [])
-    .map((at) => Math.max(span.low, Math.min(at, span.high)));
-};
+const slotsAlong = (span: { low: number; high: number }, count: number): number[] =>
+  Array.from(
+    { length: count },
+    (_, index) => span.low + ((span.high - span.low) * (index + 1)) / (count + 1),
+  );
 
 /**
  * A point on a card's perimeter: which side, and how far along it.
@@ -233,12 +214,6 @@ interface Claim {
   side: Side;
   /** Where the OTHER end of this edge is, which is what orders the slots. */
   towards: Point;
-  /**
-   * Where this end's line wants to meet the other — the point between the two
-   * nodes, or the nearest waypoint when the edge carries a route. It is what a
-   * slot asks to be placed at, and `towards` still orders them.
-   */
-  aimsAt: Point;
 }
 
 /**
@@ -288,21 +263,12 @@ const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
      * The SIDE is still chosen from the two nodes: which face an edge leaves by
      * is a fact about the two cards, and a corridor is a consequence of it.
      */
-    const waypoints = design.routes?.[edge.id]?.via ?? [];
-    const nearest = end === "from" ? waypoints[0] : waypoints[waypoints.length - 1];
-    // The MIDPOINT, not the far end. Both ends asking for the far end's
-    // coordinate can never agree unless the two nodes already sit on one line;
-    // both asking for the point between them agree whenever a straight line is
-    // geometrically possible at all, which is what makes one come out straight.
-    const between: Point = { x: (at.x + towards.x) / 2, y: (at.y + towards.y) / 2 };
-
     return {
       edgeId: edge.id,
       end,
       nodeId,
       side: pinned ?? facing(at, towards),
       towards,
-      aimsAt: nearest ?? between,
     };
   };
 
@@ -401,8 +367,7 @@ export function resolveEdgeAnchors(
         : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET }
       : { low: 0, high: 0 };
 
-    const wanted = ordered.map((entry) => (isVerticalSide ? entry.aimsAt.y : entry.aimsAt.x));
-    const slots = slotsAlong(span, wanted, LANE_PITCH);
+    const slots = slotsAlong(span, ordered.length);
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;

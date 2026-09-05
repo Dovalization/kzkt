@@ -303,38 +303,64 @@ describe("two edges over the same ground", () => {
 
 describe("where a slot sits on its side", () => {
   /*
-   * Evenly spaced was the first answer and it costs straightness: an edge
-   * running the width of the board arrives at whatever fraction its index
-   * happened to win, so the last thing it does is step sideways to reach it. On
-   * a long horizontal run that step is the only bend in the drawing.
+   * **Symmetric, always.** One edge sits in the middle of its side; two sit at a
+   * third and two thirds; n divide the side into n+1. Nothing about where the
+   * traffic is going enters into it.
    *
-   * A side can carry several edges — that is what ports are for — so the
-   * question is not how to avoid sharing but where each sits when it does. Each
-   * asks for the point BETWEEN the two nodes, and the answers are separated only
-   * as much as they must be. The midpoint rather than the far end, because two
-   * ends each asking for the other's coordinate can only agree when the nodes
-   * already sit on one line; asking for the point between them agrees whenever a
-   * straight line is possible at all.
+   * That reverses the rule these tests pinned until 2026-09-05, under which each
+   * slot asked for the point BETWEEN its two nodes and the answers were
+   * separated only as much as they had to be. It bought straightness — two ends
+   * asking for the midpoint agree whenever a straight line is possible at all —
+   * and it cost legibility: a card's ports then sat wherever its traffic pulled
+   * them, so two edges on one side bunched toward whichever end their targets
+   * were.
+   *
+   * The straightness it cost is real and is asserted below rather than hidden:
+   * a lone edge between two cards at different heights now steps. On an aligned
+   * row — which is what the layout produces — that step is zero.
    */
   const nearlyLevel: Record<string, Point> = { a: { x: 0, y: 24 }, sink: { x: 800, y: 0 } };
   const oneEdge = [
     { id: "a-sink", from: { node: "a" }, to: { node: "sink" }, mode: "sync" as const, fanout: 1 },
   ];
 
-  it("meets in the middle, so the line comes out straight", () => {
+  it("centres a lone edge on its side, whatever it is reaching for", () => {
     const lone: Design = { ...design(nearlyLevel), edges: oneEdge };
     const attachment = resolveEdgeAnchors(lone, lookupIn(nearlyLevel)).get("a-sink");
     if (!attachment) throw new Error("no attachment");
 
-    expect(attachment.from.y).toBe(attachment.to.y);
+    // Each end on its OWN card's centre line, which is what symmetric means for
+    // a side carrying one.
+    expect(attachment.from.y).toBe(24);
+    expect(attachment.to.y).toBe(0);
+  });
+
+  it("costs a step when the two cards are not level", () => {
+    // Named rather than avoided: the old rule met both ends in the middle and
+    // came out straight, and this is what was traded for ports that hold still.
+    const lone: Design = { ...design(nearlyLevel), edges: oneEdge };
+    const attachment = resolveEdgeAnchors(lone, lookupIn(nearlyLevel)).get("a-sink");
+    if (!attachment) throw new Error("no attachment");
+
+    expect(
+      new Set(edgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size,
+    ).toBeGreaterThan(1);
+  });
+
+  it("draws a level pair straight, which is what a laid-out row is", () => {
+    const level: Record<string, Point> = { a: { x: 0, y: 0 }, sink: { x: 800, y: 0 } };
+    const attachment = resolveEdgeAnchors(
+      { ...design(level), edges: oneEdge },
+      lookupIn(level),
+    ).get("a-sink");
+    if (!attachment) throw new Error("no attachment");
+
     expect(new Set(edgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size).toBe(
       1,
     );
   });
 
-  it("separates two that want the same place", () => {
-    // Both sources on the sink's own line, so both midpoints land on the same
-    // coordinate and the only thing keeping them apart is the separation.
+  it("spreads two on one side symmetrically about its centre", () => {
     const twoSources: Record<string, Point> = {
       a: { x: 0, y: 0 },
       b: { x: -400, y: 0 },
@@ -348,9 +374,14 @@ describe("where a slot sits on its side", () => {
       ],
     };
     const anchors = resolveEdgeAnchors(crowded, lookupIn(twoSources));
-    const apart = Math.abs((anchors.get("a-sink")?.to.y ?? 0) - (anchors.get("b-sink")?.to.y ?? 0));
+    const box = nodeBounds({ x: 800, y: 0 });
+    const centre = (box.minY + box.maxY) / 2;
+    const first = anchors.get("a-sink")?.to.y ?? 0;
+    const second = anchors.get("b-sink")?.to.y ?? 0;
 
-    expect(apart).toBeGreaterThanOrEqual(24);
+    // Mirror images about the side's middle: their average IS the centre.
+    expect((first + second) / 2).toBeCloseTo(centre, 6);
+    expect(Math.abs(first - second)).toBeGreaterThan(0);
   });
 
   it("keeps every slot on the side it belongs to", () => {
