@@ -5,11 +5,11 @@ import { useEffect } from "react";
 import { Settings2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { setKeepsRoutesOnMove, useKeepsRoutesOnMove } from "./board-preferences";
+import { FieldSelect } from "./inspector/field-select";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 
 /**
@@ -21,6 +21,22 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
  * step, theme". Nothing in this popover can change what a design compares as.
  */
 const LABEL = "Board settings";
+
+/**
+ * Two named modes rather than a checkbox.
+ *
+ * The thing genuinely has two states and a checkbox only names one of them, so
+ * a reader has to infer what unticking it does — which is what made the first
+ * three attempts at this copy unclear. A select says both out loud, and it is
+ * the shape that grows if a third mode ever turns up.
+ */
+const MANUAL = "manual";
+const AUTOMATIC = "automatic";
+
+const ROUTING_OPTIONS = [
+  { value: AUTOMATIC, label: "Automatic" },
+  { value: MANUAL, label: "Manual once I edit an edge" },
+];
 
 export function BoardSettings() {
   const interaction = useInteractionStore();
@@ -68,19 +84,19 @@ export function BoardSettings() {
         <div className="flex flex-col gap-3">
           <p className="text-sm font-medium">{LABEL}</p>
 
-          <label className="flex items-start gap-3">
-            <Checkbox
-              checked={keepsRoutes}
-              onCheckedChange={(checked) => {
-                setKeepsRoutesOnMove(checked === true);
+          <label className="flex flex-col gap-1">
+            <span className="text-sm text-muted-foreground">Edge routing</span>
+            <FieldSelect
+              value={keepsRoutes ? MANUAL : AUTOMATIC}
+              options={ROUTING_OPTIONS}
+              onValueChange={(value) => {
+                setKeepsRoutesOnMove(value === MANUAL);
               }}
+              ariaLabel="Edge routing"
             />
-            <span className="flex flex-col gap-1">
-              <span className="text-sm">Keep edges I have aimed</span>
-              <span className="text-sm leading-relaxed text-muted-foreground">
-                Move a node and the edges you aimed or bent stay where you put them. Off, they find
-                their own way again.
-              </span>
+            <span className="text-sm leading-relaxed text-muted-foreground">
+              Automatic re-routes everything as nodes move. Manual leaves any edge you have touched
+              alone.
             </span>
           </label>
         </div>
