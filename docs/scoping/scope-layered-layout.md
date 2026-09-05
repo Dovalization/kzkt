@@ -1,0 +1,242 @@
+# Auto-layout, restated — the constant that should not exist
+
+_Investigated 2026-09-05. Evidence, not a decision._
+
+Three defects were found by building a design by hand and looking at it, and each was
+repaired with a patch: **lane assignment** so two edges stop sharing a corridor
+(`3a9cfcd`), **graded obstacle costs** so a route prefers a card's empty margin to its
+face, and **a wider `ROW_SPACING`** so there is somewhere to route at all.
+
+**All three are approximations to one constraint that is stated nowhere and, as written,
+cannot be satisfied.** `packages/kzkt/src/design/auto-layout.ts:34` sets `ROW_SPACING = 168`
+and a node's drawn height is 175. The rows overlap by seven units before a single edge
+exists. No cost function over routes can find clear ground that the layout did not leave.
+
+The literature calls the missing thing **properness**, and the constant `ROW_SPACING` is a
+parameter the correct formulation does not have.
+
+## 1. What a node occupies, and what the router believes
+
+| Part            | World units   | Source                          | In the obstacle set |
+| --------------- | ------------- | ------------------------------- | ------------------- |
+| Card face       | 192 × 120     | `node-geometry.ts:87`           | **yes**             |
+| Label above     | 26            | `node-frame.ts:45` (gap 8 + 18) | no                  |
+| Badge row below | 29            | `node-frame.ts:108` (7 + 2×11)  | no                  |
+| **Drawn**       | **192 × 175** | `node-frame.ts:253`             |                     |
+
+`edge-anchors.ts:233` builds `cards` from `nodeBounds` — the face. `nodeHitBounds`
+(`node-frame.ts:253`) is face + label + badges, and **`pickAt` has always used it**. The
+pointer and the router already disagree about how big a node is, by 55 units of height.
+
+That is the drift `edge-geometry.ts` warns about for the curve itself — _"a curve you can
+see and a curve you can click have to be the same curve, and two modules each deriving it
+would drift by a few world units and never be caught by anything but a mouse."_ Same
+drift, one level up, and it was caught by a mouse.
+
+## 2. The measurement
+
+`docs/scoping/testbeds/route-coverage.ts` runs the real `layeredLayout` and
+`resolveEdgeAnchors` over the nine-node photo-upload pipeline and totals how many world
+units of drawn line fall inside each obstacle class.
+
+```
+ROW   channel   band crossed   card cut   cutting
+168       -7           686        192   app-object=192
+192       17           110        192   app-object=192
+216       41           110        192   app-object=192
+240       65           110        192   app-object=192
+264       89           110        192   app-object=192
+```
+
+Three findings, and two of them contradicted what had just been proposed.
+
+**Row spacing is the whole lever, and the knee is 192, not 240.** Band crossing falls 686 →
+110 between 168 and 192 and is then flat through 264. The residue is stub length beside the
+anchors, which no spacing removes. `ROW_SPACING = 240` had been recommended before this ran.
+
+**Teaching the router about the band changed no route at all.** The graded-cost change was
+implemented, the measurement re-run, and the SVG output was byte-identical at 168. Every
+crossing that survives is somewhere the search has no other candidate. The tier is a
+correct ordering guarantee and it is not the fix.
+
+**`app → object` cuts a card by exactly 192 units — one full card width — at every
+spacing.** It runs straight through `sql`. This is §3.
+
+## 3. Stating it
+
+Let `G = (V, E)`, acyclic after cycle removal.
+
+**Layering.** `ℓ : V → ℤ` with `ℓ(v) − ℓ(u) ≥ 1` for every `(u,v) ∈ E`. Longest-path gives
+the minimum-height solution; `depthByNode` already does this. An edge is **proper** when
+`ℓ(v) − ℓ(u) = 1`.
+
+**Properness.** Subdivide every non-proper edge with dummy vertices, so every edge joins
+consecutive layers. Layer `V_k` then holds real nodes **and the edges passing through it**.
+
+**Ordering.** A permutation `π_k` per layer. Crossing minimisation is NP-hard for two
+layers; the barycentre sweeps in `orderedColumns` are the standard heuristic.
+
+**Coordinates.** `x(v) = ℓ(v) · columnPitch`, and along the layer:
+
+```
+y(π_k[i+1]) − y(π_k[i])  ≥  (h(π_k[i]) + h(π_k[i+1])) / 2  +  δ
+```
+
+where `h` is the item's **drawn** extent.
+
+### The bug, in one line
+
+The code uses a constant for every adjacent pair, which is only valid if `h` is uniform. It
+is not, in two directions at once:
+
+- `h(real node) = 175`. At 168 the gap is `168 − 175 = −7`: **the constraint is unsatisfied**,
+  which is exactly what the testbed measures. That is why no routing cost helps — the
+  feasible set is empty and `clearTurns` returns the least-bad infeasible point.
+- `h(dummy) = 0`. A dummy is a line, not a card, and needs only `δ`. A uniform constant
+  under-allocates to real nodes and over-allocates to dummies simultaneously.
+
+So `ROW_SPACING` is an **output**, per gap. With `δ = 24` (one grid step):
+
+| Adjacent pair     | Separation                     | Resulting gap      |
+| ----------------- | ------------------------------ | ------------------ |
+| node, node        | `175 + 24 = 199` → 216 on grid | 24                 |
+| node, dummy, node | `2 × (87.5 + 24) = 223`        | 24 above and below |
+
+**A layer carrying a through-edge is taller than one that does not — by exactly `δ`.** The
+drawing grows precisely where an edge needs to pass and nowhere else.
+
+### Which is why `app → object` cuts a card
+
+`app` is at depth 3, `sql` at 4, `object` at 6. The edge spans three layers and gets no
+dummies, so nothing reserves it a row through layer 4, where `sql` sits. Both endpoints
+land on the same row, both stubs are horizontal, and the Z degenerates to a straight line.
+`clearTurns` searches exactly one free coordinate — where the vertical middle run sits —
+and no value of it lifts the horizontal legs off the row the intervening card is on.
+
+`edge-geometry.ts:97` already excludes this by name: _"anything else is the obstacle
+problem, which this does not try to solve."_ It is not a routing bug. **It is a missing
+layout phase.**
+
+## 4. It has a name, and a linear-time algorithm
+
+**Brandes & Köpf, _Fast and Simple Horizontal Coordinate Assignment_ (GD 2001)** is the
+standard coordinate phase. It computes four extremal layouts — down/up × left/right — and
+balances them, in time linear in the graph.
+
+The property that matters here is native to it: **the minimum separation may be chosen
+independently for each pair of neighbouring vertices.** The recurrence above is not an
+extension, it is the algorithm's own contract.
+
+One relabelling to keep straight: KZKT flows left-to-right, so layers are columns and BK's
+_horizontal_ coordinate assignment is our _vertical_ one.
+
+## 5. There is a published paper on exactly this problem
+
+**Rüegg, Schulze, Carstens & von Hanxleden, _Size- and Port-Aware Horizontal Node
+Coordinate Assignment_ (GD 2015)** extends BK for _"nodes that have considerably different
+sizes"_ and _"edges that have fixed attachment points on a node's perimeter (ports)"_,
+preserving linear time. Its motivating diagrams are data-flow diagrams with orthogonal
+edges and ports — LabVIEW, EHANDBOOK, Ptolemy. **That is this board's diagram class.**
+
+It names the same distinction derived in §3: a global `δ_g` against a local `δ_l`, with its
+Fig. 3a the drawing that ignores ports and 3b the one that does not.
+
+Two extensions, both small:
+
+- **Inner shift** (their Alg. 1) — a per-node offset _within_ its block, so an edge between
+  two nodes whose ports sit at different offsets is still drawn straight. One pass, and it
+  yields each block's width as a by-product.
+- **Per-node width in compaction** (their Alg. 2, lines 10 and 13) — compaction uses each
+  node's individual width rather than the block's overall width, which lets blocks _"flow
+  into each other"_ instead of every node reserving the widest one's extent.
+
+A third is optional and probably wanted here: a threshold that declines the last few units
+of compaction when it buys an additional straight edge.
+
+## 6. Two flaws to avoid before implementing BK
+
+**Brandes, Walter & Zink, _Erratum: Fast and Simple Horizontal Coordinate Assignment_
+(arXiv 2008.01252, 2020)**, both in the compaction subroutine:
+
+- **Double shifting** (line S). Class offsets are added twice for vertices whose root has
+  already been shifted. Well known and fixed many ways; their correction aligns the whole
+  block inside `place_block`, so offsets are added exactly once at the end.
+- **Shift accumulation** (line A) — _"a serious flaw that has not been documented before"_.
+  Shift values are not accumulated along critical paths in the DAG of classes; line (A)
+  assumes the current class is not itself shifted. The fix is a second longest-path pass
+  over the class DAG, and their Lemma 1 (classes stack diagonally, top-to-bottom,
+  right-to-left) is what lets it run without recursion.
+
+They state explicitly that the corrections _"do not clash with extensions that have been
+proposed to accommodate, for instance, vertices of varying size, ports, and other
+constraints"_ — citing Rüegg. **The two compose.**
+
+## 7. The routing half is a different problem, and one claim made about it was wrong
+
+It was proposed that the channel between two columns reduces to interval-graph colouring,
+exact and optimal. **That is true in one regime only.**
+
+It holds immediately after auto-layout, when every edge is proper and crosses exactly one
+channel: each edge is a vertical track spanning a `y`-interval, conflicts are interval
+overlaps, interval graphs are perfect, and greedy by interval start uses exactly the
+maximum density. It **stops holding the moment a node is dragged** — and dragging is core
+here, with `resolveEdgeAnchors` on the pointer path. After a drag the general
+obstacle-avoidance problem is back.
+
+That one is also well studied. **Wybrow, Marriott & Stuckey, _Orthogonal Connector Routing_
+(GD 2009)** — three stages: an orthogonal visibility graph (`O(n²)` nodes, `O(n²)` edges,
+built in `O(n²)`), A* over it minimising a monotonic function of length and bends with a
+deterministic tie-break, then **nudging** to order and separate connectors sharing a
+segment. That third stage is what `Lanes` approximates: greedy first-fit in claim order,
+with no notion of density and no bound.
+
+**Marriott, Stuckey & Wybrow, _Seeing Around Corners_ (2014)** is the version an
+interactive editor wants: a **1-bend visibility graph** — one node per obstacle corner and
+connector endpoint, an edge between two iff they connect with a single bend — giving `O(n)`
+nodes rather than `O(n²)`, and optimal routes `O(n)` long rather than `O(n²)`. About ten
+times faster on a large diagram.
+
+## 8. What this changes about the plan
+
+**Two problems, and they were being treated as one.**
+
+**Layout** — batch, on a button press, and well specified. Proper layering with dummy
+vertices is BK's _precondition_, not an optimisation. Everything else follows from it: `δ`
+becomes per-pair, `ROW_SPACING` and `COLUMN_SPACING` stop existing as inputs, Rüegg's inner
+shift handles the port anchors this board already draws, and the four extremal layouts give
+the symmetry. Linear time, two published errata to avoid, one paper that is this exact
+diagram class.
+
+**Routing** — interactive, on the pointer path, and much larger. Defer it. After a layout
+with proper dummies most edges are short and proper; the current heuristic may be adequate
+everywhere except where a user has dragged something. That is a measurement to take before
+building a visibility graph, not an assumption to act on.
+
+**What comes out.** `LANE_PITCH`/`Lanes` becomes nudging's job and would be replaced rather
+than deleted. The band tier measured as changing nothing and is kept only as an ordering
+guarantee. The lexicographic scoring is worth keeping regardless of everything above: the
+weighted sum that shipped with lane assignment has a latent bug, since at a quarter weight
+300 units along another edge scores worse than 60 units through a card, so the router would
+cut a card to keep its line to itself.
+
+**Nothing in §8's plan is built.** The three patches described in the opening shipped as
+`3a9cfcd` (lane assignment) and `e825604` (lexicographic scoring, with the band tier). No
+dummy vertices, no per-pair separation, and `ROW_SPACING` is still 168.
+
+## 9. What would make this wrong
+
+- **If dragging turns out to dominate.** The case for fixing layout first is that a good
+  layout shrinks the routing problem. If most boards in use are hand-arranged, the layout
+  work buys a button nobody presses and the visibility graph is the real job. Nothing here
+  measures how often the layout button is used, because it shipped yesterday.
+- **If `δ = 24` is wrong.** Every derived spacing in §3 is `h + δ`, and `δ` is a look rather
+  than a fact. It is set to one grid step because `LANE_PITCH` and `GRID_STEP` are both 24;
+  no measurement says two lines 24 units apart read as two lines.
+- **If the badge band should not be reserved unconditionally.** `nodeHitBounds` reserves it
+  whether or not a badge draws, which is what stops routes jumping when the traffic slider
+  makes a finding appear. The cost is height on a board with no findings at all.
+- **If the four extremal layouts are not worth 4×.** BK's balancing is what produces its
+  symmetry, and the current single-pass placement has never been compared against it on
+  this corpus. It is linear either way, but it is four times a linear thing.
+- **The measurement is one design.** Nine nodes, ten edges, one topology. Every number in §2
+  is from `docs/scoping/testbeds/route-coverage.ts` over that design and nothing else.

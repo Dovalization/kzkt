@@ -271,6 +271,26 @@ entry's cost scales with the design. Also records what only the running app coul
 discarded on a tab switch and on a panel collapse, so nothing reached by clicking ever approaches
 the bound.
 
+**`scope-layered-layout.md` is the twentieth kind: three patches read back against the
+problem they were patching, which turned out to be one unsatisfiable constraint.** Dated
+2026-09-05. Lane assignment, graded obstacle costs and a wider `ROW_SPACING` were all
+shipped or drafted against defects found by building a design by hand — and all three are
+approximations to a separation constraint that `auto-layout.ts` states nowhere and cannot
+satisfy as written: `ROW_SPACING` is 168 and a node's DRAWN height is 175, so the rows
+overlap by seven units before an edge exists. Kept for three things. **The measurement
+contradicted the proposal twice** — the knee is 192 and not the 240 that had been
+recommended, and teaching the router about the badge band changed no route at all, with
+byte-identical output. **The card cut is a missing layout phase, not a routing bug**:
+`app → object` cuts `sql` by exactly one card width at every spacing, because the edge spans
+three layers with no dummy vertices to reserve it a row, which is the properness precondition
+Brandes–Köpf assumes and this code never established. And **the formulation has a name, a
+linear-time algorithm and a paper on this exact diagram class** — Rüegg et al. (GD 2015)
+extends Brandes–Köpf for nodes of differing size WITH ports, motivated by data-flow diagrams,
+and the 2020 erratum names two flaws to avoid, one of them undocumented before it. §7 records
+a claim made and withdrawn: interval-graph colouring is exact for the channel only until
+somebody drags a node, after which the general problem is back and `Lanes` is a first-fit
+approximation of what the literature calls nudging. Nothing in it is built.
+
 **`scope-competitor-replication.md` is the nineteenth kind: a competitor's example gallery rebuilt
 on our own registry, lesson by lesson.** Dated 2026-09-03. The three earlier another project notes read
 their code, read their engine and used both products; none ran their CONTENT through our solver.
