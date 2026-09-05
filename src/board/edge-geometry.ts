@@ -55,8 +55,10 @@ export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] =
   const from = sides?.fromSide ?? "right";
   const to = sides?.toSide ?? "left";
 
-  const leaving = step(start, from, ORTHOGONAL_STUB);
-  const arriving = step(end, to, ORTHOGONAL_STUB);
+  // The standoff is per END, because a fan of edges on one side nests rather
+  // than stacking every turn on one line — see `EdgeSides.fromStub`.
+  const leaving = step(start, from, sides?.fromStub ?? ORTHOGONAL_STUB);
+  const arriving = step(end, to, sides?.toStub ?? ORTHOGONAL_STUB);
 
   /*
    * The turns come from the ROUTER when it has thought about them.

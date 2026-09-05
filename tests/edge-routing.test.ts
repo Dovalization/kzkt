@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { edgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
 import type { EdgeEndpoint } from "@/board/edge-geometry";
@@ -275,6 +275,72 @@ describe("two edges over the same ground", () => {
     const halfway = ((positions.a?.y ?? 0) + (positions.farSink?.y ?? 0)) / 2;
 
     expect(corridors(alone)[0]).toBe(halfway);
+  });
+});
+
+describe("a fan arriving on one side", () => {
+  /*
+   * Every edge on a side used to stand one stub off its card, which put every
+   * turn on a single line hard against it — three edges into one node made
+   * three corners stacked inside twenty-four units, and read as a comb rather
+   * than as three separate approaches.
+   *
+   * Nesting them is what `libavoid` calls nudging. The offset depends on which
+   * OTHER edges chose that side, which is why it rides on the attachment: a
+   * caller that rebuilt `EdgeSides` field by field would silently drop it and
+   * draw a different line from the one the pointer tests against.
+   */
+  const positions: Record<string, Point> = {
+    one: { x: 0, y: -400 },
+    two: { x: 0, y: 0 },
+    three: { x: 0, y: 400 },
+    sink: { x: 800, y: 0 },
+  };
+
+  const fanIn: Design = {
+    ...design(positions),
+    edges: ["one", "two", "three"].map((from) => ({
+      id: `${from}-sink`,
+      from: { node: from },
+      to: { node: "sink" },
+      mode: "sync" as const,
+      fanout: 1,
+    })),
+  };
+
+  const standoffs = (document: Design): number[] =>
+    [...resolveEdgeAnchors(document, lookupIn(positions)).values()]
+      .map((attachment) => attachment.toStub ?? 0)
+      .sort((left, right) => left - right);
+
+  it("stands each one a little further off than the last", () => {
+    expect(new Set(standoffs(fanIn)).size).toBe(3);
+  });
+
+  it("steps them by the lane pitch", () => {
+    const [first, second, third] = standoffs(fanIn);
+
+    expect((second ?? 0) - (first ?? 0)).toBe(24);
+    expect((third ?? 0) - (second ?? 0)).toBe(24);
+  });
+
+  it("leaves a side carrying one edge exactly where it was", () => {
+    // Most sides carry one, and those must not move at all.
+    const alone: Design = { ...fanIn, edges: [fanIn.edges[0]] } as Design;
+
+    expect(standoffs(alone)).toEqual([ORTHOGONAL_STUB]);
+  });
+
+  it("draws the line the standoff says", () => {
+    // The attachment and the drawn path have to agree, which is the whole
+    // reason this is not a constant inside `edgePath`.
+    const anchors = resolveEdgeAnchors(fanIn, lookupIn(positions));
+    const drawn = [...anchors.values()].map((attachment) => {
+      const path = edgePath(attachment.from, attachment.to, attachment);
+      return Math.round(attachment.to.x - (path[path.length - 2]?.x ?? 0));
+    });
+
+    expect(drawn.sort((left, right) => left - right)).toEqual([24, 48, 72]);
   });
 });
 

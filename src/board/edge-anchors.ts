@@ -36,6 +36,23 @@ export interface EdgeSides {
    * answer: they all read the attachment.
    */
   via?: Point[];
+  /**
+   * How far each end stands off its card before turning, when it is not the
+   * plain `ORTHOGONAL_STUB`.
+   *
+   * **Nested, so a fan of edges arriving on one side stops reading as a comb.**
+   * Every edge on a side used to turn one stub out, which put every turn on a
+   * single line hard against the card — three edges into the Object Store made
+   * three corners stacked in twenty-four units. Standing each one a little
+   * further off than the last nests the approaches instead, which is what
+   * `libavoid` calls nudging.
+   *
+   * On the attachment for the reason `via` is: the offset depends on which
+   * OTHER edges chose that side, which `edgePath` cannot know from two points —
+   * and the renderer and the hit test have to agree about it to the world unit.
+   */
+  fromStub?: number;
+  toStub?: number;
 }
 
 export interface EdgeAttachment extends EdgeSides {
@@ -194,6 +211,7 @@ export function resolveEdgeAnchors(
   }, new Map());
 
   const placed = new Map<string, Point>();
+  const standoff = new Map<string, number>();
 
   bySide.forEach((sharing, key) => {
     const side = sharing[0]?.side ?? "right";
@@ -213,6 +231,10 @@ export function resolveEdgeAnchors(
         `${entry.edgeId}:${entry.end}`,
         pointOnSide(at, side, (index + 1) / (ordered.length + 1)),
       );
+      // Nested outward in the order the slots already run, so the approaches do
+      // not cross each other on their way in — the same ordering the slots use,
+      // for the same reason.
+      standoff.set(`${entry.edgeId}:${entry.end}`, ORTHOGONAL_STUB + index * STUB_PITCH);
     });
 
     // `key` is only the grouping identity; the side came off the claims.
@@ -339,13 +361,24 @@ export function resolveEdgeAnchors(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const leaving = step(from, fromSide, ORTHOGONAL_STUB);
-    const arriving = step(to, toSide, ORTHOGONAL_STUB);
+    const fromStub = standoff.get(`${edge.id}:from`) ?? ORTHOGONAL_STUB;
+    const toStub = standoff.get(`${edge.id}:to`) ?? ORTHOGONAL_STUB;
+    const leaving = step(from, fromSide, fromStub);
+    const arriving = step(to, toSide, toStub);
     const waypoints = design.routes?.[edge.id]?.via;
     const via =
       waypoints && waypoints.length > 0
         ? throughWaypoints(leaving, fromSide, waypoints, arriving)
-        : clearTurns(from, fromSide, to, toSide, cards, bands, lanes);
+        : clearTurns(
+            from,
+            fromSide,
+            to,
+            toSide,
+            { from: fromStub, to: toStub },
+            cards,
+            bands,
+            lanes,
+          );
 
     const drawn = [leaving, ...via, arriving];
     drawn.forEach((point, index) => {
@@ -353,7 +386,7 @@ export function resolveEdgeAnchors(
       if (previous) claimLane(lanes, previous, point);
     });
 
-    return attachments.set(edge.id, { from, fromSide, to, toSide, via });
+    return attachments.set(edge.id, { from, fromSide, to, toSide, via, fromStub, toStub });
   }, new Map());
 }
 
@@ -378,6 +411,15 @@ const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
  * one. A grid step: the same ladder every position snaps to.
  */
 const LANE_PITCH = 24;
+
+/**
+ * How much further out each successive edge on a side turns.
+ *
+ * The same step as `LANE_PITCH`, and for the same reason: two parallel runs a
+ * grid step apart read as two. A side carrying one edge is unaffected, which is
+ * most of them.
+ */
+const STUB_PITCH = LANE_PITCH;
 
 /**
  * How far either way the cross-axis corridor is searched, in `LANE_PITCH` steps.
@@ -524,12 +566,13 @@ const clearTurns = (
   fromSide: Side,
   to: Point,
   toSide: Side,
+  stubs: { from: number; to: number },
   obstacles: readonly WorldRect[],
   bands: readonly WorldRect[],
   lanes: Lanes,
 ): Point[] => {
-  const leaving = step(from, fromSide, ORTHOGONAL_STUB);
-  const arriving = step(to, toSide, ORTHOGONAL_STUB);
+  const leaving = step(from, fromSide, stubs.from);
+  const arriving = step(to, toSide, stubs.to);
   const isOnVerticalAxis = isVertical(fromSide);
   const along = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
 

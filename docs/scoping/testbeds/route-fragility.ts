@@ -53,11 +53,7 @@ const coverage = (design: Design) => {
     (total, edge) => {
       const attachment = anchors.get(edge.id);
       if (!attachment) return total;
-      const path = edgePath(attachment.from, attachment.to, {
-        fromSide: attachment.fromSide,
-        toSide: attachment.toSide,
-        ...(attachment.via ? { via: attachment.via } : {}),
-      });
+      const path = edgePath(attachment.from, attachment.to, attachment);
 
       return path.reduce((running, point, index) => {
         const previous = path[index - 1];
@@ -119,11 +115,7 @@ const perEdge = (design: Design) => {
   return design.edges.flatMap((edge) => {
     const attachment = anchors.get(edge.id);
     if (!attachment) return [];
-    const path = edgePath(attachment.from, attachment.to, {
-      fromSide: attachment.fromSide,
-      toSide: attachment.toSide,
-      ...(attachment.via ? { via: attachment.via } : {}),
-    });
+    const path = edgePath(attachment.from, attachment.to, attachment);
     const cut = path.reduce((total, point, index) => {
       const previous = path[index - 1];
       if (!previous) return total;

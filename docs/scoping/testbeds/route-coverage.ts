@@ -105,11 +105,7 @@ const routed = (design: Design) => {
     return [
       {
         edge,
-        path: edgePath(attachment.from, attachment.to, {
-          fromSide: attachment.fromSide,
-          toSide: attachment.toSide,
-          ...(attachment.via ? { via: attachment.via } : {}),
-        }),
+        path: edgePath(attachment.from, attachment.to, attachment),
       },
     ];
   });
