@@ -42,6 +42,15 @@ export interface PendingConnection {
   fromSide: EdgeSide;
   /** WORLD, not screen — the line is routed the way a real edge is routed. */
   toWorld: Point;
+  /**
+   * The side it will arrive by, when the loose end is on an anchor.
+   *
+   * Absent while it is over open board, where there is nothing to arrive at and
+   * `arrivingSide` guessing from the direction of travel is the best available
+   * answer. Present, it is not a guess at all — it is the side the release will
+   * pin, so the preview bends into the card exactly where the edge will.
+   */
+  toSide?: EdgeSide;
 }
 
 /** A world-space rectangle as a closed screen path. Every face part is one. */
@@ -777,7 +786,7 @@ export const renderOverlay = (
    */
   const path = edgePath(pending.fromWorld, pending.toWorld, {
     fromSide: pending.fromSide,
-    toSide: arrivingSide(pending.fromWorld, pending.toWorld),
+    toSide: pending.toSide ?? arrivingSide(pending.fromWorld, pending.toWorld),
   }).map((point) => projector.project(point));
 
   const [head] = path;

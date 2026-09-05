@@ -14,7 +14,13 @@ import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
-import { type ScreenRect, toScreenRect } from "@/board/picking";
+import {
+  candidateReach,
+  candidateSideAt,
+  type EdgeSide,
+  type ScreenRect,
+  toScreenRect,
+} from "@/board/picking";
 import { createProjector } from "@/board/projection";
 import { selectNodes } from "@/board/store";
 import {
@@ -79,7 +85,62 @@ const reconnectingEdge = (gesture: Gesture): string | undefined => {
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? toScreenRect(gesture.fromScreen, gesture.toScreen) : undefined;
 
+/**
+ * The anchor the pointer is on, if it is on one.
+ *
+ * **What the line will ACTUALLY attach to, which is what a preview owes the
+ * reader.** Ended at the raw pointer, the pending line ran under the card it was
+ * aimed at and vanished there — every card on the board wearing four dots and
+ * nothing saying which of them you were about to get. Snapped, the line jumps
+ * between anchors as the pointer crosses them, so the choice is drawn before it
+ * is made rather than discovered after the drop.
+ *
+ * The same `candidateSideAt` and the same reach the DROP uses, so what the line
+ * points at and what the release writes cannot come apart.
+ */
+const anchorUnder = (
+  world: Point,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  projector: Projector,
+): { point: Point; side: EdgeSide } | undefined => {
+  const positions = resolvePositions(design);
+  const lookup = (id: string) => {
+    const position = positions.get(id);
+    if (!position) return undefined;
+
+    const node = nodeById(design, id);
+    return { position, component: node ? components.get(node.component) : undefined };
+  };
+  const reach = candidateReach(projector, world);
+
+  return design.nodes.reduce<{ point: Point; side: EdgeSide } | undefined>((found, node) => {
+    if (found) return found;
+
+    const anchors = candidateAnchors(lookup, node.id);
+    const side = candidateSideAt(anchors, world, reach);
+    const anchor = side ? anchors.find((each) => each.side === side) : undefined;
+
+    return anchor ? { point: anchor.point, side: anchor.side } : undefined;
+  }, undefined);
+};
+
 /** The rubber band starts at the port it was pulled from, not the node's centre. */
+/** Where the loose end is pointing: the anchor under it, else the ground itself. */
+const aimedAt = (
+  toScreen: Point,
+  design: DesignStore,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  projector: Projector,
+): { toWorld: Point; toSide?: EdgeSide } | undefined => {
+  const world = projector.unprojectGround(toScreen);
+  if (!world) return undefined;
+
+  const anchor = anchorUnder(world, design.getState().design, components, projector);
+
+  return anchor ? { toWorld: anchor.point, toSide: anchor.side } : { toWorld: world };
+};
+
 const pendingConnection = (
   gesture: Gesture,
   design: DesignStore,
@@ -99,7 +160,7 @@ const pendingConnection = (
           side: gesture.fromSide,
           // Unprojected here, because the router works in world units — the same
           // ones a committed edge is routed in.
-          toWorld: projector.unprojectGround(gesture.toScreen),
+          ...aimedAt(gesture.toScreen, design, components, projector),
         }
       : // An end picked up off an existing edge draws the same line from the end
         // that stayed put — the third gesture to share this shape.
@@ -107,7 +168,7 @@ const pendingConnection = (
         ? {
             node: gesture.anchorNode,
             side: gesture.anchorSide,
-            toWorld: projector.unprojectGround(gesture.toScreen),
+            ...aimedAt(gesture.toScreen, design, components, projector),
           }
         : gesture.kind === "placing" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
@@ -131,7 +192,12 @@ const pendingConnection = (
     (each) => each.side === from.side,
   );
 
-  return { fromWorld: anchor?.point ?? position, fromSide: from.side, toWorld: from.toWorld };
+  return {
+    fromWorld: anchor?.point ?? position,
+    fromSide: from.side,
+    toWorld: from.toWorld,
+    ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
+  };
 };
 
 /**
