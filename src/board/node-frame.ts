@@ -1,4 +1,4 @@
-import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
+import { LABEL_HEIGHT, NODE_FOOTPRINT, nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
 
@@ -250,6 +250,17 @@ export const statusBadgeGroupBounds = (
  * It no longer reaches LEFT. It did, for the replica pill in the margin, and the count
  * is a body row now.
  */
+/**
+ * How tall a node is on the board — the card, its name above, its marks below.
+ *
+ * The same extent `nodeHitBounds` reserves for the pointer, as a number rather
+ * than a rectangle, because the layout needs a SIZE and has no position yet.
+ * One derivation, so the thing that decides where a node goes and the thing that
+ * decides what it covers cannot drift.
+ */
+export const drawnNodeHeight = (): number =>
+  NODE_FOOTPRINT.height + LABEL_STACK_HEIGHT + BAND.gap + BAND.radius * 2;
+
 export const nodeHitBounds = (position: Point): WorldRect => {
   const card = nodeBounds(position);
 

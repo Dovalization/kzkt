@@ -219,9 +219,36 @@ weighted sum that shipped with lane assignment has a latent bug, since at a quar
 300 units along another edge scores worse than 60 units through a card, so the router would
 cut a card to keep its line to itself.
 
-**Nothing in §8's plan is built.** The three patches described in the opening shipped as
-`3a9cfcd` (lane assignment) and `e825604` (lexicographic scoring, with the band tier). No
-dummy vertices, no per-pair separation, and `ROW_SPACING` is still 168.
+The three patches described in the opening shipped as `3a9cfcd` (lane assignment) and
+`e825604` (lexicographic scoring, with the band tier).
+
+**Built 2026-09-05, same day.** §8's layout half is done and §8's routing half is not.
+`layeredLayout` subdivides every edge spanning more than one column, orders the bends
+against the nodes beside them, and spaces each column from its items' own drawn extents —
+`ROW_SPACING` and `COLUMN_SPACING` are gone as inputs, replaced by a `rowGap` and a
+`columnGap` between what things actually draw. The bend chain becomes `EdgeRoute.via`,
+which had been in the schema since Phase 45, written by the file format, and **read by
+nothing**: `resolveEdgeAnchors` walks a staircase through declared waypoints now, so the
+field reaches the drawing.
+
+Re-measured on the same design, with the same instrument:
+
+```
+GAP   channel   band crossed   card cut   cutting
+0          0           768          0
+12        12             0          0
+24        24           110          0
+48        48           110          0
+96        96           110          0
+```
+
+**Card cut is zero at every gap.** `app → object` no longer crosses `sql`; it drops into
+the row its bends reserved and passes 51 world units clear. The 110 units of band crossing
+that survive are the stub residue §2 identified, which no spacing removes and properness
+does not touch.
+
+The interactive router is untouched, deliberately — §8's argument was that a good layout
+shrinks the routing problem, and the 110 is what is left of it on this design.
 
 ## 9. What would make this wrong
 
@@ -239,4 +266,8 @@ dummy vertices, no per-pair separation, and `ROW_SPACING` is still 168.
   symmetry, and the current single-pass placement has never been compared against it on
   this corpus. It is linear either way, but it is four times a linear thing.
 - **The measurement is one design.** Nine nodes, ten edges, one topology. Every number in §2
-  is from `docs/scoping/testbeds/route-coverage.ts` over that design and nothing else.
+  and §8 is from `docs/scoping/testbeds/route-coverage.ts` over that design and nothing else.
+- **Long edges are not straightened.** A chain of bends gets its row per column from that
+  column's own barycentre, so a long edge can come out as a staircase rather than a straight
+  line. Brandes–Köpf aligns a chain into one block and gives it one coordinate, which is what
+  §4 buys and this build does not.

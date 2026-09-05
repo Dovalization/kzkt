@@ -128,7 +128,7 @@ export function importTraces(
   // Laid out from the topology the trace just described. Without this every
   // imported design falls to `board/layout.ts`'s one-row safety net, which is
   // unreadable past about six services.
-  const design: Design = { ...placed, layout: layeredLayout(placed) };
+  const design: Design = { ...placed, ...layeredLayout(placed) };
   const observed = observedTimings(spans, design, components);
 
   return { design: withMeasuredServiceTimes(design, observed), skipped, observed };

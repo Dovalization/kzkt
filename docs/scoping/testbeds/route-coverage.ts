@@ -9,16 +9,16 @@
 //   pnpm exec tsx docs/scoping/testbeds/route-coverage.ts          # the table
 //   pnpm exec tsx docs/scoping/testbeds/route-coverage.ts 192 svg  # one drawing
 //
-// `ROW_SPACING` is varied WITHOUT editing the constant: every `y` that
-// `layeredLayout` emits is a multiple of ROW_SPACING / 2 — the column centring
-// is the only half-step — so scaling `y` uniformly is exactly the layout that
-// constant would have produced. See `docs/scoping/scope-layered-layout.md`.
-import { layeredLayout } from "kzkt/design/auto-layout";
+// There is no ROW_SPACING to vary any more: the gap between two items comes from
+// their own drawn extents plus `rowGap`, which is what this sweeps instead. See
+// `docs/scoping/scope-layered-layout.md`, and note that its §2 table is the
+// BEFORE — taken against the constant this replaced.
+import { DEFAULT_LAYOUT_OPTIONS, layeredLayout } from "kzkt/design/auto-layout";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
-import { nodeHitBounds } from "@/board/node-frame";
+import { drawnNodeHeight, nodeHitBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 
 import type { Point, WorldRect } from "@/board/projection";
@@ -65,16 +65,14 @@ const BASE: Design = {
 
 const components = loadComponentRegistry();
 
-const atRowSpacing = (rowSpacing: number): Design => {
-  const laid = layeredLayout(BASE);
-  const scale = rowSpacing / 168;
+const atRowSpacing = (rowGap: number): Design => {
+  const laid = layeredLayout(BASE, {
+    ...DEFAULT_LAYOUT_OPTIONS,
+    nodeSize: { width: 192, height: drawnNodeHeight() },
+    rowGap,
+  });
 
-  return {
-    ...BASE,
-    layout: Object.fromEntries(
-      Object.entries(laid).map(([id, hint]) => [id, { x: hint.x, y: hint.y * scale }]),
-    ),
-  };
+  return { ...BASE, ...laid };
 };
 
 /** `edge-anchors.ts`'s own overlap measure, copied so this reads one number. */
@@ -215,13 +213,13 @@ if (format === "svg") {
   console.log(
     `card face 192 x ${String(CARD_HEIGHT)}, drawn footprint 192 x ${String(FOOTPRINT_HEIGHT)}\n`,
   );
-  console.log("ROW   channel   band crossed   card cut   cutting");
-  [168, 192, 216, 240, 264].forEach((rowSpacing) => {
-    const { throughCard, band, cutting } = coverage(atRowSpacing(rowSpacing));
+  console.log("GAP   channel   band crossed   card cut   cutting");
+  [0, 12, 24, 48, 96].forEach((rowGap) => {
+    const { throughCard, band, cutting } = coverage(atRowSpacing(rowGap));
     console.log(
       [
-        String(rowSpacing).padEnd(5),
-        String(rowSpacing - FOOTPRINT_HEIGHT).padStart(7),
+        String(rowGap).padEnd(5),
+        String(rowGap).padStart(7),
         String(Math.round(band)).padStart(14),
         String(Math.round(throughCard)).padStart(11),
         `   ${cutting.join(", ")}`,

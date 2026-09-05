@@ -28,8 +28,9 @@ const design = (nodes: string[], edges: Edge[]): Design => ({
 });
 
 const laid = (nodes: string[], edges: Edge[]) => {
-  const positions = layeredLayout(design(nodes, edges));
+  const { layout: positions, routes } = layeredLayout(design(nodes, edges));
   return {
+    routes,
     x: (id: string) => positions[id]?.x ?? 0,
     /**
      * How far DOWN the board a node sits — world `y` negated.
@@ -119,6 +120,85 @@ describe("the async band", () => {
     const { down } = laid(["a", "b", "c"], [edge("ab", "a", "b"), edge("bc", "b", "c")]);
 
     expect(new Set([down("a"), down("b"), down("c")]).size).toBe(1);
+  });
+});
+
+describe("properness", () => {
+  /*
+   * The defect this phase exists for. `a → c` spans two columns with `b` sitting
+   * in the one between, both endpoints on the same row — so both stubs are
+   * horizontal, the Z degenerates to a straight line, and no router can help:
+   * `clearTurns` searches where the middle run sits and no value of it lifts the
+   * horizontal legs off the row `b` is on.
+   */
+  const spanning = () =>
+    laid(["a", "b", "c"], [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")]);
+
+  it("gives a long edge waypoints", () => {
+    expect(spanning().routes["ac"]?.via ?? []).not.toHaveLength(0);
+  });
+
+  it("routes them clear of the node in between", () => {
+    const { routes, down } = spanning();
+    const corridor = (routes["ac"]?.via ?? []).map((point) => -point.y);
+
+    expect(corridor.length).toBeGreaterThan(0);
+    corridor.forEach((at) => {
+      expect(at).not.toBe(down("b"));
+    });
+  });
+
+  it("leaves a proper edge to the router", () => {
+    // One column apart, so there is nothing to pass through and nothing to say.
+    expect(laid(["a", "b"], [edge("ab", "a", "b")]).routes["ab"]).toBeUndefined();
+  });
+
+  it("reserves the bend a slot, which moves the node beside it", () => {
+    // The bend is an item in `b`'s column, so `b` is no longer alone in it and
+    // no longer sits on the centre line. That displacement IS the reservation.
+    const alone = laid(["a", "b", "c"], [edge("ab", "a", "b"), edge("bc", "b", "c")]);
+    const shared = spanning();
+
+    expect(alone.down("b")).toBe(alone.down("a"));
+    expect(shared.down("b")).not.toBe(shared.down("a"));
+  });
+
+  it("writes nothing for an edge that runs backwards", () => {
+    // A cut cycle leaves an edge pointing at a lower column, with no columns
+    // between its ends to pass through.
+    const { routes } = laid(["a", "b"], [edge("ab", "a", "b"), edge("ba", "b", "a")]);
+
+    expect(routes["ba"]).toBeUndefined();
+  });
+});
+
+describe("separation", () => {
+  const NODE_HEIGHT = 175;
+  const GAP = 24;
+
+  it("spaces two nodes by what they draw, plus the gap", () => {
+    const { down } = laid(
+      ["hub", "one", "two"],
+      [edge("h1", "hub", "one"), edge("h2", "hub", "two")],
+    );
+
+    expect(down("two") - down("one")).toBe(NODE_HEIGHT + GAP);
+  });
+
+  it("spaces a node from a bend by less, because a bend is a line", () => {
+    /*
+     * The whole reason there is no row-spacing constant. A bend reserves a line
+     * and a node reserves a card, so `(h₁ + h₂) / 2 + gap` is 199 between two
+     * nodes and 111.5 between a node and a bend. One constant cannot be both.
+     */
+    const { down, routes } = laid(
+      ["a", "b", "c"],
+      [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")],
+    );
+    const corridor = (routes["ac"]?.via ?? []).map((point) => -point.y);
+    const bend = corridor[Math.floor(corridor.length / 2)] ?? 0;
+
+    expect(Math.abs(bend - down("b"))).toBe(NODE_HEIGHT / 2 + GAP);
   });
 });
 

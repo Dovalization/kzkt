@@ -84,7 +84,7 @@ const design: Design = {
 
 describe("arrangeByFlow", () => {
   it("puts a chain in call order, left to right", () => {
-    const moved = arrangeByFlow(design, positions, ids);
+    const { moved } = arrangeByFlow(design, positions, ids);
     const [a, b, c] = ids.map((id) => moved.get(id)?.x ?? 0);
     expect(a).toBeLessThan(b ?? 0);
     expect(b ?? 0).toBeLessThan(c ?? 0);
@@ -95,7 +95,7 @@ describe("arrangeByFlow", () => {
    * cluster to the origin is what makes an arrange unusable on a subset.
    */
   it("keeps the selection where it already was", () => {
-    const moved = arrangeByFlow(design, positions, ids);
+    const { moved } = arrangeByFlow(design, positions, ids);
     const before = [...positions.values()];
     const after = [...moved.values()];
     const centre = (points: Point[], axis: "x" | "y") =>

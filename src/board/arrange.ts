@@ -1,9 +1,10 @@
-import { layeredLayout } from "kzkt/design/auto-layout";
+import { DEFAULT_LAYOUT_OPTIONS, layeredLayout } from "kzkt/design/auto-layout";
 
+import { drawnNodeHeight } from "./node-frame";
 import { NODE_FOOTPRINT } from "./node-geometry";
 
 import type { Point } from "./projection";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeRoute } from "kzkt/design/design";
 
 /**
  * Moving a set of nodes into a shape somebody meant.
@@ -127,17 +128,27 @@ export function distributeNodes(
  * would put every selected node at the same depth as its outside caller, which
  * collapses the very structure the arrange is meant to reveal.
  */
+export interface FlowArrangement {
+  moved: Map<string, Point>;
+  /**
+   * Waypoints for the edges the layout had to subdivide, in the same world the
+   * positions are in — so they are translated by the same offset, or an edge
+   * would be routed through where its nodes used to be.
+   */
+  routes: Map<string, EdgeRoute>;
+}
+
 export function arrangeByFlow(
   design: Design,
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
-): Map<string, Point> {
+): FlowArrangement {
   const within = new Set(nodeIds);
   const placed = nodeIds.flatMap((id) => {
     const at = positions.get(id);
     return at ? [{ id, at }] : [];
   });
-  if (placed.length < 2) return new Map();
+  if (placed.length < 2) return { moved: new Map(), routes: new Map() };
 
   const subgraph: Design = {
     ...design,
@@ -145,19 +156,32 @@ export function arrangeByFlow(
     edges: design.edges.filter((edge) => within.has(edge.from.node) && within.has(edge.to.node)),
   };
 
-  const laid = layeredLayout(subgraph);
+  const laid = layeredLayout(subgraph, {
+    ...DEFAULT_LAYOUT_OPTIONS,
+    // What a node DRAWS, which is not its card: the name sits above it and the
+    // status marks below. `node-frame.ts` measures the same thing for the
+    // pointer, and a layout that reserved only the card would overlap both.
+    nodeSize: { width: NODE_FOOTPRINT.width, height: drawnNodeHeight() },
+  });
   const toCentre = (points: readonly Point[]): Point => ({
     x: (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2,
     y: (Math.min(...points.map((p) => p.y)) + Math.max(...points.map((p) => p.y))) / 2,
   });
 
   const before = toCentre(placed.map(({ at }) => at));
-  const after = toCentre(Object.values(laid));
+  const after = toCentre(Object.values(laid.layout));
+  const shift = (point: Point): Point => ({
+    x: point.x + before.x - after.x,
+    y: point.y + before.y - after.y,
+  });
 
-  return new Map(
-    Object.entries(laid).map(([id, hint]) => [
-      id,
-      { x: hint.x + before.x - after.x, y: hint.y + before.y - after.y },
-    ]),
-  );
+  return {
+    moved: new Map(Object.entries(laid.layout).map(([id, hint]) => [id, shift(hint)])),
+    routes: new Map(
+      Object.entries(laid.routes).map(([id, route]) => [
+        id,
+        { ...route, ...(route.via ? { via: route.via.map(shift) } : {}) },
+      ]),
+    ),
+  };
 }

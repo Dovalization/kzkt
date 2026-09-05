@@ -117,7 +117,7 @@ export function importManifests(idFactory: () => string, manifestText: string): 
 
   // The same gap the trace importer had: no `layout` means every node lands in
   // one row, which stops being readable at about six services.
-  const design: Design = { ...placed, layout: layeredLayout(placed) };
+  const design: Design = { ...placed, ...layeredLayout(placed) };
 
   // A manifest states desired state, never observed behaviour: there is no
   // duration anywhere in a Deployment. Empty rather than optional, so a reader

@@ -257,3 +257,53 @@ describe("two edges over the same ground", () => {
     expect(corridors(alone)[0]).toBe(halfway);
   });
 });
+
+describe("declared waypoints", () => {
+  /*
+   * `EdgeRoute.via` has been in the schema since Phase 45 and the file format
+   * has been writing it; until the layout learned to subdivide, nothing read it
+   * back. It is the one thing that can put a line where `clearTurns` has no
+   * freedom to reach — a single free coordinate cannot lift a route off the row
+   * both its endpoints sit on.
+   */
+  const positions: Record<string, Point> = { a: { x: 0, y: 0 }, b: { x: 900, y: 0 } };
+
+  const withVia = (via?: Point[]): Design => ({
+    ...design(positions),
+    ...(via ? { routes: { "a-b": { via } } } : {}),
+  });
+
+  const pathOf = (document: Design): Point[] => {
+    const [attachment] = [...resolveEdgeAnchors(document, lookupIn(positions)).values()];
+    if (!attachment) throw new Error("the one edge should have an attachment");
+    return edgePath(attachment.from, attachment.to, {
+      fromSide: attachment.fromSide,
+      toSide: attachment.toSide,
+      ...(attachment.via ? { via: attachment.via } : {}),
+    });
+  };
+
+  it("takes the drawn line through a declared point", () => {
+    const detour = { x: 450, y: -400 };
+    const path = pathOf(withVia([detour]));
+
+    expect(path).toContainEqual(detour);
+  });
+
+  it("stays orthogonal through it", () => {
+    // Every segment on one axis, which is what the staircase construction is
+    // for: a waypoint off both stubs' lines needs a turn before it, not a
+    // diagonal.
+    const path = pathOf(withVia([{ x: 450, y: -400 }]));
+
+    path.forEach((point, index) => {
+      const previous = path[index - 1];
+      if (!previous) return;
+      expect(point.x === previous.x || point.y === previous.y).toBe(true);
+    });
+  });
+
+  it("leaves an edge with none to the router", () => {
+    expect(pathOf(withVia())).toEqual(pathOf(withVia([])));
+  });
+});

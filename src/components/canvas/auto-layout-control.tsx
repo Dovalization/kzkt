@@ -2,16 +2,13 @@
 
 import { Workflow } from "lucide-react";
 
-import { arrangeByFlow } from "@/board/arrange";
-import { movesTo } from "@/board/interaction/move-command";
+import { arrangeCommands } from "@/board/interaction/arrange-commands";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteractionStore } from "./interaction-provider";
-
-import type { Command } from "kzkt/design/history";
 
 /**
  * The whole design, laid out by the calls between its nodes.
@@ -50,18 +47,12 @@ export function AutoLayoutControl() {
 
   const layOut = () => {
     const { design, dispatch } = store.getState();
-    const positions = resolvePositions(design);
-    const laid = arrangeByFlow(
+    const commands = arrangeCommands(
       design,
-      positions,
+      resolvePositions(design),
       design.nodes.map((node) => node.id),
+      interaction.getState().snapStep,
     );
-    const moves = movesTo(design, positions, laid, interaction.getState().snapStep);
-    const unpinned: Command[] = Object.keys(design.routes ?? {}).map((edgeId) => ({
-      op: "unsetEdgeRoute",
-      edgeId,
-    }));
-    const commands = [...moves, ...unpinned];
 
     if (commands.length === 0) return;
     dispatch({ op: "batch", label: "arranged by flow", commands }, "arranged by flow");

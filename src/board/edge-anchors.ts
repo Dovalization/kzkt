@@ -267,6 +267,48 @@ export function resolveEdgeAnchors(
   // it took. Order-dependent by construction — see `Lanes`.
   const lanes: Lanes = { horizontal: new Map(), vertical: new Map() };
 
+  /**
+   * The turns that walk a path through a set of declared waypoints.
+   *
+   * `EdgeRoute.via` has been in the schema since Phase 45, is written by the
+   * file format, and until now was read by nothing — the field existed and the
+   * board drew as though it did not. It is what `layeredLayout` writes for an
+   * edge it had to subdivide, and it is the one thing that can put a line
+   * somewhere the router has no freedom to reach: `clearTurns` searches a single
+   * coordinate, so two nodes on the same row give it no way around whatever sits
+   * between them.
+   *
+   * A staircase, alternating axes: the first move follows the departing stub's
+   * own axis, and each waypoint is reached by travelling to its far coordinate
+   * and then turning onto it. `dedupe` in `edgePath` removes the turns that land
+   * on a point already there, so a waypoint already on the path costs nothing.
+   */
+  const throughWaypoints = (
+    leaving: Point,
+    fromSide: Side,
+    waypoints: readonly Point[],
+    arriving: Point,
+  ): Point[] => {
+    const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(
+      ({ at, isHorizontal, turns }, waypoint) => ({
+        at: waypoint,
+        isHorizontal: !isHorizontal,
+        turns: [
+          ...turns,
+          isHorizontal ? { x: waypoint.x, y: at.y } : { x: at.x, y: waypoint.y },
+          waypoint,
+        ],
+      }),
+      { at: leaving, isHorizontal: !isVertical(fromSide), turns: [] },
+    );
+
+    // Back onto the arriving stub's own line, on whichever axis is free.
+    return [
+      ...walked.turns,
+      walked.isHorizontal ? { x: arriving.x, y: walked.at.y } : { x: walked.at.x, y: arriving.y },
+    ];
+  };
+
   return design.edges.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
     const from = placed.get(`${edge.id}:from`);
     const to = placed.get(`${edge.id}:to`);
@@ -274,7 +316,16 @@ export function resolveEdgeAnchors(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const via = clearTurns(from, fromSide, to, toSide, cards, bands, lanes);
+    const waypoints = design.routes?.[edge.id]?.via;
+    const via =
+      waypoints && waypoints.length > 0
+        ? throughWaypoints(
+            step(from, fromSide, ORTHOGONAL_STUB),
+            fromSide,
+            waypoints,
+            step(to, toSide, ORTHOGONAL_STUB),
+          )
+        : clearTurns(from, fromSide, to, toSide, cards, bands, lanes);
     const drawn = [
       step(from, fromSide, ORTHOGONAL_STUB),
       ...via,

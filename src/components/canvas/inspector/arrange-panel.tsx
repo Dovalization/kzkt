@@ -12,13 +12,8 @@ import {
   Workflow,
 } from "lucide-react";
 
-import {
-  type AlignEdge,
-  alignNodes,
-  arrangeByFlow,
-  type DistributeAxis,
-  distributeNodes,
-} from "@/board/arrange";
+import { type AlignEdge, alignNodes, type DistributeAxis, distributeNodes } from "@/board/arrange";
+import { arrangeCommands } from "@/board/interaction/arrange-commands";
 import { movesTo } from "@/board/interaction/move-command";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
@@ -110,6 +105,20 @@ export function ArrangePanel() {
     store.getState().dispatch({ op: "batch", label, commands }, label);
   };
 
+  const arrange = (): void => {
+    const { design } = store.getState();
+    const label = "arranged by flow";
+    const commands = arrangeCommands(
+      design,
+      resolvePositions(design),
+      nodeIds,
+      interaction.getState().snapStep,
+    );
+
+    if (commands.length === 0) return;
+    store.getState().dispatch({ op: "batch", label, commands }, label);
+  };
+
   return (
     <div className="flex flex-col gap-4 p-4">
       <div>
@@ -158,17 +167,7 @@ export function ArrangePanel() {
         </div>
       </TooltipProvider>
 
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        onClick={() => {
-          apply(
-            (design, positions) => arrangeByFlow(design, positions, nodeIds),
-            "arranged by flow",
-          );
-        }}
-      >
+      <Button variant="outline" size="sm" className="self-start" onClick={arrange}>
         <Workflow aria-hidden />
         Arrange by flow
       </Button>
