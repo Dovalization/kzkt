@@ -23,6 +23,11 @@ import { cn } from "@/shared/utils/cn";
  *
  * Segments share edges and the group owns the border, which is what makes it
  * read as one object rather than as buttons that happen to be adjacent.
+ *
+ * Sized by its labels rather than by whatever holds it. A mode switch with two
+ * short words in it, stretched across a panel, reads as a thing with something
+ * missing from the middle — and the widths then say nothing, since they are the
+ * container's rather than the options'.
  */
 
 function SegmentedControl({ className, ...props }: RadioGroupPrimitive.Props) {
@@ -30,7 +35,7 @@ function SegmentedControl({ className, ...props }: RadioGroupPrimitive.Props) {
     <RadioGroupPrimitive
       data-slot="segmented-control"
       className={cn(
-        "inline-flex w-full items-stretch rounded-lg border border-input bg-muted/40 p-0.5",
+        "inline-flex w-fit items-stretch rounded-lg border border-input bg-muted/40 p-0.5",
         className,
       )}
       {...props}
@@ -43,7 +48,7 @@ function SegmentedControlItem({ className, children, ...props }: RadioPrimitive.
     <RadioPrimitive.Root
       data-slot="segmented-control-item"
       className={cn(
-        "flex-1 rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none",
+        "rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none",
         "transition-colors hover:text-foreground",
         "focus-visible:ring-3 focus-visible:ring-ring/50",
         // The chosen segment is the one that looks like a surface; the rest are
