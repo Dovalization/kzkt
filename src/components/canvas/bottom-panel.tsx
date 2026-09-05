@@ -7,6 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
+import { setBottomPanelOpen, useIsBottomPanelOpen } from "./board-preferences";
 import { useRepositoryBinding } from "./design-provider";
 import { useFindings } from "./findings-provider";
 import { HistoryPanel } from "./history-panel";
@@ -83,7 +84,9 @@ export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
    * entirely.
    */
   const [activeId, setActiveId] = useState<TabId>("issues");
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // Remembered rather than local: collapsing this to see the board did not mean
+  // "until I refresh". See `board-preferences.ts`.
+  const isCollapsed = !useIsBottomPanelOpen();
 
   const value = useMemo<BottomPanelState & { isCollapsed: boolean; toggleCollapsed: () => void }>(
     () => ({
@@ -93,10 +96,10 @@ export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
       // getting nothing back reads as a dead control.
       select: (id: TabId) => {
         setActiveId(id);
-        setIsCollapsed(false);
+        setBottomPanelOpen(true);
       },
       toggleCollapsed: () => {
-        setIsCollapsed((collapsed) => !collapsed);
+        setBottomPanelOpen(isCollapsed);
       },
     }),
     [activeId, isCollapsed],

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
 
+import { setOpensInspectorOnSelect, useOpensInspectorOnSelect } from "./board-preferences";
 import { BottomPanel, BottomPanelProvider } from "./bottom-panel";
 import { CanvasProviders } from "./canvas-providers";
 import { Inspector } from "./inspector";
@@ -175,16 +176,26 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
   // empty panel over a quarter of the board is worse than no panel.
   const [isOpen, setIsOpen] = useState(false);
   const [lastSubject, setLastSubject] = useState(hasSubject);
+  // Whether a selection should bring it BACK, which the session already honoured
+  // between selections and lost on every reload. See `board-preferences.ts`.
+  const opensOnSelect = useOpensInspectorOnSelect();
 
   if (lastSubject !== hasSubject) {
     setLastSubject(hasSubject);
-    setIsOpen(hasSubject);
+    setIsOpen(hasSubject && opensOnSelect);
   }
+
+  const onOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    // Only while there is something to show. Closing on a bare board is the
+    // panel getting out of the way, not an instruction about future selections.
+    if (hasSubject) setOpensInspectorOnSelect(open);
+  };
 
   return (
     <SidebarProvider
       open={isOpen}
-      onOpenChange={setIsOpen}
+      onOpenChange={onOpenChange}
       style={SIDEBAR_STYLE}
       className="h-full min-h-0 flex-col"
     >
