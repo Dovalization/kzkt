@@ -1,7 +1,7 @@
 import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edge-geometry";
 import { resolvePositions } from "./layout";
 import { nodeHitBounds } from "./node-frame";
-import { nodeBounds } from "./node-geometry";
+import { NODE_FOOTPRINT, nodeBounds } from "./node-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
@@ -61,7 +61,7 @@ export interface EdgeAttachment extends EdgeSides {
 }
 
 /**
- * The side of a card that faces a point, by whichever direction reaches furthest.
+ * The side of a card that faces a point.
  *
  * **Nothing overrides this, which is the whole of how a side gets chosen.** A
  * table of which sides each archetype would attach on sat here and is gone: it
@@ -78,13 +78,37 @@ export interface EdgeAttachment extends EdgeSides {
  * — `storage.sql` declares no `out` and must still be able to feed a search
  * index. Invariant 7.
  *
- * `left`/`right` lead so an exact diagonal takes a side rather than a corner.
+ * **A vertical pair only when the cards actually sit above one another.** It was
+ * whichever direction reached furthest, on the centres — and that made the
+ * choice depend on a distance rather than on a relationship. Two nodes a column
+ * apart got `right`/`left` until something pushed one of them far enough down,
+ * and then the same edge flipped to `bottom`/`top` without its own ends having
+ * moved relative to each other.
+ *
+ * The band this layout puts async work in is exactly that "something": its
+ * offset is measured from the tallest column on either side, so an unrelated
+ * column gaining a node could flip an edge onto a different pair of sides. On
+ * the nine-node pipeline it did — `app -> queue` was the ONE edge in the design
+ * whose centre delta was taller than it was wide, and it entered its target from
+ * the top while the identically-placed `queue -> worker` entered from the left.
+ *
+ * Cards overlapping in `x` is what "above one another" means, and the card is a
+ * fixed size, so `|dx| < NODE_FOOTPRINT.width` is the whole test. Below it the
+ * old rule still decides, and `left`/`right` still lead so an exact diagonal
+ * takes a side rather than a corner.
+ *
+ * Worth the change on the numbers as well as the reading: it took band crossing
+ * on the pipeline from 55 units to 0, and made every auto-laid starter in the
+ * corpus clear of both cards and bands. The 55 had been written off twice as
+ * stub length near the anchors that no spacing could remove — it was this.
  */
 const facing = (from: Point, towards: Point): Side => {
   const dx = towards.x - from.x;
   // World y grows toward the top of the screen, so a target with greater y is
   // above and wants the `top` side.
   const dy = towards.y - from.y;
+  if (Math.abs(dx) >= NODE_FOOTPRINT.width) return dx > 0 ? "right" : "left";
+
   const reach: Record<Side, number> = { right: dx, left: -dx, top: dy, bottom: -dy };
 
   return (["right", "left", "top", "bottom"] as Side[]).reduce((best, side) =>

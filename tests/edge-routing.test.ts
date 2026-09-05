@@ -78,22 +78,43 @@ describe("routing around the cards", () => {
    * only the run BETWEEN the sides can move.
    */
   it("moves the middle run off a card that sits in the way", () => {
-    const blocked = { a: { x: 0, y: 0 }, b: { x: 336, y: 480 }, blocker: { x: 168, y: 240 } };
+    const blocked = { a: { x: 0, y: 0 }, b: { x: 576, y: 480 }, blocker: { x: 288, y: 240 } };
 
     expect(intrusion(pathBetween(blocked), blocked.blocker)).toBeLessThan(1);
   });
 
   // And it must not pay for that with a detour when nothing is in the way.
   it("takes the midpoint when the span is clear", () => {
-    const clear = { a: { x: 0, y: 0 }, b: { x: 336, y: 480 } };
+    const clear = { a: { x: 0, y: 0 }, b: { x: 576, y: 480 } };
     const middles = pathBetween(clear)
-      .map((point) => point.y)
-      .filter((y) => y > 120 && y < 360);
+      .map((point) => point.x)
+      .filter((x) => x > 96 && x < 480);
 
     expect(middles.length).toBeGreaterThan(0);
-    middles.forEach((y) => {
-      expect(Math.abs(y - 240)).toBeLessThan(NODE_FOOTPRINT.height);
+    middles.forEach((x) => {
+      expect(Math.abs(x - 288)).toBeLessThan(NODE_FOOTPRINT.width);
     });
+  });
+
+  /*
+   * The limit, stated rather than discovered later — the shape the one above
+   * was originally written at, and which stopped being routable when `facing`
+   * started choosing a vertical pair only for cards that actually sit above one
+   * another.
+   *
+   * A same-axis pair's free coordinate is bounded by the two cards: a candidate
+   * outside the gap between them doubles back over an endpoint's own card, which
+   * scores worse than the blocker it was avoiding. So the whole search lives in
+   * that gap, and here the gap is 96 units wide against a 192-wide blocker
+   * sitting in it. Widening the fan does not help and was measured not to.
+   *
+   * What would is letting the edge take a different SIDE — the escalation
+   * `docs/scoping/scope-layered-layout.md` §10 sizes and does not build.
+   */
+  it("cannot clear a card filling the whole gap between two near neighbours", () => {
+    const tight = { a: { x: 0, y: 0 }, b: { x: 336, y: 480 }, blocker: { x: 168, y: 240 } };
+
+    expect(intrusion(pathBetween(tight), tight.blocker)).toBeGreaterThan(1);
   });
 
   /*
@@ -143,7 +164,9 @@ describe("a side that already emits", () => {
   const bothWantTop: Record<string, Point> = {
     source: { x: -72, y: 330 },
     b: { x: 0, y: 0 },
-    above: { x: 214, y: 330 },
+    // Stacked over `b` rather than off to the side, which is now what makes a
+    // vertical pair — see `facing`.
+    above: { x: 72, y: 330 },
   };
 
   const design: Design = {
@@ -235,16 +258,16 @@ describe("two edges over the same ground", () => {
    */
   const positions: Record<string, Point> = {
     a: { x: 0, y: 0 },
-    b: { x: 100, y: 0 },
-    farSink: { x: 600, y: 1200 },
-    nearSink: { x: 500, y: 1200 },
+    b: { x: 600, y: 400 },
+    c: { x: 0, y: 300 },
+    d: { x: 600, y: 700 },
   };
 
   const drops: Design = {
     ...design(positions),
     edges: [
-      { id: "a-far", from: { node: "a" }, to: { node: "farSink" }, mode: "sync", fanout: 1 },
-      { id: "b-near", from: { node: "b" }, to: { node: "nearSink" }, mode: "sync", fanout: 1 },
+      { id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+      { id: "c-d", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
     ],
   };
 
@@ -252,7 +275,7 @@ describe("two edges over the same ground", () => {
   const corridors = (document: Design): number[] =>
     [...resolveEdgeAnchors(document, lookupIn(positions)).values()].flatMap((attachment) => {
       const [turn] = attachment.via ?? [];
-      return turn ? [turn.y] : [];
+      return turn ? [turn.x] : [];
     });
 
   it("gives the second edge a corridor of its own", () => {
@@ -272,7 +295,7 @@ describe("two edges over the same ground", () => {
      * are symmetric about the midpoint of the two positions.
      */
     const alone: Design = { ...drops, edges: [drops.edges[0]] } as Design;
-    const halfway = ((positions.a?.y ?? 0) + (positions.farSink?.y ?? 0)) / 2;
+    const halfway = ((positions.a?.x ?? 0) + (positions.b?.x ?? 0)) / 2;
 
     expect(corridors(alone)[0]).toBe(halfway);
   });

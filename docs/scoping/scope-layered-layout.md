@@ -391,6 +391,36 @@ the same harm one step quieter, and a line across a label band costs nothing bec
 and the label are both still legible. It was reordered while chasing the overlap above, did
 not fix it, and is kept on the argument rather than on a measurement.
 
+### A vertical pair only when the cards sit above one another
+
+The async edge entered its target from the TOP while the identically-placed edge one column
+along entered from the left. `facing` chose by whichever direction reached furthest, on the
+centres, and `app -> queue` was the one edge in the design whose centre delta was taller than
+it was wide — because the band offset made it so.
+
+**That is a choice depending on a distance rather than on a relationship.** The band offset is
+measured from the tallest column on either side, so an unrelated column gaining a node could
+flip an edge onto a different pair of sides. Cards overlapping in `x` is what "above one
+another" means, and a card is a fixed size, so `|dx| < NODE_FOOTPRINT.width` is the whole test.
+
+|                      | pipeline band | corpus, auto-laid      |
+| -------------------- | ------------- | ---------------------- |
+| dominant axis        | 55            | two starters at 55     |
+| cards overlap in `x` | **0**         | **every starter at 0** |
+
+**The 55 units written off twice as irreducible stub length were this.**
+
+It is not free. A blocker sitting in the whole gap between two near neighbours — 336 apart,
+so a 96-unit gap against a 192-wide card — was routable with a vertical pair and is not with a
+horizontal one. A same-axis pair's free coordinate is bounded by its own two cards: a
+candidate outside the gap doubles back over an endpoint's card, which scores worse than the
+blocker it was avoiding, so the search cannot leave the gap. **Widening the fan was tried and
+measured as changing nothing**, for that reason.
+
+The case is now a test that states the limit, the way the aligned-nodes one did before it
+became a capability. What would lift it is letting the edge take a different SIDE, which is
+the escalation below.
+
 ### The excluded half, measured rather than assumed
 
 Half the trials were dropped for leaving two cards under two stubs apart. Calling those "no
