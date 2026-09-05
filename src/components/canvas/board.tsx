@@ -597,8 +597,23 @@ export function Board() {
     // on the host would never fire.
     const detachKeys = attachKeyboardControls({ interaction, design: designStore });
 
+    /*
+     * The HOST, not the window.
+     *
+     * A window listener only fires when the window changes, and the board's box
+     * changes for reasons that leave the window alone — the bottom panel
+     * collapsing, the inspector opening. The canvas then kept the size it was
+     * built at, so the grid stopped where the old edge had been and the space
+     * the panel gave back stayed empty black.
+     *
+     * `ResizeObserver` fires on the element's own box however it changed, which
+     * is the question actually being asked. It also fires once on observe,
+     * which costs one no-op resize and removes the case where a board mounted
+     * at the wrong size never hears anything at all.
+     */
     const onResize = () => view.current?.resize();
-    window.addEventListener("resize", onResize);
+    const watchHost = new ResizeObserver(onResize);
+    watchHost.observe(host);
 
     return () => {
       active.current = false;
@@ -606,7 +621,7 @@ export function Board() {
       detachKeys();
       unsubscribeDesign();
       unsubscribeInteraction();
-      window.removeEventListener("resize", onResize);
+      watchHost.disconnect();
       void pending.then((created) => created.destroy());
       view.current = null;
     };
