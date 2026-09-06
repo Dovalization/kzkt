@@ -759,11 +759,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderIcons(
       () => growIcons,
       growPool,
-      grownAt && grown ? [{ id: "grow", at: grownAt, focus: grown.focus }] : [],
-      ({ at, focus }) => [
+      grownAt && grown ? [{ id: "grow", at: grownAt, focus: grown.focus, side: grown.side }] : [],
+      ({ at, focus, side }) => [
         {
-          slot: "plus",
-          icon: growIcon(),
+          slot: "grow",
+          icon: growIcon(side),
           centre: projector.project(at),
           /*
            * A fraction of the GROWN dot, on the same curve its radius takes —

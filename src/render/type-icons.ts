@@ -3,6 +3,10 @@ import {
   ArrowBigDownDash,
   Ban,
   Boxes,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   CircleDashed,
   Clock,
   Cloud,
@@ -14,7 +18,6 @@ import {
   Hourglass,
   Layers,
   Plug2,
-  Plus,
   PowerOff,
   Radio,
   RotateCwFadingClock,
@@ -30,6 +33,7 @@ import { type TypeIconName, typeIconName } from "@/shared/lib/component-icons";
 
 import { themeColour } from "./theme";
 
+import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -554,30 +558,51 @@ export const asyncIcon = (): ResolvedIcon =>
  */
 export const awaitedIcon = (): ResolvedIcon => badgeIcon("hourglass", Hourglass as IconNode);
 
+/** Which way each dot's chevron points: away from the card, at what it makes. */
+const GROW_CHEVRON: Record<EdgeSide, Pick<ResolvedIcon, "name" | "node">> = {
+  // World +y is UP, so the side called "top" points up the screen.
+  top: { name: "chevron-up", node: ChevronUp as IconNode },
+  bottom: { name: "chevron-down", node: ChevronDown as IconNode },
+  left: { name: "chevron-left", node: ChevronLeft as IconNode },
+  right: { name: "chevron-right", node: ChevronRight as IconNode },
+};
+
 /**
- * The plus inside the port dot under the pointer.
+ * The chevron inside the port dot under the pointer.
  *
- * **A plus rather than an arrow, and the board is why.** Four things here
- * already mean something an arrow would collide with — chiefly an edge's own
- * arrowhead, which says which way traffic runs — so a directional glyph beside a
- * card gets read as an edge before it gets read as a control. A plus says "add
- * one", and which dot it is in says which way. draw.io draws a triangle for this
- * and can afford to: its arrows also DRAG to aim, so direction is half of what
- * they do. Ours is the other gesture on a dot that already drags.
+ * **A chevron, not an arrow, and the difference is the shaft.** The board
+ * already draws arrowheads to mean which way traffic runs, so a full arrow
+ * beside a card gets read as an edge before it gets read as a control. A
+ * chevron has no shaft and no tail: it says "further this way" about the place
+ * it sits rather than tracing a path into it, which is what keeps the two
+ * apart. A plus stood here first and said "add one" with no direction at all —
+ * true, and it left the dot's own side doing all the work of saying where.
  *
- * `Plus` rather than `CirclePlus`: the dot IS the circle.
+ * draw.io draws a solid triangle for this and can afford to: its arrows also
+ * DRAG to aim at an existing shape, so direction is genuinely half of what they
+ * do. Ours only ever adds, in the one direction its dot already names.
  *
- * The card FILL rather than the port colour, because it is drawn on the dot and
- * has to come off it — the dot is already `canvas-port-out`, so the glyph is the
- * dark it sits against everywhere else on the board.
+ * **Darker than the dot, and that is a measurement rather than a preference.**
+ * The dot is `canvas-port-out` — `#7dd3fc`, a light sky blue — so the board's own
+ * foreground on it is 1.30:1, which is not a glyph so much as a suggestion of
+ * one. A light chevron was tried twice and came back out both times.
+ *
+ * Two ways round it were measured and both cost more than they bought.
+ * Darkening the DOT drops it from 9.77:1 to 1.72:1 against the card it sits on,
+ * so it all but vanishes into the card — and a dot that cannot be seen is the
+ * whole affordance gone. Filling it dark with a bright RING keeps both numbers,
+ * and was built and rejected on the look: it turns a dot into a button, which is
+ * a heavier thing than this mark wants to be.
+ *
+ * So the dot stays bright and the glyph goes dark. `canvas-grid-minor` is the
+ * LIGHTEST that still clears AA on it, at 5.68:1 — deliberately not the darkest
+ * available (`background` is 11.52:1), because a near-black chevron reads as a
+ * hole punched in the dot rather than a mark on it.
  */
-export const growIcon = (): ResolvedIcon => ({
-  name: "plus",
-  node: Plus as IconNode,
-  colour: "canvas-node-fill",
+export const growIcon = (side: EdgeSide): ResolvedIcon => ({
+  ...GROW_CHEVRON[side],
+  colour: "canvas-grid-minor",
   // A shade heavier than a badge's, because this one is knocked OUT of its disc
-  // rather than drawn on it — a hairline reads as a scratch on the fill. Only a
-  // shade, though: the glyph is wide, and weight on top of width reads as a
-  // button rather than a mark.
+  // rather than drawn on it — a hairline reads as a scratch on the fill.
   strokeWidth: GROW_STROKE_WIDTH,
 });

@@ -326,7 +326,12 @@ const drawCard = (
   // ghosts and under the card that is actually the node.
 
   if (traceRect(graphics, projector, card)) {
-    graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 });
+    // Opaque. It sat at 0.94 with no reason recorded, and what that bought was
+    // the grid showing faintly through every card on the board — which reads as
+    // a card that has not finished loading rather than as depth. The replica
+    // stack behind it keeps its own translucency, where being seen through IS
+    // the cue that those are ghosts.
+    graphics.fill({ color: PALETTE.nodeFill, alpha: 1 });
   }
 
   /*
@@ -427,10 +432,21 @@ const drawCard = (
       )
       .fill({
         color: PALETTE.portOut,
-        // Its own focus cancels the card's, so the addressed dot stays bright
-        // while everything else fades by however far that one has come. Cubic
-        // rather than back: an overshoot here is an alpha above 1.
-        alpha: lerp(PORT_ALPHA, PORT_DIMMED_ALPHA, easeOutCubic(attention) * (1 - focus)),
+        /*
+         * Two steps, because the addressed dot is not merely un-dimmed.
+         *
+         * The card's attention takes every dot back toward `PORT_DIMMED_ALPHA`;
+         * this dot's own focus then takes it the other way, past where it
+         * started, to full. So the gap the eye reads is the whole span rather
+         * than the 0.95-to-dimmed half of it.
+         *
+         * Cubic rather than back on both: an overshoot here is an alpha above 1.
+         */
+        alpha: lerp(
+          lerp(PORT_ALPHA, PORT_DIMMED_ALPHA, easeOutCubic(attention)),
+          PORT_FOCUSED_ALPHA,
+          easeOutCubic(focus),
+        ),
       });
   });
 };
@@ -446,16 +462,20 @@ const drawCard = (
 export const PORT_HOVER_GROWTH = 2;
 
 /**
- * What the other three dots fade to while one is addressed.
+ * What the other dots fade to while one is addressed.
  *
- * Low enough to read as background, high enough to still say they are there —
- * they are where the pointer goes next, so hiding them would make picking a
- * different side mean leaving the card and coming back.
+ * They are where the pointer goes NEXT, so this is a step back rather than a
+ * retreat — at 0.3 they read as switched off, and picking a different side then
+ * means finding something that looks unavailable. Enough of a drop to say which
+ * one is addressed, and no more; the growth and the chevron carry the rest.
  */
-const PORT_DIMMED_ALPHA = 0.3;
+const PORT_DIMMED_ALPHA = 0.55;
 
 /** What a dot draws at when nothing on its card is addressed. */
 const PORT_ALPHA = 0.95;
+
+/** And what the addressed one draws at — the only mark on the card at full. */
+const PORT_FOCUSED_ALPHA = 1;
 
 /** No card but the hovered one has any focus, and they all share this. */
 const EMPTY_PORT_FOCUS: ReadonlyMap<EdgeSide, number> = new Map();
