@@ -157,17 +157,17 @@ export type Gesture =
       toScreen: Point;
     }
   /**
-   * A straight run of an edge, being slid sideways.
+   * A straight segment of an edge, being slid sideways.
    *
    * **Writes on every frame, unlike `reconnect` beside it**, and the difference
    * is which one has a preview. A held END draws a pending line the board owns,
-   * so the document can wait until it lands; a run has no such stand-in — the
+   * so the document can wait until it lands; a segment has no such stand-in — the
    * route IS the drawn shape, so the only way to show where it is going is to
    * put it there. That is the shape `move` already has, coalesce key and all,
    * and it costs the same thing: dismissal is Cmd+Z rather than doing nothing.
    *
    * `ends` is absent until the first frame writes, and holds the two entries of
-   * `via` the run's corners landed in from then on. It has to be latched: the
+   * `via` the segment's corners landed in from then on. It has to be latched: the
    * first frame may INSERT them, which renumbers everything after — and asking
    * the handles again on the next frame would find a route that has already
    * moved and insert a third and a fourth.
@@ -175,8 +175,8 @@ export type Gesture =
   | {
       kind: "bend";
       edgeId: string;
-      /** Which of the runs the edge offered, as `segmentHandles` ordered them. */
-      run: number;
+      /** Which of the segments the edge offered, as `segmentHandles` ordered them. */
+      segment: number;
       ends: [number, number] | undefined;
       isHorizontal: boolean;
       coalesceKey: string;

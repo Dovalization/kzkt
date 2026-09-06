@@ -5,36 +5,36 @@ import type { EdgeAttachment } from "@/board/edge-anchors";
 import type { Point, Projector } from "@/board/projection";
 
 /**
- * The runs of a drawn edge, as things to slide.
+ * The segments of a drawn edge, as things to slide.
  *
  * **A segment moves along its own normal, and that is the whole interaction.**
  * The obvious alternative — a handle on each bend, dragged anywhere — was built
  * first and is wrong for an orthogonal route: `EdgeRoute.via` is a list of
- * points the line must PASS THROUGH, so a point dragged off the run it came
+ * points the line must PASS THROUGH, so a point dragged off the segment it came
  * from makes the path detour to it and come straight back, drawing a spike.
  * That is not a mistake in the drag, it is what "go through here" means, and no
  * amount of tuning removes it.
  *
- * Sliding a run says the thing somebody actually means by moving a bend: this
- * stretch of line should be further over. It writes the two corners the run
+ * Sliding a segment says the thing somebody actually means by moving a bend: this
+ * stretch of line should be further over. It writes the two corners the segment
  * needs, it cannot express a shape the router would not have drawn, and the
- * constraint is visible — a horizontal run only moves up and down.
+ * constraint is visible — a horizontal segment only moves up and down.
  */
 
 /** How big a segment handle is drawn, in screen pixels. Smaller than an end's. */
 export const BEND_HANDLE_RADIUS = 4.5;
 
 /**
- * How much room a run needs before it offers a handle, in screen pixels.
+ * How much room a segment needs before it offers a handle, in screen pixels.
  *
  * Screen rather than world, because the handles are drawn at a fixed screen
- * size: a world threshold keeps offering one on a run that has shrunk to
+ * size: a world threshold keeps offering one on a segment that has shrunk to
  * nothing, and the marks then pile into each other as the board zooms out.
  * Eight radii is enough that two adjacent handles never touch.
  */
 const HANDLE_CLEARANCE = BEND_HANDLE_RADIUS * 8;
 
-/** What one corner of a slid run becomes, in the edge's declared `via`. */
+/** What one corner of a slid segment becomes, in the edge's declared `via`. */
 export interface BendEnd {
   at: Point;
   /** The entry of `via` this corner writes. */
@@ -44,15 +44,15 @@ export interface BendEnd {
 }
 
 export interface SegmentHandle {
-  /** Where the handle is drawn: the middle of the run. */
+  /** Where the handle is drawn: the middle of the segment. */
   at: Point;
-  /** Whether the run is horizontal, and so which coordinate a drag changes. */
+  /** Whether the segment is horizontal, and so which coordinate a drag changes. */
   isHorizontal: boolean;
   /** Its two corners, in path order. */
   ends: [BendEnd, BendEnd];
 }
 
-/** A point moved onto a new line, across whichever axis its run does not use. */
+/** A point moved onto a new line, across whichever axis its segment does not use. */
 const across = (point: Point, isHorizontal: boolean, coordinate: number): Point =>
   isHorizontal ? { x: point.x, y: coordinate } : { x: coordinate, y: point.y };
 
@@ -63,7 +63,7 @@ const stubEnds = (attachment: EdgeAttachment): { leaving: Point; arriving: Point
 });
 
 /**
- * Every run an edge offers to slide, in path order.
+ * Every segment an edge offers to slide, in path order.
  *
  * The projector is for the clearance threshold and nothing else. Both the
  * renderer and the hit test call this, which is the point: a handle the pointer
@@ -91,7 +91,7 @@ export const segmentHandles = (
    * Read off the shape rather than searched for by coordinate: two waypoints on
    * one line are indistinguishable by value, so a search would pick whichever
    * came first and write the drag into the wrong one. The duplicates dedupe
-   * would have removed are zero-length runs here, and the clearance test
+   * would have removed are zero-length segments here, and the clearance test
    * discards them for free.
    */
   const drawn = [attachment.from, leaving, ...(attachment.via ?? []), arriving, attachment.to];
@@ -118,7 +118,7 @@ export const segmentHandles = (
     return { at: point, index: surviving[before] ?? declared.length, replaces: false };
   };
 
-  const runs = drawn.flatMap((point, index): { onScreen: number; handle: SegmentHandle }[] => {
+  const segments = drawn.flatMap((point, index): { onScreen: number; handle: SegmentHandle }[] => {
     const next = drawn[index + 1];
     if (!next) return [];
 
@@ -138,32 +138,32 @@ export const segmentHandles = (
   });
 
   /*
-   * Whichever runs have room — and if none does, the longest anyway.
+   * Whichever segments have room — and if none does, the longest anyway.
    *
    * The fallback is what stops a selected edge being a dead end. Two cards side
-   * by side are joined by runs that are all shorter than the clearance, so
+   * by side are joined by segments that are all shorter than the clearance, so
    * selecting that edge offered nothing at all: the reader clicks the line, the
    * board says nothing, and the only available reading is that the feature is
-   * broken. One handle on the longest run is honest — it is the run with the
+   * broken. One handle on the longest segment is honest — it is the segment with the
    * most room, even when that is not much — and it is never no answer.
    *
-   * Every run that has room, uncapped.
+   * Every segment that has room, uncapped.
    *
    * A cap was here and it was the wrong answer to the right complaint: a dozen
    * marks on one line reads as a control panel. Hiding them behind a
    * line-editing mode was the second wrong answer — see `docs/UI.md` §6, which
    * has why it came out. The clearance filter is what is left, and it is enough:
-   * it drops the runs with no room to draw on, so the count tracks the space
+   * it drops the segments with no room to draw on, so the count tracks the space
    * there is rather than a budget.
    *
-   * A cap also had a cost worth stating: on a route with more runs than the
+   * A cap also had a cost worth stating: on a route with more segments than the
    * budget, some segments simply could not be moved, and nothing said so.
    */
-  const roomy = runs.filter(({ onScreen }) => onScreen >= HANDLE_CLEARANCE);
+  const roomy = segments.filter(({ onScreen }) => onScreen >= HANDLE_CLEARANCE);
   if (roomy.length > 0) return roomy.map(({ handle }) => handle);
 
-  const longest = runs.reduce<(typeof runs)[number] | undefined>(
-    (best, run) => (best && best.onScreen >= run.onScreen ? best : run),
+  const longest = segments.reduce<(typeof segments)[number] | undefined>(
+    (best, segment) => (best && best.onScreen >= segment.onScreen ? best : segment),
     undefined,
   );
 
@@ -171,12 +171,12 @@ export const segmentHandles = (
 };
 
 /**
- * The edge's declared `via` with one run slid onto a new line.
+ * The edge's declared `via` with one segment slid onto a new line.
  *
  * **The far corner is written first**, so the near one's index is still valid
  * when it lands: every write here is at or before the one after it in path
  * order, and an insert shifts everything from its own index on. Doing it the
- * other way round put the two corners in the wrong order the moment a run with
+ * other way round put the two corners in the wrong order the moment a segment with
  * no declared corner at either end was moved.
  *
  * Returns where the two corners ended up as well as the array, because a drag
@@ -207,7 +207,7 @@ export const viaWithSegmentAt = (
 /**
  * How close two coordinates count as lying on one line, in world units.
  *
- * A dragged run snaps to the grid while an anchor sits wherever `slotsAlong`
+ * A dragged segment snaps to the grid while an anchor sits wherever `slotsAlong`
  * put it, so a waypoint laid flush against a stub is flush to within a rounding
  * rather than exactly. draw.io rounds to whole pixels at the same three places
  * and for the same reason.
@@ -231,17 +231,17 @@ const bends = (before: Point, at: Point, after: Point): boolean => {
 /**
  * The declared waypoints that still bend something, in path order.
  *
- * **A run slid flush with its neighbour leaves a corner that no longer turns**,
+ * **A segment slid flush with its neighbour leaves a corner that no longer turns**,
  * and `viaWithSegmentAt` cannot drop it while the drag is live: the gesture
  * holds its two corners by INDEX, so collapsing the array mid-drag would move
  * the entries the next frame writes. So the drag writes freely and this settles
- * the result once the run is put down — the same split draw.io makes, which
+ * the result once the segment is put down — the same split draw.io makes, which
  * merges in its preview and again in `connect`.
  *
- * Without it a route accumulates points that draw nothing: a zero-length run,
+ * Without it a route accumulates points that draw nothing: a zero-length segment,
  * and a waypoint that says "pass through here" about somewhere the line was
  * going anyway. `segmentHandles` hides them, since the clearance test discards a
- * run with no length, so nothing on screen ever says they are there.
+ * segment with no length, so nothing on screen ever says they are there.
  *
  * The stubs stand in as the outer neighbours, which is what lets the FIRST and
  * last waypoint be judged at all. A point is compared against the last one kept

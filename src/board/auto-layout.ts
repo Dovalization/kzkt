@@ -33,7 +33,7 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * find one afterwards, and it is Sugiyama's precondition rather than a
  * refinement of it. Without it a long edge between two nodes on the same row is
  * a straight line through whatever sits between them, and no router can help:
- * both stubs are horizontal, so the only free coordinate is where the middle run
+ * both stubs are horizontal, so the only free coordinate is where the middle segment
  * sits, and no value of it lifts the horizontal legs off that row.
  *
  * **Ordering.** Barycentre sweeps, over items rather than nodes — which is the

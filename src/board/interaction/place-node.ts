@@ -199,7 +199,7 @@ export function spliceNodeCommands({
     /*
      * The wire keeps flowing the way it was.
      *
-     * A node dropped on a downward run is entered from the top and left from the
+     * A node dropped on a downward segment is entered from the top and left from the
      * bottom, because that is what the gesture looked like. Left to the router
      * both sides are re-picked from where the neighbours now sit, which is
      * correct by its own lights and nothing like what was asked for.

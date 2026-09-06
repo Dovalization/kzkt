@@ -403,7 +403,7 @@ export function attachViewportControls({
       interaction.getState().setGesture({
         kind: "bend",
         edgeId: hit.edgeId,
-        run: hit.run,
+        segment: hit.segment,
         ends: undefined,
         isHorizontal: hit.isHorizontal,
         coalesceKey: crypto.randomUUID(),
@@ -533,8 +533,8 @@ export function attachViewportControls({
     interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
   };
 
-  /** One of the runs an edge offers, as the handles stand right now. */
-  const runHandle = (edgeId: string, run: number) => {
+  /** One of the segments an edge offers, as the handles stand right now. */
+  const segmentHandleAt = (edgeId: string, segment: number) => {
     const attachment = documentEdgeAnchors(design.getState().design, components).get(edgeId);
     if (!attachment) return undefined;
 
@@ -542,18 +542,18 @@ export function attachViewportControls({
       attachment,
       design.getState().design.routes?.[edgeId]?.via ?? [],
       projector(),
-    )[run];
+    )[segment];
   };
 
   /**
-   * One frame of a run being slid, which is its two corners written.
+   * One frame of a segment being slid, which is its two corners written.
    *
-   * Only the coordinate ACROSS the run moves — the drag is constrained to the
-   * one axis an orthogonal run can travel on, so a horizontal stretch takes the
+   * Only the coordinate ACROSS the segment moves — the drag is constrained to the
+   * one axis an orthogonal segment can travel on, so a horizontal stretch takes the
    * pointer's `y` and ignores its `x` entirely. Snapped to the same grid a node
    * lands on, so a route lines up with the cards it passes.
    */
-  const dragRun = (
+  const dragSegment = (
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
     point: Point,
   ) => {
@@ -566,7 +566,7 @@ export function attachViewportControls({
     const held = gesture.ends;
 
     /*
-     * The first frame asks the handles where this run's corners go; every frame
+     * The first frame asks the handles where this segment's corners go; every frame
      * after writes the two entries that answer produced. Asking again would be
      * asking about a route this same drag has already moved, which inserts a
      * third corner and a fourth.
@@ -583,7 +583,7 @@ export function attachViewportControls({
           ends: held,
         }
       : (() => {
-          const handle = runHandle(gesture.edgeId, gesture.run);
+          const handle = segmentHandleAt(gesture.edgeId, gesture.segment);
           return handle ? viaWithSegmentAt(declared, handle, across) : undefined;
         })();
     if (!written) return;
@@ -601,14 +601,14 @@ export function attachViewportControls({
   };
 
   /**
-   * The run is put down, so the corners it flattened come out.
+   * The segment is put down, so the corners it flattened come out.
    *
    * Under the drag's own `coalesceKey`, which makes this the last frame of that
    * one command rather than a second entry: undo takes the route back to where
    * the drag found it, in one step, and a history full of "moved edge" followed
    * by "moved edge" never appears.
    */
-  const settleRun = (
+  const settleSegment = (
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
   ) => {
     const document = design.getState().design;
@@ -716,7 +716,7 @@ export function attachViewportControls({
       return;
     }
 
-    if (gesture.kind === "bend") dragRun(gesture, point);
+    if (gesture.kind === "bend") dragSegment(gesture, point);
   };
 
   const finishConnect = (
@@ -872,7 +872,7 @@ export function attachViewportControls({
       return;
     }
 
-    if (gesture.kind === "bend") settleRun(gesture);
+    if (gesture.kind === "bend") settleSegment(gesture);
 
     setGesture({ kind: "idle" });
 

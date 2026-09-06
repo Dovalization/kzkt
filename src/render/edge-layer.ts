@@ -361,7 +361,7 @@ const END_HANDLE_RADIUS = 6;
  * also the order the hit test assumes, since a handle sits on its card's own
  * boundary and a node that won the pointer would make it unreachable.
  */
-const renderRunHandles = (
+const renderSegmentHandles = (
   graphics: Graphics,
   projector: Projector,
   design: Design,
@@ -378,10 +378,10 @@ const renderRunHandles = (
         const [half, thin] = [BEND_HANDLE_RADIUS * 2, BEND_HANDLE_RADIUS * 0.6];
 
         /*
-         * A bar ACROSS the run, which is the axis a drag moves it along.
+         * A bar ACROSS the segment, which is the axis a drag moves it along.
          *
          * A disc was the first shape and said nothing: every handle looked the
-         * same, and none of them showed that a horizontal run only moves up and
+         * same, and none of them showed that a horizontal segment only moves up and
          * down. The bar is the constraint drawn — it lies across the line, so
          * the way it points is the way it goes.
          */
@@ -636,7 +636,7 @@ export const renderEdges = (
   // the control with somewhere else to go, and the hit test prefers it too.
   if (!drawsControls) return;
 
-  renderRunHandles(graphics, projector, design, attachments, controlled);
+  renderSegmentHandles(graphics, projector, design, attachments, controlled);
   renderEndHandles(graphics, projector, attachments, controlled);
 };
 

@@ -758,15 +758,14 @@ describe("offering ports near the pointer", () => {
 });
 
 /**
- * Run handles wait to be asked for.
+ * Segment handles come with selection, the way the two ends do.
  *
- * Selecting an edge gives it two ends; a route can have a dozen runs, and a bar
- * on each turns a line into a control panel the moment anybody clicks it. The
- * mode is what makes the uncapped set affordable, so what matters is that the
- * hit test reads the same field the renderer draws on — a bar the eye cannot
- * see must never be a target.
+ * They waited behind a route-editing mode once, and the field that gated them is
+ * gone — so what matters is what always mattered: the hit test reads the same
+ * selection the renderer draws on, since a bar the eye cannot see must never be
+ * a target.
  */
-describe("run handles and the route-editing mode", () => {
+describe("segment handles on a selected edge", () => {
   const wired = (): Design => ({
     ...board(),
     edges: [
@@ -776,18 +775,18 @@ describe("run handles and the route-editing mode", () => {
 
   const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
-  const firstRunPixel = (design: Design) => {
+  const firstSegmentPixel = (design: Design) => {
     const attachment = attachmentIn(design, "left-right");
     const handle = segmentHandles(attachment, [], projector)[0];
-    if (!handle) throw new Error("the fixture offered no run");
+    if (!handle) throw new Error("the fixture offered no segment");
     return projector.project(handle.at);
   };
 
-  it("offers a run on a selected edge", () => {
+  it("offers a segment on a selected edge", () => {
     const design = wired();
 
     expect(
-      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
+      pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
         placingEdges: new Set(["left-right"]),
       }),
     ).toMatchObject({ kind: "edgeBend", edgeId: "left-right" });
@@ -797,26 +796,26 @@ describe("run handles and the route-editing mode", () => {
     const design = wired();
 
     expect(
-      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
+      pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
         placingEdges: new Set(["somebody-else"]),
       }),
     ).not.toMatchObject({ kind: "edgeBend" });
   });
 
-  it("names the edge the run belongs to, not merely a selected one", () => {
-    // The set is searched, so a selection holding an edge with no run under the
+  it("names the edge the segment belongs to, not merely a selected one", () => {
+    // The set is searched, so a selection holding an edge with no segment under the
     // pointer must fall through to the one that has it rather than answer for it.
     const design = wired();
 
     expect(
-      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
+      pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
         placingEdges: new Set(["somebody-else", "left-right"]),
       }),
     ).toMatchObject({ kind: "edgeBend", edgeId: "left-right" });
   });
 
   it("still offers the ends of a selected edge", () => {
-    // Ends and runs are drawn by the same selection, so the run handles landing
+    // Ends and segments are drawn by the same selection, so the segment handles landing
     // on the line must not take the pointer from the ends at the two anchors.
     const design = wired();
     const attachment = attachmentIn(design, "left-right");

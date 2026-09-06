@@ -122,9 +122,9 @@ board you point at:
   hunt for a menu — the key says the action and the mouse says the subject.
 - **Modal, with the viewport live.** The operation starts on the keypress and the scene
   updates as you move. Click confirms, Escape or right-click cancels and puts everything
-  back. A reconnect and a run-slide already work this way here; that is not a coincidence.
+  back. A reconnect and a segment-slide already work this way here; that is not a coincidence.
 - **Constrain mid-gesture.** `X`, `Y`, `Z` during a move lock it to an axis, after it has
-  begun. Sliding a run is already axis-locked by its geometry; a node drag is not, and could
+  begun. Sliding a segment is already axis-locked by its geometry; a node drag is not, and could
   be.
 - **Type the number mid-gesture.** `G`, `2`, `4`, Enter moves exactly 24. On a grid-snapped
   canvas with a `snapStep` this is nearly free and removes the "drag until the readout says
@@ -279,11 +279,11 @@ having a board at all.
 ### An edge's controls come with selection, and there is no sub-mode
 
 Click an edge and it offers everything at once: a disc on each end to pick that end up, and a
-bar across every straight run to slide it. One gesture, and the same one that shows the
+bar across every straight segment to slide it. One gesture, and the same one that shows the
 inspector.
 
 **There was a sub-mode here and it is gone.** The route opened on a double-click or Enter and
-closed on Escape, with selection buying the two ends and the runs waiting to be asked for —
+closed on Escape, with selection buying the two ends and the segments waiting to be asked for —
 which is Excalidraw's line editor exactly. draw.io, Lucidchart and Visio all put a handle on
 every segment and let selection alone keep them away; Excalidraw is the outlier, and following
 the outlier was the mistake. The argument for it was noise, and the argument was better than
@@ -291,9 +291,9 @@ the thing it bought: a dozen bars on one line does read as a control panel, but 
 gesture was undiscoverable, and a reader who clicks an edge and sees two discs has no way to
 learn that a second click means more. A control nobody finds is worth less than a busy line.
 
-**The noise is accepted rather than solved.** A long route shows a bar per run once selected.
+**The noise is accepted rather than solved.** A long route shows a bar per segment once selected.
 It is one edge at a time — selecting another deselects the first — and `segmentHandles` already
-drops the runs with no room for a bar, so the count tracks what there is space to draw.
+drops the segments with no room for a bar, so the count tracks what there is space to draw.
 
 The naming hazard this section used to guard against goes with it: there is now one thing
 called a mode, at one scale.

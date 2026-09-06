@@ -59,7 +59,7 @@ export const pinEdgeSide = (
  *
  * **The one thing dragging cannot say.** Every other route decision is made by
  * putting something somewhere: dropping an end on a side pins that side,
- * sliding a run writes the bend. None of those can express "no opinion", which
+ * sliding a segment writes the bend. None of those can express "no opinion", which
  * is an absence rather than a place, so it is the only route control left with
  * a menu row — and it clears the whole entry rather than one part of it,
  * because a menu of parts is the thing that got too big.

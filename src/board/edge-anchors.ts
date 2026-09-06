@@ -155,7 +155,7 @@ const facing = (from: Point, towards: Point): Side => {
  * the drawing rather than as a consequence of the drawing.
  *
  * Symmetric is the call _(2026-09-05)_, and it buys back a smaller version of
- * the same straightness problem: a long horizontal run now arrives at a slot
+ * the same straightness problem: a long horizontal segment now arrives at a slot
  * chosen without reference to where it came from, so it may step a few units
  * sideways at the very end. That step is bounded by the side's own width, and a
  * card whose ports are evenly spaced is legible in a way one whose ports drift
@@ -394,11 +394,11 @@ export function resolveEdgeAnchors(
    * Every card, once — **including the two this edge joins.**
    *
    * They were excluded, on the reading that a stub starting ON a card cannot
-   * avoid it. That is true of the stubs and false of the run between them: an
+   * avoid it. That is true of the stubs and false of the segment between them: an
    * edge arriving on a card's left, from a source directly above it, dropped
    * through the whole card and turned back out to reach its own anchor. The
    * stubs cost nothing to include, because `overlapAlong` measures a segment
-   * leaving a boundary as zero overlap — so only the run is ever scored, which
+   * leaving a boundary as zero overlap — so only the segment is ever scored, which
    * is the part that could have gone elsewhere.
    */
   const cards = design.nodes.flatMap((node) => {
@@ -577,7 +577,7 @@ const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
 };
 
 /**
- * How far apart two parallel runs sit before they read as two lines rather than
+ * How far apart two parallel segments sit before they read as two lines rather than
  * one. A grid step: the same ladder every position snaps to.
  */
 const LANE_PITCH = 24;
@@ -585,7 +585,7 @@ const LANE_PITCH = 24;
 /**
  * How much further out each successive edge on a side turns.
  *
- * The same step as `LANE_PITCH`, and for the same reason: two parallel runs a
+ * The same step as `LANE_PITCH`, and for the same reason: two parallel segments a
  * grid step apart read as two. A side carrying one edge is unaffected, which is
  * most of them.
  */
@@ -615,7 +615,7 @@ const CROSS_REACH = 12;
  *
  * **The order is what a reader LOSES, not how untidy it looks**, and it was
  * written the other way round first. `card` is the face: a line through it
- * misreads the topology. `lane` is a run another edge has already taken, and it
+ * misreads the topology. `lane` is a segment another edge has already taken, and it
  * is the same kind of harm one step quieter — two edges drawn as one line, where
  * nothing on the board says there are two. `band` is the label above a node and
  * the marks below it: a line across those is untidy and costs nothing, because
@@ -639,16 +639,16 @@ const isBetterThan = (candidate: Coverage, winner: Coverage): boolean =>
       : candidate.band < winner.band;
 
 /**
- * The runs already committed, so the next edge can avoid drawing on top of them.
+ * The segments already committed, so the next edge can avoid drawing on top of them.
  *
  * `edge-geometry.ts` kept "lane assignment" as a later step with its own
  * trigger, and this is it: two edges crossing the same empty corridor each
  * picked the midpoint, scored it clear — it IS clear, of cards — and drew one
  * line where a reader needs two.
  *
- * Bucketed by the coordinate a run sits ON, rounded to `LANE_PITCH`, and split
- * by orientation, because a horizontal run can only ever collide with another
- * horizontal one. Without the buckets this is every committed run scored
+ * Bucketed by the coordinate a segment sits ON, rounded to `LANE_PITCH`, and split
+ * by orientation, because a horizontal segment can only ever collide with another
+ * horizontal one. Without the buckets this is every committed segment scored
  * against every candidate segment, which is quadratic in the edge count on a
  * function the pointer path calls.
  *
@@ -663,12 +663,12 @@ interface Lanes {
   vertical: Map<number, WorldRect[]>;
 }
 
-const isRunHorizontal = (from: Point, to: Point): boolean =>
+const isSegmentHorizontal = (from: Point, to: Point): boolean =>
   Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
 
-/** A committed run as a thin box, which is what lets `overlapAlong` score it. */
+/** A committed segment as a thin box, which is what lets `overlapAlong` score it. */
 const asLane = (from: Point, to: Point): { across: number; box: WorldRect } => {
-  const isHorizontal = isRunHorizontal(from, to);
+  const isHorizontal = isSegmentHorizontal(from, to);
   const across = isHorizontal ? from.y : from.x;
   const half = LANE_PITCH / 2;
 
@@ -690,7 +690,7 @@ const asLane = (from: Point, to: Point): { across: number; box: WorldRect } => {
   };
 };
 
-/** The three buckets a run at this coordinate could collide in. */
+/** The three buckets a segment at this coordinate could collide in. */
 const bucketsAt = (across: number): number[] => {
   const bucket = Math.round(across / LANE_PITCH);
   return [bucket - 1, bucket, bucket + 1];
@@ -700,22 +700,22 @@ const claimLane = (lanes: Lanes, from: Point, to: Point): void => {
   if (from.x === to.x && from.y === to.y) return;
 
   const { across, box } = asLane(from, to);
-  const side = isRunHorizontal(from, to) ? lanes.horizontal : lanes.vertical;
+  const side = isSegmentHorizontal(from, to) ? lanes.horizontal : lanes.vertical;
   const bucket = Math.round(across / LANE_PITCH);
 
   side.set(bucket, [...(side.get(bucket) ?? []), box]);
 };
 
-/** Every committed run this segment could lie along. */
+/** Every committed segment this one could lie along. */
 const lanesNear = (lanes: Lanes, from: Point, to: Point): WorldRect[] => {
-  const isHorizontal = isRunHorizontal(from, to);
+  const isHorizontal = isSegmentHorizontal(from, to);
   const side = isHorizontal ? lanes.horizontal : lanes.vertical;
 
   return bucketsAt(isHorizontal ? from.y : from.x).flatMap((bucket) => side.get(bucket) ?? []);
 };
 
 /**
- * The turns between two stubs, picked so the run between them clears the cards.
+ * The turns between two stubs, picked so the segment between them clears the cards.
  *
  * **This is the whole of obstacle avoidance, and it is deliberately small.** Both
  * stub pairs leave exactly one free number, so the search is over that one
@@ -750,7 +750,7 @@ const clearTurns = (
   const along = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
 
   const sumOver = (from: Point, to: Point, boxes: readonly WorldRect[]): number =>
-    boxes.reduce((run, box) => run + overlapAlong(from, to, box), 0);
+    boxes.reduce((total, box) => total + overlapAlong(from, to, box), 0);
 
   const covered = (
     turns: Point[],
@@ -781,12 +781,12 @@ const clearTurns = (
    * The same Z, turned onto the other axis — and it is the whole of the repair
    * for the one shape the search could not reach.
    *
-   * A Z leaves its middle run free and its two LEGS pinned, at whatever
+   * A Z leaves its middle segment free and its two LEGS pinned, at whatever
    * coordinate each anchor sits on. When both endpoints share a row, that is
    * exactly the row anything between them is on, and no value of the free
    * coordinate lifts a leg off it — measured at 12 of 28 single-node drags
    * putting a line through a card. Turning the Z the other way swaps which part
-   * is free: the legs become short runs out of each stub, and the long one
+   * is free: the legs become short segments out of each stub, and the long one
    * moves to a corridor this can choose.
    *
    * Listed second, so a tie still goes to the shape a reader expects. Offered

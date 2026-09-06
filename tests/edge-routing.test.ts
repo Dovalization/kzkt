@@ -507,17 +507,17 @@ describe("what cannot move is routed first", () => {
     },
   };
 
-  const verticalRunOf = (document: Design, edgeId: string): number | undefined => {
+  const verticalSegmentOf = (document: Design, edgeId: string): number | undefined => {
     const attachment = resolveEdgeAnchors(document, lookupIn(positions)).get(edgeId);
     return attachment?.via?.[0]?.x;
   };
 
   it("leaves the free edge off the corridor a pinned one declared", () => {
-    expect(verticalRunOf(bothWays, "free")).not.toBe(300);
+    expect(verticalSegmentOf(bothWays, "free")).not.toBe(300);
   });
 
   it("keeps the pinned edge on the corridor it was given", () => {
-    expect(verticalRunOf(bothWays, "pinned")).toBe(300);
+    expect(verticalSegmentOf(bothWays, "pinned")).toBe(300);
   });
 });
 

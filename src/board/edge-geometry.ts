@@ -63,7 +63,7 @@ export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] =
   /*
    * The turns come from the ROUTER when it has thought about them.
    *
-   * `resolveEdgeAnchors` knows where every card is and picks a middle run that
+   * `resolveEdgeAnchors` knows where every card is and picks a middle segment that
    * clears them; this function knows only two points and two sides. When it is
    * asked without a route — a story, a test, a span with no design behind it —
    * it falls back to the obvious turns, which are right whenever nothing is in
@@ -113,7 +113,7 @@ export const between = (from: Point, fromSide: Side, to: Point, toSide: Side): P
 };
 
 /**
- * Where a same-axis Z can put its middle run, nearest the midpoint first.
+ * Where a same-axis Z can put its middle segment, nearest the midpoint first.
  *
  * The midpoint is the shape everyone expects, so it is tried first and wins
  * whenever it is clear. The rest fan outward in both directions, and the last
@@ -135,7 +135,7 @@ export const turnCandidates = (from: number, to: number): number[] => {
   ];
 };
 
-/** The two turns of a Z, given which coordinate its middle run sits on. */
+/** The two turns of a Z, given which coordinate its middle segment sits on. */
 export const zigZag = (from: Point, to: Point, vertical: boolean, at: number): Point[] =>
   vertical
     ? [
@@ -171,7 +171,7 @@ const arcLengths = (path: readonly Point[]): number[] =>
  * A point a given fraction along a path, by ARC LENGTH rather than by vertex.
  *
  * By length because an orthogonal path's segments differ wildly — a stub is 24
- * units and the run across can be 400 — so the halfway vertex is nowhere near
+ * units and the segment across can be 400 — so the halfway vertex is nowhere near
  * the halfway point, and the marks would bunch at whichever corner happened to
  * be in the middle of the list.
  */
@@ -210,7 +210,7 @@ export const tangentAlongPath = (path: readonly Point[], fraction: number): Poin
  * The middle of the drawn line — where a mark ON an edge belongs.
  *
  * **Arc length, not the halfway vertex.** An elbow's segments differ by an order
- * of magnitude — a stub is 24 units and the run across can be 400 — so the
+ * of magnitude — a stub is 24 units and the segment across can be 400 — so the
  * middle VERTEX is nowhere near the middle of the line, and a row of marks
  * anchored there would bunch at whichever corner happened to be in the middle
  * of the list.
@@ -291,7 +291,7 @@ export const edgePanelSide = (
   const along = tangentAlongPath(path, 0.5);
 
   // Across whatever the edge is doing where the panel opens, not across the
-  // chord: an orthogonal edge's middle run is often perpendicular to the line
+  // chord: an orthogonal edge's middle segment is often perpendicular to the line
   // between its endpoints, and a panel placed from the chord would open into it.
   return Math.abs(along.y) > Math.abs(along.x) ? (along.y >= 0 ? "right" : "left") : "top";
 };
@@ -361,12 +361,12 @@ export const EDGE_HIT_DISTANCE = 26;
  * should go on flowing the way it already was: a line running downward through
  * the drop point should arrive at the new card's TOP and leave from its BOTTOM.
  * Without this the router re-picks both sides from where the neighbours now
- * sit, and a node spliced into a vertical run comes out entered from the left
+ * sit, and a node spliced into a vertical segment comes out entered from the left
  * and left from the right — correct by its own lights and nothing like the
  * gesture that asked for it.
  *
  * The nearest segment decides, measured to the segment rather than to its ends,
- * so a drop anywhere along a long run gives that run's direction rather than
+ * so a drop anywhere along a long segment gives that segment's direction rather than
  * whichever corner happened to be closer.
  *
  * World +y is UP, which is why travelling with a negative `dy` enters the top.

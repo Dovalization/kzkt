@@ -104,8 +104,8 @@ export const hoveredAt = (
 /**
  * The cursor a hit asks the board to wear.
  *
- * **A run bar states its axis by lying across the run, and the cursor is the
- * other half of that.** The bar says which way the run goes; `col-resize` and
+ * **A segment bar states its axis by lying across the segment, and the cursor is the
+ * other half of that.** The bar says which way the segment goes; `col-resize` and
  * `row-resize` say which way it moves, which is the answer somebody actually
  * wants before they press. draw.io sets exactly these two on the same control.
  *

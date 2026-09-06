@@ -80,7 +80,7 @@ export interface BoardShowing {
    *
    * Selecting an edge puts it in placement, the way choosing a component from
    * the palette puts a node in one: its two ends become things you can pick up
-   * and put somewhere else, and every straight run between them becomes a bar
+   * and put somewhere else, and every straight segment between them becomes a bar
    * that slides. Nothing is drawn for an unselected edge, so nothing is
    * hittable — the rule this whole type exists for.
    */
@@ -218,23 +218,23 @@ export type Hit =
    */
   | { kind: "edgeEnd"; edgeId: string; end: "from" | "to" }
   /**
-   * A straight run of an edge in placement, which can be slid sideways.
+   * A straight segment of an edge in placement, which can be slid sideways.
    *
-   * Its position among the runs the edge offers rather than what a drag writes:
+   * Its position among the segments the edge offers rather than what a drag writes:
    * `segmentHandles` answers that from the route as it stands, and the route
    * changes under the first frame of the drag. The gesture asks it once and then
    * holds the two entries it got — see `viaWithSegmentAt`.
    *
    * Checked before the nodes for the same reason an end is, and AFTER the ends:
-   * a run's middle can fall near an endpoint on a short edge, and the end is the
+   * a segment's middle can fall near an endpoint on a short edge, and the end is the
    * one with somewhere else to go.
    */
   | {
       kind: "edgeBend";
       edgeId: string;
-      run: number;
+      segment: number;
       /**
-       * Which way the run lies, and so which way a drag moves it.
+       * Which way the segment lies, and so which way a drag moves it.
        *
        * On the hit rather than looked up again by whoever needs it: the picker
        * held the handle to decide this was a hit at all, and both readers — the
@@ -551,7 +551,7 @@ const edgeEndAt = (
 };
 
 /**
- * A run of an edge in placement, if the pointer is on its handle.
+ * A segment of an edge in placement, if the pointer is on its handle.
  *
  * The same screen-space reach an end handle takes, for the same reason, and more
  * of it than the smaller mark is drawn at — this is the finer of the two
@@ -569,13 +569,13 @@ const edgeBendAt = (
     if (!attachment) continue;
 
     const handles = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector);
-    const run = handles.findIndex(
+    const segment = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
     );
 
-    const grabbed = handles[run];
-    if (grabbed) return { kind: "edgeBend", edgeId, run, isHorizontal: grabbed.isHorizontal };
+    const grabbed = handles[segment];
+    if (grabbed) return { kind: "edgeBend", edgeId, segment, isHorizontal: grabbed.isHorizontal };
   }
 
   return undefined;

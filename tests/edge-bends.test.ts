@@ -12,11 +12,11 @@ import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 
 /**
- * The runs an edge offers to slide, and what sliding one writes.
+ * The segments an edge offers to slide, and what sliding one writes.
  *
  * Every assertion here is about the two things that cannot be seen from the
  * code: whether a handle lands ON the line it is supposed to move, and whether
- * the write puts the run where the drag asked. Both were wrong first, and in
+ * the write puts the segment where the drag asked. Both were wrong first, and in
  * ways that looked right — a free waypoint drew a spike, and the index
  * arithmetic silently addressed the wrong entry whenever `dedupe` dropped a
  * turn.
@@ -53,7 +53,7 @@ const pathOf = (document: Design) => {
   return edgePath(attachment.from, attachment.to, attachment);
 };
 
-/** Whether a point lies on one of a path's straight runs, within a hair. */
+/** Whether a point lies on one of a path's straight segments, within a hair. */
 const isOnPath = (point: Point, path: readonly Point[]): boolean =>
   path.slice(1).some((to, index) => {
     const from = path[index];
@@ -71,7 +71,7 @@ const isOnPath = (point: Point, path: readonly Point[]): boolean =>
     return withinX && withinY && straight;
   });
 
-describe("the runs an edge offers", () => {
+describe("the segments an edge offers", () => {
   it("puts every handle on the line it moves", () => {
     const document = design();
     const path = pathOf(document);
@@ -81,12 +81,12 @@ describe("the runs an edge offers", () => {
     });
   });
 
-  it("offers a run on a generated route, so a straight edge can be bent at all", () => {
+  it("offers a segment on a generated route, so a straight edge can be bent at all", () => {
     expect(handlesIn(design()).length).toBeGreaterThan(0);
   });
 
-  it("offers every run that has room, however many turns the route has", () => {
-    // Uncapped on purpose. A staircase gets a handle per run, and what keeps
+  it("offers every segment that has room, however many turns the route has", () => {
+    // Uncapped on purpose. A staircase gets a handle per segment, and what keeps
     // them off a board nobody asked is the MODE, not a budget — a cap left some
     // segments unmovable with nothing saying so.
     const staircase = Array.from({ length: 12 }, (_, step) => ({
@@ -97,19 +97,19 @@ describe("the runs an edge offers", () => {
     expect(handlesIn(design(staircase)).length).toBeGreaterThan(4);
   });
 
-  it("names each run's own axis, which is the one a drag cannot use", () => {
+  it("names each segment's own axis, which is the one a drag cannot use", () => {
     const document = design();
     const path = pathOf(document);
 
     handlesIn(document).forEach(({ at, isHorizontal }) => {
-      // The run this handle is the middle of: the one it lies on.
-      const run = path.slice(1).findIndex((to, index) => {
+      // The segment this handle is the middle of: the one it lies on.
+      const segment = path.slice(1).findIndex((to, index) => {
         const from = path[index];
         return from ? isOnPath(at, [from, to]) : false;
       });
-      const from = path[run];
-      const to = path[run + 1];
-      if (!from || !to) throw new Error("a handle sat on no run");
+      const from = path[segment];
+      const to = path[segment + 1];
+      if (!from || !to) throw new Error("a handle sat on no segment");
 
       expect(isHorizontal).toBe(Math.abs(to.x - from.x) >= Math.abs(to.y - from.y));
     });
@@ -161,16 +161,16 @@ describe("which entry of `via` a corner names", () => {
   });
 });
 
-describe("sliding a run", () => {
-  /** Slide the first run and hand back the route it produces. */
+describe("sliding a segment", () => {
+  /** Slide the first segment and hand back the route it produces. */
   const slide = (document: Design, to: number) => {
     const handle = handlesIn(document)[0];
-    if (!handle) throw new Error("the fixture offered no run");
+    if (!handle) throw new Error("the fixture offered no segment");
 
     return { handle, ...viaWithSegmentAt(document.routes?.["api-db"]?.via ?? [], handle, to) };
   };
 
-  it("writes both of the run's corners onto the new line", () => {
+  it("writes both of the segment's corners onto the new line", () => {
     const { handle, via, ends } = slide(design(), 300);
     const [first, second] = ends;
 
@@ -180,9 +180,9 @@ describe("sliding a run", () => {
     expect(handle.isHorizontal ? via[second]?.y : via[second]?.x).toBe(300);
   });
 
-  it("keeps the corner the run does not move", () => {
+  it("keeps the corner the segment does not move", () => {
     // The whole difference from a free waypoint: only the coordinate ACROSS the
-    // run changes, so the path arrives and leaves where it always did and no
+    // segment changes, so the path arrives and leaves where it always did and no
     // spike is expressible.
     const { handle, via, ends } = slide(design(), 300);
     const [first, second] = ends;
@@ -219,13 +219,13 @@ describe("sliding a run", () => {
     const document = design(untouched);
 
     /*
-     * A run with no declared corner at either end, so every write is an INSERT
-     * and nothing existing may be touched. A run whose corner IS a waypoint
+     * A segment with no declared corner at either end, so every write is an INSERT
+     * and nothing existing may be touched. A segment whose corner IS a waypoint
      * replaces it, which is the same operation seen from the other side and is
      * what the two assertions above are about.
      */
     const handle = handlesIn(document).find(({ ends }) => !ends[0].replaces && !ends[1].replaces);
-    if (!handle) throw new Error("the fixture offered no run between two generated corners");
+    if (!handle) throw new Error("the fixture offered no segment between two generated corners");
 
     const { via, ends } = viaWithSegmentAt(untouched, handle, 300);
     const kept = via.filter((_, index) => !ends.includes(index));
@@ -238,7 +238,7 @@ describe("sliding a run", () => {
 /**
  * A route that is opened always offers something.
  *
- * Two cards side by side are joined by runs that are all shorter than the
+ * Two cards side by side are joined by segments that are all shorter than the
  * clearance, so opening that route offered nothing at all: the reader asks for
  * the controls, the board says nothing, and the only available reading is that
  * the feature is broken. It was the first thing anybody hit after the mode
@@ -247,24 +247,24 @@ describe("sliding a run", () => {
 describe("a route with no room", () => {
   const adjacent = (): Design => ({
     ...design(),
-    // Close enough that every run between them is under the screen clearance.
+    // Close enough that every segment between them is under the screen clearance.
     layout: { api: { x: 0, y: 0 }, db: { x: 240, y: 0 } },
   });
 
-  it("still offers one handle, on the longest run it has", () => {
+  it("still offers one handle, on the longest segment it has", () => {
     const handles = handlesIn(adjacent());
 
     expect(handles).toHaveLength(1);
   });
 
   it("offers the roomy ones instead as soon as there are any", () => {
-    // The fallback is a floor, not a cap: a route with room gets every run.
+    // The fallback is a floor, not a cap: a route with room gets every segment.
     expect(handlesIn(design()).length).toBeGreaterThan(1);
   });
 });
 
 /**
- * What a run leaves behind when it is put down.
+ * What a segment leaves behind when it is put down.
  *
  * The drag writes freely — it holds its two corners by index, so it cannot
  * collapse the array under itself — and this is the settling that follows. Every
@@ -272,27 +272,27 @@ describe("a route with no room", () => {
  * accumulated points that drew nothing and no handle ever appeared on them, so
  * only the stored document said they were there.
  */
-describe("settling a route once the run is put down", () => {
+describe("settling a route once the segment is put down", () => {
   const settledIn = (via: Point[]) => settledVia(attachmentIn(design(via)), via);
 
-  /** Slide one of a document's runs, and hand back the `via` that produces. */
-  const slid = (document: Design, run: number, to: number): Point[] => {
-    const handle = handlesIn(document)[run];
-    if (!handle) throw new Error("the fixture offered no such run");
+  /** Slide one of a document's segments, and hand back the `via` that produces. */
+  const slid = (document: Design, segment: number, to: number): Point[] => {
+    const handle = handlesIn(document)[segment];
+    if (!handle) throw new Error("the fixture offered no such segment");
 
     return viaWithSegmentAt(document.routes?.["api-db"]?.via ?? [], handle, to).via;
   };
 
-  it("drops the whole detour when a run is pushed out and put back", () => {
-    // Two drags, both ordinary: slide the first run down to y=300, then take
-    // the run it became and slide it back to where it started. What that leaves
+  it("drops the whole detour when a segment is pushed out and put back", () => {
+    // Two drags, both ordinary: slide the first segment down to y=300, then take
+    // the segment it became and slide it back to where it started. What that leaves
     // is a line that walks out to y=300 and returns along its own path.
     const pushed = slid(design(), 0, 300);
     const document = design(pushed);
     const back = handlesIn(document).findIndex(
       ({ at, isHorizontal }) => isHorizontal && at.y === 300,
     );
-    if (back === -1) throw new Error("the fixture lost the run it was just given");
+    if (back === -1) throw new Error("the fixture lost the segment it was just given");
 
     const returned = slid(document, back, 0);
 
@@ -348,11 +348,11 @@ describe("settling a route once the run is put down", () => {
   });
 });
 
-describe("the cursor a run bar asks for", () => {
-  const runCursor = (run: number) => {
+describe("the cursor a segment bar asks for", () => {
+  const segmentCursor = (segment: number) => {
     const document = design();
-    const handle = handlesIn(document)[run];
-    if (!handle) throw new Error("the fixture offered no such run");
+    const handle = handlesIn(document)[segment];
+    if (!handle) throw new Error("the fixture offered no such segment");
 
     return {
       isHorizontal: handle.isHorizontal,
@@ -364,19 +364,19 @@ describe("the cursor a run bar asks for", () => {
     };
   };
 
-  it("says which way a run moves, not which way it lies", () => {
-    // The bar already draws the axis the run runs along; the cursor is the other
-    // half — a horizontal run only moves up and down, so it takes `row-resize`.
-    const runs = handlesIn(design()).map((_, index) => runCursor(index));
+  it("says which way a segment moves, not which way it lies", () => {
+    // The bar already draws the axis the segment runs along; the cursor is the other
+    // half — a horizontal segment only moves up and down, so it takes `row-resize`.
+    const segments = handlesIn(design()).map((_, index) => segmentCursor(index));
 
-    expect(runs.length).toBeGreaterThan(1);
-    runs.forEach(({ isHorizontal, cursor }) => {
+    expect(segments.length).toBeGreaterThan(1);
+    segments.forEach(({ isHorizontal, cursor }) => {
       expect(cursor).toBe(isHorizontal ? "row-resize" : "col-resize");
     });
   });
 
   it("offers both, so the two are not one constant wearing two names", () => {
-    const cursors = new Set(handlesIn(design()).map((_, index) => runCursor(index).cursor));
+    const cursors = new Set(handlesIn(design()).map((_, index) => segmentCursor(index).cursor));
 
     expect(cursors).toEqual(new Set(["row-resize", "col-resize"]));
   });
