@@ -148,7 +148,6 @@ export function attachViewportControls({
         ? selection.edges
         : new Set([...selection.edges].filter((edgeId) => edgeId !== held));
 
-    const { editingRoute } = interaction.getState();
     // No handle is offered where none is drawn — `renderEdges` gates on the
     // same thing, and a control the eye cannot see must never be a target.
     const controls = arrangesGeometry();
@@ -158,7 +157,6 @@ export function attachViewportControls({
         ...selection,
         edges: controls ? placing : new Set<string>(),
         isConnecting,
-        ...(controls && editingRoute ? { editingRoute } : {}),
       },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
@@ -417,21 +415,6 @@ export function attachViewportControls({
 
     if (hit.kind === "edge" || hit.kind === "edgeBadge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
-
-      /*
-       * A second click on the same edge opens its route.
-       *
-       * `detail` counts the clicks the browser has already grouped, so this
-       * needs no timer and no second listener — and it runs AFTER the selection
-       * above, which is what clears any previous mode before this one is set.
-       */
-      // A second click asks for the route, and asking moves you to Layout —
-      // the same rule the palette follows. `setMode` clears `editingRoute`, so
-      // it goes first.
-      if (event.detail >= 2) {
-        interaction.getState().setMode("layout");
-        interaction.getState().setEditingRoute(hit.edgeId);
-      }
       return;
     }
 

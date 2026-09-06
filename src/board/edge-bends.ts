@@ -139,21 +139,21 @@ export const segmentHandles = (
   /*
    * Whichever runs have room — and if none does, the longest anyway.
    *
-   * The fallback is what stops the mode being a dead end. Two cards side by side
-   * are joined by runs that are all shorter than the clearance, so opening that
-   * route offered nothing at all: the reader asks for the controls, the board
-   * says nothing, and the only available reading is that the feature is broken.
-   * One handle on the longest run is honest — it is the run with the most room,
-   * even when that is not much — and it is never no answer.
+   * The fallback is what stops a selected edge being a dead end. Two cards side
+   * by side are joined by runs that are all shorter than the clearance, so
+   * selecting that edge offered nothing at all: the reader clicks the line, the
+   * board says nothing, and the only available reading is that the feature is
+   * broken. One handle on the longest run is honest — it is the run with the
+   * most room, even when that is not much — and it is never no answer.
    *
    * Every run that has room, uncapped.
    *
    * A cap was here and it was the wrong answer to the right complaint: a dozen
-   * marks on one line reads as a control panel. What fixes that is not offering
-   * fewer of them but not offering them at all until somebody asks — see
-   * `editingRoute`. draw.io, Lucidchart and Visio all put a handle on every
-   * segment and rely on selection to keep them away; Excalidraw goes further
-   * and hides them behind a line-editing mode, which is the one this follows.
+   * marks on one line reads as a control panel. Hiding them behind a
+   * line-editing mode was the second wrong answer — see `docs/UI.md` §6, which
+   * has why it came out. The clearance filter is what is left, and it is enough:
+   * it drops the runs with no room to draw on, so the count tracks the space
+   * there is rather than a budget.
    *
    * A cap also had a cost worth stating: on a route with more runs than the
    * budget, some segments simply could not be moved, and nothing said so.

@@ -366,11 +366,11 @@ const renderRunHandles = (
   projector: Projector,
   design: Design,
   attachments: ReadonlyMap<string, EdgeAttachment>,
-  editing: string | undefined,
+  selected: ReadonlySet<string>,
 ): void => {
-  [editing].forEach((edgeId) => {
-    const attachment = edgeId ? attachments.get(edgeId) : undefined;
-    if (!edgeId || !attachment) return;
+  selected.forEach((edgeId) => {
+    const attachment = attachments.get(edgeId);
+    if (!attachment) return;
 
     segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).forEach(
       ({ at, isHorizontal }) => {
@@ -449,19 +449,13 @@ export const renderEdges = (
    */
   reconnecting: string | undefined,
   /**
-   * Which edge controls to draw, if any.
+   * Whether edge controls are drawn at all.
    *
-   * `editingRoute` is the edge whose route is open, and the only one drawing
-   * runs: selection draws the two ends, while a route can have a dozen runs and
-   * a bar on each turns a line into a control panel the moment anybody clicks
-   * it. So the fine controls wait to be asked for — the shape Excalidraw's line
-   * editor has, and the reason it can afford to show every point.
-   *
-   * `enabled` is off in Edit, where the board is read-only as geometry. Both
-   * halves of that have to be here rather than only in the hit test: a handle
-   * drawn on a board that will not move is a control that does nothing.
+   * Off in Edit, where the board is read-only as geometry. It has to be here
+   * rather than only in the hit test: a handle drawn on a board that will not
+   * move is a control that does nothing.
    */
-  controls: { editingRoute: string | undefined; enabled: boolean },
+  drawsControls: boolean,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -640,9 +634,9 @@ export const renderEdges = (
 
   // Bends first, so an end handle sitting near one is the mark on top — it is
   // the control with somewhere else to go, and the hit test prefers it too.
-  if (!controls.enabled) return;
+  if (!drawsControls) return;
 
-  renderRunHandles(graphics, projector, design, attachments, controls.editingRoute);
+  renderRunHandles(graphics, projector, design, attachments, controlled);
   renderEndHandles(graphics, projector, attachments, controlled);
 };
 

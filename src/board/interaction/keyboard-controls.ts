@@ -480,14 +480,6 @@ export function attachKeyboardControls({
     }
 
     /*
-     * Enter opens the selected edge's route; Escape closes it.
-     *
-     * The keyboard half of the double-click, and the pair Excalidraw's line
-     * editor uses. Below the typing guard, unlike the gesture keys above it: an
-     * Enter in the inspector's name field is somebody committing a name, and a
-     * mode that stole it would be worse than not having a shortcut.
-     */
-    /*
      * `1` is Layout and `2` is Edit — `docs/UI.md` §6.
      *
      * Direct selection rather than one key that toggles: it is Blender's own
@@ -506,33 +498,6 @@ export function attachKeyboardControls({
     if (event.key === "1" || event.key === "2") {
       event.preventDefault();
       interaction.getState().setMode(event.key === "1" ? "layout" : "edit");
-      return;
-    }
-
-    if (event.key === "Enter") {
-      const { selection, setEditingRoute, setMode } = interaction.getState();
-      const [only] = [...selection.edges];
-      if (selection.edges.size !== 1 || only === undefined) return;
-
-      event.preventDefault();
-      /*
-       * Asking for the route moves you to Layout, the way the palette does.
-       *
-       * A mode must not gate a capability — `docs/UI.md` §6 — and this was worse
-       * than gating: Enter set `editingRoute` from Edit and nothing drew, since
-       * the controls it opens are geometry. A silent no-op is the one answer a
-       * key must never give.
-       *
-       * `setMode` clears `editingRoute`, so it goes first.
-       */
-      setMode("layout");
-      setEditingRoute(only);
-      return;
-    }
-
-    if (event.key === "Escape" && interaction.getState().editingRoute !== undefined) {
-      event.preventDefault();
-      interaction.getState().setEditingRoute(undefined);
       return;
     }
 

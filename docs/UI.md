@@ -276,13 +276,27 @@ watch what happens. The solve is pure and instant, so a design edited while the 
 answers immediately — pausing on the way in would take away the feedback that is the point of
 having a board at all.
 
-### Route-editing is a sub-mode, and stays one
+### An edge's controls come with selection, and there is no sub-mode
 
-An edge's route opens with a double-click or Enter and closes with Escape, showing a handle on
-every run. That is a mode in Blender's sense — a mode inside a mode — and it lives inside
-Layout, since arranging a route is arranging. It was built before this section existed. Two
-things called "mode" at different scales is a naming hazard, so the spelling is fixed here:
-**Layout and Edit are MODES; opening a route is EDITING a route, never "route mode".**
+Click an edge and it offers everything at once: a disc on each end to pick that end up, and a
+bar across every straight run to slide it. One gesture, and the same one that shows the
+inspector.
+
+**There was a sub-mode here and it is gone.** The route opened on a double-click or Enter and
+closed on Escape, with selection buying the two ends and the runs waiting to be asked for —
+which is Excalidraw's line editor exactly. draw.io, Lucidchart and Visio all put a handle on
+every segment and let selection alone keep them away; Excalidraw is the outlier, and following
+the outlier was the mistake. The argument for it was noise, and the argument was better than
+the thing it bought: a dozen bars on one line does read as a control panel, but the entry
+gesture was undiscoverable, and a reader who clicks an edge and sees two discs has no way to
+learn that a second click means more. A control nobody finds is worth less than a busy line.
+
+**The noise is accepted rather than solved.** A long route shows a bar per run once selected.
+It is one edge at a time — selecting another deselects the first — and `segmentHandles` already
+drops the runs with no room for a bar, so the count tracks what there is space to draw.
+
+The naming hazard this section used to guard against goes with it: there is now one thing
+called a mode, at one scale.
 
 ### Where the switch lives, and its keys
 
@@ -316,16 +330,19 @@ that does nothing in half the app.
 
 ### Asking for something Layout owns moves you there
 
-The palette established it and route-editing had to learn it the hard way: **a mode
-must not gate a capability.** Pressing Enter on a selected edge in Edit set the route
-open and drew nothing, because the controls it opens are geometry — a silent no-op,
-which is the one answer a key must never give. Enter and double-click switch to Layout
-and open the route, exactly as choosing a component switches and carries it.
+The palette establishes it: **a mode must not gate a capability.** Arming a component
+from Edit moves you to Layout and carries it, rather than refusing.
 
-The general rule, now that two things follow it: **Edit takes away gestures, never
-capabilities.** A drag that would move something is refused, because that is what Edit
-is for. A request for a Layout tool is granted by going there — the mode is a
-consequence of what you are doing, not a gate on what you can do.
+Route-editing was the second thing to follow this rule and it learned it the hard way.
+Pressing Enter on a selected edge in Edit set the route open and drew nothing, because
+the controls it opens are geometry — a silent no-op, which is the one answer a key must
+never give. The fix was to switch to Layout first; the sub-mode has since gone entirely,
+so what is left is the lesson rather than a second example.
+
+The general rule: **Edit takes away gestures, never capabilities.** A drag that would
+move something is refused, because that is what Edit is for. A request for a Layout tool
+is granted by going there — the mode is a consequence of what you are doing, not a gate
+on what you can do.
 
 ### Edit keeps the board, live and fully lit
 

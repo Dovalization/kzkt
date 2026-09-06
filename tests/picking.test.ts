@@ -783,43 +783,41 @@ describe("run handles and the route-editing mode", () => {
     return projector.project(handle.at);
   };
 
-  it("offers nothing on a merely selected edge", () => {
+  it("offers a run on a selected edge", () => {
     const design = wired();
 
     expect(
       pickAt(design, REGISTRY, projector, firstRunPixel(design), {
         placingEdges: new Set(["left-right"]),
-      }),
-    ).not.toMatchObject({ kind: "edgeBend" });
-  });
-
-  it("offers them once the route is open", () => {
-    const design = wired();
-
-    expect(
-      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
-        placingEdges: new Set(["left-right"]),
-        editingRoute: "left-right",
       }),
     ).toMatchObject({ kind: "edgeBend", edgeId: "left-right" });
   });
 
-  it("opens one edge's route, never another's", () => {
-    // A mode about ONE edge: editing this route must not hand out the runs of
-    // an edge that merely happens to be selected too.
+  it("offers nothing on an edge nobody selected", () => {
     const design = wired();
 
     expect(
       pickAt(design, REGISTRY, projector, firstRunPixel(design), {
-        placingEdges: new Set(["left-right"]),
-        editingRoute: "somebody-else",
+        placingEdges: new Set(["somebody-else"]),
       }),
     ).not.toMatchObject({ kind: "edgeBend" });
   });
 
-  it("still offers the ends of a selected edge without the mode", () => {
-    // The end handles are what selection alone buys, and they must survive the
-    // runs being taken away.
+  it("names the edge the run belongs to, not merely a selected one", () => {
+    // The set is searched, so a selection holding an edge with no run under the
+    // pointer must fall through to the one that has it rather than answer for it.
+    const design = wired();
+
+    expect(
+      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
+        placingEdges: new Set(["somebody-else", "left-right"]),
+      }),
+    ).toMatchObject({ kind: "edgeBend", edgeId: "left-right" });
+  });
+
+  it("still offers the ends of a selected edge", () => {
+    // Ends and runs are drawn by the same selection, so the run handles landing
+    // on the line must not take the pointer from the ends at the two anchors.
     const design = wired();
     const attachment = attachmentIn(design, "left-right");
 

@@ -180,8 +180,6 @@ export interface BoardViewState {
   isAiming: boolean;
   /** The edge whose end is being held, whose own line is not drawn. */
   reconnecting: string | undefined;
-  /** The edge whose route is being edited — the only one drawing run handles. */
-  editingRoute: string | undefined;
   /** Layout or Edit. In Edit the board is read-only as geometry — `docs/UI.md` §6. */
   mode: BoardMode;
   /**
@@ -375,7 +373,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     aimed: undefined,
     isAiming: false,
     reconnecting: undefined,
-    editingRoute: undefined,
     mode: "layout",
     placing: undefined,
     selection: new Set(),
@@ -502,7 +499,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.edgeFindings,
         loop.criticalEdges,
         loop.reconnecting,
-        { editingRoute: loop.editingRoute, enabled: loop.mode === "layout" },
+        loop.mode === "layout",
         loop.solution,
         loop.elapsed,
       );

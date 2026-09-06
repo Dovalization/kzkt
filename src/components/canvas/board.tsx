@@ -576,7 +576,6 @@ export function Board() {
         ...aimingState(gesture, designStore, components, toProjector(framed ?? camera)),
         isAiming: isAiming(gesture),
         reconnecting: reconnectingEdge(gesture),
-        editingRoute: interaction.getState().editingRoute,
         mode: interaction.getState().mode,
         placing: carriedComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
@@ -614,16 +613,12 @@ export function Board() {
       /*
        * Its own comparison, because it is its own subject.
        *
-       * These two rode the gesture check below for one commit and were invisible
-       * the whole time: opening a route sets `editingRoute` without touching the
-       * gesture, and changing mode sets the gesture to the same `IDLE` constant
-       * it already held — so `state.gesture === previous.gesture` was true and
-       * neither ever reached the loop. Every control they gate simply never
-       * drew.
+       * `mode` rode the gesture check below for one commit and was invisible the
+       * whole time: changing mode sets the gesture to the same `IDLE` constant
+       * it already held, so `state.gesture === previous.gesture` was true and it
+       * never reached the loop. Every control it gates simply never drew.
        */
-      if (state.editingRoute !== previous.editingRoute || state.mode !== previous.mode) {
-        update({ editingRoute: state.editingRoute, mode: state.mode });
-      }
+      if (state.mode !== previous.mode) update({ mode: state.mode });
 
       if (state.gesture === previous.gesture) return;
 

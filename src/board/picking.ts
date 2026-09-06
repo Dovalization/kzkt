@@ -64,14 +64,6 @@ export interface BoardShowing {
    */
   isConnecting?: boolean;
   /**
-   * The edge whose ROUTE is being edited, which is the only one offering runs.
-   *
-   * Selection gives an edge its two ends; the runs between them wait to be asked
-   * for. `graph-layer` draws on the same field, so a bar the eye cannot see is
-   * never a target.
-   */
-  editingRoute?: string;
-  /**
    * The marks each edge is DRAWING, in the order they are drawn.
    *
    * The order is load-bearing rather than incidental: the row is packed, so a
@@ -84,12 +76,13 @@ export interface BoardShowing {
    */
   edgeMarks?: ReadonlyMap<string, readonly EdgeMarkKind[]>;
   /**
-   * The edges drawing an END HANDLE, which is every selected one.
+   * The edges drawing HANDLES, which is every selected one.
    *
    * Selecting an edge puts it in placement, the way choosing a component from
    * the palette puts a node in one: its two ends become things you can pick up
-   * and put somewhere else. Nothing is drawn for an unselected edge, so nothing
-   * is hittable — the rule this whole type exists for.
+   * and put somewhere else, and every straight run between them becomes a bar
+   * that slides. Nothing is drawn for an unselected edge, so nothing is
+   * hittable — the rule this whole type exists for.
    */
   placingEdges?: ReadonlySet<string>;
 }
@@ -111,7 +104,6 @@ export const boardShowing = (
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
     isConnecting?: boolean;
-    editingRoute?: string;
   },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
@@ -139,7 +131,6 @@ export const boardShowing = (
     return {
       placingEdges: selection.edges,
       isConnecting: selection.isConnecting === true,
-      ...(selection.editingRoute ? { editingRoute: selection.editingRoute } : {}),
     };
 
   const addressed = new Set(selection.nodes);
@@ -156,7 +147,6 @@ export const boardShowing = (
     addressed,
     edgeMarks,
     isConnecting: selection.isConnecting === true,
-    ...(selection.editingRoute ? { editingRoute: selection.editingRoute } : {}),
   };
 };
 
@@ -400,7 +390,7 @@ export function pickAt(
   const grabbedEnd = edgeEndAt(world, showing.placingEdges, attachments, projector);
   if (grabbedEnd) return grabbedEnd;
 
-  const grabbedBend = edgeBendAt(design, world, showing.editingRoute, attachments, projector);
+  const grabbedBend = edgeBendAt(design, world, showing.placingEdges, attachments, projector);
   if (grabbedBend) return grabbedBend;
 
   const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
@@ -557,19 +547,22 @@ const edgeEndAt = (
 const edgeBendAt = (
   design: Design,
   world: Point,
-  edgeId: string | undefined,
+  selected: ReadonlySet<string> | undefined,
   attachments: ReadonlyMap<string, EdgeAttachment>,
   projector: Projector,
 ): Hit | undefined => {
-  const attachment = edgeId === undefined ? undefined : attachments.get(edgeId);
-  if (edgeId === undefined || !attachment) return undefined;
+  for (const edgeId of selected ?? []) {
+    const attachment = attachments.get(edgeId);
+    if (!attachment) continue;
 
-  const run = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).findIndex(
-    ({ at }) =>
-      Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
-  );
+    const run = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).findIndex(
+      ({ at }) =>
+        Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
+    );
+    if (run !== -1) return { kind: "edgeBend", edgeId, run };
+  }
 
-  return run === -1 ? undefined : { kind: "edgeBend", edgeId, run };
+  return undefined;
 };
 
 const groupAt = (design: Design, world: Point): Hit | undefined => {

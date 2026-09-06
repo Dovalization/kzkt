@@ -256,8 +256,6 @@ export interface InteractionState {
    */
   framingRequest: number;
   selection: Selection;
-  /** The edge whose route is being edited — see `setEditingRoute`. */
-  editingRoute: string | undefined;
   /**
    * Layout or Edit — see `docs/UI.md` §6.
    *
@@ -385,20 +383,6 @@ export interface InteractionState {
   setCostRate: (rate: number | undefined) => void;
   setRunning: (running: boolean) => void;
   setSelection: (selection: Selection) => void;
-  /**
-   * The one edge whose ROUTE is being edited, or nothing.
-   *
-   * **A mode, and the reason there is one.** Selecting an edge shows its two
-   * ends and nothing else; a route can have a dozen runs, and a handle on each
-   * of them turns a line into a control panel the moment anybody clicks it. So
-   * the fine controls wait to be asked for — double-click the edge, or press
-   * Enter with it selected — which is the shape Excalidraw's line editor has
-   * and the reason it can afford to show every point.
-   *
-   * One edge, not a set: it is a place you are working, and two of them is not a
-   * state anybody means to be in.
-   */
-  setEditingRoute: (edgeId: string | undefined) => void;
   setMode: (mode: BoardMode) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
@@ -477,7 +461,6 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       camera,
       framingRequest: 0,
       selection: EMPTY_SELECTION,
-      editingRoute: undefined,
       mode: "layout",
       hovered: undefined,
       trafficFactor: 1,
@@ -527,20 +510,12 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
 
       setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
       setRunning: (running) => set({ isRunning: running }),
+      setSelection: (selection) => set({ selection }),
       /*
-       * Selecting anything leaves route editing. It is a mode about ONE edge,
-       * so addressing something else is the plainest way to say you are done
-       * with it — and it means no control can outlive the thing it edits.
+       * Changing mode ends any gesture. A half-dragged node finishing under
+       * different rules is not a state anybody means to reach.
        */
-      setSelection: (selection) => set({ selection, editingRoute: undefined }),
-      setEditingRoute: (edgeId) => set({ editingRoute: edgeId }),
-      /*
-       * Changing mode ends any gesture and closes an open route. Both are
-       * places you are working IN a mode, and neither survives leaving it —
-       * a half-dragged node finishing under different rules is not a state
-       * anybody means to reach.
-       */
-      setMode: (mode) => set({ mode, gesture: IDLE, editingRoute: undefined }),
+      setMode: (mode) => set({ mode, gesture: IDLE }),
       setHovered: (hovered) => set({ hovered }),
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),
