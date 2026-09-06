@@ -347,13 +347,41 @@ const drawCard = (
   if (!component) return;
 };
 
+/**
+ * A single dot, named by the card it is on and the side it sits.
+ *
+ * What a hover addresses and what a drop would take are the same shape, because
+ * they mean the same thing to the reader: this is the one of the four.
+ */
+export interface AimedPort {
+  nodeId: string;
+  side: EdgeSide;
+  /**
+   * The anchor itself, when the answer came from a drop rather than a hover.
+   *
+   * A side is not a dot once an edge is in the air — `candidateSlots` can put
+   * several on one side — so the drop names the point it resolved, and only the
+   * point can say which of them it meant. A hover has no such ambiguity: at rest
+   * a card offers one dot per side.
+   */
+  at?: Point;
+}
+
 /** One card's worth of what `renderPortDots` needs — see `CardContext` for why. */
 export interface PortDots {
   position: Point;
   /** The sides it offers a drag from — see `candidateAnchors`. */
   candidates: readonly { side: EdgeSide; point: Point }[];
-  /** How addressed each of those is, 0 to 1, eased. Empty for an unhovered card. */
-  portFocus: ReadonlyMap<EdgeSide, number>;
+  /**
+   * How addressed each candidate is, 0 to 1, eased — keyed by its INDEX in
+   * `candidates`. Empty for a card with no dot addressed.
+   *
+   * By index rather than by side, because a side is not a dot. While an edge is
+   * in the air a card offers `candidateSlots` — one per edge already on that
+   * side, plus one for the new one — so "left" can be two dots, and keying by
+   * side lit up both of them as though either would take the drop.
+   */
+  portFocus: ReadonlyMap<number, number>;
   /** How far the dots have faded IN, 0 to 1 — see `PORT_APPEAR_MS`. */
   appearance: number;
 }
@@ -391,12 +419,12 @@ export const renderPortDots = (
      * against its own focus would leave them arriving at the back one after
      * another.
      */
-    const attention = Math.max(0, ...candidates.map(({ side }) => portFocus.get(side) ?? 0));
+    const attention = Math.max(0, ...candidates.map((_, index) => portFocus.get(index) ?? 0));
     const arriving = easeOutCubic(appearance);
 
-    candidates.forEach((candidate) => {
+    candidates.forEach((candidate, index) => {
       const centre = projector.project(candidate.point);
-      const focus = portFocus.get(candidate.side) ?? 0;
+      const focus = portFocus.get(index) ?? 0;
       const lerp = (from: number, to: number, at: number) => from + (to - from) * at;
 
       graphics

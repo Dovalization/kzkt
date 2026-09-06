@@ -42,6 +42,7 @@ import { StatusBadgeTooltip } from "./status-badge-tooltip";
 import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Gesture } from "@/board/store";
+import type { AimedPort } from "@/render/graph-layer";
 import type { Design } from "kzkt/design/design";
 import type { DesignStore } from "kzkt/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -163,7 +164,7 @@ const aimedAt = (
   lookup: EndpointLookup,
   projector: Projector,
   pending: Omit<PendingEnd, "onto">,
-): { toWorld: Point; toSide?: EdgeSide; path?: readonly Point[] } | undefined => {
+): { toWorld: Point; toSide?: EdgeSide; path?: readonly Point[]; onto?: AimedPort } | undefined => {
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
@@ -176,6 +177,9 @@ const aimedAt = (
   return {
     toWorld: anchor.point,
     toSide: anchor.side,
+    // The dot the release would take, so the board can pick it out from the
+    // other three the same way a hover does. `renderPortDots`.
+    onto: { nodeId: anchor.node, side: anchor.side },
     ...(path ? { path } : {}),
     // The board draws from this while it exists, so every edge on the two cards
     // either side of the drag moves to the slot the release will give it.
@@ -188,7 +192,11 @@ const aimingState = (
   design: DesignStore,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
-): { pending: PendingConnection | undefined; aimed: Design | undefined } => {
+): {
+  pending: PendingConnection | undefined;
+  aimed: Design | undefined;
+  aimedPort: AimedPort | undefined;
+} => {
   /*
    * Two gestures draw the same line, which is the point of the whole shape: an
    * edge pulled out of a port, and that same edge once it has been told what to
@@ -241,12 +249,13 @@ const aimingState = (
         : gesture.kind === "placing" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
-  if (!from?.toWorld) return { pending: undefined, aimed: undefined };
+  if (!from?.toWorld) return { pending: undefined, aimed: undefined, aimedPort: undefined };
 
   const node = nodeById(designDocument, from.node);
   const position = positions.get(from.node);
   const component = node ? components.get(node.component) : undefined;
-  if (!position || !component) return { pending: undefined, aimed: undefined };
+  if (!position || !component)
+    return { pending: undefined, aimed: undefined, aimedPort: undefined };
 
   /*
    * The dot the drag actually STARTED from, which is a thing it did not used to
@@ -268,6 +277,7 @@ const aimingState = (
       ...("path" in from && from.path ? { path: from.path } : {}),
     },
     aimed: "aimed" in from ? (from.aimed as Design | undefined) : undefined,
+    aimedPort: "onto" in from ? from.onto : undefined,
   };
 };
 

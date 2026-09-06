@@ -20,10 +20,12 @@ import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import { easeOutBack } from "./animation/easing";
+import { createPortFocus } from "./animation/port-focus";
 import { renderBoard } from "./board-layer";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { edgeBadges, renderEdges } from "./edge-layer";
 import {
+  type AimedPort,
   type NodeStage,
   type PendingConnection,
   PORT_HOVER_GROWTH,
@@ -185,6 +187,15 @@ export interface BoardViewState {
   isAiming: boolean;
   /** The edge whose end is being held, whose own line is not drawn. */
   reconnecting: string | undefined;
+  /**
+   * The dot a release would land on, while a line is in the air.
+   *
+   * The same shape a hover produces and drawn the same way, because it means the
+   * same thing: this is the one of the four. `board.tsx` resolves it with the
+   * function the release itself calls, so a highlighted dot is a promise the
+   * drop keeps.
+   */
+  aimedPort: AimedPort | undefined;
   /** Layout or Edit. In Edit the board is read-only as geometry — `docs/UI.md` §6. */
   mode: BoardMode;
   /**
@@ -221,34 +232,6 @@ export interface BoardView {
 
 /** Longest interval a single frame may advance the animation clock by. */
 /**
- * How long a port dot takes to come forward, in milliseconds.
- *
- * Short enough to feel like the dot answering the pointer rather than a
- * transition being played at you — past about 150ms a hover response starts
- * reading as lag on the way in and as a smear on the way out. `easeOutBack`
- * spends most of it in the first third, so it lands sooner than the number
- * looks.
- */
-const PORT_FOCUS_MS = 90;
-
-/**
- * How long a card's dots take to arrive, in milliseconds.
- *
- * It started slower than `PORT_FOCUS_MS`, on the reading that a card saying what
- * it offers is a calmer event than a dot answering a pointer already on it. It
- * is not — at 140ms the dots trail the card they belong to, and a card whose
- * furniture arrives after it reads as the board thinking about it.
- *
- * Its own constant even though it now agrees with the focus ease, because they
- * are answers to different questions and the next nudge to one should not have
- * to be argued about for the other.
- */
-const PORT_APPEAR_MS = 90;
-
-/** No card but the hovered one has any dot focused, and they all share this. */
-const EMPTY_PORT_FOCUS: ReadonlyMap<EdgeSide, number> = new Map();
-
-/**
  * How much of the grown dot the plus fills.
  *
  * Against the dot rather than a fixed size, so the two cannot drift apart. Below
@@ -256,9 +239,6 @@ const EMPTY_PORT_FOCUS: ReadonlyMap<EdgeSide, number> = new Map();
  * and the disc stops reading as a surface the plus is on.
  */
 const GROW_GLYPH_FILL = 0.75;
-
-/** The four sides a dot can sit on, so the ease can step every one each frame. */
-const PORT_SIDES: readonly EdgeSide[] = ["top", "right", "bottom", "left"];
 
 const MAX_FRAME_MS = 100;
 
@@ -314,33 +294,6 @@ interface LoopState extends BoardViewState {
   destroyed: boolean;
   /** Animation time in seconds — scaled, so it is not wall-clock elapsed. */
   elapsed: number;
-  /**
-   * How addressed each port dot is, 0 to 1, eased toward the one under the
-   * pointer — see `PORT_FOCUS_MS`.
-   *
-   * Keyed by SIDE alone rather than by node and side. Only one card shows its
-   * dots at a time, so the map describes that card, and moving between two
-   * cards' same-side dots carries the focus across rather than dipping. Keying
-   * by node would grow a map entry per card ever hovered, to express a
-   * transition nobody is looking at.
-   */
-  portFocus: Map<EdgeSide, number>;
-  /**
-   * How far each card's dots have faded IN, keyed by node id.
-   *
-   * Its own value per card rather than one global, because two cards can be
-   * showing dots at once — a selected one and a hovered one — and they arrive at
-   * different times. Entries are dropped once they reach zero, so the map holds
-   * the cards that are showing dots plus however many are still fading out.
-   */
-  dotFade: Map<string, number>;
-  /**
-   * Which card `portFocus` describes, kept until its dots have settled back.
-   *
-   * Dropping it with the hover would leave the fade-out with no card to draw on
-   * — a dot that had grown would blink away at full size instead of receding.
-   */
-  focusedNode: string | undefined;
   /**
    * Wall clock of the previous frame of ANY kind, which is what the hover ease
    * advances on.
@@ -447,6 +400,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * half transparent, which is exactly what it was.
    */
   const ports = new Graphics();
+  /*
+   * The only state in this loop that is INTEGRATED rather than pushed.
+   *
+   * Everything else drawn here is handed over by `board.tsx`; these two ease per
+   * frame off a wall clock, so they are held beside the loop rather than in it.
+   */
+  const portFocus = createPortFocus();
   const growIcons = new Container();
   const growPool = new Map<string, PooledIcon>();
   world.addChild(
@@ -482,6 +442,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     pending: undefined,
     aimed: undefined,
     isAiming: false,
+    aimedPort: undefined,
     reconnecting: undefined,
     mode: "layout",
     placing: undefined,
@@ -497,9 +458,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     marquee: undefined,
     isAnimating: () => false,
     elapsed: 0,
-    portFocus: new Map(),
-    dotFade: new Map(),
-    focusedNode: undefined,
     hoverFrameAt: undefined,
     lastFrameAt: undefined,
   };
@@ -540,36 +498,21 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.hoverFrameAt === undefined ? 0 : Math.min(timestamp - loop.hoverFrameAt, MAX_FRAME_MS);
     loop.hoverFrameAt = timestamp;
 
-    // Only at rest and only in Layout: mid-connect every card offers ports, and
-    // picking one of them out would be answering a question nobody asked.
-    const isFocusable = loop.hovered?.kind === "port" && loop.mode === "layout" && !loop.isAiming;
-    const focusedSide =
-      isFocusable && loop.hovered?.kind === "port" ? loop.hovered.side : undefined;
     /*
-     * The card the eased values belong to, which OUTLIVES the hover.
+     * The one dot of the four, however it came to be the one.
      *
-     * Held until every dot has settled back to zero rather than dropped the
-     * moment the pointer leaves — otherwise the fade out has nowhere to be
-     * drawn, and a dot that grew would vanish at full size instead of receding.
+     * Two things can name it and they never overlap. At rest in Layout it is
+     * the dot under the pointer, which a click would grow a node from. With a
+     * line in the air it is the dot the release would land on — every card is
+     * offering ports then, and picking out the one that will actually take the
+     * drop is the whole reason to draw any of it.
+     *
+     * One value rather than two, because the treatment is one treatment: the
+     * addressed dot comes forward and the rest recede. Only the chevron differs,
+     * and it belongs to the click alone — a glyph saying "add a node this way"
+     * on a dot that is about to receive an edge would be answering the wrong
+     * question.
      */
-    const isStillEasing = [...loop.portFocus.values()].some((focus) => focus > 0);
-    if (focusedSide !== undefined && loop.hovered?.kind === "port")
-      loop.focusedNode = loop.hovered.id;
-    else if (!isStillEasing) loop.focusedNode = undefined;
-    const focusedNode = loop.focusedNode;
-
-    const step = hoverDelta / PORT_FOCUS_MS;
-    const isSettling = PORT_SIDES.map((side) => {
-      const target = side === focusedSide ? 1 : 0;
-      const current = loop.portFocus.get(side) ?? 0;
-      if (current === target) return false;
-
-      const next =
-        current < target ? Math.min(target, current + step) : Math.max(target, current - step);
-      loop.portFocus.set(side, next);
-      return next !== target;
-    }).some(Boolean);
-
     // `app.screen` is the view rectangle in stage coordinates, which is what
     // Graphics draws in. `renderer.width` is device pixels and would put the
     // projection centre in the wrong place under autoDensity.
@@ -622,6 +565,19 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           : candidateAnchors(lookup, nodeId);
     };
 
+    const addressedPort: AimedPort | undefined = loop.isAiming
+      ? loop.aimedPort
+      : loop.hovered?.kind === "port" && loop.mode === "layout"
+        ? { nodeId: loop.hovered.id, side: loop.hovered.side }
+        : undefined;
+    /*
+     * The card the eased values belong to, which OUTLIVES the hover.
+     *
+     * Held until every dot has settled back to zero rather than dropped the
+     * moment the pointer leaves — otherwise the fade out has nowhere to be
+     * drawn, and a dot that grew would vanish at full size instead of receding.
+     */
+
     const placed = loop.design
       ? renderableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
@@ -636,6 +592,41 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     const ghost = toGhost(loop.placing, loop.components, projector);
     const renderables = ghost ? [...placed, ghost] : placed;
+
+    /*
+     * The dots, in their own pass and their own layer — see `ports`.
+     *
+     * The condition that decides which cards show them lives HERE rather than in
+     * `renderNodes`, because the fade below has to step exactly the set that is
+     * drawn. Two copies of "is this card offering ports" is how a dot ends up
+     * fading in on a card that is not drawing one.
+     */
+    const highlighted = loop.design
+      ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
+      : loop.selection;
+    const hoveredCard = hoveredNodeId(loop.hovered);
+    /*
+     * Layout only. A dot in Edit is a control that does nothing — the board is
+     * read-only as geometry there, so it cannot be dragged and cannot be
+     * clicked, and drawing it anyway is the board offering something it will
+     * refuse. `showing()` blanks the hit test on the same reading.
+     */
+    const offering = new Set(
+      loop.mode === "layout"
+        ? renderables
+            .filter(({ id }) => highlighted.has(id) || hoveredCard === id || loop.isAiming)
+            .map(({ id }) => id)
+        : [],
+    );
+
+    const eased = portFocus.step({
+      delta: hoverDelta,
+      addressed: addressedPort,
+      toCandidates: toCandidates,
+      offering,
+      present: renderables.map(({ id }) => id),
+    });
+    const focusedNode = eased.focusedNode;
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
 
     renderReplicaStacks(stacks, projector, renderables);
@@ -675,49 +666,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       tier,
     );
 
-    /*
-     * The dots, in their own pass and their own layer — see `ports`.
-     *
-     * The condition that decides which cards show them lives HERE rather than in
-     * `renderNodes`, because the fade below has to step exactly the set that is
-     * drawn. Two copies of "is this card offering ports" is how a dot ends up
-     * fading in on a card that is not drawing one.
-     */
-    const highlighted = loop.design
-      ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
-      : loop.selection;
-    const hoveredCard = hoveredNodeId(loop.hovered);
-    const offering = new Set(
-      renderables
-        .filter(({ id }) => highlighted.has(id) || hoveredCard === id || loop.isAiming)
-        .map(({ id }) => id),
-    );
-
-    const appearing = hoverDelta / PORT_APPEAR_MS;
-    const isArriving = renderables
-      .map(({ id }) => {
-        const target = offering.has(id) ? 1 : 0;
-        const current = loop.dotFade.get(id) ?? 0;
-        if (current === target) return false;
-
-        const next =
-          current < target
-            ? Math.min(target, current + appearing)
-            : Math.max(target, current - appearing);
-        // Dropped at zero rather than left at it, so the map holds the cards
-        // that are showing dots and not every card ever pointed at.
-        if (next === 0) loop.dotFade.delete(id);
-        else loop.dotFade.set(id, next);
-
-        return next !== target;
-      })
-      .some(Boolean);
-
     renderPortDots(
       ports,
       projector,
       renderables.flatMap((renderable) => {
-        const appearance = loop.dotFade.get(renderable.id) ?? 0;
+        const appearance = eased.appearance(renderable.id);
         if (appearance === 0) return [];
 
         return [
@@ -727,7 +680,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             // The card whose dots are eased, and how far each has come.
             // `focusedSide` above decides WHICH dot; this hands the whole card
             // its four values, so the three receding recede on the same frame.
-            portFocus: focusedNode === renderable.id ? loop.portFocus : EMPTY_PORT_FOCUS,
+            portFocus: eased.focusOn(renderable.id),
             appearance,
           },
         ];
@@ -849,18 +802,21 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * a hair it is not drawn at all, which is what evicts the pooled `Graphics`
      * once the dot is home.
      */
-    const grown = PORT_SIDES.map((side) => ({ side, focus: loop.portFocus.get(side) ?? 0 })).find(
-      ({ focus }) => focus > 0.01,
-    );
-    const grownAt =
+    // The chevron is the CLICK's, so it stays out of a drag entirely — see
+    // `addressedPort` for why the two share everything else.
+    const grown = loop.isAiming ? undefined : portFocus.grownSlot();
+    const grownDot =
       grown && focusedNode !== undefined && loop.design
-        ? toCandidates(focusedNode).find(({ side }) => side === grown.side)?.point
+        ? toCandidates(focusedNode)[grown.slot]
         : undefined;
+    const grownAt = grownDot?.point;
 
     renderIcons(
       () => growIcons,
       growPool,
-      grownAt && grown ? [{ id: "grow", at: grownAt, focus: grown.focus, side: grown.side }] : [],
+      grownAt && grown && grownDot
+        ? [{ id: "grow", at: grownAt, focus: grown.focus, side: grownDot.side }]
+        : [],
       ({ at, focus, side }) => [
         {
           slot: "grow",
@@ -934,7 +890,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
     // Either clock can want the next frame. The hover ease is the one that runs
     // on a stopped board, which is what makes it visible at all.
-    if (isAnimating || isSettling || isArriving) requestRender();
+    if (isAnimating || eased.isMoving) requestRender();
   };
 
   function requestRender(): void {

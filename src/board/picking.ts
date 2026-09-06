@@ -64,6 +64,17 @@ export interface BoardShowing {
    */
   isConnecting?: boolean;
   /**
+   * Whether a card offers its port dots at all.
+   *
+   * Off in Edit, where the board is read-only as geometry: a dot there cannot be
+   * dragged and cannot be clicked, so offering it is the board promising
+   * something it will refuse. `board-view` draws on the same reading.
+   *
+   * Separate from `addressed`, which also reveals the stepper plates — those go
+   * on working in Edit, which is where somebody is tuning the numbers.
+   */
+  offersPortDots?: boolean;
+  /**
    * The marks each edge is DRAWING, in the order they are drawn.
    *
    * The order is load-bearing rather than incidental: the row is packed, so a
@@ -104,6 +115,8 @@ export const boardShowing = (
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
     isConnecting?: boolean;
+    /** Layout only — see `BoardShowing.offersPortDots`. */
+    offersPortDots?: boolean;
   },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
@@ -131,6 +144,9 @@ export const boardShowing = (
     return {
       placingEdges: selection.edges,
       isConnecting: selection.isConnecting === true,
+      ...(selection.offersPortDots === undefined
+        ? {}
+        : { offersPortDots: selection.offersPortDots }),
     };
 
   const addressed = new Set(selection.nodes);
@@ -147,6 +163,7 @@ export const boardShowing = (
     addressed,
     edgeMarks,
     isConnecting: selection.isConnecting === true,
+    ...(selection.offersPortDots === undefined ? {} : { offersPortDots: selection.offersPortDots }),
   };
 };
 
@@ -446,11 +463,13 @@ export function pickAt(
          * produces. Merely hovered, it offers one per side: the question then is
          * which side to pull FROM, and a side has one answer to that.
          */
-        showing.isConnecting === true && offersPorts(position, world, projector)
-          ? candidateSlots(design, endpointLookup, node.id)
-          : showing.addressed?.has(node.id) === true
-            ? candidateAnchors(endpointLookup, node.id)
-            : [],
+        showing.offersPortDots === false
+          ? []
+          : showing.isConnecting === true && offersPorts(position, world, projector)
+            ? candidateSlots(design, endpointLookup, node.id)
+            : showing.addressed?.has(node.id) === true
+              ? candidateAnchors(endpointLookup, node.id)
+              : [],
         candidateReach(projector, world),
       );
       if (!hit) return nearest;
