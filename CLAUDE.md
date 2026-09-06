@@ -793,13 +793,20 @@ Don't resolve these silently — flag them.
   `oldestReadable`, `UnsupportedVersionError` and `migratedFrom`, with `FORMAT.md` §8 stating
   the four rules.
 
-  **What is load-bearing and unversioned is `kzkt.config.yaml`**, which is in every adopting
-  repository and has no `schema:` line at all. `CliConfig` is a plain `z.object`, so it strips
-  what it does not know: `{ failOn: "warn", ignroe: [...] }` parses to `{ failOn: "warn" }` and
-  says nothing. That is the failure `cli/main.ts` already guards one level down — _"a typo'd
-  suppression that appears to work is how a gate stops gating"_ — with the guard put on the
-  values and not on the shape holding them. A typo and a file written by a newer `kzkt` cannot
-  be told apart without a version, which is what makes it a format question.
+  **`kzkt.config.yaml` was named here as the load-bearing unversioned file, and the half that
+  bit has been fixed.** It said `CliConfig` was a plain `z.object` that strips what it does not
+  know, so `{ failOn: "warn", ignroe: [...] }` parsed to `{ failOn: "warn" }` and said nothing —
+  a typo'd suppression that appears to work, which is how a gate stops gating. It is a
+  `z.strictObject` as of `c520cec`: an unknown key refuses, names itself, and lists the keys
+  this build does read. `tests/cli/main.test.ts` pins it.
+
+  **What is left is smaller than it was, and is a trigger rather than a task.** The file still
+  has no `schema:` line, so a key from a NEWER kzkt cannot be told from a typo — and the
+  refusal already says so in as many words: _"an unknown key is a typo, or one that needs a
+  newer kzkt."_ For three keys with no user-authored extension point, a version field nobody
+  writes buys only a better sentence in a case that has not happened. **Add it the day a config
+  change is BREAKING** — a key renamed, or its meaning changed — because that is the day the
+  ambiguity stops being something a message can cover. Not on a schedule, and not before.
 
 - Canonicalisation spec — **narrowed, not closed.** `src/design/canonical-form.ts`
   settles it for the storage path: recursive key sort, `layout` excluded, non-finite
