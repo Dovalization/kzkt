@@ -479,6 +479,30 @@ export function attachKeyboardControls({
       return;
     }
 
+    /*
+     * Enter opens the selected edge's route; Escape closes it.
+     *
+     * The keyboard half of the double-click, and the pair Excalidraw's line
+     * editor uses. Below the typing guard, unlike the gesture keys above it: an
+     * Enter in the inspector's name field is somebody committing a name, and a
+     * mode that stole it would be worse than not having a shortcut.
+     */
+    if (event.key === "Enter") {
+      const { selection, setEditingRoute } = interaction.getState();
+      const [only] = [...selection.edges];
+      if (selection.edges.size !== 1 || only === undefined) return;
+
+      event.preventDefault();
+      setEditingRoute(only);
+      return;
+    }
+
+    if (event.key === "Escape" && interaction.getState().editingRoute !== undefined) {
+      event.preventDefault();
+      interaction.getState().setEditingRoute(undefined);
+      return;
+    }
+
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
       onDeleteKey();

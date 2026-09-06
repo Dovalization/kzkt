@@ -137,8 +137,10 @@ export function attachViewportControls({
         ? selection.edges
         : new Set([...selection.edges].filter((edgeId) => edgeId !== held));
 
+    const { editingRoute } = interaction.getState();
+
     return boardShowing(
-      { ...selection, edges: placing, isConnecting },
+      { ...selection, edges: placing, isConnecting, ...(editingRoute ? { editingRoute } : {}) },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
       nodeFindings(),
@@ -368,6 +370,15 @@ export function attachViewportControls({
 
     if (hit.kind === "edge" || hit.kind === "edgeBadge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
+
+      /*
+       * A second click on the same edge opens its route.
+       *
+       * `detail` counts the clicks the browser has already grouped, so this
+       * needs no timer and no second listener — and it runs AFTER the selection
+       * above, which is what clears any previous mode before this one is set.
+       */
+      if (event.detail >= 2) interaction.getState().setEditingRoute(hit.edgeId);
       return;
     }
 

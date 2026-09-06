@@ -366,11 +366,11 @@ const renderRunHandles = (
   projector: Projector,
   design: Design,
   attachments: ReadonlyMap<string, EdgeAttachment>,
-  placing: ReadonlySet<string>,
+  editing: string | undefined,
 ): void => {
-  placing.forEach((edgeId) => {
-    const attachment = attachments.get(edgeId);
-    if (!attachment) return;
+  [editing].forEach((edgeId) => {
+    const attachment = edgeId ? attachments.get(edgeId) : undefined;
+    if (!edgeId || !attachment) return;
 
     segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).forEach(
       ({ at, isHorizontal }) => {
@@ -448,6 +448,15 @@ export const renderEdges = (
    * connection beside the one being aimed.
    */
   reconnecting: string | undefined,
+  /**
+   * The edge whose ROUTE is being edited, which is the only one drawing runs.
+   *
+   * Selection draws the two ends; a route can have a dozen runs, and a bar on
+   * each turns a line into a control panel the moment anybody clicks it. So the
+   * fine controls wait to be asked for — the shape Excalidraw's line editor has,
+   * and the reason it can afford to show every point.
+   */
+  editingRoute: string | undefined,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -626,7 +635,7 @@ export const renderEdges = (
 
   // Bends first, so an end handle sitting near one is the mark on top — it is
   // the control with somewhere else to go, and the hit test prefers it too.
-  renderRunHandles(graphics, projector, design, attachments, controlled);
+  renderRunHandles(graphics, projector, design, attachments, editingRoute);
   renderEndHandles(graphics, projector, attachments, controlled);
 };
 

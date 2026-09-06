@@ -546,6 +546,7 @@ export function Board() {
         ...aimingState(gesture, designStore, components, toProjector(framed ?? camera)),
         isAiming: isAiming(gesture),
         reconnecting: reconnectingEdge(gesture),
+        editingRoute: interaction.getState().editingRoute,
         placing: carriedComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
@@ -585,6 +586,7 @@ export function Board() {
         ...aimingState(state.gesture, designStore, components, toProjector(state.camera)),
         isAiming: isAiming(state.gesture),
         reconnecting: reconnectingEdge(state.gesture),
+        editingRoute: state.editingRoute,
         placing: carriedComponent(state.gesture),
       });
     });

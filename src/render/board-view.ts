@@ -179,6 +179,8 @@ export interface BoardViewState {
   isAiming: boolean;
   /** The edge whose end is being held, whose own line is not drawn. */
   reconnecting: string | undefined;
+  /** The edge whose route is being edited — the only one drawing run handles. */
+  editingRoute: string | undefined;
   /**
    * A component being carried, drawn where it would land.
    *
@@ -370,6 +372,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     aimed: undefined,
     isAiming: false,
     reconnecting: undefined,
+    editingRoute: undefined,
     placing: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
@@ -495,6 +498,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.edgeFindings,
         loop.criticalEdges,
         loop.reconnecting,
+        loop.editingRoute,
         loop.solution,
         loop.elapsed,
       );

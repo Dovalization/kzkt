@@ -83,15 +83,16 @@ describe("the runs an edge offers", () => {
     expect(handlesIn(design()).length).toBeGreaterThan(0);
   });
 
-  it("never offers more than the cap, however many turns the route has", () => {
-    // A staircase with a turn every 60 units — far more runs than any board
-    // should show controls for.
+  it("offers every run that has room, however many turns the route has", () => {
+    // Uncapped on purpose. A staircase gets a handle per run, and what keeps
+    // them off a board nobody asked is the MODE, not a budget — a cap left some
+    // segments unmovable with nothing saying so.
     const staircase = Array.from({ length: 12 }, (_, step) => ({
       x: 60 + step * 60,
       y: step % 2 === 0 ? 60 : 180,
     }));
 
-    expect(handlesIn(design(staircase)).length).toBeLessThanOrEqual(4);
+    expect(handlesIn(design(staircase)).length).toBeGreaterThan(4);
   });
 
   it("names each run's own axis, which is the one a drag cannot use", () => {

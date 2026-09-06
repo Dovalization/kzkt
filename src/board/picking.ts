@@ -64,6 +64,14 @@ export interface BoardShowing {
    */
   isConnecting?: boolean;
   /**
+   * The edge whose ROUTE is being edited, which is the only one offering runs.
+   *
+   * Selection gives an edge its two ends; the runs between them wait to be asked
+   * for. `graph-layer` draws on the same field, so a bar the eye cannot see is
+   * never a target.
+   */
+  editingRoute?: string;
+  /**
    * The marks each edge is DRAWING, in the order they are drawn.
    *
    * The order is load-bearing rather than incidental: the row is packed, so a
@@ -103,6 +111,7 @@ export const boardShowing = (
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
     isConnecting?: boolean;
+    editingRoute?: string;
   },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
@@ -127,7 +136,11 @@ export const boardShowing = (
    * plainly on screen that could not be picked up.
    */
   if (!drawsFigures(tier))
-    return { placingEdges: selection.edges, isConnecting: selection.isConnecting === true };
+    return {
+      placingEdges: selection.edges,
+      isConnecting: selection.isConnecting === true,
+      ...(selection.editingRoute ? { editingRoute: selection.editingRoute } : {}),
+    };
 
   const addressed = new Set(selection.nodes);
   if (hoveredNode !== undefined) addressed.add(hoveredNode);
@@ -143,6 +156,7 @@ export const boardShowing = (
     addressed,
     edgeMarks,
     isConnecting: selection.isConnecting === true,
+    ...(selection.editingRoute ? { editingRoute: selection.editingRoute } : {}),
   };
 };
 
@@ -386,7 +400,7 @@ export function pickAt(
   const grabbedEnd = edgeEndAt(world, showing.placingEdges, attachments, projector);
   if (grabbedEnd) return grabbedEnd;
 
-  const grabbedBend = edgeBendAt(design, world, showing.placingEdges, attachments, projector);
+  const grabbedBend = edgeBendAt(design, world, showing.editingRoute, attachments, projector);
   if (grabbedBend) return grabbedBend;
 
   const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
@@ -543,25 +557,19 @@ const edgeEndAt = (
 const edgeBendAt = (
   design: Design,
   world: Point,
-  placing: ReadonlySet<string> | undefined,
+  edgeId: string | undefined,
   attachments: ReadonlyMap<string, EdgeAttachment>,
   projector: Projector,
 ): Hit | undefined => {
-  if (!placing || placing.size === 0) return undefined;
+  const attachment = edgeId === undefined ? undefined : attachments.get(edgeId);
+  if (edgeId === undefined || !attachment) return undefined;
 
-  return [...placing].reduce<Hit | undefined>((found, edgeId) => {
-    if (found) return found;
+  const run = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).findIndex(
+    ({ at }) =>
+      Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
+  );
 
-    const attachment = attachments.get(edgeId);
-    if (!attachment) return undefined;
-
-    const run = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).findIndex(
-      ({ at }) =>
-        Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
-    );
-
-    return run === -1 ? undefined : { kind: "edgeBend", edgeId, run };
-  }, undefined);
+  return run === -1 ? undefined : { kind: "edgeBend", edgeId, run };
 };
 
 const groupAt = (design: Design, world: Point): Hit | undefined => {

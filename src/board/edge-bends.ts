@@ -34,19 +34,6 @@ export const BEND_HANDLE_RADIUS = 4.5;
  */
 const HANDLE_CLEARANCE = BEND_HANDLE_RADIUS * 8;
 
-/**
- * The most handles one edge offers, however many runs it has.
- *
- * The clearance above is a floor on each run and says nothing about how many
- * there are, so a staircase written by the layout wore a dozen marks and the
- * edge read as a control panel rather than a line. A cap is the blunt fix and
- * the right one: what it drops is always the SHORTEST runs, which are the jogs
- * between two cards that nobody tunes, and the shape of a route is set by its
- * long stretches. Four is a Z with a detour in it — past that the marks are
- * competing for the same stretch of line.
- */
-const MOST_HANDLES = 4;
-
 /** What one corner of a slid run becomes, in the edge's declared `via`. */
 export interface BendEnd {
   at: Point;
@@ -150,16 +137,20 @@ export const segmentHandles = (
     ];
   });
 
-  // Longest first to choose, path order to return: which runs are offered is a
-  // question about room, and where the marks sit is a question about the line.
-  const kept = new Set(
-    [...runs]
-      .sort((left, right) => right.onScreen - left.onScreen)
-      .slice(0, MOST_HANDLES)
-      .map(({ handle }) => handle),
-  );
-
-  return runs.filter(({ handle }) => kept.has(handle)).map(({ handle }) => handle);
+  /*
+   * Every run that has room, uncapped.
+   *
+   * A cap was here and it was the wrong answer to the right complaint: a dozen
+   * marks on one line reads as a control panel. What fixes that is not offering
+   * fewer of them but not offering them at all until somebody asks — see
+   * `editingRoute`. draw.io, Lucidchart and Visio all put a handle on every
+   * segment and rely on selection to keep them away; Excalidraw goes further
+   * and hides them behind a line-editing mode, which is the one this follows.
+   *
+   * A cap also had a cost worth stating: on a route with more runs than the
+   * budget, some segments simply could not be moved, and nothing said so.
+   */
+  return runs.map(({ handle }) => handle);
 };
 
 /**

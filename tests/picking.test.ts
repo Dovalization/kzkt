@@ -2,6 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { segmentHandles } from "@/board/edge-bends";
 import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
 import { candidateAnchors, offersPorts } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
@@ -753,5 +754,79 @@ describe("offering ports near the pointer", () => {
     expect(
       pickAt(design, REGISTRY, projector, projector.project(top.point), { isConnecting: true }),
     ).toMatchObject({ kind: "port", nodeId: "right", anchorSide: "top" });
+  });
+});
+
+/**
+ * Run handles wait to be asked for.
+ *
+ * Selecting an edge gives it two ends; a route can have a dozen runs, and a bar
+ * on each turns a line into a control panel the moment anybody clicks it. The
+ * mode is what makes the uncapped set affordable, so what matters is that the
+ * hit test reads the same field the renderer draws on — a bar the eye cannot
+ * see must never be a target.
+ */
+describe("run handles and the route-editing mode", () => {
+  const wired = (): Design => ({
+    ...board(),
+    edges: [
+      { id: "left-right", from: { node: "left" }, to: { node: "right" }, mode: "sync", fanout: 1 },
+    ],
+  });
+
+  const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+
+  const firstRunPixel = (design: Design) => {
+    const attachment = attachmentIn(design, "left-right");
+    const handle = segmentHandles(attachment, [], projector)[0];
+    if (!handle) throw new Error("the fixture offered no run");
+    return projector.project(handle.at);
+  };
+
+  it("offers nothing on a merely selected edge", () => {
+    const design = wired();
+
+    expect(
+      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
+        placingEdges: new Set(["left-right"]),
+      }),
+    ).not.toMatchObject({ kind: "edgeBend" });
+  });
+
+  it("offers them once the route is open", () => {
+    const design = wired();
+
+    expect(
+      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
+        placingEdges: new Set(["left-right"]),
+        editingRoute: "left-right",
+      }),
+    ).toMatchObject({ kind: "edgeBend", edgeId: "left-right" });
+  });
+
+  it("opens one edge's route, never another's", () => {
+    // A mode about ONE edge: editing this route must not hand out the runs of
+    // an edge that merely happens to be selected too.
+    const design = wired();
+
+    expect(
+      pickAt(design, REGISTRY, projector, firstRunPixel(design), {
+        placingEdges: new Set(["left-right"]),
+        editingRoute: "somebody-else",
+      }),
+    ).not.toMatchObject({ kind: "edgeBend" });
+  });
+
+  it("still offers the ends of a selected edge without the mode", () => {
+    // The end handles are what selection alone buys, and they must survive the
+    // runs being taken away.
+    const design = wired();
+    const attachment = attachmentIn(design, "left-right");
+
+    expect(
+      pickAt(design, REGISTRY, projector, projector.project(attachment.to), {
+        placingEdges: new Set(["left-right"]),
+      }),
+    ).toMatchObject({ kind: "edgeEnd", edgeId: "left-right", end: "to" });
   });
 });
