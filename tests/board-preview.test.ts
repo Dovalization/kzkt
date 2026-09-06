@@ -256,10 +256,10 @@ describe("the card a drag started from", () => {
       .sort((one, other) => one - other);
 
   it("makes room the moment the drag starts, before there is anywhere to land", () => {
-    // Two edges at ±12 become three at ±18 and 0 — the loose end is one more
-    // edge on that side whether or not it has found a home.
+    // Two edges become three, one `SLOT_PITCH` apart — the loose end is one
+    // more edge on that side whether or not it has found a home.
     expect(leaving(pulling, standing)).toEqual([-12, 12]);
-    expect(leaving(dragging, standing)).toEqual([-18, 0, 18]);
+    expect(leaving(dragging, standing)).toEqual([-24, 0, 24]);
   });
 
   it("puts those edges exactly where the dots are drawn", () => {

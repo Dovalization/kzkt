@@ -161,11 +161,28 @@ const facing = (from: Point, towards: Point): Side => {
  * card whose ports are evenly spaced is legible in a way one whose ports drift
  * is not.
  */
-export const slotsAlong = (span: { low: number; high: number }, count: number): number[] =>
-  Array.from(
-    { length: count },
-    (_, index) => span.low + ((span.high - span.low) * (index + 1)) / (count + 1),
-  );
+export const slotsAlong = (span: { low: number; high: number }, count: number): number[] => {
+  /*
+   * A fixed pitch, centred — not the span cut into `count + 1`.
+   *
+   * Dividing the span made the spacing a function of how many edges a side
+   * carries, so every dot got closer as the board grew: three on a card's short
+   * side landed eighteen units apart, and a dot is sixteen across. Two units of
+   * air reads as one lumpy mark rather than three, and the one under the pointer
+   * grows into both its neighbours.
+   *
+   * `SLOT_PITCH` is a grid step, which is the same argument `LANE_PITCH` and
+   * `STUB_PITCH` already make: two things a step apart read as two. The span
+   * only sets a CEILING now — a side with more edges than fit compresses to
+   * share what room there is, which is the case that has to give way somewhere.
+   */
+  const room = span.high - span.low;
+  const pitch = Math.min(SLOT_PITCH, room / Math.max(1, count - 1));
+  const middle = (span.low + span.high) / 2;
+  const first = middle - (pitch * (count - 1)) / 2;
+
+  return Array.from({ length: count }, (_, index) => first + index * pitch);
+};
 
 /**
  * A point on a card's perimeter: which side, and how far along it.
@@ -593,6 +610,16 @@ const STUB_PITCH = LANE_PITCH;
 
 /** How far a slot stays clear of a side's own corners. */
 export const SLOT_INSET = LANE_PITCH;
+
+/**
+ * How far apart two slots on one side sit, before the side runs out of room.
+ *
+ * The same step as `LANE_PITCH` and `STUB_PITCH`, and the same argument: two
+ * marks a grid step apart read as two. It has to clear `PORT_RADIUS * 2` with
+ * air to spare, and it does — a dot is sixteen units across, and the one under
+ * the pointer doubles.
+ */
+const SLOT_PITCH = LANE_PITCH;
 
 /**
  * How far either way the cross-axis corridor is searched, in `LANE_PITCH` steps.
