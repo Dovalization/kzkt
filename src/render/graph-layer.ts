@@ -182,16 +182,12 @@ const buildStage = (): NodeStage => {
 /** What a card wears beyond its own figures, decided once per node per frame. */
 interface CardContext {
   selected: boolean;
-  /** Selected or under the pointer — what reveals the stepper plates and the ports. */
-  isAddressed: boolean;
   /**
    * Addressed AND running a fixed fleet, which is when the count on the card is
    * the number a stepper would move. `picking.ts` gates on the same condition —
    * a plate nobody can see must not be hittable either.
    */
   isStepperShown: boolean;
-  /** True while an edge is being pulled, which is when every port matters. */
-  isConnecting: boolean;
   /** The worst finding naming this node, or nothing on a design it never fired on. */
   finding: Finding | undefined;
   /**
@@ -203,27 +199,6 @@ interface CardContext {
    * this is something the eye has to resolve as a symbol or a word.
    */
   tier: DetailTier;
-  /**
-   * The sides this node offers a drag FROM, or none when it is not addressed.
-   *
-   * Passed in rather than derived: a candidate depends on which sides the
-   * node's other edges already receive on, which is a whole-design question and
-   * exactly the one `resolveEdgeAnchors` answers. A card cannot work it out
-   * alone, which is the same reason its edges' attachment points are decided
-   * elsewhere.
-   */
-  candidates: readonly { side: EdgeSide; point: Point }[];
-  /**
-   * How addressed each of this card's dots is, 0 to 1. Empty for every card but
-   * the hovered one.
-   *
-   * A number rather than which-side, because it is eased — `board-view` steps it
-   * per frame so a dot comes forward instead of snapping. It changes how ALL the
-   * dots are drawn, not just the one: the addressed dot grows to hold a plus and
-   * the rest drop back, and without that dimming a grown dot reads as four dots
-   * at slightly different sizes rather than as one being picked out.
-   */
-  portFocus: ReadonlyMap<EdgeSide, number>;
 }
 
 /**
@@ -241,14 +216,9 @@ export const renderNodes = (
   selection: ReadonlySet<string>,
   /** The node under the pointer, if any — brightens its ports. */
   hoveredNode: string | undefined,
-  /** The card whose dots are focused, and how far each has eased — `CardContext`. */
-  portFocus: { nodeId: string; byside: ReadonlyMap<EdgeSide, number> } | undefined,
-  isConnecting: boolean,
   nodeFindings: ReadonlyMap<string, Finding>,
   /** How much a card says at this zoom. `shape` keeps only what survives being small. */
   tier: DetailTier,
-  /** The sides a node offers a drag from — see `candidateAnchors`. */
-  toCandidates: (nodeId: string) => readonly { side: EdgeSide; point: Point }[],
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -282,19 +252,11 @@ export const renderNodes = (
 
     drawCard(stage.card, projector, renderable, {
       selected,
-      // What the node reveals rather than states. The plates are gone, so this is
-      // now only about the ports — but hover still matters for them, and selection
-      // still counts because a touch pointer has no hover at all.
-      isAddressed: selected || hoveredNode === renderable.id,
+      // Selection counts as well as hover, because a touch pointer has no hover
+      // at all and the plates would be unreachable on a tablet without it.
       isStepperShown: (selected || hoveredNode === renderable.id) && !renderable.autoscales,
-      isConnecting,
       finding: nodeFindings.get(renderable.id),
       tier,
-      candidates:
-        selected || hoveredNode === renderable.id || isConnecting
-          ? toCandidates(renderable.id)
-          : [],
-      portFocus: portFocus?.nodeId === renderable.id ? portFocus.byside : EMPTY_PORT_FOCUS,
     });
   });
 };
@@ -303,16 +265,7 @@ const drawCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state }: RenderableNode,
-  {
-    selected,
-    isAddressed,
-    isStepperShown,
-    isConnecting,
-    finding,
-    tier,
-    candidates,
-    portFocus,
-  }: CardContext,
+  { selected, isStepperShown, finding, tier }: CardContext,
 ): void => {
   graphics.clear();
 
@@ -392,62 +345,92 @@ const drawCard = (
   }
 
   if (!component) return;
+};
 
-  // Only while a drag is possible. At rest the dots that matter are the ones
-  // `renderEdges` draws at each edge's real attachment; these are the CANDIDATE
-  // sides, and showing both at once is two vocabularies for one dot.
-  if (!isConnecting && !isAddressed) return;
+/** One card's worth of what `renderPortDots` needs — see `CardContext` for why. */
+export interface PortDots {
+  position: Point;
+  /** The sides it offers a drag from — see `candidateAnchors`. */
+  candidates: readonly { side: EdgeSide; point: Point }[];
+  /** How addressed each of those is, 0 to 1, eased. Empty for an unhovered card. */
+  portFocus: ReadonlyMap<EdgeSide, number>;
+  /** How far the dots have faded IN, 0 to 1 — see `PORT_APPEAR_MS`. */
+  appearance: number;
+}
 
-  /*
-   * FOUR sides, or however many the archetype offers — not the left-and-right
-   * pair `portAnchors` draws.
-   *
-   * The affordance used to contradict the board: a card offered two places to
-   * start a drag while its own edges left from four, because `portAnchors` had
-   * not moved since before anchors did. What is offered here is what
-   * `candidateAnchors` decides and what `pickAt` hit-tests, so the dots, the
-   * targets and the routes are one answer.
-   */
-  /*
-   * How far ANY dot has come forward, which is what the others recede against.
-   *
-   * Taken across the card rather than per dot, so the three that are not
-   * addressed dim by the same amount and at the same rate — dimming each against
-   * its own focus would leave them arriving at the back one after another.
-   */
-  const attention = Math.max(0, ...candidates.map(({ side }) => portFocus.get(side) ?? 0));
+/**
+ * Every card's port dots, in one pass ABOVE the cards.
+ *
+ * **They used to be drawn by the card itself, and the card's own text went over
+ * them.** A node's figures are pooled `Text` objects added to the same stage
+ * after its `Graphics`, so a dot on the bottom edge came out from under
+ * "2.0k / 30k rps" looking half transparent — which is exactly what it was, and
+ * no amount of alpha would have fixed it. Their own layer is the fix, and it is
+ * the same one the grow chevron already needed for the same reason.
+ *
+ * FOUR sides, or however many the archetype offers — not the left-and-right pair
+ * `portAnchors` used to draw. The affordance used to contradict the board: a
+ * card offered two places to start a drag while its own edges left from four.
+ * What is offered here is what `candidateAnchors` decides and what `pickAt`
+ * hit-tests, so the dots, the targets and the routes are one answer.
+ */
+export const renderPortDots = (
+  graphics: Graphics,
+  projector: Projector,
+  cards: readonly PortDots[],
+): void => {
+  graphics.clear();
 
-  candidates.forEach((candidate) => {
-    const centre = projector.project(candidate.point);
-    const focus = portFocus.get(candidate.side) ?? 0;
-    const lerp = (from: number, to: number, at: number) => from + (to - from) * at;
+  cards.forEach(({ position, candidates, portFocus, appearance }) => {
+    const scale = projector.scaleAt(position);
+    /*
+     * How far ANY dot has come forward, which is what the others recede against.
+     *
+     * Taken across the card rather than per dot, so the three that are not
+     * addressed dim by the same amount and at the same rate — dimming each
+     * against its own focus would leave them arriving at the back one after
+     * another.
+     */
+    const attention = Math.max(0, ...candidates.map(({ side }) => portFocus.get(side) ?? 0));
+    const arriving = easeOutCubic(appearance);
 
-    graphics
-      .circle(
-        centre.x,
-        centre.y,
-        // `easeOutBack` overshoots, which is what makes this read as popping
-        // forward rather than inflating. Size only — see `easing.ts`.
-        Math.max(2, PORT_RADIUS * scale * lerp(1, PORT_HOVER_GROWTH, easeOutBack(focus))),
-      )
-      .fill({
-        color: PALETTE.portOut,
-        /*
-         * Two steps, because the addressed dot is not merely un-dimmed.
-         *
-         * The card's attention takes every dot back toward `PORT_DIMMED_ALPHA`;
-         * this dot's own focus then takes it the other way, past where it
-         * started, to full. So the gap the eye reads is the whole span rather
-         * than the 0.95-to-dimmed half of it.
-         *
-         * Cubic rather than back on both: an overshoot here is an alpha above 1.
-         */
-        alpha: lerp(
-          lerp(PORT_ALPHA, PORT_DIMMED_ALPHA, easeOutCubic(attention)),
-          PORT_FOCUSED_ALPHA,
-          easeOutCubic(focus),
-        ),
-      });
+    candidates.forEach((candidate) => {
+      const centre = projector.project(candidate.point);
+      const focus = portFocus.get(candidate.side) ?? 0;
+      const lerp = (from: number, to: number, at: number) => from + (to - from) * at;
+
+      graphics
+        .circle(
+          centre.x,
+          centre.y,
+          // `easeOutBack` overshoots, which is what makes the addressed one read
+          // as popping forward rather than inflating. Size only — `easing.ts`.
+          // Scaled by `arriving` as well, so a dot grows in rather than blinking.
+          Math.max(
+            1,
+            PORT_RADIUS * scale * lerp(1, PORT_HOVER_GROWTH, easeOutBack(focus)) * arriving,
+          ),
+        )
+        .fill({
+          color: PALETTE.portOut,
+          /*
+           * Two steps, because the addressed dot is not merely un-dimmed.
+           *
+           * The card's attention takes every dot back toward
+           * `PORT_DIMMED_ALPHA`; this dot's own focus then takes it the other
+           * way, past where it started, to full. So the gap the eye reads is the
+           * whole span rather than the 0.95-to-dimmed half of it.
+           *
+           * Cubic rather than back on both: an overshoot here is an alpha above 1.
+           */
+          alpha:
+            lerp(
+              lerp(PORT_ALPHA, PORT_DIMMED_ALPHA, easeOutCubic(attention)),
+              PORT_FOCUSED_ALPHA,
+              easeOutCubic(focus),
+            ) * arriving,
+        });
+    });
   });
 };
 
@@ -476,9 +459,6 @@ const PORT_ALPHA = 0.95;
 
 /** And what the addressed one draws at — the only mark on the card at full. */
 const PORT_FOCUSED_ALPHA = 1;
-
-/** No card but the hovered one has any focus, and they all share this. */
-const EMPTY_PORT_FOCUS: ReadonlyMap<EdgeSide, number> = new Map();
 
 type Segment = readonly [Point, Point];
 
