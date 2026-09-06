@@ -54,9 +54,6 @@ const FOCUS_SLOTS = 20;
 /** No card but the addressed one has a dot focused, and they all share this. */
 export const NO_PORT_FOCUS: ReadonlyMap<number, number> = new Map();
 
-/** How close two anchors count as the same one, in world units. */
-const SAME_ANCHOR = 0.5;
-
 export interface PortFocusFrame {
   /** How addressed each dot on the focused card is, keyed by candidate index. */
   focusOn: (nodeId: string) => ReadonlyMap<number, number>;
@@ -84,20 +81,15 @@ export interface PortFocusInput {
 /**
  * WHICH dot, as its index in the card's own candidate list.
  *
- * A side is not a dot: with a line in the air a side can carry several slots and
- * the drop takes exactly one of them, which is why `AimedPort` carries the
- * anchor's own point. A hover has only a side and needs nothing more — at rest a
- * card offers one dot per side, so there is no ambiguity to resolve.
+ * A side names one, because this only ever runs at REST and a card at rest
+ * offers one dot per side. With a line in the air a side can carry several
+ * slots and would name none of them in particular — which is one of the reasons
+ * the treatment does not run then. `board-view`.
  */
 const addressedIndex = (
   addressed: AimedPort,
   candidates: readonly { side: EdgeSide; point: Point }[],
-): number =>
-  candidates.findIndex(({ side, point }) =>
-    addressed.at
-      ? Math.hypot(point.x - addressed.at.x, point.y - addressed.at.y) < SAME_ANCHOR
-      : side === addressed.side,
-  );
+): number => candidates.findIndex(({ side }) => side === addressed.side);
 
 /** One value stepped toward its target, and whether it has further to go. */
 const toward = (current: number, target: number, step: number): number =>

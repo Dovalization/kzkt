@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { designWithPendingEnd } from "@/board/edge-preview";
+import { designWithPendingEnd, PENDING_TARGET } from "@/board/edge-preview";
 import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -206,5 +206,77 @@ describe("the dots on the card being aimed at", () => {
      * three-dots-for-two-edges the board was drawing.
      */
     expect(leftSlots(designWithPendingEnd(receiving, landed))).toHaveLength(3);
+  });
+});
+
+/**
+ * The card a drag STARTED from, before it has found anywhere to land.
+ *
+ * An edge leaving a side re-spaces what stays behind, and until there was a
+ * target there was no provisional design to re-space it in — so the source drew
+ * its old arrangement while offering the dots of the new one, and the pending
+ * line left from a slot none of its neighbours had made room for.
+ */
+describe("the card a drag started from", () => {
+  const pulling: Design = {
+    schema: "sdc/design@1",
+    title: "Source",
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "lb", component: "traffic.load_balancer", replicas: 1 },
+      { id: "cdn", component: "cache.cdn", replicas: 1 },
+    ],
+    edges: [
+      { id: "e1", from: { node: "client" }, to: { node: "lb" }, mode: "sync", fanout: 1 },
+      { id: "e2", from: { node: "client" }, to: { node: "cdn" }, mode: "sync", fanout: 1 },
+    ],
+    layout: { client: { x: 0, y: 0 }, lb: { x: 500, y: 120 }, cdn: { x: 500, y: -120 } },
+  };
+
+  const dragging = designWithPendingEnd(pulling, {
+    edgeId: undefined,
+    end: "to",
+    anchor: { node: "client", port: "calls", side: "right" },
+  });
+
+  /** The lookup the renderer uses, which answers for the loose end's place. */
+  const standing: EndpointLookup = (id) => {
+    if (id === PENDING_TARGET) return { position: { x: 400, y: 0 }, component: undefined };
+
+    const positions = resolvePositions(pulling);
+    const position = positions.get(id);
+    const node = pulling.nodes.find((each) => each.id === id);
+    return position && node ? { position, component: REGISTRY.get(node.component) } : undefined;
+  };
+
+  const leaving = (document: Design, lookup: EndpointLookup) =>
+    [...resolveEdgeAnchors(document, lookup).values()]
+      .filter((attachment) => attachment.fromSide === "right")
+      .map((attachment) => attachment.from.y)
+      .sort((one, other) => one - other);
+
+  it("makes room the moment the drag starts, before there is anywhere to land", () => {
+    // Two edges at ±12 become three at ±18 and 0 — the loose end is one more
+    // edge on that side whether or not it has found a home.
+    expect(leaving(pulling, standing)).toEqual([-12, 12]);
+    expect(leaving(dragging, standing)).toEqual([-18, 0, 18]);
+  });
+
+  it("puts those edges exactly where the dots are drawn", () => {
+    const dots = candidateSlots(pulling, standing, "client")
+      .filter(({ side }) => side === "right")
+      .map(({ point }) => point.y)
+      .sort((one, other) => one - other);
+
+    expect(leaving(dragging, standing)).toEqual(dots);
+  });
+
+  it("pins the anchored side and leaves the loose end's to the router", () => {
+    // There is no card at the other end yet, so a pin there would aim an edge
+    // at a node that does not exist.
+    const route = dragging.routes?.__kzkt_pending__;
+
+    expect(route?.from?.side).toBe("right");
+    expect(route?.to).toBeUndefined();
   });
 });

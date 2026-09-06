@@ -24,7 +24,23 @@ import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
  */
 
 /** The id a not-yet-existing edge is resolved under. Never reaches a document. */
-const PENDING_EDGE = "__kzkt_pending__";
+export const PENDING_EDGE = "__kzkt_pending__";
+
+/**
+ * The node a loose end stands on while it is over nothing.
+ *
+ * **What it buys is the card the drag STARTED from.** An edge leaving a side
+ * re-spaces what stays behind, and until there is a target there is no
+ * provisional design to re-space it in — so the source went on drawing its old
+ * arrangement while offering the dots of the new one, and the pending line left
+ * from a slot none of its neighbours had made room for.
+ *
+ * Giving the loose end somewhere to be makes it an ordinary claim, and the
+ * source re-spaces from the first frame of the drag exactly as the target does
+ * once one is found. It is never drawn: `board-view` adds it to the lookup the
+ * anchors resolve through and nowhere else, so nothing paints a card for it.
+ */
+export const PENDING_TARGET = "__kzkt_pending_target__";
 
 export interface PendingEnd {
   /** The edge being re-pointed, or nothing while a new one is being pulled. */
@@ -33,8 +49,11 @@ export interface PendingEnd {
   end: "from" | "to";
   /** The end that stayed put — where a new edge would start. */
   anchor: { node: string; port: string | undefined; side: EdgeSide };
-  /** Where the loose end is being offered. */
-  onto: { node: string; side: EdgeSide };
+  /**
+   * Where the loose end is being offered, or nothing while it is over open
+   * board — see `PENDING_TARGET`.
+   */
+  onto?: { node: string; side: EdgeSide };
 }
 
 /**
@@ -51,7 +70,13 @@ export interface PendingEnd {
  * one nobody can trust.
  */
 export const designWithPendingEnd = (design: Design, pending: PendingEnd): Design => {
-  const { edgeId, end, anchor, onto } = pending;
+  const { edgeId, end, anchor } = pending;
+  /*
+   * Over open board the loose end lands on `PENDING_TARGET`, which is a place
+   * rather than a card — so the side it arrives by is the router's to choose,
+   * and pinning one would aim an edge at a node that does not exist.
+   */
+  const onto = pending.onto ?? { node: PENDING_TARGET, side: undefined };
   const other = end === "from" ? "to" : "from";
 
   const moved: Edge | undefined = edgeId
@@ -76,7 +101,7 @@ export const designWithPendingEnd = (design: Design, pending: PendingEnd): Desig
    */
   const route: EdgeRoute = {
     ...design.routes?.[edge.id],
-    [end]: { side: onto.side },
+    ...(onto.side ? { [end]: { side: onto.side } } : {}),
     [other]: { side: anchor.side },
   };
 
@@ -95,8 +120,9 @@ export const previewRoute = (
   pending: PendingEnd,
 ): Point[] | undefined => {
   // A self-loop is not a shape the router draws, and offering one as a preview
-  // would show a line the release refuses to make.
-  if (pending.onto.node === pending.anchor.node) return undefined;
+  // would show a line the release refuses to make. Over open board there is no
+  // target to compare, and no route to draw either — the elbow takes over.
+  if (!pending.onto || pending.onto.node === pending.anchor.node) return undefined;
 
   const provisional = designWithPendingEnd(design, pending);
   const id = pending.edgeId ?? PENDING_EDGE;

@@ -42,7 +42,6 @@ import { StatusBadgeTooltip } from "./status-badge-tooltip";
 import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Gesture } from "@/board/store";
-import type { AimedPort } from "@/render/graph-layer";
 import type { Design } from "kzkt/design/design";
 import type { DesignStore } from "kzkt/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -164,12 +163,32 @@ const aimedAt = (
   lookup: EndpointLookup,
   projector: Projector,
   pending: Omit<PendingEnd, "onto">,
-): { toWorld: Point; toSide?: EdgeSide; path?: readonly Point[]; onto?: AimedPort } | undefined => {
+):
+  | {
+      toWorld: Point;
+      toSide?: EdgeSide;
+      path?: readonly Point[];
+      aimed?: Design;
+      /** Where the loose end stands, for `PENDING_TARGET` to be looked up at. */
+      phantom?: Point;
+    }
+  | undefined => {
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
   const anchor = anchorUnder(world, design, components, projector);
-  if (!anchor) return { toWorld: world };
+  /*
+   * Over open board there is no route to preview and no side to arrive by — but
+   * the SOURCE still re-spaces, because the edge being pulled is one more edge
+   * leaving that side whether or not it has found a home yet. `PENDING_TARGET`
+   * is what gives it somewhere to be. `edge-preview.ts`.
+   */
+  if (!anchor)
+    return {
+      toWorld: world,
+      aimed: designWithPendingEnd(design, pending),
+      phantom: world,
+    };
 
   const landed = { ...pending, onto: { node: anchor.node, side: anchor.side } };
   const path = previewRoute(design, lookup, landed);
@@ -177,9 +196,6 @@ const aimedAt = (
   return {
     toWorld: anchor.point,
     toSide: anchor.side,
-    // The dot the release would take, so the board can pick it out from the
-    // other three the same way a hover does. `renderPortDots`.
-    onto: { nodeId: anchor.node, side: anchor.side },
     ...(path ? { path } : {}),
     // The board draws from this while it exists, so every edge on the two cards
     // either side of the drag moves to the slot the release will give it.
@@ -195,7 +211,7 @@ const aimingState = (
 ): {
   pending: PendingConnection | undefined;
   aimed: Design | undefined;
-  aimedPort: AimedPort | undefined;
+  phantom: Point | undefined;
 } => {
   /*
    * Two gestures draw the same line, which is the point of the whole shape: an
@@ -249,13 +265,12 @@ const aimingState = (
         : gesture.kind === "placing" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
-  if (!from?.toWorld) return { pending: undefined, aimed: undefined, aimedPort: undefined };
+  if (!from?.toWorld) return { pending: undefined, aimed: undefined, phantom: undefined };
 
   const node = nodeById(designDocument, from.node);
   const position = positions.get(from.node);
   const component = node ? components.get(node.component) : undefined;
-  if (!position || !component)
-    return { pending: undefined, aimed: undefined, aimedPort: undefined };
+  if (!position || !component) return { pending: undefined, aimed: undefined, phantom: undefined };
 
   /*
    * The dot the drag actually STARTED from, which is a thing it did not used to
@@ -277,7 +292,7 @@ const aimingState = (
       ...("path" in from && from.path ? { path: from.path } : {}),
     },
     aimed: "aimed" in from ? (from.aimed as Design | undefined) : undefined,
-    aimedPort: "onto" in from ? from.onto : undefined,
+    phantom: "phantom" in from ? from.phantom : undefined,
   };
 };
 

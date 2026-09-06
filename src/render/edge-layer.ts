@@ -10,6 +10,7 @@ import {
   edgePath,
 } from "@/board/edge-geometry";
 import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
+import { PENDING_EDGE } from "@/board/edge-preview";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
@@ -472,6 +473,18 @@ export const renderEdges = (
 
   design.edges.forEach((edge) => {
     if (edge.id === reconnecting) return;
+    /*
+     * The pending edge is drawn as the pending LINE, and only there.
+     *
+     * It lives in the provisional design so the cards either side of a drag
+     * re-space around it — that is the whole reason that design exists — and
+     * for as long as the design only existed while the loose end was over an
+     * anchor, drawing it here landed on the same route the line took and the
+     * two coincided exactly. Once the design started existing from the first
+     * frame of a drag the two came apart, and the board drew the edge twice:
+     * one to the anchor and one to the pointer, each with its own arrowhead.
+     */
+    if (edge.id === PENDING_EDGE) return;
 
     const attachment = attachments.get(edge.id);
     if (!attachment) return;

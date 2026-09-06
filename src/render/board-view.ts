@@ -2,6 +2,7 @@ import { Application, Container, Graphics } from "pixi.js";
 
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
+import { PENDING_TARGET } from "@/board/edge-preview";
 import { candidateAnchors, candidateSlots, offersPorts } from "@/board/edge-slots";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
@@ -185,17 +186,17 @@ export interface BoardViewState {
    * about: is something looking for a side to land on.
    */
   isAiming: boolean;
+  /**
+   * Where a loose end stands while it is over open board.
+   *
+   * `PENDING_TARGET` is looked up at this point, and nowhere else — it is added
+   * to the anchor lookup and never to `renderables`, so no card is painted for
+   * it. What it buys is the source card re-spacing from the first frame of a
+   * drag. `edge-preview.ts`.
+   */
+  phantom: Point | undefined;
   /** The edge whose end is being held, whose own line is not drawn. */
   reconnecting: string | undefined;
-  /**
-   * The dot a release would land on, while a line is in the air.
-   *
-   * The same shape a hover produces and drawn the same way, because it means the
-   * same thing: this is the one of the four. `board.tsx` resolves it with the
-   * function the release itself calls, so a highlighted dot is a promise the
-   * drop keeps.
-   */
-  aimedPort: AimedPort | undefined;
   /** Layout or Edit. In Edit the board is read-only as geometry — `docs/UI.md` §6. */
   mode: BoardMode;
   /**
@@ -442,7 +443,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     pending: undefined,
     aimed: undefined,
     isAiming: false,
-    aimedPort: undefined,
+    phantom: undefined,
     reconnecting: undefined,
     mode: "layout",
     placing: undefined,
@@ -578,9 +579,20 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           : candidateAnchors(lookup, nodeId);
     };
 
-    const addressedPort: AimedPort | undefined = loop.isAiming
-      ? loop.aimedPort
-      : loop.hovered?.kind === "port" && loop.mode === "layout"
+    /*
+     * The one dot of the four, and only ever at REST.
+     *
+     * It picked out the drop's target during a drag too, on the reading that a
+     * hover and an aim mean the same thing to the reader. They do not: at rest
+     * the dot is the only thing on the card saying anything, where mid-drag it
+     * lands in the middle of a line, an arrowhead and three other dots, and a
+     * mark at twice the size reads as a blob rather than an answer.
+     *
+     * Nothing is lost by dropping it. The line already snaps to the anchor it
+     * would take, which says the same thing with a mark that is already there.
+     */
+    const addressedPort: AimedPort | undefined =
+      !loop.isAiming && loop.hovered?.kind === "port" && loop.mode === "layout"
         ? { nodeId: loop.hovered.id, side: loop.hovered.side }
         : undefined;
     /*
@@ -607,6 +619,20 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const renderables = ghost ? [...placed, ghost] : placed;
 
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
+    // A place, not a card — see `LoopState.phantom`. It joins the lookup the
+    // anchors resolve through so the pending edge is an ordinary claim, and
+    // joins nothing else.
+    if (loop.phantom)
+      byId.set(PENDING_TARGET, {
+        id: PENDING_TARGET,
+        position: loop.phantom,
+        component: undefined,
+        replicas: 1,
+        state: undefined,
+        autoscales: false,
+        label: "",
+        depth: 0,
+      });
 
     /*
      * The dots, in their own pass and their own layer — see `ports`.

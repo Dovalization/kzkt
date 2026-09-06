@@ -350,21 +350,14 @@ const drawCard = (
 /**
  * A single dot, named by the card it is on and the side it sits.
  *
- * What a hover addresses and what a drop would take are the same shape, because
- * they mean the same thing to the reader: this is the one of the four.
+ * A side is enough to name one, because a card only offers this at REST — and
+ * at rest it draws one dot per side. With a line in the air a side can carry
+ * several slots and a side would name none of them in particular, which is one
+ * of the reasons the treatment does not run then. `board-view`.
  */
 export interface AimedPort {
   nodeId: string;
   side: EdgeSide;
-  /**
-   * The anchor itself, when the answer came from a drop rather than a hover.
-   *
-   * A side is not a dot once an edge is in the air — `candidateSlots` can put
-   * several on one side — so the drop names the point it resolved, and only the
-   * point can say which of them it meant. A hover has no such ambiguity: at rest
-   * a card offers one dot per side.
-   */
-  at?: Point;
 }
 
 /** One card's worth of what `renderPortDots` needs — see `CardContext` for why. */
