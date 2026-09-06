@@ -247,23 +247,47 @@ tool that felt like an idle game would undercut the one claim it makes.
 
 ---
 
-## 6. Open — the three modes
+## 6. Modes — Layout and Edit
 
-Proposed and not yet decided: **Simulation**, **Layout** and **Edit**, switched by the
-reader, Blender-style. Start and stop stay available in all three; entering Layout or Edit
-auto-pauses.
+**Two modes, and the simulation runs in both.** Inspired by Blender, where the same selection
+means something different depending on the mode you are in, and the header always says which.
 
-Written here rather than in `ROADMAP.md` because it is a claim about the frame before it is a
-claim about behaviour — which controls are present, what recedes, and what the board looks
-like in each. Three things to settle before it is built:
+| Mode       | What a click is for                           | What recedes           |
+| ---------- | --------------------------------------------- | ---------------------- |
+| **Layout** | Arranging: place, connect, move, group, route | The inspector's fields |
+| **Edit**   | Tuning: the numbers on a node or an edge      | The placement controls |
 
-1. **What "pause" means.** The solve is pure and instant, and the product's whole claim is
-   that you change something and watch what happens. Pausing the SOLVE would break that.
-   Pausing the ticker — the dash trains and the traffic sweep — leaves the numbers live and
-   only stops the motion. It has to be the second, and the doc should say so where somebody
-   implementing it will read it.
-2. **What each mode actually hides.** A mode that only changes which panel has focus is a
-   preference wearing a costume. It is worth building when the three genuinely differ.
-3. **Where route-editing sits.** An edge's route already opens with a double-click and
-   closes with Escape — a sub-mode in Blender's sense. Two things called "mode" at different
-   scales is a naming hazard, and the sub-mode was built first.
+The test a mode has to pass is that **the same click means something different in each**. A
+mode that only moves focus between panels is a preference wearing a costume, and would be
+better as a preference. Layout and Edit pass it: in one a click picks up a thing, in the
+other it picks a field, and the board becomes an index into the panel.
+
+### Two things that were proposed and are not here
+
+**Simulation is not a mode.** It was the third of the original three and it dissolved rather
+than being rejected: the simulation controls are present in every mode, so "focused on the
+simulation controls" is not a state anybody is in or out of. A mode whose distinguishing
+feature is available in all the others is not distinguishing anything.
+
+**Nothing auto-pauses.** The first sketch had Layout and Edit pausing the running
+simulation, on Blender's model where playback stops when you enter Edit Mode. It is dropped,
+and the reason is worth keeping: this product's whole claim is that you change something and
+watch what happens. The solve is pure and instant, so a design edited while the traffic runs
+answers immediately — pausing on the way in would take away the feedback that is the point of
+having a board at all.
+
+### Route-editing is a sub-mode, and stays one
+
+An edge's route opens with a double-click or Enter and closes with Escape, showing a handle on
+every run. That is a mode in Blender's sense — a mode inside a mode — and it lives inside
+Layout, since arranging a route is arranging. It was built before this section existed. Two
+things called "mode" at different scales is a naming hazard, so the spelling is fixed here:
+**Layout and Edit are MODES; opening a route is EDITING a route, never "route mode".**
+
+### Not yet decided
+
+- Where the mode switch lives, and its keys. Blender uses Tab to toggle and a header
+  dropdown to see; both halves matter, because the dropdown is what makes the key learnable.
+- Whether the palette is Layout-only. It places components, which is arranging — but a reader
+  in Edit who wants one more node should not have to change mode to get it.
+- Whether Edit needs the board at all, or is a panel over a dimmed one.
