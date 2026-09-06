@@ -510,11 +510,22 @@ export function attachKeyboardControls({
     }
 
     if (event.key === "Enter") {
-      const { selection, setEditingRoute } = interaction.getState();
+      const { selection, setEditingRoute, setMode } = interaction.getState();
       const [only] = [...selection.edges];
       if (selection.edges.size !== 1 || only === undefined) return;
 
       event.preventDefault();
+      /*
+       * Asking for the route moves you to Layout, the way the palette does.
+       *
+       * A mode must not gate a capability — `docs/UI.md` §6 — and this was worse
+       * than gating: Enter set `editingRoute` from Edit and nothing drew, since
+       * the controls it opens are geometry. A silent no-op is the one answer a
+       * key must never give.
+       *
+       * `setMode` clears `editingRoute`, so it goes first.
+       */
+      setMode("layout");
       setEditingRoute(only);
       return;
     }

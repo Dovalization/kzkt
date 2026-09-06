@@ -425,8 +425,13 @@ export function attachViewportControls({
        * needs no timer and no second listener — and it runs AFTER the selection
        * above, which is what clears any previous mode before this one is set.
        */
-      if (event.detail >= 2 && arrangesGeometry())
+      // A second click asks for the route, and asking moves you to Layout —
+      // the same rule the palette follows. `setMode` clears `editingRoute`, so
+      // it goes first.
+      if (event.detail >= 2) {
+        interaction.getState().setMode("layout");
         interaction.getState().setEditingRoute(hit.edgeId);
+      }
       return;
     }
 

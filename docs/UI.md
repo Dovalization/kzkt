@@ -314,6 +314,19 @@ arranging, so the click that puts it down means what Layout says a click means. 
 one jarring moment — a pinned inspector un-pins — and that is worth less than a shortcut
 that does nothing in half the app.
 
+### Asking for something Layout owns moves you there
+
+The palette established it and route-editing had to learn it the hard way: **a mode
+must not gate a capability.** Pressing Enter on a selected edge in Edit set the route
+open and drew nothing, because the controls it opens are geometry — a silent no-op,
+which is the one answer a key must never give. Enter and double-click switch to Layout
+and open the route, exactly as choosing a component switches and carries it.
+
+The general rule, now that two things follow it: **Edit takes away gestures, never
+capabilities.** A drag that would move something is refused, because that is what Edit
+is for. A request for a Layout tool is granted by going there — the mode is a
+consequence of what you are doing, not a gate on what you can do.
+
 ### Edit keeps the board, live and fully lit
 
 Dimming it fails the same test that killed the auto-pause. Edit is where somebody changes a
