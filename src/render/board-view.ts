@@ -593,8 +593,17 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const ghost = toGhost(loop.placing, loop.components, projector);
     const renderables = ghost ? [...placed, ghost] : placed;
 
+    const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
+
     /*
      * The dots, in their own pass and their own layer — see `ports`.
+     *
+     * **After `byId`, which is not a style choice.** `toCandidates` closes over
+     * it, so stepping the ease any earlier reads it inside its own temporal dead
+     * zone — a `ReferenceError` thrown mid-frame, which kills the render loop
+     * and freezes everything the ticker was drawing. TypeScript cannot see it
+     * through the closure and no test renders a frame, so the only witness is
+     * the running board.
      *
      * The condition that decides which cards show them lives HERE rather than in
      * `renderNodes`, because the fade below has to step exactly the set that is
@@ -627,7 +636,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       present: renderables.map(({ id }) => id),
     });
     const focusedNode = eased.focusedNode;
-    const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
 
     renderReplicaStacks(stacks, projector, renderables);
 
