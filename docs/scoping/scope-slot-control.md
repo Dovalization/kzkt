@@ -17,8 +17,9 @@ second gesture. There is no second gesture, only a value the first one already c
 throws away.
 
 **The subject is small in the corpus and real on a hand-built board.** Seven of the forty-nine
-sides that carry an edge in the shipped starters carry two or more; two of those seven are
-ties, where which edge sits higher is decided by the alphabetical order of two UUIDs.
+sides that carry an edge in the shipped starters carry two or more; two of those seven put
+two far ends on one row, where which line sits higher is decided by the alphabetical order of
+two UUIDs.
 
 **Found on the way, and measured: the re-point release does not pin the side on most of the
 dots it draws.** `finishEdgeEnd` resolves the dropped side against the four side MIDPOINTS
@@ -55,7 +56,7 @@ had to say aloud yet:
   and `bottom` it is the left. `sideSlots` and `candidateSlots` return dots in the same
   order, so the dot a reader counts as "first from the top" on a vertical side is the last
   index.
-- **A tie is broken by document order**, which after one round trip through the file is
+- **Two far ends on one row are ordered by document order**, which after one round trip through the file is
   ascending UTF-16 order of the edge ids (`FORMAT.md` §4.4) — the spelling of two UUIDs. On
   `checkout.fan-out` as authored, `orders-history` and `orders-ledger` both head for the row
   below at y = −240 and take slots −36 and −12 in that order because `h` sorts before `l`.
@@ -68,7 +69,7 @@ after `layeredLayout`; a side is "busy" when two or more edges share it.
 ```
 starter                edges ends sides | AUTHORED busy sides           | AUTO-LAID busy sides
 checkout.fan-out          8   16    12 | orders:right×4 ledger:left×2   | orders:right×4 ledger:left×2
-  ties  authored: orders:right   auto-laid: ledger:left
+  one row  authored: orders:right   auto-laid: ledger:left
 feed.read-path            7   14    11 | client:right×2 feed:right×3    | client:right×2 edge:left×2 feed:right×3
 ingest.write-path         6   12    10 | ingest:right×2 firehose:right×2 | ingest:right×2 firehose:right×2
 region.split              4    8     8 | —                              | api:right×2
@@ -88,8 +89,9 @@ below it — has no corpus subject, which does not mean it has no user; it means
 cannot measure it. `MILESTONE-45.md`'s port investigation counted seven ends the same way, six
 of them these, and read them as three genuinely shared and four flattened.
 
-**Two ties.** `orders:right` as authored and `ledger:left` auto-laid. These are the only
-places in the corpus where the router's order is arbitrary rather than merely automatic —
+**Two sides with two far ends on one row.** `orders:right` as authored and `ledger:left`
+auto-laid. These are the only places in the corpus where the router's order was arbitrary
+rather than merely automatic —
 and the only places a reader could look at a board and say "those two are the wrong way
 round" with the router unable to disagree.
 
@@ -191,6 +193,10 @@ release holds `target`, which is the `port` hit `pickAt` produced with `anchorSi
 is the first commit of this work whether or not a slot ever lands, and it is where a
 `slot` field on the hit would go.
 
+**Landed the same day, `a40720d`.** The release reads the hit; the test pins that the hit on
+every drawn dot is that dot, side and all, and keeps the anchors-only walk as the witness
+that it missed both dots beside an occupied side's midpoint.
+
 ## 4. The format change
 
 ```yaml
@@ -282,11 +288,19 @@ does not search for a crossing-free assignment when a pin creates a crossing bet
 card and the fan: the far-end order exists to prevent that crossing, a pin is the reader
 overriding it, and the router honouring the override is the whole point (§4).
 
-**The tie-break is a separate, cheaper repair and should land regardless.** A tie today is
-lexical. A geometric tie-break — the other coordinate, or the distance — removes both
-arbitrary cases in §2 for one comparator, and does it for every board rather than only the
-ones somebody pins by hand. Which of two tied edges belongs OUTER is a routing question
-about the nested stubs, not a slot question, and this note does not settle it.
+**The fan crossing is a separate, cheaper repair and should land regardless.** Two far ends
+on one row are ordered lexically today. Ordering them geometrically — by which line turns
+first — removes both arbitrary cases in §2 for one comparator, and does it for every board
+rather than only the ones somebody pins by hand. Which of the two belongs OUTER is a routing
+question about the nested stubs, not a slot question, and this note does not settle it.
+
+**Landed the same day, after `a40720d`.** `slotOrder` in `edge-anchors.ts`: the line to the
+nearer far end turns first, so it takes the slot on the side it is heading for — low when
+the row is below or left of the card, high when above or right. Measured with a crossing
+count over every starter's drawn paths: the auto-laid `ledger:left` pair had drawn the
+crossing and no longer does, nothing else on the corpus moved, and
+`route-fragility` is byte-identical. The authored `orders:right` pair already had the order
+the rule gives, by the luck of `h` before `l`.
 
 ## 6. Two release paths, two rules, one preview
 
@@ -355,7 +369,7 @@ fix and all of them worth knowing before the first one is reported as new.
   only what the release delivers. Reverses `79415e5` and `2c41f07`, which put the dots there
   so the reader can see where a side is GOING, and it is the same trade as §6's second
   option.
-- **A better tie-break and nothing else.** Removes both arbitrary cases in the corpus and
+- **The fan crossing and nothing else.** Removes both arbitrary cases in the corpus and
   none of the deliberate ones. It is not an alternative to a slot; it is the part of a slot
   that costs one line, and §5 says to land it regardless.
 
@@ -381,7 +395,7 @@ grid, extended from "which card" to "which dot"; the golden file round-trips a s
 
 ## 10. What would make this wrong
 
-- **If the boards people build never put three edges on a side**, the tie-break alone
+- **If the boards people build never put three edges on a side**, the fan crossing alone
   covers the corpus and the slot is a field nobody writes. The previous session's board is
   the only evidence either way and it was not kept.
 - **If the reader's intent on a dot is "this side" and not "this dot"**, then honouring the
@@ -400,9 +414,9 @@ grid, extended from "which card" to "which dot"; the golden file round-trips a s
 
 ## 11. The decisions this leaves
 
-1. **Whether to build it at all**, given §2. Recommendation: build §3.1's repair and §5's
-   tie-break now regardless, and the slot when a hand-built board asks for it a second
-   time — which is a trigger rather than a date.
+1. **Whether to build it at all**, given §2. Recommendation: §3.1's repair and §5's
+   fan crossing regardless — both landed the same day — and the slot when a hand-built board
+   asks for it a second time, which is a trigger rather than a date.
 2. **What `slot` holds.** Recommendation: an index (§4.1), in reading order (§4.2).
 3. **Whether a dot always writes the slot, or only when it differs from the router's
    choice.** Recommendation: always. A conditional write is invisible, and the precedent

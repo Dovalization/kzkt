@@ -6,9 +6,9 @@
 //
 // Part one: every shipped starter, as authored and after auto-layout. For each
 // side with two or more edges: the count, whether both directions share it
-// (↔), and whether the order `resolveEdgeAnchors` gives them is a TIE — two far
-// ends at the same coordinate along the side's axis, where the ordering falls
-// back to document order and a reader has no way to predict it.
+// (↔), and whether two of them head for ONE ROW — the same coordinate along the
+// side's axis — which is where the order fell to document order and could draw
+// a crossing at the fan.
 //
 // Part two: every dot `candidateSlots` draws while an end is in the air, let go
 // exactly on that dot, resolved the way `finishEdgeEnd` resolved it until
@@ -62,7 +62,7 @@ const occupancy = (design: Design) => {
   });
 
   const busy = [...bySide].filter(([, sharing]) => sharing.length > 1);
-  const ties = busy.filter(([, sharing]) => {
+  const oneRow = busy.filter(([, sharing]) => {
     const side = sharing[0]?.side;
     const axis = side === "top" || side === "bottom" ? "x" : "y";
     const coords = sharing.map((claim) => claim.towards[axis]);
@@ -75,7 +75,7 @@ const occupancy = (design: Design) => {
       ([key, sharing]) =>
         `${key}×${sharing.length}${new Set(sharing.map((claim) => claim.end)).size > 1 ? "↔" : ""}`,
     ),
-    ties: ties.map(([key]) => key),
+    oneRow: oneRow.map(([key]) => key),
     ends: claims.length,
   };
 };
@@ -100,9 +100,9 @@ starters().forEach((authored) => {
       b.busy.join(" ") || "—",
     ].join(""),
   );
-  if (a.ties.length || b.ties.length) {
+  if (a.oneRow.length || b.oneRow.length) {
     console.log(
-      `  ties  authored: ${a.ties.join(" ") || "—"}   auto-laid: ${b.ties.join(" ") || "—"}`,
+      `  one row  authored: ${a.oneRow.join(" ") || "—"}   auto-laid: ${b.oneRow.join(" ") || "—"}`,
     );
   }
 });

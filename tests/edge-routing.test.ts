@@ -385,6 +385,81 @@ describe("where a slot sits on its side", () => {
     expect(Math.abs(first - second)).toBeGreaterThan(0);
   });
 
+  /**
+   * Two far ends on one row share the sort key along the side's axis, so their
+   * order fell to document order — which after a round trip through the file
+   * is the spelling of two ids — and the farther line could be drawn across
+   * the nearer one's turn: a crossing at the fan. The line to the nearer one
+   * turns first, so it takes the slot on the side it is heading for, and the
+   * farther line leaves behind it rather than across it.
+   */
+  const fromY = (anchors: Map<string, { from: Point }>, edgeId: string): number => {
+    const attachment = anchors.get(edgeId);
+    if (!attachment) throw new Error(`no attachment for ${edgeId}`);
+    return attachment.from.y;
+  };
+  const fromX = (anchors: Map<string, { from: Point }>, edgeId: string): number => {
+    const attachment = anchors.get(edgeId);
+    if (!attachment) throw new Error(`no attachment for ${edgeId}`);
+    return attachment.from.x;
+  };
+  const wire = (to: string) => ({
+    id: `a-${to}`,
+    from: { node: "a" },
+    to: { node: to },
+    mode: "sync" as const,
+    fanout: 1,
+  });
+
+  it("keeps two lines heading for one row from crossing at the fan", () => {
+    const belowRight: Record<string, Point> = {
+      a: { x: 0, y: 0 },
+      near: { x: 288, y: -240 },
+      far: { x: 576, y: -240 },
+    };
+
+    // Both document orders, because document order is what used to decide.
+    [
+      [wire("near"), wire("far")],
+      [wire("far"), wire("near")],
+    ].forEach((edges) => {
+      const anchors = resolveEdgeAnchors({ ...design(belowRight), edges }, lookupIn(belowRight));
+
+      expect(fromY(anchors, "a-near")).toBeLessThan(fromY(anchors, "a-far"));
+    });
+  });
+
+  it("puts the nearer one high when that row is above", () => {
+    const aboveRight: Record<string, Point> = {
+      a: { x: 0, y: 0 },
+      near: { x: 288, y: 240 },
+      far: { x: 576, y: 240 },
+    };
+    const anchors = resolveEdgeAnchors(
+      { ...design(aboveRight), edges: [wire("far"), wire("near")] },
+      lookupIn(aboveRight),
+    );
+
+    expect(fromY(anchors, "a-near")).toBeGreaterThan(fromY(anchors, "a-far"));
+  });
+
+  it("does the same along a horizontal side", () => {
+    // Stacked under the card and a little to its left: both leave the bottom,
+    // share x, and the nearer takes the left slot.
+    const belowLeft: Record<string, Point> = {
+      a: { x: 0, y: 0 },
+      near: { x: -100, y: -400 },
+      far: { x: -100, y: -800 },
+    };
+    const anchors = resolveEdgeAnchors(
+      { ...design(belowLeft), edges: [wire("far"), wire("near")] },
+      lookupIn(belowLeft),
+    );
+
+    expect(anchors.get("a-near")?.fromSide).toBe("bottom");
+    expect(fromX(anchors, "a-near")).toBeLessThan(fromX(anchors, "a-far"));
+  });
+
   it("keeps every slot on the side it belongs to", () => {
     // A far end way off the card must still land ON the card, or the line
     // detaches from the thing it connects.

@@ -351,6 +351,40 @@ export const keptWaypoints = (
   );
 };
 
+/**
+ * Which of two edges sharing a side sits first along it.
+ *
+ * Along the side's own axis, so edges leaving toward higher ground attach
+ * higher and their lines do not cross between the card and the fan.
+ *
+ * **Two far ends on one row are where that still crossed.** They share the
+ * sort key, so their order fell to document order — which after a round trip
+ * through the file is the spelling of two ids — and the farther line could be
+ * drawn across the nearer one's turn on its way out: a crossing at the fan.
+ * The line to the nearer of the two turns first, so it takes the slot on the
+ * side it is heading for and the farther one the slot behind it. Two of the
+ * corpus's busy sides have that shape, and one of them drew the crossing.
+ * `docs/scoping/scope-slot-control.md` §5.
+ */
+const slotOrder =
+  (side: Side, centre: Point) =>
+  (left: Claim, right: Claim): number => {
+    const isHorizontalSide = side === "top" || side === "bottom";
+    const along = (point: Point): number => (isHorizontalSide ? point.x : point.y);
+    const across = (point: Point): number =>
+      Math.abs(isHorizontalSide ? point.y - centre.y : point.x - centre.x);
+
+    const byRow = along(left.towards) - along(right.towards);
+    if (byRow !== 0) return byRow;
+
+    // Below or left of the card the nearer one takes the low slot; above or
+    // right of it, the high one.
+    const heading = Math.sign(along(left.towards) - along(centre));
+    const byTurn = across(left.towards) - across(right.towards);
+
+    return heading > 0 ? -byTurn : byTurn;
+  };
+
 export function resolveEdgeAnchors(
   design: Design,
   lookup: EndpointLookup,
@@ -366,16 +400,11 @@ export function resolveEdgeAnchors(
   const standoff = new Map<string, number>();
 
   bySide.forEach((sharing, key) => {
-    const side = sharing[0]?.side ?? "right";
-    // Along the side's own axis, so edges leaving toward higher ground attach
-    // higher and their lines do not cross between the card and the fan.
-    const ordered = [...sharing].sort((left, right) =>
-      side === "top" || side === "bottom"
-        ? left.towards.x - right.towards.x
-        : left.towards.y - right.towards.y,
-    );
+    const first = sharing[0];
+    const side = first?.side ?? "right";
+    const centre = first ? lookup(first.nodeId)?.position : undefined;
+    const ordered = centre ? [...sharing].sort(slotOrder(side, centre)) : [...sharing];
 
-    const centre = ordered[0] ? lookup(ordered[0].nodeId)?.position : undefined;
     const box = centre ? nodeBounds(centre) : undefined;
     const isVerticalSide = side === "left" || side === "right";
     const span = box
