@@ -102,6 +102,17 @@ export type Gesture =
        */
       fromSide: EdgeSide;
       toScreen: Point;
+      /**
+       * Where the new node goes, when the gesture already knows.
+       *
+       * A DRAG does not: the answer is wherever the pointer is let go, and the
+       * palette then arms a carry so the node follows the pointer until a click
+       * commits it. A growth arrow does — that is the whole of what an arrow is
+       * — so the palette places straight into this instead of arming, and the
+       * one click on the plus plus the one on a component is the whole
+       * interaction. `connectArrows`.
+       */
+      landsAt?: Point;
     }
   /**
    * Carrying a component that has not been placed yet.

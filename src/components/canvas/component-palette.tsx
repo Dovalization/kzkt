@@ -33,9 +33,29 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { PalettePreview } from "./palette-preview";
 import { components } from "./registry";
 
+import type { Point } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
+
+/** What `board.tsx` does with a chosen component — see its `placeCarried`. */
+type PlaceComponent = (
+  componentId: string,
+  at: Point,
+  from: PlacementSource | undefined,
+  onto: string | undefined,
+) => void;
+
+export interface ComponentPaletteProps {
+  /**
+   * Where a chosen component actually gets written.
+   *
+   * Only the growth-arrow path calls it. Every other route ARMS a carry and the
+   * board's own click commits it, which is why this took no prop until now —
+   * an arrow has already decided where, so there is no click left to wait for.
+   */
+  onPlace: PlaceComponent;
+}
 import type { KeyboardEvent } from "react";
 
 /**
@@ -126,7 +146,7 @@ const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]
   return [...grouped];
 };
 
-export function ComponentPalette() {
+export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
   const interaction = useInteractionStore();
   const isOpen = useInteraction((state) => state.isPaletteOpen);
 
@@ -147,7 +167,7 @@ export function ComponentPalette() {
       // overlay at all — the backdrop is what a click outside lands on.
       overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
     >
-      <PaletteBody />
+      <PaletteBody onPlace={onPlace} />
     </CommandDialog>
   );
 }
@@ -161,7 +181,7 @@ export function ComponentPalette() {
  * screen to say which is coming — and the honest way to express that is a
  * lifetime, not an effect that resets two fields on close.
  */
-function PaletteBody() {
+function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const listRef = useRef<HTMLDivElement>(null);
@@ -244,6 +264,15 @@ function PaletteBody() {
    * the TARGET, and "usually after Object Store" would rank the list backwards.
    * The ordinary category listing is the honest answer there.
    */
+  /*
+   * Where the node goes, when the question already carried an answer.
+   *
+   * Only a growth arrow sets it, and it changes what choosing a row DOES — so
+   * the footer has to say so too, or the palette promises a step it will not
+   * take. `connectArrows`.
+   */
+  const landsWhereAsked = pulledEdge?.landsAt;
+
   const asksWhatFollows = askingEnd && askingEnd.repoints?.end !== "from";
   const source =
     asksWhatFollows && askingEnd
@@ -367,6 +396,23 @@ function PaletteBody() {
    */
   const carry = (component: ComponentDefinition) => {
     const { camera, setGesture, setPaletteOpen, setMode } = interaction.getState();
+
+    /*
+     * A growth arrow already decided where, so there is nothing left to aim.
+     *
+     * The only path that skips the carry, and the reason the arrow is worth
+     * having: a drag asks the palette what to reach and then makes you place
+     * the answer, where an arrow asked for a node in a direction and the
+     * direction IS the position. Arming a ghost here would hand back the job the
+     * arrow existed to remove. `connectArrows`.
+     */
+    if (landsWhereAsked && askingEnd) {
+      setMode("layout");
+      setPaletteOpen(false);
+      setGesture({ kind: "idle" });
+      onPlace(component.id, landsWhereAsked, askingEnd, undefined);
+      return;
+    }
 
     /*
      * Choosing a component puts you in Layout, wherever you were.
@@ -522,7 +568,8 @@ function PaletteBody() {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>⏎</Kbd> position <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd> {STARRED.toLowerCase()}
+        <Kbd>⏎</Kbd> {landsWhereAsked ? "add" : "position"} <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd>{" "}
+        {STARRED.toLowerCase()}
       </p>
     </Command>
   );

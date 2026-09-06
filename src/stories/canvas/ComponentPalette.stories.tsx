@@ -42,6 +42,9 @@ const meta = {
   component: ComponentPalette,
   tags: ["autodocs"],
   decorators: [boardHost(), canvasHarness({ paletteOpen: true })],
+  // Only the growth-arrow path calls it — every story here arms a carry
+  // instead, which goes through the gesture and needs nothing passed in.
+  args: { onPlace: () => undefined },
 } satisfies Meta<typeof ComponentPalette>;
 
 export default meta;
@@ -158,7 +161,7 @@ export const Searched: Story = {
 export const Armed: Story = {
   render: () => (
     <>
-      <ComponentPalette />
+      <ComponentPalette onPlace={() => undefined} />
       <PlacedNodes />
       <Inspector />
     </>
@@ -305,7 +308,7 @@ export const StarredFromTheKeyboard: Story = {
 export const PreviewsInTheInspector: Story = {
   render: () => (
     <>
-      <ComponentPalette />
+      <ComponentPalette onPlace={() => undefined} />
       <Inspector />
     </>
   ),
@@ -331,7 +334,7 @@ export const PreviewsInTheInspector: Story = {
 export const PreviewFollowsTheHighlight: Story = {
   render: () => (
     <>
-      <ComponentPalette />
+      <ComponentPalette onPlace={() => undefined} />
       <Inspector />
     </>
   ),
@@ -376,7 +379,7 @@ export const OutsideClickAbandonsTheEdge: Story = {
   ],
   render: () => (
     <>
-      <ComponentPalette />
+      <ComponentPalette onPlace={() => undefined} />
       <BoardGesture />
     </>
   ),

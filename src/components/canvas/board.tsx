@@ -691,7 +691,7 @@ export function Board() {
       <StatusBadgeTooltip hostRef={hostRef} />
       <EdgeOverlayPanel hostRef={hostRef} />
       <ScenarioLog />
-      <ComponentPalette />
+      <ComponentPalette onPlace={placeCarried} />
     </BoardContextMenu>
   );
 }

@@ -1,5 +1,6 @@
 import { Application, Container, Graphics } from "pixi.js";
 
+import { ARROW_REACH, connectArrows } from "@/board/connect-arrows";
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { candidateAnchors, candidateSlots, offersPorts } from "@/board/edge-slots";
@@ -36,6 +37,7 @@ import { themeColour, waitForTheme } from "./theme";
 import {
   asyncIcon,
   awaitedIcon,
+  connectArrowIcon,
   findingIcon,
   type PooledIcon,
   renderIcons,
@@ -350,7 +352,16 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
-  world.addChild(board, groups, stacks, edges, edgeLabels, edgeIcons, nodes, overlay);
+  /**
+   * The growth arrows, in their own layer ABOVE the cards.
+   *
+   * They sit outside the card they belong to, so drawing them into that card's
+   * own stage would put them under whatever neighbour happens to be painted
+   * later — which is the one card an arrow is most likely to be near.
+   */
+  const connectIcons = new Container();
+  const connectPool = new Map<string, PooledIcon>();
+  world.addChild(board, groups, stacks, edges, edgeLabels, edgeIcons, nodes, connectIcons, overlay);
   app.stage.addChild(world);
 
   /**
@@ -614,6 +625,42 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
                 : asyncIcon(),
           centre: projector.project(badge.anchor),
           radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.scaleAt(badge.anchor)),
+        },
+      ],
+    );
+
+    /*
+     * The four directions the hovered card can grow in.
+     *
+     * Gated on the same reading `boardShowing` gives the hit test — hover alone,
+     * never mid-connect, Layout only — because a plus the eye cannot see must
+     * never be a target, and one it can see must always be. `connectArrows` is
+     * the same function both call, so the two cannot drift.
+     *
+     * The subject is the ARROW rather than the node: four of them share one
+     * container, so the id has to separate them, and a card whose free sides
+     * change keeps the pooled `Graphics` for the sides that did not.
+     */
+    const growing =
+      loop.design !== undefined && loop.mode === "layout" && !loop.isAiming
+        ? hoveredNodeId(loop.hovered)
+        : undefined;
+
+    renderIcons(
+      () => connectIcons,
+      connectPool,
+      loop.design && growing !== undefined && drawsFigures(tier)
+        ? connectArrows(loop.design, growing).map((arrow) => ({
+            id: `${growing}\u0000${arrow.side}`,
+            arrow,
+          }))
+        : [],
+      ({ arrow }) => [
+        {
+          slot: "grow",
+          icon: connectArrowIcon(),
+          centre: projector.project(arrow.at),
+          radius: Math.max(3, ARROW_REACH * projector.scaleAt(arrow.at)),
         },
       ],
     );

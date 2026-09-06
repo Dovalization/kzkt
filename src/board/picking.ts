@@ -1,5 +1,6 @@
 import { nodeById } from "kzkt/design/lookup";
 
+import { ARROW_REACH, connectArrows } from "./connect-arrows";
 import { type DetailTier, drawsFigures } from "./detail-tier";
 import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { segmentHandles } from "./edge-bends";
@@ -85,6 +86,21 @@ export interface BoardShowing {
    * hittable — the rule this whole type exists for.
    */
   placingEdges?: ReadonlySet<string>;
+  /**
+   * The node offering the four directions it can grow in, if any.
+   *
+   * **Narrower than `addressed`, which selection also feeds.** Four pluses
+   * around every selected card is furniture nobody asked for, and mid-connect
+   * the board is already offering ports on every card — a second affordance for
+   * "put a node there" would be two answers to one question. So it is the
+   * HOVERED card, in Layout, and not while a line is in the air.
+   *
+   * The cost is a touch pointer, which has no hover and so never sees them.
+   * `board-view` draws on the same reading, so the board is at least honest
+   * about it — nothing drawn, so nothing missing a target — but it is a real
+   * gap, and the arrows are a shortcut rather than the only way to add a node.
+   */
+  growing?: string;
 }
 
 /**
@@ -104,6 +120,8 @@ export const boardShowing = (
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
     isConnecting?: boolean;
+    /** The node offering growth arrows — hovered, in Layout, not mid-connect. */
+    growing?: string;
   },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
@@ -147,6 +165,7 @@ export const boardShowing = (
     addressed,
     edgeMarks,
     isConnecting: selection.isConnecting === true,
+    ...(selection.growing === undefined ? {} : { growing: selection.growing }),
   };
 };
 
@@ -244,6 +263,14 @@ export type Hit =
       isHorizontal: boolean;
     }
   /**
+   * One of the four directions a hovered card offers to grow in.
+   *
+   * Outside the card rather than on it, which is what keeps it clear of the
+   * ports: a port is a place to pull FROM and sits on the boundary, an arrow is
+   * a place to put something and sits beyond it.
+   */
+  | { kind: "connectArrow"; nodeId: string; side: EdgeSide }
+  /**
    * A group's own region, away from any node or edge — groups draw BEHIND
    * everything else, so this is the last thing checked, not the first.
    */
@@ -271,6 +298,8 @@ export const hitNodeId = (hit: Hit | undefined): string | undefined => {
     case "replicas":
     case "badge":
     case "port":
+      return hit.nodeId;
+    case "connectArrow":
       return hit.nodeId;
     case "edge":
     case "edgeBadge":
@@ -405,6 +434,11 @@ export function pickAt(
 
   const grabbedBend = edgeBendAt(design, world, showing.placingEdges, attachments, projector);
   if (grabbedBend) return grabbedBend;
+
+  // Before the cards, because an arrow sits outside its own card and would
+  // otherwise be lost to a neighbour the pointer is also near.
+  const grabbedArrow = connectArrowAt(design, world, showing.growing, projector);
+  if (grabbedArrow) return grabbedArrow;
 
   const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
@@ -579,6 +613,28 @@ const edgeBendAt = (
   }
 
   return undefined;
+};
+
+/**
+ * One of a card's growth arrows, if the pointer is on it.
+ *
+ * Its reach is in SCREEN pixels like every other handle's: the plus is drawn at
+ * a fixed world size but the pointer is a fixed screen size, so a world reach
+ * would be unhittable zoomed out and enormous zoomed in.
+ */
+const connectArrowAt = (
+  design: Design,
+  world: Point,
+  growing: string | undefined,
+  projector: Projector,
+): Hit | undefined => {
+  if (growing === undefined) return undefined;
+
+  const found = connectArrows(design, growing).find(
+    ({ at }) => Math.hypot(at.x - world.x, at.y - world.y) <= ARROW_REACH / projector.scaleAt(at),
+  );
+
+  return found ? { kind: "connectArrow", nodeId: growing, side: found.side } : undefined;
 };
 
 const groupAt = (design: Design, world: Point): Hit | undefined => {

@@ -4,6 +4,7 @@ import {
   Ban,
   Boxes,
   CircleDashed,
+  CirclePlus,
   Clock,
   Cloud,
   Copy,
@@ -549,3 +550,26 @@ export const asyncIcon = (): ResolvedIcon =>
  * synchronous one does and can sit on the critical path.
  */
 export const awaitedIcon = (): ResolvedIcon => badgeIcon("hourglass", Hourglass as IconNode);
+
+/**
+ * The plus on a card's growth arrow — `connectArrows`.
+ *
+ * A PLUS rather than an arrow, and the board is why. Four things already mean
+ * something here that an arrow would collide with: an edge's own arrowhead says
+ * which way traffic runs, and a mark beside a card that looks like one would be
+ * read as an edge before it was read as a control. A plus says "add one", and
+ * where it sits says which way — which is the whole of what the arrow was
+ * carrying, split across the two channels that already exist.
+ *
+ * draw.io draws a directional triangle here, and can afford to: its arrows also
+ * DRAG to aim at an existing shape, so direction is genuinely half of what they
+ * do. Ours only ever add.
+ *
+ * `canvas-port-out` is the port colour, deliberately — a plus is the other thing
+ * you can start a connection from, and the two reading as one family is right.
+ */
+export const connectArrowIcon = (): ResolvedIcon => ({
+  name: "circle-plus",
+  node: CirclePlus as IconNode,
+  colour: "canvas-port-out",
+});

@@ -2,6 +2,7 @@ import { nodeById } from "kzkt/design/lookup";
 import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
+import { connectArrows } from "@/board/connect-arrows";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
@@ -20,6 +21,7 @@ import {
   pickAt,
   toScreenRect,
 } from "@/board/picking";
+import { outPortKey } from "@/board/port-geometry";
 import { createProjector, type Point } from "@/board/projection";
 import {
   EMPTY_SELECTION,
@@ -158,6 +160,14 @@ export function attachViewportControls({
         ...selection,
         edges: controls ? placing : new Set<string>(),
         isConnecting,
+        // `board-view` draws them on this exact reading. Spelled at both call
+        // sites rather than derived inside `boardShowing`, because the mode is
+        // the caller's to know and a plus drawn where none is offered — or
+        // offered where none is drawn — is the failure this type exists to stop.
+        ...(() => {
+          const growing = controls && !isConnecting ? hoveredNodeId(hovered) : undefined;
+          return growing === undefined ? {} : { growing };
+        })(),
       },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
@@ -408,6 +418,35 @@ export function attachViewportControls({
         isHorizontal: hit.isHorizontal,
         coalesceKey: crypto.randomUUID(),
       });
+      return;
+    }
+
+    /*
+     * A growth arrow, clicked: the same question a port drag asks, already
+     * answered except for the component.
+     *
+     * It arms the identical `connect` gesture a drag would leave standing on
+     * empty board, and hands it to `onEdgeReleased` — so the palette opens with
+     * the same `askingEnd`, ranks by the same port's `accepts`, and produces the
+     * same commands. What the arrow adds is `landsAt`, which is the aiming step
+     * a drag makes you do by hand and this one does not need.
+     */
+    if (hit.kind === "connectArrow" && arrangesGeometry()) {
+      const document = design.getState().design;
+      const arrow = connectArrows(document, hit.nodeId).find(({ side }) => side === hit.side);
+      const node = document.nodes.find((each) => each.id === hit.nodeId);
+      const port = outPortKey(node ? components.get(node.component) : undefined);
+      if (!arrow || port === undefined) return;
+
+      interaction.getState().setGesture({
+        kind: "connect",
+        fromNode: hit.nodeId,
+        fromPort: port,
+        fromSide: hit.side,
+        toScreen: projector().project(arrow.lands),
+        landsAt: arrow.lands,
+      });
+      onEdgeReleased();
       return;
     }
 
