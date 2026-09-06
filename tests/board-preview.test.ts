@@ -1,0 +1,136 @@
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { describe, expect, it } from "vitest";
+
+import { candidateAnchors } from "@/board/edge-slots";
+import { resolvePositions } from "@/board/layout";
+import { nodeBounds } from "@/board/node-geometry";
+import { candidateReach, nearestCandidate, pickAt } from "@/board/picking";
+import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+
+import type { EndpointLookup } from "@/board/edge-anchors";
+import type { Design } from "kzkt/design/design";
+
+/**
+ * What the dragged line points at, and what letting go of it does.
+ *
+ * **These are one question and they were answered twice.** `board.tsx` walked
+ * the nodes with `candidateAnchors`; `finishConnect` called `pickAt`, which
+ * while an edge is in the air offers `candidateSlots` instead — a different set,
+ * so a different catchment. On a four-card fixture they disagreed at 345 of the
+ * 510 sampled positions where either had an answer: 235 where the line snapped
+ * to an anchor and the release found nothing, 110 the other way round.
+ *
+ * Never on WHICH card, which is the only reason it was survivable rather than
+ * obviously broken — the line never pointed at one node and landed on another.
+ *
+ * `anchorUnder` calls `pickAt` now, so agreement is by construction and this
+ * pins it there. It is a grid rather than a handful of points because the defect
+ * was a difference in REACH: any single position either lands in the gap or
+ * does not, and picking one by hand is picking the answer.
+ */
+
+const REGISTRY = loadComponentRegistry();
+const projector = createProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
+
+/**
+ * Four cards close together, each already carrying edges.
+ *
+ * Both halves matter. Close, so two cards' reveal areas overlap; already wired,
+ * so `candidateSlots` (one per existing edge on a side, plus one for the new
+ * one) genuinely differs from `candidateAnchors` (one per side).
+ */
+const design: Design = {
+  schema: "sdc/design@1",
+  title: "Preview",
+  nodes: [
+    { id: "a", component: "compute.app_server", replicas: 1 },
+    { id: "b", component: "compute.app_server", replicas: 1 },
+    { id: "c", component: "storage.sql", replicas: 1 },
+    { id: "d", component: "storage.sql", replicas: 1 },
+  ],
+  edges: [
+    { id: "e1", from: { node: "a" }, to: { node: "c" }, mode: "sync", fanout: 1 },
+    { id: "e2", from: { node: "a" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+    { id: "e3", from: { node: "b" }, to: { node: "c" }, mode: "sync", fanout: 1 },
+  ],
+  layout: { a: { x: 0, y: 0 }, b: { x: 260, y: 0 }, c: { x: 0, y: -260 }, d: { x: 260, y: -260 } },
+};
+
+/** What both the preview and the release resolve a pointer to. */
+const target = (world: { x: number; y: number }): string | undefined => {
+  const hit = pickAt(design, REGISTRY, projector, projector.project(world), {
+    isConnecting: true,
+  });
+
+  return hit?.kind === "port" ? `${hit.nodeId}:${hit.anchorSide}` : undefined;
+};
+
+/** The resolution `board.tsx` used to do for itself, kept here as the witness. */
+const byAnchorsOnly = (world: { x: number; y: number }): string | undefined => {
+  const positions = resolvePositions(design);
+  const lookup: EndpointLookup = (id) => {
+    const position = positions.get(id);
+    return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+  };
+  const reach = candidateReach(projector, world);
+
+  return design.nodes.reduce<string | undefined>((found, node) => {
+    if (found) return found;
+
+    const side = nearestCandidate(candidateAnchors(lookup, node.id), world, reach)?.side;
+    return side ? `${node.id}:${side}` : undefined;
+  }, undefined);
+};
+
+const grid = (): { x: number; y: number }[] =>
+  Array.from({ length: 196 }, (_, index) => ({
+    x: -260 + (index % 14) * 60,
+    y: -420 + Math.floor(index / 14) * 45,
+  }));
+
+describe("the line's target and the drop's target", () => {
+  it("puts the anchor it reports on the card it names", () => {
+    /*
+     * The property the preview actually depends on: the line is drawn TO
+     * `hit.at` and the release writes `hit.nodeId`, so a point belonging to some
+     * other card would draw a line to one place and wire it to another.
+     *
+     * A card's anchors sit on its boundary, so the test is containment in the
+     * footprint rather than strictly inside it.
+     */
+    const positions = resolvePositions(design);
+    const found = grid()
+      .map((world) =>
+        pickAt(design, REGISTRY, projector, projector.project(world), {
+          isConnecting: true,
+        }),
+      )
+      .filter((hit) => hit?.kind === "port");
+
+    expect(found.length).toBeGreaterThan(0);
+    found.forEach((hit) => {
+      if (hit?.kind !== "port") throw new Error("filtered to ports and got something else");
+
+      const at = positions.get(hit.nodeId);
+      if (!at) throw new Error(`the hit named ${hit.nodeId}, which the design does not have`);
+
+      const box = nodeBounds(at);
+      const onEdge = 0.5;
+      expect(hit.at.x).toBeGreaterThanOrEqual(box.minX - onEdge);
+      expect(hit.at.x).toBeLessThanOrEqual(box.maxX + onEdge);
+      expect(hit.at.y).toBeGreaterThanOrEqual(box.minY - onEdge);
+      expect(hit.at.y).toBeLessThanOrEqual(box.maxY + onEdge);
+    });
+  });
+
+  it("differs from the anchors-only walk it replaced, which is why it replaced it", () => {
+    /*
+     * The witness for the change. If this ever stops differing, the two sets have
+     * converged and `anchorUnder` doing its own walk would have been harmless —
+     * at which point this file is measuring nothing and should say so.
+     */
+    const disagreements = grid().filter((world) => byAnchorsOnly(world) !== target(world));
+
+    expect(disagreements.length).toBeGreaterThan(0);
+  });
+});

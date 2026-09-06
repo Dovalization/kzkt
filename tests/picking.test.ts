@@ -9,8 +9,8 @@ import { resolvePositions } from "@/board/layout";
 import { NODE_FOOTPRINT, nodeBounds, stepperLayout } from "@/board/node-geometry";
 import {
   boardShowing,
-  candidateSideAt,
   hitNodeId,
+  nearestCandidate,
   nodesInScreenRect,
   pickAt,
   toScreenRect,
@@ -595,7 +595,7 @@ describe("picking up an edge's end", () => {
  * places an edge can arrive. A drop that could not name a side on a database
  * would leave the commonest target on any board unaimable.
  */
-describe("candidateSideAt", () => {
+describe("nearestCandidate", () => {
   const anchorsOn = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
     return candidateAnchors((id) => {
@@ -609,7 +609,7 @@ describe("candidateSideAt", () => {
     const anchors = anchorsOn(design, "middle");
 
     anchors.forEach(({ side, point }) => {
-      expect(candidateSideAt(anchors, point, PORT_RADIUS), side).toBe(side);
+      expect(nearestCandidate(anchors, point, PORT_RADIUS)?.side, side).toBe(side);
     });
   });
 
@@ -620,7 +620,7 @@ describe("candidateSideAt", () => {
     const at = resolvePositions(design).get("middle");
     if (!at) throw new Error("the fixture lost a node");
 
-    expect(candidateSideAt(anchorsOn(design, "middle"), at, PORT_RADIUS)).toBeUndefined();
+    expect(nearestCandidate(anchorsOn(design, "middle"), at, PORT_RADIUS)).toBeUndefined();
   });
 
   it("offers a store's anchors, which have no out port behind them", () => {
@@ -632,7 +632,29 @@ describe("candidateSideAt", () => {
     const anchors = anchorsOn(store, "db");
 
     expect(anchors).toHaveLength(4);
-    expect(candidateSideAt(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, PORT_RADIUS)).toBe(
+    expect(nearestCandidate(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, PORT_RADIUS)?.side).toBe(
+      anchors[0]?.side,
+    );
+  });
+
+  it("takes the NEAREST of two whose reaches overlap, not the first declared", () => {
+    /*
+     * Widen the reach until every anchor qualifies, then stand next to one.
+     *
+     * It used to answer with whichever came first in the list, which is document
+     * order — so where two reaches overlap the winner was decided by which edge
+     * happened to be declared earlier. A highlight on the chosen dot cannot be
+     * drawn honestly on top of that, because there is no answer to "why that one".
+     */
+    const design = board();
+    const anchors = anchorsOn(design, "middle");
+    const last = anchors[anchors.length - 1];
+    if (!last || anchors.length < 2) throw new Error("the fixture offered too few anchors");
+
+    const everythingQualifies = 1000;
+
+    expect(nearestCandidate(anchors, last.point, everythingQualifies)?.side).toBe(last.side);
+    expect(nearestCandidate(anchors, last.point, everythingQualifies)?.side).not.toBe(
       anchors[0]?.side,
     );
   });

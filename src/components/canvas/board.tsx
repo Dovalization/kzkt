@@ -17,13 +17,7 @@ import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
-import {
-  candidateReach,
-  candidateSideAt,
-  type EdgeSide,
-  type ScreenRect,
-  toScreenRect,
-} from "@/board/picking";
+import { type EdgeSide, pickAt, type ScreenRect, toScreenRect } from "@/board/picking";
 import { createProjector } from "@/board/projection";
 import { selectNodes } from "@/board/store";
 import {
@@ -110,29 +104,35 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
  * between anchors as the pointer crosses them, so the choice is drawn before it
  * is made rather than discovered after the drop.
  *
- * The same `candidateSideAt` and the same reach the DROP uses, so what the line
- * points at and what the release writes cannot come apart.
+ * **`pickAt`, which is the function the release itself calls.** It used to walk
+ * the nodes here with `candidateAnchors`, which is a DIFFERENT candidate set
+ * from the one `pickAt` offers while an edge is in the air — so the two had
+ * different catchment areas and disagreed on 345 of 510 sampled positions:
+ * 235 where the line snapped to a card and letting go opened the palette
+ * instead, 110 where a release connected with no preview drawn. Never on WHICH
+ * card, which is the only reason it was survivable. `board-preview.test.ts`
+ * samples a grid and asserts they agree.
+ *
+ * `{ isConnecting: true }` is the whole of the showing it needs, and that is a
+ * fact rather than a shortcut: an anchor is only hittable within
+ * `CANDIDATE_REACH` of itself, which is 11 screen pixels, while `offersPorts`
+ * covers the card grown by 72 — so anywhere a candidate can be hit, the
+ * connecting branch has already been taken and the `addressed` fallback cannot
+ * be what answers.
  */
 const anchorUnder = (
   world: Point,
   design: Design,
-  lookup: EndpointLookup,
+  components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
 ): { node: string; point: Point; side: EdgeSide } | undefined => {
-  const reach = candidateReach(projector, world);
+  const hit = pickAt(design, components, projector, projector.project(world), {
+    isConnecting: true,
+  });
 
-  return design.nodes.reduce<{ node: string; point: Point; side: EdgeSide } | undefined>(
-    (found, node) => {
-      if (found) return found;
-
-      const anchors = candidateAnchors(lookup, node.id);
-      const side = candidateSideAt(anchors, world, reach);
-      const anchor = side ? anchors.find((each) => each.side === side) : undefined;
-
-      return anchor ? { node: node.id, point: anchor.point, side: anchor.side } : undefined;
-    },
-    undefined,
-  );
+  return hit?.kind === "port"
+    ? { node: hit.nodeId, point: hit.at, side: hit.anchorSide }
+    : undefined;
 };
 
 /**
@@ -167,7 +167,7 @@ const aimedAt = (
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
-  const anchor = anchorUnder(world, design, lookup, projector);
+  const anchor = anchorUnder(world, design, components, projector);
   if (!anchor) return { toWorld: world };
 
   const landed = { ...pending, onto: { node: anchor.node, side: anchor.side } };

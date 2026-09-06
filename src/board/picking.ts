@@ -195,7 +195,24 @@ export type Hit =
    * only ever be "the out port", while the SIDE is a real choice the drag makes
    * and the route remembers.
    */
-  | { kind: "port"; nodeId: string; port: string; side: "in" | "out"; anchorSide: EdgeSide }
+  | {
+      kind: "port";
+      nodeId: string;
+      port: string;
+      side: "in" | "out";
+      anchorSide: EdgeSide;
+      /**
+       * Where the anchor it matched actually is, in world coordinates.
+       *
+       * Carried so a caller drawing the drop does not have to re-derive it —
+       * and re-deriving it is not a style question here. Which candidates a card
+       * offers depends on whether an edge is in the air; a caller that guessed
+       * would sometimes measure against a different set from the one that
+       * produced this hit, which is exactly the drift that put the preview line
+       * on one anchor and the release on none.
+       */
+      at: Point;
+    }
   /**
    * A disc on an edge's curve: its worst finding, or its mode.
    *
@@ -319,9 +336,16 @@ const hitWithin = (
    * is the component's own vocabulary.
    */
   const port = outPortKey(component);
-  const candidate = candidateSideAt(candidates, world, reach);
+  const candidate = nearestCandidate(candidates, world, reach);
   if (candidate && port !== undefined) {
-    return { kind: "port", nodeId, port, side: "out", anchorSide: candidate };
+    return {
+      kind: "port",
+      nodeId,
+      port,
+      side: "out",
+      anchorSide: candidate.side,
+      at: candidate.point,
+    };
   }
 
   /*
@@ -468,13 +492,27 @@ export type EdgeSide = "top" | "bottom" | "left" | "right";
  *
  * One implementation, so the dot the eye sees and the target the pointer takes
  * cannot drift apart — which is the whole job of this file.
+ *
+ * **Nearest, not first.** It took whichever candidate came first in the list,
+ * which is document order — so where two reaches overlap, the winner was decided
+ * by which edge happened to be declared earlier rather than by where the pointer
+ * is. draw.io's `mxConstraintHandler` ranks by squared distance for the same
+ * reason, and it is the only ranking that can be drawn honestly: a highlight on
+ * the chosen dot has to be able to say WHY that one.
  */
-export const candidateSideAt = (
+export const nearestCandidate = (
   candidates: readonly { side: EdgeSide; point: Point }[],
   world: Point,
   reach: number,
-): EdgeSide | undefined =>
-  candidates.find((anchor) => containsPoint(candidateBounds(anchor.point, reach), world))?.side;
+): { side: EdgeSide; point: Point } | undefined =>
+  candidates
+    .filter((anchor) => containsPoint(candidateBounds(anchor.point, reach), world))
+    .reduce<{ side: EdgeSide; point: Point } | undefined>((nearest, anchor) => {
+      if (!nearest) return anchor;
+
+      const away = (at: Point) => Math.hypot(at.x - world.x, at.y - world.y);
+      return away(anchor.point) < away(nearest.point) ? anchor : nearest;
+    }, undefined);
 
 /**
  * How far from an anchor a drop still counts, in world units at that point.

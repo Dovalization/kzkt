@@ -14,9 +14,9 @@ import { resolvePositions } from "@/board/layout";
 import {
   boardShowing,
   candidateReach,
-  candidateSideAt,
   type EdgeSide,
   hitNodeId,
+  nearestCandidate,
   nodesInScreenRect,
   pickAt,
   toScreenRect,
@@ -836,14 +836,14 @@ export function attachViewportControls({
     const node = nodeById(document, targetNode);
     const side =
       world && at
-        ? candidateSideAt(
+        ? nearestCandidate(
             candidateAnchors(
               () => ({ position: at, component: components.get(node?.component ?? "") }),
               targetNode,
             ),
             world,
             candidateReach(projector(), world),
-          )
+          )?.side
         : undefined;
 
     const hasMovedNode = edge[gesture.end].node !== targetNode;

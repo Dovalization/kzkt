@@ -76,7 +76,14 @@ describe("selectionAfterRightClick", () => {
     // node rather than quietly change a number on the way to opening a menu.
     const hits: Hit[] = [
       { kind: "badge", nodeId: "api", index: 0 },
-      { kind: "port", nodeId: "api", port: "out", side: "out", anchorSide: "right" },
+      {
+        kind: "port",
+        nodeId: "api",
+        port: "out",
+        side: "out",
+        anchorSide: "right",
+        at: { x: 0, y: 0 },
+      },
       { kind: "replicas", nodeId: "api", delta: 1 },
     ];
 
