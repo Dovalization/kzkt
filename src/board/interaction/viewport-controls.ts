@@ -4,7 +4,7 @@ import { type DesignStore } from "kzkt/design/store";
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { candidateAnchors, candidateNodeAt } from "@/board/edge-slots";
+import { candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
@@ -12,10 +12,8 @@ import { pinEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import {
   boardShowing,
-  candidateReach,
   type EdgeSide,
   hitNodeId,
-  nearestCandidate,
   nodesInScreenRect,
   pickAt,
   toScreenRect,
@@ -750,31 +748,19 @@ export function attachViewportControls({
     /*
      * **Landing on an anchor IS the side, and landing anywhere else is not.**
      *
-     * The board already draws a node's four candidate anchors while an edge is
-     * in the air — `graph-layer` puts a dot on each side of every card the
-     * moment `isHolding` is true, which a held end makes true. So the sides
-     * are on screen, and dropping on one is a thing somebody did on purpose.
+     * The card being aimed at draws a dot per slot while an end is in the air,
+     * so the sides are on screen and dropping on one is a thing somebody did on
+     * purpose. The nearest FACE was the first rule and it made an abandoned
+     * drag write: pick an end up, think better of it, put it back — and the
+     * card's nearest side got pinned from a gesture that meant "never mind".
      *
-     * The nearest FACE was the first rule and it was wrong in the way that
-     * matters: it made an abandoned drag write. Pick an end up, think better of
-     * it, put it back — and the card's nearest side got pinned, a value nobody
-     * chose, from a gesture that meant "never mind". Anywhere but an anchor now
-     * means what it looks like.
+     * Read off the hit, not resolved again. A second walk over the four side
+     * MIDPOINTS stood here, and the dots on a side already carrying an edge sit
+     * a grid step either side of the midpoint, outside its reach — so a drop on
+     * a drawn dot pinned nothing on 104 of the 109 such dots across the corpus.
+     * `docs/scoping/scope-slot-control.md` §3.1.
      */
-    const world = projector().unprojectGround(point);
-    const at = resolvePositions(document).get(targetNode);
-    const node = nodeById(document, targetNode);
-    const side =
-      world && at
-        ? nearestCandidate(
-            candidateAnchors(
-              () => ({ position: at, component: components.get(node?.component ?? "") }),
-              targetNode,
-            ),
-            world,
-            candidateReach(projector(), world),
-          )?.side
-        : undefined;
+    const side = target.kind === "port" ? target.anchorSide : undefined;
 
     const hasMovedNode = edge[gesture.end].node !== targetNode;
     // Dropped on the node it already sits on, and not on one of its anchors:

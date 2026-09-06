@@ -215,6 +215,50 @@ describe("the dots on the card being aimed at", () => {
      */
     expect(leftSlots(designWithPendingEnd(receiving, landed))).toHaveLength(3);
   });
+
+  it("resolves a drop on every dot it draws to that dot, side and all", () => {
+    /*
+     * The contract the release reads. `finishEdgeEnd` resolved the dropped side
+     * with a second walk over the four side MIDPOINTS, and on a side already
+     * carrying an edge the dots sit a grid step either side of the midpoint,
+     * outside its reach — the witness is the next test. It reads the hit now,
+     * so the hit on a drawn dot has to BE that dot.
+     */
+    const dots = candidateSlots(receiving, lookupIn(receiving), "queue");
+    // Four sides, one of them already carrying an edge: 1 + 1 + 1 + 2.
+    expect(dots).toHaveLength(5);
+
+    dots.forEach((dot) => {
+      const hit = pickAt(receiving, REGISTRY, projector, projector.project(dot.point), {
+        isHolding: true,
+        candidateNode: "queue",
+      });
+
+      expect(hit).toMatchObject({
+        kind: "port",
+        nodeId: "queue",
+        anchorSide: dot.side,
+        at: dot.point,
+      });
+    });
+  });
+
+  it("would miss both dots beside an occupied side's midpoint by walking the anchors", () => {
+    const lookup = lookupIn(receiving);
+    const missed = candidateSlots(receiving, lookup, "queue")
+      .filter(({ side }) => side === "left")
+      .filter(
+        ({ point }) =>
+          nearestCandidate(
+            candidateAnchors(lookup, "queue"),
+            point,
+            candidateReach(projector, point),
+          ) === undefined,
+      );
+
+    // One edge already on the left, so two dots at ±12 against a reach of 11.
+    expect(missed).toHaveLength(2);
+  });
 });
 
 /**

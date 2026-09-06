@@ -11,9 +11,11 @@
 // back to document order and a reader has no way to predict it.
 //
 // Part two: every dot `candidateSlots` draws while an end is in the air, let go
-// exactly on that dot, resolved the way `finishEdgeEnd` resolves it — against
-// `candidateAnchors`, the four side midpoints, within `candidateReach`. See
-// `docs/scoping/scope-slot-control.md` §3.
+// exactly on that dot, resolved the way `finishEdgeEnd` resolved it until
+// 2026-09-06 — against `candidateAnchors`, the four side midpoints, within
+// `candidateReach`. That is the BEFORE, kept as the record: the release reads
+// the `port` hit `pickAt` produced now, which is the dot by construction. See
+// `docs/scoping/scope-slot-control.md` §3.1.
 import { SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
