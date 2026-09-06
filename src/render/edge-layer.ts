@@ -613,10 +613,21 @@ export const renderEdges = (
     renderEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
   });
 
+  /*
+   * Not the edge being HELD, whose line is already hidden.
+   *
+   * Its handles are computed from the route it still has in the document, so
+   * they stayed pinned to a shape that is no longer drawn — a scatter of bars
+   * and discs hanging in empty space while the line they belong to was
+   * somewhere else entirely. Whatever is being dragged has one mark, which is
+   * the pending line.
+   */
+  const controlled = new Set([...selected].filter((edgeId) => edgeId !== reconnecting));
+
   // Bends first, so an end handle sitting near one is the mark on top — it is
   // the control with somewhere else to go, and the hit test prefers it too.
-  renderRunHandles(graphics, projector, design, attachments, selected);
-  renderEndHandles(graphics, projector, attachments, selected);
+  renderRunHandles(graphics, projector, design, attachments, controlled);
+  renderEndHandles(graphics, projector, attachments, controlled);
 };
 
 /** One disc on an edge: which edge, which kind, what colour, and where. */

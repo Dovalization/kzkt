@@ -119,12 +119,26 @@ export function attachViewportControls({
     // What `graph-layer` draws candidates on. A held END counts: the board paints
     // every card's four sides the moment a line is in the air, and a gesture
     // clears the hover, so this is the only thing left that can offer them.
-    const isConnecting =
-      interaction.getState().gesture.kind === "connect" ||
-      interaction.getState().gesture.kind === "reconnect";
+    const { gesture } = interaction.getState();
+    const isConnecting = gesture.kind === "connect" || gesture.kind === "reconnect";
+
+    /*
+     * The edge being HELD draws no handles, so it offers none either.
+     *
+     * `renderEdges` drops them because they would hang at a route that is no
+     * longer on screen. Leaving them hittable is the same disagreement seen from
+     * the other side, and it has a bite: a drop landing on the old handle
+     * position takes the `edgeEnd` arm, which names no node, and the release
+     * quietly does nothing.
+     */
+    const held = gesture.kind === "reconnect" ? gesture.edgeId : undefined;
+    const placing =
+      held === undefined
+        ? selection.edges
+        : new Set([...selection.edges].filter((edgeId) => edgeId !== held));
 
     return boardShowing(
-      { ...selection, isConnecting },
+      { ...selection, edges: placing, isConnecting },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
       nodeFindings(),
