@@ -648,7 +648,18 @@ Also from day one: the solver emits a `Derivation` per node — equation, named 
 contributing upstream edges — not just the final number. Retrofitting means re-running
 instrumented, and by then trace and computation have drifted.
 
-### Art direction — DECIDED: dark spatial vector, pitched camera
+### Art direction — SUPERSEDED by `docs/UI.md`
+
+> **`docs/UI.md` is canonical for the visual language.** This section is kept because it
+> records the reasoning that chose vector over isometric and pixel art, which still holds —
+> but **its camera decision is dead.** It says "DECIDED: pitched, not flat top-down" and lists
+> three consequences as "all now live": a grid converging to a vanishing point, tilted group
+> planes as literal elevated floors, and zoom as a dolly at constant focal length. The pitched
+> camera went on 2026-08-03 (`ROADMAP.md`, "Reopened once, on the record") and none of the
+> three survives. Read the text below as the record of a decision that was reversed, not as a
+> description of the code.
+
+### Art direction — DECIDED 30 Jul, camera REVERSED 2026-08-03
 
 _(30 Jul.)_ another project's direction: dark, spatial, grid-backed, tilted group planes,
 a frame that collapses to a contextual bar. Isometric and pixel-art both dropped.

@@ -1,0 +1,269 @@
+# The visual language
+
+**Canonical for how KZKT looks and how its frame behaves.** `docs/DESIGN.md` is canonical
+for what the product is and why; this is canonical for the surface. Where the two disagree,
+this one is right about pixels and that one is right about strategy.
+
+It exists because the direction was real and filed in four places at once: an art-direction
+section inside the system design doc, the live rules in `CLAUDE.md`, the palette in
+`globals.css` and `colours.ts`, and a per-feature decision in whichever milestone made it.
+That is survivable until one of them goes stale — which is exactly what happened, see §1.
+
+---
+
+## 1. Art direction — dark spatial vector, square-on camera
+
+Dark canvas, grid background, flat group panels, a frame that collapses to a contextual bar.
+Not isometric, not pixel art. Vector goes dense, prints, embeds in a doc and scales past
+eighty nodes, which is what a team tool needs; isometric caps usable density around thirty
+and reads as playful.
+
+**The camera is square-on. Pan and zoom, never rotate or tilt.** The board plane is z = 0
+viewed along the axis perpendicular to it, so scale is uniform and the grid does not
+converge. `Camera` is `{ focusX, focusY, zoom }` — pitch and yaw are gone rather than
+pinned, because a field nobody can change is state that misleads.
+
+> **This reverses `docs/DESIGN.md` §6, which still says the opposite.** That section is dated
+> 30 Jul and reads "DECIDED: pitched, not flat top-down", with three consequences described
+> as "all now live": a grid converging to a vanishing point, tilted group planes as literal
+> elevated floors, and zoom as a dolly at constant focal length. The pitched camera went on
+> 2026-08-03 — `ROADMAP.md`, "Reopened once, on the record" — and none of the three survives.
+> The section was never updated, so the one document a newcomer would open for the visual
+> direction described a camera the code had not had for a month. Corrected here; that
+> section now points at this file.
+
+Two consequences worth knowing before proposing board work, both from `CLAUDE.md`:
+
+- **Extruded faces are not expressible.** From directly above there is no side to see.
+- **Depth carries no information.** Every ground point shares one depth, so overlap resolves
+  by draw order. The grid fades on distance from the camera focus, and its minor lines by
+  screen spacing — reach for one of those before inventing a third cue keyed on depth.
+
+**What the flat camera cost, and how it is paid back.** The strongest argument for a pitched
+camera was that a system BEHAVING wants to be watched, and vector diagrams want to be read.
+That argument still stands, so the motion is bought back deliberately — see §4.
+
+---
+
+## 2. The surfaces
+
+| Surface          | What it is                 | Rule                                               |
+| ---------------- | -------------------------- | -------------------------------------------------- |
+| The board        | Pixi, world space          | Draws a resolved `BoardViewState` and nothing else |
+| The frame        | React, shadcn `base-nova`  | Inspector, panels, findings, header                |
+| The bottom panel | Tabs over the board's foot | Overlays the canvas; never takes its height        |
+| The inspector    | Right, over the board      | Overlays the canvas; never takes its width         |
+
+**No HTML over the canvas**, with one exception and a test it has to pass. A per-node HTML
+overlay was built and removed: anything anchored to a world position re-renders on every
+camera change, so panning re-rendered N React subtrees per `pointermove` while the board was
+redrawing a dirty set. A hover panel naming a Pixi-drawn mark qualifies because it breaks
+none of the three things that killed the overlay — one element rather than N, anchored to a
+SCREEN point captured on hover, and alive only while hovering, which is never while the
+camera moves. `canvas/hover-panel.tsx` is the shape; the test is the rule.
+
+**Both panels overlay rather than resize.** A width or height change resizes the Pixi
+surface and redraws every node, and until the surface catches up the grid stops where the
+old edge was. A panel that never takes the space cannot leave a hole in it.
+
+---
+
+## 3. Colour and type
+
+`globals.css` is the whole palette and **a token that is another token's value is written as
+one**: there is one red (`--destructive`, which `--status-saturated` reads), one amber, one
+dim grey, one bright canvas cyan. `src/shared/lib/colours.ts` maps a MEANING to a token, and
+`TEXT_TONE` / `BACKGROUND_TONE` / `BORDER_TONE` / `RING_TONE` map a token to the class that
+paints it — plain `Record<Tone, string>`, so a token added to `Tone` fails to compile until
+all four paint it.
+
+**The board's one colour rule: warm means something is wrong, and nothing else does.** Any
+amber or red anywhere is worth walking toward, and a working board carries none. Green was
+tried for "healthy" and removed — a mark on everything marks nothing, and it spent the one
+channel that should mean "look here" on the case that never needs looking at.
+
+The corollary bites on every new mark: **grey is for absence, warm is for fault.** An edge
+carrying no traffic is drawn grey and static, not red — it is not a fault the model found,
+and painting it warm would be the UI making a claim the solver never made.
+
+---
+
+## 4. Motion
+
+Motion is the compensation for the flat camera, and it is spent on flow rather than on
+decoration:
+
+- **Dash trains along edges**, travelling source → target. Speed is constant; it carried the
+  rate once and could not — past a fraction of a period per frame the pattern aliases
+  backwards.
+- **Edge width is the rate**, on a log ramp. Width has no aliasing cliff, which is why the
+  rate lives there and not in speed.
+- **The node face is the instrument** — meter, status in words, five numbers, no click to
+  reveal them.
+
+**Rendering has two modes**: dirty-set and render-on-demand while editing, ticker while
+simulating.
+
+---
+
+## 5. References
+
+Four things are worth recording per reference, because the entries that aged well recorded
+all four: what it is, the SPECIFIC thing to take, what deliberately not to take, and the
+licence position if anything more than direction might be borrowed.
+
+### Blender — modes, and the best keyboard grammar in any tool here
+
+**Take: the shortcut grammar, which is the reason to look at Blender at all.** It is not a
+long list of bindings, it is a small grammar that composes, and every part of it applies to a
+board you point at:
+
+- **Verb key, target by pointer.** `G` grabs whatever is under the cursor. No select, then
+  hunt for a menu — the key says the action and the mouse says the subject.
+- **Modal, with the viewport live.** The operation starts on the keypress and the scene
+  updates as you move. Click confirms, Escape or right-click cancels and puts everything
+  back. A reconnect and a run-slide already work this way here; that is not a coincidence.
+- **Constrain mid-gesture.** `X`, `Y`, `Z` during a move lock it to an axis, after it has
+  begun. Sliding a run is already axis-locked by its geometry; a node drag is not, and could
+  be.
+- **Type the number mid-gesture.** `G`, `2`, `4`, Enter moves exactly 24. On a grid-snapped
+  canvas with a `snapStep` this is nearly free and removes the "drag until the readout says
+  what I wanted" dance.
+- **The same verb everywhere.** `G` means grab in every editor and every mode, so learning
+  one context teaches the others.
+- **The status bar names the current verbs**, so the modal state is legible rather than
+  remembered.
+
+**Take: the mode concept itself.** The same selection means different things in Object Mode
+and Edit Mode, and the header says which you are in. Sub-modes inside a mode — vertex, edge,
+face — rather than a flat list of tools.
+
+**Do not take: the assumption that the reader will train.** Blender is a tool people spend
+months in, and it can afford bindings nobody would guess. KZKT is opened by an engineer who
+has a question about a system and wants it answered today, so the rule here is stricter than
+Blender's: **every shortcut must also be reachable by pointing at something visible.** The
+keyboard is the fast path, never the only path.
+
+**Licence:** GPL. Direction only; no code.
+
+### Blender's node editor — the closest thing to this board's edge model
+
+Worth its own entry, because it is a node graph edited by direct manipulation and it has
+answered several of the questions this board has been asking.
+
+**Already arrived at independently, which is worth knowing:** dragging a link off a socket
+and dropping it on empty space opens a search for the node to connect — the link-drag-search.
+That is what a loose end dropped on empty board does here. Landing on the same answer from a
+different direction is the best evidence available that it is the right one.
+
+**Take: a node dropped onto a link splices into it.** Drag a component over an existing
+connection and it is inserted, with the link rewired through it. This board has no such
+gesture and the case is common — putting a cache between a service and its store is an
+edit somebody makes constantly, and today it is delete, add, connect, connect.
+
+**Take: cutting links as a gesture.** A knife drag across several links severs them. Deleting
+edges one at a time is the current answer and it is worse for exactly the case that matters —
+pulling a subsystem out.
+
+**Consider, and note that this board chose otherwise: reroute nodes.** In Blender a bend is an
+OBJECT on the link — a reroute node you can select, move and delete like anything else.
+`EdgeRoute.via` is a list of coordinates in a sidecar instead. The coordinate model keeps the
+semantic graph clean, which is invariant 5 doing its job: delete `routes` and every edge still
+draws. The object model would make a bend selectable, deletable and undoable with no new
+vocabulary. The trade is real and was not consciously made, so it is recorded here rather than
+discovered again.
+
+**Do not take: sockets that refuse.** Blender's are typed and coloured, and an incompatible
+link is rejected. Invariant 7 is the opposite and deliberately so — `accepts` RANKS and never
+forbids, so a questionable topology gets a rule finding rather than a hard stop. The COLOUR is
+takeable; the refusal is not.
+
+**Licence:** GPL. Direction only; no code.
+
+### VS Code — the frame
+
+**Take:** the frame is largely this already, and deliberately. A bottom panel with tabs
+(Problems / Output ↔ Issues / History), a status bar carrying the branch and the error and
+warning counts, a command palette on `Cmd+Shift+P`. The Problems panel's grouping by subject
+with a severity glyph and a jump to the source is exactly what the findings list does.
+
+**Take next:** the way a panel is a _place_ rather than a mode — you can leave Problems open
+while you work — and the peek widget, which shows a thing in context without navigating away.
+
+**Do not take:** the four-panel default. A diagram tool that opens with the board at half
+size has buried its own subject.
+
+**Licence:** MIT (code), but nothing is being copied — this is interaction vocabulary.
+
+### SimCity — data views over one map
+
+**Take:** the overlay idea. The same city re-coloured by one variable — pollution, land
+value, traffic — is the strongest version of what this board's status colours do informally.
+A KZKT equivalent is a view switch: colour the board by utilisation, by p99, by cost, by
+error rate, one at a time, with the legend saying which. Also the speed control (pause / 1×
+/ 2× / 3×) as a first-class object rather than a hidden setting.
+
+**Do not take:** the advisors. Anthropomorphised critics who interrupt are precisely the
+nagging `docs/DESIGN.md` rules out — a finding states a fact and offers a repair, and says
+nothing when there is nothing wrong.
+
+**Licence:** commercial. Direction only.
+
+### Factorio — flow you can read, and manual override of an automatic router
+
+**Take:** throughput legible from the drawing itself. Belts show their contents and their
+backpressure, so a bottleneck is visible before any number is read — the same instinct as
+the dash trains and width-by-rate here. The alt-mode overlay, which stamps every machine
+with what it makes, is the "show me the numbers" toggle done well. Blueprints are the
+reusable sub-design, which is what groups could grow into.
+
+**Take specifically:** belt and rail laying, where a drag proposes a route automatically and
+the player can override any segment of it. That is exactly the auto-route-plus-hand-tuning
+model the edges landed on, arrived at independently.
+
+**Do not take:** the reliance on out-of-game knowledge. Factorio's ratios live on a wiki;
+KZKT's have to be on the card.
+
+**Licence:** commercial. Direction only.
+
+### Upload Labs — a node graph whose subject is a running system
+
+_(Steam app 3606890.)_ A sci-fi management sim about building and optimising a computer's
+system: the player connects nodes output-to-input to control resource flow and data
+pipelines, where the nodes are window-like panels standing for components and processes.
+
+**Take:** it is the closest reference here to what KZKT already is — the same
+output-to-input graph over the same subject, running rather than static. Two things worth
+watching specifically. Its nodes are WINDOWS rather than icons, carrying their own readouts
+on the face, which is the bet the node card already makes here and the opposite of the
+icon-plus-label diagram convention. And its whole loop is optimisation under a flow
+constraint, which is the loop this tool is for.
+
+**Do not take:** the incremental-game framing. Numbers that go up because time passed are the
+opposite of a model whose numbers only move when the design or the load does — and a systems
+tool that felt like an idle game would undercut the one claim it makes.
+
+**Licence:** commercial. Direction only.
+
+---
+
+## 6. Open — the three modes
+
+Proposed and not yet decided: **Simulation**, **Layout** and **Edit**, switched by the
+reader, Blender-style. Start and stop stay available in all three; entering Layout or Edit
+auto-pauses.
+
+Written here rather than in `ROADMAP.md` because it is a claim about the frame before it is a
+claim about behaviour — which controls are present, what recedes, and what the board looks
+like in each. Three things to settle before it is built:
+
+1. **What "pause" means.** The solve is pure and instant, and the product's whole claim is
+   that you change something and watch what happens. Pausing the SOLVE would break that.
+   Pausing the ticker — the dash trains and the traffic sweep — leaves the numbers live and
+   only stops the motion. It has to be the second, and the doc should say so where somebody
+   implementing it will read it.
+2. **What each mode actually hides.** A mode that only changes which panel has focus is a
+   preference wearing a costume. It is worth building when the three genuinely differ.
+3. **Where route-editing sits.** An edge's route already opens with a double-click and
+   closes with Escape — a sub-mode in Blender's sense. Two things called "mode" at different
+   scales is a naming hazard, and the sub-mode was built first.

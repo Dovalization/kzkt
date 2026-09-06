@@ -64,7 +64,8 @@ sharper when the disclaimer went, not weaker.
 | the context folders       | **Canonical for the schema.** Each context owns its types; there is no barrel.                                            |
 | `docs/SCHEMA.md`          | How the schema works and why. Read before changing the types.                                                             |
 | `docs/FORMAT.md`          | **The file format, normatively.** Public API — read before changing what a file says.                                     |
-| `docs/DESIGN.md`          | Product rationale, competitive context, rejected options.                                                                 |
+| `docs/DESIGN.md`          | Product rationale, competitive context, rejected options. Its §6 art direction is superseded.                             |
+| `docs/UI.md`              | **Canonical for the visual language.** Art direction, surfaces, colour, motion, and the references behind them.           |
 | `ROADMAP.md`              | **Sequencing and status.** Phases, and what is locked.                                                                    |
 | `DEVLOG.md`               | Narrative log, one entry per phase. Written as it happens.                                                                |
 | `docs/MILESTONE-1.md`     | Phase 1 in detail — tasks and acceptance criteria. Closed.                                                                |
