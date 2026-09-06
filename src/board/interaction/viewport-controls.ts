@@ -4,7 +4,7 @@ import { type DesignStore } from "kzkt/design/store";
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { segmentHandles, viaWithSegmentAt } from "@/board/edge-bends";
+import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
 import { candidateAnchors } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
@@ -36,6 +36,7 @@ import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeMarkKind } from "@/board/edge-marks";
+import type { EdgeRoute } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
@@ -602,6 +603,43 @@ export function attachViewportControls({
     interaction.getState().setGesture({ ...gesture, ends: written.ends });
   };
 
+  /**
+   * The run is put down, so the corners it flattened come out.
+   *
+   * Under the drag's own `coalesceKey`, which makes this the last frame of that
+   * one command rather than a second entry: undo takes the route back to where
+   * the drag found it, in one step, and a history full of "moved edge" followed
+   * by "moved edge" never appears.
+   */
+  const settleRun = (
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
+  ) => {
+    const document = design.getState().design;
+    const route = document.routes?.[gesture.edgeId];
+    const declared = route?.via;
+    if (!declared?.length) return;
+
+    const attachment = documentEdgeAnchors(document, components).get(gesture.edgeId);
+    if (!attachment) return;
+
+    const via = settledVia(attachment, declared);
+    if (via.length === declared.length) return;
+
+    const settled: EdgeRoute = { ...route };
+    if (via.length === 0) delete settled.via;
+    else settled.via = via;
+
+    design
+      .getState()
+      .dispatch(
+        settled.from === undefined && settled.to === undefined && settled.via === undefined
+          ? { op: "unsetEdgeRoute", edgeId: gesture.edgeId }
+          : { op: "setEdgeRoute", edgeId: gesture.edgeId, route: settled },
+        "moved edge",
+        { coalesceKey: gesture.coalesceKey },
+      );
+  };
+
   const onPointerMove = (event: PointerEvent) => {
     const { gesture, setGesture, setCamera, camera, hovered, setHovered } = interaction.getState();
 
@@ -821,6 +859,8 @@ export function attachViewportControls({
       finishReconnect(gesture, localPoint(event));
       return;
     }
+
+    if (gesture.kind === "bend") settleRun(gesture);
 
     setGesture({ kind: "idle" });
 

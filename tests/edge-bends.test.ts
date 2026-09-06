@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { segmentHandles, viaWithSegmentAt } from "@/board/edge-bends";
+import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
 import { edgePath } from "@/board/edge-geometry";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
@@ -258,5 +258,90 @@ describe("a route with no room", () => {
   it("offers the roomy ones instead as soon as there are any", () => {
     // The fallback is a floor, not a cap: a route with room gets every run.
     expect(handlesIn(design()).length).toBeGreaterThan(1);
+  });
+});
+
+/**
+ * What a run leaves behind when it is put down.
+ *
+ * The drag writes freely — it holds its two corners by index, so it cannot
+ * collapse the array under itself — and this is the settling that follows. Every
+ * case here is reachable by two ordinary drags, which is the point: the route
+ * accumulated points that drew nothing and no handle ever appeared on them, so
+ * only the stored document said they were there.
+ */
+describe("settling a route once the run is put down", () => {
+  const settledIn = (via: Point[]) => settledVia(attachmentIn(design(via)), via);
+
+  /** Slide one of a document's runs, and hand back the `via` that produces. */
+  const slid = (document: Design, run: number, to: number): Point[] => {
+    const handle = handlesIn(document)[run];
+    if (!handle) throw new Error("the fixture offered no such run");
+
+    return viaWithSegmentAt(document.routes?.["api-db"]?.via ?? [], handle, to).via;
+  };
+
+  it("drops the whole detour when a run is pushed out and put back", () => {
+    // Two drags, both ordinary: slide the first run down to y=300, then take
+    // the run it became and slide it back to where it started. What that leaves
+    // is a line that walks out to y=300 and returns along its own path.
+    const pushed = slid(design(), 0, 300);
+    const document = design(pushed);
+    const back = handlesIn(document).findIndex(
+      ({ at, isHorizontal }) => isHorizontal && at.y === 300,
+    );
+    if (back === -1) throw new Error("the fixture lost the run it was just given");
+
+    const returned = slid(document, back, 0);
+
+    expect(returned).toHaveLength(3);
+    expect(settledIn(returned)).toEqual([{ x: 360, y: 0 }]);
+  });
+
+  it("keeps a corner that still turns", () => {
+    // The same first drag, NOT undone: both corners are load-bearing, and a
+    // merge that trimmed either one would straighten a route somebody set.
+    const pushed = slid(design(), 0, 300);
+
+    expect(settledIn(pushed)).toEqual(pushed);
+  });
+
+  it("judges the first waypoint against the stub rather than keeping it for free", () => {
+    // Nothing precedes it in `via`, so the only thing that can say whether it
+    // turns anything is where the stub already left off.
+    expect(settledIn([{ x: 120, y: 0 }])).toEqual([]);
+  });
+
+  it("collapses a stack of collinear points onto the one corner that turns", () => {
+    const stacked = [
+      { x: 120, y: 80 },
+      { x: 120, y: 160 },
+      { x: 120, y: 240 },
+    ];
+
+    // The last one survives on its merits: the line runs down the stub's own
+    // column and turns right there, so removing it would change the path.
+    expect(settledIn(stacked)).toEqual([{ x: 120, y: 240 }]);
+  });
+
+  it("compares against the last point KEPT, not the one before it in the input", () => {
+    // draw.io advances its pair regardless, and this is the shape that catches
+    // it: the first point is a duplicate and goes, and judging the second
+    // against that DEAD point makes it look collinear — so the corner gets cut
+    // and the route is left with a diagonal an orthogonal router cannot draw.
+    const withDuplicate = [
+      { x: 120, y: 50 },
+      { x: 120, y: 50 },
+      { x: 300, y: 50 },
+    ];
+
+    expect(settledIn(withDuplicate)).toEqual([
+      { x: 120, y: 50 },
+      { x: 300, y: 50 },
+    ]);
+  });
+
+  it("leaves a route nobody bent alone", () => {
+    expect(settledIn([])).toEqual([]);
   });
 });

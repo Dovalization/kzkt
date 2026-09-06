@@ -56,6 +56,12 @@ export interface SegmentHandle {
 const across = (point: Point, isHorizontal: boolean, coordinate: number): Point =>
   isHorizontal ? { x: point.x, y: coordinate } : { x: coordinate, y: point.y };
 
+/** Where an edge's two stubs end, which is where its declared waypoints begin. */
+const stubEnds = (attachment: EdgeAttachment): { leaving: Point; arriving: Point } => ({
+  leaving: step(attachment.from, attachment.fromSide, attachment.fromStub ?? ORTHOGONAL_STUB),
+  arriving: step(attachment.to, attachment.toSide, attachment.toStub ?? ORTHOGONAL_STUB),
+});
+
 /**
  * Every run an edge offers to slide, in path order.
  *
@@ -69,12 +75,7 @@ export const segmentHandles = (
   declared: readonly Point[],
   projector: Projector,
 ): SegmentHandle[] => {
-  const leaving = step(
-    attachment.from,
-    attachment.fromSide,
-    attachment.fromStub ?? ORTHOGONAL_STUB,
-  );
-  const arriving = step(attachment.to, attachment.toSide, attachment.toStub ?? ORTHOGONAL_STUB);
+  const { leaving, arriving } = stubEnds(attachment);
 
   /*
    * The path BEFORE `edgePath` dedupes it, which is the only version the index
@@ -201,4 +202,63 @@ export const viaWithSegmentAt = (
   const firstIndex = place(first);
 
   return { via, ends: [firstIndex, first.replaces ? secondIndex : secondIndex + 1] };
+};
+
+/**
+ * How close two coordinates count as lying on one line, in world units.
+ *
+ * A dragged run snaps to the grid while an anchor sits wherever `slotsAlong`
+ * put it, so a waypoint laid flush against a stub is flush to within a rounding
+ * rather than exactly. draw.io rounds to whole pixels at the same three places
+ * and for the same reason.
+ */
+const SAME_LINE = 0.5;
+
+/** Whether the middle point turns a corner, or merely sits on the line. */
+const bends = (before: Point, at: Point, after: Point): boolean => {
+  const same = (one: number, other: number): boolean => Math.abs(one - other) < SAME_LINE;
+  const samePoint = (one: Point, other: Point): boolean =>
+    same(one.x, other.x) && same(one.y, other.y);
+
+  // A point already stood on turns nothing, whichever way the line goes next.
+  if (samePoint(before, at) || samePoint(at, after)) return false;
+
+  return (
+    !(same(before.x, at.x) && same(at.x, after.x)) && !(same(before.y, at.y) && same(at.y, after.y))
+  );
+};
+
+/**
+ * The declared waypoints that still bend something, in path order.
+ *
+ * **A run slid flush with its neighbour leaves a corner that no longer turns**,
+ * and `viaWithSegmentAt` cannot drop it while the drag is live: the gesture
+ * holds its two corners by INDEX, so collapsing the array mid-drag would move
+ * the entries the next frame writes. So the drag writes freely and this settles
+ * the result once the run is put down — the same split draw.io makes, which
+ * merges in its preview and again in `connect`.
+ *
+ * Without it a route accumulates points that draw nothing: a zero-length run,
+ * and a waypoint that says "pass through here" about somewhere the line was
+ * going anyway. `segmentHandles` hides them, since the clearance test discards a
+ * run with no length, so nothing on screen ever says they are there.
+ *
+ * The stubs stand in as the outer neighbours, which is what lets the FIRST and
+ * last waypoint be judged at all. A point is compared against the last one kept
+ * rather than the one before it in the input, so three that flatten together
+ * collapse to none rather than to the middle one.
+ *
+ * It only ever drops a point the path already ignores. A waypoint behind a stub
+ * is left alone deliberately — `keptWaypoints` declines to draw it, but it is
+ * still an instruction, and moving the node it hides behind brings it back.
+ */
+export const settledVia = (attachment: EdgeAttachment, declared: readonly Point[]): Point[] => {
+  const { leaving, arriving } = stubEnds(attachment);
+
+  return declared.reduce<Point[]>((kept, point, index) => {
+    const before = kept[kept.length - 1] ?? leaving;
+    const after = declared[index + 1] ?? arriving;
+
+    return bends(before, point, after) ? [...kept, point] : kept;
+  }, []);
 };
