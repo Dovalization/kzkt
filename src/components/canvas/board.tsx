@@ -610,6 +610,21 @@ export function Board() {
       // The predicate reads this itself, but only when a frame is already being
       // drawn — and once paused, no frame is. Kicking one restarts the loop.
       if (state.isRunning !== previous.isRunning) requestRender();
+
+      /*
+       * Its own comparison, because it is its own subject.
+       *
+       * These two rode the gesture check below for one commit and were invisible
+       * the whole time: opening a route sets `editingRoute` without touching the
+       * gesture, and changing mode sets the gesture to the same `IDLE` constant
+       * it already held — so `state.gesture === previous.gesture` was true and
+       * neither ever reached the loop. Every control they gate simply never
+       * drew.
+       */
+      if (state.editingRoute !== previous.editingRoute || state.mode !== previous.mode) {
+        update({ editingRoute: state.editingRoute, mode: state.mode });
+      }
+
       if (state.gesture === previous.gesture) return;
 
       update({
@@ -617,8 +632,6 @@ export function Board() {
         ...aimingState(state.gesture, designStore, components, toProjector(state.camera)),
         isAiming: isAiming(state.gesture),
         reconnecting: reconnectingEdge(state.gesture),
-        editingRoute: state.editingRoute,
-        mode: state.mode,
         placing: carriedComponent(state.gesture),
       });
     });

@@ -232,3 +232,31 @@ describe("sliding a run", () => {
     expect(kept).toEqual(untouched);
   });
 });
+
+/**
+ * A route that is opened always offers something.
+ *
+ * Two cards side by side are joined by runs that are all shorter than the
+ * clearance, so opening that route offered nothing at all: the reader asks for
+ * the controls, the board says nothing, and the only available reading is that
+ * the feature is broken. It was the first thing anybody hit after the mode
+ * shipped.
+ */
+describe("a route with no room", () => {
+  const adjacent = (): Design => ({
+    ...design(),
+    // Close enough that every run between them is under the screen clearance.
+    layout: { api: { x: 0, y: 0 }, db: { x: 240, y: 0 } },
+  });
+
+  it("still offers one handle, on the longest run it has", () => {
+    const handles = handlesIn(adjacent());
+
+    expect(handles).toHaveLength(1);
+  });
+
+  it("offers the roomy ones instead as soon as there are any", () => {
+    // The fallback is a floor, not a cap: a route with room gets every run.
+    expect(handlesIn(design()).length).toBeGreaterThan(1);
+  });
+});

@@ -123,7 +123,6 @@ export const segmentHandles = (
 
     const [here, there] = [projector.project(point), projector.project(next)];
     const onScreen = Math.hypot(there.x - here.x, there.y - here.y);
-    if (onScreen < HANDLE_CLEARANCE) return [];
 
     return [
       {
@@ -138,6 +137,15 @@ export const segmentHandles = (
   });
 
   /*
+   * Whichever runs have room — and if none does, the longest anyway.
+   *
+   * The fallback is what stops the mode being a dead end. Two cards side by side
+   * are joined by runs that are all shorter than the clearance, so opening that
+   * route offered nothing at all: the reader asks for the controls, the board
+   * says nothing, and the only available reading is that the feature is broken.
+   * One handle on the longest run is honest — it is the run with the most room,
+   * even when that is not much — and it is never no answer.
+   *
    * Every run that has room, uncapped.
    *
    * A cap was here and it was the wrong answer to the right complaint: a dozen
@@ -150,7 +158,15 @@ export const segmentHandles = (
    * A cap also had a cost worth stating: on a route with more runs than the
    * budget, some segments simply could not be moved, and nothing said so.
    */
-  return runs.map(({ handle }) => handle);
+  const roomy = runs.filter(({ onScreen }) => onScreen >= HANDLE_CLEARANCE);
+  if (roomy.length > 0) return roomy.map(({ handle }) => handle);
+
+  const longest = runs.reduce<(typeof runs)[number] | undefined>(
+    (best, run) => (best && best.onScreen >= run.onScreen ? best : run),
+    undefined,
+  );
+
+  return longest ? [longest.handle] : [];
 };
 
 /**
