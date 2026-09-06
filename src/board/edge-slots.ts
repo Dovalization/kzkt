@@ -7,7 +7,7 @@ import {
 } from "@/board/edge-anchors";
 import { nodeBounds } from "@/board/node-geometry";
 
-import type { Point } from "@/board/projection";
+import type { Point, Projector } from "@/board/projection";
 import type { Design, EdgeSide as Side } from "kzkt/design/design";
 
 /**
@@ -116,4 +116,39 @@ export const candidateAnchors = (
     side,
     point: pointOnSide(here.position, side, 0.5),
   }));
+};
+
+/**
+ * How near the pointer must be before a card shows its ports, in screen pixels.
+ *
+ * Screen rather than world, because "close to the cursor" is a judgement about
+ * what the reader can see, and a world margin would mean half a card at one zoom
+ * and six at another. Measured from the card's own box, so a big card is
+ * approachable from further out in world terms and the same distance in the
+ * terms the reader is actually using.
+ */
+const REVEAL_REACH = 72;
+
+/**
+ * Whether a card is close enough to the pointer to be worth offering.
+ *
+ * **Every card wearing every port is the state this exists to stop.** During a
+ * drag each card shows the ports it has plus the one on offer, which is right
+ * for the card being aimed at and noise on the eleven that are not: a board of
+ * forty dots says nothing about where the edge is going, and the marks compete
+ * with the line that does.
+ *
+ * The renderer and the hit test both ask, which is the whole point — a card
+ * drawn without ports must not quietly keep them as targets.
+ */
+export const offersPorts = (position: Point, pointer: Point, projector: Projector): boolean => {
+  const box = nodeBounds(position);
+  const reach = REVEAL_REACH / projector.scaleAt(position);
+
+  return (
+    pointer.x >= box.minX - reach &&
+    pointer.x <= box.maxX + reach &&
+    pointer.y >= box.minY - reach &&
+    pointer.y <= box.maxY + reach
+  );
 };

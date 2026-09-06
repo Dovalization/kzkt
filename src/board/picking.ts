@@ -5,7 +5,7 @@ import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { segmentHandles } from "./edge-bends";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
-import { candidateAnchors, candidateSlots } from "./edge-slots";
+import { candidateAnchors, candidateSlots, offersPorts } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
@@ -405,7 +405,7 @@ export function pickAt(
          * produces. Merely hovered, it offers one per side: the question then is
          * which side to pull FROM, and a side has one answer to that.
          */
-        showing.isConnecting === true
+        showing.isConnecting === true && offersPorts(position, world, projector)
           ? candidateSlots(design, endpointLookup, node.id)
           : showing.addressed?.has(node.id) === true
             ? candidateAnchors(endpointLookup, node.id)

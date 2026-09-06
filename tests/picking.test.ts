@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
-import { candidateAnchors } from "@/board/edge-slots";
+import { candidateAnchors, offersPorts } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
-import { NODE_FOOTPRINT, stepperLayout } from "@/board/node-geometry";
+import { NODE_FOOTPRINT, nodeBounds, stepperLayout } from "@/board/node-geometry";
 import {
   boardShowing,
   candidateSideAt,
@@ -691,5 +691,67 @@ describe("candidate anchors while an edge is in the air", () => {
     expect(
       pickAt(design, REGISTRY, projector, { x: at.x + 8, y: at.y }, { isConnecting: true }),
     ).toMatchObject({ kind: "port", anchorSide: "top" });
+  });
+});
+
+/**
+ * Which card offers its ports mid-drag.
+ *
+ * Every card wearing every port is the state this exists to stop: a board of
+ * forty dots says nothing about where the edge is going, and the marks compete
+ * with the line that does. What matters for correctness is that the renderer and
+ * the hit test agree — a card drawn without ports must not quietly keep them as
+ * targets — so the reach is one exported function and this pins its edges.
+ */
+describe("offering ports near the pointer", () => {
+  const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+  const at = { x: 0, y: 0 };
+  const box = nodeBounds(at);
+
+  it("offers a card the pointer is on", () => {
+    expect(offersPorts(at, at, projector)).toBe(true);
+  });
+
+  it("offers one the pointer is just outside", () => {
+    expect(offersPorts(at, { x: box.maxX + 40, y: 0 }, projector)).toBe(true);
+  });
+
+  it("declines one the pointer is nowhere near", () => {
+    expect(offersPorts(at, { x: box.maxX + 400, y: 0 }, projector)).toBe(false);
+    expect(offersPorts(at, { x: 0, y: box.maxY + 400 }, projector)).toBe(false);
+  });
+
+  it("reaches further in world units as the board zooms out", () => {
+    // The reach is a SCREEN distance, so the same pixel gap has to keep working
+    // however small the cards are drawn — which is when a board has most of them
+    // on screen at once and the noise mattered.
+    const far = { x: box.maxX + 200, y: 0 };
+
+    expect(offersPorts(at, far, projector)).toBe(false);
+    expect(offersPorts(at, far, createProjector({ ...DEFAULT_CAMERA, zoom: 0.2 }, SCREEN))).toBe(
+      true,
+    );
+  });
+
+  it("still offers the anchor the pointer is actually on", () => {
+    /*
+     * The gate cannot change a HIT — `pickAt`'s pointer is the hit location, so
+     * a card under it is near by definition, and what the reach saves there is
+     * work rather than outcomes. It can very much break one, which is what this
+     * guards: the drop still lands after the drawing stopped offering eleven
+     * other cards.
+     */
+    const design = board();
+    const positions = resolvePositions(design);
+    const anchors = candidateAnchors((id) => {
+      const position = positions.get(id);
+      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+    }, "right");
+    const top = anchors.find((each) => each.side === "top");
+    if (!top) throw new Error("top should be a candidate");
+
+    expect(
+      pickAt(design, REGISTRY, projector, projector.project(top.point), { isConnecting: true }),
+    ).toMatchObject({ kind: "port", nodeId: "right", anchorSide: "top" });
   });
 });

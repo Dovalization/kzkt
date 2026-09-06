@@ -2,7 +2,7 @@ import { Application, Container, Graphics } from "pixi.js";
 
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
-import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
+import { candidateAnchors, candidateSlots, offersPorts } from "@/board/edge-slots";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
@@ -428,9 +428,19 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        * `candidateSlots`. `pickAt` reads the same condition, which is what keeps
        * the dot the eye sees and the target the pointer takes one set.
        */
-      return loop.isAiming
+      /*
+       * Only the card the pointer is near. `pending.toWorld` IS the pointer —
+       * snapped to an anchor while it is over one, which is on the card and so
+       * near by construction.
+       */
+      const pointer = loop.pending?.toWorld;
+      const position = byId.get(nodeId)?.position;
+
+      return loop.isAiming && pointer && position && offersPorts(position, pointer, projector)
         ? candidateSlots(design, lookup, nodeId)
-        : candidateAnchors(lookup, nodeId);
+        : loop.isAiming
+          ? []
+          : candidateAnchors(lookup, nodeId);
     };
 
     const placed = loop.design
