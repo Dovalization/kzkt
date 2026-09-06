@@ -1,0 +1,146 @@
+// How many sides in the corpus carry more than one edge — which is the only
+// place a slot pin could say anything a side pin does not — and, on those
+// sides, which of the dots the board draws a re-pointed end can actually pin.
+//
+//   pnpm exec tsx docs/scoping/testbeds/side-occupancy.ts
+//
+// Part one: every shipped starter, as authored and after auto-layout. For each
+// side with two or more edges: the count, whether both directions share it
+// (↔), and whether the order `resolveEdgeAnchors` gives them is a TIE — two far
+// ends at the same coordinate along the side's axis, where the ordering falls
+// back to document order and a reader has no way to predict it.
+//
+// Part two: every dot `candidateSlots` draws while an end is in the air, let go
+// exactly on that dot, resolved the way `finishEdgeEnd` resolves it — against
+// `candidateAnchors`, the four side midpoints, within `candidateReach`. See
+// `docs/scoping/scope-slot-control.md` §3.
+import { SCENARIOS } from "kzkt/registry/loader";
+
+import { layeredLayout } from "@/board/auto-layout";
+import { claimSides } from "@/board/edge-anchors";
+import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
+import { resolvePositions } from "@/board/layout";
+import { candidateReach, nearestCandidate } from "@/board/picking";
+import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { components } from "@/components/canvas/registry";
+
+import type { Design } from "kzkt/design/design";
+
+const starters = (): Design[] =>
+  [...SCENARIOS.values()].flatMap((scenario) => {
+    const starter = scenario.starter;
+    if (!starter) return [];
+    return [
+      {
+        schema: "sdc/design@1",
+        title: scenario.id,
+        nodes: starter.nodes,
+        edges: starter.edges,
+        ...(starter.layout ? { layout: starter.layout } : {}),
+      },
+    ];
+  });
+
+const lookupFor = (design: Design) => {
+  const positions = resolvePositions(design);
+  return (nodeId: string) => {
+    const position = positions.get(nodeId);
+    if (!position) return undefined;
+    const node = design.nodes.find((candidate) => candidate.id === nodeId);
+    return { position, component: node ? components.get(node.component) : undefined };
+  };
+};
+
+const occupancy = (design: Design) => {
+  const claims = claimSides(design, lookupFor(design));
+  const bySide = new Map<string, typeof claims>();
+  claims.forEach((claim) => {
+    const key = `${claim.nodeId}:${claim.side}`;
+    bySide.set(key, [...(bySide.get(key) ?? []), claim]);
+  });
+
+  const busy = [...bySide].filter(([, sharing]) => sharing.length > 1);
+  const ties = busy.filter(([, sharing]) => {
+    const side = sharing[0]?.side;
+    const axis = side === "top" || side === "bottom" ? "x" : "y";
+    const coords = sharing.map((claim) => claim.towards[axis]);
+    return new Set(coords).size < coords.length;
+  });
+
+  return {
+    sides: bySide.size,
+    busy: busy.map(
+      ([key, sharing]) =>
+        `${key}×${sharing.length}${new Set(sharing.map((claim) => claim.end)).size > 1 ? "↔" : ""}`,
+    ),
+    ties: ties.map(([key]) => key),
+    ends: claims.length,
+  };
+};
+
+console.log(
+  "starter                edges ends sides | AUTHORED busy sides           | AUTO-LAID busy sides",
+);
+starters().forEach((authored) => {
+  const laid: Design = { ...authored, ...layeredLayout(authored) };
+
+  const a = occupancy(authored);
+  const b = occupancy(laid);
+  console.log(
+    [
+      authored.title.padEnd(22),
+      String(authored.edges.length).padStart(5),
+      String(a.ends).padStart(5),
+      String(a.sides).padStart(6),
+      " | ",
+      (a.busy.join(" ") || "—").padEnd(30),
+      " | ",
+      b.busy.join(" ") || "—",
+    ].join(""),
+  );
+  if (a.ties.length || b.ties.length) {
+    console.log(
+      `  ties  authored: ${a.ties.join(" ") || "—"}   auto-laid: ${b.ties.join(" ") || "—"}`,
+    );
+  }
+});
+
+// ── Part two: which drawn dots the re-point release can pin ──────────
+const projector = createProjector(DEFAULT_CAMERA, { width: 1600, height: 1000 });
+const tally = { sides: 0, carrying: 0, dots: 0, pinned: 0, dotsOnCarrying: 0, pinnedOnCarrying: 0 };
+
+starters().forEach((design) => {
+  const lookup = lookupFor(design);
+  design.nodes.forEach((node) => {
+    const dots = candidateSlots(design, lookup, node.id);
+    const perSide = new Map<string, number>();
+    dots.forEach((dot) => perSide.set(dot.side, (perSide.get(dot.side) ?? 0) + 1));
+    tally.sides += perSide.size;
+    tally.carrying += [...perSide.values()].filter((count) => count > 1).length;
+
+    dots.forEach((dot) => {
+      const isCarrying = (perSide.get(dot.side) ?? 0) > 1;
+      const reach = candidateReach(projector, dot.point);
+      const pinned =
+        nearestCandidate(candidateAnchors(lookup, node.id), dot.point, reach) !== undefined;
+      tally.dots += 1;
+      if (pinned) tally.pinned += 1;
+      if (isCarrying) tally.dotsOnCarrying += 1;
+      if (isCarrying && pinned) tally.pinnedOnCarrying += 1;
+    });
+  });
+});
+
+console.log();
+console.log(
+  `at scale ${String(projector.scaleAt({ x: 0, y: 0 }))}, reach ${String(candidateReach(projector, { x: 0, y: 0 }))} world units`,
+);
+console.log(
+  `sides ${String(tally.sides)}, of which ${String(tally.carrying)} already carry an edge`,
+);
+console.log(
+  `dots drawn ${String(tally.dots)}; a re-pointed end let go on one pins a side at ${String(tally.pinned)}`,
+);
+console.log(
+  `dots on sides already carrying an edge ${String(tally.dotsOnCarrying)}; pinned at ${String(tally.pinnedOnCarrying)}`,
+);

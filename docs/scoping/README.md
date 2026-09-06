@@ -327,3 +327,22 @@ gamma service against our closed form on the identical queue — agreement withi
 every error above it an overstatement, because our variability floor computes with `Cs² = 1` where
 their preset declares 0.49. Also records what the first pass got wrong: four of the five
 reconstructions were sized broken at 1×, which tests the sizing rather than the claim.
+
+**`scope-slot-control.md` is the twenty-first kind: a deferred feature scoped before it is
+built, and found to be mostly already there.** Dated 2026-09-06. The previous session deferred
+manual slot control on `EdgeRoute` — `{ side }` to `{ side, slot? }` — on the grounds that it
+"needs a gesture that doesn't collide with the repoint drag." It does not: while an end is in
+the air the board draws one dot per slot, `pickAt` resolves the drop to one of them, and the
+release reads the dot's side and discards its index. Kept for three things. **The
+measurement of whether it has a subject** — seven of the forty-nine sides in the corpus carry
+two or more edges, none carries both directions, and two are ties decided by the alphabetical
+order of two UUIDs. **A defect found on the way, measured rather than asserted**: the re-point
+release resolves the dropped side against the four side midpoints while the dots it drops
+onto are the per-slot ones, so on the sides that already carry an edge a drop exactly on a
+drawn dot pins that side at 5 of 109 dots, and whether it pins at all depends on the zoom.
+`bdfea9b` fixed the same thing for the line and renamed the call in the release without
+moving it. And **the merge rule** — pinned indices honoured and clamped, free edges filling
+the rest in far-end order, byte-identical to today with no pins — plus the smaller repair that
+should land regardless of the slot: a geometric tie-break in place of a lexical one. It
+leaves five decisions, each with a recommendation, and it is explicit that the corpus is the
+wrong instrument for the first of them.
