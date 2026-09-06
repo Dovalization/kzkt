@@ -155,6 +155,20 @@ export interface BoardViewState {
   /** The rubber-band line while an edge is being pulled from a port. */
   pending: PendingConnection | undefined;
   /**
+   * The design as the drag would leave it, while an end is over an anchor.
+   *
+   * **Everything is drawn from this, not just the edge in hand.** An end leaving
+   * a side re-spaces what stays behind and an end arriving re-spaces what is
+   * already there — so a preview that moved only the dragged line showed cards
+   * whose other edges were still where they had been, and then moved them on
+   * release. Absent whenever the end is not over an anchor, where there is
+   * nothing to resolve against.
+   *
+   * Render-only: `edge-preview` builds it as a scratch copy and nothing
+   * dispatches it.
+   */
+  aimed: Design | undefined;
+  /**
    * Whether an END is in the air, as opposed to a node being positioned.
    *
    * Separate from `pending`, which is also set while a chosen component follows
@@ -353,6 +367,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     solution: undefined,
     components: new Map(),
     pending: undefined,
+    aimed: undefined,
     isAiming: false,
     reconnecting: undefined,
     placing: undefined,
@@ -413,7 +428,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // Which sides each node offers a drag from. Lazy per node: only an
     // addressed card draws them, and on a board of twenty nodes that is one.
     const toCandidates = (nodeId: string): { side: EdgeSide; point: Point }[] => {
-      const design = loop.design;
+      // The design the drag would leave, so the dots are the arrangement the
+      // edges around them are already drawn in.
+      const design = loop.aimed ?? loop.design;
       if (!design) return [];
 
       const lookup = (id: string): EdgeEndpoint | undefined => {
@@ -465,7 +482,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       renderEdges(
         edges,
         projector,
-        loop.design,
+        // While an end is over an anchor, every edge is drawn from the design
+        // the release would produce — see `LoopState.aimed`.
+        loop.aimed ?? loop.design,
         byId,
         loop.selectedEdges,
         loop.writeSegmentIds,

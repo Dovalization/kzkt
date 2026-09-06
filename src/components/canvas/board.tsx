@@ -10,7 +10,7 @@ import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 import { fitCamera } from "@/board/camera";
 import { type EndpointLookup } from "@/board/edge-anchors";
 import { edgeMarkList } from "@/board/edge-marks";
-import { type PendingEnd, previewRoute } from "@/board/edge-preview";
+import { designWithPendingEnd, type PendingEnd, previewRoute } from "@/board/edge-preview";
 import { candidateAnchors } from "@/board/edge-slots";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands } from "@/board/interaction/place-node";
@@ -134,7 +134,21 @@ const anchorUnder = (
   );
 };
 
-/** The rubber band starts at the port it was pulled from, not the node's centre. */
+/**
+ * What the board draws while an end is in the air: the line, and the design it
+ * would leave behind.
+ *
+ * The rubber band starts at the port it was pulled from, not the node's centre.
+ *
+ * The design as the drag would leave it, while an end is over an anchor.
+ *
+ * **The ports either side move, not just the line.** An end leaving a side
+ * re-spaces what stays behind and an end arriving re-spaces what is already
+ * there — so a preview that redrew only the edge in hand showed the reader a
+ * card whose other edges were still where they had been, and then moved them
+ * on release. Drawing the whole board from the provisional design is what makes
+ * the release change nothing the reader had not already seen.
+ */
 /**
  * Where the loose end is pointing, and the route it would take to get there.
  *
@@ -155,20 +169,25 @@ const aimedAt = (
   const anchor = anchorUnder(world, design, lookup, projector);
   if (!anchor) return { toWorld: world };
 
-  const path = previewRoute(design, lookup, {
-    ...pending,
-    onto: { node: anchor.node, side: anchor.side },
-  });
+  const landed = { ...pending, onto: { node: anchor.node, side: anchor.side } };
+  const path = previewRoute(design, lookup, landed);
 
-  return { toWorld: anchor.point, toSide: anchor.side, ...(path ? { path } : {}) };
+  return {
+    toWorld: anchor.point,
+    toSide: anchor.side,
+    ...(path ? { path } : {}),
+    // The board draws from this while it exists, so every edge on the two cards
+    // either side of the drag moves to the slot the release will give it.
+    ...(path ? { aimed: designWithPendingEnd(design, landed) } : {}),
+  };
 };
 
-const pendingConnection = (
+const aimingState = (
   gesture: Gesture,
   design: DesignStore,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
-): PendingConnection | undefined => {
+): { pending: PendingConnection | undefined; aimed: Design | undefined } => {
   /*
    * Two gestures draw the same line, which is the point of the whole shape: an
    * edge pulled out of a port, and that same edge once it has been told what to
@@ -221,12 +240,12 @@ const pendingConnection = (
         : gesture.kind === "placing" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
-  if (!from?.toWorld) return undefined;
+  if (!from?.toWorld) return { pending: undefined, aimed: undefined };
 
   const node = nodeById(designDocument, from.node);
   const position = positions.get(from.node);
   const component = node ? components.get(node.component) : undefined;
-  if (!position || !component) return undefined;
+  if (!position || !component) return { pending: undefined, aimed: undefined };
 
   /*
    * The dot the drag actually STARTED from, which is a thing it did not used to
@@ -240,11 +259,14 @@ const pendingConnection = (
   );
 
   return {
-    fromWorld: anchor?.point ?? position,
-    fromSide: from.side,
-    toWorld: from.toWorld,
-    ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
-    ...("path" in from && from.path ? { path: from.path } : {}),
+    pending: {
+      fromWorld: anchor?.point ?? position,
+      fromSide: from.side,
+      toWorld: from.toWorld,
+      ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
+      ...("path" in from && from.path ? { path: from.path } : {}),
+    },
+    aimed: "aimed" in from ? (from.aimed as Design | undefined) : undefined,
   };
 };
 
@@ -521,7 +543,7 @@ export function Board() {
         hovered,
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
-        pending: pendingConnection(gesture, designStore, components, toProjector(framed ?? camera)),
+        ...aimingState(gesture, designStore, components, toProjector(framed ?? camera)),
         isAiming: isAiming(gesture),
         reconnecting: reconnectingEdge(gesture),
         placing: carriedComponent(gesture),
@@ -560,12 +582,7 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        pending: pendingConnection(
-          state.gesture,
-          designStore,
-          components,
-          toProjector(state.camera),
-        ),
+        ...aimingState(state.gesture, designStore, components, toProjector(state.camera)),
         isAiming: isAiming(state.gesture),
         reconnecting: reconnectingEdge(state.gesture),
         placing: carriedComponent(state.gesture),

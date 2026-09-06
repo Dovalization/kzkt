@@ -37,8 +37,20 @@ export interface PendingEnd {
   onto: { node: string; side: EdgeSide };
 }
 
-/** The design as it would be, with the pending end landed. */
-const withPendingEnd = (design: Design, pending: PendingEnd): Design => {
+/**
+ * The design as it would be, with the pending end landed.
+ *
+ * Exported because the ROUTE is not the only thing that changes. An end leaving
+ * a side re-spaces what stays behind, and an end arriving re-spaces what is
+ * already there — so the two cards either side of a drag are drawn from this
+ * too, and every edge on them sits where the release will put it rather than
+ * where it sits now.
+ *
+ * Render-only. Nothing dispatches it, and a test asserts the design handed in
+ * comes back untouched: a preview that could change the document it previews is
+ * one nobody can trust.
+ */
+export const designWithPendingEnd = (design: Design, pending: PendingEnd): Design => {
   const { edgeId, end, anchor, onto } = pending;
   const other = end === "from" ? "to" : "from";
 
@@ -86,7 +98,7 @@ export const previewRoute = (
   // would show a line the release refuses to make.
   if (pending.onto.node === pending.anchor.node) return undefined;
 
-  const provisional = withPendingEnd(design, pending);
+  const provisional = designWithPendingEnd(design, pending);
   const id = pending.edgeId ?? PENDING_EDGE;
   const attachment = resolveEdgeAnchors(provisional, lookup).get(id);
 
