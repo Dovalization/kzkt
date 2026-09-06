@@ -571,8 +571,21 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        */
       const pointer = loop.pending?.toWorld;
       const position = byId.get(nodeId)?.position;
+      /*
+       * The card the drag came OUT of always offers, however far the pointer
+       * has gone.
+       *
+       * `offersPorts` is a proximity gate and the right one for every other
+       * card — it is what stopped the board painting dots on all of them at
+       * once. The source is not another card: it is holding one end of the line
+       * on screen, and the dot that end left from vanishing the moment you drag
+       * clear of it leaves the line coming out of nothing.
+       */
+      const isSource = loop.pending?.fromNode === nodeId;
 
-      return loop.isAiming && pointer && position && offersPorts(position, pointer, projector)
+      return loop.isAiming &&
+        position &&
+        (isSource || (pointer && offersPorts(position, pointer, projector)))
         ? candidateSlots(design, lookup, nodeId)
         : loop.isAiming
           ? []

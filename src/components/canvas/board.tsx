@@ -9,9 +9,16 @@ import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
 import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, flowThrough } from "@/board/edge-geometry";
 import { edgeMarkList } from "@/board/edge-marks";
-import { designWithPendingEnd, type PendingEnd, previewRoute } from "@/board/edge-preview";
+import {
+  designWithPendingEnd,
+  PENDING_EDGE,
+  PENDING_TARGET,
+  type PendingEnd,
+  previewRoute,
+} from "@/board/edge-preview";
 import { candidateAnchors } from "@/board/edge-slots";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
@@ -273,18 +280,37 @@ const aimingState = (
   if (!position || !component) return { pending: undefined, aimed: undefined, phantom: undefined };
 
   /*
-   * The dot the drag actually STARTED from, which is a thing it did not used to
-   * be. `portAnchors` answered this from the port's key, and put every `out` on
-   * the card's right — so pulling from a node's top drew a rubber band that
-   * jumped to its right edge first. `candidateAnchors` is what drew the dot, so
-   * asking it is what keeps the line under the pointer.
+   * The SLOT the pending edge takes, not the middle of the side it leaves by.
+   *
+   * `candidateAnchors` answered this and gives one point per side — the middle
+   * — which was right while the source drew one edge per side and wrong the
+   * moment it re-spaced. With three edges leaving at ±18 and 0 the line still
+   * started at 0 whichever slot the pending edge had sorted into, so it came
+   * out of the middle of the fan and crossed whatever was above or below it.
+   *
+   * The provisional design already knows: it is the one the source re-spaced
+   * IN, and the pending edge is an ordinary claim there. Asking it is what
+   * keeps the line, the dots and the re-spaced neighbours one answer — and it
+   * is the same reason `anchorUnder` stopped doing its own walk.
    */
-  const anchor = candidateAnchors(() => ({ position, component }), from.node).find(
-    (each) => each.side === from.side,
-  );
+  const provisional = "aimed" in from ? (from.aimed as Design | undefined) : undefined;
+  const pulled = provisional
+    ? resolveEdgeAnchors(provisional, (id) => {
+        if (id === PENDING_TARGET && "phantom" in from && from.phantom)
+          return { position: from.phantom, component: undefined };
+        return lookup(id);
+      }).get(gesture.kind === "reconnect" ? gesture.edgeId : PENDING_EDGE)
+    : undefined;
+
+  const anchor = pulled
+    ? { point: gesture.kind === "reconnect" ? pulled.to : pulled.from }
+    : candidateAnchors(() => ({ position, component }), from.node).find(
+        (each) => each.side === from.side,
+      );
 
   return {
     pending: {
+      fromNode: from.node,
       fromWorld: anchor?.point ?? position,
       fromSide: from.side,
       toWorld: from.toWorld,
