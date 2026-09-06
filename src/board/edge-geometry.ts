@@ -353,3 +353,56 @@ const distanceToSegment = (from: Point, to: Point, point: Point): number => {
 
 /** How close the pointer has to be, in world units. Generous — edges are thin. */
 export const EDGE_HIT_DISTANCE = 26;
+
+/**
+ * Which way a path is travelling where it passes a point, as two sides.
+ *
+ * **For a node dropped ON an edge.** The reader put it on the wire, so the wire
+ * should go on flowing the way it already was: a line running downward through
+ * the drop point should arrive at the new card's TOP and leave from its BOTTOM.
+ * Without this the router re-picks both sides from where the neighbours now
+ * sit, and a node spliced into a vertical run comes out entered from the left
+ * and left from the right — correct by its own lights and nothing like the
+ * gesture that asked for it.
+ *
+ * The nearest segment decides, measured to the segment rather than to its ends,
+ * so a drop anywhere along a long run gives that run's direction rather than
+ * whichever corner happened to be closer.
+ *
+ * World +y is UP, which is why travelling with a negative `dy` enters the top.
+ */
+export const flowThrough = (
+  path: readonly Point[],
+  at: Point,
+): { enters: Side; leaves: Side } | undefined => {
+  const nearest = path
+    .slice(1)
+    .reduce<{ away: number; from: Point; to: Point } | undefined>((best, to, index) => {
+      const from = path[index];
+      if (!from) return best;
+
+      const span = { x: to.x - from.x, y: to.y - from.y };
+      const length = span.x * span.x + span.y * span.y;
+      const along =
+        length === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(1, ((at.x - from.x) * span.x + (at.y - from.y) * span.y) / length),
+            );
+      const closest = { x: from.x + span.x * along, y: from.y + span.y * along };
+      const away = Math.hypot(closest.x - at.x, closest.y - at.y);
+
+      return best && best.away <= away ? best : { away, from, to };
+    }, undefined);
+  if (!nearest) return undefined;
+
+  const [dx, dy] = [nearest.to.x - nearest.from.x, nearest.to.y - nearest.from.y];
+  if (dx === 0 && dy === 0) return undefined;
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx > 0 ? { enters: "left", leaves: "right" } : { enters: "right", leaves: "left" };
+  }
+
+  return dy > 0 ? { enters: "bottom", leaves: "top" } : { enters: "top", leaves: "bottom" };
+};

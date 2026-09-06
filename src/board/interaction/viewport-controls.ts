@@ -95,7 +95,18 @@ export interface ViewportControlsOptions {
    * on. The document write is a `Command` and lives with the design store, so
    * the decision is handed up the way `onEdgeReleased` is.
    */
-  onPlaced: (componentId: string, at: Point, from: PlacementSource | undefined) => void;
+  /**
+   * `onto` is the edge the click landed on, when it landed on one — which turns
+   * a placement into a splice. Decided here rather than upstairs because this is
+   * where the hit test is, and a second one in React could disagree about which
+   * of two crossing lines was meant.
+   */
+  onPlaced: (
+    componentId: string,
+    at: Point,
+    from: PlacementSource | undefined,
+    onto: string | undefined,
+  ) => void;
 }
 
 export function attachViewportControls({
@@ -267,7 +278,26 @@ export function attachViewportControls({
     if (carried.kind === "placing") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
-      onPlaced(carried.component, groundUnderPointer(event) ?? carried.at, carried.from);
+      const landed = pickAt(
+        design.getState().design,
+        components,
+        projector(),
+        localPoint(event),
+        showing(),
+      );
+
+      onPlaced(
+        carried.component,
+        groundUnderPointer(event) ?? carried.at,
+        carried.from,
+        /*
+         * Only a bare edge splices. A drop on an edge's MARK is a drop on the
+         * disc, which is about the finding it carries — and one pulled from a
+         * port already has an edge of its own to attach, so splicing would leave
+         * it holding two.
+         */
+        landed?.kind === "edge" && !carried.from ? landed.edgeId : undefined,
+      );
       return;
     }
 

@@ -6,6 +6,7 @@ import {
   edgeApexPoint,
   edgeMarkCentre,
   edgePath,
+  flowThrough,
 } from "@/board/edge-geometry";
 
 import type { Point } from "@/board/projection";
@@ -102,5 +103,90 @@ describe("reading an edge that is not drawn left to right", () => {
     expect(Math.hypot(drifted.x - onLine.x, drifted.y - onLine.y)).toBeGreaterThan(
       EDGE_BADGE_RADIUS,
     );
+  });
+});
+
+/**
+ * Which way a path runs where something was dropped on it.
+ *
+ * World +y is UP, which is the axis this codebase has now got wrong twice — so
+ * the vertical cases are spelled out rather than inferred from the horizontal
+ * ones.
+ */
+describe("flowThrough", () => {
+  const down = [
+    { x: 0, y: 200 },
+    { x: 0, y: -200 },
+  ];
+  const right = [
+    { x: -200, y: 0 },
+    { x: 200, y: 0 },
+  ];
+
+  it("enters the top of something on a downward run", () => {
+    expect(flowThrough(down, { x: 0, y: 0 })).toEqual({ enters: "top", leaves: "bottom" });
+  });
+
+  it("enters the bottom of something on an upward run", () => {
+    expect(flowThrough([...down].reverse(), { x: 0, y: 0 })).toEqual({
+      enters: "bottom",
+      leaves: "top",
+    });
+  });
+
+  it("enters the left of something on a rightward run", () => {
+    expect(flowThrough(right, { x: 0, y: 0 })).toEqual({ enters: "left", leaves: "right" });
+  });
+
+  it("takes the nearest run, measured to the segment and not to its corners", () => {
+    // An L: a long horizontal arm then a long vertical one. A point beside the
+    // middle of the vertical arm is FURTHER from either corner than from the
+    // arm itself, so a corner-based test would answer with the wrong one.
+    const bend = [
+      { x: -400, y: 0 },
+      { x: 0, y: 0 },
+      { x: 0, y: -400 },
+    ];
+
+    expect(flowThrough(bend, { x: 20, y: -300 })).toEqual({ enters: "top", leaves: "bottom" });
+    expect(flowThrough(bend, { x: -300, y: 20 })).toEqual({ enters: "left", leaves: "right" });
+  });
+
+  it("prefers a run it is beside to one whose corner is closer", () => {
+    /*
+     * The case that tells the two apart, and the L above cannot. A path that
+     * doubles back brings a FAR segment's corner near a point that is sitting
+     * right on top of a near segment's middle: measuring to corners picks the
+     * doubled-back arm, measuring to the segment picks the arm underfoot.
+     *
+     * Concretely — the point is 10 units above the long horizontal, and 92 from
+     * the corner where the vertical return begins, while that horizontal's own
+     * corners are 500 away.
+     */
+    const doubledBack = [
+      { x: 0, y: 0 },
+      { x: 1000, y: 0 },
+      { x: 1000, y: 100 },
+      { x: 480, y: 100 },
+      { x: 480, y: 900 },
+    ];
+
+    expect(flowThrough(doubledBack, { x: 500, y: 10 })).toEqual({
+      enters: "left",
+      leaves: "right",
+    });
+  });
+
+  it("says nothing about a path that goes nowhere", () => {
+    expect(flowThrough([{ x: 0, y: 0 }], { x: 0, y: 0 })).toBeUndefined();
+    expect(
+      flowThrough(
+        [
+          { x: 0, y: 0 },
+          { x: 0, y: 0 },
+        ],
+        { x: 0, y: 0 },
+      ),
+    ).toBeUndefined();
   });
 });

@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { nodeById } from "kzkt/design/lookup";
+import { edgeById, nodeById } from "kzkt/design/lookup";
 import { criticalPathEdges } from "kzkt/simulation/critical-path";
 import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
-import { type EndpointLookup } from "@/board/edge-anchors";
+import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
+import { edgePath, flowThrough } from "@/board/edge-geometry";
 import { edgeMarkList } from "@/board/edge-marks";
 import { designWithPendingEnd, type PendingEnd, previewRoute } from "@/board/edge-preview";
 import { candidateAnchors } from "@/board/edge-slots";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
-import { placeNodeCommands } from "@/board/interaction/place-node";
+import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
 import {
@@ -426,27 +427,56 @@ export function Board() {
    * node's own panel: same panel, same place, more detail, so committing reads
    * as a promotion rather than a context switch.
    */
+  /** Which way the split edge was running where the component landed on it. */
+  const flowThroughAt = (document: Design, edgeId: string, at: Point) => {
+    const attachment = documentEdgeAnchors(document, components).get(edgeId);
+    return attachment
+      ? flowThrough(edgePath(attachment.from, attachment.to, attachment), at)
+      : undefined;
+  };
+
   const placeCarried = useCallback(
-    (componentId: string, at: Point, from: PlacementSource | undefined) => {
+    (
+      componentId: string,
+      at: Point,
+      from: PlacementSource | undefined,
+      onto: string | undefined,
+    ) => {
       const component = components.get(componentId);
       if (!component) return;
 
       const nodeId = crypto.randomUUID();
-      const label = `added ${component.name}`;
-      const positions = resolvePositions(designStore.getState().design);
+      const document = designStore.getState().design;
+      const split = onto ? edgeById(document, onto) : undefined;
+      const label = split ? `inserted ${component.name}` : `added ${component.name}`;
+      const positions = resolvePositions(document);
 
       designStore.getState().dispatch(
         {
           op: "batch",
           label,
-          commands: placeNodeCommands({
-            component,
-            nodeId,
-            edgeId: crypto.randomUUID(),
-            at,
-            from,
-            sourceAt: from ? positions.get(from.node) : undefined,
-          }),
+          commands:
+            split && onto
+              ? spliceNodeCommands({
+                  component,
+                  nodeId,
+                  edgeId: onto,
+                  onwardId: crypto.randomUUID(),
+                  edge: split,
+                  design: document,
+                  at,
+                  // The direction the line was travelling where it was dropped
+                  // on, so the wire keeps flowing through the new card.
+                  through: flowThroughAt(document, onto, at),
+                })
+              : placeNodeCommands({
+                  component,
+                  nodeId,
+                  edgeId: crypto.randomUUID(),
+                  at,
+                  from,
+                  sourceAt: from ? positions.get(from.node) : undefined,
+                }),
         },
         label,
       );

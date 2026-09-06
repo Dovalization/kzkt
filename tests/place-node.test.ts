@@ -1,9 +1,10 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { placeNodeCommands } from "@/board/interaction/place-node";
+import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 
 import type { PlacementSource } from "@/board/store";
+import type { Edge, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
@@ -180,5 +181,155 @@ describe("placing for an end lifted off an edge", () => {
     const commands = place("storage.sql", repointing("to"), { x: 240, y: 0 });
 
     expect(commands.some((command) => command.op === "setEdgeRoute")).toBe(false);
+  });
+});
+
+/**
+ * A component dropped ON an edge, spliced into it.
+ *
+ * `A → B` becomes `A → N → B`. The assertions that matter are about which half
+ * keeps what: an `Edge` carries mostly the CALLER's policy, and the caller has
+ * not changed — while `mode` is the one field the TARGET decides, so it moves
+ * the other way. Getting that backwards would silently reassign a timeout
+ * somebody set for a database to a cache.
+ */
+describe("splicing a component into an edge", () => {
+  const original: Edge = {
+    id: "api-db",
+    from: { node: "api", port: "calls" },
+    to: { node: "db", port: "queries" },
+    mode: "sync",
+    fanout: 3,
+    timeoutMs: 500,
+    retry: { attempts: 2 },
+  };
+
+  const splice = (componentId: string) =>
+    spliceNodeCommands({
+      component: componentNamed(componentId),
+      nodeId: "placed",
+      edgeId: "api-db",
+      onwardId: "onward",
+      edge: original,
+      design: undefined,
+      at: { x: 96, y: 48 },
+      through: undefined,
+    });
+
+  it("adds the node and makes two hops out of one", () => {
+    expect(splice("cache.redis").map((command) => command.op)).toEqual([
+      "addNode",
+      "patchEdge",
+      "addEdge",
+    ]);
+  });
+
+  it("keeps the original edge as the FIRST hop, id and all", () => {
+    const [, patch] = splice("cache.redis");
+
+    expect(patch).toMatchObject({ edgeId: "api-db", patch: { to: { node: "placed" } } });
+  });
+
+  it("leaves the caller's policy on the caller's hop", () => {
+    // `patchEdge` merges, so anything not named survives — which is the point:
+    // the timeout, the attempts and the fan-out are how `api` makes a call, and
+    // `api` is still the one making it.
+    const [, patch] = splice("cache.redis");
+    const named = Object.keys((patch as { patch: Record<string, unknown> }).patch);
+
+    expect(named).not.toContain("timeoutMs");
+    expect(named).not.toContain("retry");
+    expect(named).not.toContain("fanout");
+  });
+
+  it("gives the far hop the mode the target had decided", () => {
+    // `mode` is the one field the TARGET owns, and the target is still `db`.
+    const [, , onward] = splice("cache.redis");
+
+    expect(onward).toMatchObject({ edge: { to: original.to, mode: "sync", fanout: 1 } });
+  });
+
+  it("takes the new component's own inbound mode for the near hop", () => {
+    // A queue spliced in makes the call into it async, whoever was calling.
+    const queue = componentNamed("queue.broker");
+    const [, patch] = splice("queue.broker");
+
+    expect(queue.inboundEdgeMode).toBe("async");
+    expect(patch).toMatchObject({ patch: { mode: "async" } });
+  });
+
+  it("gives the two hops different modes when the two targets disagree", () => {
+    /*
+     * The case that tells the rule apart from its opposite. A cache and a store
+     * are both sync, so splicing one proves nothing — both halves come out the
+     * same whichever field they read. A QUEUE is async inbound while the store
+     * beyond it is not, so the near hop must be async and the far hop sync, and
+     * a version that read one field for both would show it here.
+     */
+    const [, patch, onward] = splice("queue.broker");
+
+    expect(patch).toMatchObject({ patch: { mode: "async" } });
+    expect(onward).toMatchObject({ edge: { mode: "sync" } });
+  });
+
+  it("copies no policy onto the hop nobody has configured", () => {
+    const [, , onward] = splice("cache.redis");
+    const edge = (onward as { edge: Record<string, unknown> }).edge;
+
+    expect(edge.timeoutMs).toBeUndefined();
+    expect(edge.retry).toBeUndefined();
+  });
+});
+
+/**
+ * The wire keeps flowing the way it was.
+ *
+ * A node dropped on a downward run should be entered from the TOP and left from
+ * the BOTTOM, because that is what the gesture looked like — the reader put a
+ * card on a wire. Left to the router both sides are re-picked from where the
+ * neighbours now sit, which is correct by its own lights and nothing like what
+ * was asked for. It was the first thing anybody noticed after the splice landed.
+ */
+describe("the sides a splice pins", () => {
+  const original: Edge = {
+    id: "api-db",
+    from: { node: "api" },
+    to: { node: "db" },
+    mode: "sync",
+    fanout: 1,
+  };
+
+  const spliceThrough = (through: { enters: EdgeSide; leaves: EdgeSide } | undefined) =>
+    spliceNodeCommands({
+      component: componentNamed("cache.redis"),
+      nodeId: "placed",
+      edgeId: "api-db",
+      onwardId: "onward",
+      edge: original,
+      design: undefined,
+      at: { x: 96, y: 48 },
+      through,
+    });
+
+  it("aims the near hop at the side the line was arriving on", () => {
+    const pinned = spliceThrough({ enters: "top", leaves: "bottom" }).find(
+      (command) => command.op === "setEdgeRoute" && command.edgeId === "api-db",
+    );
+
+    expect(pinned).toMatchObject({ route: { to: { side: "top" } } });
+  });
+
+  it("aims the far hop at the side the line was leaving by", () => {
+    const pinned = spliceThrough({ enters: "top", leaves: "bottom" }).find(
+      (command) => command.op === "setEdgeRoute" && command.edgeId === "onward",
+    );
+
+    expect(pinned).toMatchObject({ route: { from: { side: "bottom" } } });
+  });
+
+  it("pins nothing when the drop point says nothing", () => {
+    // Absent leaves both sides to the router, which is right when there is no
+    // direction to preserve.
+    expect(spliceThrough(undefined).some((command) => command.op === "setEdgeRoute")).toBe(false);
   });
 });

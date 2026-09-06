@@ -1,6 +1,7 @@
 import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
+import type { Design, Edge, EdgeSide as Side } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -117,6 +118,118 @@ export function placeNodeCommands({
           ...(aimed
             ? [{ op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } }]
             : []),
+        ]
+      : []),
+  ];
+}
+
+/**
+ * A component dropped ON an edge, spliced into it.
+ *
+ * `A → B` becomes `A → N → B`, which is the edit somebody makes constantly and
+ * could only be spelled as delete, add, connect, connect. Borrowed from
+ * Blender's node editor, where dragging a node over a link inserts it — see
+ * `docs/UI.md`.
+ *
+ * ── Which half keeps the original edge ───────────────────────
+ *
+ * **The FIRST, and it keeps the original's id.** An `Edge` carries mostly the
+ * CALLER's policy — its timeout, its attempts, its retry budget, its fan-out,
+ * its share of the traffic — and the caller has not changed: `A` still makes a
+ * call, it just reaches something else now. Moving those to the far half would
+ * assert that `N` inherits how `A` was configured to treat `B`, which nobody
+ * said.
+ *
+ * `mode` is the exception and moves the other way, because it is the one field
+ * the TARGET decides: `ComponentDefinition.inboundEdgeMode` is why an edge into
+ * a queue is async whoever draws it. So the first half takes `N`'s mode, and the
+ * second half takes the mode the original had — which `B` had decided, and `B`
+ * is still there.
+ *
+ * The second half is otherwise a fresh edge with fresh defaults. Copying the
+ * caller's timeout onto it would put a number on a call nobody has made yet.
+ */
+export interface Splice {
+  component: ComponentDefinition;
+  nodeId: string;
+  edgeId: string;
+  /** The id for the second half. Minted by the caller, like every other id here. */
+  onwardId: string;
+  /** The edge being split, as the document has it. */
+  edge: Edge;
+  /** The document, for the route the split edge already carries. */
+  design: Design | undefined;
+  /** Where the click was, in world coordinates and already on the grid. */
+  at: Point;
+  /**
+   * The sides the line should keep using, from the direction it was travelling
+   * where it was dropped on — see `flowThrough`. Absent leaves both to the
+   * router, which is right when the drop point tells us nothing.
+   */
+  through: { enters: Side; leaves: Side } | undefined;
+}
+
+export function spliceNodeCommands({
+  component,
+  nodeId,
+  edgeId,
+  onwardId,
+  edge,
+  design,
+  at,
+  through,
+}: Splice): Command[] {
+  const inbound = component.ports.in?.[0]?.key;
+  const outbound = component.ports.out?.[0]?.key;
+
+  return [
+    {
+      op: "addNode",
+      node: { id: nodeId, component: component.id, replicas: 1 },
+      layout: { x: at.x, y: at.y },
+    },
+    {
+      op: "patchEdge",
+      edgeId,
+      patch: {
+        to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
+        mode: component.inboundEdgeMode ?? "sync",
+      },
+    },
+    /*
+     * The wire keeps flowing the way it was.
+     *
+     * A node dropped on a downward run is entered from the top and left from the
+     * bottom, because that is what the gesture looked like. Left to the router
+     * both sides are re-picked from where the neighbours now sit, which is
+     * correct by its own lights and nothing like what was asked for.
+     */
+    ...(through
+      ? [
+          {
+            op: "setEdgeRoute" as const,
+            edgeId,
+            route: { ...design?.routes?.[edgeId], to: { side: through.enters } },
+          },
+        ]
+      : []),
+    {
+      op: "addEdge",
+      edge: {
+        id: onwardId,
+        from: { node: nodeId, ...(outbound ? { port: outbound } : {}) },
+        to: edge.to,
+        mode: edge.mode,
+        fanout: 1,
+      },
+    },
+    ...(through
+      ? [
+          {
+            op: "setEdgeRoute" as const,
+            edgeId: onwardId,
+            route: { from: { side: through.leaves } },
+          },
         ]
       : []),
   ];
