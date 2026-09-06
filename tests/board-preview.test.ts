@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { designWithPendingEnd, PENDING_TARGET } from "@/board/edge-preview";
-import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
+import { candidateAnchors, candidateNodeAt, candidateSlots } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, nearestCandidate, pickAt } from "@/board/picking";
@@ -16,7 +16,7 @@ import type { Design } from "kzkt/design/design";
  * What the dragged line points at, and what letting go of it does.
  *
  * **These are one question and they were answered twice.** `board.tsx` walked
- * the nodes with `candidateAnchors`; `finishConnect` called `pickAt`, which
+ * the nodes with `candidateAnchors`; `finishNewEdge` called `pickAt`, which
  * while an edge is in the air offers `candidateSlots` instead — a different set,
  * so a different catchment. On a four-card fixture they disagreed at 345 of the
  * 510 sampled positions where either had an answer: 235 where the line snapped
@@ -58,11 +58,23 @@ const design: Design = {
   layout: { a: { x: 0, y: 0 }, b: { x: 260, y: 0 }, c: { x: 0, y: -260 }, d: { x: 260, y: -260 } },
 };
 
-/** What both the preview and the release resolve a pointer to. */
-const target = (world: { x: number; y: number }): string | undefined => {
-  const hit = pickAt(design, REGISTRY, projector, projector.project(world), {
-    isConnecting: true,
+/**
+ * What both the preview and the release resolve a pointer to, as the app does.
+ *
+ * The candidate node is picked first and handed in, which is the shape
+ * `viewport-controls` has: one node offers its ports and `pickAt` is told which.
+ */
+const hitAt = (world: { x: number; y: number }) => {
+  const candidateNode = candidateNodeAt(resolvePositions(design), world, projector, undefined);
+
+  return pickAt(design, REGISTRY, projector, projector.project(world), {
+    isHolding: true,
+    ...(candidateNode === undefined ? {} : { candidateNode }),
   });
+};
+
+const target = (world: { x: number; y: number }): string | undefined => {
+  const hit = hitAt(world);
 
   return hit?.kind === "port" ? `${hit.nodeId}:${hit.anchorSide}` : undefined;
 };
@@ -102,11 +114,7 @@ describe("the line's target and the drop's target", () => {
      */
     const positions = resolvePositions(design);
     const found = grid()
-      .map((world) =>
-        pickAt(design, REGISTRY, projector, projector.project(world), {
-          isConnecting: true,
-        }),
-      )
+      .map(hitAt)
       .filter((hit) => hit?.kind === "port");
 
     expect(found.length).toBeGreaterThan(0);

@@ -352,7 +352,7 @@ export function attachKeyboardControls({
      * it closed when the component was taken — and above the accel keys because
      * a carry is a mode, and a mode's own keys win while it is on.
      */
-    const carried = interaction.getState().gesture;
+    const held = interaction.getState().gesture;
 
     /*
      * An edge end being held takes Escape and Delete, ahead of everything.
@@ -362,7 +362,7 @@ export function attachKeyboardControls({
      * it lands. Delete removes the edge outright, which is the other thing
      * somebody holding a loose end plainly means.
      */
-    if (carried.kind === "reconnect") {
+    if (held.kind === "edgeEnd") {
       if (event.key === "Escape") {
         event.preventDefault();
         interaction.getState().setGesture({ kind: "idle" });
@@ -391,14 +391,14 @@ export function attachKeyboardControls({
         design
           .getState()
           .dispatch(
-            { op: "batch", label, commands: [{ op: "removeEdge", edgeId: carried.edgeId }] },
+            { op: "batch", label, commands: [{ op: "removeEdge", edgeId: held.edgeId }] },
             label,
           );
         return;
       }
     }
 
-    if (carried.kind === "placing") {
+    if (held.kind === "node") {
       if (event.key === "Escape") {
         event.preventDefault();
         interaction.getState().setGesture({ kind: "idle" });
@@ -412,8 +412,8 @@ export function attachKeyboardControls({
         // put two nodes on coordinates that disagree.
         const { snapStep, setGesture } = interaction.getState();
         setGesture({
-          ...carried,
-          at: { x: carried.at.x + step.x * snapStep, y: carried.at.y + step.y * snapStep },
+          ...held,
+          at: { x: held.at.x + step.x * snapStep, y: held.at.y + step.y * snapStep },
         });
         return;
       }

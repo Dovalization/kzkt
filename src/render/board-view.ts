@@ -3,7 +3,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
-import { candidateAnchors, candidateSlots, offersPorts } from "@/board/edge-slots";
+import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
@@ -185,7 +185,7 @@ export interface BoardViewState {
    * targets would take that click. This is the question the ports are actually
    * about: is something looking for a side to land on.
    */
-  isAiming: boolean;
+  isHolding: boolean;
   /**
    * Where a loose end stands while it is over open board.
    *
@@ -195,6 +195,14 @@ export interface BoardViewState {
    * drag. `edge-preview.ts`.
    */
   phantom: Point | undefined;
+  /**
+   * The one node offering its ports while a line is in the air.
+   *
+   * Decided in `viewport-controls` and pushed, because it HOLDS — which node
+   * answered last is what decides whether it goes on answering, and that is
+   * state rather than a fact about this frame. `candidateNodeAt`.
+   */
+  candidateNode: string | undefined;
   /** The edge whose end is being held, whose own line is not drawn. */
   reconnecting: string | undefined;
   /** Layout or Edit. In Edit the board is read-only as geometry — `docs/UI.md` §6. */
@@ -261,7 +269,7 @@ const GHOST_ALPHA = 0.5;
  */
 const GHOST_ID = "__placing";
 
-/** A carried component as one more thing to draw, or nothing to draw. */
+/** A held component as one more thing to draw, or nothing to draw. */
 const toGhost = (
   placing: { component: string; at: Point } | undefined,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -442,8 +450,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     components: new Map(),
     pending: undefined,
     aimed: undefined,
-    isAiming: false,
+    isHolding: false,
     phantom: undefined,
+    candidateNode: undefined,
     reconnecting: undefined,
     mode: "layout",
     placing: undefined,
@@ -564,12 +573,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        * `candidateSlots`. `pickAt` reads the same condition, which is what keeps
        * the dot the eye sees and the target the pointer takes one set.
        */
-      /*
-       * Only the card the pointer is near. `pending.toWorld` IS the pointer —
-       * snapped to an anchor while it is over one, which is on the card and so
-       * near by construction.
-       */
-      const pointer = loop.pending?.toWorld;
       const position = byId.get(nodeId)?.position;
       /*
        * The card the drag came OUT of always offers, however far the pointer
@@ -583,11 +586,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        */
       const isSource = loop.pending?.fromNode === nodeId;
 
-      return loop.isAiming &&
-        position &&
-        (isSource || (pointer && offersPorts(position, pointer, projector)))
+      return loop.isHolding && position && (isSource || loop.candidateNode === nodeId)
         ? candidateSlots(design, lookup, nodeId)
-        : loop.isAiming
+        : loop.isHolding
           ? []
           : candidateAnchors(lookup, nodeId);
     };
@@ -605,7 +606,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * would take, which says the same thing with a mark that is already there.
      */
     const addressedPort: AimedPort | undefined =
-      !loop.isAiming && loop.hovered?.kind === "port" && loop.mode === "layout"
+      !loop.isHolding && loop.hovered?.kind === "port" && loop.mode === "layout"
         ? { nodeId: loop.hovered.id, side: loop.hovered.side }
         : undefined;
     /*
@@ -675,7 +676,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const offering = new Set(
       loop.mode === "layout"
         ? renderables
-            .filter(({ id }) => highlighted.has(id) || hoveredCard === id || loop.isAiming)
+            .filter(({ id }) => highlighted.has(id) || hoveredCard === id || loop.isHolding)
             .map(({ id }) => id)
         : [],
     );
@@ -864,7 +865,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     // The chevron is the CLICK's, so it stays out of a drag entirely — see
     // `addressedPort` for why the two share everything else.
-    const grown = loop.isAiming ? undefined : portFocus.grownSlot();
+    const grown = loop.isHolding ? undefined : portFocus.grownSlot();
     const grownDot =
       grown && focusedNode !== undefined && loop.design
         ? toCandidates(focusedNode)[grown.slot]

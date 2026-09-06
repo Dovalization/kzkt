@@ -289,7 +289,7 @@ function Seed({
     // closing it is what abandons one — the order is the behaviour.
     if (connectingFrom) {
       interaction.getState().setGesture({
-        kind: "connect",
+        kind: "newEdge",
         fromNode: connectingFrom.node,
         fromPort: connectingFrom.port,
         fromSide: connectingFrom.side,

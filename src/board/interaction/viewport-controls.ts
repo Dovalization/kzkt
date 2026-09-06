@@ -4,8 +4,7 @@ import { type DesignStore } from "kzkt/design/store";
 import { panCamera } from "@/board/camera";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
-import { candidateAnchors } from "@/board/edge-slots";
+import { candidateAnchors, candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
@@ -33,11 +32,11 @@ import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
 import { dragTarget, nodeDragCommands } from "./drag-nodes";
 import { boardCursor, hoveredAt } from "./hover-target";
+import { segmentDragging } from "./segment-drag";
 import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeMarkKind } from "@/board/edge-marks";
-import type { EdgeRoute } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
@@ -93,7 +92,7 @@ export interface ViewportControlsOptions {
   /** Called when an edge is let go over empty board, and wants a target. */
   onEdgeReleased: () => void;
   /**
-   * Called when a carried component is put down, with the world point it landed
+   * Called when a held component is put down, with the world point it landed
    * on. The document write is a `Command` and lives with the design store, so
    * the decision is handed up the way `onEdgeReleased` is.
    */
@@ -133,7 +132,10 @@ export function attachViewportControls({
     // every card's four sides the moment a line is in the air, and a gesture
     // clears the hover, so this is the only thing left that can offer them.
     const { gesture } = interaction.getState();
-    const isConnecting = gesture.kind === "connect" || gesture.kind === "reconnect";
+    // All three hold something the document does not have — see `board.tsx`,
+    // which computes the same thing for the renderer under the same name.
+    const isHolding =
+      gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "node";
 
     /*
      * The edge being HELD draws no handles, so it offers none either.
@@ -144,7 +146,7 @@ export function attachViewportControls({
      * position takes the `edgeEnd` arm, which names no node, and the release
      * quietly does nothing.
      */
-    const held = gesture.kind === "reconnect" ? gesture.edgeId : undefined;
+    const held = gesture.kind === "edgeEnd" ? gesture.edgeId : undefined;
     const placing =
       held === undefined
         ? selection.edges
@@ -158,7 +160,13 @@ export function attachViewportControls({
       {
         ...selection,
         edges: controls ? placing : new Set<string>(),
-        isConnecting,
+        isHolding,
+        // The one node offering its ports, decided once rather than by each
+        // node for itself — `candidateNodeAt`.
+        ...(() => {
+          const { candidateNode } = interaction.getState();
+          return candidateNode === undefined ? {} : { candidateNode };
+        })(),
         // `board-view` draws them on this exact reading — a dot the eye cannot
         // see must never be a target, and in Edit there is nothing to see.
         offersPortDots: controls,
@@ -281,7 +289,7 @@ export function attachViewportControls({
     if (!onBoardSurface(event)) return;
 
     /*
-     * A carried component lands here, and nothing else happens.
+     * A held component lands here, and nothing else happens.
      *
      * Ahead of the blur and the hit test, because a click that places a node is
      * not also a click that selects whatever was under it. The node this creates
@@ -294,8 +302,8 @@ export function attachViewportControls({
      * middle of the view rather than under their cursor. A click states a
      * position; the ghost is a preview of one.
      */
-    const carried = interaction.getState().gesture;
-    if (carried.kind === "placing") {
+    const held = interaction.getState().gesture;
+    if (held.kind === "node") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
       const landed = pickAt(
@@ -307,16 +315,16 @@ export function attachViewportControls({
       );
 
       onPlaced(
-        carried.component,
-        groundUnderPointer(event) ?? carried.at,
-        carried.from,
+        held.component,
+        groundUnderPointer(event) ?? held.at,
+        held.from,
         /*
          * Only a bare edge splices. A drop on an edge's MARK is a drop on the
          * disc, which is about the finding it carries — and one pulled from a
          * port already has an edge of its own to attach, so splicing would leave
          * it holding two.
          */
-        landed?.kind === "edge" && !carried.from ? landed.edgeId : undefined,
+        landed?.kind === "edge" && !held.from ? landed.edgeId : undefined,
       );
       return;
     }
@@ -376,7 +384,7 @@ export function attachViewportControls({
     // inspector, which is where the numbers behind the claim are.
     /*
      * An end handle, picked up. Nothing is written until it lands somewhere —
-     * the same rule a carried component follows, and what lets a dismissal put
+     * the same rule a held component follows, and what lets a dismissal put
      * the edge back by doing nothing at all.
      */
     if (hit.kind === "edgeEnd" && arrangesGeometry()) {
@@ -389,7 +397,7 @@ export function attachViewportControls({
       if (!anchorNode || !anchorSide) return;
 
       interaction.getState().setGesture({
-        kind: "reconnect",
+        kind: "edgeEnd",
         edgeId: hit.edgeId,
         end: hit.end,
         anchorNode,
@@ -431,7 +439,7 @@ export function attachViewportControls({
     // receiving end is how you miss a small target, not a second way to wire.
     if (hit.kind === "port" && hit.side === "out" && arrangesGeometry()) {
       interaction.getState().setGesture({
-        kind: "connect",
+        kind: "newEdge",
         fromNode: hit.nodeId,
         fromPort: hit.port,
         fromSide: hit.anchorSide,
@@ -488,7 +496,7 @@ export function attachViewportControls({
      * convention every CAD tool has, and a context menu mid-carry has nothing
      * to offer anyway.
      */
-    if (interaction.getState().gesture.kind === "placing") {
+    if (interaction.getState().gesture.kind === "node") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
       return;
@@ -538,108 +546,25 @@ export function attachViewportControls({
     interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
   };
 
-  /** One of the segments an edge offers, as the handles stand right now. */
-  const segmentHandleAt = (edgeId: string, segment: number) => {
-    const attachment = documentEdgeAnchors(design.getState().design, components).get(edgeId);
-    if (!attachment) return undefined;
-
-    return segmentHandles(
-      attachment,
-      design.getState().design.routes?.[edgeId]?.via ?? [],
-      projector(),
-    )[segment];
-  };
-
   /**
-   * One frame of a segment being slid, which is its two corners written.
+   * Which node is offering its ports, kept in step with the pointer.
    *
-   * Only the coordinate ACROSS the segment moves — the drag is constrained to the
-   * one axis an orthogonal segment can travel on, so a horizontal stretch takes the
-   * pointer's `y` and ignores its `x` entirely. Snapped to the same grid a node
-   * lands on, so a route lines up with the cards it passes.
+   * Written only when the answer CHANGES: this runs at pointer rate, and the
+   * guard is the one `sameHovered` exists for.
    */
-  const dragSegment = (
-    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
-    point: Point,
-  ) => {
-    const at = snappedGround(point);
-    if (!at) return;
+  const holdCandidateNode = (point: Point) => {
+    const world = projector().unprojectGround(point);
+    const { candidateNode, setCandidateNode } = interaction.getState();
+    const next = world
+      ? candidateNodeAt(
+          resolvePositions(design.getState().design),
+          world,
+          projector(),
+          candidateNode,
+        )
+      : undefined;
 
-    const across = gesture.isHorizontal ? at.y : at.x;
-    const route = design.getState().design.routes?.[gesture.edgeId];
-    const declared = route?.via ?? [];
-    const held = gesture.ends;
-
-    /*
-     * The first frame asks the handles where this segment's corners go; every frame
-     * after writes the two entries that answer produced. Asking again would be
-     * asking about a route this same drag has already moved, which inserts a
-     * third corner and a fourth.
-     */
-    const written = held
-      ? {
-          via: declared.map((corner, index) =>
-            held.includes(index)
-              ? gesture.isHorizontal
-                ? { x: corner.x, y: across }
-                : { x: across, y: corner.y }
-              : corner,
-          ),
-          ends: held,
-        }
-      : (() => {
-          const handle = segmentHandleAt(gesture.edgeId, gesture.segment);
-          return handle ? viaWithSegmentAt(declared, handle, across) : undefined;
-        })();
-    if (!written) return;
-
-    const label = "moved edge";
-    design
-      .getState()
-      .dispatch(
-        { op: "setEdgeRoute", edgeId: gesture.edgeId, route: { ...route, via: written.via } },
-        label,
-        { coalesceKey: gesture.coalesceKey },
-      );
-
-    interaction.getState().setGesture({ ...gesture, ends: written.ends });
-  };
-
-  /**
-   * The segment is put down, so the corners it flattened come out.
-   *
-   * Under the drag's own `coalesceKey`, which makes this the last frame of that
-   * one command rather than a second entry: undo takes the route back to where
-   * the drag found it, in one step, and a history full of "moved edge" followed
-   * by "moved edge" never appears.
-   */
-  const settleSegment = (
-    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
-  ) => {
-    const document = design.getState().design;
-    const route = document.routes?.[gesture.edgeId];
-    const declared = route?.via;
-    if (!declared?.length) return;
-
-    const attachment = documentEdgeAnchors(document, components).get(gesture.edgeId);
-    if (!attachment) return;
-
-    const via = settledVia(attachment, declared);
-    if (via.length === declared.length) return;
-
-    const settled: EdgeRoute = { ...route };
-    if (via.length === 0) delete settled.via;
-    else settled.via = via;
-
-    design
-      .getState()
-      .dispatch(
-        settled.from === undefined && settled.to === undefined && settled.via === undefined
-          ? { op: "unsetEdgeRoute", edgeId: gesture.edgeId }
-          : { op: "setEdgeRoute", edgeId: gesture.edgeId, route: settled },
-        "moved edge",
-        { coalesceKey: gesture.coalesceKey },
-      );
+    if (next !== candidateNode) setCandidateNode(next);
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -651,7 +576,7 @@ export function attachViewportControls({
      * Snapped to the same ladder a dragged node snaps to, so a node you place
      * and a node you move land on coordinates that can agree.
      */
-    if (gesture.kind === "placing") {
+    if (gesture.kind === "node") {
       if (!onBoardSurface(event)) return;
 
       const at = groundUnderPointer(event);
@@ -711,12 +636,14 @@ export function attachViewportControls({
 
     // Only the two that track a screen point. `placing` tracks a WORLD one and
     // is written where the projector is, and `idle` has nothing to update.
-    if (gesture.kind === "connect" || gesture.kind === "marquee") {
+    if (gesture.kind === "newEdge" || gesture.kind === "marquee") {
+      if (gesture.kind === "newEdge") holdCandidateNode(point);
       setGesture({ ...gesture, toScreen: point });
       return;
     }
 
-    if (gesture.kind === "reconnect") {
+    if (gesture.kind === "edgeEnd") {
+      holdCandidateNode(point);
       setGesture({ ...gesture, toScreen: point });
       return;
     }
@@ -724,8 +651,8 @@ export function attachViewportControls({
     if (gesture.kind === "bend") dragSegment(gesture, point);
   };
 
-  const finishConnect = (
-    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "connect" }>,
+  const finishNewEdge = (
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "newEdge" }>,
     point: Point,
   ) => {
     const document = design.getState().design;
@@ -793,8 +720,8 @@ export function attachViewportControls({
    * and the loose line stays drawn under the dialog. Anywhere else is an
    * abandonment, and abandoning is doing nothing, because nothing was written.
    */
-  const finishReconnect = (
-    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "reconnect" }>,
+  const finishEdgeEnd = (
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "edgeEnd" }>,
     point: Point,
   ) => {
     const document = design.getState().design;
@@ -825,7 +752,7 @@ export function attachViewportControls({
      *
      * The board already draws a node's four candidate anchors while an edge is
      * in the air — `graph-layer` puts a dot on each side of every card the
-     * moment `isConnecting` is true, which a held end makes true. So the sides
+     * moment `isHolding` is true, which a held end makes true. So the sides
      * are on screen, and dropping on one is a thing somebody did on purpose.
      *
      * The nearest FACE was the first rule and it was wrong in the way that
@@ -892,13 +819,13 @@ export function attachViewportControls({
     // `connect` decides for itself whether the gesture is over: released on a
     // node it is, and released on empty board it lives on while the palette
     // answers what the edge should reach.
-    if (gesture.kind === "connect") {
-      finishConnect(gesture, localPoint(event));
+    if (gesture.kind === "newEdge") {
+      finishNewEdge(gesture, localPoint(event));
       return;
     }
 
-    if (gesture.kind === "reconnect") {
-      finishReconnect(gesture, localPoint(event));
+    if (gesture.kind === "edgeEnd") {
+      finishEdgeEnd(gesture, localPoint(event));
       return;
     }
 
@@ -930,6 +857,14 @@ export function attachViewportControls({
       groups: gesture.base.groups,
     });
   };
+
+  const { dragSegment, settleSegment } = segmentDragging({
+    design,
+    interaction,
+    components,
+    projector,
+    snappedGround,
+  });
 
   const onWheel = (event: WheelEvent) => {
     // Scrolling a long insertion menu should scroll the menu, not fly the board

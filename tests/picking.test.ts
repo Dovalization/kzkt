@@ -663,7 +663,7 @@ describe("nearestCandidate", () => {
 /**
  * Whether a card offers its four sides to the pointer.
  *
- * `graph-layer` paints them on `isConnecting || isAddressed`, and this had only
+ * `graph-layer` paints them on `isHolding || isAddressed`, and this had only
  * the second half — while a gesture CLEARS the hover, so mid-drag nothing was
  * addressed at all. Four dots on every card on the board and not one of them
  * hittable, which is the exact disagreement `BoardShowing` exists to prevent.
@@ -688,7 +688,9 @@ describe("candidate anchors while an edge is in the air", () => {
     const projector = projectorAt(1);
     const at = anchorPixel(design, projector, "middle", "top");
 
-    expect(pickAt(design, REGISTRY, projector, at, { isConnecting: true })).toMatchObject({
+    expect(
+      pickAt(design, REGISTRY, projector, at, { isHolding: true, candidateNode: "middle" }),
+    ).toMatchObject({
       kind: "port",
       nodeId: "middle",
       anchorSide: "top",
@@ -712,7 +714,16 @@ describe("candidate anchors while an edge is in the air", () => {
     const at = anchorPixel(design, projector, "middle", "top");
 
     expect(
-      pickAt(design, REGISTRY, projector, { x: at.x + 8, y: at.y }, { isConnecting: true }),
+      pickAt(
+        design,
+        REGISTRY,
+        projector,
+        { x: at.x + 8, y: at.y },
+        {
+          isHolding: true,
+          candidateNode: "middle",
+        },
+      ),
     ).toMatchObject({ kind: "port", anchorSide: "top" });
   });
 });
@@ -774,7 +785,10 @@ describe("offering ports near the pointer", () => {
     if (!top) throw new Error("top should be a candidate");
 
     expect(
-      pickAt(design, REGISTRY, projector, projector.project(top.point), { isConnecting: true }),
+      pickAt(design, REGISTRY, projector, projector.project(top.point), {
+        isHolding: true,
+        candidateNode: "right",
+      }),
     ).toMatchObject({ kind: "port", nodeId: "right", anchorSide: "top" });
   });
 });

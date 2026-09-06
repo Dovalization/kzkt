@@ -5,7 +5,7 @@ import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { segmentHandles } from "./edge-bends";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
-import { candidateAnchors, candidateSlots, offersPorts } from "./edge-slots";
+import { candidateAnchors, candidateSlots } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
@@ -56,13 +56,13 @@ export interface BoardShowing {
    * Whether an edge is in the air, so every card offers its four sides.
    *
    * **`graph-layer` draws them on the same condition, and that is the whole
-   * point.** Its rule is `isConnecting || isAddressed`; this had only the second
+   * point.** Its rule is `isHolding || isAddressed`; this had only the second
    * half, and a gesture CLEARS the hover — so while an edge was being dragged,
    * four dots were painted on every card on the board and not one of them could
    * be hit. Dots everywhere, targets nowhere: the pointer and the eye
    * disagreeing, which is the thing this type exists to stop.
    */
-  isConnecting?: boolean;
+  isHolding?: boolean;
   /**
    * Whether a card offers its port dots at all.
    *
@@ -74,6 +74,16 @@ export interface BoardShowing {
    * on working in Edit, which is where somebody is tuning the numbers.
    */
   offersPortDots?: boolean;
+  /**
+   * The one node offering its ports, while a line is in the air.
+   *
+   * Each node used to answer `offersPorts` for itself, so every node the
+   * pointer was near offered at once — up to three across the corpus starters,
+   * and a quarter of the positions on `feed.read-path`. It is decided once now,
+   * and it HOLDS: `candidateNodeAt` has the two thresholds and why there are
+   * two. `board-view` draws on this same field.
+   */
+  candidateNode?: string;
   /**
    * The marks each edge is DRAWING, in the order they are drawn.
    *
@@ -114,9 +124,11 @@ export const boardShowing = (
   selection: {
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
-    isConnecting?: boolean;
+    isHolding?: boolean;
     /** Layout only — see `BoardShowing.offersPortDots`. */
     offersPortDots?: boolean;
+    /** The one node offering its ports — see `BoardShowing.candidateNode`. */
+    candidateNode?: string;
   },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
@@ -143,10 +155,11 @@ export const boardShowing = (
   if (!drawsFigures(tier))
     return {
       placingEdges: selection.edges,
-      isConnecting: selection.isConnecting === true,
+      isHolding: selection.isHolding === true,
       ...(selection.offersPortDots === undefined
         ? {}
         : { offersPortDots: selection.offersPortDots }),
+      ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
     };
 
   const addressed = new Set(selection.nodes);
@@ -162,7 +175,7 @@ export const boardShowing = (
     ),
     addressed,
     edgeMarks,
-    isConnecting: selection.isConnecting === true,
+    isHolding: selection.isHolding === true,
     ...(selection.offersPortDots === undefined ? {} : { offersPortDots: selection.offersPortDots }),
   };
 };
@@ -465,7 +478,7 @@ export function pickAt(
          */
         showing.offersPortDots === false
           ? []
-          : showing.isConnecting === true && offersPorts(position, world, projector)
+          : showing.isHolding === true && showing.candidateNode === node.id
             ? candidateSlots(design, endpointLookup, node.id)
             : showing.addressed?.has(node.id) === true
               ? candidateAnchors(endpointLookup, node.id)

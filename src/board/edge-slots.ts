@@ -72,7 +72,7 @@ export const candidateSlots = (
   const at = lookup(nodeId)?.position;
   if (!at) return [];
 
-  const carried = claimSides(design, lookup).reduce<Map<Side, number>>(
+  const alreadyOnSide = claimSides(design, lookup).reduce<Map<Side, number>>(
     (counted, claim) =>
       claim.nodeId === nodeId
         ? counted.set(claim.side, (counted.get(claim.side) ?? 0) + 1)
@@ -81,7 +81,7 @@ export const candidateSlots = (
   );
 
   return (["top", "right", "bottom", "left"] as Side[]).flatMap((side) =>
-    sideSlots(at, side, (carried.get(side) ?? 0) + 1).map((point) => ({ side, point })),
+    sideSlots(at, side, (alreadyOnSide.get(side) ?? 0) + 1).map((point) => ({ side, point })),
   );
 };
 
@@ -130,6 +130,17 @@ export const candidateAnchors = (
 const REVEAL_REACH = 72;
 
 /**
+ * How far the pointer must go before that node gives the ports back up.
+ *
+ * Looser than `REVEAL_REACH`, and the gap between them is the whole point. With
+ * one threshold, the pointer tracking along a boundary crosses it over and over
+ * and the ports blink; with two, entering is a decision and leaving is a
+ * separate, later one. Half again is enough to cover the wobble of a hand
+ * holding a drag without letting a node hold ports it is nowhere near.
+ */
+const RELEASE_REACH = REVEAL_REACH * 1.5;
+
+/**
  * Whether a card is close enough to the pointer to be worth offering.
  *
  * **Every card wearing every port is the state this exists to stop.** During a
@@ -141,9 +152,14 @@ const REVEAL_REACH = 72;
  * The renderer and the hit test both ask, which is the whole point — a card
  * drawn without ports must not quietly keep them as targets.
  */
-export const offersPorts = (position: Point, pointer: Point, projector: Projector): boolean => {
+export const offersPorts = (
+  position: Point,
+  pointer: Point,
+  projector: Projector,
+  screenReach: number = REVEAL_REACH,
+): boolean => {
   const box = nodeBounds(position);
-  const reach = REVEAL_REACH / projector.scaleAt(position);
+  const reach = screenReach / projector.scaleAt(position);
 
   return (
     pointer.x >= box.minX - reach &&
@@ -151,4 +167,45 @@ export const offersPorts = (position: Point, pointer: Point, projector: Projecto
     pointer.y >= box.minY - reach &&
     pointer.y <= box.maxY + reach
   );
+};
+
+/**
+ * The one node offering its ports while a line is in the air.
+ *
+ * **One, and it stays the one.** Each node used to answer `offersPorts` for
+ * itself, so every node whose reach the pointer was inside offered at once —
+ * measured across the corpus starters at up to three nodes and, on
+ * `feed.read-path`, a quarter of every position where any node offered at all.
+ * A dozen dots of which one can take the drop says nothing about where the edge
+ * is going, and the marks compete with the line that does.
+ *
+ * The second half is that it HOLDS. `holding` is whichever node answered last,
+ * and it keeps the ports while the pointer stays inside `RELEASE_REACH` — a
+ * looser bound than the one that won them. One threshold made tracking along a
+ * boundary blink the ports on and off; two make entering and leaving separate
+ * decisions, which is what draw.io's `currentFocusArea` buys and the reason it
+ * keeps one shape focused rather than re-deciding per frame.
+ *
+ * Nearest by CENTRE among the newcomers. Boxes are one size here, so centre and
+ * edge rank them the same — and the tie a centre distance cannot break is two
+ * nodes stacked exactly, which is not a board anybody is aiming at.
+ */
+export const candidateNodeAt = (
+  positions: ReadonlyMap<string, Point>,
+  pointer: Point,
+  projector: Projector,
+  current: string | undefined,
+): string | undefined => {
+  const held = current === undefined ? undefined : positions.get(current);
+  if (held && offersPorts(held, pointer, projector, RELEASE_REACH)) return current;
+
+  return [...positions].reduce<{ id: string; away: number } | undefined>(
+    (nearest, [id, position]) => {
+      if (!offersPorts(position, pointer, projector)) return nearest;
+
+      const away = Math.hypot(position.x - pointer.x, position.y - pointer.y);
+      return nearest && nearest.away <= away ? nearest : { id, away };
+    },
+    undefined,
+  )?.id;
 };

@@ -69,8 +69,8 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 /** What the renderer draws as a ghost, or nothing while no component is carried. */
-const carriedComponent = (gesture: Gesture): { component: string; at: Point } | undefined =>
-  gesture.kind === "placing" ? { component: gesture.component, at: gesture.at } : undefined;
+const heldComponent = (gesture: Gesture): { component: string; at: Point } | undefined =>
+  gesture.kind === "node" ? { component: gesture.component, at: gesture.at } : undefined;
 
 /**
  * Whether an END is looking for a side to land on.
@@ -81,8 +81,26 @@ const carriedComponent = (gesture: Gesture): { component: string; at: Point } | 
  * gestures, which is what keeps the dots the eye sees and the targets the
  * pointer takes one set.
  */
-const isAiming = (gesture: Gesture): boolean =>
-  gesture.kind === "connect" || gesture.kind === "reconnect";
+/**
+ * Whether the board is holding something the document does not have yet.
+ *
+ * All three gestures that put something in the air: a new edge pulled from a
+ * port, an end lifted off an existing one, and a component held from the
+ * palette. What it gates is that the board draws the arrangement the drop
+ * WOULD leave rather than the one it has.
+ *
+ * It was two predicates under two names — `isConnecting` on the hit test's side
+ * and `isAiming` on the renderer's — computing the identical expression in two
+ * files. One concept spelled two ways across exactly the two halves that have
+ * to agree about what is drawn and what is hittable is the drift `BoardShowing`
+ * exists to stop.
+ *
+ * `isHolding` rather than `isHolding` because `holding` is one of the three
+ * kinds it covers, and an umbrella must not be named after one of its members —
+ * which is what `isConnecting` did, silently including `reconnect`.
+ */
+const isHolding = (gesture: Gesture): boolean =>
+  gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "node";
 
 /**
  * The edge whose own line is hidden while one of its ends is being held.
@@ -92,10 +110,10 @@ const isAiming = (gesture: Gesture): boolean =>
  * was asked for. Missing the second left the old connection drawn beside the
  * one being aimed, which is the thing hiding it exists to prevent.
  */
-const reconnectingEdge = (gesture: Gesture): string | undefined => {
-  if (gesture.kind === "reconnect") return gesture.edgeId;
+const heldEdge = (gesture: Gesture): string | undefined => {
+  if (gesture.kind === "edgeEnd") return gesture.edgeId;
 
-  return gesture.kind === "placing" ? gesture.from?.repoints?.edgeId : undefined;
+  return gesture.kind === "node" ? gesture.from?.repoints?.edgeId : undefined;
 };
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
@@ -120,7 +138,7 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
  * card, which is the only reason it was survivable. `board-preview.test.ts`
  * samples a grid and asserts they agree.
  *
- * `{ isConnecting: true }` is the whole of the showing it needs, and that is a
+ * `{ isHolding: true }` is the whole of the showing it needs, and that is a
  * fact rather than a shortcut: an anchor is only hittable within
  * `CANDIDATE_REACH` of itself, which is 11 screen pixels, while `offersPorts`
  * covers the card grown by 72 — so anywhere a candidate can be hit, the
@@ -134,7 +152,7 @@ const anchorUnder = (
   projector: Projector,
 ): { node: string; point: Point; side: EdgeSide } | undefined => {
   const hit = pickAt(design, components, projector, projector.project(world), {
-    isConnecting: true,
+    isHolding: true,
   });
 
   return hit?.kind === "port"
@@ -237,7 +255,7 @@ const aimingState = (
   };
 
   const from =
-    gesture.kind === "connect"
+    gesture.kind === "newEdge"
       ? {
           node: gesture.fromNode,
           side: gesture.fromSide,
@@ -255,7 +273,7 @@ const aimingState = (
         }
       : // An end picked up off an existing edge draws the same line from the end
         // that stayed put — the third gesture to share this shape.
-        gesture.kind === "reconnect"
+        gesture.kind === "edgeEnd"
         ? {
             node: gesture.anchorNode,
             side: gesture.anchorSide,
@@ -269,7 +287,7 @@ const aimingState = (
               },
             }),
           }
-        : gesture.kind === "placing" && gesture.from
+        : gesture.kind === "node" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
   if (!from?.toWorld) return { pending: undefined, aimed: undefined, phantom: undefined };
@@ -299,11 +317,11 @@ const aimingState = (
         if (id === PENDING_TARGET && "phantom" in from && from.phantom)
           return { position: from.phantom, component: undefined };
         return lookup(id);
-      }).get(gesture.kind === "reconnect" ? gesture.edgeId : PENDING_EDGE)
+      }).get(gesture.kind === "edgeEnd" ? gesture.edgeId : PENDING_EDGE)
     : undefined;
 
   const anchor = pulled
-    ? { point: gesture.kind === "reconnect" ? pulled.to : pulled.from }
+    ? { point: gesture.kind === "edgeEnd" ? pulled.to : pulled.from }
     : candidateAnchors(() => ({ position, component }), from.node).find(
         (each) => each.side === from.side,
       );
@@ -486,7 +504,7 @@ export function Board() {
       : undefined;
   };
 
-  const placeCarried = useCallback(
+  const placeHeld = useCallback(
     (
       componentId: string,
       at: Point,
@@ -625,10 +643,11 @@ export function Board() {
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         ...aimingState(gesture, designStore, components, toProjector(framed ?? camera)),
-        isAiming: isAiming(gesture),
-        reconnecting: reconnectingEdge(gesture),
+        isHolding: isHolding(gesture),
+        reconnecting: heldEdge(gesture),
         mode: interaction.getState().mode,
-        placing: carriedComponent(gesture),
+        candidateNode: interaction.getState().candidateNode,
+        placing: heldComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -670,15 +689,20 @@ export function Board() {
        * never reached the loop. Every control it gates simply never drew.
        */
       if (state.mode !== previous.mode) update({ mode: state.mode });
+      // Its own comparison for the reason `mode` has one: it changes without
+      // the gesture changing — the pointer crosses from one node's reach into
+      // another's while the drag goes on being the same drag.
+      if (state.candidateNode !== previous.candidateNode)
+        update({ candidateNode: state.candidateNode });
 
       if (state.gesture === previous.gesture) return;
 
       update({
         marquee: marqueeRect(state.gesture),
         ...aimingState(state.gesture, designStore, components, toProjector(state.camera)),
-        isAiming: isAiming(state.gesture),
-        reconnecting: reconnectingEdge(state.gesture),
-        placing: carriedComponent(state.gesture),
+        isHolding: isHolding(state.gesture),
+        reconnecting: heldEdge(state.gesture),
+        placing: heldComponent(state.gesture),
       });
     });
 
@@ -700,7 +724,7 @@ export function Board() {
         // gesture is left standing, so the dangling line stays drawn under it.
         interaction.getState().setPaletteOpen(true);
       },
-      onPlaced: placeCarried,
+      onPlaced: placeHeld,
     });
 
     // Window-scoped, because nothing on the board can hold focus — a listener
@@ -735,14 +759,14 @@ export function Board() {
       void pending.then((created) => created.destroy());
       view.current = null;
     };
-  }, [designStore, interaction, placeCarried]);
+  }, [designStore, interaction, placeHeld]);
 
   return (
     <BoardContextMenu hostRef={hostRef}>
       <StatusBadgeTooltip hostRef={hostRef} />
       <EdgeOverlayPanel hostRef={hostRef} />
       <ScenarioLog />
-      <ComponentPalette onPlace={placeCarried} />
+      <ComponentPalette onPlace={placeHeld} />
     </BoardContextMenu>
   );
 }

@@ -197,7 +197,7 @@ describe("dismissing the palette", () => {
   const pulling = () => {
     const store = createInteractionStore();
     store.getState().setGesture({
-      kind: "connect",
+      kind: "newEdge",
       fromNode: "api",
       fromPort: "calls",
       fromSide: "right",
@@ -220,14 +220,14 @@ describe("dismissing the palette", () => {
     // one dismissal that is not an abandonment.
     const store = pulling();
     store.getState().setGesture({
-      kind: "placing",
+      kind: "node",
       component: "storage.sql",
       at: { x: 0, y: 0 },
       from: { node: "api", port: "calls", side: "right" },
     });
     store.getState().setPaletteOpen(false);
 
-    expect(store.getState().gesture).toMatchObject({ kind: "placing", component: "storage.sql" });
+    expect(store.getState().gesture).toMatchObject({ kind: "node", component: "storage.sql" });
   });
 
   it("leaves an idle board alone", () => {

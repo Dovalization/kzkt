@@ -86,11 +86,11 @@ export type Gesture =
       coalesceKey: string;
     }
   /**
-   * Pulling an edge out of an output port. Held until release, which is what
-   * decides whether it becomes a connection or an insertion.
+   * A new edge in hand, pulled out of an output port. Held until release, which
+   * is what decides whether it becomes a connection or an insertion.
    */
   | {
-      kind: "connect";
+      kind: "newEdge";
       fromNode: string;
       fromPort: string;
       /**
@@ -122,7 +122,7 @@ export type Gesture =
       landsAt?: Point;
     }
   /**
-   * Carrying a component that has not been placed yet.
+   * A node in hand, which the document does not have yet.
    *
    * **The one gesture here that outlives the pointer.** Every other kind is held
    * between a down and an up; this one is armed by choosing a row in the palette
@@ -138,7 +138,7 @@ export type Gesture =
    * have nowhere to put a nudge.
    */
   | {
-      kind: "placing";
+      kind: "node";
       component: string;
       at: Point;
       /**
@@ -152,7 +152,7 @@ export type Gesture =
       from: PlacementSource | undefined;
     }
   /**
-   * One end of an existing edge, picked up and following the pointer.
+   * One end of an existing edge in hand, lifted off and following the pointer.
    *
    * **Nothing is written until it lands**, which is the rule node placement
    * already follows and the reason a dismissal can put the edge back: the
@@ -165,7 +165,7 @@ export type Gesture =
    * gesture outlives the pointer the way `placing` does.
    */
   | {
-      kind: "reconnect";
+      kind: "edgeEnd";
       edgeId: string;
       /** The end being moved. The other stays where it is. */
       end: "from" | "to";
@@ -274,6 +274,14 @@ export interface InteractionState {
    */
   framingRequest: number;
   selection: Selection;
+  /**
+   * The one node offering its ports while a line is in the air.
+   *
+   * State rather than a predicate, because it HOLDS: which node answered last
+   * is what decides whether it goes on answering. `candidateNodeAt` has the two
+   * thresholds and why there are two.
+   */
+  candidateNode: string | undefined;
   /**
    * Layout or Edit — see `docs/UI.md` §6.
    *
@@ -401,6 +409,7 @@ export interface InteractionState {
   setCostRate: (rate: number | undefined) => void;
   setRunning: (running: boolean) => void;
   setSelection: (selection: Selection) => void;
+  setCandidateNode: (nodeId: string | undefined) => void;
   setMode: (mode: BoardMode) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
@@ -479,6 +488,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       camera,
       framingRequest: 0,
       selection: EMPTY_SELECTION,
+      candidateNode: undefined,
       mode: "layout",
       hovered: undefined,
       trafficFactor: 1,
@@ -529,13 +539,20 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
       setRunning: (running) => set({ isRunning: running }),
       setSelection: (selection) => set({ selection }),
+      setCandidateNode: (nodeId) => set({ candidateNode: nodeId }),
       /*
        * Changing mode ends any gesture. A half-dragged node finishing under
        * different rules is not a state anybody means to reach.
        */
       setMode: (mode) => set({ mode, gesture: IDLE }),
       setHovered: (hovered) => set({ hovered }),
-      setGesture: (next) => set({ gesture: next }),
+      /*
+       * A gesture ending gives the ports back. `candidateNode` only means
+       * anything while a line is in the air, and one left standing would hold
+       * a node's ports open after the drag that opened them had finished.
+       */
+      setGesture: (next) =>
+        set({ gesture: next, ...(next.kind === "idle" ? { candidateNode: undefined } : {}) }),
       setSnapStep: (step) => set({ snapStep: step }),
       setKeepsRoutesOnMove: (keep) => set({ keepsRoutesOnMove: keep }),
 
@@ -555,7 +572,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setPaletteOpen: (open) =>
         set({
           isPaletteOpen: open,
-          ...(!open && get().gesture.kind === "connect" ? { gesture: IDLE } : {}),
+          ...(!open && get().gesture.kind === "newEdge" ? { gesture: IDLE } : {}),
         }),
 
       setPreviewedComponent: (componentId) => set({ previewedComponent: componentId }),

@@ -38,7 +38,7 @@ import type { PlacementSource } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
-/** What `board.tsx` does with a chosen component — see its `placeCarried`. */
+/** What `board.tsx` does with a chosen component — see its `placeHeld`. */
 type PlaceComponent = (
   componentId: string,
   at: Point,
@@ -225,10 +225,10 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * reader who picks one gets a rule finding rather than a refusal.
    */
   const pulledEdge = useInteraction((state) =>
-    state.gesture.kind === "connect" ? state.gesture : undefined,
+    state.gesture.kind === "newEdge" ? state.gesture : undefined,
   );
   const heldEnd = useInteraction((state) =>
-    state.gesture.kind === "reconnect" ? state.gesture : undefined,
+    state.gesture.kind === "edgeEnd" ? state.gesture : undefined,
   );
 
   /*
@@ -427,7 +427,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     setMode("layout");
 
     setGesture({
-      kind: "placing",
+      kind: "node",
       component: component.id,
       at: { x: camera.focusX, y: camera.focusY },
       // The end that asked the question comes along, so positioning the node
