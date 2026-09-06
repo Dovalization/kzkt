@@ -487,6 +487,28 @@ export function attachKeyboardControls({
      * Enter in the inspector's name field is somebody committing a name, and a
      * mode that stole it would be worse than not having a shortcut.
      */
+    /*
+     * `1` is Layout and `2` is Edit — `docs/UI.md` §6.
+     *
+     * Direct selection rather than one key that toggles: it is Blender's own
+     * vocabulary for picking a sub-mode, it survives a third mode if one ever
+     * appears, and a toggle has a state the reader has to track where a direct
+     * key does not.
+     *
+     * **Not `Tab`, and that is a constraint rather than a preference.** In a
+     * browser `Tab` is focus traversal; taking it breaks keyboard navigation,
+     * and the story suite runs axe at `test: "error"`. Blender is not in a
+     * browser and can afford it.
+     *
+     * Below the typing guard, so a `1` in the inspector's timeout field is a
+     * digit. Bare digits are exactly the keys a text field owns.
+     */
+    if (event.key === "1" || event.key === "2") {
+      event.preventDefault();
+      interaction.getState().setMode(event.key === "1" ? "layout" : "edit");
+      return;
+    }
+
     if (event.key === "Enter") {
       const { selection, setEditingRoute } = interaction.getState();
       const [only] = [...selection.edges];

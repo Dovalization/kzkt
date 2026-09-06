@@ -577,6 +577,7 @@ export function Board() {
         isAiming: isAiming(gesture),
         reconnecting: reconnectingEdge(gesture),
         editingRoute: interaction.getState().editingRoute,
+        mode: interaction.getState().mode,
         placing: carriedComponent(gesture),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
@@ -617,6 +618,7 @@ export function Board() {
         isAiming: isAiming(state.gesture),
         reconnecting: reconnectingEdge(state.gesture),
         editingRoute: state.editingRoute,
+        mode: state.mode,
         placing: carriedComponent(state.gesture),
       });
     });

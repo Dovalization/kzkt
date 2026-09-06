@@ -149,9 +149,17 @@ export function attachViewportControls({
         : new Set([...selection.edges].filter((edgeId) => edgeId !== held));
 
     const { editingRoute } = interaction.getState();
+    // No handle is offered where none is drawn — `renderEdges` gates on the
+    // same thing, and a control the eye cannot see must never be a target.
+    const controls = arrangesGeometry();
 
     return boardShowing(
-      { ...selection, edges: placing, isConnecting, ...(editingRoute ? { editingRoute } : {}) },
+      {
+        ...selection,
+        edges: controls ? placing : new Set<string>(),
+        isConnecting,
+        ...(controls && editingRoute ? { editingRoute } : {}),
+      },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
       nodeFindings(),
@@ -239,6 +247,15 @@ export function attachViewportControls({
    * and did nothing.
    */
   const onBoardSurface = (event: Event) => event.target instanceof HTMLCanvasElement;
+
+  /**
+   * Whether this mode moves things, which is the whole of what Edit takes away.
+   *
+   * Selection, panning, zooming and the replica stepper are untouched: looking
+   * is not arranging, and a replica count is a value rather than a position.
+   * `docs/UI.md` §6.
+   */
+  const arrangesGeometry = () => interaction.getState().mode === "layout";
 
   /**
    * Where the pointer is on the board, on the grid.
@@ -359,7 +376,7 @@ export function attachViewportControls({
      * the same rule a carried component follows, and what lets a dismissal put
      * the edge back by doing nothing at all.
      */
-    if (hit.kind === "edgeEnd") {
+    if (hit.kind === "edgeEnd" && arrangesGeometry()) {
       const edge = design.getState().design.edges.find((each) => each.id === hit.edgeId);
       const anchorNode = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
       // The side the edge already leaves the OTHER end by, so the line being
@@ -383,7 +400,7 @@ export function attachViewportControls({
      * A bend, picked up. Unlike an end, this writes as it moves — see the
      * gesture's own note for why a route cannot be previewed any other way.
      */
-    if (hit.kind === "edgeBend") {
+    if (hit.kind === "edgeBend" && arrangesGeometry()) {
       const handle = runHandle(hit.edgeId, hit.run);
       if (!handle) return;
 
@@ -408,7 +425,8 @@ export function attachViewportControls({
        * needs no timer and no second listener — and it runs AFTER the selection
        * above, which is what clears any previous mode before this one is set.
        */
-      if (event.detail >= 2) interaction.getState().setEditingRoute(hit.edgeId);
+      if (event.detail >= 2 && arrangesGeometry())
+        interaction.getState().setEditingRoute(hit.edgeId);
       return;
     }
 
@@ -421,7 +439,7 @@ export function attachViewportControls({
     // the node case below and selects the node, which is the honest reading of
     // the gesture: edges are pulled from the side that calls, and grabbing the
     // receiving end is how you miss a small target, not a second way to wire.
-    if (hit.kind === "port" && hit.side === "out") {
+    if (hit.kind === "port" && hit.side === "out" && arrangesGeometry()) {
       interaction.getState().setGesture({
         kind: "connect",
         fromNode: hit.nodeId,
@@ -457,7 +475,14 @@ export function attachViewportControls({
       crypto.randomUUID(),
     );
     setSelection(outcome.selection);
-    if (outcome.gesture) setGesture(outcome.gesture);
+    /*
+     * The selection lands in both modes; the DRAG does not.
+     *
+     * In Edit a click picks a subject to tune rather than picking a thing up —
+     * `docs/UI.md` §6 — which also ends the standing annoyance of nudging a node
+     * when you meant to click it.
+     */
+    if (outcome.gesture && arrangesGeometry()) setGesture(outcome.gesture);
   };
 
   /** A right-click addresses what it lands on; `context-target` decides what that is. */

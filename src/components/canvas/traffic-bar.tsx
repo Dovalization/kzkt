@@ -5,6 +5,7 @@ import { Frame, Pause, Play, Timer, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -16,6 +17,8 @@ import { LiveFigure } from "./live-figure";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { SweepTransport } from "./sweep-transport";
 import { TrafficControl } from "./traffic-control";
+
+import type { BoardMode } from "@/board/store";
 
 /**
  * What is going in, what is coming out, and what the tool makes of it — left to
@@ -42,6 +45,8 @@ const NOTHING_MEASURED = "—";
 export function TrafficBar() {
   const interaction = useInteractionStore();
   const isRunning = useInteraction((state) => state.isRunning);
+  const mode = useInteraction((state) => state.mode);
+  const setMode = useInteraction((state) => state.setMode);
   const solution = useSolution();
   const { design, workload } = useSolveInput();
   const isMeasurable = carriesItsTraffic(design, workload);
@@ -51,6 +56,33 @@ export function TrafficBar() {
 
   return (
     <header className="traffic-bar flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2">
+      {/*
+        First in reading order, because it governs everything after it — which is
+        where Blender puts its mode selector, in the header directly above the
+        thing the mode is about. `docs/UI.md` §6.
+
+        A segmented control rather than a dropdown: two options, both visible,
+        one click to change. A dropdown for two items hides one of them.
+
+        The digits are printed on the segments, which is the half that makes a
+        key learnable — the key alone is a secret.
+      */}
+      <SegmentedControl
+        value={mode}
+        onValueChange={(next) => {
+          setMode(next as BoardMode);
+        }}
+        aria-label="Board mode"
+        className="shrink-0"
+      >
+        <SegmentedControlItem value="layout">
+          Layout <Kbd>1</Kbd>
+        </SegmentedControlItem>
+        <SegmentedControlItem value="edit">
+          Edit <Kbd>2</Kbd>
+        </SegmentedControlItem>
+      </SegmentedControl>
+
       {/* Flow, not traffic — the numbers do not change when this is off, so
           the icon is a transport control and never reads as a stop button for
           the simulation. */}

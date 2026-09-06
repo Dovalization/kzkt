@@ -449,14 +449,19 @@ export const renderEdges = (
    */
   reconnecting: string | undefined,
   /**
-   * The edge whose ROUTE is being edited, which is the only one drawing runs.
+   * Which edge controls to draw, if any.
    *
-   * Selection draws the two ends; a route can have a dozen runs, and a bar on
-   * each turns a line into a control panel the moment anybody clicks it. So the
-   * fine controls wait to be asked for — the shape Excalidraw's line editor has,
-   * and the reason it can afford to show every point.
+   * `editingRoute` is the edge whose route is open, and the only one drawing
+   * runs: selection draws the two ends, while a route can have a dozen runs and
+   * a bar on each turns a line into a control panel the moment anybody clicks
+   * it. So the fine controls wait to be asked for — the shape Excalidraw's line
+   * editor has, and the reason it can afford to show every point.
+   *
+   * `enabled` is off in Edit, where the board is read-only as geometry. Both
+   * halves of that have to be here rather than only in the hit test: a handle
+   * drawn on a board that will not move is a control that does nothing.
    */
-  editingRoute: string | undefined,
+  controls: { editingRoute: string | undefined; enabled: boolean },
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -635,7 +640,9 @@ export const renderEdges = (
 
   // Bends first, so an end handle sitting near one is the mark on top — it is
   // the control with somewhere else to go, and the hit test prefers it too.
-  renderRunHandles(graphics, projector, design, attachments, editingRoute);
+  if (!controls.enabled) return;
+
+  renderRunHandles(graphics, projector, design, attachments, controls.editingRoute);
   renderEndHandles(graphics, projector, attachments, controlled);
 };
 

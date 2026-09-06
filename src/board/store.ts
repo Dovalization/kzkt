@@ -54,6 +54,15 @@ export interface PlacementSource {
   repoints?: { edgeId: string; end: "from" | "to" };
 }
 
+/**
+ * Which mode the board is in — see `docs/UI.md` §6.
+ *
+ * Two, deliberately. A third was proposed (Simulation) and dissolved: its
+ * controls are present in every mode, so it was not a state anybody was in or
+ * out of.
+ */
+export type BoardMode = "layout" | "edit";
+
 /** Nothing in progress, and the only gesture that is a constant. */
 const IDLE = { kind: "idle" } as const;
 
@@ -250,6 +259,20 @@ export interface InteractionState {
   /** The edge whose route is being edited — see `setEditingRoute`. */
   editingRoute: string | undefined;
   /**
+   * Layout or Edit — see `docs/UI.md` §6.
+   *
+   * **In Edit the board is read-only as GEOMETRY and live as an instrument.**
+   * Nodes do not drag, edges do not reconnect or reroute; a click picks a
+   * subject to tune rather than picking a thing up. What does NOT change is the
+   * board itself: it stays fully lit and fully live, because Edit is where
+   * somebody changes a number and wants to see what happens, and dimming it
+   * would hide the feedback that makes the edit worth making.
+   *
+   * Panning, zooming and the replica stepper work in both — looking is not
+   * arranging, and a replica count is a value rather than a position.
+   */
+  mode: BoardMode;
+  /**
    * What the pointer is over. Interaction state on the same reasoning as
    * `trafficFactor` — moving a pointer across a design does not change it.
    *
@@ -376,6 +399,7 @@ export interface InteractionState {
    * state anybody means to be in.
    */
   setEditingRoute: (edgeId: string | undefined) => void;
+  setMode: (mode: BoardMode) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
@@ -454,6 +478,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       framingRequest: 0,
       selection: EMPTY_SELECTION,
       editingRoute: undefined,
+      mode: "layout",
       hovered: undefined,
       trafficFactor: 1,
       sweep: undefined,
@@ -509,6 +534,13 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
        */
       setSelection: (selection) => set({ selection, editingRoute: undefined }),
       setEditingRoute: (edgeId) => set({ editingRoute: edgeId }),
+      /*
+       * Changing mode ends any gesture and closes an open route. Both are
+       * places you are working IN a mode, and neither survives leaving it —
+       * a half-dragged node finishing under different rules is not a state
+       * anybody means to reach.
+       */
+      setMode: (mode) => set({ mode, gesture: IDLE, editingRoute: undefined }),
       setHovered: (hovered) => set({ hovered }),
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),

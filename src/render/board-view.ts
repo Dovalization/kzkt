@@ -48,6 +48,7 @@ import type { EdgeEndpoint } from "@/board/edge-geometry";
 import type { EdgeMarkKind } from "@/board/edge-marks";
 import type { EdgeSide } from "@/board/picking";
 import type { Point, Projector } from "@/board/projection";
+import type { BoardMode } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
@@ -181,6 +182,8 @@ export interface BoardViewState {
   reconnecting: string | undefined;
   /** The edge whose route is being edited — the only one drawing run handles. */
   editingRoute: string | undefined;
+  /** Layout or Edit. In Edit the board is read-only as geometry — `docs/UI.md` §6. */
+  mode: BoardMode;
   /**
    * A component being carried, drawn where it would land.
    *
@@ -373,6 +376,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     isAiming: false,
     reconnecting: undefined,
     editingRoute: undefined,
+    mode: "layout",
     placing: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
@@ -498,7 +502,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.edgeFindings,
         loop.criticalEdges,
         loop.reconnecting,
-        loop.editingRoute,
+        { editingRoute: loop.editingRoute, enabled: loop.mode === "layout" },
         loop.solution,
         loop.elapsed,
       );

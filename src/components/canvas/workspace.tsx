@@ -180,6 +180,10 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
   // between selections and lost on every reload. See `board-preferences.ts`.
   const opensOnSelect = useOpensInspectorOnSelect();
 
+  // Pinned in Edit, where the panel IS the mode — a click picks a subject to
+  // tune, and the fields it opens are the thing being tuned. `docs/UI.md` §6.
+  const isEditing = useInteraction((state) => state.mode === "edit");
+
   if (lastSubject !== hasSubject) {
     setLastSubject(hasSubject);
     setIsOpen(hasSubject && opensOnSelect);
@@ -194,7 +198,7 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
 
   return (
     <SidebarProvider
-      open={isOpen}
+      open={isOpen || isEditing}
       onOpenChange={onOpenChange}
       style={SIDEBAR_STYLE}
       className="h-full min-h-0 flex-col"

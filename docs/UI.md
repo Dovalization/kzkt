@@ -284,10 +284,58 @@ Layout, since arranging a route is arranging. It was built before this section e
 things called "mode" at different scales is a naming hazard, so the spelling is fixed here:
 **Layout and Edit are MODES; opening a route is EDITING a route, never "route mode".**
 
+### Where the switch lives, and its keys
+
+**A segmented control at the far left of the traffic bar** — the row directly above the
+board, which is where Blender puts its mode selector: first in reading order, before
+everything it governs. Two segments both visible, rather than a dropdown that hides one of
+two behind a click. `SegmentedControl` already exists and already argues in its own docstring
+why it is a radio group rather than a toggle group.
+
+**`1` selects Layout and `2` selects Edit.** Direct selection rather than one key that
+toggles: it is Blender's own vocabulary for picking a sub-mode, it survives a third mode if
+one ever appears, and a toggle has a state the reader has to track where a direct key does
+not. The digits are printed on the segments, which is the half that makes a key learnable —
+Blender's dropdown does the same job.
+
+**Not `Tab`, and that is a constraint rather than a preference.** In a browser `Tab` is focus
+traversal; taking it breaks keyboard navigation, and the story suite runs axe at
+`test: "error"`. Blender is not in a browser and can afford it.
+
+### The palette is in both modes, and using it switches you to Layout
+
+A mode must not gate a capability — that is the same shape as the "configure before you can
+run" step this project rules out, and somebody in Edit who wants one more node should not
+have to know about modes to get it.
+
+Arming a component moves you to Layout rather than placing it from Edit, which keeps the
+invariant rather than breaking it: by the time a ghost is following the pointer you ARE
+arranging, so the click that puts it down means what Layout says a click means. The cost is
+one jarring moment — a pinned inspector un-pins — and that is worth less than a shortcut
+that does nothing in half the app.
+
+### Edit keeps the board, live and fully lit
+
+Dimming it fails the same test that killed the auto-pause. Edit is where somebody changes a
+service time and wants to see what happens, and the board is where "what happens" is visible:
+the card's figures, the edge widths, a finding appearing. A dimmed board hides the feedback
+that makes the edit worth making.
+
+What changes instead is what earns Edit its keep: **the board is read-only as GEOMETRY and
+live as an INSTRUMENT.** Nodes do not drag, edges do not reconnect or reroute, and the
+inspector is pinned open rather than following the selection. A click picks a subject to
+tune instead of picking a thing up — the sharp difference the mode test demands — and it
+ends the standing annoyance of nudging a node when you meant to click it.
+
+Layout is the exact mirror: geometry live, inspector receding to selection-driven, palette
+prominent. Panning, zooming and the replica stepper work in both, because looking is not
+arranging and a replica count is a value rather than a position.
+
 ### Not yet decided
 
-- Where the mode switch lives, and its keys. Blender uses Tab to toggle and a header
-  dropdown to see; both halves matter, because the dropdown is what makes the key learnable.
-- Whether the palette is Layout-only. It places components, which is arranging — but a reader
-  in Edit who wants one more node should not have to change mode to get it.
-- Whether Edit needs the board at all, or is a panel over a dimmed one.
+- Whether Layout should also freeze the things Edit owns, mirroring the other way. Today it
+  does not: every field the inspector shows is editable in both, and only geometry is gated.
+  The asymmetry may be right — a number is a smaller commitment than a position — but it has
+  not been argued.
+- Whether a mode belongs to the reader or the document. It is per-browser today, like the
+  panel states, on the reading that it is a way of working rather than a property of a design.

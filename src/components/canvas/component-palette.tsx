@@ -366,7 +366,18 @@ function PaletteBody() {
    * never looked. The first pointer MOVE takes it from there.
    */
   const carry = (component: ComponentDefinition) => {
-    const { camera, setGesture, setPaletteOpen } = interaction.getState();
+    const { camera, setGesture, setPaletteOpen, setMode } = interaction.getState();
+
+    /*
+     * Choosing a component puts you in Layout, wherever you were.
+     *
+     * A mode must not gate a capability, and somebody in Edit who wants one more
+     * node should not have to know about modes to get it. Switching rather than
+     * refusing keeps the invariant instead of breaking it: by the time a ghost
+     * is following the pointer you ARE arranging, so the click that puts it down
+     * means what Layout says a click means. `docs/UI.md` §6.
+     */
+    setMode("layout");
 
     setGesture({
       kind: "placing",
