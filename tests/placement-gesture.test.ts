@@ -201,6 +201,7 @@ describe("dismissing the palette", () => {
       fromNode: "api",
       fromPort: "calls",
       fromSide: "right",
+      fromScreen: { x: 10, y: 10 },
       toScreen: { x: 10, y: 10 },
     });
     store.getState().setPaletteOpen(true);

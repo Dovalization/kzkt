@@ -1,6 +1,5 @@
 import { Application, Container, Graphics } from "pixi.js";
 
-import { ARROW_REACH, connectArrows } from "@/board/connect-arrows";
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { candidateAnchors, candidateSlots, offersPorts } from "@/board/edge-slots";
@@ -17,8 +16,10 @@ import {
 } from "@/board/node-frame";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
+import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
+import { easeOutBack } from "./animation/easing";
 import { renderBoard } from "./board-layer";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { edgeBadges, renderEdges } from "./edge-layer";
@@ -37,8 +38,8 @@ import { themeColour, waitForTheme } from "./theme";
 import {
   asyncIcon,
   awaitedIcon,
-  connectArrowIcon,
   findingIcon,
+  growIcon,
   type PooledIcon,
   renderIcons,
   rowIcon,
@@ -217,6 +218,20 @@ export interface BoardView {
 }
 
 /** Longest interval a single frame may advance the animation clock by. */
+/**
+ * How long a port dot takes to come forward, in milliseconds.
+ *
+ * Short enough to feel like the dot answering the pointer rather than a
+ * transition being played at you — past about 150ms a hover response starts
+ * reading as lag on the way in and as a smear on the way out. `easeOutBack`
+ * spends most of it in the first third, so it lands sooner than the number
+ * looks.
+ */
+const PORT_FOCUS_MS = 90;
+
+/** The four sides a dot can sit on, so the ease can step every one each frame. */
+const PORT_SIDES: readonly EdgeSide[] = ["top", "right", "bottom", "left"];
+
 const MAX_FRAME_MS = 100;
 
 /**
@@ -271,6 +286,33 @@ interface LoopState extends BoardViewState {
   destroyed: boolean;
   /** Animation time in seconds — scaled, so it is not wall-clock elapsed. */
   elapsed: number;
+  /**
+   * How addressed each port dot is, 0 to 1, eased toward the one under the
+   * pointer — see `PORT_FOCUS_MS`.
+   *
+   * Keyed by SIDE alone rather than by node and side. Only one card shows its
+   * dots at a time, so the map describes that card, and moving between two
+   * cards' same-side dots carries the focus across rather than dipping. Keying
+   * by node would grow a map entry per card ever hovered, to express a
+   * transition nobody is looking at.
+   */
+  portFocus: Map<EdgeSide, number>;
+  /**
+   * Which card `portFocus` describes, kept until its dots have settled back.
+   *
+   * Dropping it with the hover would leave the fade-out with no card to draw on
+   * — a dot that had grown would blink away at full size instead of receding.
+   */
+  focusedNode: string | undefined;
+  /**
+   * Wall clock of the previous frame of ANY kind, which is what the hover ease
+   * advances on.
+   *
+   * Deliberately not `lastFrameAt`, which only ticks while the flow is running
+   * — the dots have to ease on a board that is paused, which is most of the
+   * time somebody is arranging one.
+   */
+  hoverFrameAt: number | undefined;
   /** Timestamp of the previous animated frame, absent while paused. */
   lastFrameAt: number | undefined;
 }
@@ -353,15 +395,15 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
   /**
-   * The growth arrows, in their own layer ABOVE the cards.
+   * The plus inside a hovered port dot, in its own layer ABOVE the cards.
    *
-   * They sit outside the card they belong to, so drawing them into that card's
-   * own stage would put them under whatever neighbour happens to be painted
-   * later — which is the one card an arrow is most likely to be near.
+   * At most one is ever drawn. Its own layer rather than the node's stage
+   * because a dot sits ON the card boundary, so a neighbour painted later would
+   * cover it — which is exactly where a dot most often is.
    */
-  const connectIcons = new Container();
-  const connectPool = new Map<string, PooledIcon>();
-  world.addChild(board, groups, stacks, edges, edgeLabels, edgeIcons, nodes, connectIcons, overlay);
+  const growIcons = new Container();
+  const growPool = new Map<string, PooledIcon>();
+  world.addChild(board, groups, stacks, edges, edgeLabels, edgeIcons, nodes, growIcons, overlay);
   app.stage.addChild(world);
 
   /**
@@ -398,6 +440,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     marquee: undefined,
     isAnimating: () => false,
     elapsed: 0,
+    portFocus: new Map(),
+    focusedNode: undefined,
+    hoverFrameAt: undefined,
     lastFrameAt: undefined,
   };
 
@@ -422,6 +467,50 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.elapsed += delta / 1000;
     }
     loop.lastFrameAt = isAnimating ? timestamp : undefined;
+
+    /*
+     * The port dots ease on their OWN clock, which runs whether or not the
+     * simulation does.
+     *
+     * `elapsed` above is the flow clock and stops when the flow stops — a
+     * deliberate thing, and the wrong thing here: arranging a board is exactly
+     * when the ticker is off and exactly when these dots are being pointed at.
+     * So this measures wall time between frames of any kind, clamped for the
+     * same backgrounded-tab reason.
+     */
+    const hoverDelta =
+      loop.hoverFrameAt === undefined ? 0 : Math.min(timestamp - loop.hoverFrameAt, MAX_FRAME_MS);
+    loop.hoverFrameAt = timestamp;
+
+    // Only at rest and only in Layout: mid-connect every card offers ports, and
+    // picking one of them out would be answering a question nobody asked.
+    const isFocusable = loop.hovered?.kind === "port" && loop.mode === "layout" && !loop.isAiming;
+    const focusedSide =
+      isFocusable && loop.hovered?.kind === "port" ? loop.hovered.side : undefined;
+    /*
+     * The card the eased values belong to, which OUTLIVES the hover.
+     *
+     * Held until every dot has settled back to zero rather than dropped the
+     * moment the pointer leaves — otherwise the fade out has nowhere to be
+     * drawn, and a dot that grew would vanish at full size instead of receding.
+     */
+    const isStillEasing = [...loop.portFocus.values()].some((focus) => focus > 0);
+    if (focusedSide !== undefined && loop.hovered?.kind === "port")
+      loop.focusedNode = loop.hovered.id;
+    else if (!isStillEasing) loop.focusedNode = undefined;
+    const focusedNode = loop.focusedNode;
+
+    const step = hoverDelta / PORT_FOCUS_MS;
+    const isSettling = PORT_SIDES.map((side) => {
+      const target = side === focusedSide ? 1 : 0;
+      const current = loop.portFocus.get(side) ?? 0;
+      if (current === target) return false;
+
+      const next =
+        current < target ? Math.min(target, current + step) : Math.max(target, current - step);
+      loop.portFocus.set(side, next);
+      return next !== target;
+    }).some(Boolean);
 
     // `app.screen` is the view rectangle in stage coordinates, which is what
     // Graphics draws in. `renderer.width` is device pixels and would put the
@@ -524,6 +613,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
         : loop.selection,
       hoveredNodeId(loop.hovered),
+      // The card whose dots are eased, and how far each has come. `focusedSide`
+      // above decides WHICH dot; this hands the whole card its four values, so
+      // the three that are receding recede on the same frame.
+      focusedNode === undefined ? undefined : { nodeId: focusedNode, byside: loop.portFocus },
       loop.isAiming,
       loop.nodeFindings,
       tier,
@@ -630,37 +723,41 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
 
     /*
-     * The four directions the hovered card can grow in.
+     * The plus inside the dot under the pointer, and never more than one.
      *
-     * Gated on the same reading `boardShowing` gives the hit test — hover alone,
-     * never mid-connect, Layout only — because a plus the eye cannot see must
-     * never be a target, and one it can see must always be. `connectArrows` is
-     * the same function both call, so the two cannot drift.
-     *
-     * The subject is the ARROW rather than the node: four of them share one
-     * container, so the id has to separate them, and a card whose free sides
-     * change keeps the pooled `Graphics` for the sides that did not.
+     * Gated on exactly what `renderNodes` grew the dot on, because the two are
+     * one mark: a plus drawn where no dot grew would sit outside it, and a dot
+     * grown with no plus in it is a bigger dot that says nothing.
      */
-    const growing =
-      loop.design !== undefined && loop.mode === "layout" && !loop.isAiming
-        ? hoveredNodeId(loop.hovered)
+    /*
+     * The plus in the dot that is coming forward, and never more than one.
+     *
+     * It rides the SAME eased value the dot's radius does, so the glyph grows
+     * out of the dot instead of appearing on top of an already-grown one — and
+     * on the way out it shrinks back to nothing rather than blinking off. Below
+     * a hair it is not drawn at all, which is what evicts the pooled `Graphics`
+     * once the dot is home.
+     */
+    const grown = PORT_SIDES.map((side) => ({ side, focus: loop.portFocus.get(side) ?? 0 })).find(
+      ({ focus }) => focus > 0.01,
+    );
+    const grownAt =
+      grown && focusedNode !== undefined && loop.design
+        ? toCandidates(focusedNode).find(({ side }) => side === grown.side)?.point
         : undefined;
 
     renderIcons(
-      () => connectIcons,
-      connectPool,
-      loop.design && growing !== undefined && drawsFigures(tier)
-        ? connectArrows(loop.design, growing).map((arrow) => ({
-            id: `${growing}\u0000${arrow.side}`,
-            arrow,
-          }))
-        : [],
-      ({ arrow }) => [
+      () => growIcons,
+      growPool,
+      grownAt && grown ? [{ id: "grow", at: grownAt, focus: grown.focus }] : [],
+      ({ at, focus }) => [
         {
-          slot: "grow",
-          icon: connectArrowIcon(),
-          centre: projector.project(arrow.at),
-          radius: Math.max(3, ARROW_REACH * projector.scaleAt(arrow.at)),
+          slot: "plus",
+          icon: growIcon(),
+          centre: projector.project(at),
+          // The same curve the dot's own radius takes, so the glyph grows OUT of
+          // the dot rather than racing it.
+          radius: Math.max(1, PORT_RADIUS * projector.scaleAt(at) * easeOutBack(focus)),
         },
       ],
     );
@@ -710,7 +807,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
     app.render();
 
-    if (isAnimating) requestRender();
+    // Either clock can want the next frame. The hover ease is the one that runs
+    // on a stopped board, which is what makes it visible at all.
+    if (isAnimating || isSettling) requestRender();
   };
 
   function requestRender(): void {

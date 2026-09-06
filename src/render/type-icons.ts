@@ -4,7 +4,6 @@ import {
   Ban,
   Boxes,
   CircleDashed,
-  CirclePlus,
   Clock,
   Cloud,
   Copy,
@@ -15,6 +14,7 @@ import {
   Hourglass,
   Layers,
   Plug2,
+  Plus,
   PowerOff,
   Radio,
   RotateCwFadingClock,
@@ -552,24 +552,25 @@ export const asyncIcon = (): ResolvedIcon =>
 export const awaitedIcon = (): ResolvedIcon => badgeIcon("hourglass", Hourglass as IconNode);
 
 /**
- * The plus on a card's growth arrow — `connectArrows`.
+ * The plus inside the port dot under the pointer.
  *
- * A PLUS rather than an arrow, and the board is why. Four things already mean
- * something here that an arrow would collide with: an edge's own arrowhead says
- * which way traffic runs, and a mark beside a card that looks like one would be
- * read as an edge before it was read as a control. A plus says "add one", and
- * where it sits says which way — which is the whole of what the arrow was
- * carrying, split across the two channels that already exist.
+ * **A plus rather than an arrow, and the board is why.** Four things here
+ * already mean something an arrow would collide with — chiefly an edge's own
+ * arrowhead, which says which way traffic runs — so a directional glyph beside a
+ * card gets read as an edge before it gets read as a control. A plus says "add
+ * one", and which dot it is in says which way. draw.io draws a triangle for this
+ * and can afford to: its arrows also DRAG to aim, so direction is half of what
+ * they do. Ours is the other gesture on a dot that already drags.
  *
- * draw.io draws a directional triangle here, and can afford to: its arrows also
- * DRAG to aim at an existing shape, so direction is genuinely half of what they
- * do. Ours only ever add.
+ * `Plus` rather than `CirclePlus`: the dot IS the circle.
  *
- * `canvas-port-out` is the port colour, deliberately — a plus is the other thing
- * you can start a connection from, and the two reading as one family is right.
+ * The card FILL rather than the port colour, because it is drawn on the dot and
+ * has to come off it — the dot is already `canvas-port-out`, so the glyph is the
+ * dark it sits against everywhere else on the board.
  */
-export const connectArrowIcon = (): ResolvedIcon => ({
-  name: "circle-plus",
-  node: CirclePlus as IconNode,
-  colour: "canvas-port-out",
+export const growIcon = (): ResolvedIcon => ({
+  name: "plus",
+  node: Plus as IconNode,
+  colour: "canvas-node-fill",
+  strokeWidth: BADGE_STROKE_WIDTH,
 });

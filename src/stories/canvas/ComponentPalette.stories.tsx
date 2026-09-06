@@ -42,8 +42,8 @@ const meta = {
   component: ComponentPalette,
   tags: ["autodocs"],
   decorators: [boardHost(), canvasHarness({ paletteOpen: true })],
-  // Only the growth-arrow path calls it — every story here arms a carry
-  // instead, which goes through the gesture and needs nothing passed in.
+  // Only a clicked port dot calls it — every story here arms a carry instead,
+  // which goes through the gesture and needs nothing passed in.
   args: { onPlace: () => undefined },
 } satisfies Meta<typeof ComponentPalette>;
 

@@ -293,6 +293,7 @@ function Seed({
         fromNode: connectingFrom.node,
         fromPort: connectingFrom.port,
         fromSide: connectingFrom.side,
+        fromScreen: { x: 40, y: 40 },
         toScreen: { x: 40, y: 40 },
       });
     }

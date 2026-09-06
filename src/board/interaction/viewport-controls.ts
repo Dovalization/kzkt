@@ -2,12 +2,12 @@ import { nodeById } from "kzkt/design/lookup";
 import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
-import { connectArrows } from "@/board/connect-arrows";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
 import { candidateAnchors } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
+import { landingSpot } from "@/board/grow-node";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import { pinEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
@@ -21,7 +21,6 @@ import {
   pickAt,
   toScreenRect,
 } from "@/board/picking";
-import { outPortKey } from "@/board/port-geometry";
 import { createProjector, type Point } from "@/board/projection";
 import {
   EMPTY_SELECTION,
@@ -160,14 +159,6 @@ export function attachViewportControls({
         ...selection,
         edges: controls ? placing : new Set<string>(),
         isConnecting,
-        // `board-view` draws them on this exact reading. Spelled at both call
-        // sites rather than derived inside `boardShowing`, because the mode is
-        // the caller's to know and a plus drawn where none is offered — or
-        // offered where none is drawn — is the failure this type exists to stop.
-        ...(() => {
-          const growing = controls && !isConnecting ? hoveredNodeId(hovered) : undefined;
-          return growing === undefined ? {} : { growing };
-        })(),
       },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
@@ -421,35 +412,6 @@ export function attachViewportControls({
       return;
     }
 
-    /*
-     * A growth arrow, clicked: the same question a port drag asks, already
-     * answered except for the component.
-     *
-     * It arms the identical `connect` gesture a drag would leave standing on
-     * empty board, and hands it to `onEdgeReleased` — so the palette opens with
-     * the same `askingEnd`, ranks by the same port's `accepts`, and produces the
-     * same commands. What the arrow adds is `landsAt`, which is the aiming step
-     * a drag makes you do by hand and this one does not need.
-     */
-    if (hit.kind === "connectArrow" && arrangesGeometry()) {
-      const document = design.getState().design;
-      const arrow = connectArrows(document, hit.nodeId).find(({ side }) => side === hit.side);
-      const node = document.nodes.find((each) => each.id === hit.nodeId);
-      const port = outPortKey(node ? components.get(node.component) : undefined);
-      if (!arrow || port === undefined) return;
-
-      interaction.getState().setGesture({
-        kind: "connect",
-        fromNode: hit.nodeId,
-        fromPort: port,
-        fromSide: hit.side,
-        toScreen: projector().project(arrow.lands),
-        landsAt: arrow.lands,
-      });
-      onEdgeReleased();
-      return;
-    }
-
     if (hit.kind === "edge" || hit.kind === "edgeBadge") {
       interaction.getState().setSelection(selectEdge(hit.edgeId));
       return;
@@ -470,6 +432,7 @@ export function attachViewportControls({
         fromNode: hit.nodeId,
         fromPort: hit.port,
         fromSide: hit.anchorSide,
+        fromScreen: point,
         toScreen: point,
       });
       return;
@@ -762,7 +725,32 @@ export function attachViewportControls({
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "connect" }>,
     point: Point,
   ) => {
-    const target = pickAt(design.getState().design, components, projector(), point, showing());
+    const document = design.getState().design;
+    const target = pickAt(document, components, projector(), point, showing());
+
+    /*
+     * Let go without ever moving: the dot was CLICKED, not dragged.
+     *
+     * The other half of what a port dot does — a drag says what an edge should
+     * reach, a click says the same about a node that is not there yet, and the
+     * side clicked is where it goes. The palette answers which component either
+     * way; what a click adds is `landsAt`, the aiming step a drag makes you do
+     * by hand. `grow-node.ts` has the reasoning and the collision rule.
+     *
+     * A blocked direction falls through to the ordinary release, so the palette
+     * still opens and you place the answer yourself. That is deliberately the
+     * same outcome as before rather than a refusal: a dot that sometimes does
+     * nothing is worse than one that sometimes asks where.
+     */
+    const travelled = Math.hypot(point.x - gesture.fromScreen.x, point.y - gesture.fromScreen.y);
+    if (travelled <= MOVE_THRESHOLD) {
+      const lands = landingSpot(document, gesture.fromNode, gesture.fromSide);
+      if (lands) {
+        interaction.getState().setGesture({ ...gesture, landsAt: lands });
+        onEdgeReleased();
+        return;
+      }
+    }
 
     // Onto a node connects; onto empty board asks for a new one. That second
     // path is the primary way nodes get added, so it must not read as a failed

@@ -101,16 +101,23 @@ export type Gesture =
        * is the only part of a drag that is a decision rather than a gesture.
        */
       fromSide: EdgeSide;
+      /**
+       * Where the drag began, which is what tells a drag from a CLICK.
+       *
+       * A dot does both — drag to aim an edge at something, click to grow a node
+       * off that side — and the two are one gesture until the pointer either
+       * moves or does not. `grow-node.ts` has what the click does.
+       */
+      fromScreen: Point;
       toScreen: Point;
       /**
        * Where the new node goes, when the gesture already knows.
        *
        * A DRAG does not: the answer is wherever the pointer is let go, and the
        * palette then arms a carry so the node follows the pointer until a click
-       * commits it. A growth arrow does — that is the whole of what an arrow is
-       * — so the palette places straight into this instead of arming, and the
-       * one click on the plus plus the one on a component is the whole
-       * interaction. `connectArrows`.
+       * commits it. A CLICK on a port dot does — the side it was on is the
+       * direction — so the palette places straight into this instead of arming,
+       * and the dot plus a component is the whole interaction. `grow-node.ts`.
        */
       landsAt?: Point;
     }

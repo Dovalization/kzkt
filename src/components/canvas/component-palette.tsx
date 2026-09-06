@@ -50,9 +50,9 @@ export interface ComponentPaletteProps {
   /**
    * Where a chosen component actually gets written.
    *
-   * Only the growth-arrow path calls it. Every other route ARMS a carry and the
-   * board's own click commits it, which is why this took no prop until now —
-   * an arrow has already decided where, so there is no click left to wait for.
+   * Only a clicked port dot calls it. Every other route ARMS a carry and the
+   * board's own click commits it, which is why this took no prop until now — a
+   * clicked dot has already decided where, so there is no click left to wait for.
    */
   onPlace: PlaceComponent;
 }
@@ -267,9 +267,10 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   /*
    * Where the node goes, when the question already carried an answer.
    *
-   * Only a growth arrow sets it, and it changes what choosing a row DOES — so
-   * the footer has to say so too, or the palette promises a step it will not
-   * take. `connectArrows`.
+   * Only a CLICK on a port dot sets it — a drag from the same dot does not, its
+   * answer being wherever the pointer was let go. It changes what choosing a row
+   * DOES, so the footer has to say so too, or the palette promises a step it
+   * will not take. `grow-node.ts`.
    */
   const landsWhereAsked = pulledEdge?.landsAt;
 
@@ -398,13 +399,13 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     const { camera, setGesture, setPaletteOpen, setMode } = interaction.getState();
 
     /*
-     * A growth arrow already decided where, so there is nothing left to aim.
+     * A clicked dot already decided where, so there is nothing left to aim.
      *
-     * The only path that skips the carry, and the reason the arrow is worth
-     * having: a drag asks the palette what to reach and then makes you place
-     * the answer, where an arrow asked for a node in a direction and the
-     * direction IS the position. Arming a ghost here would hand back the job the
-     * arrow existed to remove. `connectArrows`.
+     * The only path that skips the carry, and the reason the click is worth
+     * having: a drag asks the palette what to reach and then makes you place the
+     * answer, where a click asked for a node in a direction and the direction IS
+     * the position. Arming a ghost here would hand back the job the click
+     * existed to remove. `grow-node.ts`.
      */
     if (landsWhereAsked && askingEnd) {
       setMode("layout");

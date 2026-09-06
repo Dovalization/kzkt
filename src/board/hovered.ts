@@ -19,9 +19,16 @@ import { type EdgeSide, type ScreenRect } from "@/board/picking";
 /**
  * What the pointer is over, at rest.
  *
- * Ports and steppers resolve to their node: a hover is about which THING you
- * are addressing, and the parts of a node face are not separately hoverable —
- * they are what the node reveals once you are on it.
+ * Steppers resolve to their node: a hover is about which THING you are
+ * addressing, and most of a node face is not separately hoverable — it is what
+ * the node reveals once you are on it.
+ *
+ * **An OUT port is the exception, and it earned it by growing a second
+ * gesture.** It used to resolve to its node like the rest, which was right while
+ * a dot did one thing: you dragged from it, and a drag says which dot it started
+ * on by starting there. A click does not — it has to be told, before it happens,
+ * that this dot will do something — so the dot has to be able to say it is the
+ * one under the pointer. `grow-node.ts` has what the click does.
  *
  * **Every `screen` below is the MARK's own box, snapshotted at hover-enter.**
  * Never the pointer, which was tried and jitters — entering one disc from the
@@ -55,6 +62,13 @@ export type Hovered =
   /** A badge in a node's status badge row, and the box it occupies. */
   | { kind: "badge"; id: string; index: number; screen: ScreenRect }
   /**
+   * One OUT port dot on a card. `id` is the NODE's.
+   *
+   * No `screen`, because it raises no tooltip — what it changes is how the dot
+   * itself is drawn, which happens in world space with everything else.
+   */
+  | { kind: "port"; id: string; side: EdgeSide }
+  /**
    * A disc on an edge — its worst finding, or its mode.
    *
    * `id` is the EDGE's. `mark` names WHICH disc rather than indexing a row: the
@@ -81,7 +95,12 @@ export const sameHovered = (left: Hovered | undefined, right: Hovered | undefine
   // crossing from an edge's mode disc to its finding disc left the first
   // tooltip up, naming the mark the pointer had already left.
   (left?.kind === "edgeBadge" ? left.mark : undefined) ===
-    (right?.kind === "edgeBadge" ? right.mark : undefined);
+    (right?.kind === "edgeBadge" ? right.mark : undefined) &&
+  // Four dots on ONE card, so the node id alone cannot tell them apart. Without
+  // this, crossing from a card's right dot to its top one would leave the plus
+  // in the dot the pointer had already left.
+  (left?.kind === "port" ? left.side : undefined) ===
+    (right?.kind === "port" ? right.side : undefined);
 
 /**
  * Which node a hover is ON, whether the pointer is over the card or one of its badges.
@@ -103,8 +122,11 @@ export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined 
   if (!hovered) return undefined;
 
   switch (hovered.kind) {
+    // A dot belongs to its card, so pointing at one keeps the card addressed —
+    // which is what goes on drawing the other three dots to point at next.
     case "node":
     case "badge":
+    case "port":
       return hovered.id;
     case "edge":
     case "edgeBadge":
