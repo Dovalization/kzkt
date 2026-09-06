@@ -1,7 +1,9 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { candidateAnchors } from "@/board/edge-slots";
+import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { designWithPendingEnd } from "@/board/edge-preview";
+import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, nearestCandidate, pickAt } from "@/board/picking";
@@ -132,5 +134,77 @@ describe("the line's target and the drop's target", () => {
     const disagreements = grid().filter((world) => byAnchorsOnly(world) !== target(world));
 
     expect(disagreements.length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * The dots a card offers while a line is in the air, against where that line's
+ * edges actually land.
+ *
+ * Four things have to name the same points: the dots drawn on the card, the
+ * edges drawn to it, the pending line's own end, and what the release writes.
+ * Three of them already agreed; the dots were drawn from the design the drop
+ * WOULD leave, and `candidateSlots` models "one more edge than there are" — so
+ * on that design the pending edge was counted twice.
+ */
+describe("the dots on the card being aimed at", () => {
+  const receiving: Design = {
+    schema: "sdc/design@1",
+    title: "Aim",
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "api", component: "compute.app_server", replicas: 1 },
+      { id: "queue", component: "queue.broker", replicas: 1 },
+    ],
+    edges: [{ id: "e1", from: { node: "client" }, to: { node: "queue" }, mode: "sync", fanout: 1 }],
+    layout: { client: { x: -600, y: 0 }, api: { x: -600, y: -300 }, queue: { x: 0, y: 0 } },
+  };
+
+  const lookupIn = (document: Design): EndpointLookup => {
+    const positions = resolvePositions(document);
+    return (id) => {
+      const position = positions.get(id);
+      const node = document.nodes.find((each) => each.id === id);
+      return position && node ? { position, component: REGISTRY.get(node.component) } : undefined;
+    };
+  };
+
+  const landed = {
+    edgeId: undefined,
+    end: "to" as const,
+    anchor: { node: "api", port: "calls", side: "right" as const },
+    onto: { node: "queue", side: "left" as const },
+  };
+
+  const leftSlots = (document: Design) =>
+    candidateSlots(document, lookupIn(document), "queue")
+      .filter(({ side }) => side === "left")
+      .map(({ point }) => point.y)
+      .sort((one, other) => one - other);
+
+  it("names the same points the aimed design's edges attach at", () => {
+    const aimed = designWithPendingEnd(receiving, landed);
+    const arriving = [...resolveEdgeAnchors(aimed, lookupIn(aimed)).values()]
+      .filter((attachment) => attachment.toSide === "left")
+      .map((attachment) => attachment.to.y)
+      .sort((one, other) => one - other);
+
+    expect(arriving).toHaveLength(2);
+    expect(leftSlots(receiving)).toEqual(arriving);
+  });
+
+  it("offers one dot per edge the drop would leave, and no more", () => {
+    // One already there plus the one being added. A third stands for an edge
+    // nobody is adding, and there is nowhere for it to land.
+    expect(leftSlots(receiving)).toHaveLength(2);
+  });
+
+  it("would double-count if it read the design the drop leaves", () => {
+    /*
+     * The witness. `candidateSlots` adds one for the edge being added, so on a
+     * design where that edge already exists it adds a second — which is the
+     * three-dots-for-two-edges the board was drawing.
+     */
+    expect(leftSlots(designWithPendingEnd(receiving, landed))).toHaveLength(3);
   });
 });

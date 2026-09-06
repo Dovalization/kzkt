@@ -533,9 +533,22 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // Which sides each node offers a drag from. Lazy per node: only an
     // addressed card draws them, and on a board of twenty nodes that is one.
     const toCandidates = (nodeId: string): { side: EdgeSide; point: Point }[] => {
-      // The design the drag would leave, so the dots are the arrangement the
-      // edges around them are already drawn in.
-      const design = loop.aimed ?? loop.design;
+      /*
+       * The design AS IT IS, never the one the drag would leave.
+       *
+       * `candidateSlots` already models the arrangement after one more edge —
+       * one slot per edge on the side, plus one for the edge being added — so
+       * handing it `loop.aimed`, where the pending edge is already an edge,
+       * counts that edge twice. On a card with one edge on its left it drew
+       * three dots at −18 / 0 / +18 while the edges themselves attached at
+       * −12 / +12, so the highlighted dot sat between the two the line could
+       * actually land on and a third stood for an edge nobody was adding.
+       *
+       * The current design gives −12 / +12: the same points the aimed design's
+       * edges attach at, and the same point `pickAt` resolves. All four agree
+       * again — the dots, the drawn edges, the line's end, and the drop.
+       */
+      const design = loop.design;
       if (!design) return [];
 
       const lookup = (id: string): EdgeEndpoint | undefined => {
