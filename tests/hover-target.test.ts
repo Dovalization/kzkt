@@ -50,7 +50,14 @@ const board = (): Design => ({
 });
 
 const hoverAt = (design: Design, point: Point, showing: BoardShowing = {}) =>
-  hoveredAt(design, REGISTRY, PROJECTOR, point, showing);
+  hoveredAt(
+    pickAt(design, REGISTRY, PROJECTOR, point, showing),
+    design,
+    REGISTRY,
+    PROJECTOR,
+    point,
+    showing,
+  );
 
 /** The screen point over a node's own centre. */
 const overNode = (design: Design, id: string): Point => {

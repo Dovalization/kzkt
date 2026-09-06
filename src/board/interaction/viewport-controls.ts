@@ -31,7 +31,7 @@ import {
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
 import { dragTarget, nodeDragCommands } from "./drag-nodes";
-import { hoveredAt } from "./hover-target";
+import { boardCursor, hoveredAt } from "./hover-target";
 import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
@@ -400,15 +400,12 @@ export function attachViewportControls({
      * gesture's own note for why a route cannot be previewed any other way.
      */
     if (hit.kind === "edgeBend" && arrangesGeometry()) {
-      const handle = runHandle(hit.edgeId, hit.run);
-      if (!handle) return;
-
       interaction.getState().setGesture({
         kind: "bend",
         edgeId: hit.edgeId,
         run: hit.run,
         ends: undefined,
-        isHorizontal: handle.isHorizontal,
+        isHorizontal: hit.isHorizontal,
         coalesceKey: crypto.randomUUID(),
       });
       return;
@@ -663,9 +660,24 @@ export function attachViewportControls({
       // committed to something, and a face swapping its controls in under a drag
       // would move the target out from under the hand holding it.
       const point = onBoardSurface(event) ? localPoint(event) : undefined;
-      const next = point
-        ? hoveredAt(design.getState().design, components, projector(), point, showing())
+      /*
+       * One pick, two readings. The panel and the cursor are the same question
+       * asked twice — what is under the pointer — and picking again to ask the
+       * second half would double the walk at pointer rate.
+       */
+      const hit = point
+        ? pickAt(design.getState().design, components, projector(), point, showing())
         : undefined;
+
+      // Straight onto the element rather than through the store: it is not board
+      // state, nothing else reads it, and routing it through React would put a
+      // re-render on every pointer move to set a style the DOM can set itself.
+      host.style.cursor = arrangesGeometry() ? boardCursor(hit) : "default";
+
+      const next =
+        point && hit
+          ? hoveredAt(hit, design.getState().design, components, projector(), point, showing())
+          : undefined;
       // Compared rather than written every move: this fires at pointer rate, and
       // an unconditional `set` would re-render the React tree a hundred times a
       // second to store the value it already held.

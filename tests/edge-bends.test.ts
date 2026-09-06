@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
 import { edgePath } from "@/board/edge-geometry";
+import { boardCursor } from "@/board/interaction/hover-target";
+import { pickAt } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { Point } from "@/board/projection";
@@ -343,5 +345,43 @@ describe("settling a route once the run is put down", () => {
 
   it("leaves a route nobody bent alone", () => {
     expect(settledIn([])).toEqual([]);
+  });
+});
+
+describe("the cursor a run bar asks for", () => {
+  const runCursor = (run: number) => {
+    const document = design();
+    const handle = handlesIn(document)[run];
+    if (!handle) throw new Error("the fixture offered no such run");
+
+    return {
+      isHorizontal: handle.isHorizontal,
+      cursor: boardCursor(
+        pickAt(document, REGISTRY, projector, projector.project(handle.at), {
+          placingEdges: new Set(["api-db"]),
+        }),
+      ),
+    };
+  };
+
+  it("says which way a run moves, not which way it lies", () => {
+    // The bar already draws the axis the run runs along; the cursor is the other
+    // half — a horizontal run only moves up and down, so it takes `row-resize`.
+    const runs = handlesIn(design()).map((_, index) => runCursor(index));
+
+    expect(runs.length).toBeGreaterThan(1);
+    runs.forEach(({ isHorizontal, cursor }) => {
+      expect(cursor).toBe(isHorizontal ? "row-resize" : "col-resize");
+    });
+  });
+
+  it("offers both, so the two are not one constant wearing two names", () => {
+    const cursors = new Set(handlesIn(design()).map((_, index) => runCursor(index).cursor));
+
+    expect(cursors).toEqual(new Set(["row-resize", "col-resize"]));
+  });
+
+  it("says nothing over a bare stretch of board", () => {
+    expect(boardCursor(undefined)).toBe("default");
   });
 });

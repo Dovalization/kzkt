@@ -229,7 +229,20 @@ export type Hit =
    * a run's middle can fall near an endpoint on a short edge, and the end is the
    * one with somewhere else to go.
    */
-  | { kind: "edgeBend"; edgeId: string; run: number }
+  | {
+      kind: "edgeBend";
+      edgeId: string;
+      run: number;
+      /**
+       * Which way the run lies, and so which way a drag moves it.
+       *
+       * On the hit rather than looked up again by whoever needs it: the picker
+       * held the handle to decide this was a hit at all, and both readers — the
+       * cursor the pointer takes and the gesture a press starts — would
+       * otherwise re-resolve the same route to ask it the same question.
+       */
+      isHorizontal: boolean;
+    }
   /**
    * A group's own region, away from any node or edge — groups draw BEHIND
    * everything else, so this is the last thing checked, not the first.
@@ -555,11 +568,14 @@ const edgeBendAt = (
     const attachment = attachments.get(edgeId);
     if (!attachment) continue;
 
-    const run = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).findIndex(
+    const handles = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector);
+    const run = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
     );
-    if (run !== -1) return { kind: "edgeBend", edgeId, run };
+
+    const grabbed = handles[run];
+    if (grabbed) return { kind: "edgeBend", edgeId, run, isHorizontal: grabbed.isHorizontal };
   }
 
   return undefined;

@@ -4,7 +4,7 @@ import { documentEdgeAnchors, type EdgeAttachment } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkBounds, edgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
-import { type BoardShowing, type Hit, pickAt, toScreenRect } from "@/board/picking";
+import { type BoardShowing, type Hit, toScreenRect } from "@/board/picking";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
 import type { Hovered } from "@/board/hovered";
@@ -82,13 +82,13 @@ const projectedRect = (projector: Projector, world: WorldRect | undefined, point
  * of its own to say.
  */
 export const hoveredAt = (
+  hit: Hit | undefined,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   point: Point,
   showing: BoardShowing,
 ): Hovered | undefined => {
-  const hit = pickAt(design, components, projector, point, showing);
   /*
    * Neither a group nor a handle. A group's bare region has nothing of its own
    * to show, the same reading an empty patch of board gets; a handle is a thing
@@ -99,6 +99,27 @@ export const hoveredAt = (
     return undefined;
 
   return resolve(hit, design, components, projector, point, showing);
+};
+
+/**
+ * The cursor a hit asks the board to wear.
+ *
+ * **A run bar states its axis by lying across the run, and the cursor is the
+ * other half of that.** The bar says which way the run goes; `col-resize` and
+ * `row-resize` say which way it moves, which is the answer somebody actually
+ * wants before they press. draw.io sets exactly these two on the same control.
+ *
+ * Only the handles have anything to say, so everything else is `default`. A
+ * board that changed cursor over every card would be saying something about all
+ * of them, and the thing worth pointing out is the mark that is not obviously a
+ * control.
+ */
+export const boardCursor = (hit: Hit | undefined): string => {
+  if (hit?.kind === "edgeBend") return hit.isHorizontal ? "row-resize" : "col-resize";
+  // An end is picked UP and put somewhere, which is a grab rather than a slide.
+  if (hit?.kind === "edgeEnd") return "grab";
+
+  return "default";
 };
 
 const resolve = (
