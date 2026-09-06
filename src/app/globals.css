@@ -416,9 +416,10 @@ body {
      refuses to shrink under it, and the canvas would set a floor the column
      could not go below. */
   grid-template-columns: minmax(0, 1fr);
-  /* The traffic bar, the timeline and the status bar are all `auto`, sized by
-     their own content; the board takes what is left. */
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  /* The traffic bar and the status bar are `auto`, sized by their own content;
+     the board takes what is left. The panel at the bottom is NOT a row — it
+     shares the board's, pinned to its foot. See `.bottom-panel`. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   /* Fill the column under the header. */
   flex: 1;
@@ -486,11 +487,30 @@ body {
   grid-row: 1;
 }
 
-/* Still under the board: what is in here reads as part of it — a history of the
-   same design, and what the rules noticed about it — rather than as another
-   control surface. The timeline had this row to itself until Phase 18 gave it
-   tabs. */
+/*
+ * Over the foot of the board, not a row beneath it.
+ *
+ * What is in here reads as part of the board — a history of the same design,
+ * and what the rules noticed about it — rather than as another control surface,
+ * which is why it had a row of its own from Phase 18. Sharing the board's cell
+ * says the same thing and buys what the inspector's note above already claims
+ * for the other axis: **the canvas keeps its full height whether the panel is
+ * open or shut.**
+ *
+ * That is worth more than tidiness. A height change resizes the Pixi surface
+ * and redraws every node — and until the surface caught up, the grid stopped
+ * where the old edge had been and the space the panel gave back stayed black.
+ * A panel that never takes the height cannot leave a hole in it.
+ *
+ * `align-self: end` rather than a full-height cell with the content pushed
+ * down, so the panel is exactly as tall as it needs to be and the board is
+ * clickable everywhere above it.
+ */
 .bottom-panel {
-  grid-row: 3;
+  grid-row: 2;
+  align-self: end;
   min-height: 0;
+  /* Its own stacking context, above the canvas it now sits over. */
+  position: relative;
+  z-index: 1;
 }
