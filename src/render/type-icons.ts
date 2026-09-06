@@ -80,6 +80,9 @@ const DEFAULT_STROKE_WIDTH = 2;
 // `findingIcon`, `asyncIcon`) set this; card-face ones leave it at the default.
 const BADGE_STROKE_WIDTH = 2.5;
 
+/** The plus in a grown port dot — see `growIcon` for why it is not a hairline. */
+const GROW_STROKE_WIDTH = 2.75;
+
 export type IconNode = readonly (readonly [string, Record<string, string | number>])[];
 
 /**
@@ -572,5 +575,9 @@ export const growIcon = (): ResolvedIcon => ({
   name: "plus",
   node: Plus as IconNode,
   colour: "canvas-node-fill",
-  strokeWidth: BADGE_STROKE_WIDTH,
+  // A shade heavier than a badge's, because this one is knocked OUT of its disc
+  // rather than drawn on it — a hairline reads as a scratch on the fill. Only a
+  // shade, though: the glyph is wide, and weight on top of width reads as a
+  // button rather than a mark.
+  strokeWidth: GROW_STROKE_WIDTH,
 });

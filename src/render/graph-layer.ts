@@ -443,7 +443,7 @@ const drawCard = (
  * what actually picks this one out, so the growth only has to make room rather
  * than carry the whole signal.
  */
-const PORT_HOVER_GROWTH = 2;
+export const PORT_HOVER_GROWTH = 2;
 
 /**
  * What the other three dots fade to while one is addressed.

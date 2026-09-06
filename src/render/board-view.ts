@@ -26,6 +26,7 @@ import { edgeBadges, renderEdges } from "./edge-layer";
 import {
   type NodeStage,
   type PendingConnection,
+  PORT_HOVER_GROWTH,
   type RenderableNode,
   renderableNodes,
   renderNodes,
@@ -228,6 +229,15 @@ export interface BoardView {
  * looks.
  */
 const PORT_FOCUS_MS = 90;
+
+/**
+ * How much of the grown dot the plus fills.
+ *
+ * Against the dot rather than a fixed size, so the two cannot drift apart. Below
+ * about a half the glyph reads as a speck in a disc; at 1 it touches the edge
+ * and the disc stops reading as a surface the plus is on.
+ */
+const GROW_GLYPH_FILL = 0.75;
 
 /** The four sides a dot can sit on, so the ease can step every one each frame. */
 const PORT_SIDES: readonly EdgeSide[] = ["top", "right", "bottom", "left"];
@@ -755,9 +765,23 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           slot: "plus",
           icon: growIcon(),
           centre: projector.project(at),
-          // The same curve the dot's own radius takes, so the glyph grows OUT of
-          // the dot rather than racing it.
-          radius: Math.max(1, PORT_RADIUS * projector.scaleAt(at) * easeOutBack(focus)),
+          /*
+           * A fraction of the GROWN dot, on the same curve its radius takes —
+           * so the glyph grows out of the dot rather than racing it, and the
+           * two stay in step if either number moves.
+           *
+           * Lucide pads its 24-unit box, so a plus drawn at radius r spans
+           * closer to 1.2r than 2r. Sizing against the dot rather than against
+           * `PORT_RADIUS` is what keeps that from reading as a speck.
+           */
+          radius: Math.max(
+            1,
+            PORT_RADIUS *
+              PORT_HOVER_GROWTH *
+              GROW_GLYPH_FILL *
+              projector.scaleAt(at) *
+              easeOutBack(focus),
+          ),
         },
       ],
     );
