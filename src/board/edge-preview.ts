@@ -1,8 +1,10 @@
 import { type EndpointLookup, resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
+import { pickAt } from "@/board/picking";
 
-import type { Point } from "@/board/projection";
+import type { Point, Projector } from "@/board/projection";
 import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * The route an edge WOULD take, resolved against the design it would land in.
@@ -129,4 +131,46 @@ export const previewRoute = (
   const attachment = resolveEdgeAnchors(provisional, lookup).get(id);
 
   return attachment ? edgePath(attachment.from, attachment.to, attachment) : undefined;
+};
+
+/**
+ * The anchor the pointer is on, if it is on one.
+ *
+ * **What the line will ACTUALLY attach to, which is what a preview owes the
+ * reader.** Ended at the raw pointer, the pending line runs under the card it is
+ * aimed at and vanishes there — every card wearing dots and nothing saying which
+ * of them you are about to get. Snapped, the line jumps between anchors as the
+ * pointer crosses them, so the choice is drawn before it is made rather than
+ * discovered after the drop.
+ *
+ * **`pickAt`, which is the function the release itself calls**, on the showing
+ * the release passes. It lived in `board.tsx` and passed `{ isHolding: true }`
+ * alone, which was the whole showing it needed until a card stopped answering
+ * `offersPorts` for itself: with one node deciding, a showing that names no
+ * candidate offers no dots on any card, so this resolved a card's own face on
+ * every dot it drew and the preview never routed at all. It is here rather than
+ * beside its caller so a test can call THIS function — the hole the regression
+ * went through was a test that reimplemented the caller and passed the
+ * candidate the caller did not.
+ *
+ * `candidateNode` is the HELD one, off the store that `viewport-controls`
+ * writes on every move. Re-deriving it here would drop the hysteresis that
+ * keeps one card's ports while the pointer wanders, and the preview would
+ * disagree with the release exactly at the margins the hysteresis exists for.
+ */
+export const anchorUnder = (
+  world: Point,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  projector: Projector,
+  candidateNode: string | undefined,
+): { node: string; point: Point; side: EdgeSide } | undefined => {
+  const hit = pickAt(design, components, projector, projector.project(world), {
+    isHolding: true,
+    ...(candidateNode === undefined ? {} : { candidateNode }),
+  });
+
+  return hit?.kind === "port"
+    ? { node: hit.nodeId, point: hit.at, side: hit.anchorSide }
+    : undefined;
 };

@@ -13,6 +13,7 @@ import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, flowThrough } from "@/board/edge-geometry";
 import { edgeMarkList } from "@/board/edge-marks";
 import {
+  anchorUnder,
   designWithPendingEnd,
   PENDING_EDGE,
   PENDING_TARGET,
@@ -24,7 +25,7 @@ import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
-import { type EdgeSide, pickAt, type ScreenRect, toScreenRect } from "@/board/picking";
+import { type EdgeSide, type ScreenRect, toScreenRect } from "@/board/picking";
 import { createProjector } from "@/board/projection";
 import { selectNodes } from "@/board/store";
 import {
@@ -48,7 +49,7 @@ import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
 import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
-import type { Gesture } from "@/board/store";
+import type { Gesture, InteractionStore } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { DesignStore } from "kzkt/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -120,47 +121,6 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
   gesture.kind === "marquee" ? toScreenRect(gesture.fromScreen, gesture.toScreen) : undefined;
 
 /**
- * The anchor the pointer is on, if it is on one.
- *
- * **What the line will ACTUALLY attach to, which is what a preview owes the
- * reader.** Ended at the raw pointer, the pending line ran under the card it was
- * aimed at and vanished there — every card on the board wearing four dots and
- * nothing saying which of them you were about to get. Snapped, the line jumps
- * between anchors as the pointer crosses them, so the choice is drawn before it
- * is made rather than discovered after the drop.
- *
- * **`pickAt`, which is the function the release itself calls.** It used to walk
- * the nodes here with `candidateAnchors`, which is a DIFFERENT candidate set
- * from the one `pickAt` offers while an edge is in the air — so the two had
- * different catchment areas and disagreed on 345 of 510 sampled positions:
- * 235 where the line snapped to a card and letting go opened the palette
- * instead, 110 where a release connected with no preview drawn. Never on WHICH
- * card, which is the only reason it was survivable. `board-preview.test.ts`
- * samples a grid and asserts they agree.
- *
- * `{ isHolding: true }` is the whole of the showing it needs, and that is a
- * fact rather than a shortcut: an anchor is only hittable within
- * `CANDIDATE_REACH` of itself, which is 11 screen pixels, while `offersPorts`
- * covers the card grown by 72 — so anywhere a candidate can be hit, the
- * connecting branch has already been taken and the `addressed` fallback cannot
- * be what answers.
- */
-const anchorUnder = (
-  world: Point,
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
-  projector: Projector,
-): { node: string; point: Point; side: EdgeSide } | undefined => {
-  const hit = pickAt(design, components, projector, projector.project(world), {
-    isHolding: true,
-  });
-
-  return hit?.kind === "port"
-    ? { node: hit.nodeId, point: hit.at, side: hit.anchorSide }
-    : undefined;
-};
-
-/**
  * What the board draws while an end is in the air: the line, and the design it
  * would leave behind.
  *
@@ -188,6 +148,7 @@ const aimedAt = (
   lookup: EndpointLookup,
   projector: Projector,
   pending: Omit<PendingEnd, "onto">,
+  candidateNode: string | undefined,
 ):
   | {
       toWorld: Point;
@@ -201,7 +162,7 @@ const aimedAt = (
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
-  const anchor = anchorUnder(world, design, components, projector);
+  const anchor = anchorUnder(world, design, components, projector, candidateNode);
   /*
    * Over open board there is no route to preview and no side to arrive by — but
    * the SOURCE still re-spaces, because the edge being pulled is one more edge
@@ -233,6 +194,14 @@ const aimingState = (
   design: DesignStore,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
+  /**
+   * The store the gesture writes, for the card currently offering its ports.
+   *
+   * The store rather than the value, the way `design` is the store: the
+   * candidate is HELD across moves, and a caller passing a copy is a caller
+   * that can pass a stale one.
+   */
+  interaction: InteractionStore,
 ): {
   pending: PendingConnection | undefined;
   aimed: Design | undefined;
@@ -245,6 +214,7 @@ const aimingState = (
    * with its loose end tied to a ghost.
    */
   const designDocument = design.getState().design;
+  const { candidateNode } = interaction.getState();
   const positions = resolvePositions(designDocument);
   const lookup: EndpointLookup = (id) => {
     const position = positions.get(id);
@@ -261,15 +231,22 @@ const aimingState = (
           side: gesture.fromSide,
           // Unprojected here, because the router works in world units — the same
           // ones a committed edge is routed in.
-          ...aimedAt(gesture.toScreen, designDocument, lookup, projector, {
-            edgeId: undefined,
-            end: "to",
-            anchor: {
-              node: gesture.fromNode,
-              port: gesture.fromPort,
-              side: gesture.fromSide,
+          ...aimedAt(
+            gesture.toScreen,
+            designDocument,
+            lookup,
+            projector,
+            {
+              edgeId: undefined,
+              end: "to",
+              anchor: {
+                node: gesture.fromNode,
+                port: gesture.fromPort,
+                side: gesture.fromSide,
+              },
             },
-          }),
+            candidateNode,
+          ),
         }
       : // An end picked up off an existing edge draws the same line from the end
         // that stayed put — the third gesture to share this shape.
@@ -277,15 +254,22 @@ const aimingState = (
         ? {
             node: gesture.anchorNode,
             side: gesture.anchorSide,
-            ...aimedAt(gesture.toScreen, designDocument, lookup, projector, {
-              edgeId: gesture.edgeId,
-              end: gesture.end,
-              anchor: {
-                node: gesture.anchorNode,
-                port: undefined,
-                side: gesture.anchorSide,
+            ...aimedAt(
+              gesture.toScreen,
+              designDocument,
+              lookup,
+              projector,
+              {
+                edgeId: gesture.edgeId,
+                end: gesture.end,
+                anchor: {
+                  node: gesture.anchorNode,
+                  port: undefined,
+                  side: gesture.anchorSide,
+                },
               },
-            }),
+              candidateNode,
+            ),
           }
         : gesture.kind === "node" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
@@ -627,11 +611,13 @@ export function Board() {
       const framed = fitToDesign(camera, openingDesign, host);
       if (framed) interaction.getState().setCamera(framed);
 
+      const opening = framed ?? camera;
+
       created.update({
         components: components,
         design: openingDesign,
         solution: solutionRef.current,
-        camera: framed ?? camera,
+        camera: opening,
         selection: selection.nodes,
         selectedEdges: selection.edges,
         selectedGroups: selection.groups,
@@ -642,7 +628,7 @@ export function Board() {
         hovered,
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
-        ...aimingState(gesture, designStore, components, toProjector(framed ?? camera)),
+        ...aimingState(gesture, designStore, components, toProjector(opening), interaction),
         isHolding: isHolding(gesture),
         reconnecting: heldEdge(gesture),
         mode: interaction.getState().mode,
@@ -697,9 +683,11 @@ export function Board() {
 
       if (state.gesture === previous.gesture) return;
 
+      const projector = toProjector(state.camera);
+
       update({
         marquee: marqueeRect(state.gesture),
-        ...aimingState(state.gesture, designStore, components, toProjector(state.camera)),
+        ...aimingState(state.gesture, designStore, components, projector, interaction),
         isHolding: isHolding(state.gesture),
         reconnecting: heldEdge(state.gesture),
         placing: heldComponent(state.gesture),

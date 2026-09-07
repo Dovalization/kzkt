@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { designWithPendingEnd, PENDING_TARGET } from "@/board/edge-preview";
+import { anchorUnder, designWithPendingEnd, PENDING_TARGET } from "@/board/edge-preview";
 import { candidateAnchors, candidateNodeAt, candidateSlots } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -214,6 +214,37 @@ describe("the dots on the card being aimed at", () => {
      * three-dots-for-two-edges the board was drawing.
      */
     expect(leftSlots(designWithPendingEnd(receiving, landed))).toHaveLength(3);
+  });
+
+  it("routes the preview to every dot the release resolves", () => {
+    /*
+     * The preview's own resolver, called rather than reimplemented.
+     *
+     * `anchorUnder` passed a showing naming no candidate node, and once one card
+     * decides — `BoardShowing.candidateNode` — a showing that names none offers
+     * no dots on ANY card. So it resolved a card's face on every dot the board
+     * drew, `previewRoute` never ran, and no drag anywhere showed an attached
+     * line for seven commits. The test below could not see it: it builds its own
+     * showing and hands over the candidate the caller was not handing over.
+     */
+    const positions = resolvePositions(receiving);
+
+    candidateSlots(receiving, lookupIn(receiving), "queue").forEach((dot) => {
+      const held = candidateNodeAt(positions, dot.point, projector, undefined);
+
+      expect(anchorUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
+        node: "queue",
+        side: dot.side,
+      });
+    });
+  });
+
+  it("resolves nothing at all while no card is offering its ports", () => {
+    // The witness for the one above, and the state the board was actually in:
+    // the dots are drawn, and not one of them can be resolved.
+    candidateSlots(receiving, lookupIn(receiving), "queue").forEach((dot) => {
+      expect(anchorUnder(dot.point, receiving, REGISTRY, projector, undefined)).toBeUndefined();
+    });
   });
 
   it("resolves a drop on every dot it draws to that dot, side and all", () => {
