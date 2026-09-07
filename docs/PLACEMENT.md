@@ -84,21 +84,35 @@ tidying up afterwards.**
 - **The test is a minimum CLEARANCE, measured on what is DRAWN.** A card is 192 × 120 and a
   node occupies more than that — the marks below it, and the icon cresting its top edge once
   the face redesign lands (`docs/UI.md` §2). Two nodes may not overlap and may not come
-  closer than **one grid step, 24 units**, drawn extent to drawn extent. Touching is as bad
-  as overlapping: a board where two cards are one unit apart reads as a mistake.
-- That number is not invented. `layeredLayout` reserves the drawn extent and lays rows a
-  `ROW_GAP` apart, so an arranged board comes out at exactly 24 on every shipped starter —
-  the rule is the clearance the board already produces, made into something every gesture
-  honours.
+  closer than **half a grid step, 12 units**, drawn extent to drawn extent. Touching is as
+  bad as overlapping: a board where two cards are one unit apart reads as a mistake.
+- **12 is what the board already produces** _(decided 2026-09-07)_. `layeredLayout` reserves
+  24 between drawn extents, and `movesTo` then snaps the positions, which pulls the row pitch
+  from 199 to 192 and the clearance to 17 — at every rung on the ladder. 17 clears 12 and
+  fails 24. So the rule codifies the clearance that is on screen rather than the one the
+  layout intends, and every board an arrange has ever produced passes it unchanged.
+- The alternative was 24, the number the layout reserves on purpose. It is the better number
+  and it costs the layout its independence from the snap step: separations would have to
+  quantise upward, so the same design arranged at step 24 and at step 96 would get rows 216
+  and 288 apart, and every imported design would visibly move. Declined for that.
 - Escape puts the card back where it came from and writes nothing.
 - The move is written when the card LANDS, so undo takes back one placement rather than the
   path I dragged along.
 
-**N4 is in tension with N3, and the tension is not resolved.** Fitting a third card between
-two arranged ones needs 223 units of vertical room and an arranged board has 24; horizontally
-240 against 96. Read literally, N4 refuses a splice on essentially every arranged board.
-Either the splice is exempt — a drop ON a line is not a drop on a spot — or N4 permits a drop
-that makes room, which breaks "nothing else moves". Flagged 2026-09-07; unresolved.
+**N4d. A splice makes room, and it is the one gesture that may.**
+
+- Fitting a third card between two arranged ones needs 223 units of vertical room where an
+  arranged board has 24, so a splice cannot obey N4 by finding a gap: there is never one.
+- So the two cards the line joins move apart far enough for the new one to sit between them,
+  and they stay moved.
+- **This is a named exception to P1 and the only one** _(decided 2026-09-07)_. It is
+  defensible because I acted on the relationship between exactly those two cards — I dropped
+  a component on the line joining them — so they are not cards I did not touch. Every other
+  gesture still moves only what I moved.
+- The alternative was landing the node beside the line instead of between the cards, which
+  keeps P1 whole and gives me a shape I did not ask for; or exempting the splice from the
+  clearance rule, which makes the one gesture most likely to crowd a board the one gesture
+  that may.
 
 **N4a. A carried selection behaves as one card.**
 
@@ -289,8 +303,9 @@ where the row says `node`; the section is in brackets.
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]       | ✗   |
 | N4                      | every position is legal; nothing prevents or explains an overlap               | ✗   |
 | N2                      | a grown node lands 144 below, where an arrange puts one 199 [node §4, §5]      | ✗   |
-| N4                      | arrange lands at 17 units of clearance, not 24, at every snap step [node §7]   | ✗   |
+| N4                      | grow leaves drawn extents overlapping by 31 [node §4]                          | ✗   |
 | N9                      | two shipped starters are authored 7 units OVERLAPPING [node §7]                | ✗   |
+| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default              | —   |
 | N4a                     | a selection changes shape when it moves, half a step per drag [node §2]        | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                            | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                | ✓   |

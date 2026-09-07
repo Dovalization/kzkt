@@ -196,7 +196,9 @@ Three things, and each decides something.
 `nodeSize` is the drawn extent, so an arranged board comes out at exactly the clearance a
 minimum-distance rule would ask for. The rule does not need a number invented for it.
 
-**Snapping takes it back, at every step on the ladder.** The row pitch is
+**Snapping takes it back, at every step on the ladder** — and `PLACEMENT.md` set the margin
+at 12 on the strength of exactly this, so what follows is why the layout still wants fixing
+rather than why the rule cannot be met. The row pitch is
 `drawnNodeHeight() + ROW_GAP` = 199, which is not a multiple of any snap step — so `movesTo`
 pulls it to 192 and the clearance to 17. The board's own arrange therefore produces a board
 that fails the rule its gestures would enforce, and it does so identically at 24, 48 and 96.

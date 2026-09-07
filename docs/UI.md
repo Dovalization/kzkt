@@ -92,13 +92,41 @@ dropping the kind LINE — the crest's colour already says it — and tightening
 
 Today `ROWS = 4` with row zero reserved for replicas, which `node-labels.ts` calls a
 fixed-slot guarantee because `stepperLayout` pins its plates there — so a service asks for
-four figures and shows three. Moving the count to the margin pill hands that row back, and
-the crest takes identity off the body: **three figure slots, and everything else is
-furniture.**
+four figures and shows three. Freeing that row and giving the crest identity leaves **three
+figure slots, and everything else is furniture.**
 
-**Status shares a row rather than taking one.** `saturated · 143%` is the status and the
-reason on one line, so a loud node costs no figure at all — and `isQuietStatus` already
-exists for the case where the word is not worth saying.
+**The freed row pays for the crest, not for a fourth figure.** The body budget is fixed by a
+runtime throw at `NODE_FOOTPRINT.height − METER.height`, and three rows without the divider
+leave about 30 units — very nearly what the crest needs to dip into the card. The two are
+competing for the same space and the crest wins: identity at a glance, and at low zoom, is
+what the board lacks.
+
+**The count goes on the LABEL LINE, in the slot the type icon vacates** _(decided
+2026-09-07)_. This is a swap rather than an addition — `[icon] [name]` becomes
+`[×6] [name]` — and it is the seventh placement the count has had. `stepperLayout` records
+the six that failed, and the crest is what changes the verdict on the closest one: leading
+the label line was called "correct, but it made the line three things long", and with the
+icon on the card's edge the line is two things. It keeps every property the label line was
+moved outside the card to buy — the pill sits at the card's own left edge, so there is no
+third x and no ragged silhouette (which is what killed the left-margin pill), and nothing
+sits to the right of the name, so a name still has no width budget and the ellipsising
+machinery stays deleted.
+
+The pill keeps its rounded shape, because that is what says this one value is editable when
+every other is plain text, and the `−`/`+` plates stay hover-revealed as they are today.
+
+**Status shares a row rather than taking one, where it has a row to share.**
+`saturated · 143%` is the status and the reason on one line, so a loud node costs no figure
+at all — and `isQuietStatus` already exists for the case where the word is not worth saying.
+
+Only two of the six statuses have a partner figure: `saturated` pairs with usage and
+`queueing` with the backlog, both of which `statusReading` already computes. `shedding`,
+`failing`, `down` and `idle` have nothing to pair with — and pairing `failing` with errors
+would reverse a decision that deliberately moved errors out of the body. **Those four are
+left to the badge row** _(decided 2026-09-07)_, which is where `down` and `failing` already
+draw, so the face keeps three figures on every card in every state. The cost is that the
+card's own words go quiet exactly when the node is in the worst trouble, and the marks below
+it are what speak instead.
 
 **The figures, by kind.** A figure that resolves to nothing draws no row, which `bodyRows`
 already does, so an unsharded store shows two figures rather than a dash.
@@ -121,8 +149,15 @@ the closest pair.
 **What the crest costs the renderer**, all three named rather than discovered:
 
 - **Picking.** The crest is drawn ink outside `nodeBounds`, and a 58-unit mark is the most
-  obvious thing on the card to aim at — so it has to be hittable, which means a node's hit
-  area stops being one rectangle.
+  obvious thing on the card to aim at — so it has to be hittable. It does NOT need a union
+  hit area: one rectangle grown upward covers it, because a crest needs no `Hovered` kind of
+  its own. What it does do is **cover the top port anchor**, which sits at the middle of the
+  top edge; with two edges on that side the slots at ±12 are still under it, and the picker
+  checks ports first. **Accepted: the crest wins and the top dots are decorative under it**
+  _(decided 2026-09-07)_, against moving the crest off centre or pushing the top slots
+  outside it. The honest cost is the one `CLAUDE.md`'s arrowhead entry names — a target the
+  eye cannot find is a target that does not exist — so the top side is a worse place to aim
+  than the other three.
 - **Framing.** `fitToDesign` unions node bounds, so a top-row node would sit closer to the
   viewport edge than it looks. One term in the bounds, not a new mechanism.
 - **Row spacing.** Holding at 120 is what removes this one. `layeredLayout` already reserves
