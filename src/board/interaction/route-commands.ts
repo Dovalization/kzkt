@@ -75,3 +75,22 @@ export const clearEdgeRoute = (
 
   return { command: { op: "unsetEdgeRoute", edgeId }, label: "let the edge route itself" };
 };
+
+/**
+ * Drop an edge's waypoints and keep the ends it was aimed at.
+ *
+ * **`via` is the one part of a route that goes stale.** It holds world
+ * coordinates, so moving either endpoint leaves a bend describing where the
+ * cards were; a pinned SIDE is as true after the move as before it. Unsetting
+ * the whole entry — which is what a move did — took the sides with it for a
+ * reason that only ever applied to the bend.
+ */
+export const dropEdgeWaypoints = (design: Design, edgeId: string): Command | undefined => {
+  const route = design.routes?.[edgeId];
+  if (!route?.via?.length) return undefined;
+
+  const ends: EdgeRoute = { ...route };
+  delete ends.via;
+
+  return stored(edgeId, ends);
+};

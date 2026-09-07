@@ -1,5 +1,6 @@
 import { snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
+import { dropEdgeWaypoints } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 
 import type { Point } from "@/board/projection";
@@ -57,7 +58,7 @@ export function nodeDragCommands(
 
   if (moves.length === 0 || keepsRoutes) return moves;
 
-  return [...moves, ...droppedRoutes(target.design, nodeIds)];
+  return [...moves, ...droppedWaypoints(target.design, nodeIds)];
 }
 
 /**
@@ -70,7 +71,8 @@ export function nodeDragCommands(
  * edge, nothing wrote a `via` for a move to invalidate.
  *
  * Only where there is something to drop, so an ordinary drag on a board with no
- * routes at all still dispatches exactly the moves it always did.
+ * routes at all still dispatches exactly the moves it always did — and only the
+ * BEND, so an edge somebody also aimed keeps the sides it was aimed at.
  *
  * `keepsRoutes` turns it off, and the reason it is a preference rather than a
  * rule is that the two kinds of route want opposite things. A corridor the
@@ -78,14 +80,15 @@ export function nodeDragCommands(
  * nothing. A bend somebody DREW is a decision, and losing it to an unrelated
  * nudge is what stops people tuning anything.
  */
-const droppedRoutes = (design: Design, nodeIds: readonly string[]): Command[] => {
+const droppedWaypoints = (design: Design, nodeIds: readonly string[]): Command[] => {
   const moved = new Set(nodeIds);
 
-  return design.edges.flatMap<Command>((edge) =>
-    (moved.has(edge.from.node) || moved.has(edge.to.node)) && design.routes?.[edge.id]?.via
-      ? [{ op: "unsetEdgeRoute", edgeId: edge.id }]
-      : [],
-  );
+  return design.edges.flatMap<Command>((edge) => {
+    if (!moved.has(edge.from.node) && !moved.has(edge.to.node)) return [];
+
+    const dropped = dropEdgeWaypoints(design, edge.id);
+    return dropped ? [dropped] : [];
+  });
 };
 
 /** Every node's position for a design, in the shape a drag needs. */

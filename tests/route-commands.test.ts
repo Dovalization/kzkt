@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { AUTOMATIC, clearEdgeRoute, pinEdgeSide } from "@/board/interaction/route-commands";
+import {
+  AUTOMATIC,
+  clearEdgeRoute,
+  dropEdgeWaypoints,
+  pinEdgeSide,
+} from "@/board/interaction/route-commands";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
 
@@ -93,5 +98,33 @@ describe("clearing an edge's route", () => {
     expect(clearEdgeRoute(design(), "api-db")).toBeUndefined();
     expect(clearEdgeRoute(design({}), "api-db")).toBeUndefined();
     expect(clearEdgeRoute(design({ via: [] }), "api-db")).toBeUndefined();
+  });
+});
+
+describe("dropping the waypoints a move invalidated", () => {
+  it("keeps the sides the edge was aimed at", () => {
+    const aimedAndBent = { from: { side: "right" as const }, via: [{ x: 24, y: 48 }] };
+
+    expect(dropEdgeWaypoints(design(aimedAndBent), "api-db")).toEqual({
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { from: { side: "right" } },
+    });
+  });
+
+  it("removes the route entirely when the bend was all it held", () => {
+    expect(dropEdgeWaypoints(design({ via: [{ x: 24, y: 48 }] }), "api-db")).toEqual({
+      op: "unsetEdgeRoute",
+      edgeId: "api-db",
+    });
+  });
+
+  it("has nothing to do on an edge with no bend to invalidate", () => {
+    // A move must not gain a command on the two cases that are the common ones:
+    // an edge nobody aimed, and an edge aimed at a side a move leaves as true.
+    expect(dropEdgeWaypoints(design(), "api-db")).toBeUndefined();
+    expect(dropEdgeWaypoints(design({ to: { side: "left" } }), "api-db")).toBeUndefined();
+    // Empty reads as nothing here for the same reason it does in `clearEdgeRoute`.
+    expect(dropEdgeWaypoints(design({ via: [] }), "api-db")).toBeUndefined();
   });
 });

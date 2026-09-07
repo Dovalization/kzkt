@@ -171,6 +171,21 @@ describe("waypoints a move invalidates", () => {
     expect(opsOf(third, ["cache"])).not.toContain("unsetEdgeRoute");
   });
 
+  it("keeps a side the edge was aimed at, and drops only the bend", () => {
+    // The bend describes where the cards were; the side is as true after the
+    // move as before it. `docs/scoping/scope-slot-control.md` §7.
+    const aimed = {
+      ...routed(),
+      routes: { "api-db": { from: { side: "right" as const }, via: [{ x: 120, y: 240 }] } },
+    };
+
+    expect(nodeDragCommands(dragTarget(aimed), ["api"], { x: GRID, y: 0 }, GRID)).toContainEqual({
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { from: { side: "right" } },
+    });
+  });
+
   it("leaves a drag on a board with no routes exactly as it was", () => {
     // The common case by far, and it must not gain a command it never had.
     expect(opsOf(design(), ["api"])).toEqual(["move"]);
