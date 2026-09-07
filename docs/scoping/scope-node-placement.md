@@ -106,6 +106,14 @@ face gap, and therefore **31 units of shared click region**. A board built by cl
 dots downward has an ambiguous band between every vertically adjacent pair, and the winner
 is a document-order fact the reader cannot see.
 
+**The cause is one line, and its own docstring says it should not be there.** `REACH` claims
+to be "the gaps `layeredLayout` arranges with, so a node placed this way lands where an
+arrange would have put it". Across, it is: both are `width + 96`, 288. Down, it is not —
+grow uses the CARD height where the layout uses the DRAWN extent, so grow says 144 where
+`layeredLayout` says `drawnNodeHeight() + 24` = 199. The layout leaves 24 units between
+drawn extents; grow overlaps them by 31. Reconciling the two removes this section's defect
+and §5's over-eager refusals at the same time, and makes the docstring true.
+
 Worth being precise about the severity: the ambiguity is over WHICH node, not over node
 versus board, and the two candidates are adjacent, so the wrong answer is a neighbour rather
 than nothing. It is a papercut rather than a trap. But it is exactly the kind that reads as

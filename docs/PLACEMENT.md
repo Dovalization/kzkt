@@ -52,6 +52,8 @@ where I dropped it.**
   where I let go.
 - Clicking a port — no drag — puts it a sensible distance out on that side, because I have
   already said which side by clicking that dot.
+- It lands where an arrange would have put it, so a board built entirely of clicks is
+  already in the shape an arrange would produce rather than one it would immediately move.
 - Either way the new node arrives connected, and the edge leaves by the side I pulled from.
 
 **N3. I drop a component onto an existing line and it splices in.**
@@ -74,6 +76,11 @@ tidying up afterwards.**
   put the card down where there is room.
 - Nothing else moves to make space. The board never rearranges the cards I did not touch in
   order to accept a drop (P1).
+- **Overlap means what is DRAWN, not the card.** A card is 192 × 120 and a node occupies
+  more than that — the marks below it, and the icon cresting its top edge once the face
+  redesign lands (`docs/UI.md` §2). Two nodes whose drawn extents touch look overlapped, so
+  that is the test. `layeredLayout` already reserves the drawn extent; this makes every other
+  gesture agree with it.
 - Escape puts the card back where it came from and writes nothing.
 - The move is written when the card LANDS, so undo takes back one placement rather than the
   path I dragged along.
@@ -260,6 +267,7 @@ where the row says `node`; the section is in brackets.
 | N9                      | an edge crossing the selection boundary keeps its aim [§2.6]                   | ✗   |
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]       | ✗   |
 | N4                      | every position is legal; nothing prevents or explains an overlap               | ✗   |
+| N2                      | a grown node lands 144 below, where an arrange puts one 199 [node §4, §5]      | ✗   |
 | N4a                     | a selection changes shape when it moves, half a step per drag [node §2]        | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                            | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                | ✓   |
@@ -297,6 +305,14 @@ hide one.
    card is dragged, and this needs it written once, when the card lands. The board already
    draws from a provisional design while an edge end is in the air, so the mechanism is
    there.
+
+   **Overlap is measured on the drawn extent**, which is the half that ties this to the face
+   redesign. Measuring the CARD would be simpler and would leave the board still looking
+   overlapped — at the gap the grow gesture uses today, one node's marks already sit on the
+   card below it. Measuring what is drawn also settles two open things at once: it deletes
+   the shared click band (node audit §4) by construction, since two cards can no longer be
+   close enough to share one, and it makes the crest's overhang a thing the rule already
+   accounts for rather than a new case.
 
 2. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here".** That is a
    behaviour change: today the source side is pinned on every edge dragged out, aimed or

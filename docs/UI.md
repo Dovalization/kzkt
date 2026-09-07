@@ -66,6 +66,75 @@ camera moves. `canvas/hover-panel.tsx` is the shape; the test is the rule.
 surface and redraws every node, and until the surface catches up the grid stops where the
 old edge was. A panel that never takes the space cannot leave a hole in it.
 
+### The node face — direction, decided 2026-09-03
+
+Ten layouts were drawn on the board's own ground at true proportion, every one showing the
+same saturated app server so that only the layout varied. The direction that came out is
+**portrait, with the kind icon cresting the top edge, and the card held at 192 × 120**.
+
+**Holding at 120 is what makes it cheap.** Three heights were drawn — 168, 144, 120 — and
+height came almost entirely from how much header the crest had to clear. Pushing the mark
+further out shrinks the clearance without weakening identity, since the icon stays 58 units
+across in all three. At 120 the card is the height it already is: no starter layout moves,
+nothing is re-measured, and the largest cost of going portrait disappears. It buys that by
+dropping the kind LINE — the crest's colour already says it — and tightening the rows.
+
+**What the face carries.**
+
+| Part              | Says                                        | Costs a figure slot |
+| ----------------- | ------------------------------------------- | ------------------- |
+| Crest             | what kind of thing this is                  | no                  |
+| Header            | which one it is                             | no                  |
+| Meter             | served against capacity, coloured by status | no                  |
+| Margin pill       | `×6 ↗40` — the replica count and autoscale  | no                  |
+| Finding marks     | below the card, as now                      | no                  |
+| Three figure rows | the mechanism                               | yes                 |
+
+Today `ROWS = 4` with row zero reserved for replicas, which `node-labels.ts` calls a
+fixed-slot guarantee because `stepperLayout` pins its plates there — so a service asks for
+four figures and shows three. Moving the count to the margin pill hands that row back, and
+the crest takes identity off the body: **three figure slots, and everything else is
+furniture.**
+
+**Status shares a row rather than taking one.** `saturated · 143%` is the status and the
+reason on one line, so a loud node costs no figure at all — and `isQuietStatus` already
+exists for the case where the word is not worth saying.
+
+**The figures, by kind.** A figure that resolves to nothing draws no row, which `bodyRows`
+already does, so an unsharded store shows two figures rather than a dash.
+
+| Kind           | Figures                                             |
+| -------------- | --------------------------------------------------- |
+| service, proxy | usage · p99 · waiting                               |
+| cache          | hit rate · usage · p99                              |
+| datastore      | usage · p99 · skew, and skew only when sharded      |
+| queue, stream  | backlog · drain · p99; a stream swaps drain for lag |
+| client         | p99, and room to spare — no capacity, so no meter   |
+
+**Four category hues, not fifteen and not seven.** Kind colour only works if it is never
+mistaken for health, so the category hues sit at lower chroma than any status mark and none
+of them is green, amber, orange or red. Compute, storage, async, traffic-and-edge. Fifteen
+component hues is not a palette; category is what predicts behaviour, which is what a glance
+should answer. `--status-down` is the one to watch, since violet and the storage mauve are
+the closest pair.
+
+**What the crest costs the renderer**, all three named rather than discovered:
+
+- **Picking.** The crest is drawn ink outside `nodeBounds`, and a 58-unit mark is the most
+  obvious thing on the card to aim at — so it has to be hittable, which means a node's hit
+  area stops being one rectangle.
+- **Framing.** `fitToDesign` unions node bounds, so a top-row node would sit closer to the
+  viewport edge than it looks. One term in the bounds, not a new mechanism.
+- **Row spacing.** Holding at 120 is what removes this one. `layeredLayout` already reserves
+  the DRAWN extent rather than the card, so the crest's overhang has clearance to sit in.
+
+**What is still open**: whether the figure lookup keys on component id falling back to
+archetype rather than on archetype alone — today `storage.sql`, `storage.search`,
+`storage.vector` and `storage.nosql` all read the same three, where a search index would
+rather lead with staleness and cold storage with restore time. And whether a WORD may be a
+figure's value, which is what would make a breaker or an autoscaler readable at all. Both
+are lookup changes rather than engine changes.
+
 ---
 
 ## 3. Colour and type
