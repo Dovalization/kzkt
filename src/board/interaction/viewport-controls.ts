@@ -205,10 +205,10 @@ export function attachViewportControls({
   // the gesture's own field names so the live gesture passes straight in.
   const connect = (
     from: { fromNode: string; fromPort: string; fromSide: EdgeSide },
-    to: { node: string; port: string | undefined },
+    to: { node: string; port: string | undefined; side: EdgeSide | undefined },
   ) => {
     const { fromNode, fromPort, fromSide } = from;
-    const { node: toNode, port: toPort } = to;
+    const { node: toNode, port: toPort, side: toSide } = to;
     // The thing being connected TO decides, per `ComponentDefinition.inboundEdgeMode`.
     const target = nodeById(design.getState().design, toNode);
     const mode = (target ? components.get(target.component) : undefined)?.inboundEdgeMode;
@@ -220,10 +220,17 @@ export function attachViewportControls({
      * undo rather than two — and so an undo can never leave a route pointing at
      * an edge that no longer exists.
      *
-     * Only the side the drag STARTED from is pinned. Where it lands is a place
-     * the pointer happened to be, and the router picks the target's side from
-     * geometry better than a drop position does; the side pulled from is the
-     * one part of the gesture that was a decision.
+     * **Both ends where both were chosen, which is the rule `finishEdgeEnd`
+     * already states.** The side pulled FROM was always a decision. The side
+     * landed ON is one too whenever the release was on a dot: the card draws a
+     * dot per slot while an edge is in the air and the preview commits to the
+     * one under the pointer, so a new edge let go on the top of a card that sits
+     * to the right was drawn arriving at the top and landed on the left. A dot
+     * the release will not honour is an affordance with nothing to check it.
+     *
+     * Onto the FACE pins nothing, which is how the gesture says "no opinion" —
+     * the face is the larger target and the router picks better than a pointer
+     * position does. `docs/scoping/scope-slot-control.md` §6.
      */
     design.getState().dispatch(
       {
@@ -240,7 +247,11 @@ export function attachViewportControls({
               fanout: 1,
             },
           },
-          { op: "setEdgeRoute", edgeId, route: { from: { side: fromSide } } },
+          {
+            op: "setEdgeRoute",
+            edgeId,
+            route: { from: { side: fromSide }, ...(toSide ? { to: { side: toSide } } : {}) },
+          },
         ],
       },
       "connected",
@@ -685,11 +696,9 @@ export function attachViewportControls({
     // connection.
     const targetNode = hitNodeId(target);
     if (targetNode !== undefined && targetNode !== gesture.fromNode) {
+      const anchor = target?.kind === "port" ? target : undefined;
       interaction.getState().setGesture({ kind: "idle" });
-      connect(gesture, {
-        node: targetNode,
-        port: target?.kind === "port" ? target.port : undefined,
-      });
+      connect(gesture, { node: targetNode, port: anchor?.port, side: anchor?.anchorSide });
       return;
     }
 
