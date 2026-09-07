@@ -167,7 +167,42 @@ nodes have no position — and that flow puts every one of them in a single row 
 Nothing is broken here. It is worth knowing that the safety net is doing more work than the
 comment suggests.
 
-## 7. The measurements, in one place
+## 7. The clearance a board actually has
+
+`docs/PLACEMENT.md` N4 asks for a minimum distance between nodes, on the drawn extent. This
+is what the board produces today — as authored, as `layeredLayout` computes it, and as it
+LANDS once `movesTo` has snapped it.
+
+| starter           | authored | as laid | snapped 24 | snapped 48 | snapped 96 |
+| ----------------- | -------- | ------- | ---------- | ---------- | ---------- |
+| checkout.fan-out  | 65       | **24**  | 17         | 17         | 17         |
+| feed.read-path    | **−7**   | **24**  | 17         | 17         | 17         |
+| ingest.write-path | **−7**   | **24**  | 17         | 65         | 17         |
+| region.split      | 96       | **24**  | 17         | 17         | 96         |
+| timeline.fan-out  | 65       | **24**  | 17         | 17         | 17         |
+
+Three things, and each decides something.
+
+**The layout's answer is exactly one grid step, on every starter.** `ROW_GAP` is 24 and
+`nodeSize` is the drawn extent, so an arranged board comes out at exactly the clearance a
+minimum-distance rule would ask for. The rule does not need a number invented for it.
+
+**Snapping takes it back, at every step on the ladder.** The row pitch is
+`drawnNodeHeight() + ROW_GAP` = 199, which is not a multiple of any snap step — so `movesTo`
+pulls it to 192 and the clearance to 17. The board's own arrange therefore produces a board
+that fails the rule its gestures would enforce, and it does so identically at 24, 48 and 96.
+This is §3 again with a sharper consequence: it is not only that the corridors were computed
+for other positions, it is that the positions themselves stop being the ones the layout
+guaranteed. **The repair is the same one — snap inside the layout, before it commits to a
+pitch — and the margin is what turns it from a tidy-up into a prerequisite.**
+
+**Two shipped starters are authored overlapping**, by 7 units of drawn extent. That is the
+`ROW_SPACING 168` measurement from the row-spacing study, still in the corpus: rows overlap
+before any edge is drawn. It is also the case that proves a placement rule cannot be
+retroactive — those designs have to open and draw exactly as they are, which is what
+`PLACEMENT.md` N4c says, and an arrange is what cleans them up.
+
+## 8. The measurements, in one place
 
 `pnpm exec tsx docs/scoping/testbeds/node-stability.ts`.
 
@@ -180,14 +215,16 @@ comment suggests.
 | 5. Overlap       | none in the corpus, authored or auto-laid; closest faces 79 apart                     |
 | 6. Grow          | 39–50% of port-click directions refuse and fall through to the palette                |
 
-## 8. Ranked, with a recommendation each
+## 9. Ranked, with a recommendation each
 
 1. **A selection changes shape when it moves** (§2). Recommendation: snap the delta once
    per gesture rather than each destination. Small, local, no decision needed.
-2. **Arrange snaps after routing** (§3). Recommendation: snap inside the layout, before it
-   computes corridors, so the answer it returns is the answer that gets applied. The
-   alternative — leave arrange unsnapped — reintroduces off-phase positions, which is
-   defect 1's fuel.
+2. **Arrange snaps after routing, and after choosing a pitch** (§3, §7). Recommendation:
+   snap inside the layout, before it computes corridors, so the answer it returns is the
+   answer that gets applied — and so the clearance it guarantees survives. The alternative —
+   leave arrange unsnapped — reintroduces off-phase positions, which is defect 1's fuel. This
+   is a prerequisite for `PLACEMENT.md` N4 rather than an improvement: without it the board's
+   own arrange produces boards its gestures would refuse.
 3. **The shared click band** (§4). Recommendation: prefer the nearer CENTRE over draw order
    when two hit regions both contain the pointer, or shrink the band to the face plus the
    label and let the badge row belong to the card below it. Either is a small change in
@@ -200,7 +237,7 @@ comment suggests.
 5. **`fallbackPosition` on import** (§6). Recommendation: leave it. The flow that would hurt
    already lays out on arrival, and a smarter fallback is a layout engine in the safety net.
 
-## 9. What this did not measure
+## 10. What this did not measure
 
 - **Nothing here is about the arrange's taste**, only about whether what it computes is what
   gets applied. Whether `layeredLayout` produces a good picture is `scope-layered-layout.md`.

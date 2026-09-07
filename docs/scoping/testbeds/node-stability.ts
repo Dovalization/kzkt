@@ -302,3 +302,60 @@ boards.forEach(({ id, laid }) => {
     ].join(""),
   );
 });
+
+// ── 7. The clearance a board actually has ──────────────────────────────
+//
+// `PLACEMENT.md` N4 asks for a minimum distance between nodes, measured on the
+// DRAWN extent. This is what the board produces today: as authored, as the
+// layout computes it, and as the layout lands after `movesTo` snaps it.
+console.log("\n7. CLEARANCE — the smallest gap between two drawn extents\n");
+console.log("starter                authored | laid | snapped 24 | snapped 48 | snapped 96");
+
+/** The smallest gap between any two nodes' drawn extents, on the closer axis. */
+const clearance = (design: Design): number => {
+  const placed = [...resolvePositions(design).values()];
+
+  return placed.reduce((nearest, one, index) => {
+    return placed.slice(index + 1).reduce((best, other) => {
+      const boxes = [nodeHitBounds(one), nodeHitBounds(other)] as const;
+      const apartX = Math.max(boxes[0].minX - boxes[1].maxX, boxes[1].minX - boxes[0].maxX);
+      const apartY = Math.max(boxes[0].minY - boxes[1].maxY, boxes[1].minY - boxes[0].maxY);
+
+      // Two boxes clear each other when EITHER axis separates them, so the gap
+      // is the larger of the two — negative means they overlap.
+      return Math.min(best, Math.max(apartX, apartY));
+    }, nearest);
+  }, Number.POSITIVE_INFINITY);
+};
+
+boards.forEach(({ id, authored }) => {
+  const positions = resolvePositions(authored);
+  const { moved } = arrangeByFlow(
+    authored,
+    positions,
+    authored.nodes.map((node) => node.id),
+  );
+
+  const at = (layout: Map<string, { x: number; y: number }>): Design => ({
+    ...authored,
+    layout: Object.fromEntries([...layout].map(([id, on]) => [id, { x: on.x, y: on.y }])),
+  });
+
+  const snappedAt = (step: (typeof SNAP_STEPS)[number]) =>
+    at(new Map([...moved].map(([nodeId, on]) => [nodeId, snapPoint(on, step)])));
+
+  console.log(
+    [
+      id.padEnd(22),
+      String(Math.round(clearance(authored))).padStart(8),
+      " |",
+      String(Math.round(clearance(at(moved)))).padStart(5),
+      " |",
+      String(Math.round(clearance(snappedAt(24)))).padStart(11),
+      " |",
+      String(Math.round(clearance(snappedAt(48)))).padStart(11),
+      " |",
+      String(Math.round(clearance(snappedAt(96)))).padStart(11),
+    ].join(""),
+  );
+});

@@ -76,11 +76,15 @@ tidying up afterwards.**
   put the card down where there is room.
 - Nothing else moves to make space. The board never rearranges the cards I did not touch in
   order to accept a drop (P1).
-- **Overlap means what is DRAWN, not the card.** A card is 192 × 120 and a node occupies
-  more than that — the marks below it, and the icon cresting its top edge once the face
-  redesign lands (`docs/UI.md` §2). Two nodes whose drawn extents touch look overlapped, so
-  that is the test. `layeredLayout` already reserves the drawn extent; this makes every other
-  gesture agree with it.
+- **The test is a minimum CLEARANCE, measured on what is DRAWN.** A card is 192 × 120 and a
+  node occupies more than that — the marks below it, and the icon cresting its top edge once
+  the face redesign lands (`docs/UI.md` §2). Two nodes may not overlap and may not come
+  closer than **one grid step, 24 units**, drawn extent to drawn extent. Touching is as bad
+  as overlapping: a board where two cards are one unit apart reads as a mistake.
+- That number is not invented. `layeredLayout` reserves the drawn extent and lays rows a
+  `ROW_GAP` apart, so an arranged board comes out at exactly 24 on every shipped starter —
+  the rule is the clearance the board already produces, made into something every gesture
+  honours.
 - Escape puts the card back where it came from and writes nothing.
 - The move is written when the card LANDS, so undo takes back one placement rather than the
   path I dragged along.
@@ -268,6 +272,8 @@ where the row says `node`; the section is in brackets.
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]       | ✗   |
 | N4                      | every position is legal; nothing prevents or explains an overlap               | ✗   |
 | N2                      | a grown node lands 144 below, where an arrange puts one 199 [node §4, §5]      | ✗   |
+| N4                      | arrange lands at 17 units of clearance, not 24, at every snap step [node §7]   | ✗   |
+| N9                      | two shipped starters are authored 7 units OVERLAPPING [node §7]                | ✗   |
 | N4a                     | a selection changes shape when it moves, half a step per drag [node §2]        | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                            | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                | ✓   |
@@ -306,13 +312,24 @@ hide one.
    draws from a provisional design while an edge end is in the air, so the mechanism is
    there.
 
-   **Overlap is measured on the drawn extent**, which is the half that ties this to the face
-   redesign. Measuring the CARD would be simpler and would leave the board still looking
+   **The margin is one grid step and it is measured on the drawn extent**, which is the half
+   that ties this to the face redesign. Measuring the CARD would be simpler and would leave the board still looking
    overlapped — at the gap the grow gesture uses today, one node's marks already sit on the
    card below it. Measuring what is drawn also settles two open things at once: it deletes
    the shared click band (node audit §4) by construction, since two cards can no longer be
    close enough to share one, and it makes the crest's overhang a thing the rule already
    accounts for rather than a new case.
+
+   **What the margin costs is that arrange has to satisfy it too**, and today it does not:
+   the layout computes exactly 24 and `movesTo` then snaps the positions, which pulls the row
+   pitch from 199 down to 192 and the clearance to 17 — at every step on the ladder. So the
+   snap has to happen INSIDE the layout, before it commits to a pitch. That was already the
+   node audit's second recommendation; the margin is what makes it a prerequisite rather than
+   a tidy-up.
+
+   And it is not retroactive. Two shipped starters are authored with their drawn extents
+   overlapping by 7 units, which is N4c doing its job on our own corpus: they open, they
+   draw, and an arrange is what cleans them up.
 
 2. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here".** That is a
    behaviour change: today the source side is pinned on every edge dragged out, aimed or
