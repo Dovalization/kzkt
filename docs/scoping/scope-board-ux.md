@@ -59,15 +59,15 @@ which is exactly where the crest goes.
 
 ## 2. Phase 48 — one extent, and the repairs that follow
 
-| #   | Work                                                             | Size | Decision?                 |
-| --- | ---------------------------------------------------------------- | ---- | ------------------------- |
-| 1   | One extent, named — and `labelledBounds` deleted in favour of it | XS   | no                        |
-| 2   | Grow reaches the layout's own gap, 144 → 199                     | S    | **yes** — see below       |
-| 3   | ~~Grow tests the card, not the reach~~                           | —    | **dropped: already true** |
-| 4   | A selection keeps its shape when it moves                        | M    | **yes**                   |
-| 5   | The layout satisfies its own clearance after snapping            | M    | **yes**                   |
-| 6   | Arrange clears the pin AND the bend on the end that moved        | XS   | no                        |
-| 7   | Re-lay the two starters authored 7 units overlapping             | XS   | no                        |
+| #   | Work                                                                 | Size | Decision?                 |
+| --- | -------------------------------------------------------------------- | ---- | ------------------------- |
+| 1   | One extent, named — and `labelledBounds` deleted in favour of it     | XS   | no                        |
+| 2   | Grow reaches the layout's own gap, 144 → 199                         | S    | **yes** — see below       |
+| 3   | ~~Grow tests the card, not the reach~~                               | —    | **dropped: already true** |
+| 4   | A selection keeps its shape when it moves                            | M    | **yes**                   |
+| 5   | The layout snaps its own output, so corridors match where cards land | S    | no                        |
+| 6   | Arrange clears the pin AND the bend on the end that moved            | XS   | no                        |
+| 7   | Re-lay the two starters authored 7 units overlapping                 | XS   | no                        |
 
 **Item 3 is deleted.** `landingSpot` already tests `nodeBounds` against `nodeBounds`
 (`grow-node.ts:84-88`) — the card on both sides. Re-implemented four ways and measured, card
@@ -89,14 +89,15 @@ that, apply it verbatim to the followers. That writes off-ladder coordinates for
 followers, which is the one thing `move-command.ts:12-19` exists to prevent. Story N4a and
 that docstring are in direct conflict, and item 4 is the choice between them.
 
-**Item 5 does not deliver 24 units by snapping.** Round-to-nearest on a 199 pitch gives 192
-at every rung — the 17 already measured. Separations have to be quantised **upward** onto
-the step, which means **an arrangement starts depending on the snap step**: the same design
-arranged at 24 and at 96 gets rows 216 and 288 apart. Every import moves, since
-`import-form.tsx:62` lays out on arrival. That contradicts this phase's "nothing visible
-changes" claim, which is withdrawn. Also: `arrangeCommands` has no test at all, and half the
-pitch comes from Brandes–Köpf's four-pass average (`brandes-koepf.ts:330`), so output must be
-snapped as well as separations quantised.
+**Item 5 is demoted by the margin decision.** Round-to-nearest on a 199 pitch gives 192 at
+every rung and a clearance of 17, which fails a 24-unit margin and passes a 12-unit one. With
+the margin at 12 _(2026-09-07)_ an arranged board already satisfies the rule, so this stops
+being a prerequisite for Phase 49 and goes back to what the node audit found it to be: the
+corridors were computed for positions the snap then moved. Snap the layout's OUTPUT and they
+describe where the cards land — no upward quantisation, no dependence on the snap step, and
+no import moves. `arrangeCommands` still has no test at all, and half the pitch comes from
+Brandes–Köpf's four-pass average (`brandes-koepf.ts:330`), so the output is what must be
+snapped rather than the separations.
 
 **Item 7 touches four files, not two:** the two YAML starters, the committed
 `registry/generated.ts`, and two golden files under `tests/format/golden/`. The new spacing
@@ -108,15 +109,15 @@ matching what the button does to them.
 **Depends on 48**, items 1, 2, 5 and 7: a rule the board's own arrange and grow gesture
 violate cannot be turned on.
 
-| #   | Work                                                                                       | Size                              |
-| --- | ------------------------------------------------------------------------------------------ | --------------------------------- |
-| 1   | A carried card: provisional design, move written on landing, gesture outliving the release | M                                 |
-| 2   | The clearance test                                                                         | S + a decision                    |
-| 3   | The ghost, above everything                                                                | XS                                |
-| 4   | A refusal that keeps the card in hand and says why                                         | S                                 |
-| 5   | Escape returns the card and writes nothing                                                 | XS                                |
-| 6   | The same rule for the palette drop and the grow click                                      | S                                 |
-| —   | ~~…and the splice~~                                                                        | **not implementable — see below** |
+| #   | Work                                                                                       | Size           |
+| --- | ------------------------------------------------------------------------------------------ | -------------- |
+| 1   | A carried card: provisional design, move written on landing, gesture outliving the release | M              |
+| 2   | The clearance test                                                                         | S + a decision |
+| 3   | The ghost, above everything                                                                | XS             |
+| 4   | A refusal that keeps the card in hand and says why                                         | S              |
+| 5   | Escape returns the card and writes nothing                                                 | XS             |
+| 6   | The same rule for the palette drop and the grow click                                      | S              |
+| 7   | The splice makes room: its two neighbours move apart                                       | S              |
 
 **The mechanism claim in the first draft was wrong.** `designWithPendingEnd` carries an edge
 set and routes, never positions; `renderEdges` takes positions from `byId`, built from
@@ -143,10 +144,13 @@ rule has to judge carried against non-carried, and refuse only what is worse tha
 card came from. And `>=` rather than `>`: the layout produces exactly 24 and item 48.2 makes
 grow produce exactly 24, so a strict test fails the board's own output.
 
-**The splice cannot obey N4.** Fitting a third drawn extent between two arranged cards needs
-223 units vertically and there are 24; horizontally 240 against 96. Under N4 as written, a
-splice is refused on essentially every arranged board. N3 and N4 contradict each other and
-neither document noticed. This needs deciding before 49 starts.
+**The splice makes room, and it is P1's only exception** _(decided 2026-09-07)_. Fitting a
+third drawn extent between two arranged cards needs 223 units vertically against 24, so a
+splice can never find a gap. Its two neighbours move apart instead and stay moved —
+defensible because dropping a component on the line joining them is acting on exactly those
+two cards. `PLACEMENT.md` N4d states it. The alternatives were landing beside the line, which
+gives a shape nobody asked for, and exempting the splice, which lets the gesture most likely
+to crowd a board be the one that may.
 
 **48.4 and 49.1 want the same field** — a cumulative snapped delta on the gesture rather than
 `lastWorld`. They should be one change, which argues for pulling 48.4 into 49.
@@ -159,7 +163,7 @@ Independent of 49 and 50. Only item 1 needs 48.
 | --- | -------------------------------------------------------------- | ----------------------------------------- |
 | 1   | The bend that vanishes when a neighbour joins the side         | XS–S, **or S with a decision**            |
 | 2   | The pin default: a dot means "here", a face means "you choose" | S + the extraction that makes it testable |
-| 3   | A witness for a pinned end                                     | XS for the disc, M for what E13 asks      |
+| —   | ~~A witness for a pinned end~~                                 | **deferred 2026-09-07**                   |
 | 4   | A starter with authored pins and a bend                        | XS                                        |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
@@ -183,12 +187,11 @@ drop is on a line rather than a dot. Also: `connect` is an inline closure and
 `viewport-controls.ts` has no test file, so the most-cited defect in the whole audit sits on
 the one write site nothing can regress-test. Budget the pure-function extraction.
 
-**Item 3 does not satisfy the story it cites.** The end discs are drawn only on a SELECTED
-edge in Layout, so a mark there answers "is this end pinned" only after you have selected it
-— barely better than the context-menu row E13 rejects. Filling the disc is XS; what E13 asks
-for is an always-on mark at every pinned anchor, which is M. **And it must follow item 2**:
-today essentially every edge carries a source pin, so a board-wide witness would mark almost
-everything and read as decoration — the exact failure E13 names.
+**The witness is deferred** _(decided 2026-09-07)_. Filling the end disc is XS and answers
+the audit's complaint; it does not answer E13, which asks to see the board's state without
+selecting anything, and that is M. Both are the wrong question now: once a drag stops pinning
+by default, pins become rare and deliberate, and whether rare-and-invisible is a problem is
+something to look at with real boards rather than predict. Re-ask after item 2.
 
 ## 5. Phase 50 — the face
 
@@ -198,17 +201,21 @@ found that one is not a face change at all.
 | #   | Work                                                               | Size                                     |
 | --- | ------------------------------------------------------------------ | ---------------------------------------- |
 | 1   | The crest: knockout, hit area, framing, and the top-port collision | L                                        |
-| 2   | Three figure slots and the margin pill — ONE edit, not two         | M                                        |
-| 3   | Status sharing a row with its own figure                           | S                                        |
+| 2   | Three figure slots, and the count onto the label line — ONE edit   | M                                        |
+| 3   | Status shares a row where it has one; the other four to the badges | S                                        |
 | 4   | Four category hues                                                 | S board-only, M if they reach the legend |
 | —   | The per-kind figure table                                          | **L, and split out — see below**         |
 
-**The margin pill was already built and removed, with a recorded structural reason.**
-`node-frame.ts:25-38` says it "gave a node THREE left edges … on a board with nodes close
-together the column crowded the gap between two cards", and `node-geometry.ts:205-215` lists
-six placements tried and why each failed. The direction proposes it again without answering
-that argument. **This is the first thing to settle**, because the pill is what frees row zero
-and the rest of the face follows from it.
+**The margin pill is not where the count goes** _(decided 2026-09-07)_. It was built and
+removed, and `node-geometry.ts:205-215` records six placements with the reason each failed.
+The count goes on the LABEL LINE, in the slot the type icon vacates when the crest takes
+identity — a swap rather than an addition, and the seventh placement. The crest is what makes
+it viable: leading the label line failed as "three things long", and with the icon on the
+card's edge the line is two. `docs/UI.md` §2 has the reasoning.
+
+**The freed row buys the crest, not a fourth figure.** The body budget is fixed by a runtime
+throw, three rows leave about 30 units, and that is very nearly what the crest needs to dip
+into the card. The two compete for the same space; the crest wins.
 
 **Items 2 and 3 in the old table are one edit.** `ROWS` is declared twice — `node-figures.ts`
 and `node-geometry.ts`'s `BODY.rows` — kept in step by a comment, with a runtime throw
@@ -272,7 +279,9 @@ an enum — a registry change touching all nineteen files — or the table carri
 
 ## 7. Sequencing
 
-**Forced:** 48 before everything; within it, item 1 before 2. 48's items 2, 5 and 7 before 49. Within 51, item 2 before item 3.
+**Forced:** 48 before everything; within it, item 1 before 2. 48's items 2 and 7 before 49 —
+item 5 is no longer among them, because a 12-unit margin is one an arranged board already
+satisfies. Nothing is forced within 51, now that its witness is deferred.
 
 **Chosen 2026-09-07: 48 → 51 → then 49 and 50**, complaint-first. The edges are what prompted
 the audit, 51 is the cheapest of the three, and its last item makes every measurement after it
@@ -284,16 +293,18 @@ That leaves 48 entirely decision-free except for item 2's snapping question.
 
 ## 8. The decisions this leaves
 
-1. **The margin pill**, against its own recorded failure (§5). Everything else in the face
-   follows from it.
-2. **The splice under N4** (§3). N3 and N4 contradict at arranged pitches.
-3. **N2 under the new pin rule** (§4). Does a node grown by dragging keep the side it was
-   pulled from, or does `facing` re-choose?
-4. **E13's scope** (§4). The disc fill is XS and answers the audit; the story asks for M.
-5. **An arrangement that depends on the snap step** (§2, item 5). Unavoidable if the clearance
-   is to survive snapping; visible on every import.
-6. **Off-ladder coordinates for a selection's followers** (§2, item 4). The only way to keep a
+Six were open; five were settled on 2026-09-07 and recorded where they belong — the margin at
+12 and the splice exception in `PLACEMENT.md`, the count's placement, the status fallback and
+the crest over the top port in `UI.md` §2, and the witness deferred in §4. What is left:
+
+1. **N2 under the new pin rule** (§4). With no pin written by a drag, a node grown by dragging
+   into empty space has its side chosen by `facing` from where it landed, which can disagree
+   with the side pulled from; the click path is safe. So N2 weakens to "usually" for the drag,
+   or the grow paths keep a pin as a stated exception. Not blocking — a sentence, decided when
+   51.2 is written.
+2. **Off-ladder coordinates for a selection's followers** (§2, item 4). The only way to keep a
    selection rigid, and against a rule written to make unquantised coordinates inexpressible.
+   Blocking for that item, which now sits in Phase 49.
 
 ## 9. What the review changed
 
