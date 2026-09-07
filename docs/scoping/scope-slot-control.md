@@ -314,9 +314,14 @@ gestures.
 So a NEW edge let go on a non-facing dot — the top of a card that sits to the right, say —
 is previewed arriving at the top and lands on the left. The dots on all four sides of the
 candidate node are drawn while a new edge is in the air, so the non-facing ones are
-reachable and the preview commits to them. Read from the code rather than watched: the
-browser tooling cannot hold a button down, and `placement-gesture.test.ts` tests the pure
-half of a drag rather than the release.
+reachable and the preview commits to them.
+
+**Read from the code rather than watched, and that half was wrong.** The claim here was that
+the browser tooling cannot hold a button down. It can: `left_click_drag` presses, moves and
+releases, which is the whole gesture, and the defect above was reproduced on a two-card board
+by dropping a new edge on the App Server's top dot and watching it arrive at the left. What
+remains true is the other half — `placement-gesture.test.ts` tests the pure half of a drag and
+nothing drives `attachViewportControls`, so the release is not under test either way.
 
 A slot pin cannot land on the new-edge path without choosing. Two ways to close it:
 
@@ -332,15 +337,23 @@ A slot pin cannot land on the new-edge path without choosing. Two ways to close 
 Recommended: the first. The second buys consistency by promising less, which is the trade
 `MILESTONE-45.md` declined for the edge chip.
 
+**Built the same day, as the first.** `connect` takes the side the release landed on and pins
+`to` when there was a dot under it; a drop on the face still writes nothing, which is how the
+gesture says "no opinion". Watched both ways on the board rather than argued: with the pin the
+new edge arrives at the top dot it was dropped on, and with it reverted the same drop lands on
+the facing left side alongside the edge already there.
+
 ## 7. What a slot pin inherits
 
 Three behaviours a side pin has today that a slot would share, none of them this note's to
 fix and all of them worth knowing before the first one is reported as new.
 
-- **`droppedRoutes` unsets the whole entry.** A node moving drops its edges' `via` by
-  unsetting the ROUTE (`drag-nodes.ts:81–88`), sides included — so an edge that carries both
-  a bend and a pinned side loses the side the moment either card moves, for a reason that
-  applies only to the bend. The fix is to unset `via` and keep the ends. It has not bitten
+- ~~**`droppedRoutes` unsets the whole entry.**~~ **Fixed the same day.** A node moving
+  dropped its edges' `via` by unsetting the ROUTE, sides included — so an edge carrying both
+  a bend and a pinned side lost the side the moment either card moved, for a reason that
+  applies only to the bend. `dropEdgeWaypoints` unsets `via` and keeps the ends, and it lives
+  in `route-commands.ts` because the rule it needs is that file's own: a route with nothing
+  left in it comes OUT of the document rather than sitting there empty. It had not bitten
   because nothing writes both to one edge except a person, and a slot is the kind of thing a
   person writes.
 - **An arrange clears every pin** (`arrange-commands.ts:45`). That is the right escape hatch
@@ -422,7 +435,7 @@ grid, extended from "which card" to "which dot"; the golden file round-trips a s
    choice.** Recommendation: always. A conditional write is invisible, and the precedent
    for "nothing was asked for" (`viewport-controls.ts:781`) is a drop on the SAME place, not a
    drop that happened to agree. The face is the way to say "no opinion".
-4. **Whether a new edge honours the drop** (§6). Recommendation: yes, one rule for both
-   releases.
+4. ~~**Whether a new edge honours the drop** (§6).~~ **Answered yes and built**, one rule for
+   both releases: a dot pins the side it was dropped on, the face pins nothing.
 5. **What a pinned end looks like** (§7). Owned by `UI.md`; the end disc is the smallest
    candidate.

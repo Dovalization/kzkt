@@ -345,5 +345,7 @@ moving it. And **the merge rule** — pinned indices honoured and clamped, free 
 the rest in far-end order, byte-identical to today with no pins — plus the smaller repair that
 should land regardless of the slot: the crossing at the fan, two far ends on one row
 ordered by which line turns first rather than by the spelling of their ids. Both
-repairs landed the same day. It leaves five decisions, each with a recommendation, and it is explicit that the corpus is the
+repairs landed the same day, and so did the two the note calls inherited rather than its own:
+a move that unset a whole route now drops only the bend, and a new edge honours the dot it was
+let go on the way a re-pointed end already did. It leaves five decisions, each with a recommendation, and it is explicit that the corpus is the
 wrong instrument for the first of them.
