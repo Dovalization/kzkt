@@ -366,3 +366,20 @@ re-space about their side's centre. The gap is the fixtures: not one shipped sta
 declares a `routes` entry, so every test and screenshot in the repository is of a board
 with no pins, while every board a person draws has one on nearly every edge.
 `testbeds/route-stability.ts` reproduces all of it. Nothing in it has been built.
+
+**`scope-node-placement.md` is the twenty-third kind: the same question asked of the other
+half of the board.** Dated 2026-09-07, the node counterpart to `scope-edge-placement.md`. It
+opens with what is RIGHT, because that changes how the rest reads — one snapping funnel, so
+an unquantised coordinate is not expressible by a gesture, and one placement list that the
+painter and the picker both walk, so they cannot disagree about where a card is or which of
+two is in front. What is left is three couplings and a gap. **A multi-selection silently
+changes shape when it moves**, because each card's destination is snapped independently, so
+two cards at different phases converge — half a card width at the coarsest step, from a
+gesture that said "move these together". **An arrange snaps its own output after routing for
+the unsnapped one**, which is 11 units of displacement at the default step and 63 at the
+coarsest, where it turns a layout with no card crossing into one with 168 units of it. And
+**a card's click region is 55 units taller than the card**, which the app's own grow gesture
+places cards close enough to share — a 31-unit band belonging to both, resolved by draw
+order rather than by which card the pointer is nearer. The gap is the same one the edge
+audit found: nothing in the corpus overlaps, nothing is off the grid, and both defects
+measure as harmless there. `testbeds/node-stability.ts` reproduces all of it.

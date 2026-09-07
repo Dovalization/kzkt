@@ -61,10 +61,43 @@ where I dropped it.**
   arrived by and left from the side it was heading.
 - Neither `A` nor `B` moves.
 
-**N4. Nothing I place can be placed invalidly.**
+**N4. Cards do not end up on top of each other, and the board prevents it rather than
+tidying up afterwards.**
 
-- Every position is allowed, including overlapping another card. The board may draw the
-  overlap badly; it may not refuse it or move something to prevent it.
+- While I am carrying a card — one I picked up off the board, or one I am placing from the
+  palette — it draws as a ghost, above everything, so I can see both where it is going and
+  what is underneath it.
+- Over free space the ghost reads as placeable; over an occupied spot it reads as not,
+  before I let go rather than after.
+- Letting go on an occupied spot does not place the card **and does not end the gesture**. I
+  am still carrying it. The board says, in a sentence, why it refused, and I carry on and
+  put the card down where there is room.
+- Nothing else moves to make space. The board never rearranges the cards I did not touch in
+  order to accept a drop (P1).
+- Escape puts the card back where it came from and writes nothing.
+- The move is written when the card LANDS, so undo takes back one placement rather than the
+  path I dragged along.
+
+**N4a. A carried selection behaves as one card.**
+
+- If any card in it would land on something, the drop is refused for all of them, together,
+  with the same explanation.
+- The selection keeps its shape exactly: the cards in it do not move relative to each other,
+  at any snap step.
+
+**N4b. A refusal explains itself where it happened.**
+
+- I do not go looking for the reason and I do not have to dismiss it. It appears at the
+  refusal, says what is in the way, and goes on its own.
+- It never takes focus and never interrupts the gesture — I am still holding the card while
+  I read it.
+
+**N4c. A design that ARRIVES overlapping still opens.**
+
+- A file, an import, or a design last edited by something else draws exactly as it is. The
+  rule governs what a gesture may do, never what a document may contain — invariant 6, and
+  the board must never refuse to draw a design it was handed.
+- Cleaning one up is an arrange, which I ask for.
 
 ## 3. Moving nodes
 
@@ -214,7 +247,8 @@ where I dropped it.**
 
 ## 9. Where today's board disagrees
 
-Measured in `docs/scoping/scope-edge-placement.md`; the section there is in brackets.
+Measured in `docs/scoping/scope-edge-placement.md`, and in `scope-node-placement.md`
+where the row says `node`; the section is in brackets.
 
 | Story                   | Today                                                                          |     |
 | ----------------------- | ------------------------------------------------------------------------------ | --- |
@@ -225,6 +259,8 @@ Measured in `docs/scoping/scope-edge-placement.md`; the section there is in brac
 | E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3] | ✗   |
 | N9                      | an edge crossing the selection boundary keeps its aim [§2.6]                   | ✗   |
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]       | ✗   |
+| N4                      | every position is legal; nothing prevents or explains an overlap               | ✗   |
+| N4a                     | a selection changes shape when it moves, half a step per drag [node §2]        | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                            | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                | ✓   |
 
@@ -248,19 +284,33 @@ drop-on-a-dot pinned nothing on 104 of 109 dots (`a40720d`).
 Named because they are choices rather than descriptions, and a story is the wrong place to
 hide one.
 
-1. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here".** That is a
+1. **N4 forbids overlap at the GESTURE, and a refused drop keeps the card in hand**
+   _(decided 2026-09-07)_. Three alternatives were on the table: a card that stops against
+   its neighbour like a wall, a card that slides to the nearest free cell after release, and
+   a drop that returns the card to where the drag began. All three either end the gesture or
+   move the card after it was let go. Carrying is the only one where the card is always
+   exactly where it was put AND a long drag never ends in nothing — and it makes moving a
+   card and placing one from the palette the same act, which is one behaviour to learn
+   rather than two.
+
+   The consequence to know before building it: a move is written continuously today, as the
+   card is dragged, and this needs it written once, when the card lands. The board already
+   draws from a provisional design while an edge end is in the air, so the mechanism is
+   there.
+
+2. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here".** That is a
    behaviour change: today the source side is pinned on every edge dragged out, aimed or
    not. The alternative is to keep pinning what you pulled from — defensible, since the
    side you pulled from is a thing you chose — but it is measured as the worst of the
    three configurations [§3], and it makes E2 unreachable: there would be no way to say
    "you choose".
-2. **N8 keeps aimed sides through a move and discards bends.** The alternative is to keep
+3. **N8 keeps aimed sides through a move and discards bends.** The alternative is to keep
    both and let the reader clear them, which is more faithful to P2 and produces routes
    that describe where cards used to be.
-3. **E13 asks for a visible mark on an aimed end.** The alternative is to make aiming so
+4. **E13 asks for a visible mark on an aimed end.** The alternative is to make aiming so
    rare that it needs no mark — which is what decision 1 moves toward, and might make this
    one unnecessary rather than merely cheaper.
-4. **N6 asks for hysteresis on the side choice.** It buys stability with a cost worth
+5. **N6 asks for hysteresis on the side choice.** It buys stability with a cost worth
    stating: two boards with cards in identical positions could draw an edge differently,
    depending on how each got there. Everything else in this file is a pure function of the
    document; this one would not be.
