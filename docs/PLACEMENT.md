@@ -1,0 +1,266 @@
+# Placement — what the board should do when you put things on it
+
+_Written 2026-09-07, before the repairs in `docs/scoping/scope-edge-placement.md`._
+
+**Scope: layout only.** Where a card sits, which face a line leaves by, where it bends,
+what moves when you move something. Nothing here is about the simulation — not a number,
+not a status, not a finding. A story that needs the solver to be right is in the wrong
+file.
+
+**The reader these are written for** runs the system they are drawing. They arrive with a
+picture already in their head and are trying to get it onto the board; they are not
+exploring, and they are not being taught. The board's job is to hold the picture with as
+little argument as possible.
+
+Stories are numbered so a commit can name one. Where today's board does not do what a
+story says, §9 says so — the stories are the intent, not a description.
+
+## 1. The five principles the stories share
+
+- **P1 — The board changes what I changed.** After an edit, anything that moved that I did
+  not touch is a thing I have to explain to myself. One or two is a puzzle. Every time is
+  a board I stop trusting.
+- **P2 — An aim is a promise; an absence is not.** If I put an end somewhere on purpose, it
+  stays there until I move it. If I did not, the board is free to choose — and must go on
+  choosing as the layout changes around it, rather than freezing the first guess.
+- **P3 — Nothing invisible decides behaviour.** If two edges respond differently to the
+  same edit, I can see which is which without clicking either.
+- **P4 — Every automatic choice can be overridden, and every override can be undone**, both
+  in one gesture, both findable without being told.
+- **P5 — Continuous in, continuous out.** Moving a card a little changes the drawing a
+  little. A gesture that crosses no boundary I can see should not produce a jump I cannot
+  miss.
+
+P1 and P2 are in tension on purpose, and the tension is the subject: P2 says a thing I
+aimed must not move, P1 says the board must not surprise me. They are reconciled by making
+the aim VISIBLE (P3) — a pinned end that stays put is only a surprise while I cannot tell
+it is pinned.
+
+## 2. Placing a node
+
+**N1. As someone building a board, I drop a component where I want it, and it stays
+where I dropped it.**
+
+- It lands on the grid, at the position under the pointer, without being nudged into a
+  slot the board preferred.
+- No other card moves.
+- Undo removes it and nothing else.
+
+**N2. I grow the next node straight out of the one I am on, without aiming twice.**
+
+- Pulling from a port and letting go on empty board asks what to put there, and puts it
+  where I let go.
+- Clicking a port — no drag — puts it a sensible distance out on that side, because I have
+  already said which side by clicking that dot.
+- Either way the new node arrives connected, and the edge leaves by the side I pulled from.
+
+**N3. I drop a component onto an existing line and it splices in.**
+
+- `A → B` becomes `A → N → B`, in one undo.
+- The line keeps flowing the way it did: the node is entered from the side the line
+  arrived by and left from the side it was heading.
+- Neither `A` nor `B` moves.
+
+**N4. Nothing I place can be placed invalidly.**
+
+- Every position is allowed, including overlapping another card. The board may draw the
+  overlap badly; it may not refuse it or move something to prevent it.
+
+## 3. Moving nodes
+
+**N5. When I drag a card, the lines follow it and nothing else on the board moves.**
+
+- Edges attached to the card are redrawn. Edges attached to two cards I did not touch keep
+  the shape they had.
+- This is the story P1 exists for, and it is the one most worth holding: the cost of
+  breaking it is that I stop being able to predict any edit.
+
+**N6. When I drag a card slowly, the lines move slowly with it.**
+
+- A one-step drag changes the drawing by about one step. No line switches to a different
+  face of a card between two frames unless the cards genuinely changed their relationship
+  — one passing above another, or clear of it.
+- When a face does change, it changes once and stays changed. Dragging back and forth
+  across the same spot does not flicker.
+
+**N7. When I nudge a card with the keyboard, it behaves exactly as dragging it does.**
+
+- Same grid, same effect on the lines, same undo granularity.
+
+**N8. Moving a card does not throw away work I did on its edges.**
+
+- A side I aimed survives the move (P2).
+- A bend I placed is a decision about a shape between two cards, and once those cards
+  move it describes nothing — so it goes, and the line returns to automatic. That is the
+  one thing a move is allowed to discard, and it is discarded visibly, in the same undo as
+  the move.
+
+**N9. When I arrange a selection, I get a clean layout and no leftovers.**
+
+- Nodes are re-laid; the edges between them go back to automatic, because the aims I made
+  were about the layout that was just replaced.
+- An edge with one end outside the selection also gives up the aim on the end that moved.
+  Nothing keeps aiming at where a card used to be.
+
+## 4. Drawing an edge
+
+**E1. I pull a line from a card and drop it on another, and I get the connection I drew.**
+
+- While I hold it, the line shows me exactly what I will get: the path it will take and
+  the point it will attach to — not an approximation, and not a straight line to my
+  cursor.
+- Letting go leaves the line where the preview had it.
+
+**E2. Dropping on a card's FACE means "connect these two, you choose where".**
+
+- The board picks both attachment points, and goes on picking them as the cards move
+  (P2 — I made no promise, so nothing is frozen).
+
+**E3. Dropping on a specific DOT means "connect them here".**
+
+- That end attaches at that dot and stays on that side as the cards move.
+- The other end is untouched: dropping precisely at one end is not a statement about the
+  other.
+- The dot is a big enough target that I hit the one I am looking at, at the zoom I am
+  working at.
+
+**E4. Dropping on empty board asks me what to put there.**
+
+- The line stays drawn while I choose, so I can see what I am answering.
+- Cancelling leaves the board exactly as it was — no node, no edge, no route.
+
+**E5. Drawing a new edge does not rearrange the edges that were already there.**
+
+- Adding a line to a busy side may make room for it. It may not move other lines to
+  attachment points I would not have chosen, and it may not change the shape of a line
+  between two cards I did not touch.
+- This is the sharpest instance of P1, because I am looking at the line I just drew and
+  not at the ones behind it.
+
+**E6. I can connect two cards more than once, and tell the two lines apart.**
+
+- Two edges between the same pair are drawn as two, on distinct attachment points, without
+  overlapping for any part of their length.
+
+## 5. Re-pointing an end
+
+**E7. I pick up an end and put it somewhere else, and only that end moves.**
+
+- The other end stays exactly where it is, on the side it was on.
+- Dropping on a dot aims it (E3). Dropping on a face hands that end back to the board.
+- Dropping it back where it came from changes nothing at all — an abandoned gesture writes
+  nothing.
+
+**E8. An end in the air behaves the same whether the edge is new or already exists.**
+
+- Same dots offered, same preview, same rule about what a drop means. I should not have to
+  know which gesture I am in.
+
+## 6. Shaping a line
+
+**E9. I push a stretch of line out of the way, and it stays where I put it.**
+
+- The segment moves along its own axis; the corners either side follow.
+- The rest of the line is unchanged.
+- The shape survives everything except the two cards moving (N8).
+
+**E10. A bend I placed is not affected by anything else on the board.**
+
+- Not by another edge being drawn, not by an edge on the same side, not by a node
+  somewhere else being moved. If the two cards have not moved, my bend is where I left it.
+
+**E11. Every stretch of line long enough to grab, I can grab.**
+
+- And a line too short to offer anything still offers one thing, so a selected edge is
+  never a dead end.
+
+## 7. Getting back to automatic
+
+**E12. I can hand any edge back to the board, whole, in one action.**
+
+- Sides and bends together. After it, the edge behaves exactly like one I never touched.
+
+**E13. I can see which edges I have aimed and which I have not.**
+
+- Without clicking them, without a menu, and without having to remember what I did five
+  minutes ago (P3).
+- The mark is quiet: this is a thing I look for when I want it, not something that
+  decorates every board I open.
+
+**E14. Undo takes back exactly one thing I did.**
+
+- A connection and the aim that came with it are one action, not two.
+- A move and the bend it invalidated are one action.
+- Nothing I did not do appears in the timeline.
+
+## 8. Crowding
+
+**E15. A side that is carrying a lot of edges says so, and stays usable.**
+
+- The attachment points stay far enough apart that I can see them as separate and hit the
+  one I mean.
+- When a side genuinely runs out of room, the board tells me by how it draws — it does not
+  keep compressing until the dots merge into a smudge.
+
+**E16. Lines that run alongside each other are drawn as more than one line.**
+
+- Two edges taking the same corridor are offset so both are readable, rather than one
+  being drawn on top of the other.
+
+**E17. A line does not cross a card when a route exists that does not.**
+
+- And when no such route exists, it takes the least-damaging one rather than an absurd
+  detour.
+
+## 9. Where today's board disagrees
+
+Measured in `docs/scoping/scope-edge-placement.md`; the section there is in brackets.
+
+| Story                   | Today                                                                          |     |
+| ----------------------- | ------------------------------------------------------------------------------ | --- |
+| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                 | ✗   |
+| E10                     | a bend vanishes when an unrelated edge joins the same side [§2.4]              | ✗   |
+| N6                      | one grid step can flip a line to another face; 2–3 flips per sweep [§2.1]      | ✗   |
+| E13                     | a pinned end is drawn exactly like an automatic one [§3]                       | ✗   |
+| E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3] | ✗   |
+| N9                      | an edge crossing the selection boundary keeps its aim [§2.6]                   | ✗   |
+| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]       | ✗   |
+| N5                      | at most one untouched edge redrawn per nudge [§2.2]                            | ~   |
+| E1, E3, E7, E8, E14, N8 |                                                                                | ✓   |
+
+The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
+drop-on-a-dot pinned nothing on 104 of 109 dots (`a40720d`).
+
+## 10. What these stories deliberately do not say
+
+- **Nothing about the auto-layout's taste.** Whether `arrange` produces a good picture is a
+  separate question from whether placement behaves predictably. N9 only says what it must
+  not leave behind.
+- **Nothing about the numbers.** No story here changes if every figure on the board is
+  wrong, and none is satisfied by a figure being right.
+- **Nothing about which components may connect to which.** Invariant 7: `accepts` ranks the
+  menu and never blocks a connection, and no story here asks for a refusal.
+- **No shortcuts, no chrome, no colours.** `docs/UI.md` owns the visual language; these are
+  about behaviour that would survive a re-skin.
+
+## 11. The decisions these stories take
+
+Named because they are choices rather than descriptions, and a story is the wrong place to
+hide one.
+
+1. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here".** That is a
+   behaviour change: today the source side is pinned on every edge dragged out, aimed or
+   not. The alternative is to keep pinning what you pulled from — defensible, since the
+   side you pulled from is a thing you chose — but it is measured as the worst of the
+   three configurations [§3], and it makes E2 unreachable: there would be no way to say
+   "you choose".
+2. **N8 keeps aimed sides through a move and discards bends.** The alternative is to keep
+   both and let the reader clear them, which is more faithful to P2 and produces routes
+   that describe where cards used to be.
+3. **E13 asks for a visible mark on an aimed end.** The alternative is to make aiming so
+   rare that it needs no mark — which is what decision 1 moves toward, and might make this
+   one unnecessary rather than merely cheaper.
+4. **N6 asks for hysteresis on the side choice.** It buys stability with a cost worth
+   stating: two boards with cards in identical positions could draw an edge differently,
+   depending on how each got there. Everything else in this file is a pure function of the
+   document; this one would not be.
