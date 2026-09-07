@@ -349,3 +349,20 @@ repairs landed the same day, and so did the two the note calls inherited rather 
 a move that unset a whole route now drops only the bend, and a new edge honours the dot it was
 let go on the way a re-pointed end already did. It leaves five decisions, each with a recommendation, and it is explicit that the corpus is the
 wrong instrument for the first of them.
+
+**`scope-edge-placement.md` is the twenty-second kind: a felt symptom taken apart into the
+mechanisms that could produce it.** Dated 2026-09-07, after a session of hand-building
+boards produced "i feel like our edges behave unpredictably". It reads the five decisions
+that place an edge — side, slot, stub, corridor, path — and measures what each costs the
+parts of the board an edit was not about. Kept for three findings and one gap. **The
+default is the worst corner available**: `connect` pins the source side of every edge
+dragged out, and that configuration keeps every side flip an automatic board has while
+paying the card-cutting of a fully pinned one, where pinning both ends removes the flips
+for nothing. **A hand-placed bend disappears when an unrelated edge joins the same side**,
+because the stub grows with the edge's index and `keptWaypoints` trims to the stub — the
+waypoints stay in the document, so nothing records that the drawing changed. And **drawing
+one new edge redraws one to two existing ones**, at every board size, because slots
+re-space about their side's centre. The gap is the fixtures: not one shipped starter
+declares a `routes` entry, so every test and screenshot in the repository is of a board
+with no pins, while every board a person draws has one on nearly every edge.
+`testbeds/route-stability.ts` reproduces all of it. Nothing in it has been built.
