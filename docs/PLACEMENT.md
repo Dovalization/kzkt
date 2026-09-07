@@ -54,6 +54,11 @@ where I dropped it.**
   already said which side by clicking that dot.
 - It lands where an arrange would have put it, so a board built entirely of clicks is
   already in the shape an arrange would produce rather than one it would immediately move.
+- **The last clause is at risk from §11.2.** With no pin written by a drag, a node grown by
+  dragging into empty space has its side chosen by `facing` from where it landed, which can
+  disagree with the side pulled from. The CLICK path is safe — it places exactly on the side
+  clicked — so either this weakens to "usually" for the drag, or the grow paths keep a pin as
+  a stated exception. Flagged 2026-09-07; unresolved.
 - Either way the new node arrives connected, and the edge leaves by the side I pulled from.
 
 **N3. I drop a component onto an existing line and it splices in.**
@@ -89,6 +94,12 @@ tidying up afterwards.**
 - The move is written when the card LANDS, so undo takes back one placement rather than the
   path I dragged along.
 
+**N4 is in tension with N3, and the tension is not resolved.** Fitting a third card between
+two arranged ones needs 223 units of vertical room and an arranged board has 24; horizontally
+240 against 96. Read literally, N4 refuses a splice on essentially every arranged board.
+Either the splice is exempt — a drop ON a line is not a drop on a spot — or N4 permits a drop
+that makes room, which breaks "nothing else moves". Flagged 2026-09-07; unresolved.
+
 **N4a. A carried selection behaves as one card.**
 
 - If any card in it would land on something, the drop is refused for all of them, together,
@@ -103,11 +114,17 @@ tidying up afterwards.**
 - It never takes focus and never interrupts the gesture — I am still holding the card while
   I read it.
 
-**N4c. A design that ARRIVES overlapping still opens.**
+**N4c. A design that ARRIVES overlapping still opens, and I can still work on it.**
 
 - A file, an import, or a design last edited by something else draws exactly as it is. The
   rule governs what a gesture may do, never what a document may contain — invariant 6, and
   the board must never refuse to draw a design it was handed.
+- **The rule judges what my drag CHANGED, not the whole board.** A drop is refused when it
+  creates a violation that was not there; a pair that was already too close can still be
+  moved, including to somewhere still too close, as long as I am not making some other pair
+  worse. Otherwise the two cards of an existing overlap would be frozen — every position I
+  tried would still have them too close, and the rule would strand the design instead of
+  helping me fix it.
 - Cleaning one up is an arrange, which I ask for.
 
 ## 3. Moving nodes
@@ -265,7 +282,7 @@ where the row says `node`; the section is in brackets.
 | ----------------------- | ------------------------------------------------------------------------------ | --- |
 | E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                 | ✗   |
 | E10                     | a bend vanishes when an unrelated edge joins the same side [§2.4]              | ✗   |
-| N6                      | one grid step can flip a line to another face; 2–3 flips per sweep [§2.1]      | ✗   |
+| N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open | ~   |
 | E13                     | a pinned end is drawn exactly like an automatic one [§3]                       | ✗   |
 | E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3] | ✗   |
 | N9                      | an edge crossing the selection boundary keeps its aim [§2.6]                   | ✗   |
@@ -329,14 +346,23 @@ hide one.
 
    And it is not retroactive. Two shipped starters are authored with their drawn extents
    overlapping by 7 units, which is N4c doing its job on our own corpus: they open, they
-   draw, and an arrange is what cleans them up.
+   draw, and an arrange is what cleans them up. **The rule therefore judges the violations a
+   drag CREATES rather than the state of the whole board** _(decided 2026-09-07)_ — the
+   alternative, an absolute test, freezes both cards of any pre-existing overlap, because
+   every position they could be dropped in still has them too close.
 
-2. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here".** That is a
-   behaviour change: today the source side is pinned on every edge dragged out, aimed or
-   not. The alternative is to keep pinning what you pulled from — defensible, since the
-   side you pulled from is a thing you chose — but it is measured as the worst of the
-   three configurations [§3], and it makes E2 unreachable: there would be no way to say
-   "you choose".
+2. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here"** _(decided
+   2026-09-07)_. That is a behaviour change: today the source side is pinned on every edge
+   dragged out, aimed or not. Two alternatives were weighed. Keeping the source pin is
+   defensible — the side you pulled from is a thing you chose — but it is measured as the
+   worst of the three configurations [§3], and it makes E2 unreachable, since there would
+   be no way to say "you choose" about the source end. Pinning nothing from a drag at all
+   would leave the board never surprising anybody, and would make the dots it draws mean
+   nothing.
+
+   One rule, both ends, both gestures: a drop on a dot attaches there and stays; a drop on
+   a face hands that end to the router and leaves it there.
+
 3. **N8 keeps aimed sides through a move and discards bends.** The alternative is to keep
    both and let the reader clear them, which is more faithful to P2 and produces routes
    that describe where cards used to be.

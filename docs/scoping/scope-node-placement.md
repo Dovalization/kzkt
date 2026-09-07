@@ -112,7 +112,16 @@ arrange would have put it". Across, it is: both are `width + 96`, 288. Down, it 
 grow uses the CARD height where the layout uses the DRAWN extent, so grow says 144 where
 `layeredLayout` says `drawnNodeHeight() + 24` = 199. The layout leaves 24 units between
 drawn extents; grow overlaps them by 31. Reconciling the two removes this section's defect
-and §5's over-eager refusals at the same time, and makes the docstring true.
+and makes the docstring true.
+
+**It does NOT remove §5's refusals, and this sentence said it did.** Corrected 2026-09-07,
+after `landingSpot` was re-implemented four ways and measured against the auto-laid starters:
+at reach 199 the refusals are unchanged on four starters and WORSE on `ingest.write-path`,
+11 of 28 to 13. Testing the drawn extent instead of the card changes nothing at all — the two
+are identical on every starter at that reach. The refusals are genuine collisions on a
+column-laid board, which is `grow-node.ts`'s own stated intent, and the only repair for them
+is the one that file explicitly rejects: hunting for a free spot near the direction that was
+named. That is a behaviour change, not a decision-free repair.
 
 Worth being precise about the severity: the ambiguity is over WHICH node, not over node
 versus board, and the two candidates are adjacent, so the wrong answer is a neighbour rather

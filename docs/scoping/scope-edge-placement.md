@@ -60,6 +60,27 @@ affordance has exactly that, `REVEAL_REACH` 72 to win the ports and `RELEASE_REA
 to give them up, for the reason its docstring gives — one threshold makes a boundary
 blink. The side choice has the same shape and none of the defence.
 
+**Measured on 2026-09-07, and this section overstated it.** `testbeds/side-flips.ts` sweeps
+every node forty steps on both axes and asks not how many flips there are but how many
+REVERSE — a jump away and back within three steps, which is what a threshold being crossed
+twice by one gesture looks like. **Zero, on every starter, out of 112 flips.** Every flip on
+a one-way drag is the board being right: the cards genuinely changed which was where, and the
+edge changed face once and stayed.
+
+Two pure candidates were measured beside it, both still functions of the two positions
+alone — the same test on centres snapped to the grid, and a deadband around each threshold
+resolved toward the axis with more room. Quantising changes nothing at all, because the
+positions are already on the grid. The deadband removes 12 flips of 112 and **removes the
+same 12 at widths of 12, 24 and 48**, which is the tell: a deadband that resolves by a fixed
+rule is still a step function. It MOVES the boundary; it does not remove one. Only history
+removes a boundary, which is the thing this board does not have and would pay for in
+purity.
+
+What is left is genuinely narrower than "the biggest visual discontinuity on the board": a
+hand parked exactly on a threshold will still flicker as it wobbles, and no sweep can say
+how often that happens in use. **Recommendation: closed, not deferred.** Re-open it if
+somebody reports the wobble, with the wobble as the evidence.
+
 ### 2.2 The slot order is keyed on the FAR end
 
 `slotOrder` sorts a side's claims by where each edge's other end sits along that side's
@@ -227,12 +248,12 @@ shipped starters after `layeredLayout`.
    is what moved. A bend that disappears because of an edge somebody else drew is the
    worst kind of unpredictability, because nothing on screen or in the document records
    that it happened.
-3. **No hysteresis on `facing`** (§2.1). Recommendation: a release threshold, the way the
-   port affordance already has one — hold the side an edge currently has until the centre
-   delta clears the threshold by some margin. Cheap, local, and it removes the biggest
-   visual discontinuity on the board. Needs care: the side is recomputed from scratch on
-   every solve, so "currently has" has to come from somewhere, and the only honest place
-   is the previous attachment, which `resolveEdgeAnchors` does not take.
+3. ~~**No hysteresis on `facing`** (§2.1).~~ **Closed by measurement, 2026-09-07.** The
+   original recommendation was a release threshold like the port affordance's. What the
+   measurement found is that there is nothing for it to fix on a one-way drag — zero of 112
+   flips reverse — and that no PURE threshold change helps, because a deadband is still a
+   step function. Real hysteresis would cost the property that routing is a function of the
+   document, for a wobble nobody has reported. See §2.1.
 4. **Side capacity is undeclared** (§2.3). Recommendation: say what a full side is —
    four on a vertical side — and decide what a fifth edge does. Today it compresses until
    the dots overlap and the affordance stops being pointable, with nothing said.

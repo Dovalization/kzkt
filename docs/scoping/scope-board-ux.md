@@ -1,0 +1,314 @@
+# The board's placement work, scoped — one seam, then three builds
+
+_Scoped 2026-09-07. A proposal, not a decision. **Revised the same day** after three agents
+read the plan against the code; §9 records what they changed._
+
+Four documents say what the board does and what it should do, and none says in what order to
+fix it. This is the decomposition: what the work is, what it depends on, what it costs, and
+which orderings are forced rather than chosen.
+
+| Source                    | What it contributes                                    |
+| ------------------------- | ------------------------------------------------------ |
+| `scope-edge-placement.md` | seven ranked edge findings, each measured              |
+| `scope-node-placement.md` | five ranked node findings, each measured               |
+| `docs/PLACEMENT.md`       | thirty-five stories; §9 lists the ones the board fails |
+| `docs/UI.md` §2           | the node face direction, decided 2026-09-03            |
+
+**The shape: one seam, then three builds that do not depend on each other.** Most findings
+here are two modules disagreeing about what a node occupies or where an edge attaches.
+Fixing that once, where everything reads it, is what turns four entangled jobs into three
+that can be sequenced by appetite.
+
+**What the review changed.** Two items were deleted as no-ops, two were re-sized upward
+because their stated repair does not work, one mechanism claim was wrong, and one item is
+not implementable as written. Six new decisions surfaced; §8 lists them. The phase shapes
+survived; the contents did not.
+
+## 1. The seam, and why it is first
+
+`nodeHitBounds` (`node-frame.ts:264`) already IS the drawn extent, 192 × 175, and already
+has three readers: `pickAt`, the router's band tier, and — as `drawnNodeHeight()` —
+`layeredLayout`. The seam is half-built. What is missing is that the two shapes are not
+NAMED as one thing, so two more modules invented their own answers:
+
+| Reader               | Asks                               | Gets                                       | Right?                                      |
+| -------------------- | ---------------------------------- | ------------------------------------------ | ------------------------------------------- |
+| `pickAt`             | what did the pointer hit           | the extent                                 | yes                                         |
+| `layeredLayout`      | how much room does a row need      | the extent, as a height                    | yes                                         |
+| `resolveEdgeAnchors` | what must a line avoid             | the CARD, plus the extent as a scored band | **yes, deliberately**                       |
+| `facing`             | which side does this edge leave by | the extent's height, the card's width      | yes, asymmetric on purpose                  |
+| `landingSpot`        | where does the next card go        | the CARD                                   | **no** — its own docstring claims otherwise |
+| `labelledBounds`     | how do we frame a design on open   | **the wrong side, by the wrong number**    | **no**                                      |
+
+`labelledBounds` (`layout.ts:79-82`) pads `minY` where the label sits at `maxY`, using
+`LABEL_HEIGHT` 18 where `node-frame`'s label stack is 26. Its only consumer is the initial
+camera fit; nothing tests it; two independent reviews found it. That is the seam earning its
+place on its first day.
+
+**The router's two tiers are NOT a disagreement.** `Coverage` is a tuple compared card, then
+lane, then band (`edge-anchors.ts:684-695`), with a measured regression behind the ordering
+and a recorded reversal behind anchoring at the card rather than the extent
+(`edge-anchors.ts:196-212`). Collapsing them is the one way this item breaks routing.
+
+**Naming**, following the codebase's `<subject>Bounds` convention: `drawnNodeBounds(position)`
+for the rect and `drawnNodeExtent()` for the size, both in `node-frame.ts`, renaming
+`nodeHitBounds` and `drawnNodeHeight` rather than wrapping them. `nodeBounds` stays in
+`node-geometry.ts` as "the face". The extent is **asymmetric about the centre** — +26 above,
+−29 below — so a caller taking centre ± height/2 reintroduces the bug class at the top edge,
+which is exactly where the crest goes.
+
+## 2. Phase 48 — one extent, and the repairs that follow
+
+| #   | Work                                                             | Size | Decision?                 |
+| --- | ---------------------------------------------------------------- | ---- | ------------------------- |
+| 1   | One extent, named — and `labelledBounds` deleted in favour of it | XS   | no                        |
+| 2   | Grow reaches the layout's own gap, 144 → 199                     | S    | **yes** — see below       |
+| 3   | ~~Grow tests the card, not the reach~~                           | —    | **dropped: already true** |
+| 4   | A selection keeps its shape when it moves                        | M    | **yes**                   |
+| 5   | The layout satisfies its own clearance after snapping            | M    | **yes**                   |
+| 6   | Arrange clears the pin AND the bend on the end that moved        | XS   | no                        |
+| 7   | Re-lay the two starters authored 7 units overlapping             | XS   | no                        |
+
+**Item 3 is deleted.** `landingSpot` already tests `nodeBounds` against `nodeBounds`
+(`grow-node.ts:84-88`) — the card on both sides. Re-implemented four ways and measured, card
+versus extent at reach 199 is identical on every starter, and item 2 does not reduce the
+refusals either: `ingest.write-path` goes 11 → 13. The sentence in `scope-node-placement.md`
+§4 claiming otherwise is corrected there.
+
+**Item 2 carries a decision nobody had noticed.** The grow path never snaps —
+`place-node.ts` puts `at` straight into `addNode` and the command writes it verbatim. 144
+and 288 are on the ladder by luck; 199 is not, so every grown node would land 7 units off,
+forever, until a drag snapped it and destroyed the clearance the change bought. Either
+`addNode` gains a snapping funnel the way `moveTo` has one, or `REACH` becomes a function of
+the snap step. Both are larger than the item looked.
+
+**Item 4's stated repair was a no-op.** "Snap the delta once" hands the destination to
+`moveTo`, which snaps it again — cards at 0 and 12 still land at 24 and 48. The formulation
+that works is **anchor-based**: snap the grabbed node's destination, derive the delta from
+that, apply it verbatim to the followers. That writes off-ladder coordinates for the
+followers, which is the one thing `move-command.ts:12-19` exists to prevent. Story N4a and
+that docstring are in direct conflict, and item 4 is the choice between them.
+
+**Item 5 does not deliver 24 units by snapping.** Round-to-nearest on a 199 pitch gives 192
+at every rung — the 17 already measured. Separations have to be quantised **upward** onto
+the step, which means **an arrangement starts depending on the snap step**: the same design
+arranged at 24 and at 96 gets rows 216 and 288 apart. Every import moves, since
+`import-form.tsx:62` lays out on arrival. That contradicts this phase's "nothing visible
+changes" claim, which is withdrawn. Also: `arrangeCommands` has no test at all, and half the
+pitch comes from Brandes–Köpf's four-pass average (`brandes-koepf.ts:330`), so output must be
+snapped as well as separations quantised.
+
+**Item 7 touches four files, not two:** the two YAML starters, the committed
+`registry/generated.ts`, and two golden files under `tests/format/golden/`. The new spacing
+is entangled with item 5 — pick a value the arrange also produces, or the starters stop
+matching what the button does to them.
+
+## 3. Phase 49 — a card you cannot drop on another
+
+**Depends on 48**, items 1, 2, 5 and 7: a rule the board's own arrange and grow gesture
+violate cannot be turned on.
+
+| #   | Work                                                                                       | Size                              |
+| --- | ------------------------------------------------------------------------------------------ | --------------------------------- |
+| 1   | A carried card: provisional design, move written on landing, gesture outliving the release | M                                 |
+| 2   | The clearance test                                                                         | S + a decision                    |
+| 3   | The ghost, above everything                                                                | XS                                |
+| 4   | A refusal that keeps the card in hand and says why                                         | S                                 |
+| 5   | Escape returns the card and writes nothing                                                 | XS                                |
+| 6   | The same rule for the palette drop and the grow click                                      | S                                 |
+| —   | ~~…and the splice~~                                                                        | **not implementable — see below** |
+
+**The mechanism claim in the first draft was wrong.** `designWithPendingEnd` carries an edge
+set and routes, never positions; `renderEdges` takes positions from `byId`, built from
+`renderableNodes(loop.design)`. A carried node's provisional change IS a position, so `aimed`
+cannot help — under it, every edge on the carried card would stay attached to the old
+position while the ghost floated away, and the ghost would be wired to nothing.
+
+**The correct route is to push a provisional `design`**, which eight readers consume — so
+edges, group panels, edge labels and highlights all follow for free. Two consequences: the
+design subscription has to compose the carry (or an autosave mid-carry snaps the card back
+for a frame), and "above everything" is free, because `moveTo` already takes a `layer` and
+`placedNodes` sorts by it for painter and picker at once.
+
+**The gesture outlives the pointerup**, which is the part the M is really buying: a
+button-held drag that becomes a button-free carry the moment a release is refused. Four
+branches in `viewport-controls.ts`, which is at its stated line budget — so a `carry-nodes.ts`
+beside `segment-drag.ts`, on that file's own precedent. `gesture.moved` is written and read
+nowhere today; it is exactly the field a landing-time commit needs.
+
+**Item 2 is under-specified in two ways that would bite.** Against which nodes: "every other
+node" traps the two starters authored overlapping and any internally-tight selection — pick
+one up and it can never be put down, because it is already too close at its own origin. The
+rule has to judge carried against non-carried, and refuse only what is worse than where the
+card came from. And `>=` rather than `>`: the layout produces exactly 24 and item 48.2 makes
+grow produce exactly 24, so a strict test fails the board's own output.
+
+**The splice cannot obey N4.** Fitting a third drawn extent between two arranged cards needs
+223 units vertically and there are 24; horizontally 240 against 96. Under N4 as written, a
+splice is refused on essentially every arranged board. N3 and N4 contradict each other and
+neither document noticed. This needs deciding before 49 starts.
+
+**48.4 and 49.1 want the same field** — a cumulative snapped delta on the gesture rather than
+`lastWorld`. They should be one change, which argues for pulling 48.4 into 49.
+
+## 4. Phase 51 — an edge that stays where you put it
+
+Independent of 49 and 50. Only item 1 needs 48.
+
+| #   | Work                                                           | Size                                      |
+| --- | -------------------------------------------------------------- | ----------------------------------------- |
+| 1   | The bend that vanishes when a neighbour joins the side         | XS–S, **or S with a decision**            |
+| 2   | The pin default: a dot means "here", a face means "you choose" | S + the extraction that makes it testable |
+| 3   | A witness for a pinned end                                     | XS for the disc, M for what E13 asks      |
+| 4   | A starter with authored pins and a bend                        | XS                                        |
+
+**Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
+waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
+waypoints behind the anchor rather than merely inside the stub, which is exactly why the
+defect was invisible — but it reintroduces a small reversal, since the walk still starts at
+the stub. Clamping changes `keptWaypoints`' index contract, which two modules depend on, and
+breaks `tests/edge-bends.test.ts:128-137` outright.
+
+**A third candidate satisfies E10 and is one line**: an edge carrying `via` does not take a
+growing standoff. The module already partitions on that predicate — `isPinned` at
+`edge-anchors.ts:550`, "what cannot move is placed first". Cost: two edges on a side could
+share a stub distance and their approaches could cross, which is what the nesting exists to
+prevent. That is a decision, so it sits beside the other two rather than being smuggled in.
+
+**Item 2 has three unnamed consequences.** It deletes `agreesWithPull` (correctly — that
+guard exists only to soften an over-eager pin). It puts **N2 at risk**: with no pin, a node
+grown by DRAGGING into empty space has its side chosen by `facing`, which may disagree with
+the side pulled from. And **the splice must stay exempt**, because N3 requires a pin and the
+drop is on a line rather than a dot. Also: `connect` is an inline closure and
+`viewport-controls.ts` has no test file, so the most-cited defect in the whole audit sits on
+the one write site nothing can regress-test. Budget the pure-function extraction.
+
+**Item 3 does not satisfy the story it cites.** The end discs are drawn only on a SELECTED
+edge in Layout, so a mark there answers "is this end pinned" only after you have selected it
+— barely better than the context-menu row E13 rejects. Filling the disc is XS; what E13 asks
+for is an always-on mark at every pinned anchor, which is M. **And it must follow item 2**:
+today essentially every edge carries a source pin, so a board-wide witness would mark almost
+everything and read as decoration — the exact failure E13 names.
+
+## 5. Phase 50 — the face
+
+**Depends on 48** for the extent seam. **Size L**, and the review moved two sub-items up and
+found that one is not a face change at all.
+
+| #   | Work                                                               | Size                                     |
+| --- | ------------------------------------------------------------------ | ---------------------------------------- |
+| 1   | The crest: knockout, hit area, framing, and the top-port collision | L                                        |
+| 2   | Three figure slots and the margin pill — ONE edit, not two         | M                                        |
+| 3   | Status sharing a row with its own figure                           | S                                        |
+| 4   | Four category hues                                                 | S board-only, M if they reach the legend |
+| —   | The per-kind figure table                                          | **L, and split out — see below**         |
+
+**The margin pill was already built and removed, with a recorded structural reason.**
+`node-frame.ts:25-38` says it "gave a node THREE left edges … on a board with nodes close
+together the column crowded the gap between two cards", and `node-geometry.ts:205-215` lists
+six placements tried and why each failed. The direction proposes it again without answering
+that argument. **This is the first thing to settle**, because the pill is what frees row zero
+and the rest of the face follows from it.
+
+**Items 2 and 3 in the old table are one edit.** `ROWS` is declared twice — `node-figures.ts`
+and `node-geometry.ts`'s `BODY.rows` — kept in step by a comment, with a runtime throw
+guarding the total height and nothing guarding the pair. Three rows without the divider comes
+to 70 against a 100-unit budget, and the throw fires until the other 30 are re-spent. That is
+very nearly the room the crest needs to dip into the card, which is a happy accident and also
+proof the two are one change.
+
+**The crest's costs, corrected.** It does NOT force a union hit area — one rectangle grown to
++35 is enough, since `hovered.ts` says a crest needs no `Hovered` kind of its own. What it
+does do:
+
+- **It lands on the top port dot.** `candidateAnchors` puts the top anchor at the middle of
+  the top edge; a 58-unit crest covers it, and with two top edges the slots at ±12 are still
+  under it. `hitWithin` checks ports first, so the crest would be painted over a target it
+  cannot take. Move the crest off centre, move the top anchors, or accept it is decorative
+  there.
+- **It perturbs `facing`.** The threshold is `drawnNodeHeight()`; the crest takes it
+  175 → ~184, so every edge whose vertical delta falls in that band flips sides on existing
+  designs with no edit. That is the discontinuity §7 closed by measurement, reopened by a
+  different route.
+- **The selection bracket cuts through it.** `SELECTION_PADDING` is 24 against 35 of
+  overhang, and the same rectangle is the right-click target.
+- **At the `shape` tier a 58-unit crest is a third of the card's height**, drawn outside it.
+  Cards stop reading as rectangles. That may be the direction working; nobody has said so.
+- **`graph-layer.ts` is 983 lines against a 1000-line budget**, so the crest includes a file
+  split.
+
+**The per-kind figure table is not a lookup change.** `drain` and `lag` are not on
+`NodeState` — `drainMs` is computed in the solver and discarded. The datastore row reverses a
+decision with recorded reasoning and a test asserting skew leads at index 0. The service row
+silently deletes the `held` figure added last cycle. **Split it out**: its dependency is the
+engine, not Phase 48.
+
+**A word CAN already be a figure's value** — `Figure.read` returns `string | undefined`. The
+obstacles are that the value column is right-anchored by design, and that `NodeState` has no
+word-shaped field. UI.md's own examples are both wrong: `breakerOpen` was deleted with the
+argument that the honest version is a Rule, and the autoscale ceiling is on the design rather
+than on `NodeState`.
+
+**`archetype → category` is not a function.** `cache.redis` is Storage and `cache.cdn` is
+Traffic & Edge. A hue keyed on archetype gives the CDN the storage mauve. Keying on
+`component.category` means keying on a free `z.string()`, so either the schema tightens it to
+an enum — a registry change touching all nineteen files — or the table carries a default.
+
+## 6. What is out of scope
+
+- ~~**`facing` hysteresis**~~ **Closed by measurement**, not deferred. Zero of 112 flips
+  reverse; every flip on a one-way drag is the board correctly noticing two cards changed
+  places. Two pure candidates were measured and the deadband removes the same twelve at every
+  width, which is the tell that it is still a step function. What is left is a hand wobbling
+  on a threshold, which no sweep can size and nobody has reported. **Note that 50.1 reopens
+  it by moving the threshold**, which is a reason to sequence 50 deliberately rather than a
+  reason to reopen this.
+- **Slot re-spacing's blast radius.** Drawing one edge redraws one to two others. The repair
+  reopens a decision taken 2026-09-05 with its own reasoning.
+- **Side capacity.** A vertical side is full at four edges and compresses silently past that.
+  Wants the face landed first.
+- **Edge-order dependence.** Two edges on one starter; documented; the fix is larger than the
+  symptom.
+
+## 7. Sequencing
+
+**Forced:** 48 before everything; within it, item 1 before 2. 48's items 2, 5 and 7 before 49. Within 51, item 2 before item 3.
+
+**Chosen 2026-09-07: 48 → 51 → then 49 and 50**, complaint-first. The edges are what prompted
+the audit, 51 is the cheapest of the three, and its last item makes every measurement after it
+describe a board somebody could have built.
+
+**One re-grouping the review argues for:** 48.4 (a selection keeps its shape) and 49.1 (the
+carried card) want the same field, so 48.4 should move into 49 rather than be written twice.
+That leaves 48 entirely decision-free except for item 2's snapping question.
+
+## 8. The decisions this leaves
+
+1. **The margin pill**, against its own recorded failure (§5). Everything else in the face
+   follows from it.
+2. **The splice under N4** (§3). N3 and N4 contradict at arranged pitches.
+3. **N2 under the new pin rule** (§4). Does a node grown by dragging keep the side it was
+   pulled from, or does `facing` re-choose?
+4. **E13's scope** (§4). The disc fill is XS and answers the audit; the story asks for M.
+5. **An arrangement that depends on the snap step** (§2, item 5). Unavoidable if the clearance
+   is to survive snapping; visible on every import.
+6. **Off-ladder coordinates for a selection's followers** (§2, item 4). The only way to keep a
+   selection rigid, and against a rule written to make unquantised coordinates inexpressible.
+
+## 9. What the review changed
+
+Three agents read this plan against the code. What they found, so the next reader knows which
+parts were verified and which were merely written:
+
+- **Two items were no-ops.** 48.3 (grow tests the card) is already true, measured four ways.
+  48.4's stated recipe does nothing, because `moveTo` re-snaps.
+- **Two were re-sized upward for reasons in the code**: 48.2 writes off-grid coordinates
+  forever; 48.5 does not produce 24 units by snapping.
+- **One mechanism claim was wrong**: `aimed` carries no positions, so 49.1 is a different
+  change than described — and a better one, since a provisional design fixes group panels and
+  labels for free.
+- **One item is not implementable as written**: the splice under N4.
+- **One item does not satisfy its own story**: the pinned-end witness.
+- **Three latent bugs were found in passing**, none of them this work's subject:
+  `labelledBounds` pads the wrong side by the wrong constant; Escape mid-drag clears the
+  selection while the drag continues; `gesture.moved` is written and never read.
