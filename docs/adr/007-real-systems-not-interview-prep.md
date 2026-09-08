@@ -38,8 +38,12 @@ abandoned.
 
 ## Alternatives considered
 
-| Option                               | Why it lost                                                               |
-| ------------------------------------ | ------------------------------------------------------------------------- |
-| Interview practice with AI feedback  | A free product already does it, with a simulator                          |
-| Both markets at once                 | The two want opposite defaults: teaching numbers against measured ones    |
-| Teaching tool for university courses | Same defaults problem, and a longer sales cycle than one person can serve |
+| Option                                                    | Why it lost                                                                                                                                                                |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interview practice with AI feedback                       | A free product already does it, with a working simulator                                                                                                                   |
+| A generous free tier as the difference                    | The competitor is already free                                                                                                                                             |
+| "A systems simulator that ships with interview scenarios" | Rested on the belief that the competitor did not simulate. It does. Retracted                                                                                              |
+| Art direction as the primary difference                   | A prettier renderer does not beat a free product with the same mechanics and better pedagogy. Aesthetics multiply a differentiated product. They do not substitute for one |
+| UX polish as the difference                               | UX advantage compounds with how often a tool is opened, and a practice tool is opened ten times                                                                            |
+| Both markets at once                                      | The two want opposite defaults: teaching numbers against measured ones                                                                                                     |
+| A teaching tool for university courses                    | The same defaults problem, and a longer sales cycle than one person can serve                                                                                              |

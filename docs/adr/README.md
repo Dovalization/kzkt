@@ -97,3 +97,7 @@ of a default.
 | 011 | `accepts` ranks, and never forbids                                | `accepted`              |
 | 012 | The board never occludes the system, and never blocks the drawing | `accepted`              |
 | 013 | Context boundaries are enforced by the linter, not by discipline  | `accepted`              |
+| 014 | An escape hatch waits until the corpus needs one                  | `accepted`              |
+| 015 | The registry is YAML for its prose, and not as a moat             | `accepted`              |
+| 016 | Open everything, split-licensed                                   | `accepted`              |
+| 017 | The funnel is visual, and the gate is the moat                    | `accepted`              |
