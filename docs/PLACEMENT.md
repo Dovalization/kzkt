@@ -253,6 +253,10 @@ tidying up afterwards.**
 
 - And a line too short to offer anything still offers one thing, so a selected edge is
   never a dead end.
+- Unless there is no line: two cards close enough that the departing and arriving stubs
+  meet have nothing between them, and `via` cannot move an anchor. The floor is one
+  handle on the shortest real stretch, not a handle where there is no stretch — offering
+  one there drew a spur, which is a dead end that also lies.
 
 ## 7. Getting back to automatic
 
@@ -302,7 +306,8 @@ where the row says `node`; the section is in brackets.
 | E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                                                             | ✗   |
 | E10                     | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4] | ~   |
 | E9                      | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                             | ✓   |
-| E9, E11                 | a straight edge's one handle is its stub, and sliding it draws a spur [board-ux §4, item 6]                                | ✗   |
+| E9, E11                 | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                   | ✓   |
+| E11                     | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]        | ~   |
 | E10, N2                 | a node grown from a port can land on a bent edge's corridor [board-ux §4, item 7]                                          | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                             | ~   |
 | E13                     | a pinned end is drawn exactly like an automatic one [§3]                                                                   | ✗   |

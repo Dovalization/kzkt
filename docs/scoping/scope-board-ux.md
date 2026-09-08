@@ -180,15 +180,15 @@ to crowd a board be the one that may.
 
 Independent of 49 and 50. Only item 1 needs 48.
 
-| #   | Work                                                                   | Size                                      |
-| --- | ---------------------------------------------------------------------- | ----------------------------------------- |
-| 1   | ~~The bend that vanishes when a neighbour joins the side~~             | **done 2026-09-07**, the third candidate  |
-| 2   | The pin default: a dot means "here", a face means "you choose"         | S + the extraction that makes it testable |
-| —   | ~~A witness for a pinned end~~                                         | **deferred 2026-09-07**                   |
-| 4   | ~~A starter with authored pins and a bend~~                            | **done 2026-09-07**                       |
-| 5   | ~~A bend off a vertical port was trimmed, never drawn~~                | **found by 4, fixed 2026-09-07**          |
-| 6   | A straight edge's only handle is its stub, and sliding it draws a spur | XS–S, found on the board 2026-09-08       |
-| 7   | A grown node lands on a bent edge's corridor                           | observation — decide with 49's margin     |
+| #   | Work                                                                       | Size                                      |
+| --- | -------------------------------------------------------------------------- | ----------------------------------------- |
+| 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate  |
+| 2   | The pin default: a dot means "here", a face means "you choose"             | S + the extraction that makes it testable |
+| —   | ~~A witness for a pinned end~~                                             | **deferred 2026-09-07**                   |
+| 4   | ~~A starter with authored pins and a bend~~                                | **done 2026-09-07**                       |
+| 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**          |
+| 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                       |
+| 7   | A grown node lands on a bent edge's corridor                               | observation — decide with 49's margin     |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
 waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
@@ -239,7 +239,7 @@ bent out of a bottom port draws where it was left, it keeps its bend when a seco
 side, the whole-board arrange lands on the ladder at 24 and at 96 (row pitch 240 and 288), and
 arranging an arranged board moves nothing. What did not, in order of surprise:
 
-- **Item 6.** A straight edge — one column apart, or a fresh grow — offers exactly one handle,
+- **Item 6** _(fixed — see the strike above)_. A straight edge — one column apart, or a fresh grow — offers exactly one handle,
   and it is on the STUB. `clearTurns` returns a degenerate Z for a straight line, so every drawn
   segment is 24 or 0 long, the tie for longest goes to the first, and that is `from → leaving`.
   Sliding it writes a corner at the card's own edge, which the trim drops, and the drawn line is a
@@ -255,6 +255,39 @@ arranging an arranged board moves nothing. What did not, in order of surprise:
 - **Arranging a SUBSET lands its row on the cards outside it.** Selecting three of five and
   arranging put the re-laid row over the Client and the SQL Store. N4's known gap, already in
   `PLACEMENT.md` §9; worth restating because a partial arrange is the button people press.
+
+**Item 6 landed 2026-09-08 (`f435744`), and it was two changes rather than one.** A stub is
+never a candidate — not a heuristic but a fact about what `via` can say, since a stub's near
+corner IS the anchor and there is no waypoint that moves an anchor. And a straight run
+between the two stub ends is ONE segment however many turns lie along it: `clearTurns`
+returns a degenerate Z for a straight line, which cut a 48-unit run into 24, 0 and 24 and
+sent the tie for longest to whichever came first. A run stops at a DECLARED waypoint, which
+is the one joint a slide cannot write past — moving the ends would leave it behind.
+
+Measured on the four straight shapes, before and after. Every one of them drew a spur
+before: one column apart, one row apart, and two columns apart all wrote a corner the trim
+then dropped, so the line went out to the new coordinate and came straight back. After,
+each offers one handle at the true middle of the run and each slide draws a detour. Two
+things came with it that were not asked for. The handle count on a straight two-column edge
+goes 2 → 1, because the two handles were halves of one straight line either side of a turn
+the router had put at an arbitrary x — sliding one of them bent the line into a Z at a place
+nobody chose. And a slide that starts ON a declared waypoint now REPLACES it rather than
+inserting beside it: the router emits the waypoint twice (turn, then waypoint), the old
+index arithmetic landed on the copy, and the original was left in `via` for `settledVia` to
+collect. `tests/edge-bends.test.ts` moved from 3 entries to 2 on that case.
+
+**What it narrowed, on purpose.** E11 promised "a line too short to offer anything still
+offers one thing". Push two cards to within twice the stub — 48 units, edge to edge — and
+the two stubs land on the same point: the whole drawn line is the two stubs and there is
+nothing between them. That offers nothing now, where it used to offer a stub. Recorded in
+`PLACEMENT.md` §6 against E11 rather than argued away, because the promise did change; what
+it used to offer was a control that drew a spur, which is a dead end that also lies.
+
+**One spur survives, and it belongs to 49.** At a 24-unit gap the two stubs CROSS — the
+arriving stub ends behind the departing one — and the edge is drawn as a spur before any
+handle is touched. Sliding the one run it offers draws another. Both cards are 192 wide and
+24 apart at that point, which is the overlap Phase 49 exists to prevent; fixing the handle
+would leave the line just as wrong. Measured, not fixed.
 
 **The witness is deferred** _(decided 2026-09-07)_. Filling the end disc is XS and answers
 the audit's complaint; it does not answer E13, which asks to see the board's state without
