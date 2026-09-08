@@ -80,6 +80,7 @@ console.log("                                    | card cut  band     | card cut
     nodes: starter.nodes,
     edges: starter.edges,
     ...(starter.layout ? { layout: starter.layout } : {}),
+    ...(starter.routes ? { routes: starter.routes } : {}),
   };
   const laid: Design = { ...authored, ...layeredLayout(authored) };
 

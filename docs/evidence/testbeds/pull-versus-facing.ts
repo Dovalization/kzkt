@@ -67,7 +67,7 @@ console.log("\n=== 1. the click path: landingSpot, read back by facing ===\n");
 
 const board = boardWith({ x: 0, y: 0 });
 SIDES.forEach((side) => {
-  const lands = landingSpot(board, "api", side, GRID_STEP);
+  const lands = landingSpot(board, components, "api", side, GRID_STEP);
   if (!lands) {
     console.log(`  ${side.padEnd(7)} refused`);
     return;

@@ -53,6 +53,7 @@ const starters = (): { id: string; authored: Design; laid: Design }[] =>
       nodes: starter.nodes,
       edges: starter.edges,
       ...(starter.layout ? { layout: starter.layout } : {}),
+      ...(starter.routes ? { routes: starter.routes } : {}),
     };
 
     return [{ id: scenario.id, authored, laid: { ...authored, ...layeredLayout(authored) } }];
@@ -82,6 +83,7 @@ const grownAbove = landingSpot(
     edges: [],
     layout: { one: { x: 0, y: 0 } },
   },
+  components,
   "one",
   "top",
   GRID_STEP,
@@ -306,7 +308,7 @@ boards.forEach(({ id, laid }) => {
   const asked = laid.nodes.flatMap((node) =>
     (["top", "right", "bottom", "left"] as EdgeSide[]).map((side) => ({
       side,
-      lands: landingSpot(laid, node.id, side, GRID_STEP),
+      lands: landingSpot(laid, components, node.id, side, GRID_STEP),
     })),
   );
 

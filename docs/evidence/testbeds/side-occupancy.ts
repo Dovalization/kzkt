@@ -39,6 +39,7 @@ const starters = (): Design[] =>
         nodes: starter.nodes,
         edges: starter.edges,
         ...(starter.layout ? { layout: starter.layout } : {}),
+        ...(starter.routes ? { routes: starter.routes } : {}),
       },
     ];
   });

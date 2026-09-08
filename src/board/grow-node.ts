@@ -1,4 +1,6 @@
 import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
+import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { edgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeExtent } from "@/board/node-frame";
@@ -8,6 +10,9 @@ import type { SnapStep } from "@/board/grid";
 import type { EdgeSide } from "@/board/picking";
 import type { Point, WorldRect } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
+
+type ComponentMap = ReadonlyMap<string, ComponentDefinition>;
 
 /**
  * Where a node grown off one side of a card would go.
@@ -68,6 +73,47 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
   one.minX < other.maxX && one.maxX > other.minX && one.minY < other.maxY && one.maxY > other.minY;
 
 /**
+ * The runs an AIMED edge occupies, as rectangles that may be flat.
+ *
+ * **Aimed, and only aimed.** A bend somebody placed is a statement the board
+ * promised to keep, where a corridor the router chose is one it will choose
+ * again the moment the board changes — so letting a generated corridor refuse a
+ * card would be an automatic answer vetoing a human one. `isPinned` in
+ * `edge-anchors.ts` is the same partition the router itself claims lanes in:
+ * declared waypoints, or nothing.
+ *
+ * **The whole drawn path, not just the declared points.** The waypoints are the
+ * promise; the runs that REACH them are forced by it, and they are where the
+ * defect was — a card grown off a bottom port landed on the vertical run
+ * descending to the first waypoint, so the line went under a card nobody drew
+ * through. Testing the declared points alone refuses nothing on this corpus,
+ * because a waypoint sits in the gap between two rows by construction.
+ */
+const aimedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
+  const aimed = design.edges.filter((edge) => (design.routes?.[edge.id]?.via ?? []).length > 0);
+  if (aimed.length === 0) return [];
+
+  const anchors = documentEdgeAnchors(design, components);
+
+  return aimed.flatMap((edge) => {
+    const attachment = anchors.get(edge.id);
+    if (!attachment) return [];
+
+    const path = edgePath(attachment.from, attachment.to, attachment);
+
+    return path.slice(1).map((point, index) => {
+      const previous = path[index] as Point;
+      return {
+        minX: Math.min(previous.x, point.x),
+        maxX: Math.max(previous.x, point.x),
+        minY: Math.min(previous.y, point.y),
+        maxY: Math.max(previous.y, point.y),
+      };
+    });
+  });
+};
+
+/**
  * The free spot one side of a card, or nothing when something is already there.
  *
  * **Nothing means the caller asks where instead**, which is what keeps a dot
@@ -85,9 +131,19 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * itself: the reach clears a whole footprint on both axes. `grow-node.test.ts`
  * asserts that gap rather than an exception, because the gap is the property
  * that makes an exception unnecessary — shrink the reach and the test says so.
+ *
+ * **A declared route is an occupant too, and a generated one is not.** Growing
+ * onto the run of a bend somebody placed drew the line under the new card: both
+ * rules did what they say, and the result was a line through a card nobody drew
+ * through. `declaredRuns` says what counts. The refusal is hard rather than a
+ * tie-break because there is somewhere to fall back to — nothing means the
+ * palette asks where — and a soft cost has the failure mode the router's own
+ * placement search already hit, where on a dense board nothing is clear and the
+ * tie-break stops meaning anything.
  */
 export const landingSpot = (
   design: Design,
+  components: ComponentMap,
   nodeId: string,
   side: EdgeSide,
   step: SnapStep,
@@ -112,7 +168,9 @@ export const landingSpot = (
   const lands = { x: at.x + offset.x, y: at.y + offset.y };
   const footprint = nodeBounds(lands);
 
-  return [...positions.values()].some((position) => overlaps(nodeBounds(position), footprint))
-    ? undefined
-    : lands;
+  const isTaken =
+    [...positions.values()].some((position) => overlaps(nodeBounds(position), footprint)) ||
+    aimedRuns(design, components).some((run) => overlaps(run, footprint));
+
+  return isTaken ? undefined : lands;
 };

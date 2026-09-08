@@ -114,6 +114,7 @@ const starters = (): { id: string; authored: Design; laid: Design }[] =>
       nodes: starter.nodes,
       edges: starter.edges,
       ...(starter.layout ? { layout: starter.layout } : {}),
+      ...(starter.routes ? { routes: starter.routes } : {}),
     };
 
     return [{ id: scenario.id, authored, laid: { ...authored, ...layeredLayout(authored) } }];

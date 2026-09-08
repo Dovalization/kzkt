@@ -658,6 +658,7 @@ export function attachViewportControls({
     if (travelled <= MOVE_THRESHOLD) {
       const lands = landingSpot(
         document,
+        components,
         gesture.fromNode,
         gesture.fromSide,
         interaction.getState().snapStep,

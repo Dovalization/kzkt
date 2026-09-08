@@ -217,7 +217,7 @@ Independent of 49 and 50. Only item 1 needs 48.
 | 4   | ~~A starter with authored pins and a bend~~                                | **done 2026-09-07**                      |
 | 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**         |
 | 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                      |
-| 7   | A grown node lands on a bent edge's corridor                               | **decided 2026-09-08**, S — see below    |
+| 7   | ~~A grown node lands on a bent edge's corridor~~                           | **done 2026-09-08**                      |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
 waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
@@ -359,8 +359,18 @@ handle is touched. Sliding the one run it offers draws another. Both cards are 1
 would leave the line just as wrong. Measured, not fixed.
 
 **Item 7 is decided _(2026-09-08)_: a DECLARED route is an occupant, a generated one is
-not.** `landingSpot` tests cards today; it gains a second test against `design.routes[id].via`
-and nothing else. The line is the one the codebase already draws everywhere: a bend somebody
+not.** `landingSpot` tests cards today; it gains a second test against the edges that carry
+declared waypoints.
+
+**Built 2026-09-08, and the specification as written did not work.** "A second test against
+`design.routes[id].via` and nothing else" reads as testing the declared POINTS, and that
+refuses nothing on this corpus — a waypoint sits in the gap between two rows by construction,
+so no card can land on one. Worse, it does not fix the case item 7 exists for: the defect was
+a card grown off a bottom port landing on the VERTICAL RUN descending to the first waypoint,
+not on the waypoint. What an aimed edge occupies is its whole drawn path — the waypoints are
+the promise and the runs that reach them are forced by it. `isPinned` still selects which
+edges count, which is the half of the specification that was right, and `tests/grow-node.test.ts`
+pins the distinction. The line is the one the codebase already draws everywhere: a bend somebody
 placed is a statement the board promised to keep (E10), where a corridor the router chose is
 a thing the router will choose again the moment the board changes — constraining a card with
 it would be letting an automatic answer veto a human one. `isPinned` in `edge-anchors.ts:577`
@@ -372,17 +382,38 @@ which its own docstring calls "deliberately the same outcome as before rather th
 refusal". A soft cost has the failure mode the router's placement search already hit — on a
 dense board nothing is clear, so the tie-break stops meaning anything.
 
-**Priced 2026-09-08, and it is cheap: 1.1%.** Across the corpus authored and laid — 272 grow
-directions, four sides on every node of six starters — 108 are refused today because a card is
-already there, and the new test refuses **3 more**. All three are on `checkout.fan-out`, the
-only starter carrying a declared route (2 as authored, 1 after `layeredLayout`). The rule
-costs nothing anywhere else because nowhere else has aimed an edge.
+**Priced 2026-09-08, and it is cheap — but the first price was wrong twice, and the build is
+what found it.** Across the corpus authored and laid — **264** grow directions, four sides on
+every node of **five** starters — **113** are refused today because a card is already there,
+and the rule refuses **2 more**, both on `checkout.fan-out` as authored. That is **0.8%**.
+
+The earlier figure said 272 directions, 108 refused and 3 more, over six starters. Three
+corrections. `collab.live-room` ships no starter, so there are five, which is also why
+`scope-competitor-hands-on.md` could not fail it at any load. The laid board's third refusal
+does not exist: `layeredLayout` moves a card onto that spot, so the CARD test already refuses
+it and the rule adds nothing. And the baseline was 113 rather than 108, because every testbed
+that builds a starter `Design` was dropping `starter.routes` — see below.
+
+The reasoning the number was there to confirm survives all three: the rule is affordable
+precisely BECAUSE aimed edges are rare, and 51.2 made them rarer by construction. The number
+to re-check is still whether the rate climbs once people aim edges deliberately on real
+boards.
 
 That is the measurement confirming the reasoning rather than merely permitting it: the rule is
 affordable precisely BECAUSE declared bends are rare, and 51.2 has just made them rarer by
 construction — a drag no longer pins, so a `routes` entry is now written on purpose or not at
 all. The number to re-check is not this one; it is whether the rate climbs once people start
 aiming edges deliberately on real boards.
+
+**Every testbed that builds a starter `Design` was dropping `starter.routes`** — five of
+them, found while pricing this. `38203e9` let a starter carry routes and `checkout.fan-out`
+aims an edge, so from that commit until 2026-09-08 every board those testbeds measured had
+no aimed edge on it. It is the same gap `scope-edge-placement.md` named from the other side:
+"not one shipped starter declares a `routes` entry, so every test and screenshot in the
+repository is of a board with no pins." A starter declares one now; the instruments did not
+read it. The measurements that ran on those boards are not wrong — a board with no pins is a
+real board — but they answer a narrower question than their headings claim, and only the
+route-facing rows were ever going to notice.
 
 **"Witness" is retired as of 2026-09-08; the thing is a PIN MARK.** It was borrowed from
 formal logic — the object that proves an existential claim — and it only ever lived in these
