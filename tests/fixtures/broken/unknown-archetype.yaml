@@ -1,5 +1,5 @@
 # `worker` is not an archetype — a worker is a `service` with different
-# numbers. This is the exact mistake DEVLOG.md records making by hand.
+# numbers. This is the exact mistake Phase 0 records making by hand.
 schema: sdc/component@1
 id: broken.unknown_archetype
 name: Broken

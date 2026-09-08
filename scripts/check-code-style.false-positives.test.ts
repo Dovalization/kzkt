@@ -95,14 +95,14 @@ export const inList: any[] = [];
     const repoRoot = createRepo();
     writeRepoFile(repoRoot, "src/registry/yaml.ts", "export const YAML = 1;");
     writeRepoFile(repoRoot, "src/render/node-labels.ts", "export const LABELS = 1;");
-    writeRepoFile(repoRoot, "docs/MILESTONE-1.md", "# One");
+    writeRepoFile(repoRoot, "docs/roadmaps/01-the-thing-runs.md", "# One");
     writeRepoFile(
       repoRoot,
       "src/design/notes.ts",
       `
 /**
  * Context-relative \`registry/yaml.ts\`, extensionless \`render/node-labels\`,
- * repo-rooted \`docs/MILESTONE-1.md\`, a bare \`yaml.ts\`, and the alias
+ * repo-rooted \`docs/roadmaps/01-the-thing-runs.md\`, a bare \`yaml.ts\`, and the alias
  * \`@/render/node-labels\`.
  */
 export const NOTE = 1;

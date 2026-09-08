@@ -270,7 +270,6 @@ contains segments; segments are traffic.
 | `docs/evidence/`                  | What was measured, and the measurements that changed a plan.  |
 | `ROADMAP.md`                      | **Sequencing and status.** Phases, and what is locked.        |
 | `docs/roadmaps/`                  | One record per phase, and the interludes between them.        |
-| `docs/MILESTONE-*.md`             | One phase each, in detail, with acceptance criteria.          |
 | `CLAUDE.md`                       | Invariants, stack, conventions, what not to do.               |
 | `code-style.md`                   | TypeScript, React and Next conventions. Binding.              |
 | `packages/kzkt/registry/`         | Real files that parse. Keep them valid — they are the corpus. |

@@ -753,7 +753,8 @@ this same investigation.
 `ROADMAP.md` sequenced three things the sizing claim could not yet support and put this one
 first, on the grounds that it "falsifies something already promised" rather than merely
 leaving something new unsupported. The promise is "sync chains that can't meet a latency
-budget", and the same design in one rack and split across an ocean solved to the same p99,
+budget", and the same design in one rack and split across an ocean solved to the same p99 —
+a Dublin-to-Virginia sync chain reported 93.7ms, and so did the same chain in one rack,
 because nothing in a `Design` could say a hop cost anything.
 
 `Edge.networkMs` — scalar, absent means zero. A three-hop chain at 70ms a hop reports
