@@ -116,3 +116,7 @@ of a default.
 | 030 | The sha can be made true, so the working copy becomes a real clone    | `accepted`              |
 | 031 | "Forge" is retired, and the word is Git provider                      | `accepted`              |
 | 032 | Identity is pluggable, and entitlement is somebody else's problem     | `accepted`              |
+| 033 | An advisory must not nag                                              | `accepted`              |
+| 034 | The provider port is designed to the intersection                     | `accepted`              |
+| 035 | The command log is a tracked file, not git notes                      | `accepted`              |
+| 036 | UX as capability, not polish                                          | `accepted`              |
