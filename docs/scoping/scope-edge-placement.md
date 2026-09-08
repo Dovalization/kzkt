@@ -143,6 +143,14 @@ The trim itself is right — its docstring has the reasoning, and walking to a w
 inside the stub draws a reversal. What is wrong is that the input to the trim moves for a
 reason that has nothing to do with the edge that owns the waypoint.
 
+**A second trim defect, found authoring the corpus's first route _(2026-09-07, fixed at
+`78ff3c0`)_.** The predicate had the two vertical sides backwards — world +y is up, so a
+`bottom` stub ends at a smaller y than its card — and kept the waypoint inside the stub while
+dropping every one ahead of it. Any edge aimed off a top or bottom port lost its whole bend
+and drew as though nobody had bent it. Invisible here for the same reason as everything else
+in this section: every route the layout writes runs between a left side and a right one, and
+so did every fixture. `tests/edge-waypoints.test.ts` pins all four sides at both ends.
+
 ### 2.5 `clearTurns` searches a discrete set, and the set is scored against a shared map
 
 The corridor search is deliberately small: one free coordinate, nine candidates from
@@ -260,10 +268,10 @@ shipped starters after `layeredLayout`.
    the dots overlap and the affordance stops being pointable, with nothing said.
 5. ~~**Arrange leaves boundary pins**~~ (§2.6). Done at `b607b49`, as recommended: the end
    inside the selection loses its pin and the bend, and the end outside keeps its pin.
-6. **The corpus has no routes at all** (§3). Recommendation: one starter with authored
-   pins and a bend, so the common real-world configuration is a thing the tests and the
-   screenshots can see. This is the cheapest item here and it is what would have caught
-   most of the rest.
+6. ~~**The corpus has no routes at all**~~ (§3). Done at `38203e9`: `checkout.fan-out` aims
+   `orders-ledger` out of a bottom port, along the channel between its rows, into a top port —
+   both ends pinned and a bend. It earned its keep before it landed: authoring it is what found
+   the vertical trim above.
 7. **Edge-order dependence** (§2.5). Recommendation: leave it. It is 2 edges on one
    starter, the module documents it, and the fix — ordering the walk by something
    intrinsic — is a bigger change than the symptom justifies.

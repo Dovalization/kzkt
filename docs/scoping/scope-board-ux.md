@@ -64,7 +64,7 @@ which is exactly where the crest goes.
 | 1   | ~~One extent, named — and `labelledBounds` deleted into it~~             | XS   | **done 2026-09-07**       |
 | 2   | ~~Grow reaches the layout's own gap~~                                    | S    | **done 2026-09-07**       |
 | 3   | ~~Grow tests the card, not the reach~~                                   | —    | **dropped: already true** |
-| 4   | A selection keeps its shape when it moves                                | M    | **yes**                   |
+| 4   | A selection keeps its shape when it moves → **49.1**, same field         | M    | **yes**                   |
 | 5   | ~~The layout snaps its own output, so corridors match where cards land~~ | S    | **done 2026-09-07**       |
 | 6   | ~~Arrange clears the pin AND the bend on the end that moved~~            | XS   | **done 2026-09-07**       |
 | 7   | ~~Re-lay the two starters authored overlapping~~                         | XS   | **done 2026-09-07**       |
@@ -185,7 +185,8 @@ Independent of 49 and 50. Only item 1 needs 48.
 | 1   | The bend that vanishes when a neighbour joins the side         | XS–S, **or S with a decision**            |
 | 2   | The pin default: a dot means "here", a face means "you choose" | S + the extraction that makes it testable |
 | —   | ~~A witness for a pinned end~~                                 | **deferred 2026-09-07**                   |
-| 4   | A starter with authored pins and a bend                        | XS                                        |
+| 4   | ~~A starter with authored pins and a bend~~                    | **done 2026-09-07**                       |
+| 5   | ~~A bend off a vertical port was trimmed, never drawn~~        | **found by 4, fixed 2026-09-07**          |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
 waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
@@ -207,6 +208,14 @@ the side pulled from. And **the splice must stay exempt**, because N3 requires a
 drop is on a line rather than a dot. Also: `connect` is an inline closure and
 `viewport-controls.ts` has no test file, so the most-cited defect in the whole audit sits on
 the one write site nothing can regress-test. Budget the pure-function extraction.
+
+**Item 4 landed first, and found item 5** _(2026-09-07, `38203e9` and `78ff3c0`)_. The
+starter schema had no `routes` — the same gap `groups` was — so it gained one, the seed carries
+it, and `checkout.fan-out` aims its one column-crossing edge the way a hand draws it. Drawing
+that route exposed `keptWaypoints` with its two vertical comparisons inverted: a bend off a top
+or bottom port was dropped whole. That is a fourth thing beside item 1's three candidates, not
+one of them — item 1 is about a stub that GROWS, this was a predicate that was wrong at every
+stub length — and it is fixed. `scope-edge-placement.md` §2.4.
 
 **The witness is deferred** _(decided 2026-09-07)_. Filling the end disc is XS and answers
 the audit's complaint; it does not answer E13, which asks to see the board's state without
