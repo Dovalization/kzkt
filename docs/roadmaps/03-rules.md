@@ -810,7 +810,7 @@ the practice; the four new UI surfaces were checked in the browser instead, whic
 last three milestones found the bugs the suite missed — and did again here, twice.
 
 **`solve.oscillates` and `solve.still-settling` still have no direct assertion**, carried over
-from Milestone 2. Both need a scene where damping engages, and `DEVLOG.md` records that none of
+from Milestone 2. Both need a scene where damping engages, and this record records that none of
 Phase 2's fixtures ever did. Constructing one is real work and it is Milestone 2's debt, not
 this one's. Recorded rather than quietly skipped.
 

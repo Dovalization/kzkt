@@ -24,7 +24,7 @@ is most likely to be tempted to bend.
 
 **Entry gate: passed.** Milestone 1's closing check — _is this fun to poke at?_ — was
 answered yes on 2026-08-01 and recorded in `ROADMAP.md`, `docs/roadmaps/01-the-thing-runs.md` and
-`DEVLOG.md`.
+this record.
 
 ---
 
@@ -339,7 +339,7 @@ to six of the seven archetypes.
 
 `NodeState.errorRate` and `byClass[].errorRate` are the deliberate exceptions — they gain a
 downstream term from step 3. No current test asserts them, so nothing fails, but it is a
-semantics change and belongs in `DEVLOG.md` rather than smuggled.
+semantics change and belongs in this record rather than smuggled.
 
 An earlier draft stated this as "every existing number unchanged", which was too strong: it
 would have suppressed the phase's headline claim, since cascading failure does not require

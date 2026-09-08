@@ -164,7 +164,7 @@ and is not an error, just nothing this pipeline can connect.
 
 One entry-point detail the central design left open got settled during Step 3: which workload the synthesized client connects to when a manifest set has no `Ingress` at all. Resolved as "every workload with no incoming inferred edge" — nothing else in the set calls it, so external traffic is the only thing left that could reach it. An `Ingress` naming a Service, where one exists, wins outright over that fallback rather than merely agreeing with it.
 
-Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignProvider`'s store directly with an imported document (matching `createSeedDesign`'s own pattern) never triggers `startAutosave`'s change-subscription, because there is no CHANGE for it to see — the store simply opens already holding the value. The fix routes a pending import through `store.getState().load(...)` instead, deferred one microtask so it lands after every effect in the same commit has subscribed, not before. `DEVLOG.md` has the full account.
+Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignProvider`'s store directly with an imported document (matching `createSeedDesign`'s own pattern) never triggers `startAutosave`'s change-subscription, because there is no CHANGE for it to see — the store simply opens already holding the value. The fix routes a pending import through `store.getState().load(...)` instead, deferred one microtask so it lands after every effect in the same commit has subscribed, not before. this record has the full account.
 
 ---
 

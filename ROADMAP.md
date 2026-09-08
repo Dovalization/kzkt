@@ -199,7 +199,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/03-rule
 
 **Phase 3 is closed.** All eleven steps built, and the check that closes it —
 does a finding say anything the board did not already say, or is it decoration —
-answered yes on 2026-08-02. Recorded in `docs/roadmaps/03-rules.md` and `DEVLOG.md`.
+answered yes on 2026-08-02. Recorded in `docs/roadmaps/03-rules.md`.
 
 The rule format needed almost nothing invented — `Rule`, `Matcher`,
 `NodePredicate` and `EdgePredicate` have been complete Zod schemas since Phase 0
@@ -346,7 +346,7 @@ as the canonical description and the boundaries enforced over packages as well a
 The move paid for itself in defects rather than in tidiness: a renderer that appeared to
 read a store, a fence that would never have stopped `react` or `node:fs` and had never
 been tested by a violation, a palette five React components imported from inside the
-renderer, and a `DesignDiff` declared among the solver's output types. `DEVLOG.md` has the
+renderer, and a `DesignDiff` declared among the solver's output types. `docs/roadmaps/03.5-design-diff-and-run-history.md` has the
 full list, including what it cost.
 
 ### Phase 5 — Fallbacks, breakers, and what it costs
@@ -488,7 +488,7 @@ the store directly with a document (`createSeedDesign`'s own long-standing patte
 triggers `startAutosave`'s change-subscription, because opening already-holding-a-value is
 not a change the subscription can see. Invisible until something needed to load a document
 DURING an existing session rather than at the moment a fresh store was created — which
-nothing had, before this. `DEVLOG.md` has the full account.
+nothing had, before this. `docs/roadmaps/03.5-design-diff-and-run-history.md` has the full account.
 
 ### Phase 9 — Account required, and the end of local-only mode
 

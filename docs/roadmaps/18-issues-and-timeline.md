@@ -182,3 +182,10 @@ had more ink than the icon it was compared against. Lucide's wrench path fills
 at the same rate as the glyph, so every increase bought margin along with ink. Cropping the
 viewBox to the ink fixed it, and the correct size then went DOWN, to 14. `issues-panel.tsx`
 carries the note; anything that has to match another icon optically wants the same treatment.
+
+## What the build found
+
+**The lint rule caught a re-render before anybody saw it.** The first `IssuesPanel`
+subscribed to the whole design to read node and edge labels, which would have re-rendered
+the list on every command. ST001 in `check-code-style.ts` refused it, which is the rule
+doing exactly what it was written for.

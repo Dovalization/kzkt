@@ -400,3 +400,17 @@ KZKT-hosted view of a pull request.
 - **Whether `--against` belongs on `check` or on its own command.** It changes what the command
   is FOR — gating versus reporting — and `--fail-on` already exists to separate those. Decided
   against the flag list once it exists rather than in a document.
+
+## What the build found
+
+**The prefill was always generic, and structurally so.** The scope's own promise — _"the
+sentence somebody wrote about their work travels with it"_ — cannot hold.
+`draftCommitMessage` describes UNCOMMITTED work and the button requires everything pushed,
+so the two are opposite ends of one cycle. A clean tree gave `Update design` every time. A
+dirty one gave a sentence about work that is not in the proposal, which is worse.
+
+The fix was a deletion. Measured on a two-commit branch, GitHub's own form says "Sale prep
+2026" when no title is passed and "Update design" when ours is. We were not adding a
+prefill. We were overriding a correct one. That also killed the fix that was about to be
+built: reading commits between the branch and the base would have reimplemented, worse, what
+the page we already send people to does for free.

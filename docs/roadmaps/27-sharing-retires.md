@@ -237,3 +237,9 @@ If a later surface wants "who owns this", the answer is unlikely to be a `User` 
 After the arc a design lives in a repository, and who owns it is a question for the Git
 provider — which `git-provider/` already asks, and which has nothing to do with the `userId`
 column on a row that no longer exists.
+
+## What the build found
+
+**This is not a reversal of Phase 16's disclosure decision.** That rule — a design's readers
+must not learn who edited it — is untouched. After this phase a design has exactly one
+reader, who is the person who edited it. The rule is not reversed. Its subject is removed.

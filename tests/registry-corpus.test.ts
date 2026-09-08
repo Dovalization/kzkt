@@ -169,7 +169,7 @@ describe("a malformed component", () => {
   });
 
   it("names the field for an unknown archetype", () => {
-    // The exact mistake DEVLOG.md records: `worker` is a `service`, not an
+    // The exact mistake Phase 11 records: `worker` is a `service`, not an
     // archetype of its own.
     expect(() => parseBroken("unknown-archetype.yaml")).toThrow(
       /ports\.in\.0\.accepts\.1[\s\S]*expected one of/,

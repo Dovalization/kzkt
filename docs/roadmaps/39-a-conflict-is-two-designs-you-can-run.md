@@ -378,3 +378,20 @@ did not move at all.
 port. The remote's design is read out of the clone now — `readFileAt(workspaceId, repositoryId,
 sha, designPath)` — which is the same row with a better answer: it is local, it needs no provider
 call, and it is how the base will be read too.
+
+## What the build found
+
+**The interesting part is which half of the constraint survived.** "So this is not a git
+merge and must not present itself as one" reads like a consequence of "there is no
+ancestor", and it is not. A design file is `canonicalDesignForm` rendered by a writer, and
+nobody opens it in a text editor. So `git.merge` with `abortOnConflict: false` would put
+`<<<<<<<` into a YAML file that then does not parse, and the design would stop being a
+design in order to describe a disagreement about itself. `mergeDriver` is the same mistake
+one layer in: it hands back `mergedText`, and text is the level this document is wrong at.
+**The base is used. `git.merge` is not.**
+
+**There is no route back from inside the app.** `repository-design.tsx` opens the working
+copy, reads the file and parses it BEFORE the binding mounts, and the binding is what
+fetches. So a working copy holding a bad commit cannot reach a remote that has since been
+fixed. The escape was to open the OTHER design in the same repository, whose file parses,
+which mounts a binding, which fetches, which fast-forwards the shared working copy.

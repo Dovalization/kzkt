@@ -223,3 +223,9 @@ outside `pnpm check` — and `.env.example` opened by naming a Postgres every de
 `compose.yaml` is **deleted rather than kept as a convenience**, which is the part worth writing
 down: a container nothing reads is a thing a new contributor starts, waits for, and learns nothing
 from.
+
+## What the build found
+
+**The identity fix had to run in a browser, and while Postgres was still alive.** A Node
+script cannot write to IndexedDB, and the old id was only readable from a table this phase
+deletes. That is why Step 0 is Step 0: the steps have an order rather than a preference.

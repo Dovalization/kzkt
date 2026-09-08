@@ -412,3 +412,13 @@ rather than a nicety.
 - **Whether `resolveIdentity` arrives here.** Phase 30 declined to declare it with no caller. A
   commit that says who wrote it is that caller, if the provider's commit API needs to be told
   rather than inferring from the token.
+
+## What the build found
+
+**Repository creation goes through a template, and the honest reason is that it gives
+more.** `POST /user/repos` needs `administration: write`, which every installer would then
+read as "repository creation, deletion, settings, teams, and collaborators" — including the
+majority who only ever connect something that already exists. A prefilled `github.com/new`
+costs no permission and hands back a repository that already contains a `kzkt check`
+workflow, where the API hands back an empty one. The CI gate is the wedge, so arriving with
+it wired is the outcome rather than the consolation prize.

@@ -269,7 +269,7 @@ contains segments; segments are traffic.
 | `docs/adr/`                       | Every decision, one per file, with what lost and why.         |
 | `docs/evidence/`                  | What was measured, and the measurements that changed a plan.  |
 | `ROADMAP.md`                      | **Sequencing and status.** Phases, and what is locked.        |
-| `DEVLOG.md`                       | Narrative log, one entry per phase, written as it happens.    |
+| `docs/roadmaps/`                  | One record per phase, and the interludes between them.        |
 | `docs/MILESTONE-*.md`             | One phase each, in detail, with acceptance criteria.          |
 | `CLAUDE.md`                       | Invariants, stack, conventions, what not to do.               |
 | `code-style.md`                   | TypeScript, React and Next conventions. Binding.              |

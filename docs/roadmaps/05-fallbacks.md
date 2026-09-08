@@ -284,7 +284,7 @@ Both change numbers the parity test pins, and the repo's convention is that a so
 move is confirmed before it lands and recorded in the parity header afterwards. Worth
 raising as its own moment rather than folding into a commit: the figures in
 `docs/roadmaps/02-retries.md`, the scenario starters' measured budgets, and every screenshot in
-`DEVLOG.md` are all downstream of them.
+its roadmap record are all downstream of them.
 
 The scenarios are the specific risk. `ingest.write-path` fails p99 at 1.5× and
 `checkout.fan-out` comes apart at 8×, and both were tuned to those exact crossings. If

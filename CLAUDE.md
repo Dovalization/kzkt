@@ -68,7 +68,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/reference/UI.md`                                         | **Canonical for the visual language.** Art direction, surfaces, colour, motion, and the references behind them.                     |
 | `docs/reference/PLACEMENT.md`                                  | **Canonical for what the board should DO when you place things.** User stories for node and edge layout; §9 is where today differs. |
 | `ROADMAP.md`                                                   | **Sequencing and status.** Phases, and what is locked.                                                                              |
-| `DEVLOG.md`                                                    | Narrative log, one entry per phase. Written as it happens.                                                                          |
+| `docs/roadmaps/`                                               | One record per phase — what shipped, what was decided, what the build found. `interludes.md` holds the work between them.           |
 | `docs/roadmaps/01-the-thing-runs.md`                           | Phase 1 in detail — tasks and acceptance criteria. Closed.                                                                          |
 | `docs/roadmaps/02-retries.md`                                  | Phase 2 in detail — retries and the fixed point. Closed.                                                                            |
 | `docs/roadmaps/03-rules.md`                                    | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                                                      |
@@ -591,7 +591,7 @@ out, where a `domain/` folder would leave anything outside it silently unguarded
 
 It forbids **packages as well as folders**. A context may not reach `react`, `pixi.js`,
 `zustand` or `node:*`; `zod` is the one exception, because the schema is
-Zod. That half was missing for three phases and nothing had tested it — see `DEVLOG.md`.
+Zod. That half was missing for three phases and nothing had tested it — see `docs/roadmaps/interludes.md`.
 `idb-keyval` was on the list until Phase 9 took IndexedDB out; a fence naming a package
 nothing can install is a rule that reads as enforced and is not.
 

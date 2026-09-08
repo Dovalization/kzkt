@@ -393,3 +393,23 @@ against, so the value is the one the write path already needs.
   phases want to know who a commit is authored by. Nothing in THIS phase reads it, which is the
   exact smell the port's own rule warns about — add it in 31 with its first caller if it looks
   like decoration by then.
+
+## What the build found
+
+**Re-scoping first was the right call, and half the investigator note was dead.** Four of
+its eight contradictions had been killed by phases that landed after it was written:
+repository creation, the token store, magic-link accounts, and its entire section 1 premise,
+which describes a bare OAuth sign-in with an `Account.access_token` column nothing reads.
+None of that had been true since Phase 29. The note is marked superseded in part rather than
+edited, with the half that still reads true listed, because it is an investigation record
+and rewriting it would make it say something it did not.
+
+**The capability is derived, and the difference matters more than it sounds.** GitHub sends
+the user back from an installation with `installation_id` and `setup_action` in the query.
+Acting on those is acting on a string a browser can type, and it fails in the worse
+direction: a forged `setup_action=install` marks a connection usable when it can read
+nothing, and the user meets that later as a repository list that is empty for no stated
+reason. `GET /user/installations` is the truth, it is the same call the repository list
+already needs, and a connection is `repos` exactly when it can see a repository. Installing
+on zero repositories stays `identity`, which is the honest reading and the one a recorded
+flag gets wrong.

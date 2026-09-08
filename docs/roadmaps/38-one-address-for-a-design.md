@@ -399,3 +399,9 @@ stable public URL, and a redirect table is a thing to maintain for a reader who 
 somebody pastes 404s rather than offering to connect that server. That is the same answer an
 unreachable repository already gets, and making it an offer is a sign-up flow rather than a
 routing decision.
+
+## What the build found
+
+**`NX002` wanted a Zod schema on the catch-all's params**, which felt redundant next to
+`parseDesignAddress` and is not. The rule is about the boundary, and the address parser is a
+second step past it. The schema says the shape Next promised. The parser says what it means.
