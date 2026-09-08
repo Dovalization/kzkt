@@ -8,7 +8,7 @@ import { type EdgeMarkKind } from "./edge-marks";
 import { candidateAnchors, candidateSlots } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
-import { nodeHitBounds, statusBadgeGroupBounds } from "./node-frame";
+import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { outPortKey, PORT_RADIUS } from "./port-geometry";
 
@@ -400,7 +400,7 @@ const hitWithin = (
 
   // The label counts as the node, so clicking a name selects it rather than falling
   // through to the board.
-  if (containsPoint(nodeHitBounds(position), world)) return { kind: "node", nodeId };
+  if (containsPoint(drawnNodeBounds(position), world)) return { kind: "node", nodeId };
 
   return undefined;
 };

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  drawnNodeBounds,
   nameAnchor,
-  nodeHitBounds,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
@@ -77,8 +77,8 @@ describe("the card", () => {
   it("counts the label as part of the node for picking", () => {
     // Painter and picker deliberately disagree here, one-directionally: clicking a
     // node's name and having nothing happen would be a wart.
-    expect(nodeHitBounds(AT).maxY).toBeGreaterThan(nameAnchor(AT).y);
-    expect(nodeHitBounds(AT).maxY).toBeGreaterThan(nodeBounds(AT).maxY);
+    expect(drawnNodeBounds(AT).maxY).toBeGreaterThan(nameAnchor(AT).y);
+    expect(drawnNodeBounds(AT).maxY).toBeGreaterThan(nodeBounds(AT).maxY);
   });
 });
 
@@ -297,13 +297,13 @@ describe("the status badge row", () => {
     // And so hovering one can raise a tooltip without the pointer leaving the node.
     [0, 1].forEach((groupIndex) => {
       const bounds = statusBadgeGroupBounds(AT, [2, 2], groupIndex);
-      expect(nodeHitBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
+      expect(drawnNodeBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
     });
   });
 
   it("no longer reaches left, because the count came inside the card", () => {
-    // `nodeHitBounds` used to extend past `minX` for the replica pill in the margin.
-    expect(nodeHitBounds(AT).minX).toBe(nodeBounds(AT).minX);
+    // `drawnNodeBounds` used to extend past `minX` for the replica pill in the margin.
+    expect(drawnNodeBounds(AT).minX).toBe(nodeBounds(AT).minX);
   });
 
   it("is the only status channel readable without reading", () => {

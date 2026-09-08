@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { groupBounds, groupMemberNodeIds, selectionBounds } from "@/board/layout";
+import { designBounds, groupBounds, groupMemberNodeIds, selectionBounds } from "@/board/layout";
+import { drawnNodeBounds } from "@/board/node-frame";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
 import type { Design, Group, NodeInstance } from "kzkt/design/design";
@@ -180,5 +181,46 @@ describe("selectionBounds", () => {
 
     expect(bracket.minX).toBeGreaterThan(panel.minX);
     expect(bracket.maxX).toBeLessThan(panel.maxX);
+  });
+});
+
+/**
+ * What a design occupies, which is what the opening camera has to fit.
+ *
+ * A private `labelledBounds` answered this and had the label on the wrong side:
+ * world y grows UP and the name sits at `maxY`, so it reserved room below the
+ * card — where the badges are — and none above, where the label is. Nothing
+ * tested it, and the only thing it fed was the one camera the reader never
+ * chose, so it was invisible in both directions.
+ */
+describe("designBounds", () => {
+  const one = design([node("solo")], []);
+  const at = { x: 0, y: 0 };
+
+  it("is null for a design with no nodes", () => {
+    expect(designBounds(design([], []))).toBeNull();
+  });
+
+  it("reserves room ABOVE the card, where the name is", () => {
+    // The witness for the bug: this was equal, because nothing was reserved there.
+    expect(designBounds(one)?.maxY).toBeGreaterThan(nodeBounds(at).maxY);
+  });
+
+  it("reserves room BELOW the card, where the marks are", () => {
+    expect(designBounds(one)?.minY).toBeLessThan(nodeBounds(at).minY);
+  });
+
+  it("reserves exactly what a node draws, on both sides", () => {
+    // Not a number of its own: the frame and the pointer read one extent, so a
+    // change to what a node occupies moves both or neither.
+    expect(designBounds(one)).toEqual(drawnNodeBounds(at));
+  });
+
+  it("unions every node, so an off-centre one is still framed", () => {
+    const two = design([node("left"), node("right")], []);
+    const bounds = designBounds(two);
+
+    expect(bounds?.minX).toBe(drawnNodeBounds(at).minX);
+    expect(bounds?.maxX).toBe(drawnNodeBounds({ x: 400, y: 0 }).maxX);
   });
 });

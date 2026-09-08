@@ -20,7 +20,7 @@ import { edgePath } from "@/board/edge-geometry";
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { resolvePositions } from "@/board/layout";
-import { drawnNodeHeight, nodeHitBounds } from "@/board/node-frame";
+import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
@@ -62,19 +62,19 @@ const boards = starters();
 
 // ── 1. Where two cards' click regions overlap ──────────────────────────
 //
-// `pickAt` tests `nodeHitBounds`, which is the card plus the name above it and
+// `pickAt` tests `drawnNodeBounds`, which is the card plus the name above it and
 // the badge row below — 26 units up and 29 down. Two cards closer than 55 apart
 // vertically therefore have a band belonging to both, resolved by draw order
 // rather than by which one the pointer is nearer.
 console.log("1. CLICK REGIONS — the card, plus the name above and the marks below\n");
 console.log(
-  `card ${String(NODE_FOOTPRINT.height)} tall, hit region ${String(drawnNodeHeight())} — so ` +
-    `${String(drawnNodeHeight() - NODE_FOOTPRINT.height)} units of it are outside the card`,
+  `card ${String(NODE_FOOTPRINT.height)} tall, hit region ${String(drawnNodeExtent().height)} — so ` +
+    `${String(drawnNodeExtent().height - NODE_FOOTPRINT.height)} units of it are outside the card`,
 );
 console.log(
   `a node grown below another sits ${String(NODE_FOOTPRINT.height + 24)} centre to centre, ` +
     `which is a face gap of 24 and a click-region overlap of ` +
-    `${String(drawnNodeHeight() - NODE_FOOTPRINT.height - 24)}\n`,
+    `${String(drawnNodeExtent().height - NODE_FOOTPRINT.height - 24)}\n`,
 );
 console.log("starter                pairs overlapping: faces  click regions");
 
@@ -86,7 +86,7 @@ boards.forEach(({ id, laid }) => {
 
   const faces = pairs.filter(([one, other]) => overlaps(nodeBounds(one), nodeBounds(other))).length;
   const regions = pairs.filter(([one, other]) =>
-    overlaps(nodeHitBounds(one), nodeHitBounds(other)),
+    overlaps(drawnNodeBounds(one), drawnNodeBounds(other)),
   ).length;
 
   console.log([id.padEnd(22), String(faces).padStart(24), String(regions).padStart(15)].join(""));
@@ -317,7 +317,7 @@ const clearance = (design: Design): number => {
 
   return placed.reduce((nearest, one, index) => {
     return placed.slice(index + 1).reduce((best, other) => {
-      const boxes = [nodeHitBounds(one), nodeHitBounds(other)] as const;
+      const boxes = [drawnNodeBounds(one), drawnNodeBounds(other)] as const;
       const apartX = Math.max(boxes[0].minX - boxes[1].maxX, boxes[1].minX - boxes[0].maxX);
       const apartY = Math.max(boxes[0].minY - boxes[1].maxY, boxes[1].minY - boxes[0].maxY);
 

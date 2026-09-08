@@ -18,7 +18,7 @@ import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { nodeHitBounds } from "@/board/node-frame";
+import { drawnNodeBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
@@ -47,7 +47,7 @@ const coverage = (design: Design) => {
   };
   const anchors = resolveEdgeAnchors(design, lookup);
   const cards = [...positions.values()].map((at) => nodeBounds(at));
-  const fulls = [...positions.values()].map((at) => nodeHitBounds(at));
+  const fulls = [...positions.values()].map((at) => drawnNodeBounds(at));
 
   return design.edges.reduce(
     (total, edge) => {

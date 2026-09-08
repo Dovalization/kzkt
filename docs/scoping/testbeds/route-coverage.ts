@@ -1,7 +1,7 @@
 // How much of what a node DRAWS does the router run its lines through?
 //
 // The router's obstacle set is the card face (`nodeBounds`, 192 x 120). What a
-// reader sees is `nodeHitBounds` — the face plus the label above it and the
+// reader sees is `drawnNodeBounds` — the face plus the label above it and the
 // badge row below, 192 x 175. This measures the gap between those two claims,
 // in world units of drawn line, over the whole design and at several values of
 // `ROW_SPACING`.
@@ -18,7 +18,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
-import { nodeHitBounds } from "@/board/node-frame";
+import { drawnNodeBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 
 import type { Point, WorldRect } from "@/board/projection";
@@ -123,7 +123,7 @@ const coverage = (design: Design) => {
    * against it. What is left is band an edge crossed that it could have gone
    * around, which is the only part that means anything.
    */
-  const bandOf = new Map([...positions].map(([id, at]) => [id, nodeHitBounds(at)] as const));
+  const bandOf = new Map([...positions].map(([id, at]) => [id, drawnNodeBounds(at)] as const));
 
   let throughCard = 0;
   let throughFull = 0;
@@ -158,7 +158,7 @@ const svg = (design: Design): string => {
   const flip = (point: Point) => ({ x: point.x, y: -point.y });
   const boxes = [...positions.values()].map((at) => ({
     card: nodeBounds(at),
-    full: nodeHitBounds(at),
+    full: drawnNodeBounds(at),
   }));
 
   const corners = boxes.flatMap(({ full }) => [

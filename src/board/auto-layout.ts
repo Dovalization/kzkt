@@ -1,6 +1,5 @@
 import { balancedCoordinates } from "./brandes-koepf";
-import { drawnNodeHeight } from "./node-frame";
-import { NODE_FOOTPRINT } from "./node-geometry";
+import { drawnNodeExtent } from "./node-frame";
 
 import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
 
@@ -67,11 +66,13 @@ const ROW_GAP = 24;
 const COLUMN_GAP = 96;
 
 /**
- * A node's drawn extent, which is not its card: a name sits above it and a row
- * of status marks below. `node-frame.ts` measures the same thing for the
- * pointer, and a layout that reserved only the card would overlap both.
+ * A node's drawn extent, which is not its card: a name sits above it and a row of status
+ * marks below, and a layout that reserved only the card would overlap both.
+ *
+ * `drawnNodeExtent` rather than a second sum of the same parts — this file spelled it out
+ * again, which is how `landingSpot` came to disagree with it about the same number.
  */
-const nodeSize = () => ({ width: NODE_FOOTPRINT.width, height: drawnNodeHeight() });
+const nodeSize = drawnNodeExtent;
 
 /** The spine, and the band under it. */
 const SPINE = 0;

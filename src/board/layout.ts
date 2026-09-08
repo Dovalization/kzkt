@@ -1,5 +1,6 @@
 import { GRID_STEP } from "./grid";
-import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
+import { drawnNodeBounds } from "./node-frame";
+import { nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
 import type { Design, Group, NodeInstance } from "kzkt/design/design";
@@ -75,14 +76,8 @@ export function resolvePositions(design: Design): Map<string, Point> {
   return new Map(placedNodes(design).map(({ node, position }) => [node.id, position]));
 }
 
-/** The face plus the label above it, which is what a viewer actually sees. */
-const labelledBounds = (position: Point): WorldRect => {
-  const face = nodeBounds(position);
-  return { ...face, minY: face.minY - LABEL_HEIGHT };
-};
-
 /**
- * Everything the design occupies, label included.
+ * Everything the design occupies, name and marks included.
  *
  * For framing a design that arrives already built — a scenario's starter, a
  * share link, a design opened from an account — where the default camera is a
@@ -90,15 +85,20 @@ const labelledBounds = (position: Point): WorldRect => {
  * needs this: it grows a node at a time under a camera the user put where they
  * wanted it, and refitting on every insertion would take that away.
  *
- * `LABEL_HEIGHT` counts because the label sits ABOVE the face and is the first
- * thing clipped, which reads as a bug rather than as tight framing.
+ * **`drawnNodeBounds`, because what gets clipped is what is drawn.** A private
+ * `labelledBounds` stood here and had the label on the wrong side: world y grows
+ * upward and the name sits at `maxY`, so subtracting from `minY` reserved room
+ * under the card, where the badges are, and none above, where the label it was
+ * named for actually is. It also used `LABEL_HEIGHT` where the label STACK is
+ * that plus its gap. Nothing tested it and it fed the one camera the reader
+ * never chose.
  */
 export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {
   const [first, ...rest] = placedNodes(design);
   if (!first) return null;
 
   return rest.reduce<WorldRect>((bounds, { position }) => {
-    const node = labelledBounds(position);
+    const node = drawnNodeBounds(position);
 
     return {
       minX: Math.min(bounds.minX, node.minX),
@@ -106,7 +106,7 @@ export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRec
       minY: Math.min(bounds.minY, node.minY),
       maxY: Math.max(bounds.maxY, node.maxY),
     };
-  }, labelledBounds(first.position));
+  }, drawnNodeBounds(first.position));
 }
 
 const boundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {

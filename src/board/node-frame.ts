@@ -1,4 +1,4 @@
-import { LABEL_HEIGHT, NODE_FOOTPRINT, nodeBounds } from "./node-geometry";
+import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
 
@@ -239,29 +239,27 @@ export const statusBadgeGroupBounds = (
 };
 
 /**
- * What the pointer treats as the node, which includes its label and its badges.
+ * What a node OCCUPIES: its card, its name above it, its marks below it.
  *
- * Both are drawn outside the card and both belong to it — clicking a name or a warning
- * and having nothing happen would be a wart. So picking uses this and drawing uses
- * `nodeBounds`. It is the one place in this module where painter and picker deliberately
- * disagree, and the disagreement is one-directional: the pickable region is never
- * smaller than what was painted.
+ * **The extent, as against the face.** `nodeBounds` is the thing a box gets drawn around;
+ * this is the thing nothing else may be put on top of. Every question about keeping
+ * things apart turns out to be about this one — what the pointer treats as the node, how
+ * much room a row of cards needs, what a line crossing here would cross, and how far
+ * apart two nodes have to sit.
  *
- * It no longer reaches LEFT. It did, for the replica pill in the margin, and the count
- * is a body row now.
+ * Painter and picker deliberately disagree here, one-directionally: the pickable region
+ * is never smaller than what was painted. Clicking a name or a warning and having nothing
+ * happen would be a wart.
+ *
+ * **Asymmetric about the position**, which is the thing to know before using it. The
+ * label adds to `maxY` and the badge row to `minY`, and they are not the same size — so a
+ * caller that rebuilds this as centre ± height / 2 is wrong by their difference, at the
+ * TOP edge, which is where anything cresting the card would go.
+ *
+ * It does not reach LEFT. It did, for the replica pill in the margin, and the count is a
+ * body row now.
  */
-/**
- * How tall a node is on the board — the card, its name above, its marks below.
- *
- * The same extent `nodeHitBounds` reserves for the pointer, as a number rather
- * than a rectangle, because the layout needs a SIZE and has no position yet.
- * One derivation, so the thing that decides where a node goes and the thing that
- * decides what it covers cannot drift.
- */
-export const drawnNodeHeight = (): number =>
-  NODE_FOOTPRINT.height + LABEL_STACK_HEIGHT + BAND.gap + BAND.radius * 2;
-
-export const nodeHitBounds = (position: Point): WorldRect => {
+export const drawnNodeBounds = (position: Point): WorldRect => {
   const card = nodeBounds(position);
 
   return {
@@ -269,4 +267,17 @@ export const nodeHitBounds = (position: Point): WorldRect => {
     maxY: card.maxY + LABEL_STACK_HEIGHT,
     minY: card.minY - (BAND.gap + BAND.radius * 2),
   };
+};
+
+/**
+ * The same extent as a SIZE, for the callers that have no position to measure from.
+ *
+ * Derived from `drawnNodeBounds` rather than added up a second time, so there is one
+ * derivation — the thing that decides where a node goes cannot drift from the thing that
+ * decides what it covers.
+ */
+export const drawnNodeExtent = (): { width: number; height: number } => {
+  const bounds = drawnNodeBounds({ x: 0, y: 0 });
+
+  return { width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY };
 };

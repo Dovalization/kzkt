@@ -1,7 +1,7 @@
 import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edge-geometry";
 import { resolvePositions } from "./layout";
-import { drawnNodeHeight, nodeHitBounds } from "./node-frame";
-import { NODE_FOOTPRINT, nodeBounds } from "./node-geometry";
+import { drawnNodeBounds, drawnNodeExtent } from "./node-frame";
+import { nodeBounds } from "./node-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
@@ -125,8 +125,9 @@ const facing = (from: Point, towards: Point): Side => {
   // World y grows toward the top of the screen, so a target with greater y is
   // above and wants the `top` side.
   const dy = towards.y - from.y;
-  const isSideBySide = Math.abs(dy) < drawnNodeHeight();
-  const isStacked = Math.abs(dx) < NODE_FOOTPRINT.width;
+  const extent = drawnNodeExtent();
+  const isSideBySide = Math.abs(dy) < extent.height;
+  const isStacked = Math.abs(dx) < extent.width;
 
   if (!isStacked) return dx > 0 ? "right" : "left";
   if (!isSideBySide) return dy > 0 ? "top" : "bottom";
@@ -195,7 +196,7 @@ export const pointOnSide = (position: Point, side: Side, along: number): Point =
   /*
    * The CARD, not the wider box the hit test uses.
    *
-   * `nodeHitBounds` adds the name above and the badge band below, and anchoring
+   * `drawnNodeBounds` adds the name above and the badge band below, and anchoring
    * there was tried: it keeps a top-side edge off the node's own label, and it
    * leaves both endpoints floating in empty space — the line stops short of the
    * card at both ends and reads as disconnected, which is a worse bug than the
@@ -456,7 +457,7 @@ export function resolveEdgeAnchors(
    * What each node occupies BEYOND its face — the label above it and the badge
    * row below.
    *
-   * `nodeHitBounds` is already the pointer's answer to "how big is this node",
+   * `drawnNodeBounds` is already the pointer's answer to "how big is this node",
    * and the router knowing a smaller one is the drift `edge-geometry.ts` warns
    * about for the curve itself: two modules deriving the same thing differently,
    * caught by nothing but a mouse. 55 units of height, all of it drawn.
@@ -468,7 +469,7 @@ export function resolveEdgeAnchors(
   const bandByNode = new Map(
     design.nodes.flatMap((node) => {
       const at = lookup(node.id)?.position;
-      return at ? [[node.id, nodeHitBounds(at)] as const] : [];
+      return at ? [[node.id, drawnNodeBounds(at)] as const] : [];
     }),
   );
 
