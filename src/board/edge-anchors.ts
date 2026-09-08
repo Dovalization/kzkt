@@ -328,6 +328,14 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
  * array that handle writes back to. Re-deriving the test on the board's side
  * would be two implementations of one decision, and they would disagree the
  * first time either moved.
+ *
+ * **"Behind" is measured against `OUTWARD`, and the vertical sides had it
+ * backwards** until Phase 51: world +y is UP, so a `bottom` stub ends at a
+ * SMALLER y than its card, and a waypoint behind it has the larger one. The two
+ * comparisons were the other way round, which kept a waypoint inside the stub
+ * and dropped every one ahead of it — so any edge aimed off a top or bottom
+ * port lost its whole bend and drew as though nobody had bent it. Nothing
+ * caught it because every route the layout writes runs between left and right.
  */
 export const keptWaypoints = (
   declared: readonly Point[],
@@ -342,8 +350,8 @@ export const keptWaypoints = (
       : side === "right"
         ? point.x < at.x
         : side === "bottom"
-          ? point.y < at.y
-          : point.y > at.y;
+          ? point.y > at.y
+          : point.y < at.y;
 
   return declared.reduce<number[]>(
     (kept, point, index) =>
