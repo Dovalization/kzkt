@@ -1,6 +1,6 @@
 # Discover, read against what a stranger actually reaches — 2026-08-31
 
-`docs/DESIGN.md` settled the funnel on 2026-08-23: **Discover → Try → Keep → Defend**, with
+`docs/evidence/design-doc.md` settled the funnel on 2026-08-23: **Discover → Try → Keep → Defend**, with
 Discover as the wedge because the gate cannot be one — `kzkt check` on a repository with no
 designs reports nothing, so the CLI is inert on every repository that has not already
 adopted it. The decision's own words for what Discover is:

@@ -64,7 +64,7 @@ sharper when the disclaimer went, not weaker.
 | the context folders                                            | **Canonical for the schema.** Each context owns its types; there is no barrel.                                                      |
 | `docs/reference/SCHEMA.md`                                     | How the schema works and why. Read before changing the types.                                                                       |
 | `docs/reference/FORMAT.md`                                     | **The file format, normatively.** Public API — read before changing what a file says.                                               |
-| `docs/DESIGN.md`                                               | Product rationale, competitive context, rejected options. Its §6 art direction is superseded.                                       |
+| `docs/evidence/design-doc.md`                                  | **Superseded.** The original design doc, 30 July. Its decisions are ADRs; its landscape is `reference/positioning.md`.              |
 | `docs/reference/UI.md`                                         | **Canonical for the visual language.** Art direction, surfaces, colour, motion, and the references behind them.                     |
 | `docs/reference/PLACEMENT.md`                                  | **Canonical for what the board should DO when you place things.** User stories for node and edge layout; §9 is where today differs. |
 | `ROADMAP.md`                                                   | **Sequencing and status.** Phases, and what is locked.                                                                              |
@@ -88,7 +88,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/roadmaps/16-document-history.md`                         | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                                                     |
 | `docs/roadmaps/17-presence.md`                                 | Phase 17 in detail — presence, cursors, one editor per node. Closed.                                                                |
 | `docs/roadmaps/18-issues-and-timeline.md`                      | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                                                                 |
-| `docs/GIT-NATIVE.md`                                           | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.                                             |
+| `docs/evidence/git-native.md`                                  | **Superseded.** The arc's discovery record, 2026-08-19. Its decisions are ADRs 005, 016, 017, 028, 031, 032, 034, 035.              |
 | `docs/evidence/browser-git.md`                                 | Git in the browser, re-examined — 2026-08-26. **Superseded**: the sha is true now.                                                  |
 | `docs/evidence/real-git.md`                                    | **Spike, 2026-08-27: the sha CAN be made true.** Falsifies BROWSER-GIT's §4. Built as 39.5.                                         |
 | `docs/roadmaps/19-the-file-format.md`                          | Phase 19 in detail — the file format, which is public API. Closed.                                                                  |
@@ -126,10 +126,10 @@ sharper when the disclaimer went, not weaker.
 | `code-style.md`                                                | TypeScript, React and Next conventions. Binding, not aspirational.                                                                  |
 | `docs/reference/pixi-notes.md`                                 | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                    |
 
-`docs/DESIGN.md` records decisions **and the reasoning behind them**, including options that
-were considered and rejected. If something looks arbitrary, the rationale is in there —
-check before changing it. Don't relitigate settled decisions without saying so
-explicitly.
+**`docs/adr/` records decisions and the reasoning behind them**, including what was
+considered and rejected. If something looks arbitrary, the rationale is in there — check
+before changing it. Don't relitigate a settled decision without saying so explicitly, and
+when you do, supersede the record rather than editing it into agreement.
 
 ## Invariants
 
@@ -193,7 +193,7 @@ disagreement, it's rework.
 
     **v3, landed with Phase 36 (2026-08-26), and the arc is complete.** v1 was "no
     design data outside the browser", v2 "no Design data outside Postgres", and this
-    is the text `docs/GIT-NATIVE.md` reserved for the phase that removed the last
+    is the text `docs/evidence/git-native.md` reserved for the phase that removed the last
     database:
 
     > **No Design data on a KZKT server.** A design's durable home is its repository.
@@ -209,7 +209,7 @@ disagreement, it's rework.
     **What the interim clause said, and what survives it.** Between Phases 31 and 36
     a design had exactly one home at a time — Postgres until it was migrated, a git
     repository afterwards, never both — because mirroring across the two is the
-    hybrid `docs/GIT-NATIVE.md` rejected, "the mirror keeps two sources of truth,
+    hybrid `docs/evidence/git-native.md` rejected, "the mirror keeps two sources of truth,
     which is the sync-bug factory the substrate avoids." Postgres is gone, so the
     choice is gone with it. **The half that outlives it is that a working copy and
     its remote are ONE home, not two.** A design normally exists both in this
@@ -623,7 +623,7 @@ matches nothing enforces nothing, silently.
   bypass — is `authProviderId`. The two overlap on GitHub and nowhere else, and a bare
   `provider` variable is the ambiguity this spelling exists to remove. "Forge" was the word
   until 2026-08-20 and is retired; milestone docs written before then keep it, deliberately,
-  because they are the record. `docs/GIT-NATIVE.md`
+  because they are the record. `docs/evidence/git-native.md`
 - Hit-testing in world space, not through Pixi's event tree
 - Before touching the renderer, read `docs/reference/pixi-notes.md` — v8 traps that cost real time
   here and are in no documentation. Use `context7` for Pixi API questions; that file
@@ -695,7 +695,7 @@ matches nothing enforces nothing, silently.
   mistake takes every time: "the animation already shows direction" is true only when the
   animation is right, and the arrowhead was the sole check on whether it was. Redundancy
   between two channels looks like waste right up until it is the only thing that catches
-  something. `docs/DESIGN.md`'s "advisory must not nag" argues for fewer marks; the marks
+  something. `docs/evidence/design-doc.md`'s "advisory must not nag" argues for fewer marks; the marks
   that can FALSIFY another channel are not the ones to cut. `docs/roadmaps/45-an-edge-you-can-aim.md`
 
   **It generalises past the canvas, and Phase 40 is where that showed.** Step 1 shipped four
@@ -753,7 +753,7 @@ settled them. What is left below is what is genuinely still open.
   throw rather than compare inconsistently. What is open is agreement between the CLI and
   the app, which the git-native arc makes real — they are the two implementations, and the
   file format is the canonical form rendered with id-keyed maps. Treat that file as a format
-  decision: changing it changes what every stored design compares as. `docs/GIT-NATIVE.md`
+  decision: changing it changes what every stored design compares as. `docs/evidence/git-native.md`
 
 - **Whether the original `examples/` corpus exists anywhere.** The three seed components
   were authored fresh, and the design docs refer to a corpus that was not part of the

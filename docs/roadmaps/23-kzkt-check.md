@@ -9,7 +9,7 @@ network.
 ## Status
 
 **Scoped 2026-08-19; built 2026-08-20, short of the publish.** Fifth slice of the arc in
-`docs/GIT-NATIVE.md`.
+`docs/evidence/git-native.md`.
 
 Everything below is built and tested except `npm publish` itself, which needs an account
 this repository does not have and is the one step nobody should take on somebody's behalf.

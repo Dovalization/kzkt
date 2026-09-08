@@ -6,7 +6,7 @@ every async edge is invisible to the walk, unconditionally, and the model alread
 wrong: `EdgeState.callerWaitMs`'s own schema comment names this exact gap by name.
 
 **Entry gate: passed.** Phase 5 closed 2026-08-06. Nothing here is blocked, and the shape
-this phase needs has been written down twice already, independently, in `docs/DESIGN.md` and
+this phase needs has been written down twice already, independently, in `docs/evidence/design-doc.md` and
 `docs/reference/SCHEMA.md` — both landed on the same one-line prediction without either citing the
 other.
 
@@ -51,7 +51,7 @@ that call still waits."_ Three places in this codebase already agree on what's w
 this phase writes a line of code.
 
 **The proposed shape has been written down twice, and is this phase's starting point rather
-than its discovery.** `docs/DESIGN.md` and `docs/reference/SCHEMA.md`, independently: _"Currently async
+than its discovery.** `docs/evidence/design-doc.md` and `docs/reference/SCHEMA.md`, independently: _"Currently async
 edges are excluded from the caller's latency budget entirely. That's right for
 fire-and-forget, wrong for request/reply-over-a-queue. May need an explicit `awaited`
 flag."_ Nothing in the schema builds toward this today — `Edge` has no `awaited` field, no
@@ -76,7 +76,7 @@ of them declares plain `mode: "async"` with no new field. If the new field defau
 and `fallback` gave Phase 5.
 
 **Stream fan-out is a different, adjacent question and stays out of this phase.** Both
-`docs/DESIGN.md` and `docs/reference/SCHEMA.md` keep it separate on purpose: one message to N consumers
+`docs/evidence/design-doc.md` and `docs/reference/SCHEMA.md` keep it separate on purpose: one message to N consumers
 doesn't cleanly express as `fanout` on a single edge, and probably needs a consumer-group
 concept `Edge` doesn't have either. Conflating the two would make this phase's "done when"
 unanswerable — it has its own open question and its own future phase.
@@ -133,7 +133,7 @@ the same way Phase 5's was.
   and a failing consumer raises the caller's `errorBreakdown.inheritedRate`.
 - `modelLimitsFrom`'s `async-latency` caption narrows on an awaited edge, the same shape the
   circuit-breaker caption already has for a declared `openFraction`.
-- `CLAUDE.md`'s open-questions entry and both of `docs/DESIGN.md`/`docs/reference/SCHEMA.md`'s
+- `CLAUDE.md`'s open-questions entry and both of `docs/evidence/design-doc.md`/`docs/reference/SCHEMA.md`'s
   independent "may need an `awaited` flag" notes get their resolution recorded, not just
   quietly satisfied.
 

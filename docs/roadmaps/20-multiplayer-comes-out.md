@@ -8,7 +8,7 @@ than of a plan.
 ## Status
 
 **Scoped and shipped 2026-08-20**, from `docs/evidence/scope-demolition-1.md`. Second phase of the arc in
-`docs/GIT-NATIVE.md`, and it depends on nothing — not the format, not the package move, not
+`docs/evidence/git-native.md`, and it depends on nothing — not the format, not the package move, not
 Postgres. It could have gone first.
 
 ## Why now, and why before the package move
@@ -85,7 +85,7 @@ scope.
 
 ### The "live for nobody" claim is an assertion, and is recorded as one
 
-`docs/GIT-NATIVE.md` justifies the deletion partly on the feature being dark in production
+`docs/evidence/git-native.md` justifies the deletion partly on the feature being dark in production
 (`REDIS_URL` unset). **Nothing in this repository can confirm that** — `.env.example` sets
 it, `.env.test.example` sets it, and there is no `vercel.json`.
 
@@ -97,7 +97,7 @@ assertion rather than as something the code proves.
 
 ### Redis goes, and comes back as something else
 
-`docs/GIT-NATIVE.md` deletes Redis here and then wants "a thin KV layer" one phase later for
+`docs/evidence/git-native.md` deletes Redis here and then wants "a thin KV layer" one phase later for
 App refresh tokens, webhook dedupe and a designs-index cache. That reads like churn, so the
 decision is stated rather than discovered: **`shared/infra/redis.ts` goes.**
 

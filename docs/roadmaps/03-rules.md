@@ -3,7 +3,7 @@
 **Goal:** ship six rules that say something the colours on the board did not already say,
 and two ways to interrogate a design rather than wait for it to complain.
 
-`docs/DESIGN.md:351-353` is the whole brief, and it is one paragraph:
+`docs/evidence/design-doc.md:351-353` is the whole brief, and it is one paragraph:
 
 > **Advisory must not nag.** Severity-ranked, collapsed by default, plus explicit
 > interrogation modes: _what breaks if this dies_, _where's my bottleneck at 10×_, _compare
@@ -626,7 +626,7 @@ expressible in the model as it stands. Solve twice, diff the results, name what 
 the content hash. The obvious wrong move is to apply it so you can see it — which would put a
 node kill in the undo stack and change the design's identity to ask a question about it.
 
-**Carried forward rather than buried:** `docs/DESIGN.md:492` and `:530` still list the
+**Carried forward rather than buried:** `docs/evidence/design-doc.md:492` and `:530` still list the
 competitor's `Chaos` tab as unexamined, and it sits directly in front of this mode. Watch it
 before deciding how far this goes.
 
@@ -689,7 +689,7 @@ And nodes are unlabelled until someone renames one, so "takes with it" was namin
 `App Server` — which is what is written on the board.
 
 **Carried forward, still unresolved:** the competitor's `Chaos` tab remains unexamined
-(`docs/DESIGN.md:492`, `:530`), and it sits directly in front of this mode.
+(`docs/evidence/design-doc.md:492`, `:530`), and it sits directly in front of this mode.
 
 ## 9. Interrogation — where's my bottleneck at 10×
 

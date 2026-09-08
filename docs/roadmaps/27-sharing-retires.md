@@ -24,7 +24,7 @@ Repo-connect shipped at Phases 30–33, so the sentence now points at Phase 35.
 row.** Roughly a third of those reads are about sharing, and the answer for all of them is
 _gone_. Answering it twice — once as a translation, once as a deletion — is the waste.
 
-It is also a prerequisite of Phase 36 (`docs/GIT-NATIVE.md`, arc table: 36 depends on 35, 25,
+It is also a prerequisite of Phase 36 (`docs/evidence/git-native.md`, arc table: 36 depends on 35, 25,
 26, 27), and the only one of those three still outstanding.
 
 **Some of what this phase edits, Phase 35 deletes outright.** `designs.ts`, `actions.ts` and

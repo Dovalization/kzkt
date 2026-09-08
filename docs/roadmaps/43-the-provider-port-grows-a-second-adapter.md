@@ -5,7 +5,7 @@ to be `S`, because the thing it was large for stopped existing two phases earlie
 
 ## 1. Why it was small
 
-`docs/GIT-NATIVE.md`'s spine table sized this `L` in 2026-08-19, and it was right then:
+`docs/evidence/git-native.md`'s spine table sized this `L` in 2026-08-19, and it was right then:
 `GitProviderPort` had eight methods, so a second provider meant a second implementation of
 `readFile`, `readHead`, `listTree`, `listBranches`, `createBranch`, `deleteBranch` and
 `writeCommit`, each against a different API with different error bodies.

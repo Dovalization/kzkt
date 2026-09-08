@@ -191,7 +191,7 @@ So provenance meets the sidecar test on both axes, and the third-sidecar call is
 The consequence is that `canonical-form.ts:73`'s filter needs a second excluded key — or,
 better, source provenance never enters `Design` at all and lives only in its own file.
 
-**Where the file goes.** `docs/GIT-NATIVE.md:53-56` says a design is a directory of three
+**Where the file goes.** `docs/evidence/git-native.md:53-56` says a design is a directory of three
 fixed names, discovered by globbing `**/design.yaml`. A fourth name — `provenance.yaml` —
 fits that shape, and note it must **not** be discoverable as a design, which the
 content-based `schema:` line check already handles.

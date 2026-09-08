@@ -5,7 +5,7 @@ KZKT lives in your repository, as files, committed by you.
 
 ## Status
 
-**Scoped 2026-08-20.** Not started. Seventh slice of the arc in `docs/GIT-NATIVE.md`, and the
+**Scoped 2026-08-20.** Not started. Seventh slice of the arc in `docs/evidence/git-native.md`, and the
 first that writes.
 
 **Scoped, decided and built 2026-08-20.** The three decisions are at the top because each one
@@ -39,7 +39,7 @@ the three candidates were:
 **Why the template rather than the API.** It is not the compromise, it is the better product:
 `POST /user/repos` creates an EMPTY repository, and the template hands back one that already
 contains `.kzkt/` and a `kzkt check` workflow. The CI gate is the wedge
-(`docs/GIT-NATIVE.md`), so arriving with it wired is the outcome rather than a consolation
+(`docs/evidence/git-native.md`), so arriving with it wired is the outcome rather than a consolation
 prize. And the App's install prompt is unchanged, which matters most for the majority who never
 create anything and only connect a repository that already exists.
 
@@ -124,7 +124,7 @@ was written. `visibilitychange` joins it for the same reason.
 
 This phase makes Design data durable in a provider **while Postgres is still the home for every
 other design.** The invariant as written — "no Design data is durable anywhere outside
-Postgres" — forbids that, and the v3 text (`docs/GIT-NATIVE.md`) does not apply until the
+Postgres" — forbids that, and the v3 text (`docs/evidence/git-native.md`) does not apply until the
 demolition ships.
 
 Two homes for one document is also precisely what the arc rejected: _"the hybrid (native engine,
@@ -183,7 +183,7 @@ logical read for that reason; this is the half that makes it true.
 It is also why the port must never expose blobs-then-trees-then-refs. **GitHub can write git
 objects individually and GitLab has no object-write API at all**, so plumbing above the port
 means the second adapter cannot implement the first one's interface. Everywhere
-`docs/GIT-NATIVE.md` says "the provider's Git Data API", read "one atomic commit call".
+`docs/evidence/git-native.md` says "the provider's Git Data API", read "one atomic commit call".
 
 Signature, matching what `port.ts` already names as its growth:
 
@@ -215,7 +215,7 @@ A checkpoint is an authored commit whose message is **pre-drafted from the comma
 possible because commands are semantic, which is what Phase 15 bought and Phase 16 persisted.
 
 **It does NOT squash the WIP beneath it, and that is a correction to what this document
-originally said.** `docs/GIT-NATIVE.md`'s "debounce, append, squash at checkpoint" needs the
+originally said.** `docs/evidence/git-native.md`'s "debounce, append, squash at checkpoint" needs the
 squash half to rewrite history — the WIP commits are already on the branch, so replacing them
 with one authored commit is a force-push. `writeCommit` refuses non-fast-forwards on purpose,
 and the reason is this phase's own boundary: it commits to a repository's DEFAULT branch, and

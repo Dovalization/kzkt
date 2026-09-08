@@ -81,7 +81,7 @@ tree. The CLI keeps the job it has: `kzkt check`, in CI, where git already is.
 ### A workspace holds SEVERAL repositories
 
 The first answer was one repository holding every design, and it was withdrawn within the same
-conversation for a reason worth keeping: **it cuts against the wedge.** `docs/GIT-NATIVE.md`'s
+conversation for a reason worth keeping: **it cuts against the wedge.** `docs/evidence/git-native.md`'s
 claim is that designs live next to the code they describe, so a design change meets the same CI,
 the same pull request, the same reviewers. Put every design in a personal `kzkt-designs` and
 `kzkt check` runs somewhere nobody's pull requests go through — the gate still works and stops
@@ -215,7 +215,7 @@ src/components/workspace/
 ### Step 0 — the filesystem, and what invariant 12 has to say
 
 `LightningFS`, persistence requested, and the invariant text that makes a browser repository
-legal. It already nearly is — `docs/GIT-NATIVE.md` records "durable in the browser" with the
+legal. It already nearly is — `docs/evidence/git-native.md` records "durable in the browser" with the
 reasoning that invariant 12's own test asks whether the tool works across a reload **with no
 account**, and an account is still required. This phase writes that down where the invariant is.
 

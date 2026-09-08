@@ -5,7 +5,7 @@ it ran. Seven claims came from an external research pass over **excerpts** of
 `src/workspace/storage/`, not the full source — four of them turned out to be wrong or
 already handled, which is the reason this file exists rather than the reason it does not.
 
-Authority for the arc is `docs/GIT-NATIVE.md`; for a phase, its roadmap record.
+Authority for the arc is `docs/evidence/git-native.md`; for a phase, its roadmap record.
 
 ---
 

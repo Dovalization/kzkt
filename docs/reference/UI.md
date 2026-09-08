@@ -1,6 +1,6 @@
 # The visual language
 
-**Canonical for how KZKT looks and how its frame behaves.** `docs/DESIGN.md` is canonical
+**Canonical for how KZKT looks and how its frame behaves.** `docs/evidence/design-doc.md` is canonical
 for what the product is and why; this is canonical for the surface. Where the two disagree,
 this one is right about pixels and that one is right about strategy.
 
@@ -23,7 +23,7 @@ viewed along the axis perpendicular to it, so scale is uniform and the grid does
 converge. `Camera` is `{ focusX, focusY, zoom }` — pitch and yaw are gone rather than
 pinned, because a field nobody can change is state that misleads.
 
-> **This reverses `docs/DESIGN.md` §6, which still says the opposite.** That section is dated
+> **This reverses `docs/evidence/design-doc.md` §6, which still says the opposite.** That section is dated
 > 30 Jul and reads "DECIDED: pitched, not flat top-down", with three consequences described
 > as "all now live": a grid converging to a vanishing point, tilted group planes as literal
 > elevated floors, and zoom as a dolly at constant focal length. The pitched camera went on
@@ -322,7 +322,7 @@ error rate, one at a time, with the legend saying which. Also the speed control 
 / 2× / 3×) as a first-class object rather than a hidden setting.
 
 **Do not take:** the advisors. Anthropomorphised critics who interrupt are precisely the
-nagging `docs/DESIGN.md` rules out — a finding states a fact and offers a repair, and says
+nagging `docs/evidence/design-doc.md` rules out — a finding states a fact and offers a repair, and says
 nothing when there is nothing wrong.
 
 **Licence:** commercial. Direction only.

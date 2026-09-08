@@ -174,7 +174,7 @@ is JSON — `JSON.parse` and a Zod schema, nothing else. Phase 8 got the same be
    `edges.ts` now exports `invocationCountsFor` for both to share. Not the pattern Rule
    of Three warns against extracting early — that rule is about not sharing a _shape_
    across two uses pre-emptively; this is computing one _fact_ once and asking for it
-   twice, the same distinction `docs/DESIGN.md` already draws elsewhere. `edges.ts`
+   twice, the same distinction `docs/evidence/design-doc.md` already draws elsewhere. `edges.ts`
    also gained `entryServiceFor` for step 7 below, on the identical reasoning: the
    count it needs (root-like spans per service) is close to but narrower than
    `invocationCountsFor`, not a re-derivation of a k8s-side concept.

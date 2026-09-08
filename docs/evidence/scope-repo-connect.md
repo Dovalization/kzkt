@@ -2,7 +2,7 @@
 
 Dated 2026-08-19. Read-only investigation against the tree at `e9f3d4e`. This is a
 **scoping note, not a milestone**: it proposes a decomposition, states dependencies with
-their direction, and reports what the code says that `docs/GIT-NATIVE.md` does not.
+their direction, and reports what the code says that `docs/evidence/git-native.md` does not.
 
 > **SUPERSEDED IN PART, 2026-08-20 — read `docs/roadmaps/30-the-provider-port.md` first.**
 >
@@ -317,7 +317,7 @@ and it is the difference between a tool people trust and one they reload to chec
 
 ---
 
-## 4. Contradictions with `docs/GIT-NATIVE.md`
+## 4. Contradictions with `docs/evidence/git-native.md`
 
 Ordered by how expensive they are to discover late.
 

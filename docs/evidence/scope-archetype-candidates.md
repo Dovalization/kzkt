@@ -145,7 +145,7 @@ cannot, where the gap is not "we chose a closed form" — it is that we have no 
 **The honest counter**, and it should be argued before this is built: a contributor could ship
 `compute.serverless` as a `service` with a pessimistic `p99` and be roughly right for a steady
 workload, which is most workloads. The archetype earns its place only if the bursty case is one we
-intend to teach — and `docs/DESIGN.md`'s wedge is teams that run something, where a cold-start cliff
+intend to teach — and `docs/evidence/design-doc.md`'s wedge is teams that run something, where a cold-start cliff
 is a real and expensive surprise.
 
 ---
@@ -272,7 +272,7 @@ declared and inert. The expressiveness is ours; the legibility is theirs.
 
 Neither shape is wrong. Theirs is more legible on a canvas — a breaker is a thing you can see and
 point at. Ours keeps the node count down and puts the policy on the thing it modifies, which is
-where it actually lives. `docs/DESIGN.md`'s "advisory must not nag" argues our way; their board
+where it actually lives. `docs/evidence/design-doc.md`'s "advisory must not nag" argues our way; their board
 argues theirs.
 
 ### 6.5 Theirs only, declined — 4

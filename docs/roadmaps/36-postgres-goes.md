@@ -7,7 +7,7 @@ The last database leaves. Identity becomes the Git provider account, sessions st
 
 **Closed 2026-08-26.** All four steps landed, `pnpm check` passes on a clone with no Docker
 running, and `grep -rn "prisma" src` returns nothing. Invariant 12's v3 text is in `CLAUDE.md`
-and the arc `docs/GIT-NATIVE.md` opened is complete.
+and the arc `docs/evidence/git-native.md` opened is complete.
 
 A fifth commit was not in the scope: **the copier deleted itself.** See the gate answers.
 
@@ -200,7 +200,7 @@ was verified in the one browser that had a workspace, which is the whole populat
 
 ### Whether invariant 12's v3 text lands here — **yes, and it has**
 
-This was the last demolition phase, so the condition `docs/GIT-NATIVE.md` set is met. The
+This was the last demolition phase, so the condition `docs/evidence/git-native.md` set is met. The
 statement form landed verbatim: _"No Design data on a KZKT server. A design's durable home is its
 repository. A design with NO remote is durable in the browser and nowhere else, for a signed-in
 user."_

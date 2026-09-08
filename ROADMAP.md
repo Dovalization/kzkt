@@ -6,10 +6,10 @@ sizes to the accuracy of the numbers it is given: reasoning on registry
 defaults, sizing on measured ones. _(Reversed from "not a sizing tool" on
 2026-08-31 — see ADR-006.)_
 
-This file owns **sequencing and status**. `docs/DESIGN.md` owns the reasoning
+This file owns **sequencing and status**. `docs/evidence/design-doc.md` owns the reasoning
 behind the order; where the two touch, the rationale lives there and the state
 lives here. Open questions are tracked in `CLAUDE.md` under "Open, deliberately"
-and expanded in `docs/DESIGN.md` §9 — not duplicated here.
+and expanded in `docs/evidence/design-doc.md` §9 — not duplicated here.
 
 Phases 1 and 2 are the differentiated part. Everything after is table stakes.
 
@@ -213,7 +213,7 @@ the fixed node → edge → node shape is what rules actually wanted from `path`
 **Split out of Phase 3**, which originally carried all three interrogation
 modes. _Compare this to before I added the queue_ is a different machine from a
 counterfactual solve: it needs `SceneDiff` implemented and a history timeline to
-pick a point from. Items 3 and 4 of `docs/DESIGN.md`'s committed
+pick a point from. Items 3 and 4 of `docs/evidence/design-doc.md`'s committed
 UX-as-capability list.
 
 | Step                                          | State |
@@ -442,7 +442,7 @@ particular order, and this one's scope turned out to be as small as it looked.
 An async edge was invisible to the latency and failure walk entirely, unconditionally —
 right for fire-and-forget, wrong for a caller that genuinely waits on a reply over a
 queue. The schema's own comment on `EdgeState.callerWaitMs` already named the gap, and
-`docs/DESIGN.md`/`docs/reference/SCHEMA.md` had independently proposed the same fix before this
+`docs/evidence/design-doc.md`/`docs/reference/SCHEMA.md` had independently proposed the same fix before this
 phase existed to build it: `Edge.awaited`. Load was already blind to `mode` entirely, so
 the whole change was widening which edges the walk treats as children — one filter, and
 the existing recursive walk did latency, failure inheritance and critical-path marking
@@ -597,7 +597,7 @@ components, up from 8; 13 rules, up from 12.
 Worth flagging on its own: `network.cross-zone-sync-call` is the first rule this project
 has ever shipped as pure data — no schema change, no engine change, just
 `SUGGESTED_GROUP_TAGS`'s existing `"trust_zone"` tag against `EdgePredicate`'s existing
-`mode`/`crossesGroup` fields, the exact composition `docs/DESIGN.md`'s moat post-mortem
+`mode`/`crossesGroup` fields, the exact composition `docs/evidence/design-doc.md`'s moat post-mortem
 said had never happened once in eight rules. Doesn't reopen registry-as-moat — one
 data-only rule after the claim was already dropped is a data point, not a reversal — but
 worth having on record given how flatly that post-mortem stated the opposite.
@@ -1296,7 +1296,7 @@ GitHub lists `POST /user/repos` as `administration` · write · **UAT only**. So
 create the draft repository — as the user, which vindicates the token split — and the
 permission it costs reads as "can create and delete your repositories", the alarming prompt
 an App was chosen to avoid. **KZKT never creates a repository**; the user picks or makes one,
-and the App asks for `contents: write` alone. Shape A is amended in `docs/GIT-NATIVE.md`.
+and the App asks for `contents: write` alone. Shape A is amended in `docs/evidence/git-native.md`.
 
 That made zero repository grants the NORMAL first state rather than an edge case, so the
 empty state is the onboarding screen. And it surfaced the risk upstream of both: sign in →
@@ -1435,7 +1435,7 @@ identity is the Git provider account, sessions stay JWT, and `pnpm dev:up` no lo
 Setup is `pnpm install && pnpm dev`, with no service to start first.
 
 **Invariant 12 reached v3 here**, which is what made this the end of something rather than one
-more deletion. `docs/GIT-NATIVE.md` had reserved the text for "when the demolition phases ship,
+more deletion. `docs/evidence/git-native.md` had reserved the text for "when the demolition phases ship,
 not before", and this was the last of them: _no Design data on a KZKT server._
 
 **The trap is live, and the warning on record was about the wrong thing.** The old note says
@@ -1488,7 +1488,7 @@ is not work anybody has to do. The cost is accepted: the git UX stays as it is t
 size-L phases. It works and is merely undesigned, which is cheaper to carry than a surface built
 around a home that is being deleted.
 
-**Wider than the arc scoped it**, and the widening is the decision: `docs/GIT-NATIVE.md` has this as "the panel reads git",
+**Wider than the arc scoped it**, and the widening is the decision: `docs/evidence/git-native.md` has this as "the panel reads git",
 size M, and that is still its core and now about a quarter of it. The rest is that the git
 surfaces work and none of them was ever designed — they arrived one phase at a time, each
 appending to whatever was there.
@@ -1576,10 +1576,10 @@ with no account.
 ### Phase 40 — propose from the canvas, and the gate says what changed
 
 **Scoped 2026-08-28. Not built.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. The spine's next
-after 39 — `docs/GIT-NATIVE.md` calls it 38, and that number was spent on the address phase, so
+after 39 — `docs/evidence/git-native.md` calls it 38, and that number was spent on the address phase, so
 the arc's 40–43 are labels rather than positions now.
 
-**Scoped with a concern on the record.** `docs/DESIGN.md` §"The funnel is visual, and the gate is
+**Scoped with a concern on the record.** `docs/evidence/design-doc.md` §"The funnel is visual, and the gate is
 the moat" decided five days ago where effort goes when the two compete, and this is gate work
 while all three of the consequences that entry calls "none of them captured yet" are wedge work.
 It is scoped anyway because the version that genuinely competes — an App authoring check runs and
@@ -1734,7 +1734,7 @@ rather than a guess.
 
 **Built and closed 2026-08-30.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. Steps 1 and 2 shipped;
 Step 3 declined at scoping and still declined. The Defend-versus-Discover concern it was scoped
-under cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's consequences.
+under cleared when Phase 44 closed all three of `docs/evidence/design-doc.md` §2's consequences.
 
 **`kzkt diff <base> [paths…]` is its own command**, and CI decided that rather than taste: a fork
 PR gets a read-only token, so the step that POSTS a comment must be skippable while the step that
@@ -1773,7 +1773,7 @@ this goes public.
 
 **Built and closed 2026-08-31.** Full breakdown in `docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md`. GitLab repositories
 list. **The arc sized this `L` and it came in `S`**, because the thing it was large for stopped
-existing two phases earlier: `docs/GIT-NATIVE.md`'s spine table was written when
+existing two phases earlier: `docs/evidence/git-native.md`'s spine table was written when
 `GitProviderPort` had eight methods, and Phase 39.5 deleted seven of them. Nobody re-sized the
 table — the same shape as the stale statuses swept a day before it, an estimate describing a
 codebase that no longer exists, sitting where somebody would plan from it.
@@ -1851,7 +1851,7 @@ itself proposed.
 top-level field beside `layout`, keyed by edge id, out of `canonicalDesignForm` — invariant 5
 holds, so deleting it leaves every edge drawing. `setEdgeRoute` / `unsetEdgeRoute` /
 `reverseEdge`, the last of which is **its own inverse**. This closes the "Edge routing, and the
-sidecar it needs" item `docs/DESIGN.md` and `CLAUDE.md` both carried open.
+sidecar it needs" item `docs/evidence/design-doc.md` and `CLAUDE.md` both carried open.
 
 **The flow had been running backwards for 698 commits** — target → source on every edge since
 `f22b073`, 2026-07-31, the commit that introduced flowing edges. It survived because the one
@@ -1899,7 +1899,7 @@ compile. `portAnchors` still hardcodes left/right on a board where nothing draws
 ### Phase 44 — the board reads at every distance, and a chip that did not earn its place
 
 **Built 2026-08-28/29. Closed 2026-08-30.** Full breakdown in `docs/roadmaps/44-the-board-reads-at-every-distance.md`. Closes all three
-consequences `docs/DESIGN.md` §2 had marked _"none of them captured yet"_ — and the first of
+consequences `docs/evidence/design-doc.md` §2 had marked _"none of them captured yet"_ — and the first of
 them by disproving its own premise.
 
 **Three tiers, derived rather than chosen.** `shape` / `reading` / `detail` at zoom 0.7 and
@@ -2265,7 +2265,7 @@ sent — disconnect worked and the row stayed.
 
 **"Forge" was retired here.** It is the term of art and it is jargon. `GitProvider` in code,
 "Git provider" in prose, and never spelled bare — Auth.js already owns "provider", and the two
-vocabularies overlap on GitHub and nowhere else. `docs/GIT-NATIVE.md` has the rule; milestone
+vocabularies overlap on GitHub and nowhere else. `docs/evidence/git-native.md` has the rule; milestone
 docs written before this one keep the old word, because they are the record.
 
 ### Phase 26 — a scenario attempt dies with the tab, and needs an account first
@@ -2369,7 +2369,7 @@ painted as the highlighted one.
 ## The git-native arc — discovered 2026-08-19
 
 The next major direction, scoped in one discovery session the day Phase 18 closed.
-**`docs/GIT-NATIVE.md` is the record** — decisions, reasoning, rejected options, and a
+**`docs/evidence/git-native.md` is the record** — decisions, reasoning, rejected options, and a
 provisional nine-slice sequence. The one-paragraph version:
 
 Designs become files in the user's own GitHub/GitLab repo, and the forge's branches,
@@ -2385,7 +2385,7 @@ Slices become numbered phases as each is scoped into a milestone doc.
 
 ### Phases 19–43 — the arc, decomposed
 
-**Scoped 2026-08-19.** Twenty-five phases. `docs/GIT-NATIVE.md` carries the full table with
+**Scoped 2026-08-19.** Twenty-five phases. `docs/evidence/git-native.md` carries the full table with
 sizes, dependencies and the parallel track; `docs/roadmaps/19-the-file-format.md`, `-22.md` and `-23.md`
 are written in full. The rest have investigator notes and become milestone docs as they are
 picked up.
@@ -2700,7 +2700,7 @@ are not mistaken for oversights.
 - ~~Open-sourcing the schema as a format others build on~~ — **declined, 2026-08-07.**
   The schema-as-standard bet needed external adoption of the file format itself — a
   higher bar than registry-as-moat, whose evidence was already negative three phases in.
-  See `docs/DESIGN.md` §2. Whether the repo goes open at all, on credibility and portfolio
+  See `docs/evidence/design-doc.md` §2. Whether the repo goes open at all, on credibility and portfolio
   value alone, was settled later as ADR-016
 
 - ~~**Deploy a design to a provider, directly from KZKT**~~ (raised 2026-08-19) —
@@ -2708,7 +2708,7 @@ are not mistaken for oversights.
   deployment happens in the user's own pipeline via GitOps, as the arc's final slice,
   and rungs 3–4 (KZKT holding credentials and applying) are deferred indefinitely. The
   tension recorded below was real and is what shaped the answer — kept as the record.
-  `docs/GIT-NATIVE.md`. The original entry: take the thing
+  `docs/evidence/git-native.md`. The original entry: take the thing
   on the canvas and stand it up on AWS, or somewhere like it. Recorded as raised, and it is
   the one backlog entry that argues with the project's own positioning rather than merely
   being large — so the tension goes here beside it rather than being discovered later.

@@ -46,7 +46,7 @@ whether it was. **Removing the only cross-check on a channel because the channel
 same thing is circular**, and it is the shape the mistake takes every time: the redundancy
 looks like waste right up until the moment it is the only thing that catches something.
 
-The arrowhead stays. `docs/DESIGN.md`'s "advisory must not nag" argues for fewer marks; this
+The arrowhead stays. `docs/evidence/design-doc.md`'s "advisory must not nag" argues for fewer marks; this
 argues that the marks which can FALSIFY another channel are not the ones to cut.
 
 ## What was built
@@ -356,7 +356,7 @@ Net: **183 lines deleted**, and the suite has no skipped tests left in it.
 
 ## What this phase closed elsewhere
 
-`docs/DESIGN.md` and `CLAUDE.md` both carried **"Edge routing, and the sidecar it needs"** as
+`docs/evidence/design-doc.md` and `CLAUDE.md` both carried **"Edge routing, and the sidecar it needs"** as
 open, on the grounds that `layout` is keyed by node id and waypoints would need either edge
 ids in that same record or a new sidecar field. Answered: a new top-level `routes`, keyed by
 edge id, out of the canonical form, with invariant 5 holding.

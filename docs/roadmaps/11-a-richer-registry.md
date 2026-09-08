@@ -9,7 +9,7 @@ the engine at all. Everything here is either a new `ComponentDef` mapped onto an
 archetype, an import-table correction, or one rule expressed entirely in data.
 
 **Entry gate: not from "Not scheduled."** Picked directly out of a live competitive
-walkthrough of another project (`another project`, `docs/DESIGN.md` §2) on
+walkthrough of another project (`another project`, `docs/evidence/design-doc.md` §2) on
 2026-08-07 — not a backlog item, a finding. another project's canvas palette carries 44 named
 component types across 9 categories against this registry's 8. Read closely, almost none
 of that is engine breadth: most of it is a handful of archetypes wearing different icons,
@@ -43,7 +43,7 @@ isn't lost, scoped separately.
 
 ## Why "free rule" is not marketing
 
-`docs/DESIGN.md`'s own moat post-mortem, closed at the Phase 9 gate, is blunt about this:
+`docs/evidence/design-doc.md`'s own moat post-mortem, closed at the Phase 9 gate, is blunt about this:
 _"Zero rules were ever added as pure data"_ — every rule shipped so far needed a schema or
 engine change to be expressible, which is exactly what killed registry-as-moat as a claim.
 `network.cross-zone-sync-call` (step 3) is the first one that doesn't. `SUGGESTED_GROUP_TAGS`

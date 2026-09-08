@@ -3,7 +3,7 @@
 Dated 2026-08-19. Read-only investigation of the repo as it stands, plus anticipatory
 research. Nothing in the repo was modified.
 
-Binding inputs: `docs/GIT-NATIVE.md` (the arc), `docs/roadmaps/21-the-document-forgets-the-room.md` (the CLI and its
+Binding inputs: `docs/evidence/git-native.md` (the arc), `docs/roadmaps/21-the-document-forgets-the-room.md` (the CLI and its
 reporters), `docs/roadmaps/19-the-file-format.md` (the format), `docs/roadmaps/20-multiplayer-comes-out.md` (the package),
 `CLAUDE.md` (invariants, layout, conventions).
 
@@ -295,7 +295,7 @@ being wrong.
 
 ### 4.1 The write primitive is "commit a set of changes to a branch" — never blobs, trees and refs
 
-`docs/GIT-NATIVE.md` says the retarget replays history _"via the forge's Git Data API"_. That
+`docs/evidence/git-native.md` says the retarget replays history _"via the forge's Git Data API"_. That
 phrase is GitHub's, and it names a plumbing surface GitLab **does not have**: there is no
 endpoint to create a blob, compose a tree, or write a commit object and then move a ref.
 

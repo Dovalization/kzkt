@@ -1,7 +1,7 @@
 # Demolition I — scoping notes
 
 Investigation dated 2026-08-19, against `main` at `e9f3d4e`. Read-only; nothing in the
-repo was touched. Authority for the arc is `docs/GIT-NATIVE.md`; house style taken from
+repo was touched. Authority for the arc is `docs/evidence/git-native.md`; house style taken from
 `docs/roadmaps/19-the-file-format.md` / `-20.md` / `-21.md`.
 
 ---
@@ -137,7 +137,7 @@ else is a subtraction with nothing behind it.
 
 ## 2. The reconnect/replay machinery — precisely
 
-`docs/GIT-NATIVE.md:46` and `:140` say the reconnect-replay machinery survives, repurposed
+`docs/evidence/git-native.md:46` and `:140` say the reconnect-replay machinery survives, repurposed
 as the branch-moved-externally refresh. **It does survive, and it is not where the arc
 implies it is.** There are two distinct mechanisms wearing that name:
 
@@ -337,13 +337,13 @@ milestone rather than discovering in a diff.
 
 ---
 
-## 5. Contradictions with `docs/GIT-NATIVE.md`
+## 5. Contradictions with `docs/evidence/git-native.md`
 
 **These are the highest-value findings. Each is specific and cited.**
 
 ### C1 — The surviving replay machinery is misattributed, and the arc's plan for it has a gap
 
-`docs/GIT-NATIVE.md:140–141`: "**Phase 17** (realtime) — deleted, except the
+`docs/evidence/git-native.md:140–141`: "**Phase 17** (realtime) — deleted, except the
 reconnect-replay machinery, which becomes the webhook-driven refresh when a branch moves
 under an open session." And `:18`: "Phase 17's reconnect replay is a rebase with conflict
 detection."
@@ -370,7 +370,7 @@ That is not merely a credit error. It changes what has to be protected and when:
 
 ### C2 — The sequence puts Demolition I fourth, and it has no dependencies at all
 
-`docs/GIT-NATIVE.md:157` sequences Demolition I after the format (19), the move (20) and
+`docs/evidence/git-native.md:157` sequences Demolition I after the format (19), the move (20) and
 the CLI (21). The dependency analysis says it depends on none of them, and that two of
 them get _cheaper_ if it goes first:
 
@@ -388,7 +388,7 @@ demolitions ship nothing a user wants. But the sequence is stated as provisional
 
 ### C3 — Redis is deleted here and something Redis-shaped returns two phases later
 
-`docs/GIT-NATIVE.md:46` deletes "Redis with them." `:45` then says a "thin KV layer
+`docs/evidence/git-native.md:46` deletes "Redis with them." `:45` then says a "thin KV layer
 remains for App refresh tokens, webhook dedupe, and a rebuildable designs-index cache" as
 part of Demolition II.
 
@@ -402,7 +402,7 @@ re-point it in II." The arc currently reads as if it has not noticed.
 
 ### C4 — "It was live for nobody (`REDIS_URL` unset in production)" is unverifiable from the repo, and the code makes it _safe_ rather than _true_
 
-`docs/GIT-NATIVE.md:46` justifies the deletion partly on the feature being dark in
+`docs/evidence/git-native.md:46` justifies the deletion partly on the feature being dark in
 production. Nothing in the repository can confirm a production environment variable —
 `.env.example:` sets `REDIS_URL` and `.env.test.example` sets it too, and there is no
 `vercel.json`. What the code _does_ confirm is that unset is a supported, tested state:
@@ -414,7 +414,7 @@ rather than as a fact the code establishes.
 
 ### C5 — Invariant 12's v3 text and `CLAUDE.md`'s Stack section
 
-`docs/GIT-NATIVE.md:118–124` says invariant 12's v3 wording lands "when the demolition
+`docs/evidence/git-native.md:118–124` says invariant 12's v3 wording lands "when the demolition
 phases ship, not before." Demolition I ships _half_ of what v3 describes: after it, no
 Design data has ever been in Redis anyway (`room.ts` header: the replay buffer is "a cache
 of rows Postgres already has"), so v12 is unchanged in substance. **But `CLAUDE.md` itself

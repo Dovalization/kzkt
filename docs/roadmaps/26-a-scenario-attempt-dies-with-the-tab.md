@@ -5,7 +5,7 @@ What goes is the **submitted attempt's durability**: it lives for the visit and 
 
 ## Status
 
-**Scoped and shipped 2026-08-20.** Parallel to the arc's spine in `docs/GIT-NATIVE.md`,
+**Scoped and shipped 2026-08-20.** Parallel to the arc's spine in `docs/evidence/git-native.md`,
 which resolved the decision itself and left it unbuilt. Depends on nothing.
 
 ## Why it goes

@@ -6,7 +6,7 @@ This is a **specification**, not a rationale document. It says what a conforming
 looks like and what a conforming reader and writer must do. The reasoning behind each
 rule — the options weighed and rejected — is in `docs/roadmaps/19-the-file-format.md` under "Settled at
 scoping" for `@1` and in `docs/roadmaps/31.5-one-file.md` for what `@2` changed, and the direction
-it serves is `docs/GIT-NATIVE.md`. Where this document and those disagree about a rule,
+it serves is `docs/evidence/git-native.md`. Where this document and those disagree about a rule,
 this one is wrong and should be fixed.
 
 It is public API. Files in this format live in repositories that outlive the build that

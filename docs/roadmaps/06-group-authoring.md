@@ -105,7 +105,7 @@ it stays a suggested tag for a user who wants to say so explicitly.
 **Two ownership mechanisms already coexist without ever having been reconciled.**
 `NodeInstance.owners: string[]` is per-node, direct, and has existed since the schema was
 written — _"unused by the solver, carried anyway... bus factor, unowned services."_
-An `"ownership"` tag on a group is per-group. Nothing in `docs/DESIGN.md`, `docs/reference/SCHEMA.md`
+An `"ownership"` tag on a group is per-group. Nothing in `docs/evidence/design-doc.md`, `docs/reference/SCHEMA.md`
 or the schema itself says how these two relate, because until authoring exists neither has
 been used by a real design. This phase is what will finally have to say something about it,
 even if the something is "not yet."

@@ -11,7 +11,7 @@ than by using it, and all four reachable by a person.
 
 **Steps 0 and 1 ship independently of steps 2 and 3.** Push and pull fix defects in something
 that is already live; the workspace surface and `scratch` add a surface that is not. If the
-phase runs long, that is the seam to cut on, and the table in `docs/GIT-NATIVE.md` keeps one
+phase runs long, that is the seam to cut on, and the table in `docs/evidence/git-native.md` keeps one
 number either way.
 
 **Steps 0, 1 and 2 built and verified 2026-08-26**, against a real GitHub repository rather than

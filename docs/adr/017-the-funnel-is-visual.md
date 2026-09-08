@@ -57,6 +57,10 @@ and both are properties you want acting on somebody already inside.
   fact, with its repair attached.
 - **The rule that replaced it is sharper.** Anything worth seeing on an edge already raises
   a rule.
+- **A gate nobody can attribute is a gate nobody trusts**, so `kzkt check` pins the engine
+  and registry versions in its output. A CI failure is then attributable to our rule changes
+  or to their design changes, and never ambiguously either. Rule and solver changes become
+  semver events, which promotes the existing sign-off discipline to a contract.
 
 ## Alternatives considered
 

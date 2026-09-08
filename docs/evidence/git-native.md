@@ -1,5 +1,15 @@
 # The git-native arc — a discovery record
 
+> **Superseded 2026-09-08, and kept as the record.** Its decisions are ADRs now: 005 a
+> design's home, 016 the licence split, 017 the funnel and the gate, 028 git as the
+> substrate, 031 the Git provider vocabulary, 032 pluggable identity, 034 the port as an
+> intersection, 035 the command log as a tracked file. Its measurements are elsewhere in
+> this folder.
+>
+> Nothing here is edited into agreement with those records. Ninety-one citations across the
+> roadmaps and the evidence point at this document, and every one of them was correct when
+> it was written. Read it for what the arc decided and when, not for what is true now.
+
 Dated 2026-08-19. This is a **discovery document, not a milestone**: it records a
 direction and the decisions that shape it, taken in one scoping session, before any of
 it is built. The decisions are binding the way `DESIGN.md` decisions are — do not
@@ -26,14 +36,14 @@ decision below flows from that call.
 
 ### Direction
 
-| Decision                                                                                                            | Reasoning, in one line                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Git is the substrate.** Designs are files in the user's GitHub/GitLab repo                                        | Not a metaphor; the provider drives collaboration, review and history                                                                                                                                              |
-| **Deployment lands via GitOps delegation** — design change + manifest patch in one PR, Argo/Flux converges          | Automatic deployment with zero credential custody; rungs 3–4 (KZKT holding cloud credentials) deferred indefinitely                                                                                                |
-| **The CI gate is the MOAT** — findings as checks, solve-diff as a review comment. _(Said "wedge" until 2026-08-23)_ | The one thing no adjacent tool can copy without building a solver first — but it is inert until a design exists, so it defends adoption rather than causing it. The wedge is the canvas, seen. `docs/DESIGN.md` §2 |
-| **Open source everything** — the whole tool, not open-core                                                          | The CI gate gave open-sourcing the product reason it lacked; IaC culture reads what gates its builds                                                                                                               |
-| **License split**: Apache-2.0 for engine/CLI/schema/registry, AGPL-3.0 for the app                                  | The CLI must be frictionless in corporate CI; the app is the future hosted product                                                                                                                                 |
-| **Portfolio now, product-shaped** — no billing built; tenancy choices don't foreclose a tier                        | If a database ever returns for billing it holds commercial records only, never Design data                                                                                                                         |
+| Decision                                                                                                            | Reasoning, in one line                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Git is the substrate.** Designs are files in the user's GitHub/GitLab repo                                        | Not a metaphor; the provider drives collaboration, review and history                                                                                                                                                           |
+| **Deployment lands via GitOps delegation** — design change + manifest patch in one PR, Argo/Flux converges          | Automatic deployment with zero credential custody; rungs 3–4 (KZKT holding cloud credentials) deferred indefinitely                                                                                                             |
+| **The CI gate is the MOAT** — findings as checks, solve-diff as a review comment. _(Said "wedge" until 2026-08-23)_ | The one thing no adjacent tool can copy without building a solver first — but it is inert until a design exists, so it defends adoption rather than causing it. The wedge is the canvas, seen. `docs/evidence/design-doc.md` §2 |
+| **Open source everything** — the whole tool, not open-core                                                          | The CI gate gave open-sourcing the product reason it lacked; IaC culture reads what gates its builds                                                                                                                            |
+| **License split**: Apache-2.0 for engine/CLI/schema/registry, AGPL-3.0 for the app                                  | The CLI must be frictionless in corporate CI; the app is the future hosted product                                                                                                                                              |
+| **Portfolio now, product-shaped** — no billing built; tenancy choices don't foreclose a tier                        | If a database ever returns for billing it holds commercial records only, never Design data                                                                                                                                      |
 
 ### Identity and storage
 

@@ -71,7 +71,7 @@ arbitrary source is the low-confidence case a static analyzer cannot make honest
 `docker-compose.yml` is itself a manifest format, parseable the same way — a natural
 follow-on to the k8s slice, not a distinct bet.
 
-**What this explicitly does not promise.** `docs/DESIGN.md` frames import as a team-mode
+**What this explicitly does not promise.** `docs/evidence/design-doc.md` frames import as a team-mode
 concern — real data is what keeps a shared diagram from going stale — and team mode is
 still unscheduled (`ROADMAP.md`, "Not scheduled"). This phase promises a good **one-time
 starting point**, not staying in sync with a live cluster. That is a narrower, honest claim

@@ -1,12 +1,22 @@
 # System Design Canvas — design doc
 
+> **Superseded 2026-09-08, and kept as the record.** The original design document, written
+> 30 July. Its decisions are ADRs now: 007 the target market, 012 the board's two rules,
+> 014 the escape hatches, 016 open source, 017 the funnel, 033 the advisory rule, 036 UX as
+> capability. Its landscape survey and its risks are `docs/reference/positioning.md`.
+>
+> Three of its own sections already deferred to other documents before this: §5 said "the
+> shipped layout diverged, CLAUDE.md is the authority", §6's art direction was marked
+> superseded by UI, and §4's solver is MODEL's subject. Read it for what was thought at the
+> start, not for what is true now.
+
 **Status:** binding for product rationale, and amended in place — a decision here carries
 the date it was taken, and the ones that were reversed say so rather than being edited away.
 The body is current; §1's framing is the original and is kept as written.
 **Last updated:** 25 August 2026 (drafted 30 July 2026)
-**Companion docs:** [`SCHEMA.md`](./reference/SCHEMA.md),
-[`packages/kzkt/src/design/design.ts`](../packages/kzkt/src/design/design.ts),
-[`GIT-NATIVE.md`](./GIT-NATIVE.md), `packages/kzkt/registry/`
+**Companion docs:** [`SCHEMA.md`](../reference/SCHEMA.md),
+[`packages/kzkt/src/design/design.ts`](../../packages/kzkt/src/design/design.ts),
+[`GIT-NATIVE.md`](./git-native.md), `packages/kzkt/registry/`
 
 ---
 
@@ -206,7 +216,7 @@ Three axes remain, in descending order of defensibility:
 
 **The CI gate is not the wedge, and calling it one had the funnel backwards.** The arc
 record says "findings as CI is the wedge — the one thing no adjacent tool can copy without
-building a solver first" (`docs/GIT-NATIVE.md`). The second half is true and is why the gate
+building a solver first" (`docs/evidence/git-native.md`). The second half is true and is why the gate
 matters. The first half describes how somebody would ARRIVE, and as an account of arrival it
 does not survive contact with a stranger.
 
@@ -337,7 +347,7 @@ axis §2 already ranks first: your own system, your own numbers.
 
 ## 3. Schema
 
-Full spec in [`SCHEMA.md`](./reference/SCHEMA.md); schema in [`src/design/design.ts`](../src/design/design.ts) — each context owns its own types, and there is no barrel.
+Full spec in [`SCHEMA.md`](../reference/SCHEMA.md); schema in [`packages/kzkt/src/design/design.ts`](../../packages/kzkt/src/design/design.ts) — each context owns its own types, and there is no barrel.
 
 Four schema files — three registry entries contributors write (`ComponentDef`, `Rule`,
 `Scenario`) and one design the user authors (`Design`). All plain data, all diffable, none
@@ -722,7 +732,7 @@ renderer-agnostic discipline in §5 stays, but as insurance rather than a live p
 
 ## 7. Build order
 
-**The sequence and its current state live in [`ROADMAP.md`](../ROADMAP.md).** This
+**The sequence and its current state live in [`ROADMAP.md`](../../ROADMAP.md).** This
 section keeps only the reasoning behind the order, so the two cannot drift.
 
 **Why solver before everything.** Steps 1–2 — forward-pass propagation, then retries

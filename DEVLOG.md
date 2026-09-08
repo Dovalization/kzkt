@@ -5,7 +5,7 @@ typed blocks and then run traffic through it. Written as the project happens,
 one entry per phase, including the bugs — not a clean after-the-fact tutorial.
 
 The sequence lives in [ROADMAP.md](./ROADMAP.md); the reasoning behind it in
-[docs/DESIGN.md](./docs/DESIGN.md).
+[docs/evidence/design-doc.md](./docs/evidence/design-doc.md).
 
 ---
 
@@ -986,7 +986,7 @@ Also still open, carried forward: async latency semantics. 489 tests, up from 46
 
 ## Phase 3.5 — Design diff and run history, and four things that were not what they looked like
 
-Two committed items from `docs/DESIGN.md`'s UX-as-capability list: _design diff — two
+Two committed items from `docs/evidence/design-doc.md`'s UX-as-capability list: _design diff — two
 topologies, one pinned workload, side by side_, and _run history — six changes ago p99 was
 340ms; here's how it moved_. The phase existed because Phase 3 could not carry them:
 _what breaks if this dies_ and _where does it give way_ are one machine with two presets,
@@ -1104,7 +1104,7 @@ a decision rather than sitting in a backlog as a gap.
 Three other questions were put and answered while this was being built, all recorded where
 someone would look before changing them: `system.p99` stays a maximum over classes; the
 rules DSL stays, on the prose argument rather than the moat — with the evidence that the
-moat is _not_ being borne out written into `docs/DESIGN.md`, since every rule so far has
+moat is _not_ being borne out written into `docs/evidence/design-doc.md`, since every rule so far has
 needed an engine change and none has been added as pure data.
 
 517 tests, up from 489. Phase 3.5 is closed.
@@ -1766,7 +1766,7 @@ oversight.
 
 ### The free rule, and the fixture bug it caught on the way out
 
-`network.cross-zone-sync-call` is the actual headline. `docs/DESIGN.md`'s own moat
+`network.cross-zone-sync-call` is the actual headline. `docs/evidence/design-doc.md`'s own moat
 post-mortem, closed at the Phase 9 gate, said flatly that zero rules had ever been added
 as pure data — every one shipped so far needed a schema or engine change to be
 expressible. This one doesn't: `SUGGESTED_GROUP_TAGS` already ships `"trust_zone"`,
@@ -3487,7 +3487,7 @@ imports.
 
 ### Invariant 12 v3
 
-`docs/GIT-NATIVE.md` wrote the text months ago and reserved it: it lands "when the demolition
+`docs/evidence/git-native.md` wrote the text months ago and reserved it: it lands "when the demolition
 phases ship, not before — the invariant describes the code as it is." This was the last of them.
 
 > **No Design data on a KZKT server.** A design's durable home is its repository. A design with NO
@@ -4617,7 +4617,7 @@ anybody would find.
 
 ## Phase 44 — the board reads at every distance, and a chip that did not earn its place
 
-Three consequences had been sitting in `docs/DESIGN.md` §2 marked "none of them captured
+Three consequences had been sitting in `docs/evidence/design-doc.md` §2 marked "none of them captured
 yet". This phase closed all three, and the most useful thing it produced was discovering
 that one of them was wrong about its own premise.
 
@@ -5042,7 +5042,7 @@ in `S`.
 
 ### It was small because Phase 39.5 made it small
 
-`docs/GIT-NATIVE.md`'s spine table sized this in 2026-08-19 and was right then: `GitProviderPort`
+`docs/evidence/git-native.md`'s spine table sized this in 2026-08-19 and was right then: `GitProviderPort`
 had eight methods, so a second provider meant a second implementation of `readFile`, `readHead`,
 `listTree`, `listBranches`, `createBranch`, `deleteBranch` and `writeCommit`, each against a
 different API with different error bodies. Phase 39.5 deleted seven of them — once the working

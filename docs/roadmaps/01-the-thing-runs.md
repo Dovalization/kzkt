@@ -42,7 +42,7 @@ Load `registry/components/*.yaml` into a typed `ComponentDef` map.
   point: confidence coverage in both directions, and a component declaring no ports
 - ~~Resolve `Expr` values with a sandboxed evaluator~~ — cut. Nothing used it and both
   documented examples were already archetype behaviour; whether the hatch should exist
-  at all is now an open question in `docs/DESIGN.md` §3, to decide before Phase 2. It
+  at all is now an open question in `docs/evidence/design-doc.md` §3, to decide before Phase 2. It
   could not have worked as specified anyway: a formula over `params` depends on a node
   instance, so it is parse-at-load _and_ evaluate-at-solve, not resolve-at-load
 - The corpus stays at the three in `registry/components/`. Adding `load_balancer`,

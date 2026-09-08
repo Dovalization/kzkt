@@ -51,7 +51,7 @@ Kept for the citations, and because an opportunity list ranked without reading t
 plan for work nobody has sized.
 
 **`scope-discover.md` is the fifth kind: a step whose scope was closed by completing its
-examples rather than its subject.** Dated 2026-08-31. `docs/DESIGN.md` named three
+examples rather than its subject.** Dated 2026-08-31. `docs/evidence/design-doc.md` named three
 consequences of the Discover decision and all three are struck as done at Phases 44/45 — but
 every one was about the picture being GOOD, and none about it being REACHABLE. It found that
 `/` is the only public page, that it is a menu whose three cards each lead to a sign-in wall,

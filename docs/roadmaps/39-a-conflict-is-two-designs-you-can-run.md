@@ -181,7 +181,7 @@ change while claiming to have merged it.
 
 **Not a merge.** See the constraint. If this ends up with hunks or markers, the scope was misread.
 
-**Not pull requests.** `docs/GIT-NATIVE.md` has "design and infra in one pull request" as Phase 42,
+**Not pull requests.** `docs/evidence/git-native.md` has "design and infra in one pull request" as Phase 42,
 after 41. This is the thing that makes a PR possible to reason about, not the PR.
 
 **Not multi-file.** A design is one file (`docs/reference/FORMAT.md`). A conflict is between two versions of

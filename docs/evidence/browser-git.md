@@ -2,13 +2,13 @@
 
 A re-examination record, 2026-08-26, against `main` at `8992efd`.
 
-**This relitigates a settled decision, and says so deliberately.** `docs/GIT-NATIVE.md` chose
+**This relitigates a settled decision, and says so deliberately.** `docs/evidence/git-native.md` chose
 `isomorphic-git` over LightningFS at Phase 32 and argued the case; `CLAUDE.md`'s stack section
 and invariant 12's amendment both rest on it. `CLAUDE.md` also says not to relitigate settled
 decisions "without saying so explicitly" — this is the saying-so.
 
 **Nothing here is decided.** It is evidence, an argument, and a recommendation, in the form
-`docs/GIT-NATIVE.md` used: a record that examines and points, with the call left to a gate.
+`docs/evidence/git-native.md` used: a record that examines and points, with the call left to a gate.
 
 > **Superseded 2026-08-27, and this record is kept as the record.** The gate below took the third
 > option — keep the substrate, retire the fiction — and a spike the following afternoon falsified
@@ -468,7 +468,7 @@ Origin: https://example.com
 
 Tested against a **public** repository, so this is not an authentication artefact. A browser
 cannot read packfiles from github.com without a CORS proxy — which is a server, in the path of
-every design read, and Phase 36 deleted every server this project had. `docs/GIT-NATIVE.md`'s
+every design read, and Phase 36 deleted every server this project had. `docs/evidence/git-native.md`'s
 "bulk object fetch, deferred" is deferred behind an architectural decision rather than behind
 effort.
 

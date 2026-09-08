@@ -7,12 +7,12 @@ which turns out to dissolve the other.
 
 ## Status
 
-**Scoped and shipped 2026-08-20.** Sixth phase of the arc in `docs/GIT-NATIVE.md`.
+**Scoped and shipped 2026-08-20.** Sixth phase of the arc in `docs/evidence/git-native.md`.
 Additive: nothing is removed, nothing changes behaviour for a signed-in user today.
 
 ## The two open questions, settled
 
-`docs/GIT-NATIVE.md` carried both under "Open, raised by the scoping pass", and the
+`docs/evidence/git-native.md` carried both under "Open, raised by the scoping pass", and the
 scoping note predicted the order: _"This decides whether the App phase needs the KV layer
 at all."_ It does, and the answer is no.
 
@@ -117,7 +117,7 @@ src/shared/infra/auth.ts             Wiring only — `account` in on sign-in, pu
 - An expired credential refreshes without the user noticing, and a dead one marks the
   session rather than signing anybody out.
 - The token cannot be imported into a Client Component.
-- No KV layer, no new service, and `docs/GIT-NATIVE.md`'s two questions are struck.
+- No KV layer, no new service, and `docs/evidence/git-native.md`'s two questions are struck.
 
 ## Superseded in part, 2026-08-20
 
@@ -127,7 +127,7 @@ the motivating case being a repository migrating between them with both live unt
 
 So `token.forge` becomes a keyed set, refresh becomes per-forge, and connecting a second
 forge is **not** a sign-in, since Auth.js models account-linking through the adapter's
-`Account` table that this arc deletes. `docs/GIT-NATIVE.md`'s "Destinations" entry carries
+`Account` table that this arc deletes. `docs/evidence/git-native.md`'s "Destinations" entry carries
 the model; the work is not done here.
 
 What survives unchanged is everything below: a GitHub App rather than an OAuth App, the
@@ -182,7 +182,7 @@ and crucially `template_owner` / `template_name`
 So "Create a repository" can be one click, cost no new permission at all, and hand back a
 repository that ALREADY contains `.kzkt/` and a `kzkt check` workflow — which is strictly more
 than `POST /user/repos` would give, since that creates an empty one. The CI gate is the wedge
-(`docs/GIT-NATIVE.md`), so arriving with it wired is the better outcome, not a consolation.
+(`docs/evidence/git-native.md`), so arriving with it wired is the better outcome, not a consolation.
 
 What it costs: a round trip through GitHub's own page, and afterwards KZKT has to work out
 which repository came back rather than knowing. Phase 31 decides.

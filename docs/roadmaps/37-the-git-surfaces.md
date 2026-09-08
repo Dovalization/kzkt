@@ -39,7 +39,7 @@ deleted, and a section written to be deleted is the more expensive mistake.
 What does NOT change is anything below. The interview settled the shape; only when it gets
 built moved.
 
-**Wider than the arc scoped it, deliberately.** `docs/GIT-NATIVE.md` has this as "the panel
+**Wider than the arc scoped it, deliberately.** `docs/evidence/git-native.md` has this as "the panel
 reads git", size M, and `docs/roadmaps/32-the-working-tree.md` made it smaller still — "the git it reads is
 local". That is still the phase's core and it is now about a quarter of it. The rest is a
 decision taken at the gate: the git surfaces work and none of them was ever designed. They

@@ -1,6 +1,6 @@
 # Scoping — Demolition II (Postgres out)
 
-Read-only investigation, 2026-08-19. Slice 5 of `docs/GIT-NATIVE.md`. Nothing in the
+Read-only investigation, 2026-08-19. Slice 5 of `docs/evidence/git-native.md`. Nothing in the
 repo was modified.
 
 **Headline: slice 5 is not one phase, and it is not even wholly one slice.** Four of its

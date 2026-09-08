@@ -5,12 +5,12 @@ it landed on and the mail it sent all go.
 
 ## Status
 
-**Scoped and shipped 2026-08-20.** Parallel to the arc's spine in `docs/GIT-NATIVE.md`.
+**Scoped and shipped 2026-08-20.** Parallel to the arc's spine in `docs/evidence/git-native.md`.
 Depends on nothing.
 
 ## Why it goes
 
-`docs/GIT-NATIVE.md`: **forge account required; magic link retires.** Every phase after this
+`docs/evidence/git-native.md`: **forge account required; magic link retires.** Every phase after this
 one assumes a forge identity — a design lives in a repository, a commit says who wrote it, a
 check runs under somebody's installation. An account with no forge behind it can do none of
 that, so it is not a lesser account, it is an account the product has nothing to offer.
@@ -84,7 +84,7 @@ So the table goes when `PrismaAdapter` does, in the demolition — not here.
 
 ### The arc's reason for this phase is half right, and the half matters
 
-`docs/GIT-NATIVE.md` sequences this as _"removes the adapter's only structural
+`docs/evidence/git-native.md` sequences this as _"removes the adapter's only structural
 requirement"_. It removes the only thing that makes the adapter's absence a **throw**:
 Auth.js raises `MissingAdapter` for an email provider without one.
 

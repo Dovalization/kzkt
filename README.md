@@ -171,7 +171,7 @@ The split is deliberate rather than a compromise. The engine ships as a CLI that
 runs in other people's CI, and a copyleft licence there lands the friction
 exactly on the thing adoption depends on — enterprises blanket-ban AGPL in a
 build pipeline. The app is the hosted product, where AGPL protects it.
-[`docs/GIT-NATIVE.md`](./docs/GIT-NATIVE.md) has the argument, including the two
+[`docs/evidence/git-native.md`](./docs/evidence/git-native.md) has the argument, including the two
 alternatives that were rejected.
 
 **A structural answer to a legal question.** The boundary could have been a
@@ -266,8 +266,8 @@ contains segments; segments are traffic.
 | `docs/reference/FORMAT.md`        | **The file format, normatively.** Public API.                 |
 | `docs/reference/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, glossary.  |
 | `docs/reference/SCHEMA.md`        | How the schema works and why. Read before changing the types. |
-| `docs/DESIGN.md`                  | Product rationale, competitive context, rejected options.     |
-| `docs/GIT-NATIVE.md`              | The git-native arc — the direction the roadmap now serves.    |
+| `docs/adr/`                       | Every decision, one per file, with what lost and why.         |
+| `docs/evidence/`                  | What was measured, and the measurements that changed a plan.  |
 | `ROADMAP.md`                      | **Sequencing and status.** Phases, and what is locked.        |
 | `DEVLOG.md`                       | Narrative log, one entry per phase, written as it happens.    |
 | `docs/MILESTONE-*.md`             | One phase each, in detail, with acceptance criteria.          |
@@ -275,6 +275,6 @@ contains segments; segments are traffic.
 | `code-style.md`                   | TypeScript, React and Next conventions. Binding.              |
 | `packages/kzkt/registry/`         | Real files that parse. Keep them valid — they are the corpus. |
 
-`docs/DESIGN.md` records decisions **and the reasoning behind them**, including
+`docs/adr/` records decisions **and the reasoning behind them**, including
 options considered and rejected. If something looks arbitrary, the rationale is
 in there — check before changing it.

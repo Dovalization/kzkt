@@ -8,7 +8,7 @@ decision in the git-native arc that cannot be taken back.
 ## Status
 
 **Scoped 2026-08-19. Built 2026-08-19/20 — all five steps done. Gate closed 2026-08-25.** First slice
-of the arc in `docs/GIT-NATIVE.md`. Depended on nothing unshipped.
+of the arc in `docs/evidence/git-native.md`. Depended on nothing unshipped.
 
 `docs/reference/FORMAT.md` is the spec. `packages/kzkt/src/design/format/` holds `document.ts`,
 `text.ts`, `positions.ts`, `migrate.ts`, `checks.ts`, `errors.ts` and `discover.ts`;

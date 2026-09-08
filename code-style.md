@@ -59,7 +59,7 @@ Refactor first. If a name, a type, or an extracted function can carry it, that i
 
 Do not restate the next line. Do not describe what a function does when its name and signature already say it.
 
-**Decisions belong in the docs, not beside the code.** Why an alternative was rejected, what a phase changed, what went wrong last time — those go to `docs/DESIGN.md`, the milestone files, or `DEVLOG.md`.
+**Decisions belong in the docs, not beside the code.** Why an alternative was rejected, what a phase changed, what went wrong last time — those go to `docs/evidence/design-doc.md`, the milestone files, or `DEVLOG.md`.
 
 A decision written in two places drifts, and the copy next to the code is the one that rots, because the docs get revisited when the decision is revisited and the comment does not. Audited 2026-08-14 across `src/design/`, every stale comment found was of exactly this kind: `Edge.fallback` documented as read by nothing while the solver read it in three places; `Provenance` documented as unimplemented while both importers wrote it; four comments citing a content hash deleted by the invariant one of them cited as its authority. Each was long, well argued, and false — which is worse than absent, because length reads as authority.
 
@@ -116,7 +116,7 @@ technical. If the word does not appear in `docs/reference/strategic-ddd.md`'s gl
 a candidate for it, it is probably a mechanism word.
 
 **A word the architecture is defined against.** `SyncState` named the mirroring design
-`docs/GIT-NATIVE.md` rejects as "the sync-bug factory the substrate avoids". A type
+`docs/evidence/git-native.md` rejects as "the sync-bug factory the substrate avoids". A type
 cannot be named for the thing that was deliberately not built.
 
 **A query whose name is the natural name for its result.** `const log = await log(...)`

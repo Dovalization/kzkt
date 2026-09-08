@@ -6,7 +6,7 @@ see a repository at all.
 
 ## Status
 
-**Scoped and built 2026-08-20.** Sixth slice of the arc in `docs/GIT-NATIVE.md`, and the first
+**Scoped and built 2026-08-20.** Sixth slice of the arc in `docs/evidence/git-native.md`, and the first
 that talks to a provider's API.
 
 **One thing the phase could not verify and does not claim to have**: the GitHub adapter has
@@ -219,7 +219,7 @@ src/components/git-provider/   the browser, and the foreign-file mark
 ```
 
 **A repository is `{ gitProvider, host, projectPath }`**, three parts rather than the arc's
-two. `docs/GIT-NATIVE.md` says `{ gitProvider, projectPath }` because GitLab projects nest and
+two. `docs/evidence/git-native.md` says `{ gitProvider, projectPath }` because GitLab projects nest and
 `{ owner, repo }` is a GitHub assumption; Phase 29.5 adds the third, because no provider host
 is a constant — Enterprise Server and self-managed GitLab are the norm for the customer this
 is for.

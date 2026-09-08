@@ -3,7 +3,7 @@
 Dated 2026-08-19. Read-only investigation against the tree at `main` (`e9f3d4e`). Nothing in
 the repo was changed. Every claim below cites a file and, where it matters, a line.
 
-Source of authority for the direction: `docs/GIT-NATIVE.md`. This document does not
+Source of authority for the direction: `docs/evidence/git-native.md`. This document does not
 relitigate it — it reports where the code disagrees with it, and where the code is silent on
 something the slice cannot ship without.
 
@@ -560,7 +560,7 @@ what a WIP commit's tree contains).
 
 ---
 
-## 6. Contradictions with `docs/GIT-NATIVE.md`
+## 6. Contradictions with `docs/evidence/git-native.md`
 
 Ordered by how much they cost to discover late.
 
@@ -679,7 +679,7 @@ Ordered by how early they must be answered.
 ## 8. Cited files
 
 ```
-docs/GIT-NATIVE.md                              the binding direction
+docs/evidence/git-native.md                              the binding direction
 docs/roadmaps/15-undo-becomes-an-inverse-command.md, -16.md, -17.md, -18.md    what is being translated
 src/design/history.ts                           Command union, HistoryEntry
 src/design/commands.ts                          applyCommand → { design, dirty, inverse }

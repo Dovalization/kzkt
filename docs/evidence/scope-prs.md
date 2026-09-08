@@ -2,7 +2,7 @@
 
 Read-only investigation, 2026-08-19. Nothing in the repo was modified.
 
-Source of truth read first: `docs/GIT-NATIVE.md`, `CLAUDE.md`, `docs/roadmaps/19-the-file-format.md`,
+Source of truth read first: `docs/evidence/git-native.md`, `CLAUDE.md`, `docs/roadmaps/19-the-file-format.md`,
 `docs/roadmaps/21-the-document-forgets-the-room.md`, `docs/roadmaps/14-permissioned-designs.md`, `docs/roadmaps/20-multiplayer-comes-out.md`.
 
 ---
@@ -91,7 +91,7 @@ What it does **not** give:
 - It lives under an impure seam: it imports `designAt`/`pendingHistory` from `store.ts`
   (line 9) and is typed against `DesignStoreState`.
 
-Note the fork this creates, because the arc has not noticed it: `docs/GIT-NATIVE.md` says
+Note the fork this creates, because the arc has not noticed it: `docs/evidence/git-native.md` says
 _"structural three-way merge in pure TypeScript"_ — but it also says _"Phase 16's
 fine-grained command log attaches per-commit as git notes (`refs/notes/kzkt`)"_. If both
 branches carry notes, **a command-replay merge is available too**, and `rebasedPatch` is
@@ -103,7 +103,7 @@ already 80% of it. Two candidate algorithms, and the arc names only one. See Ope
 `node.component` present in the registry; edge endpoints resolve to nodes; port keys exist
 on the component; group `children` and `parent` resolve.
 
-`edgeProblems` (line 98) is **exactly** the case `docs/GIT-NATIVE.md` names — _"git can
+`edgeProblems` (line 98) is **exactly** the case `docs/evidence/git-native.md` names — _"git can
 textually merge an edge to a node the other branch deleted, and the check catches what text
 merge cannot see."_ It returns `{ subject, detail }` where `subject` is the offending id, so
 a caller can highlight it (line 19). That is a conflict list, already shaped.
@@ -167,7 +167,7 @@ Precisely:
 - The base of a three-way merge is `(merge_base_commit_sha, design_directory_path)`. Path is
   the identity (M19, "A design has no `id`; its path is its identity"); the sha is the
   version.
-- **KZKT never computes it.** `docs/GIT-NATIVE.md`: _"KZKT never runs git."_ On GitHub it is
+- **KZKT never computes it.** `docs/evidence/git-native.md`: _"KZKT never runs git."_ On GitHub it is
   `GET /repos/{o}/{r}/compare/{base}...{head}` → `merge_base_commit.sha`. On GitLab it is
   `GET /projects/:id/repository/merge_base?refs[]=…&refs[]=…`.
 - The **base design** is then the three files read at that sha, parsed by Phase 19's parser.
@@ -408,7 +408,7 @@ place people work rather than a place they look.
 - **The GitLab adapter with any of these.** It proves the port, and this slice is what
   _defines_ four of the port's operations (merge base, merged-ref read, comment create,
   comment read). Running them together means designing the port against one forge while
-  claiming it is the intersection — the exact mistake `docs/GIT-NATIVE.md` says the port
+  claiming it is the intersection — the exact mistake `docs/evidence/git-native.md` says the port
   exists to avoid.
 - **26 with Phase 25.** Propose needs a branch with commits on it.
 
@@ -449,7 +449,7 @@ the guard is itself the thing it warned about.
 **Why it matters for this slice specifically:** git will show `title:` changed in
 `design.yaml`. KZKT's PR view would say "no changes". Two independent implementations of the
 same format disagreeing in review is precisely the failure the arc cannot afford — and
-`docs/GIT-NATIVE.md` makes the CLI and the app the two implementations by name.
+`docs/evidence/git-native.md` makes the CLI and the app the two implementations by name.
 
 ### 2. `DesignDiff.impact` is declared, populated nowhere, read nowhere
 
@@ -489,7 +489,7 @@ for `children`, which members arrived and left.
 
 ### 4. The forge port's two most forge-specific reads are the two this slice needs most
 
-`docs/GIT-NATIVE.md`: _"Design to the intersection, decorate per-forge."_ The merge-base read
+`docs/evidence/git-native.md`: _"Design to the intersection, decorate per-forge."_ The merge-base read
 is genuinely intersectional (GitHub `compare`, GitLab `merge_base` — both return a sha). The
 **merged-ref** read is not: GitHub materialises `refs/pull/{N}/merge` as a real ref whose
 existence is itself the mergeable verdict; GitLab exposes a `/merge_ref` endpoint whose
@@ -520,7 +520,7 @@ must take rather than inherit.
 
 **On the merge base and the merge:**
 
-1. **Which merge algorithm?** `docs/GIT-NATIVE.md` says "structural three-way merge in pure
+1. **Which merge algorithm?** `docs/evidence/git-native.md` says "structural three-way merge in pure
    TypeScript" and, separately, that the command log rides along as git notes
    (`refs/notes/kzkt`). Those enable two different algorithms — document-structural, and
    command-replay via `rebasedPatch` (`reconcile.ts:144`), which already exists. Command
@@ -530,7 +530,7 @@ must take rather than inherit.
    the only thing correctness depends on; notes, if present, are a decoration that improves
    conflict _descriptions_, never the resolution.** But the arc has not said this.
 2. **Does the merge base need to be cached, and where?** Content-addressed by sha, so caching
-   is safe — but `docs/GIT-NATIVE.md` allows KZKT only "tokens and caches it could lose
+   is safe — but `docs/evidence/git-native.md` allows KZKT only "tokens and caches it could lose
    without losing anything," and a parsed base design is Design data sitting in a KV store.
    Ephemeral and rebuildable, so probably fine under invariant 12 v3 — but it is the first
    case that tests the wording, and `pending-attempt.ts` is the precedent the invariant text
@@ -574,9 +574,9 @@ must take rather than inherit.
     comment names its profile.
 11. **What does the summary comment do on force-push?** Upsert on the same comment id keeps
     one thread and loses the history of what the design used to say; appending is the nagging
-    `docs/DESIGN.md` rules out. Upsert is almost certainly right, and it should be recorded
+    `docs/evidence/design-doc.md` rules out. Upsert is almost certainly right, and it should be recorded
     as a decision rather than a default.
-12. **Is the PR view reachable without a KZKT session?** `docs/GIT-NATIVE.md` resolved the
+12. **Is the PR view reachable without a KZKT session?** `docs/evidence/git-native.md` resolved the
     analogous share-link question with "viewing does not require an account; forking does."
     A PR view reads a possibly-private repo, so it cannot inherit that answer — but a public
     repo's PR view arguably can, and it is the best possible advertisement for the tool.

@@ -8,7 +8,7 @@ have to be told to trust.
 ## Status
 
 **Scoped 2026-08-19; amended and shipped 2026-08-20.** Fourth slice of the arc in
-`docs/GIT-NATIVE.md`. Depended on Phase 19, because moving `design/format/` after it exists
+`docs/evidence/git-native.md`. Depended on Phase 19, because moving `design/format/` after it exists
 is one move and moving it before would be two.
 
 **The scoping's boundary was wrong in three places and the amendment is below.** Three

@@ -9,7 +9,7 @@ is the one thing on a pull request that needs a solver to produce.
 **Scoped 2026-08-28, refreshed 2026-08-29, built and closed 2026-08-30.** The spine's next after
 Phase 39.
 Steps 1 and 2 are shipped; Step 3 was declined at scoping and stays declined. The concern below
-cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's consequences; finding 4 is what
+cleared when Phase 44 closed all three of `docs/evidence/design-doc.md` §2's consequences; finding 4 is what
 Phases 44 and 45 added to it, and it turned out to be the shape of the report.
 
 **Two things the build settled that the scope left open.**
@@ -39,7 +39,7 @@ exists to demonstrate against.
 
 ## The number, because it collides
 
-`docs/GIT-NATIVE.md`'s spine table calls this **38** — _"propose from the canvas, and the PR
+`docs/evidence/git-native.md`'s spine table calls this **38** — _"propose from the canvas, and the PR
 answers back"_ — and 38 was spent on the address phase. The arc's numbers are described there as
 "the order", and they stopped being the order at that point rather than here: 38.5, 39 and 39.5
 all followed the built sequence, not the table. So this is 40 by the built sequence, and the
@@ -48,7 +48,7 @@ record.
 
 ## The concern, stated before the scope rather than after it
 
-`docs/DESIGN.md` §"The funnel is visual, and the gate is the moat" was decided five days ago and
+`docs/evidence/design-doc.md` §"The funnel is visual, and the gate is the moat" was decided five days ago and
 its last clause is about exactly this choice:
 
 > What changes is what gets built and said FIRST, and **where effort goes when the two compete.**
@@ -69,7 +69,7 @@ the wedge work rather than in front of it.
 **The collision cleared the next day (2026-08-29), which is worth recording rather than quietly
 dropping.** Phase 44 closed all three consequences: the starters gained real topological width,
 detail arrives with distance so a board reads at every zoom, and the README opens on the canvas.
-`docs/DESIGN.md` §2's bullets are struck through. So this phase no longer runs against that
+`docs/evidence/design-doc.md` §2's bullets are struck through. So this phase no longer runs against that
 document's tie-breaker, and the caveat above is history rather than a live concern. **Nothing
 about the scope changes** — it was small on its own merits, and the argument for keeping it small
 was never the collision.
@@ -103,7 +103,7 @@ is the thing that noticed.
 
 ### 2. A webhook would put a backing service back
 
-`docs/GIT-NATIVE.md` parks _"webhook dedupe"_ with "the PR slice" and points at Upstash. Phase 36
+`docs/evidence/git-native.md` parks _"webhook dedupe"_ with "the PR slice" and points at Upstash. Phase 36
 deleted the last backing service, and `CLAUDE.md`'s stack section now makes a claim of it:
 
 > **There is no backing service.** `pnpm install && pnpm dev` is the whole of setup.

@@ -3,13 +3,13 @@
 _Scoped and built 2026-08-28/29. Closed 2026-08-30._
 
 **The number records when it was scoped, not where it sits in the arc.** 41, 42 and 43 are
-taken by the git-native arc (`docs/GIT-NATIVE.md`), and this work outranks Phase 40 by
-`docs/DESIGN.md` §2's own tie-breaker — Discover beats Defend — so a `.5` inserted after 40
+taken by the git-native arc (`docs/evidence/git-native.md`), and this work outranks Phase 40 by
+`docs/evidence/design-doc.md` §2's own tie-breaker — Discover beats Defend — so a `.5` inserted after 40
 would read backwards. 44 is the next free integer and means nothing more than that.
 
 ## What this phase was for
 
-`docs/DESIGN.md` §"The funnel is visual, and the gate is the moat" named three consequences
+`docs/evidence/design-doc.md` §"The funnel is visual, and the gate is the moat" named three consequences
 as _"none of them captured yet"_. This phase closes all three, and the most useful thing it
 produced is that **one of them turned out to be wrong about its own premise.**
 
@@ -59,7 +59,7 @@ on a 1400px canvas at 0.3. That is why it is not simply set to where `shape` bec
 ## 3. The README opens on the canvas
 
 Reordered to canvas → files → gate, with a recording of the traffic sweep at the top. The
-two landed together, as `docs/DESIGN.md` said they should.
+two landed together, as `docs/evidence/design-doc.md` said they should.
 
 ## The finding that outranks all three: `fanout` and `share` are not one field
 
@@ -93,7 +93,7 @@ spelling. **No format change follows. The two fields stay.**
 
 ## The chip: built, evaluated, and not shipped
 
-The first bullet of `docs/DESIGN.md` §2 asked for the board to draw the document rather than
+The first bullet of `docs/evidence/design-doc.md` §2 asked for the board to draw the document rather than
 only its status, and named the test: _"A reader who cannot see the fan-out cannot see why the
 design fails."_ A chip was built to satisfy it — a pill on each edge naming its declared
 fields, terse at `reading` and stacked at `detail`, with placement that avoided node bounds
