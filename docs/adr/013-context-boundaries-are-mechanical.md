@@ -10,7 +10,7 @@ tags:
   - ddd
 ---
 
-# ADR-017: Context boundaries are enforced by the linter, not by discipline
+# ADR-013: Context boundaries are enforced by the linter, not by discipline
 
 ## Context
 

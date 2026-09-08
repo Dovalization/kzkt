@@ -11,7 +11,7 @@ tags:
   - product
 ---
 
-# ADR-013: `accepts` ranks, and never forbids
+# ADR-011: `accepts` ranks, and never forbids
 
 ## Context
 

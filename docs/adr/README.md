@@ -59,8 +59,9 @@ tags:
 ---
 ```
 
-`superseded_by: "ADR-031"` goes on the retired record. `supersedes: "ADR-004"` goes on
-the one that replaces it. Write both, so the pair reads from either end.
+`superseded_by: "ADR-005"` goes on the retired record. `supersedes: "ADR-001"` goes on
+the one that replaces it. Write both, so the pair reads from either end. That pair is real:
+Phase 1.5 added Postgres and Phase 36 removed it.
 
 ## Sections
 
@@ -81,23 +82,18 @@ of a default.
 
 ## Index
 
-| #   | Decision                                                             | Status                  |
-| --- | -------------------------------------------------------------------- | ----------------------- |
-| 001 | A server and an account, reversing "no backend in v1"                | `superseded` by ADR-005 |
-| 002 | A square-on camera, reversing the pitched one                        | `accepted`              |
-| 003 | An account is required, and there is no signed-out mode              | `accepted`              |
-| 004 | Drop the content hash, keep the canonical form                       | `accepted`              |
-| 005 | A design's home is a set of destinations, and zero is one of them    | `accepted`              |
-| 006 | The sizing claim is conditional, replacing "not a sizing tool"       | `accepted`              |
-| 007 | Real systems, not interview practice                                 | `accepted`              |
-| 008 | Seven archetypes, and contributors set numbers rather than behaviour | `accepted`              |
-| 009 | Load propagates as a per-segment vector, from the first commit       | `accepted`              |
-| 010 | `solve()` is pure                                                    | `accepted`              |
-| 011 | Design params are sparse, and the workload is not part of the design | `accepted`              |
-| 012 | All mutations are serialisable commands                              | `accepted`              |
-| 013 | `accepts` ranks, and never forbids                                   | `accepted`              |
-| 014 | The inspector is a selection-driven sidebar, never a modal           | `accepted`              |
-| 015 | Drag from a port is the primary way to add a node                    | `accepted`              |
-| 016 | Every capacity number carries a confidence tier                      | `accepted`              |
-| 017 | Context boundaries are enforced by the linter, not by discipline     | `accepted`              |
-| 018 | The schema is Zod, and it stops at the solver's output               | `accepted`              |
+| #   | Decision                                                          | Status                  |
+| --- | ----------------------------------------------------------------- | ----------------------- |
+| 001 | A server and an account, reversing "no backend in v1"             | `superseded` by ADR-005 |
+| 002 | A square-on camera, reversing the pitched one                     | `accepted`              |
+| 003 | An account is required, and there is no signed-out mode           | `accepted`              |
+| 004 | Drop the content hash, keep the canonical form                    | `accepted`              |
+| 005 | A design's home is a set of destinations, and zero is one of them | `accepted`              |
+| 006 | The sizing claim is conditional, replacing "not a sizing tool"    | `accepted`              |
+| 007 | Real systems, not interview practice                              | `accepted`              |
+| 008 | Seven archetypes, and numbers a reviewer can judge                | `accepted`              |
+| 009 | What a design is, and how it changes                              | `accepted`              |
+| 010 | `solve()` is pure                                                 | `accepted`              |
+| 011 | `accepts` ranks, and never forbids                                | `accepted`              |
+| 012 | The board never occludes the system, and never blocks the drawing | `accepted`              |
+| 013 | Context boundaries are enforced by the linter, not by discipline  | `accepted`              |

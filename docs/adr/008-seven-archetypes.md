@@ -11,7 +11,7 @@ tags:
   - extensibility
 ---
 
-# ADR-008: Seven archetypes, and contributors set numbers rather than behaviour
+# ADR-008: Seven archetypes, and numbers a reviewer can judge
 
 ## Context
 
@@ -29,6 +29,9 @@ Seven archetypes: `client`, `proxy`, `service`, `datastore`, `cache`, `queue`, `
 A contributor sets numbers. A contributor never writes behaviour. An eighth archetype is an
 engine change, and it should be rare.
 
+**Every capacity number carries a `confidence` tier** from a four-value enum. The top entry
+is `benchmarked` and the bottom is `rule_of_thumb`.
+
 ## Consequences
 
 - **A component file cannot break the solver**, because it cannot describe anything the
@@ -41,6 +44,12 @@ engine change, and it should be rare.
   number states it.
 - **Two thirds of a competitor's 33 component kinds map onto these seven**, which is
   evidence the set is close to right rather than merely convenient.
+- **A number becomes reviewable.** `rpsPerReplica: 40000` in a pull request is unjudgeable
+  on its own. `40000, rule_of_thumb` and `40000, benchmarked` are different claims, and a
+  reviewer can ask for the source of the second.
+- **The tier is the apparatus of a tool that expects somebody to check it**, which is part
+  of what made ADR-006 possible. It reaches the reader through `ConfidenceMark`, in the node
+  panel and in the palette.
 
 ## Alternatives considered
 
