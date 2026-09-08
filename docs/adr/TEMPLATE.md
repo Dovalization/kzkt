@@ -9,7 +9,7 @@ tags:
   - <topic>
 ---
 
-# ADR-NNNN: <the decision, as a statement>
+# ADR-NNN: <the decision, as a statement>
 
 ## Context
 

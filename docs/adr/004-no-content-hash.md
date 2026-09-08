@@ -1,0 +1,51 @@
+---
+status: accepted
+date: 2026-08-11
+deciders:
+  - Guilherme Doval
+related:
+  - Phase 15
+tags:
+  - schema
+  - persistence
+---
+
+# ADR-004: Drop the content hash, keep the canonical form
+
+## Context
+
+A design carried a SHA-256 over its canonical semantic form, with `layout` excluded. The
+hash had a `content_hash` column, a six-character badge in the design list, and a field on
+`ShareBundle`.
+
+An audit during Phase 15 asked who read it.
+
+## Decision
+
+Delete the hash. Keep `canonicalDesignForm`.
+
+## Consequences
+
+- **Three consumers, and only one was live.** The badge in the design list was the only
+  thing that read a hash. `saveDesign` returned one that nothing read, and
+  `ShareBundle.contentHash` was declared and never verified.
+- **`updatedAt` covers what the badge showed**, because autosave only writes when the
+  document actually changed.
+- **The canonical form was never the hash's to keep.** The diff's `differs` and the solve
+  cache key both used the form directly. Removing the hash took nothing from either.
+- **The half that matters stays binding.** `layout` stays out of the canonical form, so
+  moving a node must not change what a design compares as. Arrays of id-bearing elements
+  are sorted there too, which Phase 15 needed the moment `removeNode`'s inverse began
+  re-adding nodes by appending.
+
+## Alternatives considered
+
+| Option                                 | Why it lost                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Keep the hash and verify `ShareBundle` | Builds the consumer the field was waiting for, to serve a badge that `updatedAt` already serves |
+| Keep the column, drop the badge        | A column nothing reads is the thing being deleted                                               |
+
+## References
+
+- `packages/kzkt/src/design/canonical-form.ts` survives and is what the diff and the solve
+  cache always used.

@@ -24,11 +24,11 @@ What does NOT belong here:
 
 ## Naming
 
-`NNNN-kebab-slug.md`. The number follows the order in which somebody RECORDS a decision,
+`NNN-kebab-slug.md`. The number follows the order in which somebody RECORDS a decision,
 not the order in which they take it. Never reuse a number, and let a retired record keep
 the number it has.
 
-Cite a record by its id — `ADR-0007` — and never by its path. An id survives a move.
+Cite a record by its id — `ADR-007` — and never by its path. An id survives a move.
 
 ## Status
 
@@ -59,7 +59,7 @@ tags:
 ---
 ```
 
-`superseded_by: "ADR-0031"` goes on the retired record. `supersedes: "ADR-0004"` goes on
+`superseded_by: "ADR-031"` goes on the retired record. `supersedes: "ADR-004"` goes on
 the one that replaces it. Write both, so the pair reads from either end.
 
 ## Sections
@@ -81,6 +81,11 @@ of a default.
 
 ## Index
 
-| #   | Decision     | Status |
-| --- | ------------ | ------ |
-| —   | _(none yet)_ |        |
+| #   | Decision                                                          | Status                  |
+| --- | ----------------------------------------------------------------- | ----------------------- |
+| 001 | A server and an account, reversing "no backend in v1"             | `superseded` by ADR-005 |
+| 002 | A square-on camera, reversing the pitched one                     | `accepted`              |
+| 003 | An account is required, and there is no signed-out mode           | `accepted`              |
+| 004 | Drop the content hash, keep the canonical form                    | `accepted`              |
+| 005 | A design's home is a set of destinations, and zero is one of them | `accepted`              |
+| 006 | The sizing claim is conditional, replacing "not a sizing tool"    | `accepted`              |
