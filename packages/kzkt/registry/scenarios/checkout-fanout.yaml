@@ -155,19 +155,20 @@ starter:
     mailer: { x: 576, y: 240 }
   # The corpus's one authored route, and the reason this starter has it: the
   # write is the one edge on any starter that has to cross a column, so it is
-  # the one a person would aim. Down out of the API, along the channel between
-  # the two rows (the badge band ends at −101, the history card's name begins at
-  # −142, and −120 sits between them), and up into the ledger — drawn the way a
-  # hand draws it rather than the detour the router finds on its own. Both ends
+  # the one a person would aim. Down out of the API, under the cache row, and up
+  # into the ledger from below — drawn the way a hand draws it rather than the
+  # detour the router finds on its own. Under the row rather than between the
+  # rows, because between them it crosses the read's drop into the cache; at
+  # −360 it clears the cache's badge band (−341) and crosses nothing. Both ends
   # pinned and a bend, so everything that reads a route has a real board to
   # read it on. `docs/scoping/scope-edge-placement.md` §3.
   routes:
     orders-ledger:
       from: { side: bottom }
-      to: { side: top }
+      to: { side: bottom }
       via:
-        - { x: 0, y: -120 }
-        - { x: 576, y: -120 }
+        - { x: 0, y: -360 }
+        - { x: 576, y: -360 }
 
 # A third of requests are orders and two thirds are people looking at their
 # order history. It was the other way round until 2026-09-03 — two thirds

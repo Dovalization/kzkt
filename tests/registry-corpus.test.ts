@@ -375,7 +375,7 @@ describe("registry/scenarios", () => {
     const route = seeded.routes?.["orders-ledger"];
 
     expect(route?.from?.side).toBe("bottom");
-    expect(route?.to?.side).toBe("top");
+    expect(route?.to?.side).toBe("bottom");
     expect(route?.via).toHaveLength(2);
   });
 

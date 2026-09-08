@@ -156,9 +156,9 @@ routes:
     from:
       side: bottom
     to:
-      side: top
+      side: bottom
     via:
       - x: 0
-        "y": -120
+        "y": -360
       - x: 576
-        "y": -120
+        "y": -360
