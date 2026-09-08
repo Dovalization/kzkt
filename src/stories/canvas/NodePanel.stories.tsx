@@ -83,7 +83,7 @@ export const Unsolved: Story = {
  * invisible one. `backlog` is `NodeState.queueDepth`, in-flight work past
  * `concurrency`, which `DeclaredCapacity` calls the queue in FRONT of the
  * component. Two different queues, and until this pair they read as one word
- * and one absent number. `docs/scoping/scope-simulation-audit.md` N4.
+ * and one absent number. scope-simulation-audit N4.
  */
 export const BothQueues: Story = {
   args: argsFor(NODE.orders, 12),

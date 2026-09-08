@@ -233,7 +233,7 @@ export function ScenarioLog() {
  * calls that shape "the recovery of last resort". No `confirmPhrase`: the work
  * at risk is one scenario attempt in one browser, which is a smaller thing than
  * the repository `ForgetRepository` guards, and a phrase to type on every reset
- * would be the nagging `docs/DESIGN.md` rules out.
+ * would be the nagging ADR-033 rules out.
  */
 function StartOverDialog({ title, onStartOver }: { title: string; onStartOver: () => void }) {
   return (

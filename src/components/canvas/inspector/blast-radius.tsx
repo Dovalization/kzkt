@@ -24,7 +24,7 @@ import type { NodeImpact } from "kzkt/simulation/solve-diff";
  * Interrogation rather than advisory: you ask, and the board answers.
  *
  * The rules push — they volunteer what they noticed. This pulls. It is the half
- * of `docs/DESIGN.md`'s "advisory must not nag" that makes the other half
+ * of ADR-033, "an advisory must not nag", that makes the other half
  * bearable, and it exists because the most useful question about a design is
  * usually one nobody thought to write a rule for.
  *

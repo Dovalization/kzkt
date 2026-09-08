@@ -5,7 +5,7 @@ import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 /**
  * A repository, as a value.
  *
- * **Three parts, not two.** `docs/GIT-NATIVE.md` says a repository is
+ * **Three parts, not two.** ADR-028 says a repository is
  * `{ gitProvider, projectPath }` rather than `{ owner, repo }`, because GitLab
  * projects nest arbitrarily deep and a two-part identifier is a GitHub
  * assumption. Phase 29.5 adds the third: **no provider host is a constant.**

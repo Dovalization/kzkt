@@ -402,7 +402,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
   const resolved = resolveCapacity(node, component);
   // Charged, because `NodeState.utilisation` is — the number the finding fired
   // on. Searching the raw rate would clear a threshold the board still shows
-  // crossed, which is the shape `docs/scoping/scope-sharding.md` §8 records
+  // crossed, which is the shape scope-sharding §8 records
   // between two copies of one formula.
   const writeShare = writeShareOf(context, node.id);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>

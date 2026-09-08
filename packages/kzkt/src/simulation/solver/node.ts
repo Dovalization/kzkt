@@ -418,7 +418,7 @@ export interface Capacity {
  * old one was right and part company only where it gave a shard less than a
  * box, which is the evidence for the change rather than the claim: a
  * replacement agreeing nowhere would be a different model, and one agreeing
- * everywhere would be a no-op. `docs/scoping/scope-sharding.md` §3.
+ * everywhere would be a no-op. scope-sharding §3.
  *
  * One consequence to know before reading `skewPenalty`: it used to reduce to
  * `1 + keySkew × (shardCount − 1)`, independent of `replicas` entirely, and it
@@ -439,7 +439,7 @@ export interface Capacity {
  * `copiesPerShard`, because a write is applied to every copy. The two are the
  * same quantity read in opposite directions, which is why the old
  * `shardCount === 1` special case existed twice and now exists nowhere.
- * `docs/scoping/scope-sharding.md` §8.
+ * scope-sharding §8.
  */
 export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capacity {
   const nominalRps = resolved.rpsPerReplica * replicas;
@@ -536,7 +536,7 @@ export function scaledReplicas(
  * The reasoning was that the leader bound in `toCapacity` already paid for
  * replication past one machine per shard, so charging writes on top would
  * double-count; `toCapacity` then stopped bounding reads by the leader (a
- * partition is readable from every copy — `docs/scoping/scope-sharding.md` §8)
+ * partition is readable from every copy — scope-sharding §8)
  * and the write charge became the ONLY place replication costs anything, for
  * sharded and unsharded alike. A four-shard store measures 1 at four
  * replicas, 1.5 at six and 2 at eight, which is one copy, one and a half, and
@@ -548,7 +548,7 @@ export function scaledReplicas(
  * **It reaches `utilisation` and `status` and nothing else.** `servedFraction`
  * and the walk divide uncharged rates by capacity, so a primary the face
  * reports at 300% sheds nothing and queues nothing —
- * `docs/scoping/scope-simulation-audit.md` N1, waiting on sign-off.
+ * scope-simulation-audit N1, waiting on sign-off.
  */
 export const writeCostMultiplier = (
   archetype: Archetype | undefined,
@@ -645,7 +645,7 @@ export const chargedForUtilisation = (
  * declared this is exactly 1 at any replica count, which is what "the queue is
  * per replica" requires. Charging the copies here as well doubled
  * `checkout.fan-out`'s plateau on a two-replica store that declared no write
- * time at all. `docs/MODEL.md` §2.4.
+ * time at all. MODEL §2.4.
  */
 export const queuedServiceRatio = ({
   offeredRps,
@@ -699,7 +699,7 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
  * walk computes this per node and `design/fix.ts` replays it for a candidate
  * replica count — and a resolver that disagrees with the solver searches for a
  * number that does not clear the finding it was asked to clear.
- * `docs/scoping/scope-sharding.md` §8 found exactly that between two copies of
+ * scope-sharding §8 found exactly that between two copies of
  * the capacity formula, where every fixture happened to sit where the two
  * agreed. This one was caught by a fixture that did not: the breaker's fix
  * proposed one replica for a design that fires AT one replica.
@@ -896,7 +896,7 @@ export const serviceTimeVariability = (
  * caller could turn. Poisson is also the mild case — measured burstiness moved
  * p99 by 7% at the parallelism these components have, which is why this is a
  * defensible default rather than a hidden one.
- * `docs/scoping/scope-queueing-discipline.md`
+ * The evidence is in the scope-queueing-discipline note.
  *
  * Clamped at the same ceiling and for the same reason: at ρ = 1 the real
  * answer is infinity and a chart cannot draw that.

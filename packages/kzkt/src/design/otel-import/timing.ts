@@ -49,7 +49,7 @@ import type { OtelSpan } from "./trace";
  * against a true 18ms of own work, because 360 of its 480 samples were the
  * durations of calls to postgres, redis and kafka. Four times low, and low is
  * the unsafe direction: a service that reads faster reads as having more
- * headroom than it has. `docs/scoping/scope-competitor-hands-on.md` §18.
+ * headroom than it has. scope-competitor-hands-on §18.
  *
  * `unspecified` counts, deliberately. An export that omits `kind` entirely has
  * always been read this way, and refusing those spans would turn a silent

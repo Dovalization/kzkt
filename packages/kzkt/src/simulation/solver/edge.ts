@@ -56,7 +56,7 @@ export const combineFailures = (...rates: number[]): number =>
  * now**, while `solve.retry-storm`'s own `explain` told the reader that "the
  * thing that actually bounds it is a retry budget" — so the tool named the
  * repair, the schema carried the field, the file format preserved it, and
- * setting it moved no number. `docs/scoping/scope-solver-opportunities.md`.
+ * setting it moved no number. scope-solver-opportunities.
  *
  * The field's own words are "a fraction of base load", which is the practice
  * rather than a simplification of it: a client tracks retries against base
@@ -410,7 +410,7 @@ export const edgeFailureRate = (
  * population half of which waits nothing is the 98th percentile of the other
  * half, not half its 99th: a breaker at `openFraction: 0.5` reported 20ms where
  * a mixture of 400k draws says 34.
- * `docs/scoping/scope-simulation-audit.md` E1.
+ * scope-simulation-audit E1.
  *
  * Two of them are populations inside the mixture now — `retriedFraction` splits
  * the attempt law and `shed` moves the doomed final attempt down a slot. The
@@ -485,7 +485,7 @@ export const edgeWaitByQuantile = (
      * independently (`advanceRound`, `fanoutAmplifiedFailure`), so the wait was
      * the one axis modelling something else. Measured against a simulation of the
      * per-call process, the batch reading ran p50 −14% and p99 +12%.
-     * `docs/scoping/scope-simulation-audit.md` E3.
+     * scope-simulation-audit E3.
      */
     const surviving = (quantile - rejected) / (1 - rejected);
 
@@ -779,7 +779,7 @@ export const edgeStates = (
  * These were findings once, ranked alongside real problems. They should not
  * have been: they fire on every design that has an async edge, forever, and no
  * edit clears them — a permanent entry in an advisory list is the nagging
- * `docs/DESIGN.md` rules out, and it inflates the one count the collapsed
+ * ADR-033 rules out, and it inflates the one count the collapsed
  * surface shows. "3 findings" reads as three things wrong with your design, and
  * *we do not model backoff* is not one of them.
  *

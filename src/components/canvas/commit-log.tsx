@@ -29,13 +29,13 @@ import type { Design } from "kzkt/design/design";
  * that whole time with nothing reading it. Phase 37
  *
  * **It reads a LIST, not a repository**, which is why it survives the question
- * `docs/BROWSER-GIT.md` leaves open. Every entry is
+ * ADR-029 leaves open. Every entry is
  * `{ oid, message, author, timestamp }`, and a working copy that stopped being
  * a git repository would produce the same shape.
  *
  * **The sha shown is the REMOTE's, and only where there is one.** A local oid is
  * not the sha that lands — push replays commits and the remote mints its own —
- * and `docs/BROWSER-GIT.md` established by experiment that no reachable API can
+ * and ADR-029 established by experiment that no reachable API can
  * make the two equal: GitHub's JSON normalises away the timezone offset that
  * git hashes, and its wire protocol sends no CORS headers. So a column of local
  * oids was a column of identifiers that are wrong everywhere except here, in

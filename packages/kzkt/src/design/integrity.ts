@@ -9,7 +9,7 @@ import type { ComponentDefinition, Param } from "kzkt/registry/component";
  * A function rather than schema checks, unlike the registry's: every problem
  * here is well-shaped enough for Zod to parse happily, and resolving component
  * ids needs a registry that arrives as an argument — which a schema has nowhere
- * to put. `docs/SCHEMA.md` has the contrast.
+ * to put. SCHEMA has the contrast.
  *
  * Run where a design enters the system — load, import, paste — not after every
  * command. The reducer is what keeps these true; this is what proves it.

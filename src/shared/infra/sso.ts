@@ -25,7 +25,7 @@ import { z } from "zod";
  *
  * Building the request-and-approval flow itself would mean rebuilding the
  * governance tool badly, and putting entitlement in one more place than the
- * organisation already keeps it. `docs/GIT-NATIVE.md` records that as a
+ * organisation already keeps it. ADR-032 records that as a
  * direction rather than a gap.
  */
 

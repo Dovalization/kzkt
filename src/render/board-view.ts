@@ -205,7 +205,7 @@ export interface BoardViewState {
   candidateNode: string | undefined;
   /** The edge whose end is being held, whose own line is not drawn. */
   reconnecting: string | undefined;
-  /** Layout or Edit. In Edit the board is read-only as geometry — `docs/UI.md` §6. */
+  /** Layout or Edit. In Edit the board is read-only as geometry — UI §6. */
   mode: BoardMode;
   /**
    * A component being carried, drawn where it would land.

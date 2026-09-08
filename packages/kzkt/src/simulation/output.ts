@@ -241,7 +241,7 @@ export interface NodeState {
    * That is `utilisation / evenlyDistributedUtilisation` on READ traffic and
    * not otherwise: `utilisation` is write-charged and the counterfactual is
    * not, so under writes the two fields' ratio runs above this one
-   * (`docs/scoping/scope-simulation-audit.md` N2). The capacity ratio is the
+   * (scope-simulation-audit N2). The capacity ratio is the
    * one that stays meaningful at zero load, which is why it is the definition.
    *
    * The RATIO of the two fields above, as its own field, because the matcher

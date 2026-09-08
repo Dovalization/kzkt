@@ -3,7 +3,7 @@
  * travelled.
  *
  * **This was `SyncState` in `git-provider/` until 2026-08-25, and "sync" is the
- * word this architecture is defined against.** `docs/GIT-NATIVE.md` rejects the
+ * word this architecture is defined against.** ADR-028 rejects the
  * mirroring design as "the sync-bug factory the substrate avoids", and invariant
  * 12's amendment says it outright: reconciling a working copy with its remote
  * "is not a sync process somebody has to write, it is what git is". A type named

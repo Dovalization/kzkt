@@ -262,7 +262,7 @@ export type Group = z.infer<typeof Group>;
  *
  * **No `id`, which is why the base is omitted from rather than extended.** A
  * design is identified by where it lives — the Postgres row today, the
- * directory path once designs are files (`docs/FORMAT.md` §3). It carried one
+ * directory path once designs are files (FORMAT §3). It carried one
  * anyway until Phase 19, written by `createSeedDesign` and read essentially
  * nowhere: every route, link, history entry and permission check keys on the
  * row id, and `DesignSnapshot.id` is the row id too. Keeping it would have meant

@@ -23,7 +23,7 @@ import { FormatError } from "./errors";
  * The parser runs it BEFORE Zod: YAML spells `.inf` and `.nan`, so a file can
  * carry one, and Zod's own refusal reports "expected number, received number" —
  * a true sentence that tells a reader nothing. One walk in both directions is
- * also what makes `docs/FORMAT.md` §4.5's "at parse and at write" one mechanism
+ * also what makes FORMAT §4.5's "at parse and at write" one mechanism
  * rather than two that can disagree.
  */
 export const refuseNonFiniteNumbers = (value: unknown, path = ""): void => {
@@ -47,7 +47,7 @@ export const refuseNonFiniteNumbers = (value: unknown, path = ""): void => {
 /**
  * Words that are never innocent as part of a longer name.
  *
- * `docs/FORMAT.md` §4.8. Deliberately a check on KEYS and not a scan of values:
+ * FORMAT §4.8. Deliberately a check on KEYS and not a scan of values:
  * a value scanner is a heuristic that both misses things and cries wolf, and
  * shipping one would imply a guarantee this format cannot make. The honest
  * claim is *there is nowhere here that a secret belongs*, and this enforces

@@ -216,7 +216,7 @@ const worstSegmentValue = (
  * Fitting a curve ACROSS those two maxima is what was wrong — a p50 of 20 from
  * one segment under a p99 of 36 from another gave a p95 of 30.3 describing
  * neither. Each pair is read at 95 where the walk produced it, and the
- * maximum comes after. `docs/scoping/scope-simulation-audit.md` P4
+ * maximum comes after. scope-simulation-audit P4
  *
  * The union of both maps rather than either one, because a segment missing
  * from one of them is a pair with a zero half, not a pair to skip — which is
@@ -339,7 +339,7 @@ const systemMetrics = (
  *     reviewable data rather than a constant compiled into the solver.
  *   - disclosures about what the model does not cover — async latency, retry
  *     backoff. Those never go away and no edit clears them, which is the shape
- *     `docs/DESIGN.md` calls nagging. They are caveats on the edge they concern
+ *     ADR-033 calls nagging. They are caveats on the edge they concern
  *     now, in the inspector: see `toModelLimits`.
  *
  * What is left is what only the solver can say. Every entry names a node when

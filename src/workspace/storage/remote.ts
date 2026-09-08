@@ -15,7 +15,7 @@ import { git } from "@/workspace/storage/working-tree";
  * **This is the module that makes the sha true.** The rest of this context
  * works on a repository that is already here; this is where one arrives from a
  * remote and where its commits go back, carrying the remote's own objects and
- * the remote's own names for them. `docs/REAL-GIT.md` has the measurement that
+ * the remote's own names for them. ADR-030 has the measurement that
  * made it possible and Phase 39.5 the phase that spends it.
  *
  * **One module because it is one subject: the origin.** Who it is —
@@ -56,7 +56,7 @@ const webHttp = async () => (await import("isomorphic-git/http/web")).default;
  * bytes. A designs repository costs about 0.44 KB per commit, so the full
  * history is affordable for two decades of use, and taking it removes the
  * question of what to do when somebody needs a commit the shallow clone cut
- * off. `docs/REAL-GIT.md`
+ * off. ADR-030 has the numbers.
  *
  * **Every branch, not just the checked-out one.** `singleBranch` would leave
  * the picker back where Phase 38.5 left it — asking the provider what branches

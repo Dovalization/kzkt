@@ -191,7 +191,7 @@ export const segmentHandles = (
    *
    * A cap was here and it was the wrong answer to the right complaint: a dozen
    * marks on one line reads as a control panel. Hiding them behind a
-   * line-editing mode was the second wrong answer — see `docs/UI.md` §6, which
+   * line-editing mode was the second wrong answer — see UI §6, which
    * has why it came out. The clearance filter is what is left, and it is enough:
    * it drops the segments with no room to draw on, so the count tracks the space
    * there is rather than a budget.

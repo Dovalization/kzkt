@@ -23,7 +23,7 @@
  * while every tag pointing at it stays perfectly well-formed, so the metadata
  * looks right in the HTML, in review and in every test, and the card renders
  * blank in the one place it exists to work.
- * `docs/scoping/scope-discover.md`
+ * The evidence is in the scope-discover note.
  *
  * Exact matches rather than prefixes: `"/"` among the prefixes below would read
  * as exempting everything, and only work by the accident that nothing starts

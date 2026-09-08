@@ -167,7 +167,7 @@ interface RoundWalk {
  * TOTAL served and offered load, and every term here is a function of that
  * total and of the fleet — so deriving them inside the per-segment walk did the
  * same work once per segment, which was a quarter of the solve on a two-segment
- * workload. `docs/scoping/scope-solver-performance.md`
+ * workload. scope-solver-performance
  */
 interface NodeRoundTerms {
   entry: DesignIndexEntry | undefined;
@@ -204,7 +204,7 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   // several of them — the same conversion `servedFraction` and the face apply,
   // read from the one place that computes it. Uncharged, a store the board
   // showed at 300% queued as if it were at 75%.
-  // `docs/scoping/scope-simulation-audit.md` N1.
+  // scope-simulation-audit N1.
   const chargedServed = entry
     ? chargedLoad(entry, ratesAt(served, nodeId), designIndex.writeSegmentIds, offeredTotal)
     : servedTotal;
@@ -231,14 +231,14 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   // overstates the p99 by 5–24% at ρ ≥ 0.9 (40% on `storage.vector` at 15
   // servers, the narrowest) and understates the p50 by 2–8% — the one number
   // in the model known to err in the unsafe direction. Both are recorded in
-  // `docs/MODEL.md` §2.3 with the simulation, and the quantile-of-sum form
+  // MODEL §2.3 with the simulation, and the quantile-of-sum form
   // that is right in both regimes is listed there as an opportunity. A plain
   // additive wait is not it: at one server it understates the p99 by 3.5×.
   //
   // What this replaced was not close. `1 / (1 − ρ)` is the single-server case,
   // and every component here holds 15 to 200 requests at once, so its p99
   // error on the same simulations ran **+96% to +1920%** — a factor of ten at
-  // ρ = 0.9 on an app server. `docs/scoping/scope-queueing-discipline.md`
+  // ρ = 0.9 on an app server. scope-queueing-discipline
   const congestion = entry
     ? nodeCongestion(entry.resolved, utilisation, entry.hasMeasuredServiceTime)
     : 1;
@@ -262,7 +262,7 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   // slowing the box a hot shard sits on, so dividing by `effectiveRps` made
   // adding replicas lengthen the plateau: `feed.read-path`'s `posts` read
   // 169.5ms at 8× where one replica's queue drains in 103.3ms.
-  // `docs/scoping/scope-simulation-audit.md` N5
+  // scope-simulation-audit N5
   //
   // The slots drain at a rate stated in reads, and a queue of commits is not a
   // queue of reads: `queuedServiceRatioAt` is how much longer the average
@@ -310,7 +310,7 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
    * thousandfold on the stream, whose queue holds a million. This is the
    * M/M/c/K reading: below capacity a wide bounded queue almost never fills and
    * Erlang-C is the wait; at capacity it fills and every admitted request waits
-   * the whole of it. `docs/scoping/scope-simulation-audit.md` §2.
+   * the whole of it. scope-simulation-audit §2.
    *
    * An undeclared queue has no drain time to plateau at, and there the served
    * utilisation IS the answer: the accepted requests' wait is bounded by

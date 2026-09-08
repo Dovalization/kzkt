@@ -60,7 +60,7 @@ export const Default: Story = {
 /**
  * A GitLab project path, which is why a repository is not `{ owner, repo }`.
  *
- * `docs/GIT-NATIVE.md`: GitLab projects nest arbitrarily deep, so a two-part
+ * ADR-028: GitLab projects nest arbitrarily deep, so a two-part
  * identifier is a GitHub assumption. The row splits the last segment off for
  * emphasis and keeps the whole chain in front of it.
  */

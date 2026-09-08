@@ -63,7 +63,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
    * — which is exactly the case `toTermSoftTier` is conservative for, and here
    * it is unconditionally the registry's own figure. Fifteen of the eighteen
    * are a rule of thumb and say so; the three that are a published price carry
-   * no mark. `docs/MODEL.md` §5.1.
+   * no mark. MODEL §5.1.
    */
   const costTier = toTermSoftTier(component, "costUnits");
 
@@ -110,7 +110,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
 
               Time rather than a count, deliberately: the model computes a wait
               and Little's Law would be a second derivation to get requests out
-              of it. `docs/scoping/scope-simulation-audit.md` N4. */}
+              of it. scope-simulation-audit N4. */}
             <Reading
               label={capitaliseLabel("in queue")}
               value={formatLatency(state.latencyBreakdownMs?.queueingMs ?? 0)}

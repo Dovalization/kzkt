@@ -55,7 +55,7 @@ export interface PlacementSource {
 }
 
 /**
- * Which mode the board is in — see `docs/UI.md` §6.
+ * Which mode the board is in — see UI §6.
  *
  * Two, deliberately. A third was proposed (Simulation) and dissolved: its
  * controls are present in every mode, so it was not a state anybody was in or
@@ -283,7 +283,7 @@ export interface InteractionState {
    */
   candidateNode: string | undefined;
   /**
-   * Layout or Edit — see `docs/UI.md` §6.
+   * Layout or Edit — see UI §6.
    *
    * **In Edit the board is read-only as GEOMETRY and live as an instrument.**
    * Nodes do not drag, edges do not reconnect or reroute; a click picks a

@@ -121,7 +121,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * verdict, and a reader pointing anywhere at a failing edge should be told.
    * Asynchrony shows only when you point at the disc that means it, because the
    * line already draws it broken and `mode async` is a row below; volunteering
-   * a paragraph on every async edge is the nagging `docs/DESIGN.md` rules out.
+   * a paragraph on every async edge is the nagging ADR-033 rules out.
    */
   const modeMark =
     hovered.kind === "edgeBadge" && hovered.mark !== "finding" ? hovered.mark : undefined;

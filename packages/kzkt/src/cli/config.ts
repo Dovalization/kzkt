@@ -34,7 +34,7 @@ export type FailOn = z.infer<typeof FailOn>;
  * Refusing exits `UNUSABLE` rather than `FOUND`, which is the distinction
  * `main.ts` opens with: the TOOL could not do its job, not "your design is
  * wrong". Telling the two apart in the MESSAGE needs a version line the file
- * does not have yet; `docs/scoping/scope-format-versions.md` has that argument
+ * does not have yet; scope-format-versions has that argument
  * and its trigger.
  */
 export const CliConfig = z.strictObject({

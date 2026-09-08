@@ -93,7 +93,7 @@ export const LABEL_HEIGHT = 18;
  * at 144 the choice is available on both.
  *
  * The 24 units this added to the card are held at the top of the body — see
- * `BODY.crestClearance`. `docs/UI.md` §2.
+ * `BODY.crestClearance`. UI §2.
  */
 export const NODE_FOOTPRINT = { width: 192, height: 144 };
 
@@ -336,7 +336,7 @@ const BODY = {
    * The card went from 120 to 144 so its half-dimensions land on the grid, and this is
    * where the 24 units went. It reads as a top margin until the crest is drawn into it,
    * which is the one thing on the card that needs room OUTSIDE the rows — every figure
-   * the registry declares already fits in four. `docs/UI.md` §2.
+   * the registry declares already fits in four. UI §2.
    */
   crestClearance: 24,
   /**

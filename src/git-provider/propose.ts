@@ -125,7 +125,7 @@ export const canPropose = (state: {
  * What each provider calls one.
  *
  * **Segmenting once means segmenting everywhere.** The button said "Propose"
- * at first — neutral, a verb, and the word `docs/GIT-NATIVE.md`'s spine table
+ * at first — neutral, a verb, and the word the arc's spine table
  * uses for this phase. That was defensible only while nothing else branched on
  * the provider. The moment the toast needed a noun it could not fake, the
  * argument for a neutral label collapsed: the map already exists, so using it

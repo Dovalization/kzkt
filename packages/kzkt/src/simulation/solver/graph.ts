@@ -229,7 +229,7 @@ const latencyHasSettled = (
  * guarantee a fixed point exists. Fifteen hundred solves across two
  * adversarial shapes all settled within eleven iterations, so it is a
  * suspected gap rather than a reproduced one
- * (`docs/scoping/scope-simulation-audit.md` P3).
+ * (scope-simulation-audit P3).
  */
 interface SettleState {
   readonly alpha: number;
@@ -446,7 +446,7 @@ export const divergenceAt = (
     // accepts any positive score, so a 70-node acyclic chain reported its first
     // node as over-capacity at 17% — the arm claimed the word on the strength
     // of the node being busiest rather than being full.
-    // `docs/scoping/scope-simulation-audit.md` P2.
+    // scope-simulation-audit P2.
     const utilisation = offeredHere / capacity.effectiveRps;
     return utilisation >= 1 ? utilisation : 0;
   });

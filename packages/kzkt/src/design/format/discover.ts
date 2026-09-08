@@ -1,5 +1,5 @@
 /**
- * Which files in a tree are designs — `docs/FORMAT.md` §2, minus the walking.
+ * Which files in a tree are designs — FORMAT §2, minus the walking.
  *
  * **Nothing here touches a disk, and that is the whole shape of it.** The
  * context is fenced against `node:*`, and a Git provider adapter reads a tree

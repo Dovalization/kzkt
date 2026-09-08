@@ -72,7 +72,7 @@ const solverVisibleDesign = (
  * it produced a different key for an identical answer. `payloadBytes` is here
  * because no reader exists rather than because one was excluded, which is a
  * different fact and worth knowing if one ever appears.
- * `docs/scoping/scope-simulation-audit.md` P5.
+ * scope-simulation-audit P5.
  */
 const solverVisibleWorkload = (workload: SolveInput["workload"]): unknown => ({
   rps: workload.rps,

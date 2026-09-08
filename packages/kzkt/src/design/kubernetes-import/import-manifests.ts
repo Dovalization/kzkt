@@ -117,7 +117,7 @@ export function importManifests(idFactory: () => string, manifestText: string): 
   // No `layout`, deliberately. A position is a fact about a BOARD — how big a
   // card is, what its name and marks add to it — and none of that is knowable
   // here. `/import` lays the design out on arrival, which is the only place it
-  // is ever opened. `docs/scoping/scope-layered-layout.md`
+  // is ever opened. scope-layered-layout
   const design: Design = placed;
 
   // A manifest states desired state, never observed behaviour: there is no

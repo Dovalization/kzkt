@@ -12,7 +12,7 @@ import type { GitProviderPort, RepositorySnapshot } from "@/git-provider/port";
  * GitLab, as the port sees it.
  *
  * **Phase 43, and it is small because Phase 39.5 made it small.** The arc sized
- * this as a large slice — `docs/GIT-NATIVE.md`'s table still says `L` — back
+ * this as a large slice — the arc's own table still says `L` — back
  * when `GitProviderPort` had eight methods and a second provider meant a second
  * implementation of reading files, listing trees, creating branches and writing
  * commits. 39.5 turned every one of those into something git already does over

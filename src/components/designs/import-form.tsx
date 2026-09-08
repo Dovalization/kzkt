@@ -217,7 +217,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
    *
    * **A read that finds nothing says so, and only once the input has settled.**
    * The debounce is what makes that safe: an error on every keystroke while
-   * somebody pastes is the nagging `docs/DESIGN.md` rules out, and 300ms after
+   * somebody pastes is the nagging ADR-033 rules out, and 300ms after
    * the last change there is no half-typed state left to complain about.
    *
    * It does not claim the input was INVALID. Neither importer can tell

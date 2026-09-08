@@ -22,7 +22,7 @@ import type { SolveInput, SolveResult } from "kzkt/simulation/output";
  * consumer since Phase 2 and "the timeline will need a cache" is the kind of
  * claim that builds the wrong thing. Measured again on 2026-09-03, because the
  * timeline it was written for was deleted at Phase 38.5 and the paragraph here
- * still described it. `docs/scoping/scope-solve-cache.md` has the tables.
+ * still described it. scope-solve-cache has the tables.
  *
  * The consumer is `commit-log.tsx`, and selecting a commit solves TWO designs:
  * that commit and its parent. So the sequence it exists for — reading down a

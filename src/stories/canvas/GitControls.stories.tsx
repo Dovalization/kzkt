@@ -45,7 +45,7 @@ type Story = StoryObj<typeof meta>;
  * Nothing pending: the working tree is the last commit, and the remote has it.
  *
  * The branch alone, with no `*` and no arrow — everything here is silent until
- * it has something to say, which is `docs/DESIGN.md`'s rule about advisories
+ * it has something to say, which is ADR-033's rule about advisories
  * applied to the frame.
  */
 export const Saved: Story = {

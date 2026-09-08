@@ -238,7 +238,7 @@ export function toMean(p50: number, p99: number): number {
  * exceeding 12ms where the truth is none. It is treated as stating a ratio of
  * `NEAR_DETERMINISTIC_RATIO` instead, which keeps the shape and the smoothness
  * and moves the answer to within a few percent of the step it should be.
- * `docs/scoping/scope-simulation-audit.md` E2
+ * scope-simulation-audit E2
  *
  * The fallback stays for a pair that is not merely narrow but incoherent — a
  * non-positive median, or a p99 under it — where there is no median to be

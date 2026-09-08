@@ -480,7 +480,7 @@ export function attachKeyboardControls({
     }
 
     /*
-     * `1` is Layout and `2` is Edit — `docs/UI.md` §6.
+     * `1` is Layout and `2` is Edit — UI §6.
      *
      * Direct selection rather than one key that toggles: it is Blender's own
      * vocabulary for picking a sub-mode, it survives a third mode if one ever

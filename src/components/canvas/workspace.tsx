@@ -181,7 +181,7 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
   const opensOnSelect = useOpensInspectorOnSelect();
 
   // Pinned in Edit, where the panel IS the mode — a click picks a subject to
-  // tune, and the fields it opens are the thing being tuned. `docs/UI.md` §6.
+  // tune, and the fields it opens are the thing being tuned. UI §6.
   const isEditing = useInteraction((state) => state.mode === "edit");
 
   if (lastSubject !== hasSubject) {

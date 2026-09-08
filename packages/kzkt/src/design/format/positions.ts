@@ -14,7 +14,7 @@ import type { Document, LineCounter } from "yaml";
  * stops an unread field rotting.
  *
  * A migrated document has no position map at all rather than an approximate
- * one (`docs/FORMAT.md` §8.4): a line number that is sometimes wrong is worse
+ * one (FORMAT §8.4): a line number that is sometimes wrong is worse
  * than none, because a reader who follows one to the wrong field stops trusting
  * all of them and cannot tell which kind they are looking at.
  */

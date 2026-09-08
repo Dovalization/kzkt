@@ -343,7 +343,7 @@ export type DeclaredCapacity = z.infer<typeof DeclaredCapacity>;
  * is the model, and eleven of fourteen components declared one with no
  * justification at all. (It took over at about 0.7 to 0.85 while congestion was
  * `1/(1−ρ)`; where it takes over now is itself under review —
- * `docs/scoping/scope-simulation-audit.md` §2.)
+ * scope-simulation-audit §2.)
  */
 const CITED_CAPACITY_FIELDS = [
   "rpsPerReplica",

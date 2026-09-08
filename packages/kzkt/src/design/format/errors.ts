@@ -1,7 +1,7 @@
 /**
  * Every way this format can refuse a value, and all of them say where.
  *
- * `docs/FORMAT.md` requires a refusal to name the path that caused it, so that
+ * FORMAT requires a refusal to name the path that caused it, so that
  * is the constructor rather than a convention: a reader told "a number here is
  * not finite" without being told which number has been told nothing. The path
  * is kept as a field as well as folded into the message, because a report
@@ -25,7 +25,7 @@ export class FormatError extends Error {
 }
 
 /**
- * A file from a build newer than this one — `docs/FORMAT.md` §8.1 rule 2.
+ * A file from a build newer than this one — FORMAT §8.1 rule 2.
  *
  * Its own class rather than a `code` field, because the one caller that has to
  * tell it apart is an exit code: a colleague's newer file arriving in an older

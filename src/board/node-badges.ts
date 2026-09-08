@@ -41,7 +41,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * a branch with no accept queue behind it, so the badge drew the word with no number
  * under it — and `STATUS_MEANING` had gone on saying "throughput still has room", which
  * is the opposite of what that branch fired on. The copy was right and the solver was
- * wrong; the branch is gone. `docs/scoping/scope-simulation-audit.md` N6.
+ * wrong; the branch is gone. scope-simulation-audit N6.
  *
  * A source never reaches either status — `toStatus` returns `healthy` for any node
  * with no capacity before it can check `queueing` or `shedding` — so this needs no

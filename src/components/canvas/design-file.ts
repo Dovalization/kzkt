@@ -10,7 +10,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * Lifted out of `repository-binding.ts` when that file hit its line budget, and
  * it is a seam rather than a shelf: everything else there is stateful — a
  * queue, a snapshot, a subscription — and this pair is a pure codec that
- * happens to be called from all of it. `docs/FORMAT.md` is what it implements.
+ * happens to be called from all of it. FORMAT is what it implements.
  */
 
 /**

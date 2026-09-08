@@ -246,7 +246,7 @@ export function attachViewportControls({
    *
    * Selection, panning, zooming and the replica stepper are untouched: looking
    * is not arranging, and a replica count is a value rather than a position.
-   * `docs/UI.md` §6.
+   * The visual language, UI §6.
    */
   const arrangesGeometry = () => interaction.getState().mode === "layout";
 
@@ -460,7 +460,7 @@ export function attachViewportControls({
      * The selection lands in both modes; the DRAG does not.
      *
      * In Edit a click picks a subject to tune rather than picking a thing up —
-     * `docs/UI.md` §6 — which also ends the standing annoyance of nudging a node
+     * UI §6 — which also ends the standing annoyance of nudging a node
      * when you meant to click it.
      */
     if (outcome.gesture && arrangesGeometry()) setGesture(outcome.gesture);
@@ -745,7 +745,7 @@ export function attachViewportControls({
      * MIDPOINTS stood here, and the dots on a side already carrying an edge sit
      * a grid step either side of the midpoint, outside its reach — so a drop on
      * a drawn dot pinned nothing on 104 of the 109 such dots across the corpus.
-     * `docs/scoping/scope-slot-control.md` §3.1.
+     * scope-slot-control §3.1.
      */
     const side = target.kind === "port" ? target.anchorSide : undefined;
 

@@ -40,7 +40,7 @@ import { useSolveWorker } from "./use-solve-worker";
  *
  * **Still behind an ask.** The button was never a performance gate: the whole
  * nine-rung ladder costs about three milliseconds. It is the pull half of
- * `docs/DESIGN.md`'s "advisory must not nag" — the rules push what they
+ * ADR-033, "an advisory must not nag" — the rules push what they
  * noticed, this and `BlastRadius` answer when asked. Making it live would make
  * it a third thing volunteering an opinion.
  */

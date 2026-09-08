@@ -93,7 +93,7 @@ export interface EdgeAttachment extends EdgeSides {
  * is the stability this file gave up on purpose: reserving per finding would
  * move every route the moment the traffic slider made a badge appear.
  *
- * `docs/scoping/scope-layered-layout.md` has the numbers.
+ * scope-layered-layout has the numbers.
  *
  * **A vertical pair only when the cards actually sit above one another.** It was
  * whichever direction reached furthest, on the centres — and that made the
@@ -373,7 +373,7 @@ export const keptWaypoints = (
  * The line to the nearer of the two turns first, so it takes the slot on the
  * side it is heading for and the farther one the slot behind it. Two of the
  * corpus's busy sides have that shape, and one of them drew the crossing.
- * `docs/scoping/scope-slot-control.md` §5.
+ * scope-slot-control §5.
  */
 const slotOrder =
   (side: Side, centre: Point) =>

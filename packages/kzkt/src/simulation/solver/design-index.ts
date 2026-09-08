@@ -188,7 +188,7 @@ const servedFraction = (
    * every request and queued nothing — the model's own derivation said the
    * primary was saturated while its behaviour said it was fine, and every rule
    * keyed on `saturated` fired on a node with nothing wrong in its numbers.
-   * `docs/scoping/scope-simulation-audit.md` N1.
+   * scope-simulation-audit N1.
    *
    * The FRACTION is what comes out, so it applies to the real rates: charging
    * the load says how much of it fits, not how much arrived.
@@ -319,7 +319,7 @@ export const entryRates = (
     // a design where every real request succeeded. Reachable by ordinary use,
     // since removing a node repoints no workload and `assertDesignIntegrity`
     // never sees one (invariant 4).
-    // `docs/scoping/scope-simulation-audit.md` P1.
+    // scope-simulation-audit P1.
     .filter((entry) => designIndex.nodes.has(entry.source))
     .forEach((entry) => {
       const atSource = entries.get(entry.source) ?? new Map<string, number>();

@@ -128,8 +128,8 @@ export function placeNodeCommands({
  *
  * `A → B` becomes `A → N → B`, which is the edit somebody makes constantly and
  * could only be spelled as delete, add, connect, connect. Borrowed from
- * Blender's node editor, where dragging a node over a link inserts it — see
- * `docs/UI.md`.
+ * Blender's node editor, where dragging a node over a link inserts it — see the
+ * visual language, UI.
  *
  * ── Which half keeps the original edge ───────────────────────
  *

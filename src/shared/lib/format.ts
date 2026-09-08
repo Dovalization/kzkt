@@ -26,7 +26,7 @@ const MAX_QUOTED_PERCENT = 999;
  *
  * A healthy system carries a baseline — the registry gives every component a
  * `baseErrorRate` — so a surface that reacts to any nonzero figure glows
- * forever, which is the nagging `docs/DESIGN.md` rules out. One in a hundred
+ * forever, which is the nagging ADR-033 rules out. One in a hundred
  * requests failing is where a reader should look up.
  *
  * Here rather than beside any one of them because the traffic bar, the history
@@ -172,7 +172,7 @@ export const formatErrorRate = (errorRate: number): string => {
  * the figure saying nothing changed while the colour said something had. For a
  * tool whose stated claim is that it cannot tell twelve instances from
  * fourteen, painting a tenth of a millisecond as a regression is exactly the
- * overclaim `docs/DESIGN.md` rules out, and the header already refuses it:
+ * overclaim ADR-033 rules out, and the header already refuses it:
  * `traffic-bar` floors its red at `ERROR_FLOOR` rather than reacting to the
  * baseline every healthy system carries.
  *

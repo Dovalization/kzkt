@@ -44,7 +44,7 @@ import { clampRate, normalCdf, normalQuantile, quantileAt, toSigma } from "./log
  * which the literature reports as accurate in the upper tail but breaking down
  * at large component σ and blind to multimodality. Applying it WITHIN each
  * fixed-`k` sum, which is what this does, is the endorsed use.
- * `docs/scoping/scope-literature-assessment.md` §1.
+ * scope-literature-assessment §1.
  *
  * Measured over eighteen (pair, timeout, failure rate, budget, track) cases,
  * mean absolute error against simulation: **8.0% → 2.0%**, worst case 39% → 6%.
@@ -245,7 +245,7 @@ const NEWTON_MAX_ITERATIONS = 40;
  * fitted to the lot lands in the valley between the lobes — the same failure
  * this file recorded when it tried one as the ESTIMATE — so in a storm it
  * takes seven iterations, half of them bisections, where this takes five.
- * `docs/scoping/scope-solver-performance.md` has all six variants measured.
+ * scope-solver-performance has all six variants measured.
  *
  * A point mass is its own quantile; a mass at zero has no start to offer and
  * the midpoint is used. Whatever comes back is clamped into the bracket by the
@@ -341,7 +341,7 @@ const solveLevel = (
  * — seconds at the extreme — so this resolves it to a few microseconds, forty
  * times inside the tenth of a millisecond latency is read at, and already below
  * the `normalCdf` the mixture is a sum of, whose own error is 7.5 × 10⁻⁸.
- * `docs/MODEL.md` §3.4; `docs/scoping/scope-solver-performance.md` has what it
+ * MODEL §3.4; scope-solver-performance has what it
  * was before and what each change moved.
  */
 const BISECTION_STEPS = 20;

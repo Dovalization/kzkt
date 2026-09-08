@@ -16,7 +16,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  *
  * `Scene` used to be the name of the document the user draws. That is a
  * `Design` now, for the reason this file exists: a scene is where you are, not
- * what you made. `docs/SCHEMA.md` records the swap.
+ * what you made. SCHEMA records the swap.
  */
 
 /**
@@ -246,7 +246,7 @@ export const sceneHref = {
    * boundary.
    *
    * What travels is the design's NAME rather than its file path — the path
-   * without the `*.design.yaml` extension, which `docs/FORMAT.md` §3 makes its
+   * without the `*.design.yaml` extension, which FORMAT §3 makes its
    * identity anyway.
    */
   repositoryDesign: (host: string, projectPath: string, name: string) =>

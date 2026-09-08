@@ -246,7 +246,7 @@ export const toReport = (
               finding,
               outcome.design.designPath,
               // A migrated file has no positions to point at, and says so at
-              // file level rather than guessing — `docs/FORMAT.md` §8.4.
+              // file level rather than guessing — FORMAT §8.4.
               outcome.migrated ? undefined : positionsFor(outcome.design.designPath),
               each.profile,
             ),

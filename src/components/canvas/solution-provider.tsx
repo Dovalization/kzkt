@@ -78,7 +78,7 @@ export const workloadForSolve = (
  * a superseded request is dropped, and while one is in flight the newest input
  * waits its turn — so a fast slider queues at most one solve. Wherever there
  * is no Worker — the server, jsdom — the memo is the whole story, as it was.
- * `docs/scoping/scope-solver-performance.md` has the measurement this rests on.
+ * scope-solver-performance has the measurement this rests on.
  */
 /**
  * The design is carried alongside the answer, not just consumed to produce it.

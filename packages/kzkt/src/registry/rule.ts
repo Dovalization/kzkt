@@ -103,7 +103,7 @@ export const NodePredicate = z.object({
      * Whether anything sits behind this node — does it have an outgoing edge.
      *
      * The one predicate about graph SHAPE, and a boolean rather than a degree
-     * on purpose. `docs/SCHEMA.md` has the argument, including what would have
+     * on purpose. SCHEMA has the argument, including what would have
      * to be true before widening it.
      *
      * Reads the DESIGN rather than the solution, so a node the solver never
@@ -126,7 +126,7 @@ export const NodePredicate = z.object({
      * anything behind it can. Measured: with a fixed app tier in front of it a
      * `storage.sql` never passes 71% at any load; with the same tier
      * autoscaling it reaches 500%.
-     * `docs/scoping/scope-competitor-replication.md` §2.
+     * scope-competitor-replication §2.
      */
     autoscales: z.boolean().optional(),
   }),
@@ -264,7 +264,7 @@ export type EdgePredicate = z.infer<typeof EdgePredicate>;
  * hand-written types above the divider; keep them in step with the schema.
  *
  * A `path` arm was removed in favour of `EdgePredicate.from`/`to`; reinstating
- * it is one arm. Why, and when to re-ask, is `docs/DESIGN.md` §3.
+ * it is one arm. Why, and when to re-ask, is ADR-014.
  */
 export type Matcher =
   | { kind: "node"; where: NodePredicate }

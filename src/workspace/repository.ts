@@ -7,7 +7,7 @@
  * projectPath }`, enough to ask a provider for something — and this is a
  * repository that exists, on a disk, with objects and refs. A file needing both
  * aliases one of them, which is the honest price of two contexts meeting.
- * `docs/strategic-ddd.md`
+ * The context map, strategic-ddd.
  *
  * Deliberately thin, because everything durable about a repository is IN the
  * repository. This holds only what git does not: a stable id to key the

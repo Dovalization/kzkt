@@ -16,7 +16,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * value. This module is the pure half — no `yaml`, no I/O, no clock — and the
  * parser and the emitter sit above it, owning the `yaml` dependency alone.
  *
- * `docs/FORMAT.md` is the specification, and where the two disagree the
+ * FORMAT is the specification, and where the two disagree the
  * specification is right. Three of its rules live here rather than there:
  *
  * - **Id-bearing arrays become maps keyed by id** (§4.3), which is the single
@@ -204,7 +204,7 @@ type Segmented<T> = T | PerSegment<T>;
  * `canonical-form.ts` sorts with `localeCompare` and is right to — it compares
  * within one process. A file is read by another implementation in another
  * runtime, and a locale-sensitive collation is the classic way two conforming
- * writers produce different bytes for the same document. `docs/FORMAT.md` §4.4.
+ * writers produce different bytes for the same document. FORMAT §4.4.
  */
 const byCodeUnit = (left: string, right: string): number => {
   if (left < right) return -1;

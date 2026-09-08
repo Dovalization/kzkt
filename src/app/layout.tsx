@@ -15,7 +15,7 @@ const description =
  * Where the preview's absolute URLs are built from.
  *
  * Unset is local development, which is the only place the host is knowable
- * without being told. `docs/scoping/scope-discover.md` has why this matters at
+ * without being told. scope-discover has why this matters at
  * all: a link is how a stranger arrives, and the preview is what decides
  * whether they follow it.
  */

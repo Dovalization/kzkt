@@ -46,7 +46,7 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * gap between two items is `(h₁ + h₂) / 2 + gap`, so a node reserves what it
  * draws and a bend reserves a line. A constant is only correct when every item
  * is the same size, and a bend is not the size of a card.
- * `docs/scoping/scope-layered-layout.md`
+ * The evidence is in the scope-layered-layout note.
  *
  * **Two bands, and the split is what the caller waits on.** Everything the
  * request path reaches synchronously sits on one spine; everything reachable
@@ -64,7 +64,7 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * committed to: each separation is rounded UP to the step, the balanced
  * coordinate is rounded onto it, and the column pitch and band offset with them.
  * What comes out is what gets applied, and the clearance it promises survives
- * the applying. `docs/scoping/scope-node-placement.md` §3 and §7.
+ * the applying. scope-node-placement §3 and §7.
  */
 
 /**

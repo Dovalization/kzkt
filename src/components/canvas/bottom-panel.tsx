@@ -127,7 +127,7 @@ interface TabDefinition {
  * first is what the workspace has always done, so opening a design does not
  * suddenly land somewhere new; the second is the ordinary courtesy of a tab
  * strip. What it deliberately does NOT do is move on its own when a rule fires
- * — the badge changes and nothing else, because `docs/DESIGN.md`'s "advisory
+ * — the badge changes and nothing else, because ADR-033's "advisory
  * must not nag" is easiest to violate exactly here.
  *
  * Session-only, and not persisted. Which tab you were on is not worth a write,

@@ -60,7 +60,7 @@ export const TrafficSegment = z.object({
    * the solver audit. This one is not the same shape: it is a fact about the
    * traffic for a reader and for the language layer to use, which is why
    * `solveKey` already strips it alongside the other two.
-   * `docs/scoping/scope-simulation-audit.md` P8.
+   * scope-simulation-audit P8.
    */
   payloadBytes: NumericValue.optional(),
   /** Legend colour on the canvas. */
@@ -190,7 +190,7 @@ export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, Tra
  * `cache.on-write-path` fired on a cache that nothing writes through and
  * promised the reader that "every one of those writes still reaches the
  * datastore behind it" when there were none. An advisory surface nagging about
- * a configuration with no consequence is the failure `docs/DESIGN.md` rules out
+ * a configuration with no consequence is the failure ADR-033 rules out
  * by name.
  *
  * The DECLARED rate, never the resolved one, and that is the whole reason this

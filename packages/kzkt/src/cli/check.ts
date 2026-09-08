@@ -59,7 +59,7 @@ export type CheckResult =
 
 /**
  * A design with no `workload:` section is complete and uncheckable, and the
- * format says so: refusing to invent one is `docs/FORMAT.md` §1, and inventing
+ * format says so: refusing to invent one is FORMAT §1, and inventing
  * one would grade somebody's architecture against a number they did not choose.
  */
 const MISSING_WORKLOAD = "no `workload:` section, so there is no traffic to check it against";

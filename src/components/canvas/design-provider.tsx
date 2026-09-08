@@ -301,7 +301,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
          * `behind` means a write was refused because the branch moved, and a
          * refresh is the fetch: the page resolves the branch again and hands
          * the newer bytes down, where the effect above gives them to `pull`.
-         * It is the mechanism `docs/scoping/scope-repo-editing.md` §2.6 argued
+         * It is the mechanism scope-repo-editing §2.6 argued
          * for — the failed write, not a poll and not a webhook.
          *
          * On the TRANSITION only. A pull that finds the copy diverged reports

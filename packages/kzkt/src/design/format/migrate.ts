@@ -4,7 +4,7 @@ import { FormatError, UnsupportedVersionError } from "./errors";
  * The version chain, and the refusal that comes before it.
  *
  * Files in this format live in repositories that outlive the build that wrote
- * them, so `docs/FORMAT.md` §8's four rules are the ones that keep an old file
+ * them, so FORMAT §8's four rules are the ones that keep an old file
  * readable and a new one from being read wrongly. Three of them are here; the
  * fourth — that a migration is never silent — is the `migratedFrom` this
  * returns, which the parser turns into a missing position map (§8.4) and an app

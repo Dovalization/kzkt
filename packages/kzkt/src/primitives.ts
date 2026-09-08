@@ -42,7 +42,7 @@ export type NodeStatus = z.infer<typeof NodeStatus>;
  * An alias for `z.number()` rather than the thing itself, because it marks
  * every position such a value could occupy: reinstating the `Expr` escape hatch
  * is then one union arm, not a hunt through fifteen fields. Why the hatch was
- * removed, and when to re-ask, is `docs/DESIGN.md` §3.
+ * removed, and when to re-ask, is ADR-014.
  */
 export const NumericValue = z.number();
 export type NumericValue = z.infer<typeof NumericValue>;

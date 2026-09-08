@@ -59,7 +59,7 @@ export function TrafficBar() {
       {/*
         First in reading order, because it governs everything after it — which is
         where Blender puts its mode selector, in the header directly above the
-        thing the mode is about. `docs/UI.md` §6.
+        thing the mode is about. UI §6.
 
         A segmented control rather than a dropdown: two options, both visible,
         one click to change. A dropdown for two items hides one of them.

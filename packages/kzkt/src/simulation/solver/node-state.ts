@@ -169,7 +169,7 @@ export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState
   // stays, at every traffic level above the upstream's saturation. Two app
   // servers in a chain do it, which is how it was found: a card reading
   // `Shedding 95%` beside `Shed 0.0%`, unchanged from 3x to 16x.
-  // `docs/scoping/scope-simulation-audit.md` N9.
+  // scope-simulation-audit N9.
   if (utilisation > resolved.shedAbove) return "shedding";
   /*
    * Little's Law, and the ONLY cause of this status: a node whose in-flight
@@ -191,7 +191,7 @@ export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState
    * Measured before it went: four node-rungs in the whole corpus changed, no
    * rule finding moved, and two breaking points disappeared that named nodes
    * which never shed at any rung on the ladder.
-   * `docs/scoping/scope-simulation-audit.md` N6.
+   * scope-simulation-audit N6.
    */
   if (inFlightRatio >= 1) return "queueing";
 

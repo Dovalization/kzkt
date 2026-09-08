@@ -63,7 +63,7 @@ type Story = StoryObj<typeof meta>;
  *
  * **This story used to be about a commit nobody wrote.** Opening wrote a
  * snapshot of what the remote held as a synthetic root, because
- * `docs/BROWSER-GIT.md` had established the remote's real objects were
+ * ADR-029 had established the remote's real objects were
  * unreachable from a browser — so the row rendered as a base rather than a
  * commit, authored by `kzkt`, with an apology in its message body. Phase 39.5
  * made the working copy a clone: every row is a commit somebody made, under

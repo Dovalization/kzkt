@@ -20,7 +20,7 @@ import type { z } from "zod";
  * repository. The split point is the caller's `import()`, not an async
  * function in here, which is why everything below is synchronous.
  *
- * Emission is pinned harder than "valid YAML" because `docs/FORMAT.md` exists
+ * Emission is pinned harder than "valid YAML" because FORMAT exists
  * to be implemented twice: two libraries' ideas of when a string needs quotes
  * differ, and the first time they disagree is a design that round-trips
  * through one tool and changes under the other. §4.1 and §4.7 are the rules,
@@ -30,7 +30,7 @@ import type { z } from "zod";
 export interface ParsedDocument<T> {
   document: T;
   /**
-   * Absent when the document was migrated — `docs/FORMAT.md` §8.4.
+   * Absent when the document was migrated — FORMAT §8.4.
    *
    * A migration rewrites values, so the positions describe a file that is no
    * longer what was parsed. A line number that is sometimes wrong is worse than
@@ -48,7 +48,7 @@ export interface ParsedDocument<T> {
 const STRINGIFY = { indent: 2, lineWidth: 0 } as const;
 
 /**
- * A plain scalar every conforming reader agrees is a string — `docs/FORMAT.md`
+ * A plain scalar every conforming reader agrees is a string — FORMAT
  * §4.7, which is stricter than "valid unquoted YAML" on purpose.
  *
  * The case that shows why: `yaml` writes the string `"yes"` unquoted, because

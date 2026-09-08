@@ -18,7 +18,7 @@ import { auth } from "@/shared/infra/auth";
  * **A browser cannot reach the wire protocol.** GitHub and GitLab both serve
  * `info/refs` with no `access-control-*` headers of any kind, measured on
  * public repositories so it is not an authentication artefact
- * (`docs/REAL-GIT.md`). A same-origin proxy is the only route, and this app
+ * (ADR-030). A same-origin proxy is the only route, and this app
  * already has a server in the path of every repository-backed design read.
  *
  * **It speaks Basic, not Bearer.** The same token GitHub accepts as

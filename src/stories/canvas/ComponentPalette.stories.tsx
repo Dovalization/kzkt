@@ -114,7 +114,7 @@ export const Grouped: Story = {
  * every row — `"true"` on one and `"false"` on the rest — and shadcn's shipped
  * class highlights on the bare `data-selected:` variant, which Tailwind reads
  * as "the attribute is present". So the attribute was always right and every
- * row was painted the same. `docs/DESIGN.md`'s rule about a visual channel with
+ * row was painted the same. The rule about a visual channel with
  * nothing able to contradict it is this, one layer down.
  */
 export const HighlightsTheRowUnderTheCursor: Story = {

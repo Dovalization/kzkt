@@ -422,7 +422,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
      * node should not have to know about modes to get it. Switching rather than
      * refusing keeps the invariant instead of breaking it: by the time a ghost
      * is following the pointer you ARE arranging, so the click that puts it down
-     * means what Layout says a click means. `docs/UI.md` §6.
+     * means what Layout says a click means. UI §6.
      */
     setMode("layout");
 

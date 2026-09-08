@@ -10,7 +10,7 @@ import type { Provenance } from "@/git-provider/provenance";
  * could read one, and this is the first phase holding a file it did not write.
  *
  * **Silent when there is nothing to say**, which is the common case by a very
- * long way: `docs/FORMAT.md` §5.2 forbids stamping `writtenBy` on an ordinary
+ * long way: FORMAT §5.2 forbids stamping `writtenBy` on an ordinary
  * write, precisely so a repository is not dirtied on every upgrade. So its
  * absence is normal and means nothing, and a badge that appeared on every
  * design would be a badge nobody reads.
