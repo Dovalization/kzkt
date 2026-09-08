@@ -213,7 +213,7 @@ Independent of 49 and 50. Only item 1 needs 48.
 | --- | -------------------------------------------------------------------------- | ---------------------------------------- |
 | 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate |
 | 2   | ~~The pin default: a dot means "here", a face means "you choose"~~         | **done 2026-09-08**                      |
-| 3   | A pin mark for a pinned end — board-wide, quiet                            | **re-opened 2026-09-08**, M              |
+| 3   | A pin mark for a pinned end — board-wide, quiet                            | **parked 2026-09-08**: nothing to draw   |
 | 4   | ~~A starter with authored pins and a bend~~                                | **done 2026-09-07**                      |
 | 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**         |
 | 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                      |
@@ -440,6 +440,34 @@ open" — and always-on pulls against that, with 50's crest and badges already c
 the card's budget. What makes it tractable is the same thing that re-opened it: pins are rare
 now, so a mark on three edges in forty is quiet by arithmetic rather than by styling. Sequence
 it against 50 deliberately for that reason.
+
+**Looked at, 2026-09-08, and the look did not support the M.** The two documents disagreed —
+this note re-opened the mark because rarity makes an always-on mark AFFORDABLE, and
+`PLACEMENT.md`'s open decision 4 says rarity might make it UNNECESSARY. The corpus cannot
+settle that: it aims one edge in thirty, and `scope-edge-placement.md` already established
+that authored starters are the wrong instrument, because "every board a person draws has one
+on nearly every edge."
+
+So a candidate mark was built — a tick across the stub at every aimed end, board-wide,
+independent of selection — and pointed at `placement-testbed`, the one hand-built board in
+the repository. Five nodes, seven edges, two of them visibly bent.
+
+**Not one mark drew.** With the predicate forced true a tick appears at every end, so the
+instrument works; with the real predicate the board is bare. Every bend on it is the
+ROUTER's. Nobody aimed anything, and 51.2 is why: a drag no longer pins, so a board built
+entirely by dragging carries no `routes` entry at all.
+
+That is decision 4's alternative, observed rather than argued. Aiming did not become rare
+enough that a mark stays quiet; it became rare enough that the mark is EMPTY.
+
+**What it does not settle, stated because the sample is one board.** That board was built to
+exercise placement rather than to design a system, so it is evidence about what a drag
+PRODUCES, not about what a designer WANTS. The corpus's one aimed edge was typed into YAML by
+hand, never drawn. Whether people would aim edges deliberately once the gesture is
+discoverable is a question about a behaviour nobody has yet, and no board in this repository
+can answer it. **Re-ask when a real board carries a pin somebody put there on purpose** —
+that is a sharper trigger than the one this item was re-opened on, and it is the same shape:
+wait for the evidence rather than for the calendar.
 
 **What the deferral got right, and it is the reason the M is now the answer rather than the
 XS:** it predicted that once a drag stopped pinning by default, pins would become rare and
