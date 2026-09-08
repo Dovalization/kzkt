@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { GRID_STEP } from "@/board/grid";
 import {
   drawnNodeBounds,
   nameAnchor,
@@ -162,12 +163,19 @@ describe("the body", () => {
   });
 
   it("has four rows, and a service fills all of them", () => {
-    // `replicas` plus the three figures any archetype has to show. It was five while the
-    // status was a row, and the card was 144 to hold it — the status moved to the badge row,
-    // where it was already a disc eight units below the row restating it, and the card came
-    // back to 120. Which is what it was before any of this.
+    // `replicas` plus the three figures any archetype has to show. Every archetype's
+    // declared list fits in that: `HELD` and `P99` are alternatives rather than additions,
+    // so a fifth row would be empty on every card.
     expect(cardBodyLayout(AT).rows).toHaveLength(4);
-    expect(NODE_FOOTPRINT.height).toBe(120);
+  });
+
+  it("is 144 tall so its half lands on the grid", () => {
+    // A card is centred on its coordinate, so what has to divide is the HALF. At 120 that
+    // was 60, which only the finest rung divides; at 144 it is 72. The extra 24 is held
+    // for the crest rather than spent on a row — see `BODY.crestClearance`.
+    expect(NODE_FOOTPRINT.height).toBe(144);
+    expect((NODE_FOOTPRINT.height / 2) % GRID_STEP).toBe(0);
+    expect((NODE_FOOTPRINT.width / 2) % GRID_STEP).toBe(0);
   });
 });
 

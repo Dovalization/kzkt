@@ -111,16 +111,18 @@ starter:
       fanout: 1
       carries: [read]
   # See `checkout-fanout.yaml`: 240 is `FALLBACK_SPACING` and every value is a
-  # multiple of the 24-unit grid step. Rows at 168 rather than 240 because no
-  # edge here runs diagonally past a column, so the tighter pitch costs nothing.
+  # multiple of the 24-unit grid step. Rows at 240 rather than 168: a node draws
+  # 199 units tall once its name and marks are counted, so the tighter pitch had
+  # the rows overlapping before an edge was drawn — measured at −31 in
+  # `testbeds/node-stability.ts`. 240 leaves 41.
   layout:
     client: { x: -576, y: 0 }
-    cdn: { x: -288, y: -168 }
+    cdn: { x: -288, y: -240 }
     edge: { x: -288, y: 0 }
     feed: { x: 0, y: 0 }
-    graph: { x: 288, y: -168 }
+    graph: { x: 288, y: -240 }
     posts: { x: 288, y: 0 }
-    authors: { x: 288, y: 168 }
+    authors: { x: 288, y: 240 }
 
 # 4,000 rather than 2,000, for the same reason `feed` is eight rather than four:
 # at the old figure the hot partition tops out at 84% across the whole slider,

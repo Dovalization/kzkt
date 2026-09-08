@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { layeredLayout } from "@/board/auto-layout";
+import { drawnNodeExtent } from "@/board/node-frame";
 
 import type { Design, Edge } from "kzkt/design/design";
 
@@ -191,7 +192,10 @@ describe("properness", () => {
 });
 
 describe("separation", () => {
-  const NODE_HEIGHT = 175;
+  // Derived rather than pinned: what a node reserves is `drawnNodeExtent`, and a test that
+  // restates it is a test that has to be edited whenever the card changes rather than one
+  // that says what the layout owes.
+  const NODE_HEIGHT = drawnNodeExtent().height;
   const GAP = 24;
 
   it("spaces two nodes by what they draw, plus the gap", () => {
@@ -206,8 +210,9 @@ describe("separation", () => {
   it("spaces a node from a bend by less, because a bend is a line", () => {
     /*
      * The whole reason there is no row-spacing constant. A bend reserves a line
-     * and a node reserves a card, so `(h₁ + h₂) / 2 + gap` is 199 between two
-     * nodes and 111.5 between a node and a bend. One constant cannot be both.
+     * and a node reserves a card, so `(h₁ + h₂) / 2 + gap` is one thing between two
+     * nodes and half that plus the gap between a node and a bend. One constant
+     * cannot be both.
      */
     const { down, routes } = laid(
       ["a", "b", "c"],

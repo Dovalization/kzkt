@@ -70,14 +70,24 @@ old edge was. A panel that never takes the space cannot leave a hole in it.
 
 Ten layouts were drawn on the board's own ground at true proportion, every one showing the
 same saturated app server so that only the layout varied. The direction that came out is
-**portrait, with the kind icon cresting the top edge, and the card held at 192 × 120**.
+**portrait, with the kind icon cresting the top edge**.
 
-**Holding at 120 is what makes it cheap.** Three heights were drawn — 168, 144, 120 — and
-height came almost entirely from how much header the crest had to clear. Pushing the mark
-further out shrinks the clearance without weakening identity, since the icon stays 58 units
-across in all three. At 120 the card is the height it already is: no starter layout moves,
-nothing is re-measured, and the largest cost of going portrait disappears. It buys that by
-dropping the kind LINE — the crest's colour already says it — and tightening the rows.
+**The card is 192 × 144** _(changed from 120 on 2026-09-07)_. The study held it at 120 on
+the argument that the card was already that height, so no starter layout moved and nothing
+was re-measured. That was the cheap answer rather than the right one: a card is CENTRED on
+its coordinate, so what has to land on a grid line is the half — and 60 is divided only by
+the finest rung of the ladder, where 72 is divided by two of them. `grid.ts` records the old
+asymmetry as the reason 24 was chosen on feel rather than on alignment.
+
+**The 24 units that bought are the crest's**, held as `BODY.crestClearance` rather than
+spent on a row. Nothing wanted a row: `HELD` and `P99` are alternatives rather than
+additions, so no archetype declares more than three effective figures and a fifth row would
+be empty on every card. Reserving it instead is what lets the crest dip into the card
+without taking anything off the body.
+
+Two starters were re-laid with it. `feed.read-path` and `ingest.write-path` were authored at
+168 between rows against a node that now draws 199 tall, so their names and marks overlapped
+before an edge was drawn — measured at −31. Both are at 240 now, which leaves 41.
 
 **What the face carries.**
 
@@ -90,19 +100,17 @@ dropping the kind LINE — the crest's colour already says it — and tightening
 | Finding marks     | below the card, as now                      | no                  |
 | Three figure rows | the mechanism                               | yes                 |
 
-Today `ROWS = 4` with row zero reserved for replicas, which `node-labels.ts` calls a
-fixed-slot guarantee because `stepperLayout` pins its plates there — so a service asks for
-four figures and shows three. Freeing that row and giving the crest identity leaves **three
-figure slots, and everything else is furniture.**
+`ROWS = 4` with row zero reserved for replicas, which `node-labels.ts` calls a fixed-slot
+guarantee because `stepperLayout` pins its plates there. **That row stays**, now that the
+crest has room of its own — three figures and the count, which is what the card already
+shows and what every archetype actually declares.
 
-**The freed row pays for the crest, not for a fourth figure.** The body budget is fixed by a
-runtime throw at `NODE_FOOTPRINT.height − METER.height`, and three rows without the divider
-leave about 30 units — very nearly what the crest needs to dip into the card. The two are
-competing for the same space and the crest wins: identity at a glance, and at low zoom, is
-what the board lacks.
+**Where the count goes is OPEN again**, and it is worth knowing why rather than reading the
+next paragraph as settled. It was moved to the label line on 2026-09-07 because the crest
+needed the body row it occupied; the taller card gives the crest its own 24, so the move is
+no longer forced. What follows is the reasoning if it is wanted anyway.
 
-**The count goes on the LABEL LINE, in the slot the type icon vacates** _(decided
-2026-09-07)_. This is a swap rather than an addition — `[icon] [name]` becomes
+**The count on the LABEL LINE, in the slot the type icon vacates.** This is a swap rather than an addition — `[icon] [name]` becomes
 `[×6] [name]` — and it is the seventh placement the count has had. `stepperLayout` records
 the six that failed, and the crest is what changes the verdict on the closest one: leading
 the label line was called "correct, but it made the line three things long", and with the

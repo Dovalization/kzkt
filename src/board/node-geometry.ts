@@ -83,8 +83,19 @@ import type { Point, WorldRect } from "./projection";
  */
 export const LABEL_HEIGHT = 18;
 
-/** Four minor grid cells wide, two and a half tall. */
-export const NODE_FOOTPRINT = { width: 192, height: 120 };
+/**
+ * Eight minor grid cells wide, six tall — and the point is the HALF of each.
+ *
+ * A card is centred on its coordinate, so what has to land on a grid line is 96 and 72,
+ * not 192 and 144. At 120 the half was 60, which only the finest rung of the ladder
+ * divides, so a card's top and bottom edges sat off every line the board draws.
+ * `grid.ts` records that as the reason 24 was chosen on feel rather than on alignment;
+ * at 144 the choice is available on both.
+ *
+ * The 24 units this added to the card are held at the top of the body — see
+ * `BODY.crestClearance`. `docs/UI.md` §2.
+ */
+export const NODE_FOOTPRINT = { width: 192, height: 144 };
 
 export const nodeBounds = (position: Point): WorldRect => ({
   minX: position.x - NODE_FOOTPRINT.width / 2,
@@ -320,6 +331,15 @@ const BODY = {
    */
   rows: 4,
   /**
+   * Held at the top of the body for the icon that crests the card's edge.
+   *
+   * The card went from 120 to 144 so its half-dimensions land on the grid, and this is
+   * where the 24 units went. It reads as a top margin until the crest is drawn into it,
+   * which is the one thing on the card that needs room OUTSIDE the rows — every figure
+   * the registry declares already fits in four. `docs/UI.md` §2.
+   */
+  crestClearance: 24,
+  /**
    * Between the reading rows. Deliberately TIGHTER than `dividerGap`, so the space around
    * the rule is the widest gap in the body — a divider with the same air either side as the
    * rows have between them reads as one more row rather than as a boundary.
@@ -346,6 +366,7 @@ const BODY = {
     // Row zero, the rule and its two gaps, then the readings — `rows - 2` gaps between
     // them, because the gap that would have followed row zero is the divider's.
     return (
+      this.crestClearance +
       this.padTop +
       this.rowHeight * this.rows +
       this.dividerGap * 2 +
@@ -399,7 +420,7 @@ export const cardBodyLayout = (position: Point): CardBodyLayout => {
 
   // Downward from the card's own head, because the meter is at the foot now. Every y
   // falls as its index rises, and `padBottom` is what clears the bar below.
-  const firstY = card.maxY - (BODY.padTop + BODY.rowHeight / 2);
+  const firstY = card.maxY - (BODY.crestClearance + BODY.padTop + BODY.rowHeight / 2);
 
   const rows = Array.from({ length: BODY.rows }, (_, index) => {
     // Row zero sits above the rule; everything after it is pushed down by the two gaps
