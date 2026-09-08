@@ -74,3 +74,36 @@ off the database is that autosave is debounced and writes only on a change.
 - `prisma/schema.prisma` has one model fewer, with a migration.
 - No route but the menu and `/sign-in` renders without a session, and nothing in the app
   asks whether you are signed in.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 26 — a scenario attempt dies with the tab, and needs an account first
+
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/26-a-scenario-attempt-dies-with-the-tab.md`.
+
+An `Attempt` holds a design, a workload and a registry version — Design data, which invariant
+12 v3 leaves nowhere durable to live. It could have earned an exception and does not; what is
+lost is comparing against your own past attempts, and that is not worth a table surviving the
+demolition for it alone.
+
+**Most of the phase was deletion, because the signed-out path already was this.** Its own
+comment said so: submit computes a verdict, reveals it, appends to React state, persists
+nothing. So the other branch went, along with the apparatus that bridged between them —
+`pending-attempt.ts`, the `sessionStorage` handoff carrying an attempt across the OAuth round
+trip, and the whole sign-in-to-save flow it served. `CLAUDE.md` names that file as the
+canonical example of storage invariant 12 permits; it survived because it bridged to
+something durable, and with the far side gone it was a bridge to nowhere.
+
+**The scenario exemption went too, asked mid-phase and decided.** `/scenarios` ran
+unauthenticated by design (MILESTONE-9 step 4, arrived at over two passes) and now does not.
+What stays public is `/` — the menu that names the product. **The app's own work needs an
+account; describing that work does not.** The public list is written to grow: the share-link
+viewer is already decided and unbuilt.
+
+`isSignedIn` went with it everywhere — `Workspace`, `CanvasProviders`, `DesignProvider`,
+`AttemptProvider` — since no route can render without a session any more. That corrected a
+comment in `canvasHarness` claiming the flag kept stories off the database: it gated the
+scenario branch of two effects, and the harness mounts a design scene, which neither applied
+to. What actually keeps a story off the database is that autosave writes only on a change.

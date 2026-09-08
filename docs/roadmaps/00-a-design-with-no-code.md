@@ -355,3 +355,22 @@ saturate is actually fun to poke at. Everything downstream is elaboration on
 that being true.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 0 — Scaffold (done)
+
+Vite + TypeScript strict + PixiJS v8 + React 19 + Zustand + Vitest. Full source
+layout, registry directories, three seed component definitions, and the layer
+boundaries enforced from the first commit rather than added later.
+
+_(Vite was replaced by Next.js in Phase 1.5. Left as written — this is what was
+built at the time.)_
+
+The pitched-camera projection landed here rather than in Phase 1, because every
+view derives its screen geometry from the projector — retrofitting that onto a
+transform-based renderer is a rewrite, not a refactor.
+
+Boots to an empty dark board whose grid converges to a real vanishing point.

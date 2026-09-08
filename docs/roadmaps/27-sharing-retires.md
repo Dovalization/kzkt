@@ -313,3 +313,39 @@ opens for its owner with no share control, the history panel still names who mad
 the one design this developer held a viewer grant on 404s.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 27 — sharing retires, and a design is one person's
+
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/27-sharing-retires.md`. ~1,800 lines out across 14
+files, one Prisma model, two enums, two columns. Phase 14 made a design a shared document; this takes it back, so the
+phase that moves designs into git has one owner to move rather than a many-to-many grant to
+translate.
+
+**A strict narrowing — nothing new was built.** Every mutation goes back to owner-only, which is
+what shipped before Phase 14.
+
+**It runs before Phase 35, not after.** `docs/evidence/scope-demolition-2.md` argued in
+2026-08-19 that sharing should retire before repo-connect, "because running it after would mean
+building forge-permission plumbing for a surface that is being deleted." Repo-connect shipped,
+so the sentence now points at 35: roughly a third of the reads Phase 35 has to translate into
+git are about sharing, and the answer for every one of them is _gone_.
+
+**The access change itself is one line.** `getDesign` widens its `where` to include
+collaborators and public visibility; narrowing it to the owner IS the security change, and the
+rest of the phase removes the surface that made it worth having. `listDesigns` was already
+owner-only, so a shared design never appeared in anybody else's list — reaching one always
+meant holding the URL.
+
+**`withAuthors` goes with it, and that is not a reversal of Phase 16's disclosure decision.**
+It was scoped as a bet on Phase 38 reviving a non-owner reader, and there is no bet: `history.ts`
+is deleted whole at Phase 35, so the parameter lives one phase either way, and Phase 38's reader
+would be reading a git history through a pull request rather than calling `listHistory`. The
+rule is not being reversed — its subject is being removed, and a design after this phase has
+exactly one reader, who is the person who edited it.
+
+Also the last of Phase 36's three outstanding prerequisites, and the last consumer of Resend,
+which the magic link's retirement at Phase 25 left behind.

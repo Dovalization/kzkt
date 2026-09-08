@@ -282,3 +282,53 @@ repositories and agreed they are right — and takes both migration scripts with
 that reads a table that does not exist is a file that reads as usable and is not.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 34 — out of Postgres
+
+**Built 2026-08-26. Closed 2026-08-30, because its subject went at Phase 36** — Postgres, the
+three databases, the migration step and the four Prisma packages, and with them the thing this
+script read from. A deadline that has passed is not an open item. Full breakdown in
+`docs/roadmaps/34-out-of-postgres.md`. The
+designs in the table become designs in git repositories, with their history intact. All four
+replay exactly. One is worth a remote — `KZKT realtime path` — and it is held on disk rather
+than pushed, because a migrated design should be READ on the board before its history goes
+somewhere permanent, and the surface that shows a history is Phase 37. Nothing is deleted by
+waiting: the rows are still there and the script is deterministic.
+
+**It is a script, not a feature**, and the constraint that decided it is the plainest kind:
+there is one user, and building a product surface for an audience of one is building the wrong
+thing. `scripts/migrate-traffic-segments.ts` is the precedent.
+
+**Smaller than the arc's L.** The table said "migration, and retarget-on-push", and Phase 33's
+publish IS retarget-on-push — so half of it already shipped.
+
+**Real git, on a real disk.** A Node script cannot write to IndexedDB, which rules out a
+browser repository and then turns out to reveal that the browser was never the right
+destination: `git init`, write, commit, and `git push` sends it wherever. Strictly better than a
+copy that is durable in one profile and needs publishing to become durable at all.
+
+**146 history entries become 146 commits.** The labels are already human sentences, because
+Phase 15 made every mutation a `Command` with a hand-authored one and Phase 16 persisted them;
+discarding that at the moment it finally becomes a git history would throw away the thing that
+makes this better than an export. `created_at` becomes the commit date, and an undo becomes a
+commit that says it undid something, because that is what happened.
+
+**Nothing is stamped into the file, because git already has the field.** `docs/reference/FORMAT.md` §5.2
+reserves `meta.writtenBy` for a schema migration and these designs never changed format, so the
+provenance goes where it is a fact about — the commits. The author is the person who made the
+edit; the committer is the script, which is what `git am` and `git rebase` use the split for.
+
+It reads and never deletes. Phase 35 drops the tables, after somebody has looked at the
+repositories and agreed they are right — and takes both migration scripts with them, since one
+that reads a table that does not exist is a file that reads as usable and is not.
+
+**Which makes one thing a prerequisite of Phase 35 rather than of Phase 37: the kept design has
+to be pushed and opened on the board first.** Step 2's acceptance names the Commits tab, Phase
+37 waits for Phase 35, and Phase 35 is the deletion — read literally that checks the destination
+after removing the source. It resolves because the acceptance is two claims: whether the design
+on the board is the design that was in the table is answerable today, and only whether its
+history is legible needs a new surface. `git log` answers the second meanwhile.

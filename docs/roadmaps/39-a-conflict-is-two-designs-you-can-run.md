@@ -521,3 +521,89 @@ own CI exists to keep invalid files out. It is in the milestone because the esca
 anybody would find.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 39 — a conflict is two designs you can run
+
+**Built 2026-08-27, reopened 2026-08-28, rebuilt, and closed 2026-08-30** — all four steps of
+the reopened section are in the tree: `findMergeBase`, `toChangeset`, replay from the base, and
+`isDisjoint` for the second provable sentence. The constraint below — "there is no merge
+base and there cannot be" — was falsified by Phase 39.5, which is the phase that came after it: the
+working copy clones instead of snapshotting and the push sends a packfile instead of replaying, so
+the two histories share commits and `findMergeBase` returns one. `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`'s last
+section has the four steps and what a real divergence changed about them, and the headline is not a
+new answer. **It is that replay stops depending
+on the tab** — `replayOntoTheirs` replays the SESSION's command log, a reload empties it, and
+meeting a conflict almost always means a reload, so the third answer is usually not on offer. A
+changeset derived from the base comes out of the repository rather than out of memory. Second, it
+converts the heuristic this phase rejected into a computation: whether two changesets touch
+disjoint elements is a set intersection over ids, not a resemblance. **The half that survives
+falsification is the half that never depended on it** — this is still not a git merge, because a
+design file has no reader who could resolve a conflict marker, and markers would stop it parsing
+at all.
+
+**Verified on a real repository, and the walkthrough changed two labels.** An edit, a local commit,
+a rejected push, a RELOAD and a sync — the case where the third answer used to disappear — replayed
+onto the remote's version and pushed a commit holding both sides' work. A replayed edit's label
+reaches the commit-message draft, so `toChangeset` takes a namer rather than printing a uuid at
+somebody; and the dialog's node line is a clause per non-zero count instead of "0 nodes behave
+differently, 1 are only in theirs". A working copy whose file will not parse is still a dead end —
+the parse happens before the binding that could fetch a good version mounts — which is not new and
+is written down where it was found.
+
+**Built 2026-08-27.** Full breakdown in `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`, which has what the build changed —
+one guard, `hasReplayable()`, because replaying an empty history onto theirs IS take-theirs and
+would have said `0 replayed, 0 dropped` while discarding a version somebody chose to keep. The
+spine's next after 38, and reachable now for a reason 38.5 created: a sync button is a thing somebody presses, so the
+refusal behind it is a thing somebody meets. Today that refusal is one sentence and no exit — it
+does not say what differs, whether the difference matters, or offer anything but giving up on
+agreeing.
+
+**The constraint was proved before the scope.** There is no merge base and there cannot be: the
+working copy's history is snapshots, a push REPLAYS commits through the provider API and mints new
+shas, so the two histories share no commit by construction. **So this is not a git merge and must
+not present itself as one** — no three-way, no markers, no `ours`/`theirs`, all of which name an
+ancestor that does not exist. Two complete designs instead, which is a comparison this app is
+unusually well equipped to make.
+
+**Four of the five pieces are already in the tree**, which is the argument for the shape rather
+than a coincidence: `readRemoteDesign` for their bytes, `diffDesigns` for what differs,
+`compareSolves` for what the difference DOES, and `store.rebase` — which already replays this
+client's edits onto a newer document and reports what dropped, has exactly one caller, and was
+built for a problem that no longer exists in that form.
+
+**Three decisions taken the same day, with the code in front of us.** The comparison is a DIALOG,
+because `fix-preview.tsx` already solves two designs and renders `compareSolves` as readings with
+the action in the footer — and both designs are runnable without a second board, since `solve()`
+is pure and cheap, so the figures ARE the run. Two boards is technically open (both stores are
+per-instance factories) and costs two WebGL contexts to halve the width of a 192×120 node face; a
+third bottom-panel tab is what 38.5 spent a phase learning not to build.
+
+**The tool speaks only when the computation settles it**: one sentence, on the condition that
+`rebase` drops nothing AND `compareSolves` finds no behavioural difference. Every other case gets
+the figures and no advice. The rejected version ranks all three every time using which edits
+"look" independent — a heuristic dressed as an answer, on a decision that can lose work. **A claim
+derived from a computation is defensible; one derived from a resemblance is not**, and the
+difference is invisible in the UI, which is why the line is drawn in the code. It costs the cases
+where the tool knows something useful and stays quiet; the trade is that when it speaks it is
+right.
+
+And **"keep mine" pushes**, because the point of keeping is that the work survives somewhere — a
+local-only branch survives in one browser, which 38.5 made the panel say out loud.
+
+**A second round settled the three that replaced them, and one was a finding rather than a
+choice.** "Take theirs" destroys less than it sounds: `fastForward` commits on top of HEAD, so
+unpushed COMMITS survive as ancestors and `markPushed` stops them being replayed — what is lost is
+UNCOMMITTED work. So it is refused while the tree is dirty rather than confirmed, which is the rule
+branch-switching already follows, in the same words. Removing the loss beats confirming it, and it
+avoids a dialog inside a dialog.
+
+"Keep mine" names the branch from the branch — `main` → `main-local` — because in a conflict the
+work is already committed, so the commit-subject rule the Branch button uses has nothing to derive
+from and yields `work`. And the dialog opens **only** on divergence: all three of its actions
+assume something to reconcile, so a deliberate "compare with remote" would be a mode where every
+one of them is greyed. That is a different, read-only feature, scopeable when there is evidence
+rather than a guess.

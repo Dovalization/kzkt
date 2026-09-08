@@ -481,3 +481,39 @@ leaves behind, named rather than fixed: the engine is pure and tests beautifully
 is Pixi and cannot, and the React layer between them has no stance yet.
 
 681 tests, up from 655. Phase 4 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 4 — A scenario becomes a loadable problem
+
+**Closed 2026-08-05.** Full task breakdown, decisions and acceptance criteria in
+`docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md`.
+
+Narrower than this phase's name once promised. A picker seeds a fresh scene from a
+`Scenario`'s workload; its SLOs grade live against `solve()` output, the same way team
+mode's findings already stream live; one real scenario ships in `registry/scenarios/` to
+prove the pipeline against something that isn't a fixture. `Scenario` has been a complete,
+unimported schema since Phase 0 — this phase is almost entirely wiring, not invention.
+
+| Step                                         | State |
+| -------------------------------------------- | ----- |
+| 0. Registry — scenario validation            | done  |
+| 1. Author one scenario                       | done  |
+| 2. Solve input — scenario overrides workload | done  |
+| 3. SLO readout                               | done  |
+| 4. Brief and requirements surface            | done  |
+| 5. Entry point — the picker                  | done  |
+| 6. Corpus and tests                          | done  |
+
+Step 5 came out wider than scoped. "An item beside new design" would have put bundled
+registry content behind a login, since `/designs` redirects a signed-out reader to
+`/sign-in` — so scenarios took routes of their own, `?design=` became `/designs/[id]`, and
+`/` became a menu rather than a canvas. The gate decision was overturned on the record
+rather than worked around.
+
+The withhold-until-submit practice-mode gate and the guided `beats` sequence — what the
+phase's original one-liner actually described — are decided out at the gate and split into
+**Phase 4.5**, the same way Phase 3 split off 3.5 rather than let a phase's closing date
+quietly redefine what it shipped.

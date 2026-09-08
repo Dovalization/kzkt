@@ -224,3 +224,56 @@ The cost to carry: losing ten minutes of work to a stray reload is a worse exper
 anything local-only mode had. That makes the arc's `dirty` sync state load-bearing rather
 than decorative — an unsaved design has to say so loudly, and this is the phase that gives
 that state its reason to exist.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 29 — the forge identity
+
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/29-the-forge-identity.md`. It settles the two
+questions the scoping pass left open, and one of them dissolves the other exactly as that
+note predicted.
+
+**Which credential: a GitHub App, and two tokens split by what they act AS.** A
+user-to-server token for anything acting as the USER — designs, commits, PRs — because a
+commit has to say the user wrote it, which is Phase 16's authored history translated rather
+than dropped, and an installation token authors as a bot. An installation token for what the
+App does alone: Checks, webhooks, neither of which has a consumer yet.
+
+An App rather than the OAuth App we had, and the deciding argument is the permission prompt:
+an OAuth App writing to a private repository needs `repo`, which grants **every** repository
+the user can reach. An App is installed per repository and the user chooses.
+
+**What backs the KV layer: nothing, because nothing needs it.** The reason the arc gave was
+"App refresh tokens", and the token rides the encrypted JWT instead — already
+`strategy: "jwt"`, already server-only (this app has no `SessionProvider` and no
+`useSession` anywhere), already durable across deploys. The other two reasons are real and
+belong to later phases. **Phase 29 was M and is S.**
+
+**Both gate questions were answered the same day**, and they turned on one checked fact:
+GitHub lists `POST /user/repos` as `administration` · write · **UAT only**. So an App can
+create the draft repository — as the user, which vindicates the token split — and the
+permission it costs reads as "can create and delete your repositories", the alarming prompt
+an App was chosen to avoid. **KZKT never creates a repository**; the user picks or makes one,
+and the App asks for `contents: write` alone. Shape A is amended in `docs/evidence/git-native.md`.
+
+That made zero repository grants the NORMAL first state rather than an edge case, so the
+empty state is the onboarding screen. And it surfaced the risk upstream of both: sign in →
+install → choose repositories → New design → canvas puts a permissions dance in front of the
+thing that makes the product good. **A signed-in user now reaches the canvas immediately**,
+on a design that lives in the browser session until "Save to a repository" gives it a home —
+which needs no invariant-12 change, because that invariant's own test asks whether the tool
+works across a reload with no account and both halves fail here. It is not the local-only
+mode Phase 9 killed, and the milestone says why at length, because from a distance they look
+alike.
+
+The refresh rules live in `git-provider-identity.ts` rather than in the `jwt` callback, because
+`tests/stubs/auth.ts` replaces `@/shared/infra/auth` wholesale — anything with a decision in
+it written there is untestable by construction.
+
+A mutation survived and was worth chasing: removing the absent-expiry guard from `isStale`
+left every test passing, because `undefined - 60000` is `NaN` and `NaN <= now` is false. The
+behaviour was right by accident. `isStale` is three refusals now rather than one expression
+that happened to work, and the test says plainly that it pins the behaviour and cannot pin
+the guard.

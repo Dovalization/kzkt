@@ -435,3 +435,37 @@ never been shown.
 1567 tests, 214 stories. Phase 32 is closed.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 32 — the working tree: git in the browser
+
+**Closed 2026-08-25.** Full breakdown in `docs/roadmaps/32-the-working-tree.md`. A real repository in the
+browser — `isomorphic-git` over `LightningFS` over IndexedDB — and with it the deletion the
+phase existed for: Phase 31's debounce, floor, `wip:` messages and WIP-versus-checkpoint
+split are gone, because all of them were scaffolding around a missing filesystem. There is
+no timer anywhere in the replacement.
+
+**Verified against a real repository, which found what 1556 green tests could not.** A
+reload silently destroyed uncommitted work: the working copy was preserved and the store —
+seeded from the SERVER's copy — was written over it one line later, after which the header
+reported "Pushed" over work that no longer existed. `fake-indexeddb` cannot model a reload.
+It can model the situation, and that test exists now.
+
+**`statusMatrix` is unusable here and the reason generalises.** It reads a file's oid from
+the index whenever stats match, comparing mtime at second granularity without git's
+"racily clean" re-check — so two writes in one second with the same-LENGTH contents are
+invisible. `replicas: 2` becoming `replicas: 3` is exactly that shape, which would have made
+designs uncommittable while the disk plainly disagreed. `changes` hashes the working tree
+and consults no index.
+
+**Step 3's acceptance was written strictly and earned it.** Asserting the bundle against
+real `git` rather than our own reader caught a missing `HEAD` ref that `isomorphic-git`
+would have read back perfectly, and that `git clone` could not use at all.
+
+Invariant 12 keeps its meaning and loses its mechanism: "IndexedDB is gone from the
+codebase" was true from Phase 9 until this phase, and the invariant's own test — would this
+storage let somebody use the tool across a reload with no ACCOUNT — is untouched, because
+`proxy.ts` still gates every route.

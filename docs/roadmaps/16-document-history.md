@@ -355,3 +355,59 @@ regenerated rather than followed by a rename, since it had only ever run on two 
 running both, not remembered. Almost all of the growth is in `tests/db/`, which is where a
 phase about persistence and authorization ought to put it, and which `pnpm check` does not run.
 Phase 16 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 16 — Document history: persisted, authored, revertible
+
+**Scoped and closed 2026-08-11.** Full breakdown in `docs/roadmaps/16-document-history.md`. Depends on
+Phase 15.
+
+Two mechanisms, deliberately not one. **Undo is personal** — Ctrl+Z touches your own commands,
+and Phase 15 owns it. **Document history is the record** — ordered, authored, shared,
+persistent, readable by anyone with access, and the owner can revert to any point regardless
+of who made the edits in between. Conflating the two is what made the realtime scoping hard;
+separating them is what made it tractable.
+
+Revert falls straight out of Phase 15 rather than needing a mechanism: it is a `batch` of
+inverses in reverse order, which is an ordinary forward command, so it lands in the record as
+its own authored entry and is itself revertible.
+
+**Sequenced before realtime on purpose.** Phase 14 already shipped collaborators, so two
+people can edit the same design today — sequentially, with no record of who changed what. The
+audit trail should exist before simultaneous editing makes edits collide.
+
+**It reverses "the session's edit history is not persisted"**, settled 2026-08-02 as ADR-023,
+with a "revisit if it actually bites" attached. It bit:
+a shared document with no record of who changed it is a different product from a private
+scratchpad, and Phase 14 made it shared.
+
+**What shipped, and the three places the scope was wrong.**
+
+The gate expected a length bound and got none. Commands are 81–314 bytes, so ten thousand
+edits is about five megabytes — storage was never the constraint, and a bound would have cost
+three real complications for a problem nobody has. **The READ is bounded instead**: the panel
+pages, and the store seeds a 200-entry window. That is where the snapshot interaction the
+original decision worried about actually turned up.
+
+The gate also did not ask three questions it had to. `logPosition` is per-session in Phase 15
+and has to be per-document, which is why the store now seeds from the persisted log. Seeding
+the whole log is too much to send, which is why it seeds a window — and a window means
+`designAt` can no longer assume `history[0]` is position 1. And a client holding a window
+cannot build inverses for entries outside it, so **revert is computed server-side** and handed
+back as a command to dispatch.
+
+**One correction found by the verification step.** The window was justified — here, in
+`store.ts`, and in a commit message — on the grounds that `history` is copied on every
+dispatch. Measured, that copy is 0.0067 ms per dispatch at five thousand entries, which is
+nothing: the copy is of pointers. What the window actually saves is the page payload, 1.4 MB
+against 29 KB for a ten-thousand-entry log. The wrong reason would have pointed the next
+person at the edit loop, where there is nothing to win.
+
+A second thing the phase added that the scope did not name: **a save carrying history entries
+also carries the log tip it was computed against**, and a mismatch refuses the whole save.
+Not a merge — declining to write a log whose replay would not produce the stored design,
+which is the property revert depends on. Reachable today, since Phase 14 shipped
+collaborators.

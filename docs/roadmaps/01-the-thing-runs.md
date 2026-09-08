@@ -541,3 +541,49 @@ enjoys is to never phrase the question as one that could come back no.
 Phase 2 is unblocked: retries, timeouts, and the fixed point.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 1 — The thing runs (done)
+
+**Goal:** drop a client, an app server and a database on a canvas, turn traffic
+up, and watch the database saturate. No retries, no rules, no AI, no scenarios.
+Full task breakdown and acceptance criteria in `docs/roadmaps/01-the-thing-runs.md`.
+
+| Step                                                   | State |
+| ------------------------------------------------------ | ----- |
+| 1. Registry loading                                    | done  |
+| 2. Scene state and commands                            | done  |
+| 3. Canvas — pan, zoom, marquee, insertion menu         | done  |
+| 4. Inspector — nodes _and_ edges                       | done  |
+| 5. Forward-pass solver, per-segment, with `Derivation` | done  |
+| 6. Traffic controls                                    | done  |
+
+Built in the order 2 → 3 → 5 → 4 → 6. Step 4's acceptance criterion is _"select
+an edge and change its fan-out, and the numbers move"_, which cannot pass before
+the solver exists; the numbering is left alone because it is referenced
+elsewhere.
+
+**Phase 1 is closed.** All six steps built, and the check that closes it answered
+yes on 2026-08-01 — see "The check between Phase 1 and Phase 2" below.
+
+## The check between Phase 1 and Phase 2 — ANSWERED YES, 2026-08-01
+
+**This was the whole bet.** Build a small design, turn the traffic up, and ask
+whether it is fun to poke at. If the answer had been no, the instruction was to
+stop and work out why before Phase 2, because everything downstream is
+elaboration on this loop being compelling.
+
+Answered by Guilherme, at the canvas: **it's fun.** Phase 2 is unblocked.
+
+Recorded verbatim and short rather than written up, because the value of this
+gate is that it was asked before the answer was assumed — not that the answer
+came with an essay. The mechanical half was never the question and was already
+met: at 5.5x the store reads 275% behind a red face, the app server is amber at
+61%, the bar reports 38.2% shed, and nothing stutters.
+
+Promoted out of the Phase 1.5 notes, where it read as a closing aside. It was a
+gate, and it was the only thing standing between a built Phase 1 and the most
+differentiated work in the project.

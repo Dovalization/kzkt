@@ -317,3 +317,52 @@ invariant 8 meant an arrange needed no new mechanism at all.
 
 Align-right aligns right **edges**, not positions. With equal-width cards the wrong version
 is pixel-identical to align-left, which is exactly the sort of bug that ships.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 44 — the board reads at every distance, and a chip that did not earn its place
+
+**Built 2026-08-28/29. Closed 2026-08-30.** Full breakdown in `docs/roadmaps/44-the-board-reads-at-every-distance.md`. Closes all three
+consequences `docs/evidence/design-doc.md` §2 had marked _"none of them captured yet"_ — and the first of
+them by disproving its own premise.
+
+**Three tiers, derived rather than chosen.** `shape` / `reading` / `detail` at zoom 0.7 and
+1.8, from the fact that the square-on projection makes one world unit exactly `zoom` pixels,
+so 11 units of body type is 7.7px at 0.7. `ZOOM_RANGE` tightened to `{ 0.3, 2.5 }`, where the
+floor is load-bearing twice over: `fitCamera` clamps, so the minimum zoom is also **the widest
+design that can ever be framed**.
+
+**The starters became systems** — four scenarios with real branching, coverage from 4 of 14
+components to 12, every figure re-measured. The column step went 240 → 288; the row step was
+widened too, dropped feed's framing from 1.14 to 0.96 for nothing, and was reverted. A chip
+runs its text horizontally however its edge is angled, so **x is the axis that buys room on
+both**.
+
+**`fanout` and `share` stay two fields, and the measurement is the record.** An artifact
+claimed they were one coefficient in two names, the user decided to merge them on that
+evidence, and the evidence was wrong: `edgeReach` reads `share` and deliberately not `fanout`,
+and reach gates the latency walk. One design solved twice with 0.005 in each field gives the
+same 5 rps downstream and a p99 of **49.09ms against 94.11ms**. Branching against batching.
+No format change.
+
+**The chip was built and is not shipping**, which is the most useful thing this phase
+produced. 25 of the corpus's 29 `fanout` declarations are `1`; the rule already states the
+fact with its repair attached; the effect is already drawn; and widening the starters had
+already fixed the complaint, as a comment written the same morning said out loud. The rule
+that replaces the bullet: **anything worth seeing on an edge already raises a rule.**
+
+**Both importers emitted no `layout`**, so every imported design was a single row — found by
+live-testing OTel against eleven services and 320 spans. `design/auto-layout.ts` gives both a
+layered placement; `fallbackPosition` stays exactly the safety net it describes itself as.
+
+**Arranging on a multi-selection** — six alignments, two distributions, arrange-by-flow — each
+a `batch` of `move`s, so eleven nodes tidy in one undo. Invariant 8 meant no new command.
+
+**Left open, deliberately.** Edge routing needs a sidecar the format does not have: `layout`
+is keyed by node id, and waypoints need either edge ids in the same record — which assumes one
+id namespace — or a new field. `docs/reference/FORMAT.md` is public API. And whether a rule's verdict may
+share an object with the document's own values stopped being a blocker once the chip was
+dropped; the precedent, for whenever it is asked again, is that `node-badges.ts` already does
+it and orders **by stability**.

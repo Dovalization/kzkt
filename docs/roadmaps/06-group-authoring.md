@@ -265,3 +265,46 @@ was wrong the moment this one did.
 exercised" gap independent of whether a shipped rule used either — which, now, one does.
 
 821 tests, up from 774. Phase 6 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 6 — Group authoring
+
+**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
+`docs/roadmaps/06-group-authoring.md`.
+
+`Group` (called `Container` when this phase was first scoped) had been schema-only since
+Phase 0: `NodePredicate.inGroup` and `EdgePredicate.crossesGroup` were implemented by the
+Phase 3 matcher and sat unreachable, because no rule declared either and nothing in the UI
+created a group or assigned a child to one. Scoping found the command layer, the diff and
+the content hash already treated a group as a first-class citizen — `setGroup` had been a
+working command since Phase 3.5, built for `DesignDiff` completeness rather than
+authoring — so most of this phase was the board affordance, the render treatment and the
+inspector panel, not new schema.
+
+| Step                                                          | State |
+| ------------------------------------------------------------- | ----- |
+| 0. Schema gaps — `removeGroup`, decide nesting for this phase | done  |
+| 1. Board — select, group, dissolve                            | done  |
+| 2. Render — the flat group panel                              | done  |
+| 3. Inspector — the group panel                                | done  |
+| 4. The rule — pick one, ship it                               | done  |
+| 5. Corpus and tests                                           | done  |
+
+Cmd/Ctrl+G groups two or more selected nodes; the board draws a rounded, flat panel
+behind the members — rounded is the one deliberate shape difference from a node's own
+square-cornered card, so a group's panel never reads as an oversized node under a camera
+with no side to extrude one into. `spof.replicas-share-deployment` is the first shipped
+rule to declare `inGroup`, closing the "implemented and never exercised" gap Phase 3
+left: a node with `replicas > 1` inside a `deployment`-tagged group, which needed no
+aggregation across siblings once the milestone's own phrase — "these replicas share a
+box" — was read literally as a claim about one node's own count.
+
+Nesting landed narrower than scoped: `setGroup` still accepts a group id in `children`,
+but no UI creates that shape, and the matcher stays direct-membership-only. `Group.tags`
+replaced a closed `kind` enum before this phase started building — see the entry above —
+and the visual vocabulary got a genuine correction to match: `CLAUDE.md` now says "flat
+group panels" rather than the pitched-camera-era "tilted group planes," since the
+square-on reversal (2026-08-03) made a tilted floor plane inexpressible on its own terms.

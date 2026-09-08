@@ -706,3 +706,62 @@ is a push and nothing else.
 makes that the only kind there is.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 33 — the workspace: several repos, and push
+
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/33-the-workspace.md`. Phase 32 shipped local
+branches and shipped push as the tail of `commit()`, and never joined the two. Scoping found
+four defects, all in one direction — **git's account of where work is and the app's account of
+it are two accounts**:
+
+1. **A commit on a local branch is pushed to the branch the design was opened at**, silently
+   and successfully, because `repository-binding.ts` reads `branch` off the home once at bind
+   time and never off HEAD. Work deliberately kept off `main` lands on `main`.
+2. **A failed push can never be retried.** `commit()` is the only caller of `commitDesign` and
+   returns early when there is nothing to commit, so the one state the risk section is about —
+   committed here and nowhere else — is the one with no action attached.
+3. **A second local commit never reaches the remote under its own message.** Push sends the
+   current document as one commit, which is indistinguishable from replay only while every
+   push succeeds.
+4. **The remote moving rebases the store and not the repository.** The file ends up right and
+   `refs/remotes/origin/<branch>` still points where the old remote was.
+
+The phase is those four, plus the two things Phase 32 recorded as deferred to it: **the
+workspace gets several repositories** — `workspace.ts` has had a `Map` and no consumer since
+Phase 32 — and **`scratch` becomes reachable**, a repository with no remote that can be given
+one afterwards, where publishing is `addRemote` plus a push and every local commit arrives
+with the message it was written with.
+
+Two decisions worth naming here. **No manifest**: git already stores the remote, the designs
+are the files, and the workspace is built by reading the disk rather than by keeping a second
+record that drifts. And **a partial push is a real state and is allowed** — push is N commits
+through an API that moves the ref each time, so the remote can hold a prefix; a retry resumes
+rather than restarts, which is better than squashing (loses the messages) or buffering (a rate
+limit throws away work that had already arrived).
+
+All four steps shipped, and the phase produced more defects than plan. **Four more came out of
+using it against a real repository**, which is now this project's habit: reconciling on open
+read the branch off the published snapshot rather than off HEAD, so a copy left on a local
+branch would have had the default branch's files written over it; `isomorphic-git` silently
+drops a config write whose variable name contains a digit, so a branch called
+`phase-33-branch-push` could be committed to and never pushed; a push sent a target the Server
+Action refused, about a field nothing reads; and publishing recorded its first commit as
+"Initialize repository" because `parentSha: undefined` meant both "I have no parent" and "this
+repository is empty".
+
+**Two more came out of writing stories**, which is the argument for the convention: the bottom
+panel's collapse control sat inside `role="tablist"`, and `isomorphic-git` needs a `Buffer` that
+Next supplies and Vite does not — under which a story asserting an uncommitted mark PASSED,
+because a half-created repository has a dirty tree too.
+
+**A repository holds many designs**, asked at the gate and confirmed. It was already true
+everywhere except publishing, which renamed a one-design local copy into "the working copy of
+acme/platform" and left two copies of one repository where a copy already existed. Publishing
+lets go of its local copy now: the commits are on the remote, so the design is an ordinary
+design in an ordinary repository. `forgetRepository` is how anything leaves a workspace, and it
+had to exist before any of this could be tidied — a workspace with no door accumulates whatever
+is put in it.

@@ -538,3 +538,84 @@ exercised. Verified by adding a fourteenth command and watching TypeScript rejec
 
 1031 tests, up from 985 at the phase's start — measured by checking out `f85fa0c` and running
 them, rather than by remembering. Phase 15 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 15 — Undo becomes an inverse command
+
+**Scoped and closed 2026-08-11.** Full breakdown in `docs/roadmaps/15-undo-becomes-an-inverse-command.md`. Not a feature —
+a refactor that turns `undo` from a cursor move over a replayed log into what every other
+mutation already is: a forward `Command`, appended once. `history` becomes append-only;
+`cursor` and branch-truncation go away.
+
+It exists because scoping the realtime work found the current design cannot survive a second
+editor, for two reasons. **Undo has no wire representation** — it is `cursor -= 1` plus a
+recompute, so there is nothing to send, and inventing an "undo happened" message means a
+second path through the relay, locks, autosave and the timeline forever. And **truncation
+destroys concurrent work**: `dispatch` does `history.slice(0, cursor + 1)`, so with a second
+person's commands in that array, undoing and then typing does not hide their edit, it erases
+it, and the two clients diverge permanently. With inverses neither problem needs handling —
+they stop existing.
+
+Split out as its own phase deliberately: it is fully testable single-player, and going into
+realtime with a known-broken undo model is how that work sprawls.
+
+**It reverses a considered decision in two places, quoted rather than paraphrased in the
+milestone doc.** Invariant 8 warns that "an ad-hoc inverse-operation stack gets you undo and
+then two rewrites" — the reading here is that the warning is against an inverse stack
+_instead of_ a log, and this keeps the single log with the inverse _in_ it, so undo stops
+being the one mutation that is not a `Command`. And `removeNode`'s own comment already
+predicted this change and priced it: "under inverse-op undo this command would have to carry
+the edges it swallowed, which is exactly the bookkeeping replay avoids." That cost is paid
+deliberately; what changed is that the comment was written when one person edited one design.
+
+**The gate is settled (2026-08-11).** `setParam`'s value is `number | string | boolean` with
+no way to say "remove this key", and invariant 3 forbids writing a resolved default — so the
+inverse of setting a param that was not there before has to remove the key. It gets a twelfth
+command variant, `unsetParam`, plus normalisation at the dispatch boundary, which turns a
+no-op edit into no command at all and a set-to-default over an existing key into an
+`unsetParam`.
+
+The candidate that had to be argued down was normalising inside `applyCommand` — delete the
+key whenever the value equals the resolved default — which is tidier and wrong. It needs the
+registry on the pure side, where the fence says _"definitions arrive as arguments"_, and more
+seriously it makes replay a function of registry version: the same log yields a different
+design once a default moves underneath it, which Phase 16's owner revert cannot tolerate.
+Keeping `applyCommand` registry-free is the property being protected.
+
+Scoping that gate meant reading every reader and writer of `node.params`, which turned up
+four live defects — `stream.log`'s `keySkew` authored as a 1–20 ratio against a solver that
+clamps to a 0–1 fraction (costing the component 92% of its declared throughput), `fix.ts`
+writing a literal `"shardCount"` key at a component that spells it `partitions`, a number
+field clamping nothing so `Infinity` can reach the content hash and silently kill autosave,
+and no corpus check anywhere relating a param to the `SolverField` it `affects`. Only the
+densification half is Phase 15's; the rest is separate work, and the `keySkew` correction is
+a solver number move.
+
+**What shipped, and the two places this scope was wrong.**
+
+The milestone prescribed deriving undo/redo state from the log by following
+`undoesLogPosition`. Building it found **both halves of that rule fail** — the first kills
+undo outright the moment you press redo, and the second offers to redo an edit long after a
+new one buried it. Reproducing today's behaviour by derivation needs an entry's polarity, the
+set of entries not reversed by a live reversal, and a scan of the trailing run; what shipped
+is the classic pair of stacks holding log positions, in the store rather than in the log,
+since which entries are in force is a question about a session and not about a document. The
+counterexamples are written into the milestone, because the rule that does not work is the
+plausible one.
+
+Eleven inverses became **thirteen**, both from the table under-specifying. `move`'s inverse is
+not "one field": `layout` is sparse the way `params` is, so undoing the first drag on a node
+has to remove a key — `unsetLayout`, `unsetParam`'s twin, and reachable on every node of every
+imported design. And the add-shaped commands needed an `index`, because restoring presence
+without position visibly reshuffles a board whose unpositioned nodes fall back to
+`fallbackPosition(index)`.
+
+Two Done-when criteria were **amended rather than met**, and are recorded that way.
+"No code path truncates `history`" is not what shipped — coalescing still rewrites the tip
+entry in place, which is a rewrite by definition and a behaviour this phase kept; what holds
+is the narrower claim that no entry which was ever a separate action is discarded. And "a
+no-op edit no longer moves the content hash" outlived the content hash, which was dropped
+mid-phase; `canonicalDesignForm` stands in its place.

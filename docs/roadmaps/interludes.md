@@ -1063,3 +1063,372 @@ SQL store now carry its 2× — the same properties at a new level — and the s
 p99 went from 89ms to 117ms, which is the one figure a user would notice.
 
 ---
+
+---
+
+## Phases 19–43 — the arc, decomposed
+
+**Scoped 2026-08-19.** Twenty-five phases. `docs/evidence/git-native.md` carries the full table with
+sizes, dependencies and the parallel track; `docs/roadmaps/19-the-file-format.md`, `-22.md` and `-23.md`
+are written in full. The rest have investigator notes and become milestone docs as they are
+picked up.
+
+The decomposition came from seven parallel investigations of the actual code, and three of
+its findings changed the plan rather than filling it in.
+
+**Multiplayer now comes out before the package move** (20–21, then 22). The move is a wide
+mechanical diff that has to read as "files moved, behaviour identical", and deleting
+realtime first takes about 2,000 lines and eight test files out of what it carries — and
+stops it relocating `store.ts` and `reconcile.ts` two phases before they are gutted.
+
+**Demolition II was one slice and is six phases, two of which come after repo-connect.**
+Designs exist only in `designs.design` and there is no export path, so migration must run
+while the tables still exist. The original ordering — Postgres deleted, then designs
+migrated — was impossible.
+
+**Git notes are out.** The command log was to attach as `refs/notes/kzkt`; notes are not in
+the default fetch refspec, GitHub has not rendered them since 2014 and has no notes API,
+GitLab has none at all, and each write costs four or five requests against a budget that
+turns out to be 500 an hour rather than 5,000. A tracked `.kzkt/log/` file wins on every
+one of those.
+
+Three phases are written in full: **19** the file format, **22** the engine moves into a
+package, **23** `kzkt check`. Seven phases run parallel to the spine — the GitLab reporter,
+three small demolitions, provenance, node threads and patch-out.
+
+One finding is a live defect rather than a plan change, recorded under Not scheduled below.
+
+## Next up, not started
+
+- ~~**Retune the scenarios, once, against a model that has stopped moving.**~~ _(Queued
+  2026-09-03; **landed the same day.**)_
+
+  Every solver change that moves a number forces a scenario re-measure, and `checkout.fan-out`'s
+  cliff had already moved twice for that reason — 4x→8x as authored, 4x→6x once a write was charged
+  to every replica, and 2x→3x under a write duration on the SQL store. Each move rewrote the
+  scenario's measured note and between two and eight pinned assertions.
+
+  **The rule that came out of it, and it held: land model mechanisms whenever they are ready, land
+  the numbers that move the corpus in one pass.** A mechanism declaring nothing is additive by
+  construction and provably so — `Capacity.writeServiceTimeMs` shipped with a test asserting a
+  solve is byte-identical with it absent. A number is never additive.
+
+  What the one pass was: the drain's other half (audit item 19, as the write's DURATION and not the
+  replication multiplier — the 767ms the audit row carried was the copies on a per-machine wall
+  clock, reproduced and declined), `storage.sql` declaring a write at twice a read, and **checkout's
+  65% write share, which was the wrong number**: at 35% the scenario has the shape it was authored
+  with, quiet at 4x and apart from 4.5x, and no grade in the corpus moved net. The first declared
+  number also found two defects that 2,014 passing tests could not see while every segment cost the
+  same — a segment `carries` keeps off a node owning that node's card, and the fix resolver replaying
+  a drain the walk had given up. `docs/evidence/scope-corpus-retune.md` has each step's diff. What
+  stays queued behind the same gate is unchanged: a capacity-only write cost for `storage.search`
+  and `storage.vector`, `storage.nosql`'s quorum, `storage.object`'s rate, and per-segment cost
+  within a kind.
+
+  Queued behind the same gate: a capacity-only write cost for `storage.search` and `storage.vector`,
+  whose indexing is asynchronous so the latency does not move; whether `storage.nosql` can declare
+  one without double-counting its quorum; and per-segment cost WITHIN a kind, which is the larger
+  half and unreachable today.
+
+## Not scheduled
+
+Deliberately unsequenced until earlier phases settle — listing them here so they
+are not mistaken for oversights.
+
+- ~~**`diffDesigns` is blind to `setTitle`.**~~ — **fixed 2026-08-19.** Renaming a design
+  produced an empty diff, so the panel printed "this is the same design" — the one answer
+  its own comment says it must never get wrong. `DesignDiff` now carries `titleChanged`.
+
+  The interesting half was the guard. `tests/design-diff.test.ts` checked coverage against
+  a **hand-written** list of eleven command arms against a union of fourteen, so `setTitle`,
+  `unsetParam` and `unsetLayout` had each been added without it noticing — precisely the
+  failure its own comment described. It is a `Record` keyed by the op union now, so a new
+  arm is a missing key and a missing key does not compile. Verified by removing `setTitle`
+  from it: the file stops type-checking.
+
+  The exclusions are proved rather than asserted, too. `move` and `unsetLayout` are left out
+  because layout cannot move the canonical form, and a second test now demonstrates that
+  instead of a comment claiming it — checked by letting `layout` into the canonical form and
+  watching it fail.
+
+- ~~**`DesignDiff.impact` is declared and never used.**~~ — **deleted 2026-08-19.** It typed
+  a solved before/after that nothing ever wrote, and the module doc explained at length how a
+  caller would attach it. No caller ever did — `design-diff.tsx` computes the same thing as a
+  SIBLING of the diff rather than a field on it, which is the better shape and the one that
+  actually shipped.
+
+  Deleting it took `SolveResult` and `WorkloadSpec` with it: they were imported into the
+  structural differ for that field alone, so `design/diff.ts` no longer reaches into
+  `@/simulation` at all. What changed between two designs and what that change DID are
+  separate questions, and only the second one needs a workload.
+
+  Phase 38's PR view still wants both together — it should compose them where it lives, the
+  way the popover already does, rather than embedding a solver-shaped field in a pure
+  structural diff.
+
+- ~~**`Provenance` puts a wall-clock timestamp inside the canonical form.**~~ — **fixed
+  2026-08-19 by deleting `createdAt`.** Both importers stamped the import's own clock,
+  `canonicalDesignForm` excludes only `layout`, and `solveKey` is built from it — so one
+  manifest set imported twice produced two designs that compared as different and missed
+  the solve cache, for a reason that was not semantic.
+
+  ISO formatting was not the issue and never had been: both call sites already passed
+  `new Date().toISOString()`. A wall clock breaks identity in any format.
+
+  Dropped rather than excluded from the canonical form, because the field could not have
+  earned its cost — its own comment admitted it recorded when the IMPORT ran rather than
+  when the value was observed, so it could never answer how stale a measurement was, the
+  only question a date there would be for. `source: "measured" | "derived"` stays, being
+  the half that says something. `import-manifests.ts` called `createdAt` "the only other
+  clock here", so both importers are pure functions of their inputs again and the `now`
+  parameter is gone from them and from every caller. The determinism test compares
+  canonical forms now, which is what a reintroduced clock would break.
+
+- ~~**A held-connection archetype, and a coordination store.**~~ **Half shipped, half deleted — see the record below.** Found by trying to model KZKT
+  itself during Phase 17 and failing, which is worth recording precisely because the tool's
+  claim is that it is for real systems rather than interview practice.
+
+  The request path models fine — browser, CDN, Next server, Postgres. Two things do not.
+  **A WebSocket is a held slot, not a rate**, and the whole engine propagates rates. It is
+  nearly expressible as a service request with a very long service time, except
+  `serviceTimeMs` is capped at 2000 in the schema and a room's `maxDuration` is 1,800,000 —
+  off by three orders of magnitude, and the cap is right for a request handler. So the
+  dominant capacity fact about this app, how many concurrent editors one instance holds,
+  is exactly what the model cannot say. **And Redis is not a cache here.** `cache.redis` is
+  the `cache` archetype, which is about hit rate and absorbed reads; this Redis absorbs
+  nothing and is a coordination store plus a message bus. Splitting it across `cache.redis`
+  and `stream.log` describes neither half.
+
+  Two separable pieces of work: an archetype whose capacity is measured in concurrent
+  connections rather than requests per second, and a component for coordination state that
+  is not pretending to be a cache. Adding an archetype is an engine change (invariant 9) and
+  deliberately rare, so this needs a real case behind it — this is the first one, and the
+  second should be found before either is built. Third-party calls with no scaling story of
+  their own (Resend, the OAuth provider) are a smaller third gap noticed at the same time.
+
+  **Re-tested 2026-08-16, before hunting for that second case: no archetype is needed, and
+  the engine change is off.** Two mistakes in the diagnosis above.
+
+  `serviceTimeMs` is not "capped at 2000 in the schema". The cap is a param bound in
+  `registry/components/app-server.yaml`, which is the right bound for a request handler and
+  says nothing about any other component; `SOLVER_FIELD_DOMAIN` allows the field up to
+  Infinity. And modelling the socket as a `sync` edge is what put a 30-minute hold on the
+  caller's latency budget — a browser holds a socket, it does not wait on one.
+
+  Modelled as an `async` edge into a `service` whose `concurrency` is the socket ceiling and
+  whose `serviceTimeMs` is the session length, the existing engine already gets it right:
+  2000 slots held 1800s saturates just past the 1.11 joins/s Little's Law predicts, `status`
+  moves healthy → queueing → saturated across that boundary, and the headline `system.p99`
+  stays at 0.1s instead of the 2731s the `sync` version reported. Nothing in `simulation/`
+  had to change to run any of that.
+
+  So what is left is REGISTRY AUTHORING, which invariant 9 does not govern:
+
+  - A held-connection component — same `service` archetype, param bounds that admit a
+    session-length hold, and copy in connections and sessions rather than requests and
+    service time.
+  - A coordination-store component. This half survives, but as a copy problem rather than a
+    modelling one: a `datastore` component carries the numbers fine, and what is wrong is
+    that `cache.redis` is the only Redis-shaped thing in the registry while all three of its
+    caveats — does not help writes, a stale hit is a hit, eviction bounds memory — are false
+    of coordination state, which has no datastore behind it to be stale against.
+
+  The `async` framing is worth writing into the held-connection component's own summary when
+  it is authored. It is the whole difference between an honest headline and a nonsense one,
+  and nothing in the UI would lead somebody to it.
+
+  **Authored 2026-08-17. One half shipped, the other was built and deleted, and the engine
+  change was back on after all — for a reason neither diagnosis above had found.**
+
+  `compute.realtime` ships: `service` archetype, an `async` inbound default, connection and
+  lifetime params in the ranges a session actually occupies, and the framing note above in
+  its summary and caveats where a reader meets it. `realtime.held-connection-sync` argues
+  with a `sync` edge into one and offers the flip as a one-click fix — the first rule that
+  argues with a DEFAULT rather than with a mistake, since tripping it takes setting the edge
+  back by hand.
+
+  **The engine really did have a hole, just not the one that was looked for.** "Nothing in
+  `simulation/` had to change" held only because the probe stated `rpsPerReplica` too.
+  Utilisation is `offered / (replicas × rpsPerReplica)` and `concurrency` never enters it,
+  so a component whose ceiling is slots had no way to say so: three configs with true
+  ceilings of 0.56, 1.11 and 0.28 joins/s all reported identically, and a connection-count
+  dial would have moved nothing. `withSolverDefaults` now derives the missing rate as
+  `concurrency / serviceTimeMs` when a component states no `rpsPerReplica`. Blast radius is
+  zero by construction — every other shipped component states one, and `overriddenCapacity`
+  can only set that field, never remove it — and `solver-parity.test.ts` confirmed it,
+  unchanged.
+
+  **The coordination store was authored and then deleted the same day.** The test it failed:
+  does it have a different KIND of ceiling? The realtime component does — slots held, a
+  different unit, which is what forced the engine change. The coordination store does not.
+  Strip its prose and it is `storage.nosql` with different numbers and no sharding: same
+  archetype, same unit, nothing inexpressible without it, and the same SPOF rule already
+  fires on the alternative. It is a USAGE PATTERN of an engine rather than a kind of thing,
+  and the corpus is generic across engines on purpose. Its one real insight was kept where
+  it costs nothing — a fourth caveat on `cache.redis` saying that lock, counter and session
+  load is all misses, so modelling it there hides most of it behind the hit rate.
+
+  **What the attempt did surface is a live gap, and it is not about Redis.** The model has
+  no notion of a WRITE-SERIALISING PRIMARY: `nominalRps = rpsPerReplica × replicas`
+  everywhere, so three read replicas triple your write throughput. `storage.sql` ships today
+  with both halves of the contradiction in one sentence — "a single-writer relational store
+  … capacity here scales with replicas the way any unsharded component's does". The fix has
+  a natural home rather than needing an archetype: load is already a per-segment vector
+  (invariant 2), `TrafficSegment.kind` already separates reads from writes, and the solver
+  already spends that distinction on caches, since "a cache absorbing writes" was one of the
+  three collapses the multi-segment work fixed. A capacity flag pointing the same mechanism
+  at a datastore would let write segments take `rpsPerReplica × 1` while reads keep
+  `× replicas`. ~~Unscheduled, and it moves solver numbers, so it needs sign-off before it is
+  taken.~~ **Taken 2026-08-17, signed off, and it needed no schema field.**
+
+  `writeCostMultiplier` charges a write to every replica rather than spreading it, so
+  `utilisation` divides `reads + writes × replicas` rather than the plain total.
+  `offeredRps` still reports what arrived — the weight is on the charge, not on the rate —
+  and `effectiveRps` keeps the leader bound and the skew penalty it already carried, which
+  is why this is arithmetic rather than a second notion of capacity.
+
+  No schema field, because `shardCount` already distinguishes the case: `storage.sql`
+  declares no `sharding` block and the other three datastores shard at four. It is the
+  corpus's only unsharded datastore and so the only shipped component whose numbers move —
+  four replicas under 20% writes go from 62.5% healthy to 100% saturated, which is the
+  structural fact its own summary asserted while the arithmetic denied it. That summary is
+  corrected, and it gained the caveat it always owed.
+
+  **Parity is unchanged for three independent reasons**, any one sufficient: the corpus
+  holds no unsharded datastore, `createDefaultWorkload` declares a single read segment, and
+  every case runs its store at one replica. Recorded in the parity header.
+
+  **The first version was wrong and a property test caught it.** Charging writes on sharded
+  stores too double-counts the leader bound, which already stops replicas past one-per-shard
+  adding capacity for anything: a four-shard store went from 83% to 100% utilisation when
+  replicas went 4 → 8 under unchanged load — adding a machine increasing the work. The
+  restriction to `shardCount === 1` is load-bearing, and "utilisation never rises with
+  replicas, for every component at four write shares" is now asserted across the whole
+  registry rather than at the examples someone thought of.
+
+- ~~**Accessibility, measured for the first time (2026-08-18).**~~ — **measured and
+  closed the same day.** Axe runs over every story and is set to `test: "error"`: a
+  violation fails the suite, and therefore CI. It started at `"todo"` because this app had
+  never been measured and starting at `"error"` on a fresh backlog offers two bad options —
+  a permanently red check, or disabling rules to get green. The backlog was cleared by
+  fixing it rather than by editing that line.
+
+  Two findings, both in the app rather than in a story.
+
+  **`aria-dialog-name` — every popover.** `PopoverContent` renders with `role="dialog"`,
+  so the legend, the traffic control, the findings summary and the comparison panel each
+  announced as an unnamed dialog. Each now carries an `aria-label`. _(An earlier draft of
+  this entry said the fix was to point `aria-labelledby` at each panel's existing
+  `PopoverTitle`. That was wrong: none of the four uses `PopoverTitle`, and none has a
+  heading at all — these panels are deliberately dense, so a visible title would have been
+  a design change rather than an accessibility fix.)_
+
+  **`color-contrast` — the destructive button.** `variant="destructive"` measured
+  **4.32:1** against the 4.5 floor. The cause was not the token: `globals.css` defines
+  `dark` as `&`, so `dark:bg-destructive/20` applied unconditionally and beat the
+  `bg-destructive/10` base, putting `--destructive` on a 20% tint of itself. The `dark:`
+  overrides are gone from both `button.tsx` and `badge.tsx` and the tint is 10%.
+
+  This is the variant the contrast pass of 2026-08-17 did not measure — that work raised
+  the text tiers and the status ramp, and a button whose background is derived from its own
+  foreground is not a pair anybody thinks to check. Worth noting for the next measurement:
+  **Tailwind v4 composites opacity in oklab**, so an sRGB model of `bg-x/20` disagrees with
+  what axe reads off the page. Measure, do not compute.
+
+  Four further violations were artefacts of the stories themselves — unlabelled inputs, an
+  unnamed icon trigger — and are fixed. `region` stays disabled: it fires on every story by
+  construction, since a story renders one component with no page around it.
+
+- Team mode and the ownership layer — the paid version, and the least explored. **Narrowed
+  by Phase 14, not closed by it:** a _design_ now has collaborators and roles, which is the
+  per-document half. Org-level ownership, team accounts and anything billed stay unscheduled
+- ~~Import from a repo, IaC or OTel~~ — **narrowed and scoped as Phase 8** (Kubernetes
+  manifests) **and Phase 10** (OTel traces), both closed. Terraform and source analysis
+  stay unscheduled — see `docs/roadmaps/08-import-from-kubernetes-manifests.md` and `docs/roadmaps/10-import-from-opentelemetry-traces.md`
+- LLM narration and grading. Explains and grades only; it never touches numbers
+- ~~Registry validator CI~~ — landed early, as schema checks rather than a
+  separate script. A contributor now sees the failure at build, not in review
+- ~~Accounts and cloud save~~ — landed in Phase 1.5, well ahead of where a
+  product-driven order would have put them
+- ~~Sync and conflict resolution. Cloud save is explicit save/open, last write
+  wins, and there is deliberately no CRDT~~ — **mostly landed across Phases 16 and 17,
+  never as a phase of its own (struck 2026-08-17).** Every clause of the original had
+  stopped being true: save is autosave rather than explicit save/open, and a write carries
+  `expectedTip` so a moved log is refused with `"stale"` rather than overwriting. The
+  client adopts the newer document itself and says so, instead of asking for a reload, and
+  a dropped socket resumes through a bounded command buffer that admits when it cannot say
+  what was missed. No CRDT, still deliberately — the locks are what make one editor per
+  node enough.
+
+  **The destructive half is closed too (2026-08-17).** A 409 used to be recovered by
+  adopting the newer document and discarding whatever this client had not saved — its own
+  comment admitted it, "unsaved edits here are gone", which is an odd thing for a document
+  editor to say. `rebasedPatch` replays instead: seed to the server's document, then apply
+  each unsaved command on top in the order it was made. What survives keeps its meaning,
+  and what cannot be replayed is named rather than swallowed, because a command that
+  vanishes quietly is the same failure in a politer form.
+
+  Three details worth keeping. A dropped command does NOT stop the ones behind it — they
+  are independent edits sharing a queue, and refusing the rest because one named a deleted
+  node would throw away work for no reason. Replayed entries are renumbered above the
+  server's tip, which is what keeps the next `expectedTip` correct rather than spuriously
+  stale. And the message moved: the save path knows a write was refused and is the one
+  place that cannot know what it cost, so the reporting lives where the answer is.
+
+  Still not a merge and still no CRDT — two people on the same node resolve by whose write
+  lands second, which is what the locks are for.
+
+- ~~Sharing a design _to_ an account, as opposed to via a link~~ — **shipped as Phase 14**
+  (struck 2026-08-17; the phase says it closes this entry and the entry was never struck)
+- ~~Open-sourcing the schema as a format others build on~~ — **declined, 2026-08-07.**
+  The schema-as-standard bet needed external adoption of the file format itself — a
+  higher bar than registry-as-moat, whose evidence was already negative three phases in.
+  See `docs/evidence/design-doc.md` §2. Whether the repo goes open at all, on credibility and portfolio
+  value alone, was settled later as ADR-016
+
+- ~~**Deploy a design to a provider, directly from KZKT**~~ (raised 2026-08-19) —
+  **resolved the same day, into the git-native arc.** The reverse-the-arrow version won:
+  deployment happens in the user's own pipeline via GitOps, as the arc's final slice,
+  and rungs 3–4 (KZKT holding credentials and applying) are deferred indefinitely. The
+  tension recorded below was real and is what shaped the answer — kept as the record.
+  `docs/evidence/git-native.md`. The original entry: take the thing
+  on the canvas and stand it up on AWS, or somewhere like it. Recorded as raised, and it is
+  the one backlog entry that argues with the project's own positioning rather than merely
+  being large — so the tension goes here beside it rather than being discovered later.
+
+  **What it collides with.** `CLAUDE.md`'s first paragraph AS IT READ THEN: a reasoning tool,
+  not a sizing tool, good enough to find a retry storm and not good enough to say twelve
+  instances or fourteen, and _never let the UI imply otherwise_. That disclaimer was retired
+  on 2026-08-31 and this entry is kept as written, because the argument below survives the
+  claim it leaned on — and one of its observations became load-bearing on the way out.
+  "Nothing in a `Design` names a region" was filed here as a reason not to deploy; it is now
+  also the measured reason the tool cannot size a distributed system, since a cross-region
+  sync chain is priced at exactly what an in-rack one is. Deploying is the strongest possible
+  implication otherwise. The moment a design provisions something, every number in it
+  becomes a claim about production — and these numbers are deliberately not that. The
+  failure mode the positioning was written to avoid is someone checking a figure against
+  reality; deploying doesn't just invite that check, it makes reality the figure.
+
+  **And what the model does not contain.** Seven archetypes, on purpose (invariant 9) —
+  `datastore` is RDS and DynamoDB and Aurora and neither. Nothing in a `Design` names a
+  region, an AZ, a VPC, a subnet, a security group, an IAM role, an image, a secret or a
+  health check, and all of them are required to stand anything up. So this is either
+  inventing every one of them behind a default, which is how a stack ends up broken or
+  open to the world, or putting them in the schema — at which point KZKT is an IaC tool
+  with a diagram attached, competing with Terraform and Pulumi and CDK on their ground
+  rather than on the solver, which is the only ground it wins on.
+
+  **The version that keeps the value and drops the collision: reverse the arrow.** Phase 8
+  imports Kubernetes manifests and Phase 10 imports OTel traces; Phases 12 and 13 can prove
+  a fix and apply it. What is missing is the way back out — the fix written to the manifests
+  it came from, as a patch. "Set a timeout of 340ms on `checkout → search`" is a change to a
+  field the solver actually reasoned about, in a file the user already owns, and handing it
+  over as a diff provisions nothing and claims nothing the engine cannot support. It closes
+  the import loop instead of opening a deployment one, and it is a phase rather than a
+  product pivot.
+
+  If deployment is still wanted after that, the honest shape is **scaffold, never deploy**:
+  emit a starting-point stack the user reads, owns and applies themselves, labelled as a
+  starting point everywhere it appears. Even that needs the positioning re-argued on the
+  record first — the same way the pitched camera and local-only mode were — because it is a
+  change to what the tool claims, not a feature added to what it claims today.

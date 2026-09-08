@@ -512,3 +512,64 @@ orphans every local design — the hazard Phase 36 spent an entire step avoiding
 either of them.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 38 — one address for a design
+
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/38-one-address-for-a-design.md`. Every design moved under
+`/designs`, the word "workspace" left the URLs, and a design's address stopped being a query
+string.
+
+**Three route families answered one question and none of them said so.** `/workspace/<id>?design=`
+is named after the mechanism rather than the thing, and collides with `canvas/workspace.tsx`,
+which is the board frame. `/repositories/design/github/github.com/<path>?design=` spells `design`
+twice and writes one fact as two segments. Both put the design's identity in a query while the
+repository's is in the path.
+
+**A design in a repository is addressed the way GitLab addresses one** —
+`/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout`. The separator is not a
+preference: Next requires a catch-all to be a route's last segment, and a project path and a
+design name both nest, so two variable-length paths cannot both be route segments. That is the
+same constraint that put `?design=` there at Phase 30. `/-/` is the convention this audience has
+already read.
+
+**`repositories/` went too, decided mid-build, and the property that decided it is worth naming:
+every prefix of a design's URL is a page.** Drop the design and you have the repository, drop the
+project path and you have the server, drop the server and you have what this browser holds. A
+`repositories/` segment sat in the middle of that chain and broke it — `/designs/repositories/github.com`
+was not a page and never could be. The cross-host repository browser went with it and is not
+missed: it fanned out a provider call per connection before rendering, where `/designs` now names
+the servers off the JWT and asks nobody anything.
+
+**The provider comes off the host**, so the route is the repository's own URL minus the scheme —
+which `repositoryUrl` already computes. The cost: a host with no connection 404s rather than
+being parseable from the URL alone.
+
+**Not a merge of the two lists.** `/designs` shows what this browser holds and, separately, which
+servers you can reach; a server's repositories are one click away at `/designs/<host>`.
+`docs/roadmaps/30-the-provider-port.md`'s reason for not merging the DESIGN lists — a merged one needs an index
+cache and the webhooks to invalidate it — is untouched.
+
+**Reopened 2026-08-27: the branch joins the address.** The milestone shipped an address that
+named the repository and the file and not the VERSION — in a tool whose claim is that a design is
+a file in a git repository, that is the third of its identity git exists to provide, and the
+consequence was concrete: two people opening one link saw different designs, because the answer
+came from whatever the working copy's HEAD happened to be.
+
+`?branch=scale-up`, and **omitting it is `main`** — one view, one address, so `?branch=main` is
+never written. The cost is that HEAD stops being the authority, and `ensureOnBranch` is what pays
+it: it answers with WHY rather than a boolean, because a branch that is not there should fall
+back to the default with a toast, while **uncommitted work should refuse the address outright** —
+a checkout rewrites the files, and no query string is worth discarding work for. A bad branch
+falls back rather than 404ing on both routes, because a link outliving the branch it named is
+ordinary and "page could not be found" sends somebody looking for a page rather than for a
+branch.
+
+**The last branch is remembered, and it rides on the LINKS into a design** rather than on how a
+bare address is read — consulting it at the destination would mean one URL opening different
+designs for two people and telling both it was the default. A branch name is a pointer, not
+Design data, so invariant 12 is untouched: it could not let anybody use the tool across a reload
+with no account.

@@ -279,3 +279,45 @@ change at the provider rather than a mode every surface knows about. The popover
 rendering `null`; a tab that vanishes is a tab you cannot find, so the panel satisfies it by saying
 the same sentence in both cases. Same property, different mechanism, which is why the assertion
 was rewritten rather than deleted with the file. 1378 tests and 198 stories. Phase 18 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 18 — Issues and Timeline, in a panel at the bottom
+
+**Shipped 2026-08-19.** Full breakdown in `docs/roadmaps/18-issues-and-timeline.md`.
+
+The findings list stops being a popover hanging off a header button and becomes an **Issues** tab in
+a panel along the bottom of the board, beside **Timeline** — the editor's arrangement, and the one
+the workspace is already half-way to, since `.history-timeline` owns `grid-row: 3` today.
+
+Thirteen layouts were drawn at true size before this one was chosen. What that exercise established
+is worth more than the choice: **nearly every complaint about the panel was a consequence of 384
+pixels**, not of its arrangement. Wrapping titles, a clamped teaser, a subject count fighting the
+title for a line, a rule id truncating the message, an explanation running off the bottom — eleven
+of the thirteen were rearrangements of those constraints and two removed the constraint.
+
+It does not reverse the decision that moved findings out of the sidebar. That argument was that the
+sidebar is selection-driven while findings are a claim about the whole design; a bottom panel is
+also a claim about the whole design.
+
+Settled at scoping: grouped by subject rather than by rule or severity, using `edgeLabel` and
+`nodeLabel` as they are; one line per finding with the rule id in parentheses after the claim, as
+`ts(2304)` follows its message; the explanation on hovering that rule id, which is where the
+900-character `explain` finally lives; the fix sharing the severity icon's slot rather than taking a
+column; and nothing right-aligned, because `margin-left: auto` reads as alignment at 384px and as
+abandonment at board width.
+
+The gate's sharpest question was not about Issues at all — the timeline was visible at all times
+and becomes visible only when selected. It was priced wrong: Timeline is the ARRIVAL tab, so
+nothing that was visible on arrival stopped being. What changed is that it can now be hidden, by
+picking the other tab or collapsing the panel, which is a thing you do rather than a thing done
+to you.
+
+The other four, answered: the tab counts findings and the groups count rows, and the discrepancy
+stays visible because they answer different questions; the active tab is remembered for the
+session and never written; a new finding raises the badge and moves nothing, which is where
+"advisory must not nag" was easiest to violate by accident; and the explanation is a `Popover`
+rather than one of the board's hover panels, so it can be pinned, tabbed to and dismissed —
+which is what put the teaching within reach of a keyboard at all.

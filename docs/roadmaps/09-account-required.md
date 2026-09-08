@@ -319,3 +319,44 @@ not just out of the import graph. The exact test count at this phase's close was
 recorded on its own — Phase 10 was scoped and built directly on top of the same
 uncommitted tree, so 906, verified at Phase 10's close, is these two phases' combined
 count, not Phase 9's alone. Phase 9 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 9 — Account required, and the end of local-only mode
+
+**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
+`docs/roadmaps/09-account-required.md`. Direct implementation of the invariant 12 reversal above, not a pick
+from "Not scheduled" — the strategic reasoning is ADR-003; this
+phase is the "how."
+
+| Step                                                                                 | State                 |
+| ------------------------------------------------------------------------------------ | --------------------- |
+| 0. Route gate — `proxy.ts` through `auth.config`, `/scenarios*` exempted             | done                  |
+| 1. Scenario continuity and attempts move to Postgres                                 | done                  |
+| 2. Delete the local design path — `/draft`, local autosave                           | done                  |
+| 3. Import simplifies — drop the signed-out branch                                    | done                  |
+| 4. Scenario preview runs unauthenticated and stateless; share-link decision recorded | done                  |
+| 5. Corpus and tests — remove signed-out fixtures, add exemption tests                | done, folded into 1–3 |
+
+Step 4 shipped in two passes, and the second one corrected the first rather than merely
+finishing it: submitting a scenario while signed out still computes and shows a verdict for
+free — an immediate forced redirect the moment Submit is clicked would have contradicted
+"interaction is free" for the one interaction most worth seeing before anything is asked of
+the visitor. Signing in is offered explicitly once the verdict is showing, as a "Sign in to
+save this attempt" action, and bridges the attempt across the OAuth round trip the same way
+`pending-import.ts` bridged import → creation before it was deleted in steps 2–3. Every item
+in `docs/roadmaps/09-account-required.md`'s "Done when" list is verified, including that `idb-keyval` is gone
+from the codebase entirely — not just unimported, removed as a dependency.
+
+All four gate questions in `docs/roadmaps/09-account-required.md` are confirmed (2026-08-07). Two rest on one
+governing rule — **"account required gates persistence, not interaction"** — scenarios stay
+reachable signed out, narrower than before, as a stateless unsaved preview rather than the
+local-draft continuity IndexedDB currently provides; share links, once built, will be
+viewable with no account, with forking one into your own account as the action that requires
+sign-in. The remaining storage question corrected the original proposal rather than
+confirming it as written: in-progress scenario state becomes a `Design` row (a nullable
+`scenarioId` column on the existing table) instead of a new store, and submitted attempts get
+their own append-only table — splitting them the same way `scenario/storage/attempts.ts`
+already split them from local autosave, and for the same reason.

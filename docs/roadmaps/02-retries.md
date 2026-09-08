@@ -527,3 +527,46 @@ watching the numbers move. They do.
 Phase 3 is unblocked: rules and the matcher.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 2 — Retries, timeouts, and the fixed point (done)
+
+Where propagation stopped being a forward pass. Offered load depends on
+downstream failure rate; downstream failure rate depends on offered load, so it
+iterates to a fixed point. Cascading failure falls out of the algorithm rather
+than being built as a feature.
+
+This was the most differentiated work in the project.
+
+Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/02-retries.md`.
+
+| Step                                             | State |
+| ------------------------------------------------ | ----- |
+| 0. Rename `engine/solve/` → `engine/solver/`     | done  |
+| 1. Failure arithmetic — `solver/failure.ts`      | done  |
+| 1b. Parity test pinning today's numbers          | done  |
+| 2. Restructure the iteration                     | done  |
+| 3. Errors propagate upstream                     | done  |
+| 4. Outcome classification and findings           | done  |
+| 5. Latency cost of retries                       | done  |
+| 6. Surface it — edge panel and findings strip    | done  |
+| 7. Registry corpus — a cache to point a retry at | done  |
+
+**One claim in the design docs did not survive contact with the closed form.**
+`DESIGN.md` §4 and `SCHEMA.md` both said non-convergence _is_ the retry storm.
+It is not: `attemptMultiplier` is bounded by the attempt budget and `served` is
+bounded by capacity, so a cycle containing anything with a ceiling is bounded
+too. **A retry storm converges — to a terrible fixed point.** It is reported
+from amplification at a settled solution (`solve.retry-storm`) rather than from
+`converged: false`. Both documents were corrected when step 4 landed.
+
+`solve()` now reports a four-way `outcome` — `settled | growing | oscillating |
+unfinished` — not just a `converged` boolean. Only `growing` (a cycle with no
+capacity ceiling anywhere) keeps the old `solve.did-not-converge` finding;
+`oscillating` and `unfinished` get their own, and a settled solution with
+amplification into a saturated node reports `solve.retry-storm`. The edge panel
+has controls for `retry.attempts` and `timeoutMs`, and `TrafficBar` renders a
+real read-only findings strip in place of the old bare `diverging` chip.

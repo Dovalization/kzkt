@@ -457,3 +457,60 @@ bar's `*`. The trigger for building Changes is three tabs reading badly, and tha
 within a session.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 37 — the git surfaces, and the one that is missing
+
+**Both steps closed 2026-08-26; the deferred half shipped at Phase 38.5 four days later**, at
+the trigger this phase set for itself. Full breakdown in `docs/roadmaps/37-the-git-surfaces.md`.
+A repository-backed design has a Commits tab — message, author, when, short oid, and selecting
+one says what it changed and what that did to the numbers. And a design that is not on the branch
+HEAD is on says so, and offers the branches that hold it, instead of reporting a storage failure
+for a file that was read and was not there.
+
+**Two steps, and the rest deferred rather than dropped.** The Commits tab a repository-backed
+design has never had, and the defect that reports "could not write to this browser's storage"
+when a file was read and was not there. The popover redesign, the doors and the surfaces pass are
+scoped and waiting, each with what would bring it back written beside it — because a size-L UX
+pass straight after two demolition phases is redesign by momentum, and because half of it touches
+surfaces `docs/evidence/browser-git.md` leaves open. The Commits tab does not: it reads a list of
+`{ oid, message, author, timestamp }`, which survives either answer, and it is itself the
+experiment that record asks for.
+
+**It runs after the migration rather than before it**, decided at the gate once scoping showed
+that a quarter of the phase existed only because a design has two possible homes — and Phase 35
+removes one. After it there is one kind of design, one door and one history, and the reconciling
+is not work anybody has to do. The cost is accepted: the git UX stays as it is through two
+size-L phases. It works and is merely undesigned, which is cheaper to carry than a surface built
+around a home that is being deleted.
+
+**Wider than the arc scoped it**, and the widening is the decision: `docs/evidence/git-native.md` has this as "the panel reads git",
+size M, and that is still its core and now about a quarter of it. The rest is that the git
+surfaces work and none of them was ever designed — they arrived one phase at a time, each
+appending to whatever was there.
+
+**One thing is missing rather than untidy.** A repository-backed design has no history panel at
+all: `/designs/[id]` passes `history` and the repository route does not, so you can commit,
+push, branch and revert and never see any of it. `commits` has existed since Phase 32 with
+nothing reading it.
+
+The rest is a pass: a commit popover that is six controls in a column with a paragraph each and
+the app's only raw `<select>` in it; three doors to "my designs" that require knowing which
+question you are asking before you can ask it; a workspace surface that states "No remote"
+loudly on a page with no control that resolves it.
+
+**Scoped in a gate interview, and the answers make one shape rather than seven fixes: the
+bottom panel is where git is read and written, and the status bar is an indicator.** Committing
+moves to a Changes tab beside Issues and Commits; the status bar keeps its marks and loses its
+controls. **The Timeline goes** — git already names exactly two states, committed and not, and a
+session log is a third account of the same thing, which `docs/roadmaps/32-the-working-tree.md` refused by name.
+Undo is untouched; what goes is a view of it. `/designs` becomes the one door and `/workspace`
+redirects to it. A commit's diff is structural AND solved, which reinstates what Phase 19
+deleted — that went because nothing wrote it, and something writes it now.
+
+The persisted `design_history` stays, and goes at Phase 35 with the table it reads: it is not a
+git surface, and deleting it now would take the only history the only designs that have one
+have.

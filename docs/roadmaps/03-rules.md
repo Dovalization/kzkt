@@ -1034,3 +1034,40 @@ to before I added the queue" is a different machine from a counterfactual solve.
 is already built and unused — `sceneAt()` reconstructs the scene at any cursor, `SceneDiff` is
 fully typed with a solved `impact` block, and `solve()` is pure, so re-solving an earlier
 snapshot is exact rather than approximate.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 3 — Rules and the matcher (done)
+
+Six rules, not sixty. Severity-ranked, collapsed by default, plus two explicit
+interrogation modes — what breaks if this dies, and where is my bottleneck at
+10x. Rules push, interrogation pulls; a tool with only the first is a linter.
+
+Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/03-rules.md`.
+
+| Step                                            | State |
+| ----------------------------------------------- | ----- |
+| 0. Schema — the changes that get dearer later   | done  |
+| 1. The trust boundary — rules load and validate | done  |
+| 2. Leaf predicates                              | done  |
+| 3. The matcher                                  | done  |
+| 4. Ranking and supersession                     | done  |
+| 5. The six rules                                | done  |
+| 6. Where rules run                              | done  |
+| 7. The findings surface                         | done  |
+| 8. Interrogation — what breaks if this dies     | done  |
+| 9. Interrogation — where's my bottleneck at 10× | done  |
+| 10. Tests, and the false-positive guard         | done  |
+
+**Phase 3 is closed.** All eleven steps built, and the check that closes it —
+does a finding say anything the board did not already say, or is it decoration —
+answered yes on 2026-08-02. Recorded in `docs/roadmaps/03-rules.md`.
+
+The rule format needed almost nothing invented — `Rule`, `Matcher`,
+`NodePredicate` and `EdgePredicate` have been complete Zod schemas since Phase 0
+and are imported by nothing. What this phase does is decide and connect them.
+Two schema changes fall out of that: `Matcher.path` is removed on the same
+evidence-first basis as `Expr`, and `EdgePredicate` gains `from`/`to` instead —
+the fixed node → edge → node shape is what rules actually wanted from `path`.

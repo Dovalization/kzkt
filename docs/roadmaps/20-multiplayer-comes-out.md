@@ -251,3 +251,37 @@ concurrent editor — and there are no concurrent editors in one session any mor
 producing one means racing autosave in two tabs. The path stays unit-tested and becomes
 effectively unexercisable manually. Whether that is acceptable until repo-backed editing
 arrives, or whether it wants a deliberate way to provoke it, is a gate question.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 20 — multiplayer comes out
+
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/20-multiplayer-comes-out.md`.
+
+Presence, live cursors, one editor per node, the WebSocket route, the local realtime server
+and Redis — all deleted. Thirteen files and roughly 3,150 lines of source, nine test files and
+~2,838 lines of tests, four packages, one Docker service. After it, KZKT has **one concurrency
+model**, and `pnpm dev:up` starts Postgres alone.
+
+It could have gone first in the arc; it depends on nothing. It goes before the package move
+because that diff has to read as "files moved, behaviour identical", and deleting a context
+first takes 2,000 lines out of what the move carries.
+
+**The one product decision turned out to be already taken.** The scoping pass called the
+header gap "the one visual decision this slice actually has to take" — what fills the roster's
+slot. `presence-roster.tsx` returns `null` when you are alone, with a comment saying why, so
+the solo layout is the shipped layout and nothing replaces it.
+
+Three claims from the scoping pass did not survive contact. The identity assertion in
+`selection-locks.test.ts` was said to outlive the locks; it is about `withoutHeldNodes`
+returning its input unchanged, and `selectNodes` is a plain constructor with no such property,
+so the file went whole. `CLAUDE.md` was said to carry four false paragraphs; it carries two —
+the Layout tree never listed `realtime/`. And `TEXT_SIZE.cursorChip` was in nobody's list, but
+its only consumer was the deleted cursor layer.
+
+**The lock surface is still there** — `locks`, `selfConnectionId`, `rollbackDenied`,
+`withoutHeldNodes`, the held-node tint — inert, compiling and permanently empty. That is
+Phase 21, deliberately: this phase deletes a feature, and that one is surgery on the two
+hottest stores in the app, where a regression in undo must not be attributable to either.

@@ -287,3 +287,39 @@ what this adds is that Postgres ones stop having one too. Nothing is lost, becau
 real and `git log` reads them.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 35 — designs leave the table
+
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/35-designs-leave-the-table.md`. Every design lives in a git
+repository; the `designs` and `design_history` tables are gone, and with them the last storage
+model that is not git. About 4,900 lines out across four steps.
+
+**Roughly 3,000 lines, two tables, seven Server Actions, three routes.** Phase 27 already shrank
+it — sharing was about a third of the reads this phase has to answer for, and every answer was
+_gone_.
+
+**New designs land in a scratch repository**, which Phase 33 already built. **New design** and
+**Import** retarget to `createScratchDesign` and stop being `/designs/<uuid>` routes. Asking for
+a repository up front was the alternative and was declined: it puts a provider round trip in
+front of the first node.
+
+**A scenario attempt becomes IndexedDB, and stops pretending to be a design.** It is a `Design`
+row today so a reload keeps your work; that durability stays, and the commits, branches, remote
+and workspace row it never needed do not. `designs.ts` already calls a continuity row "scratch
+state for a scenario" and the storage should agree with that rather than contradict it.
+Invariant 12 permits it on its own test — `proxy.ts` gates the route, so nobody reaches it
+without an account.
+
+**A gap is accepted: between this phase and Phase 37 no design has a history panel.**
+`design_history` is Phase 16's persisted log and dies with the table it is; `history-panel.tsx`
+and `history-timeline.tsx` are 750 lines about reading it and go too, because Phase 37 already
+decided the Timeline retires and Commits becomes the history. Nothing is lost — the commits are
+real, and `git log` reads them.
+
+**Entry gate passed.** `docs/roadmaps/34-out-of-postgres.md` made the migration's own check a prerequisite of
+this phase rather than of 37, and `KZKT realtime path` is on its provider repository with its 52
+commits, opened and read on the board.

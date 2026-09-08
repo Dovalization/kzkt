@@ -275,3 +275,47 @@ this phase removes.
   general — `CLAUDE.md`'s "registry migration strategy" entry parks the question until a user
   can author a component, and `@4` is the first evidence that the two namespaces are not as
   separate as that entry assumes.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 46 — the three numbers the sizing claim was sequenced behind
+
+**Built 2026-08-31. Closed 2026-08-31.** Full breakdown in `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md`. The entry
+above retired "not a sizing tool" and ended with a sequence rather than an announcement;
+this is that sequence, built the same day. `Edge.networkMs` prices a hop, `serviceTimeP50Ms`
+/ `serviceTimeP99Ms` let a measured tail be stated rather than invented, and `Node.autoscale`
+gives the model the mode it was missing.
+
+**Each was a different kind of gap, and only one was a defect.** The network hop was
+inexpressible. The measured tail was expressible and discarded — the importer read both
+quantiles and threw one away. And `costUnits` being invariant to load was a RIGHT number
+under a missing mode: a fixed fleet's bill genuinely does not move, and every node in every
+design was a fixed fleet. Fixing the metric would have left the model still answering every
+spike by shedding.
+
+**What autoscaling buys is not better numbers.** It is that the tier which cannot grow stops
+hiding behind the one that can: `ingest.write-path` at 9.5× grows its gateway ×2→×5 and its
+API tier ×6→×23, both comfortable, and the only red figure on the board is the event store on
+the one replica it will always have.
+
+**Three format versions in one day, and the machinery nearly cost something.** §8.4 drops a
+document's positions when it is migrated, and an optional field makes every older file
+migrate — so every file in the world would have lost its `kzkt check` annotations the day an
+unrelated field shipped. "A step that moves nothing is not a migration" is the repair, tested
+by reference, and it earned itself an hour later when the `@3 → @4` step's first draft
+rebuilt unconditionally.
+
+**`provenance` stops being decorative.** Declared since `@1`, written by both importers, read
+by nothing — while this ROADMAP called it the mechanism that makes the claim per-figure. A
+trace import writes its measured pair now and the inspector marks it, so a design where the
+store was measured and the app server guessed says so on its face.
+
+**One shipped scenario reads worse and it is truthful.** `checkout.fan-out` at 16× goes from
+86.1% errors to 96.5%, because `orders` had been an accidental load shedder at 160% and
+scaling it sends `records` from 76k to 149k offered. Signed off deliberately rather than
+tuned away — `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md` §4 has the argument.
+
+**`p50` is the one of the three that did not move**, still overstated 15–73% by the M/M/1
+factor, still in the safe direction, still feeding occupancy rather than the timeout rate.

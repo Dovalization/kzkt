@@ -172,3 +172,30 @@ rate to nine decimal places, on the same topology.
   force — `awaited` widens who the existing steady-state walk visits, it does not add a
   clock, a timeline, or a notion of "how full is the queue right now."
 - **Correlation ids or a literal reply edge.** See the decision table above.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 7 — Async latency semantics
+
+**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
+`docs/roadmaps/07-async-latency-semantics.md`. Landed ahead of Phase 6 — nothing between the two required a
+particular order, and this one's scope turned out to be as small as it looked.
+
+An async edge was invisible to the latency and failure walk entirely, unconditionally —
+right for fire-and-forget, wrong for a caller that genuinely waits on a reply over a
+queue. The schema's own comment on `EdgeState.callerWaitMs` already named the gap, and
+`docs/evidence/design-doc.md`/`docs/reference/SCHEMA.md` had independently proposed the same fix before this
+phase existed to build it: `Edge.awaited`. Load was already blind to `mode` entirely, so
+the whole change was widening which edges the walk treats as children — one filter, and
+the existing recursive walk did latency, failure inheritance and critical-path marking
+for free, the same shape Phase 5's breaker discount took.
+
+The rename that fell out of it is worth carrying forward: `DesignIndex.syncOutEdges`
+became `waitEligibleEdges`, paired with `isWaitEligible` — the predicate two other call
+sites independently reconstructed to stay in parity with it. Both went through a couple
+of tries first (`walkedOutEdges` leaned on `walkNode`'s own internal vocabulary;
+`blockingOutEdges` and `waitedOnEdges` each read fine alone but wrong once placed next to
+`isWaitEligible`), which is its own small lesson: a name earns its final shape by sitting
+next to what it pairs with, not in isolation.

@@ -503,3 +503,78 @@ worse than not offering.
 **The rule the four share.** A unit test checks that a value is passed through faithfully; it never
 asks whether the value is worth passing. Phase 45's finding in a third costume — a channel nothing
 can contradict stays wrong — and here the only witness was the running app.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 40 — propose from the canvas, and the gate says what changed
+
+**Scoped 2026-08-28. Not built.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. The spine's next
+after 39 — `docs/evidence/git-native.md` calls it 38, and that number was spent on the address phase, so
+the arc's 40–43 are labels rather than positions now.
+
+**Scoped with a concern on the record.** `docs/evidence/design-doc.md` §"The funnel is visual, and the gate is
+the moat" decided five days ago where effort goes when the two compete, and this is gate work
+while all three of the consequences that entry calls "none of them captured yet" are wedge work.
+It is scoped anyway because the version that genuinely competes — an App authoring check runs and
+receiving webhooks — is the version this declines.
+
+**Three findings shaped it, and two of them shrink it.** `port.ts` already names
+`openPullRequest` as this phase and `createCheckRun`/`verifyWebhook`/`parseEvent` as a different
+one, so "the PR answers back" is two phases wearing one title. A webhook receiver needs somewhere
+to remember delivery ids, which puts back the backing service Phase 36 removed and `CLAUDE.md`
+now makes a claim of. And **proposing can cost no permission at all**: a prefilled
+`compare/base...head?expand=1` opens the provider's own PR form, which is the move `starter.ts`
+already made for repository creation, against an API route that would need `pull_requests: write`
+declared on the App and re-approved by every existing installation.
+
+**The half worth building is not about the provider.** `kzkt check --against <ref>` solves both
+sides and reports `compareSolves` — the one thing on a pull request that needs a solver to
+produce, delivered by a flag on a CLI rather than by a GitHub App, which is Phase 23's argument
+applied again. It emits a comment body and the workflow posts it with the token CI already has,
+so it stays out of the network and works identically under GitLab CI. Provable on this repository
+first: `design.yml` already gates `kzkt/checkout.design.yaml`.
+
+**Whether a PR's state comes back onto the board is left open and recommended against**, because
+it is the permission, and the person is one click from the provider's own page — which updates
+without a poll and is not a third account of the same subject.
+
+#### Phase 40 — propose from the canvas, and the gate says what changed
+
+**Built and closed 2026-08-30.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. Steps 1 and 2 shipped;
+Step 3 declined at scoping and still declined. The Defend-versus-Discover concern it was scoped
+under cleared when Phase 44 closed all three of `docs/evidence/design-doc.md` §2's consequences.
+
+**`kzkt diff <base> [paths…]` is its own command**, and CI decided that rather than taste: a fork
+PR gets a read-only token, so the step that POSTS a comment must be skippable while the step that
+GATES must not be — and one command cannot be half-skipped. The base is a DIRECTORY, so
+`git worktree add` is the caller's one line and `child_process` stays out of a package fenced
+against `node:*`. `solveSource` is extracted from `checkDesign` so there is one parse-and-solve.
+
+**Three outcomes, because two had become wrong.** `layout`/`routes` sit outside the canonical
+form, `label` sits inside it and outside the solver, and everything else moves both — so the
+command carries the design comparison and the solve comparison rather than deriving one from the
+other. `p99 +0.00ms` on a rename is noise; "nothing changed" on an edited file contradicts the
+diff above it.
+
+**Proposing costs no permission**, the call `starter.ts` already made: `pull_requests: write` is
+granted at INSTALLATION, so adding it re-consents every existing install. A prefilled compare URL
+works on self-hosted and hands over the provider's own review UI; what it costs is the PR's
+identity, which Step 3 declines to pay for.
+
+**Step 1's four fixes came from using it, not from testing it**, and all 1748 tests passed through
+every one. The prefilled title was generic by construction — `draftCommitMessage` describes
+uncommitted work and the button requires everything pushed — and passing it OVERRODE a correct
+prefill the providers already build from the commits. The control could not be found by the person
+it was built for, so the offer moved to the moment a push makes it true. "Propose" lost to the
+provider's own noun, because a GitLab user was being offered a pull request. And the offer was
+bound to sync when `commit()` is what pushes, which is why `commit`/`push` now return whether the
+work reached the remote — `sync()`'s shape, for `sync()`'s reason. **A unit test checks that a
+value is passed through faithfully; it never asks whether the value is worth passing.**
+
+**And it found that this repository's own gate had never passed** — 27 failures in 30 runs.
+`pnpm` writes its banner to stdout, so the SARIF redirect captured it; the upload then sat
+BETWEEN two gates and skipped them when it failed, which is why 30 red runs said nothing; and
+code scanning cannot be enabled on a private personal repo, so it is `continue-on-error` until
+this goes public.

@@ -476,3 +476,95 @@ boundary. The give-up path itself is not unexercised — `datastore.hot-partitio
 proves the identical shared helper.
 
 941 tests, up from 927. Phase 13 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
+
+**Closed 2026-08-08.** Full task breakdown, decisions and acceptance criteria in
+`docs/roadmaps/13-closedform-capacity-fixes.md`. Picks up the three rules Phase 12 deferred to "an actual re-solve
+search loop, no static conjunct available... own future phase" —
+`breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm` — the same day
+Phase 12 closed.
+
+Scoped as three different problems rather than the one "joint capacity search" Phase 12's own
+text guessed at. Reading the actual formulas behind each rule found `skewPenalty` (`node.ts`)
+reduces to `1 + keySkew × (shardCount − 1)`, a function of two declared fields with nothing
+solved in it at all, and `edgeTimeoutRate` is `exceedance(p50, p99, timeoutMs)`, a closed-form,
+invertible log-normal survival function — neither is a fixed-point output the way
+`amplification` genuinely is. So `datastore.hot-partition` and `breaker.would-be-tripping` get
+a new, still-search-free "invert the capacity formula, reading one already-solved value"
+mechanism, and `solve.retry-storm` is the only rule of the three — of all thirteen, so far —
+that actually needs to call `solve()` more than once to compute its own fix.
+
+Two small, unrelated defects surfaced scoping `breaker.would-be-tripping` and are folded into
+its step rather than fixed separately: its match is a needless `all` of two clauses that both
+live on the same `EdgePredicate` and collapse into one `kind: edge` match, and its message
+suggests asserting `circuitBreaker.openFraction` — which `docs/roadmaps/05-fallbacks.md` already
+established does not change the `timeoutRate` this rule actually fires on, so the suggested
+action can never clear the finding it's attached to.
+
+| Step                                                                               | State                 |
+| ---------------------------------------------------------------------------------- | --------------------- |
+| 0. Fix mechanism confirmed at the gate — closed-form inversion, and where it stops | done                  |
+| 1. `datastore.hot-partition` — closed-form, no search                              | done                  |
+| 2. `breaker.would-be-tripping` — rule simplified, message corrected, capacity fix  | done                  |
+| 3. `solve.retry-storm` — the one real search loop                                  | done                  |
+| 4. Corpus and tests                                                                | done, folded into 1–3 |
+
+Step 0 widened `Fix.valueFrom` (`src/registry/rule.ts`) to a discriminated union of four
+kinds — `downstream serviceServiceTime` unchanged, plus `capacityForUtilisation`, `capacityForTimeoutRate`
+and `capacitySearch`, schema'd now and implemented in steps 1–3 — and widened `resolveFix`'s
+own return type from one `Command` to `readonly Command[]`, which the leader bound forces:
+`datastore.hot-partition`'s fix needs `shardCount` to rise alongside `replicas` once `replicas`
+alone can't clear the leader-bound cap, two mutations for one subject. `resolveFixForFinding`
+absorbed it by changing `.map` to `.flatMap` and nothing else — flattening before deduplicating
+means a rule that batches internally and a rule that fires on several subjects land in the
+same flat list. Both new `replicas`-targeting paths throw honestly for any `valueFrom.kind`
+without an implementation yet, rather than silently computing a Tier 1a-shaped answer for a
+mechanism that isn't built — proven by a test that synthesizes a rule declaring an
+unimplemented kind. 928 tests, up from 927; the running app's behavior is unchanged, since no
+rule ships a new `valueFrom.kind` yet.
+
+Step 1 shipped `datastore.hot-partition`'s fix on the mechanism step 0 prepared:
+`capacityForUtilisation` reads the node's currently solved `offeredRps` once and inverts
+`capacityFrom`'s own formula for the minimum `replicas` — or, past the leader bound, the
+minimum `replicas = shardCount = N` — that clears `utilisation`'s own stated boundary. A test
+caught the first version wrong: floating-point division landed a leader-bound case one short
+of the exact integer the algebra meant, silently under-provisioning by one and not actually
+clearing the finding. The fix is a bounded verification against the same closed-form formula
+— up to four candidate integers, never a re-solve — not the real search loop step 3 is
+scoped for; every fix this phase computes now carries it. 932 tests, up from 928.
+
+Step 2 shipped `breaker.would-be-tripping`'s two rule corrections and its fix. Its
+`edgeTimeoutRate` math turned out to have no clean symbolic inverse — a node's own latency is
+a bounded-queue cap, piecewise, before the log-normal survival function that turns it into a
+timeout rate — so `capacityForTimeoutRate` searches a local, pure formula rather than
+inverting one, evaluating the real `queueingFactor`/`exceedance`/`capacityFrom` arithmetic a
+handful of times instead of once. Still never calls `solve()`. Refactoring step 1's fix onto
+the same shared search helpers surfaced a real latent bug in the process: its `effectiveRps`
+formula capped an unsharded component's capacity at one replica's worth for any `replicas`
+beyond 1, unreachable for `datastore.hot-partition` (whose rule structurally excludes
+`shardCount: 1`) but not for a plain service — fixed for both fixes at once. Two new
+preconditions throw rather than guess: the downstream service must have no downstream call of its own,
+and the edge must declare no retry, both ways the "offered load stays fixed" assumption could
+otherwise quietly break. 938 tests, up from 932.
+
+Step 3 shipped `solve.retry-storm`'s fix — the shortest of the three to build, since it
+delegates almost everything to code the other two steps already wrote. `capacitySearch`
+builds a candidate `Design` through the same `Command`s the other fixes issue
+(`applyCommands`), calls the real `solve()` on it, and reuses `searchCapacity` unmodified;
+the only new code reads `amplification` back out and compares it to the rule's boundary.
+Neither of the other two fixes' preconditions survived contact with this rule: "no downstream
+wait" existed because a local formula cannot walk past one node, and a real `solve()` call
+walks the whole graph correctly on its own; "no retry" existed to protect a fixed-`offeredRps`
+assumption `solve()` doesn't need, and retries are the entire reason this rule fires.
+Monotonicity — the one thing left unverified since the gate — is confirmed by a test
+re-solving the same design at three replica counts and checking `amplification` strictly
+decreases across all three, rather than assumed. A "no fix within reach" case isn't
+constructible for this rule against the current registry (no component exposes a settable
+`baseErrorRate`), so the give-up path is exercised through the identical shared
+`smallestClearing` helper `datastore.hot-partition`'s own test already proves it against.
+941 tests, up from 938.

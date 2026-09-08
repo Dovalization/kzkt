@@ -338,3 +338,42 @@ the phase that changes what it is about, which is an argument for landing v3 her
 carrying the interim text one phase further.
 
 ---
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 36 — Postgres goes, and the container with it
+
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/36-postgres-goes.md`. The last database left:
+identity is the Git provider account, sessions stay JWT, and `pnpm dev:up` no longer exists.
+Setup is `pnpm install && pnpm dev`, with no service to start first.
+
+**Invariant 12 reached v3 here**, which is what made this the end of something rather than one
+more deletion. `docs/evidence/git-native.md` had reserved the text for "when the demolition phases ship,
+not before", and this was the last of them: _no Design data on a KZKT server._
+
+**The trap is live, and the warning on record was about the wrong thing.** The old note says
+dropping the adapter makes every design invisible because `designs.user_id` is the Prisma uuid;
+Phase 35 deleted that table. What replaced it is that `kzkt-workspace-<uuid>` and
+`kzkt-attempts-<uuid>` are keyed on the same value, so the adapter's removal would make **every
+workspace unreachable** — and a workspace holds designs with no remote by definition. The old
+trap had a script as its remedy; **a Node script cannot write to IndexedDB**, which is why the
+fix is Step 0 rather than an afterthought.
+
+**The fix was to re-key first.** `token.sub` becomes the Git provider account id on its own once
+the adapter goes, and that id was readable from `accounts.provider_account_id` while the adapter
+still wrote it. Re-keying while Postgres was alive turned the removal into a no-op for storage.
+Existing stores were copied across once, in the browser, rather than abandoned — the Phase 35
+precedent did not apply, because those rows were judged one at a time and the keeper was pushed
+first, where a workspace holds designs that by definition have nowhere else to be.
+
+**And then the copier deleted itself, which was not in the scope.** It fired on a session field
+`auth.ts` set only when `user.id` and `providerAccountId` differed — true exactly while the
+adapter was minting uuids. With no adapter both are `profile.id.toString()`, so the window closed
+with Step 2 and the gate question "when is it deleted" had a commit for an answer rather than a
+date. Kept, it would have read as live migration and been a no-op forever.
+
+**Redis went with the container** — no consumer in `src/` since Phase 20, and the scope's claim
+that `compose.yaml` declared it was wrong: it was a CI service container and an orphan on one
+machine, read off `docker compose ps` rather than the file.

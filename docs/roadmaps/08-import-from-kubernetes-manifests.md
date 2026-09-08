@@ -291,3 +291,41 @@ IndexedDB. A single `useRef` flag, scoped to that one branch, is what keeps the 
 touching storage twice.
 
 856 tests, up from 821. Phase 8 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 8 — Import from Kubernetes manifests
+
+**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
+`docs/roadmaps/08-import-from-kubernetes-manifests.md`. The first phase without a pre-existing scope to inherit — every
+phase through 7 was named by an earlier phase's own deferral or by the original product
+sketch, and this one was picked fresh from "Not scheduled" below, once that list stopped
+naming anything else more pressing.
+
+`NodeInstance`/`Edge` had carried a `provenance` sidecar since Phase 0, unused, with its
+own schema comment naming the reason: "import is post-v1." Of the three sources "Not
+scheduled" bundled together — a repo, IaC, OTel — Kubernetes manifests were the narrowest
+honest slice: the registry's seven components are a small enough surface that resource
+mapping is a lookup table, `Service` selectors give real structural edges Terraform mostly
+doesn't, and `yaml` was already a dependency. Terraform, OTel and source analysis all stay
+explicitly out of scope for this phase — see `docs/roadmaps/08-import-from-kubernetes-manifests.md`'s own list.
+
+`createImportedDesign(idFactory, now, manifestText)` parses a manifest bundle, maps each
+`Deployment`/`StatefulSet` onto one of the seven registry components (an unmapped workload
+is skipped and named, never guessed into an eighth archetype), infers edges from `Service`
+selectors and env-var references, and synthesizes a `traffic.client` entry point —
+connected to whatever an `Ingress` names, or, absent one, to every workload nothing else in
+the set calls. `provenance: { source: "derived" }` on the fields it set is the field's
+first real caller. Reachable from `/import`, beside `NewDesignButton`'s existing affordance:
+signed in, it saves a new design via `createDesignFrom` — `createDesign`'s generic sibling,
+taking a caller-built document instead of a bare seed; signed out, it replaces the local
+draft, the only slot a signed-out session has, after an explicit confirm step.
+
+Closing it surfaced a real bug in `DesignProvider` unrelated to import specifically: seeding
+the store directly with a document (`createSeedDesign`'s own long-standing pattern) never
+triggers `startAutosave`'s change-subscription, because opening already-holding-a-value is
+not a change the subscription can see. Invisible until something needed to load a document
+DURING an existing session rather than at the moment a fresh store was created — which
+nothing had, before this. `docs/roadmaps/03.5-design-diff-and-run-history.md` has the full account.

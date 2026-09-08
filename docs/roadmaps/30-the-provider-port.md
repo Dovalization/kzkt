@@ -492,3 +492,49 @@ mocked `fetch` would prove the mock matches the code rather than the code matchi
 was not written and the milestone says so at the top rather than in a footnote.
 
 1470 tests and 207 stories. Phase 30 is closed.
+
+## From the roadmap
+
+The phase as the roadmap recorded it, absorbed whole.
+
+### Phase 30 — the provider port, and a repo you can read
+
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/30-the-provider-port.md`.
+
+The first phase that talks to a provider's API. A GitHub connection can be upgraded from
+`identity` to `repos`, a repository's designs are discoverable by content, and one opens on the
+canvas read-only, parsed through Phase 19's format.
+
+**Re-scoped before it was built, and half the investigator note was dead.** Four of the eight
+contradictions in `docs/evidence/scope-repo-connect.md` had been killed by phases that landed
+after it — including its whole §1 premise, which describes a bare OAuth sign-in with an unread
+token column. The note is marked superseded in part rather than edited.
+
+**The capability is derived, never believed.** GitHub redirects back from an installation with
+`installation_id` and `setup_action` in the query, and acting on those is acting on a string a
+browser can type. `GET /user/installations` is the truth, it is the same call the repository
+list needs, and a connection is `repos` exactly when it can see a repository. Installing on zero
+repositories therefore stays `identity`, which is the honest reading and the one a recorded flag
+gets wrong.
+
+**No merged design list and no pointer column.** A repository browser instead: connections → a
+repository → the designs in it. A merged list needs an index cache, the cache needs webhooks to
+invalidate, and a column in `designs` gets deleted three phases later. Nothing is written to a
+provider, so invariant 12 needs no interim clause — which is what makes this landable alone.
+
+Five things the build found. **The vocabulary had to move before the context could be fenced**,
+since `src/git-provider/` cannot import `shared/infra` — and that revived `src/*/storage/**`, a
+fence exemption matching nothing since Phase 22. **`listTree` collapsed three outcomes into
+one**, so a repository that does not exist rendered as one holding no designs; it answers
+`undefined` for "could not read" now. **Two pages disagreed about capability** — one derived, one
+read the stored value — and both derive now, since a page render cannot write a cookie. **A
+catch-all must be the last segment of a route**, so a URL cannot hold both a repository path and
+a design path and the file travels as a query. And **ZD001's exemption named
+`src/lib/http-json.ts`, a file that has not existed for some time** — the same dead-reference
+failure as the glob, found the same way.
+
+The one thing not verified, stated in the milestone rather than glossed: **the adapter has never
+run against GitHub.** Every pure module is tested and mutation-checked and every failure path is
+exercised against a dead credential; the success paths are not. A test against a mocked `fetch`
+would prove the mock matches the code rather than the code matching GitHub, so it was not
+written.
