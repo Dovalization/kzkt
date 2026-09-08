@@ -5,6 +5,7 @@ import {
   clearEdgeRoute,
   dropEdgeWaypoints,
   pinEdgeSide,
+  releaseEdgeEnd,
 } from "@/board/interaction/route-commands";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
@@ -126,5 +127,45 @@ describe("dropping the waypoints a move invalidated", () => {
     expect(dropEdgeWaypoints(design({ to: { side: "left" } }), "api-db")).toBeUndefined();
     // Empty reads as nothing here for the same reason it does in `clearEdgeRoute`.
     expect(dropEdgeWaypoints(design({ via: [] }), "api-db")).toBeUndefined();
+  });
+});
+
+describe("releasing one end of an edge", () => {
+  const bend = [{ x: 24, y: 48 }];
+
+  it("clears that end's pin and the bend, and keeps the other end", () => {
+    const before: EdgeRoute = { from: { side: "top" }, to: { side: "left" }, via: bend };
+
+    expect(releaseEdgeEnd(design(before), "api-db", "from")).toEqual({
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { to: { side: "left" } },
+    });
+  });
+
+  it("is ONE command, so the bend cannot come back with the pin", () => {
+    /*
+     * The composition it replaces. `pinEdgeSide` and `dropEdgeWaypoints` each
+     * rebuild the route from the document, so applied one after the other the
+     * second restores what the first removed — and there was no test that would
+     * have said so, because each is right on its own.
+     */
+    const before: EdgeRoute = { from: { side: "top" }, via: bend };
+    const twoSteps = dropEdgeWaypoints(design(before), "api-db");
+
+    expect(twoSteps).toEqual({
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { from: { side: "top" } },
+    });
+    expect(releaseEdgeEnd(design(before), "api-db", "from")).toEqual({
+      op: "unsetEdgeRoute",
+      edgeId: "api-db",
+    });
+  });
+
+  it("has nothing to do when that end was not aimed and there is no bend", () => {
+    expect(releaseEdgeEnd(design({ to: { side: "left" } }), "api-db", "from")).toBeUndefined();
+    expect(releaseEdgeEnd(design(), "api-db", "from")).toBeUndefined();
   });
 });

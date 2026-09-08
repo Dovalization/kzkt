@@ -94,3 +94,31 @@ export const dropEdgeWaypoints = (design: Design, edgeId: string): Command | und
 
   return stored(edgeId, ends);
 };
+
+/**
+ * Hand ONE end back to the router, and drop the bend with it.
+ *
+ * What an edge loses when the card on that end is re-laid under it and the card
+ * on the other end is not: the pin on the moved end was a decision about a
+ * layout that no longer exists, and `via` holds world coordinates for where
+ * that card was. The other end keeps its pin — that card did not move, and the
+ * pin is a decision about it.
+ *
+ * One command rather than `pinEdgeSide(…, AUTOMATIC)` followed by
+ * `dropEdgeWaypoints`, because each of those rebuilds the route from the
+ * document: the second would put back what the first took out.
+ */
+export const releaseEdgeEnd = (
+  design: Design,
+  edgeId: string,
+  end: "from" | "to",
+): Command | undefined => {
+  const route = design.routes?.[edgeId];
+  if (!route || (route[end] === undefined && !route.via?.length)) return undefined;
+
+  const kept: EdgeRoute = { ...route };
+  delete kept[end];
+  delete kept.via;
+
+  return stored(edgeId, kept);
+};

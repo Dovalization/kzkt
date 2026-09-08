@@ -1,5 +1,6 @@
 import { arrangeByFlow } from "@/board/arrange";
 import { movesTo } from "@/board/interaction/move-command";
+import { releaseEdgeEnd } from "@/board/interaction/route-commands";
 
 import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
@@ -18,6 +19,13 @@ import type { Command } from "kzkt/design/history";
  * decision about a layout, and this replaces the layout: an edge pulled from a
  * node's left because its target was on the left keeps leaving on the left
  * after the target moves right, and then runs backwards under its own card.
+ *
+ * **An edge crossing the selection's boundary loses ONE end, not both.** The end
+ * inside the selection sits on a card that was just re-laid, so its pin and the
+ * bend go for the reason above. The end outside sits on a card the arrange did
+ * not touch, and a pin there is still the decision it was — clearing it would
+ * undo an aim for a card that never moved. Interior edges lose the whole route;
+ * boundary edges lose half. The asymmetry is the point, not an oversight.
  */
 export const arrangeCommands = (
   design: Design,
@@ -29,13 +37,14 @@ export const arrangeCommands = (
   if (moved.size === 0) return [];
 
   const within = new Set(nodeIds);
-  const arranged = design.edges.filter(
-    (edge) => within.has(edge.from.node) && within.has(edge.to.node),
-  );
+  const inside = (nodeId: string): boolean => within.has(nodeId);
+
+  const interior = design.edges.filter((edge) => inside(edge.from.node) && inside(edge.to.node));
+  const crossing = design.edges.filter((edge) => inside(edge.from.node) !== inside(edge.to.node));
 
   return [
     ...movesTo(design, positions, moved, step),
-    ...arranged.flatMap<Command>((edge) => {
+    ...interior.flatMap<Command>((edge) => {
       const route = routes.get(edge.id);
       if (route) return [{ op: "setEdgeRoute", edgeId: edge.id, route }];
 
@@ -43,6 +52,10 @@ export const arrangeCommands = (
       // generator already owns is a command that changes nothing, and a history
       // entry per edge on every arrange is noise in the timeline.
       return design.routes?.[edge.id] ? [{ op: "unsetEdgeRoute", edgeId: edge.id }] : [];
+    }),
+    ...crossing.flatMap<Command>((edge) => {
+      const released = releaseEdgeEnd(design, edge.id, inside(edge.from.node) ? "from" : "to");
+      return released ? [released] : [];
     }),
   ];
 };
