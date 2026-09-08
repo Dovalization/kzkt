@@ -58,73 +58,73 @@ sharper when the disclaimer went, not weaker.
 
 ## Documents
 
-| File                                                           | Authority                                                                                                                           |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/reference/strategic-ddd.md`                              | **Canonical for structure.** Contexts, subdomains, context map, glossary.                                                           |
-| the context folders                                            | **Canonical for the schema.** Each context owns its types; there is no barrel.                                                      |
-| `docs/reference/SCHEMA.md`                                     | How the schema works and why. Read before changing the types.                                                                       |
-| `docs/reference/FORMAT.md`                                     | **The file format, normatively.** Public API — read before changing what a file says.                                               |
-| `docs/evidence/design-doc.md`                                  | **Superseded.** The original design doc, 30 July. Its decisions are ADRs; its landscape is `reference/positioning.md`.              |
-| `docs/reference/UI.md`                                         | **Canonical for the visual language.** Art direction, surfaces, colour, motion, and the references behind them.                     |
-| `docs/reference/PLACEMENT.md`                                  | **Canonical for what the board should DO when you place things.** User stories for node and edge layout; §9 is where today differs. |
-| `ROADMAP.md`                                                   | **Sequencing and status.** Phases, and what is locked.                                                                              |
-| `docs/roadmaps/`                                               | One record per phase — what shipped, what was decided, what the build found. `interludes.md` holds the work between them.           |
-| `docs/roadmaps/01-the-thing-runs.md`                           | Phase 1 in detail — tasks and acceptance criteria. Closed.                                                                          |
-| `docs/roadmaps/02-retries.md`                                  | Phase 2 in detail — retries and the fixed point. Closed.                                                                            |
-| `docs/roadmaps/03-rules.md`                                    | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                                                      |
-| `docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md`    | Phase 4 in detail — a scenario as a loadable problem. Closed.                                                                       |
-| `docs/roadmaps/04.5-the-submission-gate.md`                    | Phase 4.5 in detail — the submission gate and an exercise set. Closed.                                                              |
-| `docs/roadmaps/05-fallbacks.md`                                | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                                                                          |
-| `docs/roadmaps/06-group-authoring.md`                          | Phase 6 in detail — group authoring. Closed.                                                                                        |
-| `docs/roadmaps/07-async-latency-semantics.md`                  | Phase 7 in detail — async latency semantics. Closed.                                                                                |
-| `docs/roadmaps/08-import-from-kubernetes-manifests.md`         | Phase 8 in detail — import from Kubernetes manifests. Closed.                                                                       |
-| `docs/roadmaps/09-account-required.md`                         | Phase 9 in detail — account required, end of local-only mode. Closed.                                                               |
-| `docs/roadmaps/10-import-from-opentelemetry-traces.md`         | Phase 10 in detail — import from OpenTelemetry traces. Closed.                                                                      |
-| `docs/roadmaps/11-a-richer-registry.md`                        | Phase 11 in detail — a richer registry, and the first free rule. Closed.                                                            |
-| `docs/roadmaps/12-apply-a-rules-fix.md`                        | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.                                                   |
-| `docs/roadmaps/13-closedform-capacity-fixes.md`                | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed.                                     |
-| `docs/roadmaps/14-permissioned-designs.md`                     | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                                                       |
-| `docs/roadmaps/15-undo-becomes-an-inverse-command.md`          | Phase 15 in detail — undo becomes an inverse command. Closed.                                                                       |
-| `docs/roadmaps/16-document-history.md`                         | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                                                     |
-| `docs/roadmaps/17-presence.md`                                 | Phase 17 in detail — presence, cursors, one editor per node. Closed.                                                                |
-| `docs/roadmaps/18-issues-and-timeline.md`                      | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                                                                 |
-| `docs/evidence/git-native.md`                                  | **Superseded.** The arc's discovery record, 2026-08-19. Its decisions are ADRs 005, 016, 017, 028, 031, 032, 034, 035.              |
-| `docs/evidence/browser-git.md`                                 | Git in the browser, re-examined — 2026-08-26. **Superseded**: the sha is true now.                                                  |
-| `docs/evidence/real-git.md`                                    | **Spike, 2026-08-27: the sha CAN be made true.** Falsifies BROWSER-GIT's §4. Built as 39.5.                                         |
-| `docs/roadmaps/19-the-file-format.md`                          | Phase 19 in detail — the file format, which is public API. Closed.                                                                  |
-| `docs/roadmaps/20-multiplayer-comes-out.md`                    | Phase 20 in detail — multiplayer comes out. Closed.                                                                                 |
-| `docs/roadmaps/21-the-document-forgets-the-room.md`            | Phase 21 in detail — the document forgets the room. Closed.                                                                         |
-| `docs/roadmaps/22-the-engine-moves-into-a-package.md`          | Phase 22 in detail — the engine moves into a package. Closed.                                                                       |
-| `docs/roadmaps/23-kzkt-check.md`                               | Phase 23 in detail — `kzkt check`, and the engine ships. Built, short of `npm publish`.                                             |
-| `docs/roadmaps/25-the-magic-link-retires.md`                   | Phase 25 in detail — the magic link retires. Closed.                                                                                |
-| `docs/roadmaps/26-a-scenario-attempt-dies-with-the-tab.md`     | Phase 26 in detail — an attempt dies with the tab, and needs an account. Closed.                                                    |
-| `docs/roadmaps/27-sharing-retires.md`                          | Phase 27 in detail — sharing retires, and a design is one person's. Closed.                                                         |
-| `docs/roadmaps/29-the-forge-identity.md`                       | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                                                    |
-| `docs/roadmaps/29.5-a-second-git-provider.md`                  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.                                                |
-| `docs/roadmaps/30-the-provider-port.md`                        | Phase 30 in detail — the provider port, and a repo you can read. Closed.                                                            |
-| `docs/roadmaps/31-the-draft-repo.md`                           | Phase 31 in detail — the draft repo, and a design that commits itself. Closed.                                                      |
-| `docs/roadmaps/31.5-one-file.md`                               | Phase 31.5 in detail — one file, and a design that is one. Closed.                                                                  |
-| `docs/roadmaps/32-the-working-tree.md`                         | Phase 32 in detail — the working tree: git in the browser. Closed.                                                                  |
-| `docs/roadmaps/33-the-workspace.md`                            | Phase 33 in detail — the workspace, and push. Closed.                                                                               |
-| `docs/roadmaps/34-out-of-postgres.md`                          | Phase 34 in detail — out of Postgres, as a script. Closed; its subject went at Phase 36.                                            |
-| `docs/roadmaps/35-designs-leave-the-table.md`                  | Phase 35 in detail — designs leave the table. Closed.                                                                               |
-| `docs/roadmaps/36-postgres-goes.md`                            | Phase 36 in detail — Postgres goes, and the container with it. Closed.                                                              |
-| `docs/roadmaps/37-the-git-surfaces.md`                         | Phase 37 in detail — the panel reads git. Closed; the deferred half shipped at 38.5.                                                |
-| `docs/roadmaps/38-one-address-for-a-design.md`                 | Phase 38 in detail — one address for a design. Closed; a branch, and a declined split.                                              |
-| `docs/roadmaps/38.5-one-panel-for-git.md`                      | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                                                         |
-| `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`    | Phase 39 in detail — a conflict is two designs you can run. Closed; reopened once, then built.                                      |
-| `docs/roadmaps/39.5-git-is-real.md`                            | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.                                                   |
-| `docs/roadmaps/40-propose-from-the-canvas.md`                  | Phase 40 in detail — propose from the canvas, and the gate says what changed. Closed.                                               |
-| `docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md` | Phase 43 in detail — the second provider adapter. Closed; sized L, built as S.                                                      |
-| `docs/roadmaps/44-the-board-reads-at-every-distance.md`        | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Closed.                                             |
-| `docs/roadmaps/45-an-edge-you-can-aim.md`                      | Phase 45 in detail — an edge you can aim, and three rules that had to go. Closed.                                                   |
-| `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md`       | Phase 46 in detail — the three numbers the sizing claim was sequenced behind. Closed.                                               |
-| `docs/roadmaps/47-a-palette-you-summon.md`                     | Phase 47 in detail — the component palette, and a component's summary. Closed.                                                      |
-| `docs/reference/MODEL.md`                                      | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver.           |
-| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Ten kinds; its README says which.                |
-| `packages/kzkt/registry/`                                      | Real files that parse. Keep them valid — they're the test corpus.                                                                   |
-| `code-style.md`                                                | TypeScript, React and Next conventions. Binding, not aspirational.                                                                  |
-| `docs/reference/pixi-notes.md`                                 | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                    |
+| File                                                           | Authority                                                                                                                                 |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/reference/strategic-ddd.md`                              | **Canonical for structure.** Contexts, subdomains, context map, glossary.                                                                 |
+| the context folders                                            | **Canonical for the schema.** Each context owns its types; there is no barrel.                                                            |
+| `docs/reference/SCHEMA.md`                                     | How the schema works and why. Read before changing the types.                                                                             |
+| `docs/reference/FORMAT.md`                                     | **The file format, normatively.** Public API — read before changing what a file says.                                                     |
+| `docs/evidence/design-doc.md`                                  | **Superseded.** The original design doc, 30 July. Its decisions are ADRs; its landscape is `reference/positioning.md`.                    |
+| `docs/reference/UI.md`                                         | **Canonical for the visual language.** Art direction, surfaces, colour, motion, and the references behind them.                           |
+| `docs/reference/PLACEMENT.md`                                  | **Canonical for what the board should DO when you place things.** User stories for node and edge layout; §9 is where today differs.       |
+| `ROADMAP.md`                                                   | **Sequencing and status.** Phases, and what is locked.                                                                                    |
+| `docs/roadmaps/`                                               | One record per phase — what shipped, what was decided, what the build found. `interludes.md` holds the work between them.                 |
+| `docs/roadmaps/01-the-thing-runs.md`                           | Phase 1 in detail — tasks and acceptance criteria. Closed.                                                                                |
+| `docs/roadmaps/02-retries.md`                                  | Phase 2 in detail — retries and the fixed point. Closed.                                                                                  |
+| `docs/roadmaps/03-rules.md`                                    | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                                                            |
+| `docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md`    | Phase 4 in detail — a scenario as a loadable problem. Closed.                                                                             |
+| `docs/roadmaps/04.5-the-submission-gate.md`                    | Phase 4.5 in detail — the submission gate and an exercise set. Closed.                                                                    |
+| `docs/roadmaps/05-fallbacks.md`                                | Phase 5 in detail — fallbacks, breakers, and cost. Closed.                                                                                |
+| `docs/roadmaps/06-group-authoring.md`                          | Phase 6 in detail — group authoring. Closed.                                                                                              |
+| `docs/roadmaps/07-async-latency-semantics.md`                  | Phase 7 in detail — async latency semantics. Closed.                                                                                      |
+| `docs/roadmaps/08-import-from-kubernetes-manifests.md`         | Phase 8 in detail — import from Kubernetes manifests. Closed.                                                                             |
+| `docs/roadmaps/09-account-required.md`                         | Phase 9 in detail — account required, end of local-only mode. Closed.                                                                     |
+| `docs/roadmaps/10-import-from-opentelemetry-traces.md`         | Phase 10 in detail — import from OpenTelemetry traces. Closed.                                                                            |
+| `docs/roadmaps/11-a-richer-registry.md`                        | Phase 11 in detail — a richer registry, and the first free rule. Closed.                                                                  |
+| `docs/roadmaps/12-apply-a-rules-fix.md`                        | Phase 12 in detail — apply a rule's fix, for the rules that can prove it. Closed.                                                         |
+| `docs/roadmaps/13-closedform-capacity-fixes.md`                | Phase 13 in detail — closed-form capacity fixes, and the one rule that needs to search. Closed.                                           |
+| `docs/roadmaps/14-permissioned-designs.md`                     | Phase 14 in detail — permissioned designs, and sharing to an account. Closed.                                                             |
+| `docs/roadmaps/15-undo-becomes-an-inverse-command.md`          | Phase 15 in detail — undo becomes an inverse command. Closed.                                                                             |
+| `docs/roadmaps/16-document-history.md`                         | Phase 16 in detail — document history: persisted, authored, revertible. Closed.                                                           |
+| `docs/roadmaps/17-presence.md`                                 | Phase 17 in detail — presence, cursors, one editor per node. Closed.                                                                      |
+| `docs/roadmaps/18-issues-and-timeline.md`                      | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                                                                       |
+| `docs/evidence/git-native.md`                                  | **Superseded.** The arc's discovery record, 2026-08-19. Its decisions are ADRs 005, 016, 017, 028, 031, 032, 034, 035.                    |
+| `docs/evidence/browser-git.md`                                 | Git in the browser, re-examined — 2026-08-26. **Superseded**: the sha is true now.                                                        |
+| `docs/evidence/real-git.md`                                    | **Spike, 2026-08-27: the sha CAN be made true.** Falsifies BROWSER-GIT's §4. Built as 39.5.                                               |
+| `docs/roadmaps/19-the-file-format.md`                          | Phase 19 in detail — the file format, which is public API. Closed.                                                                        |
+| `docs/roadmaps/20-multiplayer-comes-out.md`                    | Phase 20 in detail — multiplayer comes out. Closed.                                                                                       |
+| `docs/roadmaps/21-the-document-forgets-the-room.md`            | Phase 21 in detail — the document forgets the room. Closed.                                                                               |
+| `docs/roadmaps/22-the-engine-moves-into-a-package.md`          | Phase 22 in detail — the engine moves into a package. Closed.                                                                             |
+| `docs/roadmaps/23-kzkt-check.md`                               | Phase 23 in detail — `kzkt check`, and the engine ships. Built, short of `npm publish`.                                                   |
+| `docs/roadmaps/25-the-magic-link-retires.md`                   | Phase 25 in detail — the magic link retires. Closed.                                                                                      |
+| `docs/roadmaps/26-a-scenario-attempt-dies-with-the-tab.md`     | Phase 26 in detail — an attempt dies with the tab, and needs an account. Closed.                                                          |
+| `docs/roadmaps/27-sharing-retires.md`                          | Phase 27 in detail — sharing retires, and a design is one person's. Closed.                                                               |
+| `docs/roadmaps/29-the-forge-identity.md`                       | Phase 29 in detail — the Git provider identity: tokens, scopes, refresh. Closed.                                                          |
+| `docs/roadmaps/29.5-a-second-git-provider.md`                  | Phase 29.5 in detail — a second Git provider, and the flow that connects it. Closed.                                                      |
+| `docs/roadmaps/30-the-provider-port.md`                        | Phase 30 in detail — the provider port, and a repo you can read. Closed.                                                                  |
+| `docs/roadmaps/31-the-draft-repo.md`                           | Phase 31 in detail — the draft repo, and a design that commits itself. Closed.                                                            |
+| `docs/roadmaps/31.5-one-file.md`                               | Phase 31.5 in detail — one file, and a design that is one. Closed.                                                                        |
+| `docs/roadmaps/32-the-working-tree.md`                         | Phase 32 in detail — the working tree: git in the browser. Closed.                                                                        |
+| `docs/roadmaps/33-the-workspace.md`                            | Phase 33 in detail — the workspace, and push. Closed.                                                                                     |
+| `docs/roadmaps/34-out-of-postgres.md`                          | Phase 34 in detail — out of Postgres, as a script. Closed; its subject went at Phase 36.                                                  |
+| `docs/roadmaps/35-designs-leave-the-table.md`                  | Phase 35 in detail — designs leave the table. Closed.                                                                                     |
+| `docs/roadmaps/36-postgres-goes.md`                            | Phase 36 in detail — Postgres goes, and the container with it. Closed.                                                                    |
+| `docs/roadmaps/37-the-git-surfaces.md`                         | Phase 37 in detail — the panel reads git. Closed; the deferred half shipped at 38.5.                                                      |
+| `docs/roadmaps/38-one-address-for-a-design.md`                 | Phase 38 in detail — one address for a design. Closed; a branch, and a declined split.                                                    |
+| `docs/roadmaps/38.5-one-panel-for-git.md`                      | Phase 38.5 in detail — one panel for git, then git back on the bar. Closed.                                                               |
+| `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`    | Phase 39 in detail — a conflict is two designs you can run. Closed; reopened once, then built.                                            |
+| `docs/roadmaps/39.5-git-is-real.md`                            | Phase 39.5 in detail — **git is real**: the working copy becomes a clone. Closed.                                                         |
+| `docs/roadmaps/40-propose-from-the-canvas.md`                  | Phase 40 in detail — propose from the canvas, and the gate says what changed. Closed.                                                     |
+| `docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md` | Phase 43 in detail — the second provider adapter. Closed; sized L, built as S.                                                            |
+| `docs/roadmaps/44-the-board-reads-at-every-distance.md`        | Phase 44 in detail — zoom tiers, wider starters, and a chip built then dropped. Closed.                                                   |
+| `docs/roadmaps/45-an-edge-you-can-aim.md`                      | Phase 45 in detail — an edge you can aim, and three rules that had to go. Closed.                                                         |
+| `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md`       | Phase 46 in detail — the three numbers the sizing claim was sequenced behind. Closed.                                                     |
+| `docs/roadmaps/47-a-palette-you-summon.md`                     | Phase 47 in detail — the component palette, and a component's summary. Closed.                                                            |
+| `docs/reference/MODEL.md`                                      | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver.                 |
+| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 34, and says what came of each. |
+| `packages/kzkt/registry/`                                      | Real files that parse. Keep them valid — they're the test corpus.                                                                         |
+| `code-style.md`                                                | TypeScript, React and Next conventions. Binding, not aspirational.                                                                        |
+| `docs/reference/pixi-notes.md`                                 | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                          |
 
 **`docs/adr/` records decisions and the reasoning behind them**, including what was
 considered and rejected. If something looks arbitrary, the rationale is in there — check
