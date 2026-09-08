@@ -1,6 +1,8 @@
 import { layeredLayout } from "./auto-layout";
+import { snapPoint } from "./grid";
 import { NODE_FOOTPRINT } from "./node-geometry";
 
+import type { SnapStep } from "./grid";
 import type { Point } from "./projection";
 import type { Design, EdgeRoute } from "kzkt/design/design";
 
@@ -127,6 +129,14 @@ export function distributeNodes(
  * Edges to nodes OUTSIDE the selection are dropped rather than honoured. They
  * would put every selected node at the same depth as its outside caller, which
  * collapses the very structure the arrange is meant to reveal.
+ *
+ * **The translation is snapped once, as a delta.** The layout is on the ladder
+ * at the step it was given, and a delta on the ladder keeps every node there —
+ * so `movesTo` finds nothing further to snap, and the corridors, shifted by the
+ * same delta, describe exactly the cards that land. Snapping each node instead
+ * is what used to happen downstream, and two rows a pitch apart rounded onto
+ * different lines whenever their phase differed. The cluster's centre therefore
+ * comes back to within half a step of where it was, not to the unit.
  */
 export interface FlowArrangement {
   moved: Map<string, Point>;
@@ -142,6 +152,7 @@ export function arrangeByFlow(
   design: Design,
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
+  step: SnapStep,
 ): FlowArrangement {
   const within = new Set(nodeIds);
   const placed = nodeIds.flatMap((id) => {
@@ -156,7 +167,7 @@ export function arrangeByFlow(
     edges: design.edges.filter((edge) => within.has(edge.from.node) && within.has(edge.to.node)),
   };
 
-  const laid = layeredLayout(subgraph);
+  const laid = layeredLayout(subgraph, { step });
   const toCentre = (points: readonly Point[]): Point => ({
     x: (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2,
     y: (Math.min(...points.map((p) => p.y)) + Math.max(...points.map((p) => p.y))) / 2,
@@ -164,10 +175,8 @@ export function arrangeByFlow(
 
   const before = toCentre(placed.map(({ at }) => at));
   const after = toCentre(Object.values(laid.layout));
-  const shift = (point: Point): Point => ({
-    x: point.x + before.x - after.x,
-    y: point.y + before.y - after.y,
-  });
+  const delta = snapPoint({ x: before.x - after.x, y: before.y - after.y }, step);
+  const shift = (point: Point): Point => ({ x: point.x + delta.x, y: point.y + delta.y });
 
   return {
     moved: new Map(Object.entries(laid.layout).map(([id, hint]) => [id, shift(hint)])),

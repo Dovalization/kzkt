@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
+import { COLUMN_GAP, layeredLayout, ROW_GAP } from "@/board/auto-layout";
 import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
@@ -147,6 +147,37 @@ describe("landing where an arrange would put it", () => {
     if (!above) throw new Error("nothing is in the way, so there is a landing spot");
 
     expect(drawnNodeBounds(above).minY).toBeGreaterThan(drawnNodeBounds(source).maxY);
+  });
+
+  it("is the layout's own pitch, asked of the layout rather than restated", () => {
+    // The claim in the describe's name, checked against the thing it names. A fan
+    // of two puts one column pitch across and one row pitch down; the reach has to
+    // be those two numbers at every step, or the two have drifted again.
+    const fan: Design = {
+      schema: "sdc/design@1",
+      title: "Fan",
+      nodes: ["hub", "one", "two"].map((id) => ({
+        id,
+        component: "compute.app_server",
+        replicas: 1,
+      })),
+      edges: ["one", "two"].map((id) => ({
+        id: `hub-${id}`,
+        from: { node: "hub" },
+        to: { node: id },
+        mode: "sync",
+        fanout: 1,
+      })),
+    };
+
+    SNAP_STEPS.forEach((step) => {
+      const { layout } = layeredLayout(fan, { step });
+      const across = (layout["one"]?.x ?? 0) - (layout["hub"]?.x ?? 0);
+      const down = Math.abs((layout["one"]?.y ?? 0) - (layout["two"]?.y ?? 0));
+
+      expect(landingSpot(alone, "api", "right", step)?.x).toBe(across);
+      expect(landingSpot(alone, "api", "top", step)?.y).toBe(down);
+    });
   });
 
   it("lands on the grid, at every step on the ladder", () => {

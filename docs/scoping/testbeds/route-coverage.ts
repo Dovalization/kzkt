@@ -66,7 +66,7 @@ const BASE: Design = {
 const components = loadComponentRegistry();
 
 const atRowSpacing = (rowGap: number): Design => {
-  const laid = layeredLayout(BASE, rowGap);
+  const laid = layeredLayout(BASE, { rowGap });
 
   return { ...BASE, ...laid };
 };

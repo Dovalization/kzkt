@@ -1,4 +1,5 @@
 import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
+import { snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeExtent } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
@@ -49,17 +50,17 @@ import type { Design } from "kzkt/design/design";
  *
  * **Rounded UP to the snap step**, because nothing on this path snaps. A drop carries the
  * pointer's own position, which is already on the grid; this one is computed, and
- * `addNode` writes what it is given. At the default step the reach is unchanged in spirit
- * and lands on the ladder; at a coarse step it grows rather than shrinking, so a grown
- * node never lands closer than the layout would have put it.
+ * `addNode` writes what it is given. It is the same `snapUp` the layout applies to a
+ * separation, which is what makes the two the same number at every step — and
+ * `grow-node.test.ts` asserts that against the layout itself rather than against a
+ * formula, so the next drift shows up as a failing test rather than a docstring.
  */
 const reachAt = (step: SnapStep): { across: number; down: number } => {
   const extent = drawnNodeExtent();
-  const onLadder = (distance: number) => Math.ceil(distance / step) * step;
 
   return {
-    across: onLadder(extent.width + COLUMN_GAP),
-    down: onLadder(extent.height + ROW_GAP),
+    across: snapUp(extent.width + COLUMN_GAP, step),
+    down: snapUp(extent.height + ROW_GAP, step),
   };
 };
 

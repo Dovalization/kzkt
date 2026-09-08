@@ -161,7 +161,9 @@ boards.forEach(({ id, authored }) => {
 // ── 4. The arrange's own positions, against the ones it lands on ───────
 //
 // `arrangeCommands` dispatches both halves of an arrange: `movesTo` SNAPS the
-// positions, and the `routes` beside them were computed from the unsnapped ones.
+// positions, and the `routes` beside them USED to be computed from the unsnapped
+// ones. As of Phase 48.5 the layout lands on the ladder itself, at the step it is
+// given, so this section is the witness that the snap then moves nothing.
 // So the corridors the layout reserved are measured against cards that are not
 // quite where it put them.
 console.log("\n4. ARRANGE — the layout's positions against the snapped ones\n");
@@ -204,19 +206,22 @@ const cardCut = (design: Design): number => {
 
 boards.forEach(({ id, authored }) => {
   const positions = resolvePositions(authored);
-  const { moved, routes } = arrangeByFlow(
-    authored,
-    positions,
-    authored.nodes.map((node) => node.id),
-  );
-
-  const asLaid: Design = {
-    ...authored,
-    layout: Object.fromEntries([...moved].map(([nodeId, at]) => [nodeId, { x: at.x, y: at.y }])),
-    routes: Object.fromEntries(routes),
-  };
+  const ids = authored.nodes.map((node) => node.id);
 
   [GRID_STEP, 96].forEach((step) => {
+    const { moved, routes } = arrangeByFlow(
+      authored,
+      positions,
+      ids,
+      step as (typeof SNAP_STEPS)[number],
+    );
+
+    const asLaid: Design = {
+      ...authored,
+      layout: Object.fromEntries([...moved].map(([nodeId, at]) => [nodeId, { x: at.x, y: at.y }])),
+      routes: Object.fromEntries(routes),
+    };
+
     const snapped: Design = {
       ...asLaid,
       layout: Object.fromEntries(
@@ -346,19 +351,20 @@ const clearance = (design: Design): number => {
 
 boards.forEach(({ id, authored }) => {
   const positions = resolvePositions(authored);
-  const { moved } = arrangeByFlow(
-    authored,
-    positions,
-    authored.nodes.map((node) => node.id),
-  );
+  const ids = authored.nodes.map((node) => node.id);
+  const laidAt = (step: (typeof SNAP_STEPS)[number]) =>
+    arrangeByFlow(authored, positions, ids, step).moved;
+  const moved = laidAt(GRID_STEP);
 
   const at = (layout: Map<string, { x: number; y: number }>): Design => ({
     ...authored,
     layout: Object.fromEntries([...layout].map(([id, on]) => [id, { x: on.x, y: on.y }])),
   });
 
+  // Laid at the step, then snapped at it — which is now the identity, and the
+  // column is the witness that it is.
   const snappedAt = (step: (typeof SNAP_STEPS)[number]) =>
-    at(new Map([...moved].map(([nodeId, on]) => [nodeId, snapPoint(on, step)])));
+    at(new Map([...laidAt(step)].map(([nodeId, on]) => [nodeId, snapPoint(on, step)])));
 
   console.log(
     [

@@ -1,6 +1,8 @@
 import { balancedCoordinates } from "./brandes-koepf";
+import { GRID_STEP, snapTo, snapUp } from "./grid";
 import { drawnNodeExtent } from "./node-frame";
 
+import type { SnapStep } from "./grid";
 import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
 
 /**
@@ -52,16 +54,19 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * real distinction rather than a decoration — the top row is the latency budget,
  * the bottom row is work that happens after the answer went out — and it is the
  * same reading `Edge.awaited` already gives the solver.
+ *
+ * **The output is on the ladder, at the step it was asked for.** An arrange is
+ * applied through `movesTo`, which snaps — and it used to snap each node on its
+ * own, after this had fixed corridors for the unsnapped positions. Two rows 223
+ * apart then landed 192 apart at step 48 or 96 whenever their phase rounded them
+ * inward, seven units INTO each other's drawn extent, and every corridor
+ * described cards that had since moved. So the snap is here, before anything is
+ * committed to: each separation is rounded UP to the step, the balanced
+ * coordinate is rounded onto it, and the column pitch and band offset with them.
+ * What comes out is what gets applied, and the clearance it promises survives
+ * the applying. `docs/scoping/scope-node-placement.md` §3 and §7.
  */
 
-/**
- * Clear space between two adjacent items in a column, and between two columns.
- *
- * A gap rather than a pitch, which is the whole of what §3 of the scoping note
- * is about: the DISTANCE between two items is `(h1 + h2) / 2 + gap` over what
- * each of them draws, so a constant pitch is only ever right when everything is
- * the same size — and a bend is not the size of a card.
- */
 /**
  * The air a layout leaves between what two nodes DRAW, and between two columns.
  *
@@ -384,10 +389,21 @@ const downTheBand = (
     successors: within(links.after),
     isBend: (key) => bends.has(key),
     separation: (first, second) =>
-      ((extents.get(first) ?? 0) + (extents.get(second) ?? 0)) / 2 + options.rowGap,
+      snapUp(
+        ((extents.get(first) ?? 0) + (extents.get(second) ?? 0)) / 2 + options.rowGap,
+        options.step,
+      ),
   });
 
-  return placed;
+  /*
+   * Onto the ladder. Every separation is a multiple of the step, so each pass
+   * compacts to multiples of it — and a balanced coordinate is the mean of two
+   * passes, which is a multiple of HALF the step. Rounding a half up can never
+   * put two items closer than their separation: a whole and a half are never
+   * exactly one separation apart, so the pair that rounds asymmetrically had
+   * half a step of slack to give.
+   */
+  return new Map([...placed].map(([key, at]) => [key, snapTo(at, options.step)]));
 };
 
 /** A column's depth, taken off any member — they all share one. */
@@ -404,6 +420,14 @@ interface LayoutMetrics {
   nodeSize: { width: number; height: number };
   rowGap: number;
   columnGap: number;
+  step: SnapStep;
+}
+
+export interface LayoutOptions {
+  /** The ladder every position lands on. The grid's own step unless a gesture says otherwise. */
+  step?: SnapStep;
+  /** Clear space between two adjacent items in a column, before rounding. */
+  rowGap?: number;
 }
 
 /** What `layeredLayout` produces: positions for the nodes, routes for the rest. */
@@ -413,15 +437,18 @@ export interface LayeredLayout {
   routes: Record<string, EdgeRoute>;
 }
 
-export const layeredLayout = (design: Design, rowGap: number = ROW_GAP): LayeredLayout => {
-  const options: LayoutMetrics = { nodeSize: nodeSize(), rowGap, columnGap: COLUMN_GAP };
+export const layeredLayout = (
+  design: Design,
+  { step = GRID_STEP, rowGap = ROW_GAP }: LayoutOptions = {},
+): LayeredLayout => {
+  const options: LayoutMetrics = { nodeSize: nodeSize(), rowGap, columnGap: COLUMN_GAP, step };
   const callers = callersByNode(design);
   const depths = depthByNode(design, callers);
   const bands = bandByNode(design, callers, depths);
   const chains = chainsByEdge(design, depths);
   const { columns, depthByKey, bandByKey, links } = placeItems(design, depths, bands, chains);
 
-  const columnPitch = options.nodeSize.width + options.columnGap;
+  const columnPitch = snapUp(options.nodeSize.width + options.columnGap, step);
   const placement = { columns, depthByKey, bandByKey, links };
   const down = new Map([
     ...downTheBand(SPINE, placement, options),
@@ -452,7 +479,7 @@ export const layeredLayout = (design: Design, rowGap: number = ROW_GAP): Layered
     key.startsWith(`${String(AFTER_THE_ANSWER)}:`),
   );
   const bandOffset = hasSecondBand
-    ? reach(SPINE, "bottom") + options.rowGap - reach(AFTER_THE_ANSWER, "top")
+    ? snapUp(reach(SPINE, "bottom") + options.rowGap - reach(AFTER_THE_ANSWER, "top"), step)
     : 0;
 
   const at = (item: Item): { x: number; y: number } => ({

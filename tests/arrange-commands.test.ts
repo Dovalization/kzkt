@@ -1,7 +1,10 @@
+import { applyCommands } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
-import { GRID_STEP } from "@/board/grid";
+import { arrangeByFlow } from "@/board/arrange";
+import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { arrangeCommands } from "@/board/interaction/arrange-commands";
+import { resolvePositions } from "@/board/layout";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -38,6 +41,8 @@ const design = (routes: Record<string, EdgeRoute>): Design => ({
     { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
     { id: "bc", from: { node: "b" }, to: { node: "c" }, mode: "sync", fanout: 1 },
     { id: "cd", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+    // Spans three columns, so an arrange of all four writes it a corridor.
+    { id: "ad", from: { node: "a" }, to: { node: "d" }, mode: "sync", fanout: 1 },
   ],
   layout,
   routes,
@@ -120,5 +125,42 @@ describe("a selection the arrange cannot lay out", () => {
     });
 
     expect(arrangeCommands(aimed, positions, ["b"], GRID_STEP)).toEqual([]);
+  });
+});
+
+/**
+ * The answer the layout computed is the answer that gets applied.
+ *
+ * It was not: `movesTo` snapped each node after the layout had fixed its corridors,
+ * and a 223 pitch became 192 at step 48 or 96 whenever the phase rounded inward.
+ * The layout lands on the ladder now, so the moves ARE its positions, and a second
+ * arrange of an arranged board has nothing to say.
+ */
+describe("what an arrange applies", () => {
+  const all = ["a", "b", "c", "d"];
+
+  it("moves each node exactly where the layout put it, at every step", () => {
+    SNAP_STEPS.forEach((step) => {
+      const { moved } = arrangeByFlow(design({}), positions, all, step);
+      const moves = arrangeCommands(design({}), positions, all, step).filter(
+        (command) => command.op === "move",
+      );
+
+      expect(moves.length).toBeGreaterThan(0);
+      moves.forEach((command) => {
+        if (command.op !== "move") throw new Error("filtered to moves");
+        expect({ x: command.to.x, y: command.to.y }).toEqual(moved.get(command.nodeId));
+      });
+    });
+  });
+
+  it("has nothing to dispatch for a board it has already arranged", () => {
+    const first = arrangeCommands(design({}), positions, all, GRID_STEP);
+    expect(first.some((command) => command.op === "setEdgeRoute")).toBe(true);
+
+    const arranged = applyCommands(design({}), first).design;
+    const again = arrangeCommands(arranged, resolvePositions(arranged), all, GRID_STEP);
+
+    expect(again).toEqual([]);
   });
 });

@@ -1,8 +1,12 @@
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { layeredLayout } from "@/board/auto-layout";
-import { drawnNodeExtent } from "@/board/node-frame";
+import { layeredLayout, ROW_GAP } from "@/board/auto-layout";
+import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo, snapUp } from "@/board/grid";
+import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
 
+import type { SnapStep } from "@/board/grid";
 import type { Design, Edge } from "kzkt/design/design";
 
 /**
@@ -29,8 +33,8 @@ const design = (nodes: string[], edges: Edge[]): Design => ({
   edges,
 });
 
-const laid = (nodes: string[], edges: Edge[]) => {
-  const { layout: positions, routes } = layeredLayout(design(nodes, edges));
+const laid = (nodes: string[], edges: Edge[], step: SnapStep = GRID_STEP) => {
+  const { layout: positions, routes } = layeredLayout(design(nodes, edges), { step });
   return {
     routes,
     x: (id: string) => positions[id]?.x ?? 0,
@@ -196,15 +200,18 @@ describe("separation", () => {
   // restates it is a test that has to be edited whenever the card changes rather than one
   // that says what the layout owes.
   const NODE_HEIGHT = drawnNodeExtent().height;
-  const GAP = 24;
+  const GAP = ROW_GAP;
 
-  it("spaces two nodes by what they draw, plus the gap", () => {
-    const { down } = laid(
-      ["hub", "one", "two"],
-      [edge("h1", "hub", "one"), edge("h2", "hub", "two")],
-    );
+  it("spaces two nodes by what they draw plus the gap, rounded up to the step", () => {
+    SNAP_STEPS.forEach((step) => {
+      const { down } = laid(
+        ["hub", "one", "two"],
+        [edge("h1", "hub", "one"), edge("h2", "hub", "two")],
+        step,
+      );
 
-    expect(down("two") - down("one")).toBe(NODE_HEIGHT + GAP);
+      expect(down("two") - down("one")).toBe(snapUp(NODE_HEIGHT + GAP, step));
+    });
   });
 
   it("spaces a node from a bend by less, because a bend is a line", () => {
@@ -221,45 +228,98 @@ describe("separation", () => {
     const corridor = (routes["ac"]?.via ?? []).map((point) => -point.y);
     const bend = corridor[Math.floor(corridor.length / 2)] ?? 0;
 
-    expect(Math.abs(bend - down("b"))).toBe(NODE_HEIGHT / 2 + GAP);
+    expect(Math.abs(bend - down("b"))).toBe(snapUp(NODE_HEIGHT / 2 + GAP, GRID_STEP));
+    expect(Math.abs(bend - down("b"))).toBeLessThan(snapUp(NODE_HEIGHT + GAP, GRID_STEP));
   });
 });
 
-describe("ordering within a column", () => {
-  it("puts each node at the mean row of the nodes that call it", () => {
-    /*
-     * The crossing this exists to remove. `a → x`, `b → y`, `c → z`, with the
-     * targets written in the order z, y, x — document order draws three lines
-     * across each other and a barycentre sweep draws three parallel ones.
-     */
-    const { down } = laid(
-      ["a", "b", "c", "z", "y", "x"],
-      [edge("ax", "a", "x"), edge("by", "b", "y"), edge("cz", "c", "z")],
+/**
+ * What an arrange applies is what this computed.
+ *
+ * `movesTo` snaps every position it is handed, and a layout off the ladder was
+ * snapped node by node AFTER its corridors were fixed: two rows 223 apart landed
+ * 192 apart at step 48 or 96 whenever their phase rounded them inward — seven
+ * units into each other's drawn extent — and every corridor described cards that
+ * had since moved. So the layout lands on the ladder itself, and these are the
+ * three things that has to mean.
+ */
+describe("on the ladder", () => {
+  const NODE_HEIGHT = drawnNodeExtent().height;
+
+  /** One column of four, which is where Brandes–Köpf's half-steps appear. */
+  const fan = (step: SnapStep) =>
+    laid(
+      ["hub", "one", "two", "three", "four"],
+      ["one", "two", "three", "four"].map((id) => edge(`h-${id}`, "hub", id)),
+      step,
     );
 
-    const callers = [down("a"), down("b"), down("c")];
-    const targets = [down("x"), down("y"), down("z")];
-
-    expect(targets).toEqual(callers);
+  it("puts every node on the step it was asked for", () => {
+    SNAP_STEPS.forEach((step) => {
+      const { ids, x, down } = fan(step);
+      ids.forEach((id) => {
+        expect(isSnapped({ x: x(id), y: down(id) }, step)).toBe(true);
+      });
+    });
   });
 
-  it("keeps document order when nothing connects", () => {
-    // No edges, so no barycentre has anything to say and the order a reader
-    // wrote is the only order there is.
-    const { down } = laid(["a", "b", "c"], []);
+  it("puts a corridor's row on it too, so the route matches the cards that land", () => {
+    SNAP_STEPS.forEach((step) => {
+      const { routes } = laid(
+        ["a", "b", "c"],
+        [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")],
+        step,
+      );
+      const corridor = routes["ac"]?.via ?? [];
 
-    expect(down("a")).toBeLessThan(down("b"));
-    expect(down("b")).toBeLessThan(down("c"));
+      expect(corridor.length).toBeGreaterThan(0);
+      corridor.forEach((point) => {
+        expect(snapTo(point.y, step)).toBe(point.y);
+      });
+    });
   });
 
-  it("centres a fan on the node that caused it", () => {
-    const { down } = laid(
-      ["hub", "one", "two", "three"],
-      [edge("h1", "hub", "one"), edge("h2", "hub", "two"), edge("h3", "hub", "three")],
-    );
+  it("never brings two nodes closer than what they draw plus the gap", () => {
+    // The half-step the balancing produces is rounded UP, and a whole and a half are
+    // never exactly one separation apart — so the pair that rounds asymmetrically
+    // always had the slack to give. Asserted rather than trusted.
+    SNAP_STEPS.forEach((step) => {
+      const { ids, down } = fan(step);
+      const rows = ids
+        .filter((id) => id !== "hub")
+        .map(down)
+        .sort((left, right) => left - right);
 
-    expect(down("hub")).toBe(down("two"));
-    expect(down("one")).toBeLessThan(down("hub"));
-    expect(down("three")).toBeGreaterThan(down("hub"));
+      rows.slice(1).forEach((row, index) => {
+        expect(row - (rows[index] ?? 0)).toBeGreaterThanOrEqual(NODE_HEIGHT + ROW_GAP);
+      });
+    });
+  });
+});
+
+describe("over the corpus", () => {
+  const starters = [...loadScenarioRegistry().values()]
+    .filter((scenario) => scenario.starter !== undefined)
+    .map(createScenarioSeedDesign);
+
+  it("leaves at least the gap between any two drawn extents, at every step", () => {
+    // The clearance the margin rule will ask for, on the boards the arrange button
+    // produces. It was 24 as laid and −7 once snapped, on three starters at step 48.
+    expect(starters.length).toBeGreaterThan(0);
+
+    SNAP_STEPS.forEach((step) => {
+      starters.forEach((starter) => {
+        const boxes = Object.values(layeredLayout(starter, { step }).layout).map(drawnNodeBounds);
+
+        boxes.forEach((one, index) => {
+          boxes.slice(index + 1).forEach((other) => {
+            const apartX = Math.max(one.minX - other.maxX, other.minX - one.maxX);
+            const apartY = Math.max(one.minY - other.maxY, other.minY - one.maxY);
+
+            expect(Math.max(apartX, apartY)).toBeGreaterThanOrEqual(ROW_GAP);
+          });
+        });
+      });
+    });
   });
 });

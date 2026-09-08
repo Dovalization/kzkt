@@ -4,7 +4,7 @@ import { releaseEdgeEnd } from "@/board/interaction/route-commands";
 
 import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeRoute } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 
 /**
@@ -26,14 +26,33 @@ import type { Command } from "kzkt/design/history";
  * not touch, and a pin there is still the decision it was — clearing it would
  * undo an aim for a card that never moved. Interior edges lose the whole route;
  * boundary edges lose half. The asymmetry is the point, not an oversight.
+ *
+ * **An arranged board arranged again dispatches nothing.** The layout lands on
+ * the ladder and the translation is snapped once, so the second pass computes
+ * the positions the first applied; `movesTo` already skips a node that is where
+ * it is asked to go, and a corridor the edge already runs is skipped here for the
+ * same reason. Before the layout snapped itself this case could not arise — the
+ * moves never matched — and the arrange button was a history entry every time.
  */
+
+/** Whether an edge already runs exactly this way. */
+const sameRoute = (current: EdgeRoute | undefined, next: EdgeRoute): boolean =>
+  current !== undefined &&
+  current.from?.side === next.from?.side &&
+  current.to?.side === next.to?.side &&
+  (current.via?.length ?? 0) === (next.via?.length ?? 0) &&
+  (current.via ?? []).every((point, index) => {
+    const other = next.via?.[index];
+    return other !== undefined && point.x === other.x && point.y === other.y;
+  });
+
 export const arrangeCommands = (
   design: Design,
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
   step: SnapStep,
 ): Command[] => {
-  const { moved, routes } = arrangeByFlow(design, positions, nodeIds);
+  const { moved, routes } = arrangeByFlow(design, positions, nodeIds, step);
   if (moved.size === 0) return [];
 
   const within = new Set(nodeIds);
@@ -46,7 +65,11 @@ export const arrangeCommands = (
     ...movesTo(design, positions, moved, step),
     ...interior.flatMap<Command>((edge) => {
       const route = routes.get(edge.id);
-      if (route) return [{ op: "setEdgeRoute", edgeId: edge.id, route }];
+      if (route) {
+        return sameRoute(design.routes?.[edge.id], route)
+          ? []
+          : [{ op: "setEdgeRoute", edgeId: edge.id, route }];
+      }
 
       // Only where there is something to clear: `unsetEdgeRoute` on an edge the
       // generator already owns is a command that changes nothing, and a history

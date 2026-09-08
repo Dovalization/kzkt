@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { alignNodes, arrangeByFlow, distributeNodes } from "@/board/arrange";
+import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo } from "@/board/grid";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
@@ -84,7 +85,7 @@ const design: Design = {
 
 describe("arrangeByFlow", () => {
   it("puts a chain in call order, left to right", () => {
-    const { moved } = arrangeByFlow(design, positions, ids);
+    const { moved } = arrangeByFlow(design, positions, ids, GRID_STEP);
     const [a, b, c] = ids.map((id) => moved.get(id)?.x ?? 0);
     expect(a).toBeLessThan(b ?? 0);
     expect(b ?? 0).toBeLessThan(c ?? 0);
@@ -95,13 +96,50 @@ describe("arrangeByFlow", () => {
    * cluster to the origin is what makes an arrange unusable on a subset.
    */
   it("keeps the selection where it already was", () => {
-    const { moved } = arrangeByFlow(design, positions, ids);
+    const { moved } = arrangeByFlow(design, positions, ids, GRID_STEP);
     const before = [...positions.values()];
     const after = [...moved.values()];
     const centre = (points: Point[], axis: "x" | "y") =>
       (Math.min(...points.map((p) => p[axis])) + Math.max(...points.map((p) => p[axis]))) / 2;
 
-    expect(centre(after, "x")).toBeCloseTo(centre(before, "x"));
-    expect(centre(after, "y")).toBeCloseTo(centre(before, "y"));
+    // To within half a step: the translation is snapped once, so the cluster
+    // lands on the ladder rather than exactly on its old centre.
+    expect(Math.abs(centre(after, "x") - centre(before, "x"))).toBeLessThanOrEqual(GRID_STEP / 2);
+    expect(Math.abs(centre(after, "y") - centre(before, "y"))).toBeLessThanOrEqual(GRID_STEP / 2);
+  });
+
+  it("lands every node on the ladder, so the snap that follows moves nothing", () => {
+    // The whole of Phase 48.5 from the caller's side. `movesTo` snaps whatever it is
+    // handed; if this were off the ladder, each node would round on its own and two
+    // rows a pitch apart would land on different lines whenever their phase differed.
+    SNAP_STEPS.forEach((step) => {
+      const { moved } = arrangeByFlow(design, positions, ids, step);
+
+      expect(moved.size).toBe(ids.length);
+      moved.forEach((at) => {
+        expect(isSnapped(at, step)).toBe(true);
+      });
+    });
+  });
+
+  it("carries a corridor by the same translation as the cards", () => {
+    const spanning: Design = {
+      ...design,
+      edges: [
+        ...design.edges,
+        { id: "ac", from: { node: "a" }, to: { node: "c" }, mode: "sync", fanout: 1 },
+      ],
+    };
+
+    SNAP_STEPS.forEach((step) => {
+      const { routes } = arrangeByFlow(spanning, positions, ids, step);
+      const corridor = routes.get("ac")?.via ?? [];
+
+      // A row on the ladder, translated by a delta on the ladder, is still on it.
+      expect(corridor.length).toBeGreaterThan(0);
+      corridor.forEach((point) => {
+        expect(snapTo(point.y, step)).toBe(point.y);
+      });
+    });
   });
 });

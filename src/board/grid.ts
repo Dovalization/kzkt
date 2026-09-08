@@ -32,14 +32,13 @@ export type SnapStep = (typeof SNAP_STEPS)[number];
  * is, so the two are one constant: the default step IS the line you can see.
  *
  * **24 rather than 48, and it is a feel decision rather than a geometric one.**
- * The tempting argument is that 24 fits the card where 48 does not — `192 = 8 ×
- * 24`, `120 = 5 × 24` — and it is wrong, because a card is CENTRED on its
- * coordinate. What would have to land on a line is the half-dimension, 96 and
- * 60, and while every step on the ladder divides 96 only `12` divides 60. So no
- * usable step puts a card's top and bottom edges on lines, `docs/MILESTONE-31.5.md`
- * was right to call that alignment something nobody is looking for, and 24 is
- * chosen for the two things that survive: a minimum move of an eighth of a card
- * rather than a quarter, and paddings that are whole numbers of cells
+ * A card is CENTRED on its coordinate, so what would land on a line is the
+ * HALF-dimension. At 192 × 120 that was 96 and 60, only `12` divides 60, and
+ * `docs/MILESTONE-31.5.md` was right to call edges-on-lines something nobody is
+ * looking for. The card is 192 × 144 as of Phase 48 and its halves, 96 and 72,
+ * do sit on 24's lines — chosen for the card, not for the step. 24 is chosen
+ * for the two things that were always the reason: a minimum move of an eighth
+ * of a card rather than a quarter, and paddings that are whole numbers of cells
  * (`board/layout.ts`) instead of a cell and a half-cell.
  */
 export const GRID_STEP: SnapStep = 24;
@@ -64,6 +63,20 @@ export const FINEST_STEP: SnapStep = SNAP_STEPS[0];
  */
 export const snapTo = (value: number, step: SnapStep): number => {
   const snapped = Math.round(value / step) * step;
+  return snapped === 0 ? 0 : snapped;
+};
+
+/**
+ * A DISTANCE on the ladder, never shortened.
+ *
+ * For a reach or a separation rather than a coordinate. Rounding 223 to the
+ * nearest 96 is 192, and a card put 192 from another draws over it by seven —
+ * `snapTo` is for where a thing sits, this is for how far apart two things
+ * have to be, which may grow to land on a line and must not shrink. The same
+ * `=== 0` as `snapTo`, for the same negative zero.
+ */
+export const snapUp = (distance: number, step: SnapStep): number => {
+  const snapped = Math.ceil(distance / step) * step;
   return snapped === 0 ? 0 : snapped;
 };
 
