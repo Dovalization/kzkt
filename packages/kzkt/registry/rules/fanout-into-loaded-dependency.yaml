@@ -41,6 +41,6 @@ supersededBy:
 # Clearing value comes from the `gt: 1` above — 1 is pass-through, the
 # boundary that no longer satisfies it. Scaling the dependency instead is real
 # repair too, but it needs a re-solve search this fix does not do yet.
-# docs/MILESTONE-12.md.
+# Phase 12.
 fix:
   field: fanout

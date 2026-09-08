@@ -31,7 +31,7 @@ describe("what the app asks a user for", () => {
   it("asks for nothing that can create or delete a repository, on either", () => {
     // `POST /user/repos` needs `administration`, and it reads at install time
     // as "can create and delete your repositories". KZKT never creates one —
-    // the user picks one or makes one. `docs/MILESTONE-29.md`.
+    // the user picks one or makes one. Phase 29.
     Object.values(CONNECT_SCOPES).forEach((scopes) => {
       expect(scopes).not.toMatch(/admin/);
       expect(scopes).not.toMatch(/delete/);

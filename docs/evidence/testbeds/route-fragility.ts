@@ -1,11 +1,11 @@
 // How well does the router do on boards a HUMAN arranged, and how well does it
 // hold when one is nudged?
 //
-// `docs/scoping/scope-layered-layout.md` §9 named this as the measurement that
+// scope-layered-layout §9 named this as the measurement that
 // decides whether the interactive router is the real job: "if most boards in use
 // are hand-arranged, the layout work buys a button nobody presses."
 //
-//   pnpm exec tsx docs/scoping/testbeds/route-fragility.ts
+//   pnpm exec tsx docs/evidence/testbeds/route-fragility.ts
 //
 // Two parts, and they say opposite things. Every shipped starter measured as
 // AUTHORED and again after auto-layout — where four of five route clean. Then

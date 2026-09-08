@@ -55,7 +55,7 @@ describe("solving the feed scenario", () => {
      * across that pair described neither population: 55.7ms between a 17ms
      * median and a 91ms tail that no traffic actually walks. Each pair is read
      * at 95 where it was walked now, and the maximum comes after.
-     * `docs/scoping/scope-simulation-audit.md` P4
+     * scope-simulation-audit P4
      */
     const result = solve(
       { design, workload: scenario.workload, registryVersion: "test", trafficFactor: 1 },
@@ -253,7 +253,7 @@ describe("the ingest scenario's starter", () => {
      * A reader watching the clock sees nothing. The 140ms budget staying green
      * through the failure is the point of it rather than a slack threshold —
      * an objective that passes while the system breaks is doing work.
-     * `docs/scoping/scope-simulation-audit.md`
+     * scope-simulation-audit
      */
     const doubling = solveStarter("ingest.write-path", 2);
 
@@ -355,8 +355,8 @@ describe("the checkout scenario's starter", () => {
      * 89.9% — a tenth of a point under its shed threshold — and at 4.5x it
      * serves 2,020 a second of 3,622 and refuses the rest, which the declared
      * retries turn into more load. It used to report 122% utilisation while
-     * serving every request. `docs/scoping/scope-simulation-audit.md` N1,
-     * `docs/scoping/scope-corpus-retune.md`.
+     * serving every request. scope-simulation-audit N1,
+     * scope-corpus-retune.
      *
      * This is the rung the write charge moved, and nothing pinned it — the
      * suite was green through the move before this test existed.
@@ -388,7 +388,7 @@ describe("the timeline scenario's starter", () => {
    * together, `ingest` fails its error budget at 2x. Here the delivery fleet is
    * over its ceiling from 2x and both objectives report met until 3x, so a
    * reader watching the header has a full octave of a system that is fine and
-   * is not. `docs/scoping/scope-competitor-replication.md` §6.
+   * is not. scope-competitor-replication §6.
    */
   it("arrives with the fan-out already declared, and nothing wrong yet", () => {
     // The premise has to be in the starter: a reader cannot notice a consumer
@@ -444,7 +444,7 @@ describe("the region scenario's starter", () => {
    * Being over at rest is the premise rather than an accident: the brief says
    * the p99 has been over since the compute moved, so a starter that met its
    * budget would contradict its own fiction — which is the actual objection
-   * `docs/MILESTONE-4.5.md` raised against `ingest`'s first draft.
+   * Phase 4.5 raised against `ingest`'s first draft.
    */
   it("declares two trust zones, and the crossing is one edge", () => {
     const { design } = solveStarter("region.split", 1);

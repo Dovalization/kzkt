@@ -94,11 +94,11 @@ export default defineConfig([
     // `/storybook`, which puts a few megabytes of minified bundle inside the
     // linted tree — every rule here fires on it, none of them usefully.
     "public/storybook/**",
-    // Measurement rigs kept beside the scoping note that reports them. Their
-    // whole value is being the thing that was actually run, so editing one to
-    // satisfy a style rule would make it no longer that. Nothing imports them
-    // and no build reaches them; they are evidence, not source.
-    "docs/scoping/testbeds/**",
+    // Measurement rigs kept beside the note that reports them. Their whole value
+    // is being the thing that was actually run, so editing one to satisfy a
+    // style rule would make it no longer that. Nothing imports them and no build
+    // reaches them; they are evidence, not source.
+    "docs/evidence/testbeds/**",
   ]),
   js.configs.recommended,
   ...tseslint.configs.recommended,

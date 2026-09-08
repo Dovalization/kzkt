@@ -76,7 +76,7 @@ describe("kzkt check against the golden corpus", () => {
 
     it("rejects `maximal`, which is a format document rather than a design", () => {
       /*
-       * The layering `docs/FORMAT.md` §5.3 states outright: _"A design whose
+       * The layering FORMAT §5.3 states outright: _"A design whose
        * component id no reader recognises still parses; it is an integrity
        * problem, reported by the checker, not a parse failure."_ Param keys are
        * registry references by the same table (§4.3), so the same sentence covers

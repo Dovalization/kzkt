@@ -98,7 +98,7 @@ describe("kzkt check", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     plant("feed.read-path", "infra/feed/kzkt");
     // Somebody else's `.design.yaml`, which the schema line is the only way to
-    // tell apart — `docs/FORMAT.md` §2.
+    // tell apart — FORMAT §2.
     mkdirSync(join(sandbox.repo, "vendor"), { recursive: true });
     writeFileSync(
       join(sandbox.repo, "vendor", "theirs.design.yaml"),

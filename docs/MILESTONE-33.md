@@ -282,7 +282,7 @@ the design**. Three things, all in this phase:
   audit found on 2026-08-26: the function had no caller anywhere in `src/`, so the denial
   reached nothing while this line said it did. Landed in `92b64ab`, along with the rename —
   it is a `persistent-storage` PERMISSION in the Storage Standard's terms, not a property of
-  the data. `docs/scoping/scope-browser-storage.md` §3.
+  the data. `docs/evidence/scope-browser-storage.md` §3.
 - **The bundle is one click from the row**, not only from inside a design's popover.
 
 ### "Publish" is the first thing here that creates something in somebody's account

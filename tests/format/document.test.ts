@@ -14,10 +14,10 @@ import type { DesignDocument } from "kzkt/design/format/document";
 
 /**
  * `Design` ↔ `DesignDocument`, which is the half of the file format that has
- * nothing to do with YAML. `docs/FORMAT.md` is what these assert against.
+ * nothing to do with YAML. FORMAT is what these assert against.
  *
  * **The round trip is identity in the sense this project already defines
- * identity, which is `canonicalDesignForm`.** `docs/MILESTONE-19.md` asks for
+ * identity, which is `canonicalDesignForm`.** Phase 19 asks for
  * `fromDocument(toDocument(d))` to deep-equal `d`, and that is not quite
  * available: `nodes` is an ARRAY in memory and a MAP on disk, so the order the
  * caller happened to build the array in cannot survive a key-sorted mapping.
@@ -115,7 +115,7 @@ describe("the document's shape", () => {
       "routes",
     ]);
     // Alphabetical would put `carries` above `fanout` above `from`, which is
-    // the ordering `docs/FORMAT.md` §4.2 exists to rule out.
+    // the ordering FORMAT §4.2 exists to rule out.
     expect(Object.keys(document.edges["e1"] ?? {}).slice(0, 4)).toEqual([
       "from",
       "to",
@@ -150,7 +150,7 @@ describe("the document's shape", () => {
   it("keeps the two fields only a migration writes off the `Design` it rebuilds", () => {
     // `writtenBy` and `migratedFrom` are provenance about a FILE, and a design
     // loaded, edited and saved is a fresh write of current content — so they do
-    // not survive into the in-memory type. `docs/FORMAT.md` §5.2.
+    // not survive into the in-memory type. FORMAT §5.2.
     const migrated: DesignDocument = {
       ...document,
       meta: { ...document.meta, writtenBy: "kzkt@1.4.0", migratedFrom: "sdc/design@0" },
@@ -272,7 +272,7 @@ describe("the workload section", () => {
     // The writer used to refuse this at runtime, naming the profile and the
     // index. `id` is required on a profile's segment override now, so the
     // refusal is unreachable and gone — the schema turns it away first, and
-    // this is where that is pinned. `docs/MILESTONE-19.md`.
+    // this is where that is pinned. Phase 19.
     const nameless = {
       ...MAXIMAL_WORKLOAD,
       profiles: [{ id: "peak", label: "Peak", rps: 1, segments: [{ rate: { share: 1 } }] }],
@@ -325,7 +325,7 @@ describe("a non-finite number", () => {
 
 describe("the version a document declares", () => {
   /**
-   * `docs/FORMAT.md` §8.2: a writer emits the LOWEST version able to express
+   * FORMAT §8.2: a writer emits the LOWEST version able to express
    * what the document contains, not the newest one it knows.
    *
    * Stamping `latest` unconditionally is the tempting simplification and it is

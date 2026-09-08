@@ -10,14 +10,14 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
 
 /**
  * Pins today's solver output before Milestone 2 step 2 restructures the
- * iteration. `docs/MILESTONE-2.md` step 1b: the only mechanical enforcement
+ * iteration. Phase 2 step 1b: the only mechanical enforcement
  * the identity constraint (a design with no `retry`/`timeoutMs` produces
  * identical numbers) can have, and the only way to find out whether the
  * relative convergence predicate lands safely rather than merely argued.
  *
  * Every literal below is captured output, not hand-computed — that is the
  * point of a parity test. When a later step changes one on purpose, update it
- * here with the reason recorded in `docs/MILESTONE-2.md`, not silently.
+ * here with the reason recorded in Phase 2, not silently.
  *
  * ── Changes that deliberately moved nothing ─────────────────
  *
@@ -55,7 +55,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * instance is under twice a plain one of the same size rather than three times,
  * and managed Redis costs MORE than the app server whose reads it absorbs
  * rather than less, because what is being rented is memory.
- * `docs/scoping/scope-competitor-replication.md` §9
+ * scope-competitor-replication §9
  *
  * **The corpus retune (2026-09-03): `storage.sql` declares a write at twice a
  * read, and `checkout.fan-out`'s mix flips to 35% orders. Nothing here moved**
@@ -68,7 +68,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * draining at a write's pace. The write time alone, on the old mix, failed
  * the 4× rung (the ledger at 162% by 2.5×); the mix restores the authored
  * shape, and it was the number that was wrong.
- * `docs/scoping/scope-corpus-retune.md`
+ * scope-corpus-retune
  *
  * **A node's headline latency is over the segments that reach it
  * (2026-09-03), and nothing here moved.** The walk answers every (node,
@@ -78,7 +78,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * write time, `feed.read-path`'s `authors` — reads only, by `carries` —
  * reported the write's 64ms. Eighteen figures in the registry corpus, all that
  * node, and no grade. Every case here declares one segment, which reaches
- * everything it is walked at. `docs/scoping/scope-simulation-audit.md` §5
+ * everything it is walked at. scope-simulation-audit §5
  * item 20
  *
  * **A full queue drains at the pace of the writes in it (2026-09-03), and
@@ -95,7 +95,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * by construction. `design/fix.ts` replays the same drain now: it had kept the
  * fleet-sized queue over the reachable rate that the walk gave up the same
  * day, and a charge with no duration axis.
- * `docs/scoping/scope-simulation-audit.md` N5, §5 item 19
+ * scope-simulation-audit N5, §5 item 19
  *
  * **A bounded queue drains at one replica's rate, not the fleet's reachable
  * rate (2026-09-03), and nothing here moved.** `queueDepth × replicas ÷
@@ -107,7 +107,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * 103.3ms, the headline p50 from 168.5 to 102.3 and the p99 from 228.5 to
  * 219.0. That scenario's p99 objective is 200ms, so it fails at 8× before and
  * after and no grade moves with it.
- * `docs/scoping/scope-simulation-audit.md` N5, §5 item 7
+ * scope-simulation-audit N5, §5 item 7
  *
  * **The headline `p95` is fitted per segment rather than across them
  * (2026-09-03), and nothing here moved.** `system.p50` and `system.p99` each
@@ -118,7 +118,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * it moves `system.p95` on eleven of 6,762 settled figures and nothing else —
  * `feed.read-path` by up to 16%, `checkout.fan-out` by up to 1% — and no
  * scenario grades on `p95`, so no SLO crossing moves with it.
- * `docs/scoping/scope-simulation-audit.md` P4, §5 item 13
+ * scope-simulation-audit P4, §5 item 13
  *
  * **`serviceTimeVariability` reads `toSigma` rather than a hardcoded `2.326`
  * (2026-09-03), and nothing here moved.** The two spellings of `Z99` differ by
@@ -130,7 +130,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * before the z-score can matter. The single figure that moved anywhere is
  * `tests/solve.test.ts`'s shedder fixture, the one place a fat tail is
  * declared: 127.255196816606 to 127.2472105654592.
- * `docs/scoping/scope-simulation-audit.md` §5 item 18
+ * scope-simulation-audit §5 item 18
  *
  * **The retried wait's bisection went from 32 to 20 halvings (2026-09-03), and
  * nothing here moved at the resolution it is pinned at.** The search resolves a
@@ -144,7 +144,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * thirty-two halvings did, and nothing here moved at all. The search then
  * started from the heaviest component's quantile instead of the bracket's
  * midpoint — within 2 × 10⁻⁹% on this corpus, and again nothing moved.
- * `docs/scoping/scope-solver-performance.md`
+ * scope-solver-performance
  *
  * **A hot shard's ceiling became the machine it lives on (2026-08-31), and
  * nothing here moved.** `toCapacity` took one shard's ceiling as
@@ -159,7 +159,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * 6,761 to 13,521 rps — and the scenario around it, because its lesson had been
  * resting on the store being reported at half strength. The full derivation,
  * the blast radius across every starter and golden file, and the two repairs
- * ruled out on the way are in `docs/scoping/scope-sharding.md`.
+ * ruled out on the way are in scope-sharding.
  *
  * **Nothing here moved for the retried-wait convolution (2026-08-31), and that
  * is the fixture rather than the change.** `edgeWaitMs` stopped multiplying a
@@ -169,7 +169,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * expression they always took. Where the corpus DOES retry, it moved:
  * `checkout.fan-out` at 8x went 481.6 to 470.1ms and at 16x 508.5 to 512.5,
  * with `errorRate` identical at every rung — the wait changed, not the
- * failure. `docs/scoping/scope-solver-opportunities.md` has the measurements.
+ * failure. scope-solver-opportunities has the measurements.
  *
  * `queueDepth`, six values, at the math audit. Two corrections landed on the
  * same line and nothing else in this file moved:
@@ -216,7 +216,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * arithmetic (`rpsPerReplica × p50`, Little's Law at capacity), and at that
  * width a queue barely forms until it is nearly full. Simulated per component,
  * the old factor's p99 error ran **+96% to +1920%**; the replacement's runs
- * **−2% to +40%**. `docs/scoping/scope-queueing-discipline.md` has the
+ * **−2% to +40%**. scope-queueing-discipline has the
  * derivation, the testbeds, and the three defences of the single-server
  * reading that were tried and measured away.
  *
@@ -292,7 +292,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * is unreachable from here by construction. In the corpus it moves exactly one
  * number: `checkout.fan-out` at 6x, p99 159.6 to 89.1 and p50 107.4 to 20.3,
  * with `records` shedding 48 requests of 21,648 and no longer charged a full
- * queue for it. `docs/scoping/scope-simulation-audit.md` §2.
+ * queue for it. scope-simulation-audit §2.
  *
  * **The status stopped speaking for throughput (2026-09-01), and ONE status in
  * this file moves.** `toStatus` marked a node `queueing` on
@@ -309,7 +309,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * costs is stated where the branch was: between 70% and its own shed threshold
  * a node reads `healthy` while its tail runs up to 1.4× its declared one, and
  * the gauge, its `shedAbove` tick and the p99 are what carry that instead.
- * `docs/scoping/scope-simulation-audit.md` N6.
+ * scope-simulation-audit N6.
  *
  * ── A deliberate move that moves nothing here, recorded anyway ──
  *
@@ -344,7 +344,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * feeds back into. All three are exercised where they belong instead:
  * `tests/solve.test.ts`'s "retries and timeouts" and "circuit breakers" suites
  * assert the numbers move in the direction each name claims, and its "cost"
- * suite covers `system.costUnits`. This is the re-pin `docs/MILESTONE-5.md`
+ * suite covers `system.costUnits`. This is the re-pin Phase 5
  * calls for at the close of step 5 — recorded once both moves had landed,
  * naming both, per the convention above: a design with no `fallback` and no
  * `openFraction` produces the numbers it always has, to the last digit.

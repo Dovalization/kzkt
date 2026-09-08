@@ -85,7 +85,7 @@ describe("a new design", () => {
 
   /**
    * The document's own id went with Phase 19 — a design is identified by where
-   * it lives (`docs/FORMAT.md` §3). What `idFactory` still mints is the client
+   * it lives (FORMAT §3). What `idFactory` still mints is the client
    * node's id, and it has to be fresh for the same reason the document's did:
    * two designs built from the seed and then merged would otherwise collide.
    */

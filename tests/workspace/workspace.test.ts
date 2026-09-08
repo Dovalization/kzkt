@@ -92,7 +92,7 @@ describe("what a repository holds, without opening it", () => {
 
     const [found] = await readRepositories(workspace);
 
-    // The name rather than the path: `docs/FORMAT.md` §3 makes the path without
+    // The name rather than the path: FORMAT §3 makes the path without
     // the extension a design's identity, and it is what the route carries.
     expect(found?.designs).toEqual(["a", "systems/checkout"]);
   });

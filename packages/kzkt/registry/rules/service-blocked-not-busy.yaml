@@ -26,7 +26,7 @@ explain: >-
 # corpus sits between 57% and 67%, inside the old margin. At 0.7 it fires on
 # `checkout`'s orders, `feed`'s feed and `ingest`'s ingest — blocked, with a
 # third of their throughput unused, and saying nothing until now.
-# `docs/scoping/scope-simulation-audit.md` N6.
+# scope-simulation-audit N6.
 # `archetype: [service, proxy]` because both model bounded `concurrency` the
 # same way — a proxy holding synchronous calls open exhibits the identical
 # symptom a service does. This rule shipped in Phase 3 against `service`

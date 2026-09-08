@@ -18,7 +18,7 @@ import type { RepositorySnapshot } from "@/git-provider/port";
  * The pure half of the Git provider port.
  *
  * Everything above `storage/` is testable with no network, which is the claim
- * `docs/MILESTONE-30.md` makes about the context and the reason the split is
+ * Phase 30 makes about the context and the reason the split is
  * where it is. What is NOT here is the adapter: it speaks HTTP, and a test of
  * it against a mocked `fetch` proves that our mock matches our code rather than
  * that our code matches GitHub.
@@ -33,7 +33,7 @@ const headers = (entries: Record<string, string>) => ({
 describe("a repository as a value", () => {
   it("keeps the project path whole, because on one provider splitting it is a lie", () => {
     // GitLab projects nest arbitrarily deep, so `{ owner, repo }` is a GitHub
-    // assumption. `docs/GIT-NATIVE.md`.
+    // assumption. ADR-028.
     const nested = Repository.parse({
       gitProvider: "gitlab",
       host: "git.acme.test",
@@ -189,7 +189,7 @@ describe("what is left of the rate-limit budget", () => {
 
 describe("what a file says about where it came from", () => {
   it("says nothing at all in the common case", () => {
-    // `docs/FORMAT.md` §5.2 forbids stamping `writtenBy` on an ordinary write —
+    // FORMAT §5.2 forbids stamping `writtenBy` on an ordinary write —
     // otherwise every design in a repository is dirtied on every upgrade. So
     // absence is normal and a badge on every design would be one nobody reads.
     expect(isNoteworthy({ writtenBy: undefined, migratedFrom: undefined })).toBe(false);
@@ -205,7 +205,7 @@ describe("what a file says about where it came from", () => {
 
   it("names another tool, rather than only flagging one", () => {
     // Which tool is the question a reader actually has: it decides whether to
-    // trust the file's conformance to `docs/FORMAT.md`.
+    // trust the file's conformance to FORMAT.
     expect(foreignWriter("some-other-tool@2.0.0")).toBe("some-other-tool@2.0.0");
     expect(isNoteworthy({ writtenBy: "some-other-tool@2.0.0", migratedFrom: undefined })).toBe(
       true,

@@ -7,7 +7,7 @@ phase removes it.
 
 ## Status
 
-**Scoped and shipped 2026-08-20**, from `docs/scoping/scope-demolition-1.md`. Strictly after
+**Scoped and shipped 2026-08-20**, from `docs/evidence/scope-demolition-1.md`. Strictly after
 Phase 20 — not reorderable, because the provider that pushed into all of this had to go
 first.
 

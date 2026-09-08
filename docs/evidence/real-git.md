@@ -1,6 +1,6 @@
 # The sha can be made true — a spike record, 2026-08-27
 
-**`docs/BROWSER-GIT.md` says it cannot.** Its section 4 concludes: _"Making it real requires
+**`docs/evidence/browser-git.md` says it cannot.** Its section 4 concludes: _"Making it real requires
 objects the browser cannot obtain. **The sha cannot be made true within this architecture.**"_ —
 and that sentence is load-bearing. It is what turned "keep it, retire the fiction" from a
 preference into "the only available answer", and it is the reason Phase 39 is a two-design
@@ -140,7 +140,7 @@ current design can see the wall; the proposed one cannot.
 
 Each of these is a thing the project currently pays for, works around, or writes a caveat about.
 
-- **The sha becomes true.** `docs/BROWSER-GIT.md`'s whole "retire the fiction" section becomes
+- **The sha becomes true.** `docs/evidence/browser-git.md`'s whole "retire the fiction" section becomes
   unnecessary rather than satisfied.
 - **A merge base exists**, which is the trigger BROWSER-GIT itself named: _"If Phase 39 fetches
   enough of the remote to have a shared ancestor, the object model starts doing work nothing else

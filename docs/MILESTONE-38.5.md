@@ -398,7 +398,7 @@ repository and reopening it becoming ordinary is what made somebody meet it.
 
 **Then the phase that would fix it was replaced the same day.** `docs/MILESTONE-39.5.md` is "git
 is real" now, and a fetch returns every ref — so this stops being a thing to build and becomes a
-thing that falls out. `docs/REAL-GIT.md` has why.
+thing that falls out. `docs/evidence/real-git.md` has why.
 
 #### Pushing becomes its own status-bar item, the way an editor does it
 

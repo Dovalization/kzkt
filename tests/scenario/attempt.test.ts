@@ -14,7 +14,7 @@ import type { Design } from "kzkt/design/design";
  * **The claim under test is that durability survived the move off Postgres and
  * the ceremony did not.** Phase 26 made an attempt a `Design` row so reopening
  * a problem gave back what you were drawing; Phase 35 keeps that and drops the
- * commits, branches and remote a row never needed. `docs/MILESTONE-35.md`
+ * commits, branches and remote a row never needed. Phase 35
  *
  * `fake-indexeddb` is not optional here for `filesystem.ts`'s reason: `new FS`
  * opens the database in its CONSTRUCTOR, so it has to exist before the module

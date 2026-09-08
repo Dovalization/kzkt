@@ -6,12 +6,12 @@
 // in world units of drawn line, over the whole design and at several values of
 // `ROW_SPACING`.
 //
-//   pnpm exec tsx docs/scoping/testbeds/route-coverage.ts          # the table
-//   pnpm exec tsx docs/scoping/testbeds/route-coverage.ts 192 svg  # one drawing
+//   pnpm exec tsx docs/evidence/testbeds/route-coverage.ts          # the table
+//   pnpm exec tsx docs/evidence/testbeds/route-coverage.ts 192 svg  # one drawing
 //
 // There is no ROW_SPACING to vary any more: the gap between two items comes from
 // their own drawn extents plus `rowGap`, which is what this sweeps instead. See
-// `docs/scoping/scope-layered-layout.md`, and note that its §2 table is the
+// scope-layered-layout, and note that its §2 table is the
 // BEFORE — taken against the constant this replaced.
 import { loadComponentRegistry } from "kzkt/registry/loader";
 

@@ -3,7 +3,7 @@
 // The node half of `route-stability.ts`. Six measurements, each isolating one
 // mechanism in the placement path.
 //
-//   pnpm exec tsx docs/scoping/testbeds/node-stability.ts
+//   pnpm exec tsx docs/evidence/testbeds/node-stability.ts
 //
 //   1. CLICK REGIONS   where two cards' hit areas overlap, and who wins
 //   2. MULTI-DRAG      whether a selection keeps its shape when it moves

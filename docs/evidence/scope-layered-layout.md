@@ -35,7 +35,7 @@ drift, one level up, and it was caught by a mouse.
 
 ## 2. The measurement
 
-`docs/scoping/testbeds/route-coverage.ts` runs the real `layeredLayout` and
+`docs/evidence/testbeds/route-coverage.ts` runs the real `layeredLayout` and
 `resolveEdgeAnchors` over the nine-node photo-upload pipeline and totals how many world
 units of drawn line fall inside each obstacle class.
 
@@ -286,7 +286,7 @@ the only place an import is ever opened.
   hand-written fixture did. A compaction bug in a shape those hundred do not reach would
   ship silently.
 - **The measurement is one design.** Nine nodes, ten edges, one topology. Every number in §2
-  and §8 is from `docs/scoping/testbeds/route-coverage.ts` over that design and nothing else.
+  and §8 is from `docs/evidence/testbeds/route-coverage.ts` over that design and nothing else.
 - **Rüegg's inner shift is not built, and may be wanted later.** It offsets a node within
   its block so an edge between two differently-sized nodes with FIXED ports is still
   straight. This board has no fixed ports at layout time — an anchor is chosen by
@@ -295,7 +295,7 @@ the only place an import is ever opened.
 
 ## 10. Measured after the fact: the hazard in §9 fires
 
-`docs/scoping/testbeds/route-fragility.ts`, run once the layout work was in. Two parts, and
+`docs/evidence/testbeds/route-fragility.ts`, run once the layout work was in. Two parts, and
 they say opposite things.
 
 **Hand-authored boards route almost clean.** Every shipped starter, as its author placed it:

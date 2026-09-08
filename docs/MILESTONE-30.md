@@ -17,7 +17,7 @@ adapter against a mocked `fetch` would prove that our mock matches our code rath
 code matches GitHub, so it was not written. First contact with a real installation is where the
 response shapes get confirmed.
 
-Re-scoped rather than scoped: `docs/scoping/scope-repo-connect.md` is the investigator note
+Re-scoped rather than scoped: `docs/evidence/scope-repo-connect.md` is the investigator note
 behind it, written 2026-08-19 against the tree at `e9f3d4e`. **Four of its eight recorded
 contradictions are dead**, killed by phases that landed after it was written, and the section
 below says which and why — because a note that is half-true is worse than one that is old, and
@@ -39,7 +39,7 @@ Three capabilities, in the order a user meets them.
 
 **Not writes.** No commit, no branch, no repository creation. `writeCommit` is Phase 31's, and
 it is the member that makes the port's shape matter most — so it is NAMED here and not
-implemented, for the reason `docs/scoping/scope-repo-connect.md` §2 gives: an interface with
+implemented, for the reason `docs/evidence/scope-repo-connect.md` §2 gives: an interface with
 unimplemented members is worse than a small one.
 
 **Not the design list.** A repo-backed design does not become a row beside your Postgres

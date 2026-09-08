@@ -4,7 +4,7 @@
 say; this is what `solve()` does with it. Every choice below names its reason and where the
 evidence lives, so that a number on the board can be traced to a decision rather than to a
 line that happened to compile. Where a choice is known to be wrong, it says so and points at
-`docs/scoping/scope-simulation-audit.md`, which is the record of the audit that found it.
+`docs/evidence/scope-simulation-audit.md`, which is the record of the audit that found it.
 
 The rule this document serves is the one in `CLAUDE.md`: **do not let the UI imply more than
 the model says.** A reader who cannot find a number's derivation here should treat the number
@@ -141,7 +141,7 @@ nothing else, so an unsharded store the face reported at 300% served every reque
 and still fired every rule keyed on `saturated`. Fixed 2026-09-01. The same two-replica store
 offered 8,000 rps now serves 7,200 as reads and 3,600 as writes, and `checkout.fan-out`'s `ledger`
 sheds from 6× rather than sitting at 122% serving everything.
-`docs/scoping/scope-simulation-audit.md` N1.
+`docs/evidence/scope-simulation-audit.md` N1.
 
 The fleet is still sized on **offered and uncharged** load, matching `scaledReplicas`: an
 autoscaler answers the rate it is asked for, and cannot see that a write costs more than a read any
@@ -164,7 +164,7 @@ inclusively, the two halves of one threshold disagreed — and not at a knife ed
 upstream's shed cap equals its own capacity times its own threshold lands on it exactly and stays
 there at every traffic level above the upstream's saturation. Two app servers of the same size in
 a chain do it, and a real board showed `Shedding 95%` beside `Shed 0.0%`, unchanged from 3× to
-16×. `docs/scoping/scope-simulation-audit.md` N9.
+16×. `docs/evidence/scope-simulation-audit.md` N9.
 
 **One cause, and it used to have two.** `queueing` also fired on `ρ ≥ 0.7`, a threshold
 calibrated when congestion there was 3.3×. Under a model that knows a component's parallelism it
@@ -184,7 +184,7 @@ breaking points disappeared naming nodes that never shed at any rung on the ladd
 shipped corpus reaches, more on a design that sits nearer the threshold. The gauge, its tick and
 the p99 carry that instead of the word. A threshold on congestion rather than on
 utilisation was the obvious follow-up; it was **asked and declined the same day** — see below.
-`docs/scoping/scope-simulation-audit.md` N6.
+`docs/evidence/scope-simulation-audit.md` N6.
 
 **A congestion threshold was asked and declined (2026-09-01).** The replacement for the removed
 0.7 would be "this node's own latency is materially above its declared one", which is per component
@@ -273,7 +273,7 @@ service — and there is none: the published figures are for single-server tail 
 two-moment means, neither of which is the regime this corpus lives in. So that file is not
 scaffolding to be replaced once better sources turn up; it is what answers any question about
 how wrong this model is, and anything that changes the congestion reader earns a row in it
-before it lands. `docs/scoping/scope-literature-assessment.md`.
+before it lands. `docs/evidence/scope-literature-assessment.md`.
 
 **Reductions, each pinned by a test:** one server and `Cs² = 1` is `1/(1−ρ)`, the model this
 replaced; `Cs² = 0` at one server is M/D/1; share 1 is plain Kingman; share 0 is no
@@ -291,8 +291,8 @@ _(2026-09-02)_. With d ≥ 2 random choices per request the maximum load over n 
 `log log n / log d + Θ(1)` (Azar, Broder, Karlin & Upfal, "Balanced Allocations"), so a fleet
 balanced by anything better than one blind choice sits close to the pooled ideal — which means
 N independent queues OVERSTATE congestion, and the default stands. It only matters near
-saturation, which is exactly where the trace in `docs/scoping/scope-alibaba-traces.md` §5 could
-not test it. `docs/scoping/scope-literature-assessment.md` §1.
+saturation, which is exactly where the trace in `docs/evidence/scope-alibaba-traces.md` §5 could
+not test it. `docs/evidence/scope-literature-assessment.md` §1.
 
 ### 2.3 One factor, two quantiles — what that costs
 
@@ -325,7 +325,7 @@ M/M/c wait — would be right in both regimes, and was **measured and declined**
 the error where `Cs²` is passed through, and helps nothing on the registry as it ships, because the
 variability floor (§2.1) already overstates congestion on a tight service by about as much as the
 multiplicative form understates its tail. The two are entangled and only move together.
-`docs/scoping/scope-simulation-audit.md` §4c. The additive column shows why it cannot simply
+`docs/evidence/scope-simulation-audit.md` §4c. The additive column shows why it cannot simply
 replace the multiplicative one: at one server it understates the p99 by 3.5×.
 
 ### 2.4 The drain plateau, and the shed band
@@ -357,13 +357,13 @@ the admitted traffic is precisely what the shedder is protecting — the branch 
 it fired on. The cost of the current reading is stated rather than hidden: between the threshold and
 capacity the model treats a declared shedder as holding its queue short, which is the schema's claim
 about `shedAbove` and not an independently established fact.
-`docs/scoping/scope-simulation-audit.md` §2.
+`docs/evidence/scope-simulation-audit.md` §2.
 
 **The rate is the fleet's own, not the fleet's reachable rate.** It divided by `effectiveRps`
 until 2026-09-03, which is skew-reduced — so a fleet-sized queue drained at a hot shard's rate and
 adding replicas LENGTHENED the plateau, overstating `feed.read-path`'s `posts` by 1.775× at 8×
 (169.5ms against 103.3ms). Skew reduces what a fleet can reach without slowing the box a hot shard
-sits on. `docs/scoping/scope-simulation-audit.md` N5.
+sits on. `docs/evidence/scope-simulation-audit.md` N5.
 
 **The slots drain at the pace of what is in them.** A queue of commits is not a queue of reads,
 so the drain is stretched by `queuedServiceRatio`: how much longer than a read the average request
@@ -378,7 +378,7 @@ With no write time declared the ratio is exactly 1 at any replica count, which i
 per-replica reading above requires; `storage.sql`'s 2× takes that scenario's ledger from 128ms to
 249ms at a full queue. Landed 2026-09-03 with the retune. `design/fix.ts` replays the same drain —
 it had kept the fleet-sized queue over `effectiveRps` and a charge with no duration axis.
-`docs/scoping/scope-simulation-audit.md` §5 item 19.
+`docs/evidence/scope-simulation-audit.md` §5 item 19.
 
 One smaller thing about the plateau, in the safe direction: a queue too shallow for its own
 congestion — `service + drain` below `service × congestion(shedAbove)` — would show latency
@@ -480,7 +480,7 @@ lobes, the same failure the estimator recorded when it tried one log-normal for 
 Two consequences are deliberate rather than defects: sibling edges whose waits differ by less than
 the tolerance can tie or untie, and a tie marks both as setting the caller's wait; and a solve that
 never settles reports a last pass that any change to the trajectory rewrites, which the finding
-beside it already says. `docs/scoping/scope-solver-performance.md`
+beside it already says. `docs/evidence/scope-solver-performance.md`
 
 Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a `share`
 moving from 0.49 to 0.51 moves a four-node design's headline p50 from 15ms to 27ms, and the comment
@@ -513,7 +513,7 @@ stated one to `exceedance`**, the one reader that decides timeouts. A service th
 not. Fewer timeouts than the truth means less failure, therefore fewer retries, therefore a
 system reported healthier than it is — and the reader that decides this feeds `edgeTimeoutRate`.
 The audit had it right at E2, "medium, unsafe below T = p99".
-`docs/scoping/scope-literature-assessment.md` §2b.
+`docs/evidence/scope-literature-assessment.md` §2b.
 
 **Fixed as a very tight log-normal rather than as a point mass.** The pair is read as stating a
 p99/p50 of 1.05, which is the transition band by construction: the rate is flat at 1 below
@@ -523,7 +523,7 @@ deterministic service actually has — what the distribution buys over a point m
 gentler curve but CONTINUITY, and `exceedance` feeds a fixed point that a jump could straddle
 without settling. It moves nothing in the registry corpus: `realtime.socket_server` is the only
 component declaring a zero-width pair, and no shipped scenario contains one.
-`docs/scoping/scope-simulation-audit.md` E2.
+`docs/evidence/scope-simulation-audit.md` E2.
 
 ### 3.6 Async and awaited
 
@@ -563,7 +563,7 @@ minimum state — which is what `graph.ts` already does — is the construction 
 What is open is whether it is the ONLY one: nothing rules out a second fixed point, or an
 oscillation between adjacent `ceil` steps. The fifteen hundred solves stay a mitigation rather
 than a proof; they are now evidence about the narrower claim.
-`docs/scoping/scope-literature-assessment.md` §2a.
+`docs/evidence/scope-literature-assessment.md` §2a.
 
 **The cap classifies and the message asserts a cause.** A 70-node acyclic chain reports
 `growing`, "nothing in this loop has a capacity ceiling", and names a node at 17% as
@@ -587,7 +587,7 @@ The p50 and the p99 are maxed independently, so **the `p95` is fitted per (entry
 and maxed after** — fitting one curve across those two maxima described no path, and gave
 `feed.read-path` a p95 of 55.7ms between a 17ms median and a 91ms tail that no traffic walks.
 Fixed 2026-09-03; it moves `system.p95` alone, on eleven of the corpus's settled figures, and no
-scenario grades on it. `docs/scoping/scope-simulation-audit.md` P4.
+scenario grades on it. `docs/evidence/scope-simulation-audit.md` P4.
 
 **A node's own maximum is over the segments that reach it.** The walk answers every (node,
 segment) pair — a retry path or a cycle seed may need one nothing currently flows through — and
@@ -596,7 +596,7 @@ could own its figure. Harmless while every segment saw one service time at a nod
 declared write time found it, with `feed.read-path`'s `authors` reporting the write's 64ms on a
 store its writes never reach. The headline and its split read the arriving segments now, and a
 node nothing reaches keeps every segment so an idle card still shows a service time. Fixed
-2026-09-03. `docs/scoping/scope-simulation-audit.md` §5 item 20.
+2026-09-03. `docs/evidence/scope-simulation-audit.md` §5 item 20.
 
 ### 5.1 What a cost weight rests on
 
@@ -624,7 +624,7 @@ A segment whose `source` names no node in the design is **dropped by `entryRates
 `solve.segment-source-missing`**. It used to be injected, dropped by propagation, and counted in
 both denominators anyway — a phantom half of the traffic diluting availability to 0.95 on a design
 where every real request succeeded. Deleting a node repoints no workload, so this is reachable by
-ordinary use rather than by malformed input. `docs/scoping/scope-simulation-audit.md` P1.
+ordinary use rather than by malformed input. `docs/evidence/scope-simulation-audit.md` P1.
 
 The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
 16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. Under the
@@ -676,7 +676,7 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 ## 8. Known defects and open decisions
 
 The audit that produced this document found the defects below. Each is reproduced with numbers
-in `docs/scoping/scope-simulation-audit.md`, which also holds the options and the recommendation
+in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
 signed off, not landed, so all but the last of these are still open.
 

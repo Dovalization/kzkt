@@ -3,7 +3,7 @@
 _Audited 2026-09-07. Evidence, not a decision._
 
 The node half of `scope-edge-placement.md`, asked for on the same grounds.
-`docs/scoping/testbeds/node-stability.ts` reproduces every number.
+`docs/evidence/testbeds/node-stability.ts` reproduces every number.
 
 **The good news first, because it changes how the rest reads.** There is one funnel —
 `moveTo` snaps every position change, so an unquantised coordinate is not expressible by a
@@ -224,7 +224,7 @@ retroactive — those designs have to open and draw exactly as they are, which i
 
 ## 8. The measurements, in one place
 
-`pnpm exec tsx docs/scoping/testbeds/node-stability.ts`.
+`pnpm exec tsx docs/evidence/testbeds/node-stability.ts`.
 
 | Measurement      | Result                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------- |

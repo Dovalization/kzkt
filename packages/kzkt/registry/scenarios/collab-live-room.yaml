@@ -17,7 +17,7 @@ requirements:
 # No starter, deliberately — this is the one that builds from nothing, the
 # role `feed.read-path` held until it gained a system of its own. Both branches
 # of `Scenario`'s reachability check stay exercised by the corpus rather than
-# by a fixture, which is the reason `docs/MILESTONE-4.5.md` §3c gave for
+# by a fixture, which is the reason Phase 4.5 §3c gave for
 # keeping one, and it is unchanged by which scenario plays the part.
 #
 # It is also the one lesson in the corpus that a starter would give away. What

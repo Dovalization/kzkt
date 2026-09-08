@@ -9,7 +9,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 /**
- * Which files in a tree are designs. `docs/FORMAT.md` §2 and §3.
+ * Which files in a tree are designs. FORMAT §2 and §3.
  *
  * **This file exists because the coverage was riding on a module that is gone.**
  * `git-provider/tree.ts` prefiltered a provider's tree listing by name, and its
@@ -58,7 +58,7 @@ describe("whether a file claims to be ours", () => {
 
   it("accepts any version, so a newer file is ours and fails later by name", () => {
     // Refusing it here would report somebody's design as a stranger's file,
-    // which is the one outcome `docs/FORMAT.md` §8 rule 2 exists to prevent.
+    // which is the one outcome FORMAT §8 rule 2 exists to prevent.
     expect(claimsToBeADesign("schema: sdc/design@9\n")).toBe(true);
   });
 

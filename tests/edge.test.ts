@@ -144,7 +144,7 @@ describe("residual failure", () => {
 /**
  * `RetryPolicy.budget` — declared at Phase 0, read by nothing until 2026-08-30,
  * while `solve.retry-storm` told the reader it was "the thing that actually
- * bounds it". `docs/scoping/scope-solver-opportunities.md`.
+ * bounds it". scope-solver-opportunities.
  *
  * The property that matters most is the last one: a budget must bound
  * RESILIENCE as well as load, or it would buy three attempts' worth of success
@@ -466,7 +466,7 @@ describe("exceedance", () => {
      * none above it. The exponential fallback answered as though its median
      * were 6.6× lower — 2.5% exceeding 8ms where the truth is all of them,
      * which is the unsafe direction — so a zero-width pair is fitted as a very
-     * tight log-normal instead. `docs/scoping/scope-simulation-audit.md` E2
+     * tight log-normal instead. scope-simulation-audit E2
      */
     expect(exceedance(18, 18, 1.5)).toBeCloseTo(1, 6);
     expect(exceedance(18, 18, 14)).toBeCloseTo(1, 6);
@@ -708,7 +708,7 @@ describe("edgeWaitMs", () => {
      * The rejected share shifts the quantile instead: the remaining population
      * is read at `(q − f) / (1 − f)`, deeper into its own tail. Below `f` the
      * answer is the point mass itself.
-     * `docs/scoping/scope-simulation-audit.md` E1.
+     * scope-simulation-audit E1.
      */
     const withBreaker = edge({
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
@@ -771,7 +771,7 @@ describe("edgeWaitMs", () => {
      * attempts MULTIPLIED into the quantile. At one attempt and a coin-flip
      * failure rate it reported half the target's p99 — the mean of "half at
      * zero, half at 200", handed back as a tail.
-     * `docs/scoping/scope-simulation-audit.md` E1.
+     * scope-simulation-audit E1.
      *
      * The skipped attempt is a slot in the attempt-count law now, so at one
      * attempt half the population pays nothing and the other half pays the
@@ -838,7 +838,7 @@ describe("edgeWaitMs", () => {
      * retried THAT, so one attempt was a whole batch. Measured against a
      * simulation of the per-call process the batch reading ran p50 −14% and p99
      * +12%; the per-call one holds within 1.2% at every case, fan-out 8
-     * included. `docs/scoping/scope-simulation-audit.md` E3.
+     * included. scope-simulation-audit E3.
      *
      * The batch reading is reconstructed here rather than described, because
      * the two forms agree wherever retries do not actually happen and a single

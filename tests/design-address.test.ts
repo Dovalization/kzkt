@@ -12,7 +12,7 @@ import {
  * **The one piece of Phase 38 where being wrong is silent.** Every other part
  * of the move either compiles or 404s; a parser that mis-splits opens a
  * plausible repository that is not the one asked for, and nothing on the page
- * says so. `docs/MILESTONE-38.md`
+ * says so. Phase 38
  */
 
 const roundTrips = (address: DesignAddress) => parseDesignAddress(designAddressSegments(address));

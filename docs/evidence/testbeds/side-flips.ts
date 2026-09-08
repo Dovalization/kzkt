@@ -10,7 +10,7 @@
 // function of the design. So before paying that, this asks whether a PURE change
 // to the thresholds removes most of the flips.
 //
-//   pnpm exec tsx docs/scoping/testbeds/side-flips.ts
+//   pnpm exec tsx docs/evidence/testbeds/side-flips.ts
 //
 // Three candidates, each a pure function of two positions:
 //

@@ -121,7 +121,7 @@ capacity:
         512-deep queue drains in nine seconds beside a connection that lives
         fifteen minutes, so the drain plateau governs this component from the
         first request and the congestion curve never runs.
-        `docs/scoping/scope-alibaba-traces.md` §5.
+        scope-alibaba-traces §5.
     costUnits:
       tier: rule_of_thumb
       note: >-

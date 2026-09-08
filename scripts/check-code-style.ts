@@ -1790,7 +1790,7 @@ function commentPathResolves(
   if (!PATH_SHAPED.test(aliased)) return undefined;
 
   // An EXTENSION is not a path. `.design.yaml` names the format's own suffix
-  // (`docs/FORMAT.md` §2) and `.yaml` names what editors key off — neither is a
+  // (FORMAT §2) and `.yaml` names what editors key off — neither is a
   // file anyone could grep for, and the rule's whole premise is that a reader
   // greps what it points at. A leading dot with no slash is the shape: a real
   // dotfile reference in this repo is written with its directory

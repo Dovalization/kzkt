@@ -8,7 +8,7 @@ import type { Command } from "kzkt/design/history";
 
 /**
  * A changeset is a diff read as edits, which only became possible when a merge
- * base did. `docs/MILESTONE-39.md`
+ * base did. Phase 39
  *
  * The property below is the acceptance criterion the scope names, and it leans
  * on one `diffDesigns` already carries: the diff is complete with respect to

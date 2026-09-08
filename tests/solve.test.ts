@@ -152,7 +152,7 @@ describe("saturation", () => {
      * a chain do it, because the first is capped at 95% of a capacity the
      * second also has. Found on a real board reading `Shedding 95%` beside
      * `Shed 0.0%`, identical from 3× to 16×.
-     * `docs/scoping/scope-simulation-audit.md` N9.
+     * scope-simulation-audit N9.
      */
     const twoOfTheSame: Design = {
       schema: "sdc/design@1",
@@ -191,7 +191,7 @@ describe("saturation", () => {
      * node turning away two requests in a thousand, and every scenario stepped
      * two to six times there — a thousandfold on the stream, whose queue holds
      * a million. Capacity is what fills a queue.
-     * `docs/scoping/scope-simulation-audit.md` §2.
+     * scope-simulation-audit §2.
      */
     const shedding = solve(at(1.9), components).nodes.db;
     const atCapacity = solve(at(2), components).nodes.db;
@@ -241,7 +241,7 @@ describe("saturation", () => {
      * there, so an unsharded store the face reported at 300% served every
      * request — the model's own derivation said the primary was saturated
      * while its behaviour said it was fine.
-     * `docs/scoping/scope-simulation-audit.md` N1.
+     * scope-simulation-audit N1.
      *
      * Offered the same 8,000 rps twice: as reads it serves 7,200, as writes
      * 1,800. A quarter — half for the second copy every write lands on, half
@@ -366,7 +366,7 @@ describe("saturation", () => {
     // which is why it is also the only figure that moved when that function
     // stopped spelling `Z99` as `2.326` and read `toSigma` instead
     // (2026-09-03): 127.255196816606 → 127.2472105654592, six parts per
-    // hundred thousand. `docs/scoping/scope-simulation-audit.md` §5 item 18.
+    // hundred thousand. scope-simulation-audit §5 item 18.
     const shedder: ComponentDefinition = {
       schema: "sdc/component@1",
       id: "service.shedder",
@@ -646,7 +646,7 @@ describe("backpressure", () => {
      * slots scaled with the fleet while `effectiveRps` was held down to what a
      * hot shard can reach, so adding replicas made the plateau LONGER. It is
      * `queueDepth / rpsPerReplica` now, which is the same number at every
-     * fleet size. `docs/scoping/scope-simulation-audit.md` N5
+     * fleet size. scope-simulation-audit N5
      *
      * Driven past capacity so the queue is actually full and the drain is the
      * number being read, rather than the congestion factor.
@@ -830,7 +830,7 @@ describe("reads and partitions", () => {
    * A partition is readable from every machine holding a copy of it, so reads
    * scale with `replicas` and partitioning does not subtract. What one leader
    * serialises is charged as `writeCostMultiplier` instead — see the block
-   * below on writes. `docs/scoping/scope-sharding.md` §8.
+   * below on writes. scope-sharding §8.
    */
   const utilisationAt = (dbReplicas: number, dbParams?: Record<string, number>) =>
     solve(at(8, chain({ api: 20, db: dbReplicas }, dbParams)), components).nodes.db?.utilisation ??
@@ -1456,7 +1456,7 @@ describe("retries and timeouts", () => {
   });
 
   it("lets a tight timeout lower the caller's latency while raising its error rate", () => {
-    // The trade the tool exists to make visible, stated in docs/MILESTONE-2.md
+    // The trade the tool exists to make visible, stated in Phase 2
     // step 5. Isolated from retry-driven load amplification on purpose — no
     // `retry` here, so `attempts` defaults to 1 and db sees identical load
     // either way; only the timeout's effect on the wait itself is measured.
@@ -1790,7 +1790,7 @@ describe("solveKey", () => {
      * `toSegmentEntryRates`, so renaming a segment or recolouring it was a
      * cache miss for an identical answer — the same argument
      * `solverVisibleDesign` already makes about text params, one field over.
-     * `docs/scoping/scope-simulation-audit.md` P5.
+     * scope-simulation-audit P5.
      */
     const named = (label: string, color?: string): SolveInput => ({
       ...at(1),
@@ -2307,7 +2307,7 @@ describe("traffic the design cannot carry", () => {
      *
      * Reachable by ordinary use: removing a node repoints no workload, and
      * `assertDesignIntegrity` never sees one (invariant 4).
-     * `docs/scoping/scope-simulation-audit.md` P1.
+     * scope-simulation-audit P1.
      */
     const halfPhantom: SolveInput = {
       ...at(1),
@@ -2350,7 +2350,7 @@ describe("a graph deeper than the iteration budget", () => {
    * Sixty-four passes is the cap, and load takes one pass per hop, so a chain
    * longer than that runs out before it reaches the end. It is not a loop and
    * nothing in it is over capacity — the finding used to claim both.
-   * `docs/scoping/scope-simulation-audit.md` P2.
+   * scope-simulation-audit P2.
    */
   const longChain = (hops: number): Design => ({
     schema: "sdc/design@1",

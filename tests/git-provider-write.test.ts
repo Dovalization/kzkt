@@ -48,7 +48,7 @@ describe("what a design becomes on the way into a commit", () => {
    * hand the provider, and both the action and the port method it fed are gone
    * — a design is written into a clone now, with the path already decided by
    * whoever is writing it. What survived the deletion is the property, which was
-   * never about the wrapper. `docs/MILESTONE-39.5.md`
+   * never about the wrapper. Phase 39.5
    */
   it("states no layout when a design has none, which is every new design", () => {
     // Invariant 5: deleting `layout` entirely must leave a valid, simulable
@@ -85,7 +85,7 @@ describe("what a design becomes on the way into a commit", () => {
   });
 
   it("round-trips a name through a path, which is what lets a URL carry one", () => {
-    // `docs/FORMAT.md` §3: a design's identity is its path without the
+    // FORMAT §3: a design's identity is its path without the
     // extension, and the URL carries the identity rather than the file. The two
     // being exact inverses is what makes that lossless.
     ["checkout", "systems/checkout", "a/b/c/deep"].forEach((name) => {

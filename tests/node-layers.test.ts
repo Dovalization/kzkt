@@ -282,7 +282,7 @@ describe("moveTo", () => {
  * `moveTo` is where it happens rather than at the two call sites, because a
  * snap somebody has to remember is a snap somebody forgets — and the point of
  * quantised coordinates is that there is no way to write an unquantised one.
- * `docs/MILESTONE-31.5.md`.
+ * Phase 31.5.
  */
 describe("what a move does to a coordinate", () => {
   const placed = design({ ...FLAT, second: { x: 0, y: 0 } });

@@ -1,6 +1,6 @@
 # Placement — what the board should do when you put things on it
 
-_Written 2026-09-07, before the repairs in `docs/scoping/scope-edge-placement.md`._
+_Written 2026-09-07, before the repairs in `docs/evidence/scope-edge-placement.md`._
 
 **Scope: layout only.** Where a card sits, which face a line leaves by, where it bends,
 what moves when you move something. Nothing here is about the simulation — not a number,
@@ -304,7 +304,7 @@ tidying up afterwards.**
 
 ## 9. Where today's board disagrees
 
-Measured in `docs/scoping/scope-edge-placement.md`, and in `scope-node-placement.md`
+Measured in `docs/evidence/scope-edge-placement.md`, and in `scope-node-placement.md`
 where the row says `node`; the section is in brackets.
 
 | Story                   | Today                                                                                                                      |     |

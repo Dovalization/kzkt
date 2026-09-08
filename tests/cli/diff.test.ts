@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * two comparisons rather than deriving one from the other. `layout` and
  * `routes` sit outside the canonical form, `label` sits inside it and outside
  * the solver, and everything else moves both — so a report built on either
- * answer alone gets one of the three wrong. `docs/MILESTONE-40.md` finding 4.
+ * answer alone gets one of the three wrong. Phase 40 finding 4.
  *
  * `process.chdir` for the same reason `main.test.ts` does it: this is invoked
  * from a working directory in every CI step that will ever run it.

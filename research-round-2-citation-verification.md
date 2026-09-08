@@ -1,7 +1,7 @@
 # Citation Verification Report — KZKT Queueing-Theory Solver Technical Document
 
 _Round two of the literature assessment. Answers the eight challenges in
-`docs/scoping/scope-literature-assessment.md` §3. Received 2026-09-02._
+`docs/evidence/scope-literature-assessment.md` §3. Received 2026-09-02._
 
 ## TL;DR
 

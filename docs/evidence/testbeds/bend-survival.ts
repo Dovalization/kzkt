@@ -1,13 +1,13 @@
 // Does a bend somebody placed survive the rest of the board?
 //
-// `docs/PLACEMENT.md` E10: "a bend I placed is not affected by anything else on
+// PLACEMENT E10: "a bend I placed is not affected by anything else on
 // the board." `scope-edge-placement.md` §2.4 measured the failure once, by hand:
 // an edge's stub grows when another edge sorts ahead of it on the same side, and
 // `keptWaypoints` then drops every waypoint the longer stub has overtaken. This is
 // that measurement made repeatable, so the three repairs in
 // `scope-board-ux.md` §4 can be compared on the same boards.
 //
-//   pnpm exec tsx docs/scoping/testbeds/bend-survival.ts
+//   pnpm exec tsx docs/evidence/testbeds/bend-survival.ts
 //
 // Per case: how many declared waypoints the router walks, how much line doubles
 // back on itself (a reversal is what the trim exists to prevent), how many times

@@ -18,7 +18,7 @@ import { asCloned } from "./as-cloned";
  * what sequence, carrying which message, against which parent — and there were
  * eleven tests pinning them, because getting any of it wrong lost somebody's
  * commit message or built a commit on a stranger's work. `git.push` sends a
- * packfile and negotiates all of that itself. `docs/MILESTONE-39.5.md`
+ * packfile and negotiates all of that itself. Phase 39.5
  *
  * What is left to test is arithmetic: the number on a push button, and the set
  * behind it.

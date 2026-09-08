@@ -105,7 +105,7 @@ describe("breakingPoints", () => {
      * — a 36-way store at 75% inflates its tail by 1% — so the store now goes
      * straight from healthy at 1.5x to saturated at 2x, and the ladder has no
      * rung inside its shedding band. The claim survives on the node where the
-     * strain is real. `docs/scoping/scope-simulation-audit.md` N6.
+     * strain is real. scope-simulation-audit N6.
      */
     const api = sweep(CHAIN).find((point) => point.nodeId === "api");
 

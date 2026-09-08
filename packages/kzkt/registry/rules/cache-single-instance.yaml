@@ -47,6 +47,6 @@ match:
 
 # `from.replicas`, not `replicas` — the fixable value lives on the cache node
 # at this edge's `from`, not on the edge itself. Same `eq: 1` boundary as
-# spof.single-instance-store's own fix. docs/MILESTONE-12.md.
+# spof.single-instance-store's own fix. Phase 12.
 fix:
   field: from.replicas

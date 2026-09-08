@@ -232,12 +232,12 @@ this phase removes.
   and the queueing approximation's accuracy is a function of that shape. Measured against
   simulation, a flat measured tail (`p99/p50 ≈ 1.5`, the example this phase's own commit message
   uses) **understates the p99 by 35%**, and a wide pair reverses the p50's direction so occupancy
-  understates too. Both are the flattering direction. `docs/scoping/scope-p50-reopened.md` has
+  understates too. Both are the flattering direction. `docs/evidence/scope-p50-reopened.md` has
   the error surface and four options, none of them `scope-solver-opportunities.md` §4's rewrite;
   nothing is built.
 
   **Measured against production the day after** — 40 million calls from Alibaba's released fleet,
-  `docs/scoping/scope-alibaba-traces.md`. Only about a quarter of real services sit in the band
+  `docs/evidence/scope-alibaba-traces.md`. Only about a quarter of real services sit in the band
   the approximation covers, and the dominant failure is the WIDE branch rather than the flat one
   this phase's own commit message reasoned from.
 

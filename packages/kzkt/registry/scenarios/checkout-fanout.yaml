@@ -161,7 +161,7 @@ starter:
   # rows, because between them it crosses the read's drop into the cache; at
   # −360 it clears the cache's badge band (−341) and crosses nothing. Both ends
   # pinned and a bend, so everything that reads a route has a real board to
-  # read it on. `docs/scoping/scope-edge-placement.md` §3.
+  # read it on. scope-edge-placement §3.
   routes:
     orders-ledger:
       from: { side: bottom }
@@ -176,7 +176,7 @@ starter:
 # write cost what a read cost, so nothing depended on which way the split went.
 # Once `storage.sql` said a write takes twice as long and lands on both copies,
 # the ledger came apart at 2.5x on the old mix, and it is the mix that was
-# wrong. `docs/scoping/scope-corpus-retune.md`.
+# wrong. scope-corpus-retune.
 workload:
   rps: 1200
   segments:

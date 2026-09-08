@@ -15,7 +15,7 @@ which is why it is scoped as a deletion with a migration attached rather than as
 
 ## Why now, and not after Phase 35
 
-`docs/scoping/scope-demolition-2.md` argued this in 2026-08-19 and the argument has aged into
+`docs/evidence/scope-demolition-2.md` argued this in 2026-08-19 and the argument has aged into
 a sharper one. It said sharing should retire **before** repo-connect, because "running it
 after would mean building forge-permission plumbing for a surface that is being deleted."
 Repo-connect shipped at Phases 30–33, so the sentence now points at Phase 35.
@@ -194,7 +194,7 @@ missing — `notFound()` on every path, which is what `[id]/page.tsx` already do
 ### `withAuthors` goes, and there was no bet to make
 
 Framed as a wager on Phase 38 when this was scoped. It is not one.
-**`docs/scoping/scope-demolition-2.md` has `history.ts` deleted whole at Phase 35** — "replaced
+**`docs/evidence/scope-demolition-2.md` has `history.ts` deleted whole at Phase 35** — "replaced
 by forge reads and writes", along with the `design_history` table and
 `tests/db/history.db.test.ts`. So the parameter has a lifespan of exactly one phase either way,
 and the non-owner reader Phase 38 might bring reads a git history through a pull request rather

@@ -78,7 +78,7 @@ capacity:
         node's `misses` port"; `Edge.from` is a node and has no port, and every
         edge leaving a cache carries its misses. A port would be the field that
         lets a SECOND edge — a metrics stream, say — carry everything instead,
-        and nothing has needed one. `docs/scoping/scope-simulation-audit.md`
+        and nothing has needed one. scope-simulation-audit
         P6.)
     hitRate:
       tier: estimate

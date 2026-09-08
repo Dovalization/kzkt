@@ -435,7 +435,7 @@ describe("when the remote has moved", () => {
      * exist: the working copy's history was snapshots and a push minted new
      * shas, so nothing was shared. The clone's own commit is the ancestor of
      * both sides here, and its bytes are what the design said before either of
-     * them touched it. `docs/MILESTONE-39.md`
+     * them touched it. Phase 39
      */
     expect(seen.at(-1)?.diverged?.base?.sha).toBe(await head(home.workspaceId, home.repositoryId));
     expect(seen.at(-1)?.diverged?.base?.text).toBe(home.remote.text);
@@ -447,7 +447,7 @@ describe("when the remote has moved", () => {
    * `rebase` replays the store's PENDING history, so a reload left the third
    * answer offering nothing — and arriving at a conflict almost always means a
    * reload. A changeset derived from the merge base is what this copy DID
-   * rather than what it still remembers doing. `docs/MILESTONE-39.md`
+   * rather than what it still remembers doing. Phase 39
    */
   it("replays committed work onto theirs after the command log is gone", async () => {
     pushBranch.mockImplementation(() => Promise.reject(new Error("network")));

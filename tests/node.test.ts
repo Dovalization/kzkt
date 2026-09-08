@@ -198,7 +198,7 @@ describe("what a write costs once replication is counted", () => {
    * writes included, and charging on top would have double-counted it. That
    * bound applied to reads too and was wrong for them, so it is gone; the write
    * half it was doing is here, where it can be charged without also taxing the
-   * reads. `docs/scoping/scope-sharding.md` §8.
+   * reads. scope-sharding §8.
    */
   it("charges a sharded store per copy of the partition", () => {
     expect(costFor("datastore", 8, 4)).toBe(2);

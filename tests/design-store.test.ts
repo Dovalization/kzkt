@@ -164,7 +164,7 @@ const withConcurrencyDefault = (value: number): ReadonlyMap<string, ComponentDef
 
 /**
  * Why normalisation lives at dispatch and not inside `applyCommand`
- * (`docs/MILESTONE-15.md` step 0), pinned rather than argued from the code.
+ * (Phase 15 step 0), pinned rather than argued from the code.
  *
  * `applyCommand` is registry-free, so a command's effect is a pure function of
  * the document. Normalising at apply time would break that: the same log would
@@ -356,7 +356,7 @@ describe("coalescing", () => {
  * A design with a persisted log opens holding a WINDOW of it, not the whole
  * thing — the store copies `history` on every dispatch, so seeding ten thousand
  * entries would put that copy in the path of every keystroke
- * (`docs/MILESTONE-16.md`). The cost is that `history[0]` is no longer position
+ * (Phase 16). The cost is that `history[0]` is no longer position
  * 1, and everything that turned an index into a position has to know.
  */
 describe("a seeded window", () => {
@@ -957,7 +957,7 @@ describe("redo", () => {
  * `history.slice(0, cursor + 1)`, which is correct with one editor and a
  * data-loss bug with two: undo then type, and everything the other person did
  * in between is gone from the log rather than merely off screen
- * (`docs/MILESTONE-15.md`).
+ * (Phase 15).
  */
 describe("the log is append-only", () => {
   it("keeps every entry when an edit follows an undo", () => {

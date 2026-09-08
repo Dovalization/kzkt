@@ -239,7 +239,7 @@ describe("matchesNode", () => {
     // you had either way. `skewPenalty` is bounded by `min(replicas, shards)`
     // now — you can only waste the machines you have — so a one-replica store
     // reads 1.00 and this fixture had no skew to separate from load at all.
-    // `docs/scoping/scope-sharding.md` §3.
+    // scope-sharding §3.
     const skewed = design(
       [{ id: "db", component: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } }],
       [],

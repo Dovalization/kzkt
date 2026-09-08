@@ -7,7 +7,7 @@ than of a plan.
 
 ## Status
 
-**Scoped and shipped 2026-08-20**, from `docs/scoping/scope-demolition-1.md`. Second phase of the arc in
+**Scoped and shipped 2026-08-20**, from `docs/evidence/scope-demolition-1.md`. Second phase of the arc in
 `docs/GIT-NATIVE.md`, and it depends on nothing — not the format, not the package move, not
 Postgres. It could have gone first.
 

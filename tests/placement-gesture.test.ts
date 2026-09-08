@@ -173,7 +173,7 @@ describe("waypoints a move invalidates", () => {
 
   it("keeps a side the edge was aimed at, and drops only the bend", () => {
     // The bend describes where the cards were; the side is as true after the
-    // move as before it. `docs/scoping/scope-slot-control.md` §7.
+    // move as before it. scope-slot-control §7.
     const aimed = {
       ...routed(),
       routes: { "api-db": { from: { side: "right" as const }, via: [{ x: 120, y: 240 }] } },

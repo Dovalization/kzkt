@@ -46,7 +46,7 @@ safe, refusing to show two versions of one is the wrong end of its own argument.
 **There is no merge base, and there cannot be one.** The working copy's history is snapshots —
 `openWorkingCopy` writes a `Snapshot of <branch>` commit — and a push REPLAYS commits through the
 provider API, which mints new shas. So the local and remote histories share no commit, by
-construction. This was established while re-examining the substrate (`docs/BROWSER-GIT.md`) and
+construction. This was established while re-examining the substrate (`docs/evidence/browser-git.md`) and
 independently again while building the address: nothing compares shas across the boundary, and
 `markPushed` records "the local commit whose content the remote has" precisely because identity
 cannot.

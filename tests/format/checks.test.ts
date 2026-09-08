@@ -10,7 +10,7 @@ import { MAXIMAL } from "./maximal";
 import type { Design } from "kzkt/design/design";
 
 /**
- * `docs/FORMAT.md` §4.8 — nothing in this format may hold a secret.
+ * FORMAT §4.8 — nothing in this format may hold a secret.
  *
  * A check on KEYS and not a scan of values, on both paths. The tension worth
  * keeping in mind while reading these: a refusal here BLOCKS A SAVE, so a false

@@ -21,7 +21,7 @@ import { afterEach, vi } from "vitest";
  * `next/navigation`'s hooks assert an App Router context exists — real
  * outside a test, since `page.tsx` always renders under one, but a plain
  * `render()` here mounts no router at all. `attempt-provider.tsx`'s
- * `saveAndSignIn` (`docs/MILESTONE-9.md`, Phase 9) is the first thing in the
+ * `saveAndSignIn` (Phase 9, Phase 9) is the first thing in the
  * canvas provider stack to call `useRouter`, and every test that mounts
  * `CanvasProviders` mounts it too, whether or not that particular test ever
  * exercises the redirect. A global stub here is the fix, not a per-file mock

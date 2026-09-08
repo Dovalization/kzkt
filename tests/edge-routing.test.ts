@@ -110,7 +110,7 @@ describe("routing around the cards", () => {
    * sitting in it. Widening the fan does not help and was measured not to.
    *
    * What would is letting the edge take a different SIDE — the escalation
-   * `docs/scoping/scope-layered-layout.md` §10 sizes and does not build.
+   * scope-layered-layout §10 sizes and does not build.
    */
   it("cannot clear a card filling the whole gap between two near neighbours", () => {
     const tight = { a: { x: 0, y: 0 }, b: { x: 336, y: 480 }, blocker: { x: 168, y: 240 } };
@@ -128,7 +128,7 @@ describe("routing around the cards", () => {
    * anchors' own lines, which is where the blocker is. The repair was not a
    * pathfinder but the same Z turned onto the other axis, where the legs are
    * short runs out of each stub and the long one is free.
-   * `docs/scoping/scope-layered-layout.md` §10
+   * scope-layered-layout §10
    */
   it("routes around a card directly between two aligned nodes", () => {
     const aligned = { a: { x: 0, y: 0 }, b: { x: 0, y: 480 }, blocker: { x: 0, y: 240 } };
@@ -551,7 +551,7 @@ describe("what cannot move is routed first", () => {
    *
    * On the nine-node pipeline that put 288 units of an async edge exactly
    * underneath a sync one, and the only thing that gave it away was the dashes
-   * reappearing at either end. `docs/scoping/scope-layered-layout.md`
+   * reappearing at either end. scope-layered-layout
    */
   /*
    * Two edges whose middle runs want the SAME vertical corridor and whose spans

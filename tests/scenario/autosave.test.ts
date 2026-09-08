@@ -17,7 +17,7 @@ import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosav
  * Three suites went with Phase 35 rather than moving here — the pending log a
  * flush carried, the work outstanding at subscribe time, and the floor between
  * two writes. All three were about a named design in Postgres. An attempt keeps
- * no log, so the sink that is left needs none of them. `docs/MILESTONE-35.md`
+ * no log, so the sink that is left needs none of them. Phase 35
  */
 
 const store = () =>
@@ -152,7 +152,7 @@ describe("startAutosave", () => {
 });
 
 /**
- * What a flush is responsible for beyond the document (`docs/MILESTONE-16.md`).
+ * What a flush is responsible for beyond the document (Phase 16).
  * The entries are the record of how the design got here, and the mark is what
  * stops them being sent twice or lost once.
  */

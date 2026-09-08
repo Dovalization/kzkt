@@ -6,7 +6,7 @@
 // drop agrees with it". Dropping the pin hands both to `facing`, and N2's last
 // clause promises the edge leaves by the side you pulled from.
 //
-//   pnpm exec tsx docs/scoping/testbeds/pull-versus-facing.ts
+//   pnpm exec tsx docs/evidence/testbeds/pull-versus-facing.ts
 //
 // Part one: the CLICK path. `landingSpot` places on the side clicked, so the
 // question is whether `facing` reads that placement back as the same side.

@@ -53,7 +53,7 @@ supersededBy:
 # Provably correct only when the downstream service's own latency explains the
 # whole timeout rate — one that itself waits on something further downstream
 # needs capacity there instead, which this fix cannot see, and it throws
-# rather than guess. docs/MILESTONE-13.md.
+# rather than guess. Phase 13.
 fix:
   field: to.replicas
   valueFrom: { kind: capacityForTimeoutRate }

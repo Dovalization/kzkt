@@ -17,7 +17,7 @@ decisions "without saying so explicitly" — this is the saying-so.
 > not a snapshot with a synthetic root any more.
 >
 > Read §4 and the decision at the end with that in mind: every MEASUREMENT here still reproduces,
-> and the conclusion drawn from them does not. `docs/REAL-GIT.md` is the falsification and
+> and the conclusion drawn from them does not. `docs/evidence/real-git.md` is the falsification and
 > `docs/MILESTONE-39.5.md` is what was built from it.
 
 ## The question
@@ -115,7 +115,7 @@ And four defects that exist only because the substrate does:
    browser's storage". Found 2026-08-26; recorded in `docs/MILESTONE-37.md`.
 4. **Two tabs on one repository lose each other's commits.** LightningFS holds a cross-tab Web
    Lock, so the filesystem cannot corrupt — but `commit()` is a sequence, not an atom.
-   `docs/scoping/scope-browser-storage.md` §1.
+   `docs/evidence/scope-browser-storage.md` §1.
 
 Items 1 and 2 are in `CLAUDE.md` as traps that "cost real time here and are in no
 documentation." None of the four is expressible in a design where "what changed" is `a !== b`.
@@ -224,7 +224,7 @@ debugging two things at once.
 **Phase 36's identity trap.** `token.sub` is the adapter's uuid (`auth.ts:157`), and both browser
 stores are keyed on it — `kzkt-workspace-<uuid>` and `kzkt-attempts-<uuid>`. Dropping the Auth.js
 adapter changes what that value means, and every workspace becomes unreachable. The version of
-this warning in `docs/scoping/scope-demolition-2.md` §3 is about `designs.user_id`, a column
+this warning in `docs/evidence/scope-demolition-2.md` §3 is about `designs.user_id`, a column
 Phase 35 deleted; this is the live replacement and no document names it.
 
 Worse than the original in one way: the old trap had a fix, a script run before the switch. **A
@@ -365,7 +365,7 @@ stronger than it is today.
 > What actually happened is neither arm: a spike found that a proxy could obtain the real objects
 > after all, so the object model earns its place by holding the remote's own commits rather than
 > by fetching more of a fiction. "Retire the fiction" was completed by removing what made it
-> fictional. `docs/REAL-GIT.md`, `docs/MILESTONE-39.5.md`
+> fictional. `docs/evidence/real-git.md`, `docs/MILESTONE-39.5.md`
 
 ### First: this record's own cost figure was wrong
 
@@ -478,7 +478,7 @@ Local history is rooted in a synthetic commit the remote has never seen. A paren
 while that root is a fiction no descendant's sha can match. Making it real requires objects the
 browser cannot obtain. **The sha cannot be made true within this architecture.**
 
-> **Falsified 2026-08-27 — the clause, not the measurement. `docs/REAL-GIT.md`.** Everything above
+> **Falsified 2026-08-27 — the clause, not the measurement. `docs/evidence/real-git.md`.** Everything above
 > reproduces exactly: smart-HTTP still serves no `access-control-*`, so a browser still cannot
 > read it directly. What went stale is "within this architecture". The objection below was that a
 > proxy "is a server… and Phase 36 deleted every server this project had" — Phase 36 deleted the

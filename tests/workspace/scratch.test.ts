@@ -16,7 +16,7 @@ import { readRepositories } from "@/workspace/storage/workspace";
  * A design that starts with no remote.
  *
  * **The claim under test is that nothing special happens.**
- * `docs/MILESTONE-32.md` decided `scratch` is a repository rather than an
+ * Phase 32 decided `scratch` is a repository rather than an
  * absence on the grounds that every operation takes a repository id and never
  * asks whether it has a remote — only push does. So these assert the ordinary
  * operations work on one, and that push is the single thing that says no.

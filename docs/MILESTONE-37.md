@@ -17,11 +17,11 @@ recorded so the deferral is a decision rather than a drift:
   and 35 removed about 6,700 lines between them; the surfaces have not been used in their new
   shape for a day.
 - **Half the deferred work touches surfaces the substrate question might move.**
-  `docs/BROWSER-GIT.md` (2026-08-26) leaves open whether the working copy stays a git repository
+  `docs/evidence/browser-git.md` (2026-08-26) leaves open whether the working copy stays a git repository
   at all. The commit popover, the workspace row and the local-design route are exactly what
   changes if it does not; the Commits tab is not, because it reads a LIST of
   `{ oid, message, author, timestamp }` and that shape survives either answer.
-- **The Commits tab is itself the experiment `docs/BROWSER-GIT.md` asks for.** If a local
+- **The Commits tab is itself the experiment `docs/evidence/browser-git.md` asks for.** If a local
   history is worth a surface, git earns more of its keep. Building the tab answers that; more
   analysis does not.
 
@@ -311,7 +311,7 @@ repository page above it (`/designs/local/<repositoryId>`), which carries both â
 defect underneath the request: `DesignLink` rendered a local design as plain text, so it was
 reachable exactly once, at the moment it was created.
 
-**Trigger.** After `docs/BROWSER-GIT.md` settles, because most of these surfaces are about a
+**Trigger.** After `docs/evidence/browser-git.md` settles, because most of these surfaces are about a
 repository and would be redrawn if one stops being a repository.
 
 ## The defect Step 1 fixes, found while verifying Phase 34

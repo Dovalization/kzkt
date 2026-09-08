@@ -22,7 +22,7 @@ requirements:
 # is a deliberate departure and needs its reason written down. The convention
 # came from `ingest`'s first draft, which failed its own p99 at 1x while its
 # brief said it had held for a year — "authored either way", as
-# `docs/MILESTONE-4.5.md` puts it. The objection is to a starter contradicting
+# Phase 4.5 puts it. The objection is to a starter contradicting
 # its own fiction, not to one that starts broken: here the brief says the p99
 # has been over since March, so being over at rest IS the premise. Turning the
 # slider up is the second half of the exercise rather than the whole of it.

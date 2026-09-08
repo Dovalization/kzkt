@@ -44,7 +44,7 @@ starter:
     # 12,000 — so IT gives way first and the hot partition never gets to be the
     # problem this scenario is named after. The old capacity formula hid that
     # by reporting the store at half its strength (2026-08-31,
-    # `docs/scoping/scope-sharding.md`); with the store reported honestly, the
+    # scope-sharding); with the store reported honestly, the
     # front end has to be big enough for the store to be the story.
     - id: feed
       label: Feed API

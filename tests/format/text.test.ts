@@ -13,7 +13,7 @@ import type { PositionMap } from "kzkt/design/format/positions";
 import type { ParsedDocument } from "kzkt/design/format/text";
 
 /**
- * A document ↔ the bytes on disk. `docs/FORMAT.md` §4.1 and §4.7 are what these
+ * A document ↔ the bytes on disk. FORMAT §4.1 and §4.7 are what these
  * assert against, and they are pinned harder than "valid YAML" on purpose: the
  * arc's premise is that the CLI and the app are two implementations of one
  * format, and two YAML libraries disagreeing about when a string needs quotes

@@ -14,7 +14,7 @@ import { MAXIMAL } from "./maximal";
 import type { VersionedSchema } from "kzkt/design/format/migrate";
 
 /**
- * `docs/FORMAT.md` §8. Files in this format live in repositories that outlive
+ * FORMAT §8. Files in this format live in repositories that outlive
  * the build that wrote them, so these four rules are the ones that keep an old
  * file readable and stop a new one being read wrongly.
  *
@@ -206,7 +206,7 @@ describe("what a migrated document loses", () => {
 
   /**
    * Through the real parser with a synthetic schema, which is why
-   * `parseVersionedText` is exported. `docs/FORMAT.md` §8.4.
+   * `parseVersionedText` is exported. FORMAT §8.4.
    */
   it("loses them the moment a migration rewrites what they described", () => {
     const parsed = readAtOne();

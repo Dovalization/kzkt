@@ -28,6 +28,6 @@ match:
       replicas: { eq: 1 }
 
 # Clearing value comes from the `eq: 1` above, not authored here — 2 is the
-# adjacent integer that no longer satisfies it. docs/MILESTONE-12.md.
+# adjacent integer that no longer satisfies it. Phase 12.
 fix:
   field: replicas

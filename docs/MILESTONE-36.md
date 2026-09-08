@@ -21,7 +21,7 @@ now has **three importers in the whole repo** — `shared/infra/prisma.ts` itsel
 
 ## The trap, and why the old warning is about the wrong thing
 
-`docs/scoping/scope-demolition-2.md` §3 warned that dropping the adapter changes what `token.sub`
+`docs/evidence/scope-demolition-2.md` §3 warned that dropping the adapter changes what `token.sub`
 means, and that "every design becomes invisible to its owner" because `designs.user_id` is the
 Prisma uuid. **That version is moot** — Phase 35 deleted the table.
 

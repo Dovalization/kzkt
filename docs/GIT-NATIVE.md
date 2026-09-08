@@ -205,7 +205,7 @@ one thing.
   Phase 31's automatic commits, its debounce, and the WIP-versus-checkpoint machinery on top.
   `docs/MILESTONE-32.md`.
 
-  **Re-examined 2026-08-26, and the record is `docs/BROWSER-GIT.md`.** Nothing is reversed: it
+  **Re-examined 2026-08-26, and the record is `docs/evidence/browser-git.md`.** Nothing is reversed: it
   is evidence, an argument and a recommendation, opened because local designs turned out to be
   the weakest case for a repository and the reasoning generalised. Its sharpest finding is that
   no git object ever crosses the push boundary — `ReplayCommit` is a message, some file texts and

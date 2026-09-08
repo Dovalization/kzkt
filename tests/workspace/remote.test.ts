@@ -21,7 +21,7 @@ import type * as RemoteModule from "@/workspace/storage/remote";
  * one synthetic commit recorded where it came from — behaviour that existed
  * because there was no way to obtain the remote's real objects. Opening clones
  * now, so what is left to pin is that it clones ONCE, and that everything read
- * back afterwards is git's own answer. `docs/MILESTONE-39.5.md`
+ * back afterwards is git's own answer. Phase 39.5
  */
 
 const cloneRepository = vi.fn();

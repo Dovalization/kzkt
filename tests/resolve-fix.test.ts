@@ -385,7 +385,7 @@ describe("resolveFix", () => {
      * machine is the first that gives it a second copy — and from there
      * capacity scales linearly.
      *
-     * `docs/SCHEMA.md` says `keySkew` is "the parameter that makes 'just add
+     * SCHEMA says `keySkew` is "the parameter that makes 'just add
      * replicas' visibly fail to fix a hot partition". It is right in the range
      * anyone is actually in (machines at or below the partition count), and
      * stops being right past it — which is a better lesson than either
@@ -824,7 +824,7 @@ describe("resolveFix", () => {
   });
 
   it("solve.retry-storm: amplification decreases monotonically as capacity rises", () => {
-    // The search's whole correctness rests on this — docs/MILESTONE-13.md
+    // The search's whole correctness rests on this — Phase 13
     // asks for it confirmed by a test, not assumed. Same design as the
     // unsharded case above, at three replica counts spanning its own
     // clearing boundary (1 and 2 still fire, 3 clears).

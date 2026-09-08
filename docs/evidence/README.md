@@ -1,16 +1,30 @@
-# Scoping notes — the git-native arc
+# Evidence
 
-Seven parallel investigations of the codebase, 2026-08-19, one per slice of the arc. Each
-read the real code and proposed a phase decomposition with dependencies, sizes and
-contradictions.
+What was measured, and the measurements that changed a plan.
 
-**These are working notes, not decisions.** `docs/GIT-NATIVE.md` is authoritative for the
-arc and `docs/MILESTONE-NN.md` for a phase. What is here is the evidence behind the
-sequence — including the findings that changed it, and the ones nobody has acted on yet.
+**A note here is not a decision.** `docs/adr/` holds decisions, `docs/roadmaps/` holds what
+a phase shipped, and `docs/reference/` holds what is true now. This folder holds the
+working that justifies them — sweeps, spikes, profiles, surveys, and the arguments somebody
+had to disown when the instrument turned out to be the flaw.
 
-Kept rather than discarded because the phases they describe are mostly unwritten: when
-Phase 34 is scoped for real, the investigator's file and line citations are the fastest way
-back to why it is shaped the way it is.
+**Kept rather than discarded** for three reasons. A measurement nobody can find is a
+measurement somebody repeats. A wrong prediction is worth more than a right one, because it
+says which reasoning to distrust. And several of these are irreproducible without the work:
+forty million production calls, a saturation testbed, and a competitor's engine read
+line by line.
+
+Two records here were named for what they concluded rather than what they measured.
+`browser-git.md` and `real-git.md` are a supersession pair, and their DECISIONS are ADR-029
+and ADR-030. What stays here is the evidence: the measurements, the reproduction, and the
+cost figure `browser-git.md` corrects against itself by an order of magnitude.
+
+**The first seven were the git-native arc**, scoped 2026-08-19 as parallel investigations of
+the real code, one per slice. They stayed useful because the phases they describe were
+mostly unwritten at the time, and an investigator's file and line citations are the fastest
+way back to why a phase is shaped the way it is.
+
+What follows describes each note and why it was kept. The kinds are numbered in the order
+they arrived rather than by any taxonomy, which is honest about how the folder grew.
 
 **`scope-browser-storage.md` is a later one and a different kind.** Dated 2026-08-26, after
 Phase 33 shipped, it audits claims made about code that now exists rather than proposing a

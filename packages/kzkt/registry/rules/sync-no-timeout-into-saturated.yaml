@@ -45,7 +45,7 @@ supersededBy:
 # Same value source as retry.without-timeout, for the same reason — the
 # downstream service's own declared p99 is its healthy latency, independent
 # of the saturation this rule fires on, unlike its SOLVED p99 which is
-# exactly what saturation inflates. docs/MILESTONE-12.md.
+# exactly what saturation inflates. Phase 12.
 fix:
   field: timeoutMs
   valueFrom:

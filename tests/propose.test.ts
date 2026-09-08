@@ -10,7 +10,7 @@ import type { RepositoryOrigin } from "@/workspace/repository";
  * **A string is the whole feature**, which is the point rather than a
  * shortcut: opening a pull request through the API needs `pull_requests: write`
  * on the App, granted at INSTALLATION, so every existing installation would
- * have to re-consent before anything worked. `docs/MILESTONE-40.md` finding 3.
+ * have to re-consent before anything worked. Phase 40 finding 3.
  */
 
 const github: RepositoryOrigin = {

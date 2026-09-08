@@ -17,7 +17,7 @@ import { initRepository, readFile, writeFile } from "@/workspace/storage/working
 /**
  * Branching, moving, and undoing — the step that is thin because git is doing it.
  *
- * The acceptance is one sentence in `docs/MILESTONE-32.md`: a branch, an edit, a
+ * The acceptance is one sentence in Phase 32: a branch, an edit, a
  * checkout back, and the design is what it was. Everything here is that
  * sentence, plus the two things it leaves implicit.
  */

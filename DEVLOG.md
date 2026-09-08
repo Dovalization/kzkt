@@ -3349,7 +3349,7 @@ Narrowed to two steps before a line was written, and the narrowing is the decisi
 recording. This phase was widened at its own gate from the arc's "the panel reads git" into a
 pass over every git surface — still the right diagnosis, but the wrong next thing to build after
 two demolition phases removed 6,700 lines. A size-L UX pass straight after that is redesign by
-momentum, and half of it touches surfaces `docs/BROWSER-GIT.md` leaves open.
+momentum, and half of it touches surfaces `docs/evidence/browser-git.md` leaves open.
 
 The Commits tab is not one of those, which is why it survived the cut: it reads a LIST of
 `{ oid, message, author, timestamp }`, and a working copy that stopped being a git repository
@@ -3414,7 +3414,7 @@ unreachable, and the warning on file was about the wrong mechanism.
 
 ### The trap, and why the recorded version of it had gone stale
 
-`docs/scoping/scope-demolition-2.md` warned that dropping the Prisma adapter changes what
+`docs/evidence/scope-demolition-2.md` warned that dropping the Prisma adapter changes what
 `token.sub` is — the adapter's uuid becomes the provider's account id — so every design would
 become invisible, because `designs.user_id` held the uuid. True when written. Phase 35 deleted
 that table, so read literally the warning had expired.
@@ -3626,7 +3626,7 @@ either of them.
 
 Not a phase. A question with a scheduled date, and the date arrived.
 
-`docs/BROWSER-GIT.md` was written a week earlier as a re-examination of a settled decision, and
+`docs/evidence/browser-git.md` was written a week earlier as a re-examination of a settled decision, and
 it closed with an instruction to its future self: **"Re-ask before Phase 38/39, when pull requests
 and merge either justify the object model or confirm it is never used."** Phase 38 shipped, Phase
 36 had cleared the identity trap that blocked touching the working copy, and Phase 37 had built
@@ -4205,7 +4205,7 @@ usually how these go: the type error was reporting a coupling rather than a conf
 
 ## Phase 39.5 (part) — a proxy, and two holes its own tests could not see
 
-`docs/REAL-GIT.md` falsified `docs/BROWSER-GIT.md`'s "the sha cannot be made true within this
+`docs/evidence/real-git.md` falsified `docs/evidence/browser-git.md`'s "the sha cannot be made true within this
 architecture" — not the measurement, which reproduces exactly, but the clause. The objection was
 that a proxy is a server and Phase 36 deleted every server. Phase 36 deleted the DATABASE. Next was
 never deleted and is already in the path of every repository-backed design read.
@@ -4411,7 +4411,7 @@ blob-then-tree-then-commit sequence, per-segment path encoding.
 
 What survives is `listRepositories`, and the test for anything proposed on the port is now a single
 question: can git answer it? The GitLab adapter that never had to be written is a much smaller
-thing to write, which is the finding `docs/REAL-GIT.md` said argued hardest for the change and was
+thing to write, which is the finding `docs/evidence/real-git.md` said argued hardest for the change and was
 not on the original list of reasons.
 
 ### A repair worth recording
@@ -5032,7 +5032,7 @@ and `feed/cdn-edge` sits a tenth from the p50's, on a number already 73% high. O
 rather than cheapest: a fleet-aware factor is smaller for large fleets, which changes the scale
 error and breaks the cancellation the p99 depends on.
 
-`docs/scoping/scope-solver-opportunities.md` carries the measurements, the cost of each road not
+`docs/evidence/scope-solver-opportunities.md` carries the measurements, the cost of each road not
 taken, and triggers instead of dates.
 
 ## Phase 43 — the provider port grows its second adapter
@@ -5128,7 +5128,7 @@ sitting in a golden file.
 Not a phase. It began with `cache.on-write-path` telling a reader that "every one of those writes
 still reaches the datastore behind it" on a cache with nothing behind it, and ended two breaking
 solver changes later. Four steps, and each was only visible once the one before it had been
-measured rather than argued. `docs/scoping/scope-sharding.md` carries the evidence.
+measured rather than argued. `docs/evidence/scope-sharding.md` carries the evidence.
 
 ### The first answer was that the registry could not say what the user meant
 

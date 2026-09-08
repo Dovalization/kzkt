@@ -5,7 +5,7 @@
 // the edit was not about has been redrawn. Four measurements, each isolating one
 // mechanism in `edge-anchors.ts`.
 //
-//   pnpm exec tsx docs/scoping/testbeds/route-stability.ts
+//   pnpm exec tsx docs/evidence/testbeds/route-stability.ts
 //
 //   1. EDGE ORDER    the same design, its `edges` array rotated
 //   2. BLAST RADIUS  one node nudged one grid step; edges NOT attached to it

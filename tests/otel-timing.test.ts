@@ -156,7 +156,7 @@ describe("observedServiceTimes", () => {
    *
    * Found by importing 600 realistic spans and reading the preview: 4.3ms
    * against a true 18ms, four times low, in the unsafe direction.
-   * `docs/scoping/scope-competitor-hands-on.md` §18.
+   * scope-competitor-hands-on §18.
    */
   it("does not count a call the service made as work the service did", () => {
     const spans = [

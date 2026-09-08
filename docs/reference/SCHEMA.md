@@ -182,7 +182,7 @@ first that gives it a second copy, from which capacity scales linearly. What nev
 scales is the WRITE: one leader per partition, charged as `writeCostMultiplier`.
 Two formulas preceded this one and neither could say the difference: the first let
 replicas relieve skew all the way, the second let them relieve it not at all.
-`docs/scoping/scope-sharding.md`.
+`docs/evidence/scope-sharding.md`.
 
 **Rule predicates are local, and `hasDownstream` is the second exception.** Every clause
 on `NodePredicate`/`EdgePredicate` asks about one node or one edge — a document field, or

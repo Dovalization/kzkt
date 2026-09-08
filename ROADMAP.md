@@ -1328,7 +1328,7 @@ translate.
 **A strict narrowing — nothing new was built.** Every mutation goes back to owner-only, which is
 what shipped before Phase 14.
 
-**It runs before Phase 35, not after.** `docs/scoping/scope-demolition-2.md` argued in
+**It runs before Phase 35, not after.** `docs/evidence/scope-demolition-2.md` argued in
 2026-08-19 that sharing should retire before repo-connect, "because running it after would mean
 building forge-permission plumbing for a surface that is being deleted." Repo-connect shipped,
 so the sentence now points at 35: roughly a third of the reads Phase 35 has to translate into
@@ -1477,7 +1477,7 @@ design has never had, and the defect that reports "could not write to this brows
 when a file was read and was not there. The popover redesign, the doors and the surfaces pass are
 scoped and waiting, each with what would bring it back written beside it — because a size-L UX
 pass straight after two demolition phases is redesign by momentum, and because half of it touches
-surfaces `docs/BROWSER-GIT.md` leaves open. The Commits tab does not: it reads a list of
+surfaces `docs/evidence/browser-git.md` leaves open. The Commits tab does not: it reads a list of
 `{ oid, message, author, timestamp }`, which survives either answer, and it is itself the
 experiment that record asks for.
 
@@ -1608,7 +1608,7 @@ without a poll and is not a third account of the same subject.
 ### Phase 39.5 — git is real
 
 **Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-39.5.md`; the evidence is
-`docs/REAL-GIT.md`. Net −1658 lines, and `GitProviderPort` is down from eight methods to one:
+`docs/evidence/real-git.md`. Net −1658 lines, and `GitProviderPort` is down from eight methods to one:
 `listRepositories`, because which repositories an installation grants is the only thing here
 that git cannot answer. The working copy becomes a clone, commits are sent as commits, and the sha
 means the same thing on both sides.
@@ -2192,7 +2192,7 @@ The first phase that talks to a provider's API. A GitHub connection can be upgra
 canvas read-only, parsed through Phase 19's format.
 
 **Re-scoped before it was built, and half the investigator note was dead.** Four of the eight
-contradictions in `docs/scoping/scope-repo-connect.md` had been killed by phases that landed
+contradictions in `docs/evidence/scope-repo-connect.md` had been killed by phases that landed
 after it — including its whole §1 premise, which describes a bare OAuth sign-in with an unread
 token column. The note is marked superseded in part rather than edited.
 
@@ -2437,7 +2437,7 @@ One finding is a live defect rather than a plan change, recorded under Not sched
   with, quiet at 4x and apart from 4.5x, and no grade in the corpus moved net. The first declared
   number also found two defects that 2,014 passing tests could not see while every segment cost the
   same — a segment `carries` keeps off a node owning that node's card, and the fix resolver replaying
-  a drain the walk had given up. `docs/scoping/scope-corpus-retune.md` has each step's diff. What
+  a drain the walk had given up. `docs/evidence/scope-corpus-retune.md` has each step's diff. What
   stays queued behind the same gate is unchanged: a capacity-only write cost for `storage.search`
   and `storage.vector`, `storage.nosql`'s quorum, `storage.object`'s rate, and per-segment cost
   within a kind.

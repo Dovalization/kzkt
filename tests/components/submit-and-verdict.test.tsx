@@ -30,7 +30,7 @@ function FindingsProbe() {
  * `isSignedIn={false}` on purpose: this file is about the verdict/UI
  * sequencing a scenario runs on its own, not about persistence — that's
  * `tests/db/attempts.db.test.ts`'s job. The stateless-preview path
- * (`docs/MILESTONE-9.md`) still computes and shows a verdict synchronously,
+ * (Phase 9) still computes and shows a verdict synchronously,
  * appending to `attempts` in memory, which is exactly the sequence this file
  * checks. Signed in, submitting goes through a Server Action this suite has
  * no session for, and every assertion below would be racing a promise that

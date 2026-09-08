@@ -32,6 +32,6 @@ match:
 
 # The other value of a two-valued enum — no `awaited` needed alongside it:
 # absent already means fire-and-forget, which is the async repair this
-# rule's own explain names. docs/MILESTONE-12.md.
+# rule's own explain names. Phase 12.
 fix:
   field: mode

@@ -5,7 +5,7 @@ _Audited 2026-09-07. Evidence, not a decision._
 Asked for after a session of hand-building boards: _"i feel like our edges behave
 unpredictably."_ This reads every module that decides where an edge goes, states the
 approach each one takes, and measures what an edit costs the parts of the board the
-edit was not about. `docs/scoping/testbeds/route-stability.ts` reproduces every number
+edit was not about. `docs/evidence/testbeds/route-stability.ts` reproduces every number
 here.
 
 **The headline is not a bug, it is a default.** `connect` writes a side pin on the
@@ -237,7 +237,7 @@ Two secondary facts about pins:
 
 ## 4. The measurements, in one place
 
-Every number from `pnpm exec tsx docs/scoping/testbeds/route-stability.ts`, on the five
+Every number from `pnpm exec tsx docs/evidence/testbeds/route-stability.ts`, on the five
 shipped starters after `layeredLayout`.
 
 | Measurement                    | Result                                                                |

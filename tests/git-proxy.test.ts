@@ -12,7 +12,7 @@ import {
  *
  * **Every case here is a hole that would otherwise be open**, which is why this
  * file is longer than the module. A route that forwards a credential to a host
- * named in its own URL earns that. `docs/MILESTONE-39.5.md`, Step 0.
+ * named in its own URL earns that. Phase 39.5, Step 0.
  */
 
 const refs = (host: string, ...rest: string[]) => upstreamUrl([host, ...rest], "");

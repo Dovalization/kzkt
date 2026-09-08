@@ -24,9 +24,9 @@ Its steps survive below as things that stop needing to be built.
 
 ## Why now
 
-`docs/REAL-GIT.md` has the evidence and the numbers. In short:
+`docs/evidence/real-git.md` has the evidence and the numbers. In short:
 
-- **`docs/BROWSER-GIT.md`'s §4 is falsified** — not its measurement, which reproduces, but its
+- **`docs/evidence/browser-git.md`'s §4 is falsified** — not its measurement, which reproduces, but its
   clause "within this architecture". The objection was that a proxy is a server and Phase 36
   deleted every server; Phase 36 deleted the DATABASE, and Next is already in the path of every
   repository-backed design read.
@@ -192,7 +192,7 @@ head was `e190d2c9` against the remote's `e2a266e5` — the fiction, visible.
 `git.push` over the proxy replaces `replayCommits` and everything on the table above.
 
 **Acceptance.** A local commit's sha is the sha the remote holds afterwards — the property
-measured in `docs/REAL-GIT.md` and the whole point of the phase.
+measured in `docs/evidence/real-git.md` and the whole point of the phase.
 
 **Built 2026-08-27**, and it deleted more than the table predicted. `forkPoint` went because a
 branch the remote lacks is created by pushing to it. `inheritRemoteTracking` went because counting

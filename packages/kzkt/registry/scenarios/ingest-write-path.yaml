@@ -168,7 +168,7 @@ workload:
 # The old figures said the opposite — 116.5ms at 1x, 149.5 at 1.5x, and "the
 # wait gives way first, at 1.5x against the errors' 3x". That climb was the
 # M/M/1 factor charging a 36-way store single-server queueing, and it is gone.
-# `docs/scoping/scope-queueing-discipline.md`.
+# scope-queueing-discipline.
 #
 # **2000, against a starter measured at 16.7 cost units, and it is what rules
 # out the answer that looks best.** Three repairs, all solved:

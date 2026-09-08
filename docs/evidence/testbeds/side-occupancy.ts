@@ -2,7 +2,7 @@
 // place a slot pin could say anything a side pin does not — and, on those
 // sides, which of the dots the board draws a re-pointed end can actually pin.
 //
-//   pnpm exec tsx docs/scoping/testbeds/side-occupancy.ts
+//   pnpm exec tsx docs/evidence/testbeds/side-occupancy.ts
 //
 // Part one: every shipped starter, as authored and after auto-layout. For each
 // side with two or more edges: the count, whether both directions share it
@@ -15,7 +15,7 @@
 // 2026-09-06 — against `candidateAnchors`, the four side midpoints, within
 // `candidateReach`. That is the BEFORE, kept as the record: the release reads
 // the `port` hit `pickAt` produced now, which is the dot by construction. See
-// `docs/scoping/scope-slot-control.md` §3.1.
+// scope-slot-control §3.1.
 import { SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";

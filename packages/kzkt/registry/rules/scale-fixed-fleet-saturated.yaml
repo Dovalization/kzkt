@@ -28,7 +28,7 @@ explain: >-
 # because the number is a property of the component; this one cannot, because
 # `maxReplicas` is a property of somebody's account and their budget. A fix
 # button here would write a ceiling the tool invented into a document, which is
-# the failure `docs/DESIGN.md`'s fix preview exists to avoid — and the same
+# the failure the fix preview exists to avoid — and the same
 # argument that keeps the insertion default at `replicas: 1`.
 #
 # `archetype: [service, proxy]` and nothing else, deliberately. A datastore with
@@ -44,7 +44,7 @@ explain: >-
 # not have the problem — all three starters autoscale their stateless tiers —
 # so this is about the blank canvas, and it was found by building twelve of a
 # competitor's own examples and sizing four of them wrong the same way.
-# `docs/scoping/scope-competitor-replication.md` §2.
+# scope-competitor-replication §2.
 match:
   kind: node
   where:

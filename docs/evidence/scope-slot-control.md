@@ -63,7 +63,7 @@ had to say aloud yet:
 
 ## 2. Does it have a subject
 
-`docs/scoping/testbeds/side-occupancy.ts`, part one. Every shipped starter, as authored and
+`docs/evidence/testbeds/side-occupancy.ts`, part one. Every shipped starter, as authored and
 after `layeredLayout`; a side is "busy" when two or more edges share it.
 
 ```

@@ -14,7 +14,7 @@ import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 /**
  * The escape hatch, asserted against real `git` rather than our own reader.
  *
- * **That is the acceptance, stated that way on purpose** — `docs/MILESTONE-32.md`
+ * **That is the acceptance, stated that way on purpose** — Phase 32
  * says the bundle "has to work when everything else has not", and a test that
  * read it back with `isomorphic-git` would prove our writer agrees with our
  * reader while saying nothing about whether somebody can actually clone it.

@@ -56,14 +56,14 @@ supersededBy:
 # used to reduce to `1 + keySkew × (shardCount − 1)` and ignore `replicas`
 # entirely.
 #
-# Which makes `docs/SCHEMA.md`'s claim for `keySkew` — "the parameter that makes
+# Which makes SCHEMA's claim for `keySkew` — "the parameter that makes
 # 'just add replicas' visibly fail to fix a hot partition" — true in the range
 # anyone is in, and false past it. That is the honest shape and neither of the
 # two formulas before 2026-08-31 could express it.
-# `docs/scoping/scope-sharding.md` §8.
+# scope-sharding §8.
 # `keySkew` itself is off-limits as a fix: it is asserted the same way
 # `hitRate` is, and turning it down would be the identical non-fix the
-# corpus already rejected for that field. docs/MILESTONE-13.md.
+# corpus already rejected for that field. Phase 13.
 fix:
   field: replicas
   valueFrom: { kind: capacityForUtilisation }

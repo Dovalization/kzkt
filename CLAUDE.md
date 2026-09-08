@@ -38,7 +38,7 @@ _(Phase 46, 2026-08-31 — `docs/MILESTONE-46.md`)_.
   200 across the registry) and `Cs²` is derived from the declared tail but floored at
   exponential unless the pair was measured. At one server it IS `1/(1−ρ)`; at the width the
   registry declares, the old factor's p99 error ran +96% to +1920% and the replacement's runs
-  −2% to +40%. `docs/reference/MODEL.md` §2 is canonical for it; `docs/scoping/scope-queueing-discipline.md`
+  −2% to +40%. `docs/reference/MODEL.md` §2 is canonical for it; `docs/evidence/scope-queueing-discipline.md`
   is how it was arrived at, three rescues of the single-server reading measured away on the way.
 
   **What is still known to be wrong, so nobody re-derives it as news.** The factor is a mean
@@ -47,8 +47,8 @@ _(Phase 46, 2026-08-31 — `docs/MILESTONE-46.md`)_.
   the unsafe direction. Two others stood here — the full-queue branch firing at the shed
   threshold rather than at capacity, and a write charge that reached the status and nothing
   else, so a store at 300% shed nothing — and both landed on 2026-09-01; the corpus was then
-  retuned once against the settled model on 2026-09-03 (`docs/scoping/scope-corpus-retune.md`).
-  `docs/reference/MODEL.md` §8 is the live list, and `docs/scoping/scope-simulation-audit.md` has each one
+  retuned once against the settled model on 2026-09-03 (`docs/evidence/scope-corpus-retune.md`).
+  `docs/reference/MODEL.md` §8 is the live list, and `docs/evidence/scope-simulation-audit.md` has each one
   reproduced with the decision it waited on; none is a change to make quietly.
 
 The rule those three were written under is unchanged and is not conditional on them: **do
@@ -89,8 +89,8 @@ sharper when the disclaimer went, not weaker.
 | `docs/MILESTONE-17.md`            | Phase 17 in detail — presence, cursors, one editor per node. Closed.                                                                |
 | `docs/MILESTONE-18.md`            | Phase 18 in detail — Issues and Timeline in a bottom panel. Closed.                                                                 |
 | `docs/GIT-NATIVE.md`              | The git-native arc — discovery record, 2026-08-19. Direction for what follows Phase 18.                                             |
-| `docs/BROWSER-GIT.md`             | Git in the browser, re-examined — 2026-08-26. **Superseded**: the sha is true now.                                                  |
-| `docs/REAL-GIT.md`                | **Spike, 2026-08-27: the sha CAN be made true.** Falsifies BROWSER-GIT's §4. Built as 39.5.                                         |
+| `docs/evidence/browser-git.md`    | Git in the browser, re-examined — 2026-08-26. **Superseded**: the sha is true now.                                                  |
+| `docs/evidence/real-git.md`       | **Spike, 2026-08-27: the sha CAN be made true.** Falsifies BROWSER-GIT's §4. Built as 39.5.                                         |
 | `docs/MILESTONE-19.md`            | Phase 19 in detail — the file format, which is public API. Closed.                                                                  |
 | `docs/MILESTONE-20.md`            | Phase 20 in detail — multiplayer comes out. Closed.                                                                                 |
 | `docs/MILESTONE-21.md`            | Phase 21 in detail — the document forgets the room. Closed.                                                                         |
@@ -121,7 +121,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/MILESTONE-46.md`            | Phase 46 in detail — the three numbers the sizing claim was sequenced behind. Closed.                                               |
 | `docs/MILESTONE-47.md`            | Phase 47 in detail — the component palette, and a component's summary. Closed.                                                      |
 | `docs/reference/MODEL.md`         | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver.           |
-| `docs/scoping/`                   | Working notes — evidence, and the measurements that changed a plan. Not decisions. Ten kinds; its README says which.                |
+| `docs/evidence/`                  | Working notes — evidence, and the measurements that changed a plan. Not decisions. Ten kinds; its README says which.                |
 | `packages/kzkt/registry/`         | Real files that parse. Keep them valid — they're the test corpus.                                                                   |
 | `code-style.md`                   | TypeScript, React and Next conventions. Binding, not aspirational.                                                                  |
 | `docs/reference/pixi-notes.md`    | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                    |
@@ -410,7 +410,7 @@ later. Where there is no `Worker` — the server, jsdom — `isInline` is true f
 and the memo is the whole story, which is why no component test changed. A worker that fails to
 load falls back to inline AND says so in the console, because the alternative is a board frozen on
 its first answer with nothing to read. The measurement it rests on: the main thread's share of a
-round trip is 1.5ms at 251 nodes against an 11–25ms solve. `docs/scoping/scope-solver-performance.md`
+round trip is 1.5ms at 251 nodes against an 11–25ms solve. `docs/evidence/scope-solver-performance.md`
 
 ## Layout
 
@@ -562,7 +562,7 @@ walk re-derived a node's segment-independent terms once per segment, found by
 reading the loop rather than the profile. And a profile is of the DESIGN it ran
 on: that one had no retries, and a design with them costs five times per round
 in a mixture inversion the bench never timed until it gained `retriedTree`.
-`docs/scoping/scope-solver-performance.md` records both passes, including the
+`docs/evidence/scope-solver-performance.md` records both passes, including the
 two optimisations that were tried and measured as not worth it, and the two
 number moves it made — twelve bisection halvings that resolved below the CDF
 they were searching, then a Newton search that lands where thirty-two of them
@@ -746,7 +746,7 @@ settled them. What is left below is what is genuinely still open.
   writes buys a better sentence in a case that has not happened. **Add it the day a config
   change is BREAKING** — a key renamed, or its meaning changed — because that is the day the
   ambiguity stops being something a message can cover. Not on a schedule.
-  `docs/scoping/scope-format-versions.md`
+  `docs/evidence/scope-format-versions.md`
 
 - **Canonicalisation across independent implementations.** `src/design/canonical-form.ts`
   settles it for the storage path: recursive key sort, `layout` excluded, non-finite numbers

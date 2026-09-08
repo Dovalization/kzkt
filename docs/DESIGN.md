@@ -173,7 +173,7 @@ how you reach 33 components, and it is a real trade rather than a mistake.
 
 **And the part that is not about the model.** They solved Discover in ten days by being free,
 open, and openable with no account, while invariant 12 forecloses that route for us. That is the
-conversation this repository actually starts, and `docs/scoping/scope-discover.md` §7's demo
+conversation this repository actually starts, and `docs/evidence/scope-discover.md` §7's demo
 scene is the only scoped answer to it.
 
 ### What's left
@@ -779,7 +779,7 @@ line for what it was asked about, not for what is open now._
   the wrong file.** Components, rules and scenarios never leave the package, so their literal is
   the right shape for a file shipping inside the build that reads it. The design format was
   already finished. What is load-bearing and unversioned is `kzkt.config.yaml`, which is in every
-  adopting repository. `docs/scoping/scope-format-versions.md`.
+  adopting repository. `docs/evidence/scope-format-versions.md`.
 - ~~Registry validator~~ — **resolved, as schema checks rather than a separate script.** A
   malformed component fails at build naming the file and field, where a contributor sees it,
   rather than in review.

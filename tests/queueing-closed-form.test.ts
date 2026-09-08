@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
  * sub-millisecond gaps a wide server needs — it asked for 0.3ms, got 1ms, and
  * measured a system at ρ≈0.3 while believing it was at 0.9. Every number here
  * comes from a seeded run, so the suite is deterministic despite being
- * stochastic. `docs/scoping/scope-queueing-discipline.md` §10.
+ * stochastic. scope-queueing-discipline §10.
  *
  * This is a measurement instrument and not a proposal. CLAUDE.md rules out
  * discrete-event simulation for the SOLVER; checking a closed form against one
@@ -327,7 +327,7 @@ describe("what the gate does to the corpus as it stands", () => {
      * variability term multiplies by exactly 1 and the model is pure Erlang-C
      * until somebody measures something.
      *
-     * `docs/scoping/scope-queueing-discipline.md` §12 has the table. If this
+     * scope-queueing-discipline §12 has the table. If this
      * fails because a component became `benchmarked`, that is the feature
      * working: check the new figure and move it here deliberately.
      */

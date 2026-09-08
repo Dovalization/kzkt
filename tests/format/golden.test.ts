@@ -23,7 +23,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * against being changed by accident.
  *
  * They also pin byte-stability across machines, which is the half of
- * `docs/FORMAT.md` §4.4 and §4.5 that a single-process round trip cannot see: a
+ * FORMAT §4.4 and §4.5 that a single-process round trip cannot see: a
  * locale-sensitive sort or a different number formatter agrees with itself
  * perfectly and disagrees with the file committed here.
  *

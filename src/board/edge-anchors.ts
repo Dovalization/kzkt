@@ -450,7 +450,7 @@ export function resolveEdgeAnchors(
        * against the two alternatives — trimming from the anchor, clamping onto
        * the stub — this is the one that keeps the bend where it was left with no
        * growing reversal and no crossing the nesting would have prevented.
-       * `docs/scoping/testbeds/bend-survival.ts`.
+       * the bend-survival testbed.
        */
       const isBent = (design.routes?.[entry.edgeId]?.via?.length ?? 0) > 0;
       standoff.set(
