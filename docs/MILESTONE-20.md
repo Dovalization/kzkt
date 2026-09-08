@@ -131,7 +131,7 @@ Phase 21**, with the rest of the lock surface; `cursors` leaves here, with the l
 draws them. Two entries leaving a published contract is worth stating rather than finding in
 a diff.
 
-## The shape
+## What was deleted
 
 Deleted outright — 13 files, ~3,150 lines:
 

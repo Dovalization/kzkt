@@ -168,7 +168,7 @@ undo is personal and per-session, the record belongs to the document.
 
 ---
 
-## The shape, subject to the gate
+## A history table, not a JSON column — subject to the gate
 
 1. **A `DesignHistoryEntry` table**, not a JSON column on `Design`. Append-only rows are exactly
    what a table is for; a JSON array column means read-modify-write on every append and a row

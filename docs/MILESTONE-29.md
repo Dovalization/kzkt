@@ -102,7 +102,7 @@ client bundle a year later, when somebody adds a `SessionProvider` for an unrela
 The accessor reads the JWT directly and is `server-only`, so importing it from a Client
 Component fails the build rather than shipping a token.
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/shared/infra/forge-identity.ts   Pure: staleness, refresh folding, the expired state.

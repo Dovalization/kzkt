@@ -313,7 +313,7 @@ the pattern every other destructive guard in this app deliberately avoids. The s
 mark is the part that matters — a dialog is a thing people dismiss, and the second person
 to open the design needs the same signal the first one got.
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/design/format/

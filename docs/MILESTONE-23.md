@@ -267,7 +267,7 @@ Multi-subject findings emit one annotation per subject, matching how the Issues 
 already files them. If GitHub's per-run annotation cap starts truncating real findings,
 that is a finding for the gate.
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/cli/                    Outside the fence: this half is allowed to touch the disk.

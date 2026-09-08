@@ -92,7 +92,7 @@ It does not make the adapter removable. The adapter still writes the `User` row 
 `designs.user_id` points at, and that is load-bearing until designs leave Postgres. This
 phase unblocks the demolition; it does not perform any of it.
 
-## The shape
+## What was deleted
 
 Deleted: `components/auth/email-sign-in-form.tsx`, `app/sign-in/check-email/`,
 `stories/app/EmailSignInForm.stories.tsx`, `sendMagicLinkEmail` and the Resend provider.

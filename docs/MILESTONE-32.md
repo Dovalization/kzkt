@@ -194,7 +194,7 @@ Worth stating precisely, because the answer is "less than it looks".
   moved", and both mean what git means by them
 - provenance, and the foreign-file mark
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/workspace/

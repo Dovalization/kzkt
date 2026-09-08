@@ -75,7 +75,7 @@ take a newer document and replay this client's unsaved work onto it, reporting `
 `design-provider.tsx`. It was built for a problem that no longer exists in that form, and it is the
 right mechanism for this one.
 
-## The shape
+## Three answers to a conflict, and which one the tool recommends
 
 **Three answers, and the tool can say which it recommends.**
 

@@ -329,7 +329,7 @@ which is a different question and needs no cache.
 the default for new designs is Phase 34/35's, after migration, so that there are not two kinds
 of new design to migrate.
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/workspace/

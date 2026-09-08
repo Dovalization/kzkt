@@ -337,7 +337,7 @@ work in the log".
 
 This phase rewrites that file, so it is the phase that fixes it.
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/git-provider/

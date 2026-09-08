@@ -114,7 +114,7 @@ and the invite is what kept the variables alive.
 bundle — sharing a design as a payload, not to an account — and `CLAUDE.md`'s "Open,
 deliberately" records that viewing one without an account is decided and unbuilt. Untouched.
 
-## The shape
+## What was deleted
 
 ```
 deleted   src/components/canvas/share-panel.tsx

@@ -168,7 +168,7 @@ edited a design file is a bot contradicting the diff above it. Neither is hard; 
 avoidable if the command knows the difference, which means **`--against` reports the canonical
 comparison alongside the solve comparison rather than deriving one from the other.**
 
-## The shape
+## Two halves, and only one is about the App
 
 **Two halves, and only one of them is about the App.**
 

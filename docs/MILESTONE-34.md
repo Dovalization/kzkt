@@ -90,7 +90,7 @@ The script reads and never deletes. Phase 35 drops the tables, after somebody ha
 repositories and agreed they are right. A migration that removes its own source before anybody
 has checked the destination is the one that cannot be rerun.
 
-## The shape
+## The script, and what it replays
 
 ```
 scripts/

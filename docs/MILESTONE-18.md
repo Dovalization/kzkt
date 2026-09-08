@@ -74,7 +74,7 @@ the dead margin at the same rate.
 > overrides removed during the 2026-08-19 QA pass were correcting for. Where two icons must match
 > optically, crop to ink rather than override the size.
 
-## The shape
+## The panel, drawn
 
 ```
 ┌─ board ──────────────────────────────────────────────────────┐

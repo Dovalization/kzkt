@@ -103,7 +103,7 @@ real, and `git log` and the provider's own UI read them.
 Accepted rather than fixed here, because pulling Phase 37's Commits tab forward makes the
 biggest L bigger and designs that panel under time pressure.
 
-## The shape
+## What was deleted
 
 ```
 deleted   src/storage/design/            designs.ts history.ts autosave.ts

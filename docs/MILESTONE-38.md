@@ -33,7 +33,7 @@ repository's is in the path, so the two halves of one address are in different p
 
 Phase 35 left one kind of design. This gives it one kind of address.
 
-## The shape, decided 2026-08-26
+## One address per design, and the table that maps them — decided 2026-08-26
 
 | What                    | Address                                                             |
 | ----------------------- | ------------------------------------------------------------------- |

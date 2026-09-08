@@ -92,7 +92,7 @@ than one that says a thing was built and later removed. The **comments** are wha
 since a comment sending a reader to an explanation of deleted behaviour is a comment that
 lies.
 
-## The shape
+## What was deleted
 
 **`design/store.ts`** — `locks`, `selfConnectionId`, `setLocks`, `rollbackDenied`, the
 `held-by-another` arm and `rejectHeld`, `applyRemotePreview`, `confirmRemote`,

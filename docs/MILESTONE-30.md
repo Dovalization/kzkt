@@ -203,7 +203,7 @@ opened with that stated rather than silently normalised.
 mark has to be read off the parsed DOCUMENT, before the model. That is a real ordering
 constraint and the reason this is a sentence rather than an afterthought.
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/git-provider/

@@ -162,7 +162,7 @@ Phase 29's `{ status: "expired" }` already models a dead credential without sign
 out. Now it is per connection: a revoked GitLab token must not disturb GitHub, and a design
 whose origin is reachable must stay editable while a mirror's credential is dead.
 
-## The shape
+## The modules, and what each one owns
 
 ```
 src/shared/infra/git-provider-identity.ts   Pure: the credential rules, and now a keyed SET.
