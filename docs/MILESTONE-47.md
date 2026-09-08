@@ -1,15 +1,17 @@
 # Milestone 47 — a palette you summon, and a component's summary
 
-**Built 2026-09-04. Closed 2026-09-04.** Five commits. Two features that look like one
-control: a second way to get a node onto the board, and the first surface that shows a
-component's `summary`, `caveats` and cited `capacity` before you place it.
+**Status:** closed 2026-09-04. Five commits.
 
-`ROADMAP.md` has locked drag-from-port as the primary affordance since Phase 3, "with `/`
-as the keyboard route". The gesture is untouched — it is fast, contextual, and creates the
-edge in the same motion. The keyboard route was never built, and the board bound two keys,
+Two features that look like one control. The first is a second way to get a node onto the
+board. The second is the first surface that shows a component's `summary`, `caveats` and
+cited `capacity` before you place it.
+
+## Why now
+
+`ROADMAP.md` locked drag-from-port as the primary affordance at Phase 3, "with `/` as the
+keyboard route". The gesture is untouched — it is fast, it is contextual, and it creates
+the edge in one motion. The keyboard route was never built, and the board bound two keys,
 neither of them slash.
-
----
 
 ## 1. What shipped
 
@@ -22,17 +24,17 @@ neither of them slash.
 | `8461bbe` | a component's own words, at the foot of the palette         |
 
 ⌘⇧P opens it, or **Add node** in the board's context menu. `⏎` places at the camera focus
-and dismisses, `⇧⏎` stars the row under the pointer, `⌥S` shows only
-the starred, `Backspace` on an empty field leaves that scope, `Esc` closes.
+and dismisses. `⇧⏎` stars the row under the pointer. `⌥S` shows only the starred.
+`Backspace` on an empty field leaves that scope, and `Esc` closes.
 
----
+## 2. The listbox constraint: no focusable element inside an option
 
-## 2. The constraint, because it shaped every other decision
+A `cmdk` row is `role="option"` inside a `role="listbox"`. `cmdk` writes both roles after
+it spreads the caller's props, so the caller cannot override either one. **A listbox must
+contain no focusable element.**
 
-A `cmdk` row is `role="option"` inside a `role="listbox"`, and both roles are written AFTER
-the caller's props are spread, so neither can be overridden. **A listbox may contain no
-focusable element anywhere.** Three shapes were built and all three failed the story
-suite's axe pass, each on a different rule:
+We built three shapes. The story suite's axe pass refused all three, each on a different
+rule:
 
 | Shape                           | Rule it failed                                                        |
 | ------------------------------- | --------------------------------------------------------------------- |
@@ -40,101 +42,92 @@ suite's axe pass, each on a different rule:
 | the button beside the row       | `aria-required-children` — element has children which are not allowed |
 | `aria-hidden` + `tabIndex={-1}` | `nested-interactive` again — axe counts focusable, not tabbable       |
 
-That last one is the part worth carrying forward. `tabindex="-1"` removes an element from
-the tab order and **not** from `nested-interactive`: axe asks whether a descendant is
-focusable, and a programmatically focusable button is. There is no way to hide a control
-inside an option.
+The third result is the one to remember. `tabindex="-1"` removes an element from the tab
+order. It does not remove that element from `nested-interactive`. Axe asks whether a
+descendant is focusable, not whether it is tabbable, and a button with `tabindex="-1"` is
+still focusable. **You cannot hide a control inside an option.**
 
-So starring became a key, and the star became a MARK — an `<svg>`, which is legal inside an
-option, and which is what `CommandItem` itself renders for `data-checked`. The mark is
-outlined and grey; the toggle that changes what is listed is filled and amber. **Solid is
-the control, outline is the mark.**
-
----
+The star action therefore moved to a key. The star itself became a mark: an `<svg>`, which
+is legal inside an option, and the element `CommandItem` already renders for
+`data-checked`. The mark is a grey outline. The toggle that changes the list is a solid
+amber star. **Solid is the control. Outline is the mark.**
 
 ## 3. Summoned, not docked — and the decision it reverses
 
-The palette was a panel pinned to the board's bottom-left first, and rows were drag
-sources: a drop landed exactly where you released it. That was an explicit product
-decision, and it is reversed here.
+The palette was a panel pinned to the board's bottom-left first, and each row was a drag
+source, so a drop landed exactly where you released it. That was an explicit product
+decision, and this phase reverses it.
 
 A docked catalogue covers a corner of the thing it adds to, permanently, and a panel that
-is always up is a panel you stop seeing. Summoned costs nothing at rest. A node lands at
-the **camera focus** — the world point under the middle of the viewport — so it arrives
-where the reader is already looking, and the dialog dismisses on the way.
+is always up is a panel you stop seeing. A summoned one costs nothing at rest. A node
+lands at the **camera focus** — the world point under the middle of the viewport — so it
+arrives where the reader already looks, and the dialog dismisses on the way.
 
-**What that cost is stated rather than hidden: drop-at-the-pointer is gone.** A modal
-cannot be dragged out of, so `palette-drag.ts` and the board's `dragover`/`drop` handler
-went with the dock rather than being left as machinery nothing can reach. Placement by
-pointer now exists only on the port-drag path, which is also the path that knows where the
-edge should go. If it comes back, it comes back as a non-modal variant — the artifact that
-scoped this records the shape.
-
----
+**The cost is stated rather than hidden: drop-at-the-pointer is gone.** You cannot drag out
+of a modal, so `palette-drag.ts` and the board's `dragover` and `drop` handlers went with
+the dock. Machinery nothing can reach is worse than no machinery. Placement by pointer now
+exists only on the port-drag path, which is also the path that knows where the edge should
+go. If it returns, it returns as a non-modal variant.
 
 ## 4. The keys, and why they stopped being letters
 
-The first spelling was `⌥Q` to favourite and `⌥F` to filter, and it was wrong twice over:
-two keys one letter apart, with the obvious mnemonic for "favourite" sitting on the action
-that is not it. `⌥F`/`⌥S` was no better — still two letters, still confusable.
+The first spelling was `⌥Q` to favourite and `⌥F` to filter. It was wrong twice: two keys
+one letter apart, and the obvious mnemonic for "favourite" sat on the action that is not
+it. `⌥F` and `⌥S` was no better — still two letters, still confusable.
 
-The fix was to stop picking letters. The two things you can do to a highlighted row are
-the key that already acts on one, and a modifier on it:
+The repair was to stop picking letters. A highlighted row takes two actions, so use the key
+that already acts on one, and a modifier on it:
 
 | Key  | Does     | Precedent                       |
 | ---- | -------- | ------------------------------- |
 | `⏎`  | place it | the list's primary action       |
 | `⇧⏎` | star it  | a variant of the primary action |
 
-Arrows were never available: `cmdk` binds `⌘↓`/`⌘↑` to first and last item and `⌥↓`/`⌥↑`
-to jump between groups. `⌥S` — the one remaining letter, and now uncontested — shows only
-the starred.
+Arrows were never available. `cmdk` binds `⌘↓` and `⌘↑` to the first and last item, and
+`⌥↓` and `⌥↑` jump between groups. `⌥S` is the one remaining letter, it is now uncontested,
+and it shows only the starred.
 
 **Two traps, both worth knowing.**
 
-`cmdk` handles `Enter` on its root and **does not check `shiftKey`** — it prevents the
-default and selects whatever is highlighted, regardless of modifier. So `⇧⏎` is
-bound on the INPUT, which is a descendant, and `stopPropagation` is what stops one
-keystroke both starring a component and placing it.
+`cmdk` handles `Enter` on its root and **does not check `shiftKey`**. It prevents the
+default and selects whatever is highlighted, whatever the modifier. So `⇧⏎` is bound on the
+INPUT, which is a descendant, and `stopPropagation` is what stops one keystroke from both
+starring a component and placing it.
 
-And on macOS `⌥`+letter delivers a different `key`: `⌥S` is `"ß"`, `⌥Q` is `"œ"`, and
-`⌥E`/`⌥I`/`⌥U`/`⌥N` are dead keys that begin an accent composition. Everything here reads
-`event.code`, the same trap `keyboard-controls.ts` already records for `⌘⇧P`.
+On macOS, `⌥` plus a letter delivers a different `key`. `⌥S` is `"ß"`, `⌥Q` is `"œ"`, and
+`⌥E`, `⌥I`, `⌥U` and `⌥N` are dead keys that start an accent composition. Everything here
+reads `event.code`, which is the trap `keyboard-controls.ts` already records for `⌘⇧P`.
 
-**There is no bare `Q` or `S`.** The dialog focuses its search field on open and never lets
-go — the field is the only focusable thing in it, and choosing a row dismisses rather than
-moving focus. An unmodified letter there is not a shortcut with a fallback, it is a
-character somebody is typing.
-
----
+**There is no bare `Q` or `S`.** The dialog focuses its search field on open and never
+releases it. The field is the only focusable thing in the dialog, and choosing a row
+dismisses rather than moves focus. An unmodified letter there is not a shortcut with a
+fallback. It is a character somebody is typing.
 
 ## 5. `Starred`, not `Favourites`
 
 Three reasons, in the order they matter:
 
-1. **The word should name the mark.** There is no "favourite" glyph. The UI draws a star,
-   so `Starred` + ★ is one concept with one name; `Favourites` + ★ makes a reader learn a
-   mapping.
+1. **The word names the mark.** There is no "favourite" glyph. The interface draws a star,
+   so `Starred` and ★ are one concept with one name. `Favourites` and ★ makes a reader
+   learn a mapping.
 2. **No spelling fork.** This codebase is en-GB throughout, so it would have been
    `favourite` in every string, identifier and storage key, forever.
 3. **It freed the letter.** Under `Favourites`, `F` wanted to mean both favourite and
-   filter. Under `Starred`, starring wants no letter at all and `S` is uncontested.
+   filter. Under `Starred`, starring wants no letter at all, and `S` is uncontested.
 
 The `localStorage` key moved from `kzkt.palette.favourites` to `kzkt.palette.starred`.
-Nothing is released, so that cost nothing; after a release it is a migration.
+Nothing is released, so that cost nothing. After a release it is a migration.
 
----
-
-## 6. The brief
+## 6. The brief: three registry fields that were readable nowhere
 
 `summary`, `caveats` and a cited `capacity` have been in the registry for all nineteen
-components since they were written, and were readable in **no surface at all**. You chose a
-component by its name and found out what it does by placing it and reading the inspector.
+components since somebody wrote them, and no surface showed them. You chose a component by
+its name. You learnt what it does by placing it and reading the inspector.
 
 **The palette does not show them. The inspector does.**
 
-Four shapes were built inside the palette first, and each lost to a rule the next one had
-to keep:
+We built four shapes inside the palette first, and each one lost to a rule the next had to
+keep:
 
 | Shape                               | Lost to                                                                                                                                     |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -143,164 +136,156 @@ to keep:
 | the same column at 50/50            | better proportions, same objection                                                                                                          |
 | a card floating beside the dialog   | costs the palette nothing and reads as a second surface with no home                                                                        |
 
-The common factor in all four is a paragraph of prose beside a two-second picker. The fix
-was not a fifth arrangement of it.
+All four share one factor: a paragraph of prose beside a two-second picker. A fifth
+arrangement was not the repair.
 
 **The inspector already is the surface for "what is this thing".** It has the room, it has
 the reader's attention when they care, and it states a figure the one way `Reading` states
-figures. So the palette says which catalogue entry it is pointing at — `previewedComponent`
-on the interaction store — and `inspector/component-panel.tsx` says what one IS. That branch
+figures. So the palette says which catalogue entry it points at — `previewedComponent` on
+the interaction store — and `inspector/component-panel.tsx` says what one IS. That branch
 wins over the selection while the palette is open, because the palette is a dialog over
-everything and the selection behind it is not what the reader is looking at.
+everything, and the selection behind it is not what the reader looks at.
 
-The sidebar opens for it too. `SelectionDrivenSidebar` used to open on a selection; it opens
-on a SUBJECT now, and a highlighted catalogue entry is one — a panel that stayed shut through
-the palette would put a component's caveats behind a control nobody opens mid-flow.
+The sidebar opens for it too. `SelectionDrivenSidebar` opened on a selection. It opens on a
+SUBJECT now, and a highlighted catalogue entry is one. A panel that stayed shut through the
+palette would put a component's caveats behind a control nobody opens mid-flow.
 
-`PalettePreview` draws nothing at all. It exists because `useCommandState` only works inside
-`Command`, and it clears the field on unmount so closing the palette hands the panel back to
-whatever was selected behind it.
+`PalettePreview` draws nothing. It exists because `useCommandState` only works inside
+`Command`, and it clears the field on unmount, so closing the palette hands the panel back
+to whatever was selected behind it.
 
-The tier marks are `ConfidenceMark`, the same ones the node panel uses, so a `rule_of_thumb`
-throughput reads as one in both places.
+The tier mark is `ConfidenceMark`, the same one the node panel uses, so a `rule_of_thumb`
+throughput reads as one in both places. The pane is `aria-live="polite"` and sits outside
+the listbox, so a screen reader announces what it holds as the highlight moves, and nothing
+rewrites the row's own name under it.
 
-`⌥⏎` went with the toggle. The key family is `⏎` place, `⇧⏎` star, `⌥S` starred.
-
-The tier mark is `ConfidenceMark`, the same one the inspector uses, so a `rule_of_thumb`
-throughput reads as one here too. The pane is `aria-live="polite"` and outside the listbox,
-so what it holds is announced as the highlight moves without the row's own name being
-rewritten under it.
+`⌥⏎` went with the toggle. The key family is `⏎` to place, `⇧⏎` to star, `⌥S` for starred.
 
 ## 7. The insertion menu ranks by what you have used
 
-`accepts` is the registry's opinion about what connects to what: a good default, and a fixed
-one. A count of your own insertions from this archetype is better the moment there is one,
-and empty on a first run — which is exactly when `accepts` is the only thing worth having.
+`accepts` is the registry's opinion about what connects to what: a good default, and a
+fixed one. A count of your own insertions from this archetype is better the moment there is
+one, and it is empty on a first run — which is exactly when `accepts` is the only thing
+worth having.
 
-Keyed on the **source archetype** rather than the source node, and that is the whole of what
-makes it useful: a node id is unique to one design, so counting against it would learn
+It keys on the **source archetype** rather than the source node, and that is the whole of
+what makes it useful. A node id is unique to one design, so a count against it learns
 nothing that transfers. "What usually follows a service" is a habit, and it is the same
 habit in every design somebody opens.
 
-It ranks and never filters, so **invariant 7 holds as it always did**. Used components are
-lifted out of both lists rather than left to appear twice — a menu listing one component in
-two places has told somebody there are two of them.
-
----
+It ranks and never filters, so **invariant 7 holds as it always did**. Used components lift
+out of both lists rather than appear twice. A menu that lists one component in two places
+has told somebody there are two of them.
 
 ## 8. Six defects the tests could not see
 
-Every one was found by opening the app and looking, which is the lesson `docs/MILESTONE-40.md`
-already records. Each now has a test that fails without the fix.
+Somebody found every one by opening the app and looking, which is the lesson
+`docs/MILESTONE-40.md` already records. Each one now has a test that fails without the fix.
 
 **Every command row looked selected.** shadcn ships `data-selected:bg-muted` on
 `CommandItem`. In Tailwind v4 the bare `data-selected:` variant matches on the **attribute
-being present**, and `cmdk` writes `data-selected="false"` on every row it is not on — so
+being present**, and `cmdk` writes `data-selected="false"` on every row it is not on, so
 the highlight applied to all nineteen. The attribute was correct the whole time and the
-paint was not, which is why the story asserts the computed colours DIFFER rather than
+paint was not, which is why the story asserts that the computed colours DIFFER rather than
 asserting the attribute. `bg-muted` became `bg-accent` at the same time: `--muted` is eight
 points off `--popover` in every channel.
 
-Tailwind's `aria-*` variants do not have this problem — they match on the value — which is
-why `aria-pressed:bg-muted` on the ghost button is safe.
+Tailwind's `aria-*` variants do not have this problem, because they match on the value.
+That is why `aria-pressed:bg-muted` on the ghost button is safe.
 
-**Sixteen pixels of dead space on every row.** `CommandItem` always renders a `CheckIcon`,
-shown only when the caller sets `data-checked`. Nothing here does, and it is `ml-auto`, so
-it took the right end of all nineteen rows and pushed the star out of line with the toggle
-above it.
+**Sixteen pixels of dead space on every row.** `CommandItem` always renders a `CheckIcon`
+and shows it only when the caller sets `data-checked`. Nothing here does, and the icon is
+`ml-auto`, so it took the right end of all nineteen rows and pushed the star out of line
+with the toggle above it.
 
 **A width that was silently ignored.** `DialogContent` caps itself at `sm:max-w-sm`, so the
-palette's `w-[28rem]` never applied above that breakpoint — it had been 24rem the whole
-time. Invisible until the pane landed beside the list and squeezed every name to "API
-Gat…". A width and a `sm:max-w` are both needed.
+palette's `w-[28rem]` never applied above that breakpoint. It had been 24rem the whole
+time. The defect was invisible until the pane landed beside the list and squeezed every
+name to "API Gat…". A width and a `sm:max-w` are both necessary.
 
 **A scrolling region no keyboard could reach.** The pane's prose scrolls and holds nothing
-focusable, which axe refuses as `scrollable-region-focusable` — correctly: a region somebody
-can only reach with a wheel is a region a keyboard cannot read. It carries `tabIndex={0}`
-and a `role="group"` named after the component, since a focusable `div` with no role is an
-anonymous stop in the tab order.
+focusable, which axe refuses as `scrollable-region-focusable` — correctly, because a region
+somebody can reach only with a wheel is a region a keyboard cannot read. It carries
+`tabIndex={0}` and a `role="group"` named after the component, since a focusable `div` with
+no role is an anonymous stop in the tab order.
 
-**Opening the palette focused the star.** Adding a title row above the field made the toggle
-the first focusable element in the dialog, so everything typed went nowhere. Fixed, then
-re-broken when the title was removed and `autoFocus` looked redundant: the input IS first
-now, but the dialog's own initial focus lands a tick later, and every palette key is bound
-to that field. It passed by hand and failed in the suite.
+**Opening the palette focused the star.** A title row above the field made the toggle the
+first focusable element in the dialog, so everything typed went nowhere. We fixed it, then
+broke it again when the title went and `autoFocus` looked redundant. The input IS first
+now, but the dialog's own initial focus lands a tick later, and every palette key binds to
+that field. It passed by hand and failed in the suite.
 
-**A count that answered a question nobody asked.** The badge in the field read `19` with one
-row on screen. It reads `cmdk`'s filtered count now.
+**A count that answered a question nobody asked.** The badge in the field read `19` with
+one row on screen. It reads `cmdk`'s filtered count now.
 
----
+## 9. Placement mode: nothing is written until the click
 
-## 9. Placement mode
+Choosing a row ARMS placement rather than places anything. The component rides the cursor
+as a ghost, the arrows nudge it, a click commits it and Escape abandons it — and **nothing
+reaches the document until that click.** That is a rule the board did not have. A port drag
+used to create its node the instant you let go, wherever you let go.
 
-Choosing a row ARMS placement rather than placing anything. The component rides the cursor as
-a ghost, the arrows nudge it, a click commits it and Escape abandons it — and **nothing is
-written to the document until that click.** That is a rule the board did not have: a port
-drag used to create its node the instant you let go, wherever you let go.
-
-`Gesture` gains `placing`, the one kind that **outlives the pointer**; every other is held
-between a down and an up. Its `at` is a WORLD point of its own rather than a function of the
-cursor, which is what makes the arrows possible at all — the pointer writes it on move, an
-arrow offsets it, both write the same field — and it means panning slides the board under a
-stationary ghost, so you can aim, bring the target into view, and commit.
+`Gesture` gains `placing`, the one kind that **outlives the pointer**. Every other kind is
+held between a down and an up. Its `at` is a WORLD point of its own rather than a function
+of the cursor, which is what makes the arrows possible at all: the pointer writes it on
+move, an arrow offsets it, and both write the same field. It also means a pan slides the
+board under a stationary ghost, so you can aim, bring the target into view, and commit.
 
 **One gesture, three shapes.** An edge pulled out of a port and released over empty board
-does not die: the gesture stands, the dangling line stays drawn, and the palette opens
-ranked by that port's `accepts` with what you have inserted from this archetype before.
-Choosing an answer carries the edge along, so positioning the node drags the connection with
-it, and the click writes node and edge as ONE batch — half an insertion is not a state
-anybody can reach, and one `⌘Z` takes both back.
+does not die. The gesture stands, the dangling line stays drawn, and the palette opens
+ranked by that port's `accepts`, with what you have inserted from this archetype before.
+Choosing an answer carries the edge along, so positioning the node drags the connection
+with it, and the click writes the node and the edge as ONE batch. Half an insertion is not
+a state anybody can reach, and one `⌘Z` takes both back.
 
 Dismissing the palette abandons the edge that opened it, and that rule lives on the store
-setter rather than in the dialog's `onOpenChange` — the palette closes three ways and only
-two of them go through that callback. `placing` is untouched, because choosing a row sets
-that gesture and THEN closes the palette: the one dismissal that is not an abandonment.
+setter rather than in the dialog's `onOpenChange`. The palette closes three ways and only
+two of them reach that callback. `placing` is untouched, because choosing a row sets that
+gesture and THEN closes the palette. It is the one dismissal that is not an abandonment.
 
-`InsertionMenu` is gone. Its two jobs were ranking by `accepts` and ranking by what you have
-used, and the palette already did the second.
+`InsertionMenu` is gone. Its two jobs were ranking by `accepts` and ranking by what you
+have used, and the palette already did the second.
 
 **`accepts` still ranks and never forbids.** The armed palette lists everything in two
-groups — `Suggested` and `Everything else` — and both are selectable. A questionable
-topology gets a rule finding, which is what invariant 7 has always said, rather than a row
-you cannot click.
+groups, `Suggested` and `Everything else`, and both are selectable. A questionable topology
+gets a rule finding, which is what invariant 7 has always said, rather than a row you
+cannot click.
 
 The headings say WHICH and the field says what FOR. They named the source component at
 first — `Usually after App Server` — which made the pair long twice over and unbalanced
-against its other half; the placeholder carries it now, once, where a reader is already
-looking: **Search to follow App Server**.
+against its other half. The placeholder carries it now, once, where a reader already looks:
+**Search to follow App Server**.
 
-The ghost is the REAL node face at half alpha, because it is one more `RenderableNode` —
-card, type icon, label and replica stack all draw from that list, so it shows the 192×120
-footprint being committed to. The pending EDGE is routed by `edgePath`, the same function
-every committed edge uses: it was a straight line for as long as it only existed between a
-down and an up, and a preview shaped unlike the thing it previews is a preview that lies
-about where the edge will go. It carries the ghost's alpha in `--canvas-label-dim` rather
-than the canvas blue, and no flow dashes — nothing is flowing down a connection that does
-not exist.
+The ghost is the REAL node face at half alpha, because it is one more `RenderableNode`. The
+card, the type icon, the label and the replica stack all draw from that list, so the ghost
+shows the 192×120 footprint you commit to. `edgePath` routes the pending edge, which is the
+same function every committed edge uses. It was a straight line for as long as it existed
+only between a down and an up, and a preview shaped unlike the thing it previews is a
+preview that lies about where the edge will go. It carries the ghost's alpha in
+`--canvas-label-dim` rather than the canvas blue, and no flow dashes: nothing flows down a
+connection that does not exist.
 
 The arrows also nudge the SELECTION, which turns out to be the same gesture one step later.
 `nodeDragCommands` is shared, so a node pushed by the keyboard and one dragged to the same
 place land on coordinates that agree, and a burst of presses coalesces into one undo.
 
-**Up was down for a round.** `projection.ts` maps world `y` to `centerY - …`, so the board's
-axis runs the maths way and a screen-space habit writes both keys inverted.
+**Up was down for a round.** `projection.ts` maps world `y` to `centerY - …`, so the
+board's axis runs the maths way, and a screen-space habit writes both keys inverted.
 `tests/placement-gesture.test.ts` asserts it through the projector rather than against a
-constant — what is pinned is that pressing up moves the node up the screen.
+constant. What it pins is that a press of up moves the node up the screen.
 
----
-
-## 10. What is open
+## Still open
 
 - **Drop-at-the-pointer**, if the modal turns out to be the wrong trade. It needs a
-  non-modal variant, not a re-introduction of the dock.
+  non-modal variant, not a return of the dock.
 - **The palette and the inspector can overlap on a narrow viewport.** The dialog is centred
-  and the panel is a right sidebar; on a wide screen they do not meet. Not yet looked at
+  and the panel is a right sidebar, so on a wide screen they do not meet. Nobody has looked
   below `md`.
 - **Sticky placement.** A modifier on the commit click would keep the mode armed for the
   next one, the way Figma and Illustrator do. Left out deliberately: nobody knows yet
-  whether laying out five nodes in a row is the common case or the imagined one, and it is
-  cheap to add later and hard to remove once learned.
+  whether five nodes in a row is the common case or the imagined one, and it is cheap to
+  add later and hard to remove once learnt.
 - **A second toggle** would earn `aria-pressed` on the `outline` and `secondary` button
-  variants; only `ghost` has it.
+  variants. Only `ghost` has it.
 - **`ImportForm.stories.tsx` is flaky** — two failures in one run, green in the three
   after. Nothing in this phase touches it.
