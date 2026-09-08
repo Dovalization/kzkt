@@ -19,7 +19,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * list. The row it replaced was already described as "scratch state for a
  * scenario" by the query that excluded it from the designs list; this is the
  * storage agreeing with that sentence instead of contradicting it.
- * `docs/MILESTONE-35.md`
+ * Phase 35
  *
  * **Invariant 12 permits it, on the invariant's own test** — *would this
  * storage let someone use the tool across a reload WITHOUT EVER HAVING AN

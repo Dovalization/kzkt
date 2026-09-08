@@ -26,7 +26,7 @@ export const metadata: Metadata = {
  * Every way to a design, at the root of the address chain.
  *
  * Two halves, and they answer different questions: what this browser is
- * holding, and which servers you can reach. `docs/MILESTONE-30.md` declined
+ * holding, and which servers you can reach. Phase 30 declined
  * merging the two LISTS — a merged one needs an index cache and the webhooks to
  * invalidate it — and Phase 38 did not revisit that. What it did was put them
  * on one page under one prefix, which is not the same thing.
@@ -120,7 +120,7 @@ export default async function DesignsPage() {
           away for a server with more repositories than belong here.
 
           Each is its own boundary, which is the whole reason this is allowed to
-          exist: `docs/MILESTONE-38.md` deleted a cross-host browser because it
+          exist: Phase 38 deleted a cross-host browser because it
           fanned out a call per connection BEFORE ANYTHING RENDERED, and that
           page had no boundaries. These render at once and fill in separately.
         */

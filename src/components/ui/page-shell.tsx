@@ -38,7 +38,7 @@ import type { ReactNode } from "react";
  *
  * One mechanism for six pages beats a layout for four and this for two. Splitting
  * the canvas onto its own prefix so layouts could own the chrome was asked and
- * declined on 2026-08-28 — `docs/MILESTONE-38.md` has the measurement, what the
+ * declined on 2026-08-28 — Phase 38 has the measurement, what the
  * split would NOT have bought, and what would reopen it.
  */
 

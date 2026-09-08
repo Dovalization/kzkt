@@ -22,7 +22,7 @@ import type { RepositoryOrigin } from "@/workspace/repository";
  * depth 1 and 750 ms and 64 KB in full — the shallow one SLOWER, because at this
  * size round trips dominate bytes. So the full history comes down, and the
  * question of what to do when somebody needs a commit the shallow clone cut off
- * never arises. `docs/MILESTONE-39.5.md`
+ * never arises. Phase 39.5
  *
  * **What it costs is somebody who bounces off three repositories without
  * opening anything**: three clones, about 108 KB, and two and a half seconds of

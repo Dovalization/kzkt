@@ -16,12 +16,12 @@ export const metadata: Metadata = {
  * A design from something real, instead of a blank canvas — Kubernetes
  * manifests (declared config) or an OpenTelemetry trace export (observed
  * behavior), picked inside `ImportForm` itself rather than by a route each
- * (`docs/MILESTONE-10.md`, Phase 10 step 4). The two answer different
+ * (Phase 10, Phase 10 step 4). The two answer different
  * questions and this page doesn't pick a favorite: Kubernetes says what's
  * deployed, a trace says what's actually calling what right now.
  *
  * `proxy.ts` requires a session for this route like every other non-exempt
- * one (`docs/MILESTONE-9.md`) — so the session is resolved here rather than
+ * one (Phase 9) — so the session is resolved here rather than
  * gated on, because `ImportForm` writes a repository in this browser now and
  * needs to know whose workspace and who authored the commit. There used to be
  * a signed-out branch that replaced the local draft instead; there is no local

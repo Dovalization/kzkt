@@ -14,7 +14,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * retired both: the panel follows git's model now, where the things worth
  * comparing are commits and the working tree, not individual keystrokes. The
  * commands survive as the undo and redo mechanism — invariant 8 — they are
- * simply not a surface. `docs/MILESTONE-38.5.md`
+ * simply not a surface. Phase 38.5
  *
  * A plain module rather than a component, which is what it always was: no
  * React, no hooks, no store. `commit-log.tsx` is the caller.

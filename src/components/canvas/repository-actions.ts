@@ -15,7 +15,7 @@ import type { DraftMessage } from "@/git-provider/commit-message";
  * read-through port — `readRemoteDesign` and its neighbours — and Phase 39.5
  * deleted it when the working copy became a real clone, so the name is free.
  * Nothing here reaches a network: this file is a type and no more.
- * `docs/MILESTONE-39.md` has the correction that records the deletion.
+ * Phase 39 has the correction that records the deletion.
  *
  * The docs below are the binding's, which were the fuller pair. Two of them
  * arrive here repaired: `commit` and `push` each carried a full docstring AND a
@@ -35,7 +35,7 @@ export interface RepositoryActions {
    * — and offering "commit" without "push" would make that the default outcome
    * of the most common action. What changed is that push exists on its OWN as
    * well, which costs that argument nothing: the risk was push being optional,
-   * not push being nameable. `docs/MILESTONE-33.md`
+   * not push being nameable. Phase 33
    */
   commit(message: string): Promise<boolean>;
   /**
@@ -70,7 +70,7 @@ export interface RepositoryActions {
    * origin/<branch>` now, which is what it always meant and what git calls it —
    * local commits on this branch go with the uncommitted work. That is why
    * `keepMine` exists beside it, and why a dirty tree is refused outright.
-   * `docs/MILESTONE-39.md`
+   * Phase 39
    */
   takeTheirs(): Promise<boolean>;
   /**
@@ -95,7 +95,7 @@ export interface RepositoryActions {
    * history, which a reload empties. Replaying nothing onto theirs IS
    * take-theirs, and would report `0 replayed, 0 dropped` while discarding a
    * version somebody chose to keep. `hasReplayable` is what the caller checks
-   * first. `docs/MILESTONE-39.md`
+   * first. Phase 39
    */
   replayOntoTheirs(): Promise<{ replayed: string[]; dropped: string[] } | undefined>;
   /** Whether there is anything for `replayOntoTheirs` to carry across. */
@@ -121,7 +121,7 @@ export interface RepositoryActions {
   /**
    * Everything in this repository, as a file somebody can `git clone`.
    *
-   * The escape hatch, and the answer to both risks `docs/MILESTONE-32.md`
+   * The escape hatch, and the answer to both risks Phase 32
    * names: a browser can evict storage, and local work does not follow you to
    * another machine. `undefined` before the first commit — there is nothing to
    * carry, and `git` refuses an empty bundle rather than writing a useless one.

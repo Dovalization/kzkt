@@ -6,7 +6,7 @@ import type { Provenance } from "@/git-provider/provenance";
 /**
  * What this file says about itself, when that is worth a reader's attention.
  *
- * `docs/MILESTONE-19.md` put `meta.writtenBy` in the format with nothing that
+ * Phase 19 put `meta.writtenBy` in the format with nothing that
  * could read one, and this is the first phase holding a file it did not write.
  *
  * **Silent when there is nothing to say**, which is the common case by a very

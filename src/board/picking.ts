@@ -576,7 +576,7 @@ const candidateBounds = (point: Point, reach: number): WorldRect => ({
  * First match wins when two groups' regions overlap — a nested group's bounds
  * sit inside its parent's, so this favours whichever was declared first
  * rather than the more specific one. Nesting stays an open question this
- * phase does not resolve (`docs/MILESTONE-6.md`); pick-priority among nested
+ * phase does not resolve (Phase 6); pick-priority among nested
  * groups is part of that, not decided here either.
  */
 /**

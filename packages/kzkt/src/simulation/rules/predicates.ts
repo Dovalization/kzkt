@@ -107,7 +107,7 @@ const matchesParams = (
  * not treated as being in the trust zone.
  *
  * Settled at the Phase 6 gate, once group authoring actually existed to
- * decide it against: `docs/MILESTONE-6.md`'s decision table keeps this
+ * decide it against: Phase 6's decision table keeps this
  * direct-membership-only on purpose, even though authoring can now set
  * `parent` and nest one group inside another. A transitive walk stays
  * unwritten until a rule actually needs to ask that question, rather than

@@ -84,7 +84,7 @@ export const gradeSlos = (
  * is something real to measure.
  *
  * Not a gate. Nothing is blocked, nothing is refused, and the traffic slider
- * stays free — `docs/MILESTONE-4.5.md` settles that and this does not reopen
+ * stays free — Phase 4.5 settles that and this does not reopen
  * it. What changes is only that the grade stops claiming to have measured
  * something it never saw.
  */

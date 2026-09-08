@@ -15,7 +15,7 @@ import type { Repository } from "@/git-provider/repository";
  * `listRepositories` survives because which repositories an installation grants
  * is not a git concept, and no amount of cloning will answer it.
  *
- * `docs/MILESTONE-39.5.md`
+ * Phase 39.5
  */
 
 /** A repository the caller may read, as the provider describes it. */

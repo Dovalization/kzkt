@@ -10,7 +10,7 @@ import type { Document, LineCounter } from "yaml";
  * rather than at the file, and that is most of the difference between a gate a team
  * leaves on and one they mute — but retaining positions is cheap while the
  * parser is being written and expensive once the parse path has consumers.
- * `docs/MILESTONE-19.md` has the argument; `tests/format/text.test.ts` is what
+ * Phase 19 has the argument; `tests/format/text.test.ts` is what
  * stops an unread field rotting.
  *
  * A migrated document has no position map at all rather than an approximate

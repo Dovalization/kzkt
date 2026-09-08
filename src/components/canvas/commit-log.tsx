@@ -26,7 +26,7 @@ import type { Design } from "kzkt/design/design";
  * **The thing that was missing rather than untidy.** A repository-backed design
  * could be committed to, pushed, branched and reverted since Phase 32, and
  * never showed any of it: `workspace/storage/history.ts` has exported `commits`
- * that whole time with nothing reading it. `docs/MILESTONE-37.md`
+ * that whole time with nothing reading it. Phase 37
  *
  * **It reads a LIST, not a repository**, which is why it survives the question
  * `docs/BROWSER-GIT.md` leaves open. Every entry is

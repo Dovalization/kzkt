@@ -49,7 +49,7 @@ import type { Metadata } from "next";
  * **The separator is a framework constraint before it is a convention.** Next
  * requires a catch-all to be a route's last segment, so a URL cannot hold two
  * variable-length paths, and a project path nests on GitLab while a design name
- * nests anywhere. `docs/MILESTONE-30.md` recorded that as the reason the design
+ * nests anywhere. Phase 30 recorded that as the reason the design
  * travelled as `?design=`; this keeps the constraint and answers it with
  * GitLab's own `/-/`, which marks the same boundary for the same reason.
  * Splitting it is `parseDesignAddress`, which has the tests.

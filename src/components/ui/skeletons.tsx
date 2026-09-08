@@ -319,7 +319,7 @@ export function WorkspaceListSkeleton({ label }: WorkspaceListSkeletonProps) {
  * **The row count is known before the wait**, which is unusual here and worth
  * using: the session carries the connection summaries, and what the page is
  * waiting for is only each one's CAPABILITY — one `listRepositories` per
- * readable connection, priced that way at scoping in `docs/MILESTONE-30.md`. So
+ * readable connection, priced that way at scoping in Phase 30. So
  * this stands in for exactly as many rows as will land, rather than guessing a
  * plausible number and resizing when the answer arrives.
  */

@@ -8,7 +8,7 @@ import type { SolveComparison } from "kzkt/simulation/solve-diff";
  * the token CI already has; this emits it. Adding an HTTP client here would put
  * a provider dependency in the Apache half of the tree, which exists to have
  * none — and it is exactly what makes the same command work unchanged under
- * GitLab CI. `docs/MILESTONE-40.md`
+ * GitLab CI. Phase 40
  */
 
 export type DiffFormat = "human" | "markdown";

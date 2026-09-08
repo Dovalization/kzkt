@@ -7,7 +7,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /**
  * The scenes, and where each one lives.
  *
- * A scene is a screen you are on. There are three now — `docs/MILESTONE-9.md`
+ * A scene is a screen you are on. There are three now — Phase 9
  * removed `"draft"` along with the local-only canvas it named, since every
  * document lives in Postgres and there is no signed-out mode. The App Router
  * is the manager that switches between the ones that remain — this module is
@@ -32,7 +32,7 @@ export interface OpenDesign {
   workload?: WorkloadInput | undefined;
   /**
    * A window of the design's persisted history, and the design it starts from
-   * (`docs/MILESTONE-16.md`). Absent for a design nobody has edited since the
+   * (Phase 16). Absent for a design nobody has edited since the
    * log existed — there is nothing to seed, and the store starts its own.
    *
    * A window rather than the whole log because the store copies `history` on
@@ -56,11 +56,11 @@ export interface OpenDesign {
  *
  * **The remote is optional, and absent is a real state.** `git init` with no
  * remote is a repository with zero destinations, which `ROADMAP.md` records as
- * the case that makes a first run good and `docs/MILESTONE-32.md` settled as a
+ * the case that makes a first run good and Phase 32 settled as a
  * repository rather than an absence. Every local operation — writing a file,
  * committing, branching, bundling — takes a repository id and never asks
  * whether it has one. Only push does, which is exactly what that decision
- * predicted. `docs/MILESTONE-33.md`
+ * predicted. Phase 33
  *
  * It mirrors `Repository.remote?` one context over, deliberately: the same
  * shape means the same thing on both sides of the boundary.
@@ -204,7 +204,7 @@ export const sceneHref = {
    * Everything a design can be reached through sits under one prefix.
    *
    * `/designs` is what this browser holds and `/designs/repositories` is what a
-   * provider has — one prefix, still two pages. `docs/MILESTONE-30.md` declined
+   * provider has — one prefix, still two pages. Phase 30 declined
    * merging the LISTS because a merged one needs an index cache and the
    * webhooks to invalidate it, and Phase 38 did not revisit that.
    */
@@ -217,7 +217,7 @@ export const sceneHref = {
    * you have the repository; drop the project path and you have this; drop the
    * host and you have what this browser holds. A truncated URL walks up rather
    * than 404ing, which is the property that decided against a `repositories/`
-   * segment sitting in the middle of all of them. `docs/MILESTONE-38.md`
+   * segment sitting in the middle of all of them. Phase 38
    */
   host: (host: string) =>
     `${sceneHref.designs()}/${encode(designAddressSegments({ kind: "host", host }))}`,
@@ -240,7 +240,7 @@ export const sceneHref = {
    * **The separator is a framework constraint before it is a convention.** Next
    * requires a catch-all to be a route's last segment, and a project path nests
    * on GitLab while a design name nests anywhere — so two variable-length paths
-   * cannot both be route segments. `docs/MILESTONE-30.md` recorded this as the
+   * cannot both be route segments. Phase 30 recorded this as the
    * reason the design travelled as a query; Phase 38 keeps the constraint and
    * changes the answer, borrowing the `/-/` GitLab puts at exactly this
    * boundary.

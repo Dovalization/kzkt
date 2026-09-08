@@ -330,7 +330,7 @@ export const Fix = z.object({
    *
    * The other three kinds all clear a conjunct that IS solved state, by
    * inverting the closed-form arithmetic behind it rather than by
-   * guessing — `docs/MILESTONE-13.md` has the derivations.
+   * guessing — Phase 13 has the derivations.
    * `capacityForUtilisation` and `capacityForTimeoutRate` still need no
    * `solve()` beyond the one already sitting in `context.solution`;
    * `capacitySearch` is the one kind that calls `solve()` again, because
@@ -385,7 +385,7 @@ export const Rule = SchemaFileBase.extend({
   /** Suppress when another rule already fired — avoids nagging pile-ups. */
   supersededBy: z.array(z.string()).optional(),
   /** Absent means this finding has no fix a contributor could author yet —
-   *  see `docs/MILESTONE-12.md` for which rules do and why the rest don't. */
+   *  see Phase 12 for which rules do and why the rest don't. */
   fix: Fix.optional(),
 });
 export type Rule = z.infer<typeof Rule>;

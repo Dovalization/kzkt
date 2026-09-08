@@ -20,7 +20,7 @@ import type { ReactNode } from "react";
  * **An editor's status bar, deliberately.** The things it carries are the same
  * things one carries — which branch you are on, whether it is clean, whether it
  * has travelled, how many problems there are — and a reader who has used one
- * already knows what a `*` after a branch name means. `docs/MILESTONE-33.md`.
+ * already knows what a `*` after a branch name means. Phase 33.
  *
  * It replaces two things in the header: the repository state, which was a
  * sentence where an icon and a branch name say more in less space, and the

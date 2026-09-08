@@ -15,7 +15,7 @@ import type { LabelledCommand } from "./history";
  * somebody made. Phase 39 was scoped when the working copy's history was
  * snapshots and a push minted new shas, so the two lines shared no commit by
  * construction and this module could not exist. Phase 39.5 made the working
- * copy a clone. `docs/MILESTONE-39.md`
+ * copy a clone. Phase 39
  *
  * **Commands rather than a document splice** (invariant 8): the result goes
  * through `applyCommand`, so the integrity rules run, a merge is undoable, and
@@ -251,7 +251,7 @@ const reachesRemoved = (
  * touched opposite ends" — because a claim derived from a resemblance is not
  * defensible on a decision that can lose work. With a base, "different
  * elements" is a set intersection over ids, and the claim crosses the line the
- * phase drew. `docs/MILESTONE-39.md`
+ * phase drew. Phase 39
  *
  * Conservative in the direction that costs nothing: it answers `false` whenever
  * it is not sure, and every `false` means the tool says nothing at all.

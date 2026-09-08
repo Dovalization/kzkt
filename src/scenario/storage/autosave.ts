@@ -17,7 +17,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * rate limit was respected, and flush work that was already pending when it
  * subscribed — all of it about a named design in Postgres, and all of it
  * deleted with Phase 35. A scenario attempt keeps no log, so the sink that is
- * left needs none of it. `docs/MILESTONE-35.md`
+ * left needs none of it. Phase 35
  *
  * **The debounce survives even though a local write costs nothing.** It is also
  * what coalesces a drag into one write, and a write per pointer frame would be

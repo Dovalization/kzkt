@@ -35,7 +35,7 @@ import type { ReactElement } from "react";
  * **The places offered are the ones the installation already grants.** A GitHub
  * App is installed on repositories the user chose, with `contents: write`, on a
  * consent screen that said so — so there is no second permission step, and no
- * repository is created here. `docs/MILESTONE-29.md` settled that KZKT never
+ * repository is created here. Phase 29 settled that KZKT never
  * creates one: it costs `administration: write`, which reads as "can create and
  * delete your repositories" on the prompt an App was chosen to avoid.
  */
@@ -51,7 +51,7 @@ interface PublishDialogProps {
    * The status bar states `No remote` and publishing is what answers it, so the
    * mark and the fix are one item there rather than a fact beside a button
    * repeating it. Defaults to a labelled button for every other caller.
-   * `docs/MILESTONE-38.5.md`
+   * Phase 38.5
    */
   trigger?: ReactElement;
 }
@@ -171,7 +171,7 @@ function TargetList({ targets, publishing, onPublish }: TargetListProps) {
    * A refused credential is NOT an ungranted installation, and saying so is the
    * whole reason the answer has three arms. Telling somebody to choose
    * repositories while the connection itself is rejected sends them to fix
-   * something that was never wrong — the conflation `docs/MILESTONE-32.md`
+   * something that was never wrong — the conflation Phase 32
    * records being removed from `listRepositories`, and that this surface
    * reintroduced until it was used.
    */

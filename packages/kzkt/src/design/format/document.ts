@@ -43,7 +43,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * Invariant 5 says deleting the layout leaves a valid design, and it does: no
  * `layout:` key says exactly what no layout.yaml said. A file is a container,
  * and using a model invariant to justify a file boundary was a category error.
- * `docs/MILESTONE-31.5.md`.
+ * Phase 31.5.
  */
 
 /**
@@ -375,7 +375,7 @@ const segmentValue = (segment: TrafficSegment): SegmentValue => ({
  * there is no key to file that under. Phase 19 filed it for its gate rather
  * than editing the schema mid-phase; the gate decided on 2026-08-25 that the
  * schema was the wrong shape, `id` became required, and the throw became
- * unreachable. `docs/MILESTONE-19.md`.
+ * unreachable. Phase 19.
  */
 const profileValue = (profile: NonNullable<WorkloadInput["profiles"]>[number]) => ({
   label: profile.label,

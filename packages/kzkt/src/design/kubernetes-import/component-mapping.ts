@@ -9,7 +9,7 @@ import type { K8sWorkloadResource } from "./manifest";
  * would come from an `Ingress`, which names no image. `compute.worker`,
  * `cache.cdn` and `net.api_gateway` are hand-placement only, because nothing
  * about an image or a resource kind distinguishes a worker from any other
- * Deployment (`docs/MILESTONE-11.md`, which also has why `cockroach` sits
+ * Deployment (Phase 11, which also has why `cockroach` sits
  * under `storage.nosql`).
  */
 

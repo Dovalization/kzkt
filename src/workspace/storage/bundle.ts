@@ -9,7 +9,7 @@ import { git } from "@/workspace/storage/working-tree";
  * somebody clones it on their laptop with `git clone my-designs.bundle` and gets
  * the history, not a file they have to import into something. That is what makes
  * "no remote" a way to live rather than a waiting room, and it is the answer to
- * both risks `docs/MILESTONE-32.md` names — a browser can evict storage, and
+ * both risks Phase 32 names — a browser can evict storage, and
  * local work does not follow you to another machine.
  *
  * It is also the escape hatch, which is why its acceptance is the strict one:

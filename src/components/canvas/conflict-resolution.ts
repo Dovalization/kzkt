@@ -21,7 +21,7 @@ import type { CommitAuthor } from "@/workspace/storage/history";
  * so `replayOntoTheirs` can derive what this browser DID rather than replaying
  * what it still remembers doing — and the answers stay three, because a base
  * makes the third one AVAILABLE rather than adding a fourth.
- * `docs/MILESTONE-39.md`
+ * Phase 39
  */
 
 /**
@@ -178,7 +178,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       });
 
       // The point of keeping is that the work survives somewhere, and a
-      // local-only branch survives in one browser. `docs/MILESTONE-39.md`
+      // local-only branch survives in one browser. Phase 39
       // `sendUnpushed` refreshes, and a refresh now reads the remote's branch
       // list off the refs — so publishing the branch and noticing it is on the
       // remote are one act rather than two that have to be ordered.

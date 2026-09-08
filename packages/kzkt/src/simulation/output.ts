@@ -40,7 +40,7 @@ export interface SolveInput {
  * capacity mean a retry storm converges, to a terrible fixed point:
  * `solve.retry-storm` fires on amplification at a SETTLED solution, not on
  * `converged: false`. `growing` is the narrower, less interesting case a
- * cycle with no ceiling anywhere produces. See `docs/MILESTONE-2.md` §4.
+ * cycle with no ceiling anywhere produces. See Phase 2 §4.
  */
 export type SolveStatus = "settled" | "growing" | "oscillating" | "unfinished";
 
@@ -290,7 +290,7 @@ export interface NodeState {
    *
    * A reading over the settled design, not a term in the fixed point —
    * nothing here feeds back into capacity, latency or errors, and must not:
-   * `docs/MILESTONE-5.md` is explicit that cost does not get an opinion about
+   * Phase 5 is explicit that cost does not get an opinion about
    * the physics.
    */
   costUnits: number;
@@ -455,7 +455,7 @@ export interface EdgeState {
  * What is real is the thing underneath the question — with a fraction declared, the
  * caller's error rate has a source `ErrorBreakdown.nodeRate`/`inheritedRate` cannot name on
  * their own, so `ErrorBreakdown.breakerRejectedRate` names it directly, as its own rate
- * rather than a state about a moment. `docs/MILESTONE-5.md` §4, `CLAUDE.md` "Circuit
+ * rather than a state about a moment. Phase 5 §4, `CLAUDE.md` "Circuit
  * breaking, and where it belongs".
  */
 

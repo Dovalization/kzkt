@@ -12,7 +12,7 @@
  * contains `.kzkt/` and a `kzkt check` workflow. Somebody reaching this button
  * has a design worth keeping, which is exactly where the gate starts paying
  * (`docs/DESIGN.md` §2), so arriving with it wired is the outcome rather than a
- * consolation prize. `docs/MILESTONE-31.md` has the full comparison.
+ * consolation prize. Phase 31 has the full comparison.
  *
  * The two costs are real and are paid in the flow rather than hidden: after the
  * round trip this app has to ask which repository came back, and the new

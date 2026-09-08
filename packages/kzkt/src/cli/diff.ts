@@ -14,7 +14,7 @@ import type { SolveComparison } from "kzkt/simulation/solve-diff";
  * one sentence: no adjacent tool can say what a change does to a system without
  * building a solver. `kzkt check` says what is wrong with a design; this says
  * what a pull request DID to one, which is the thing a reviewer cannot work out
- * by reading a diff. `docs/MILESTONE-40.md`
+ * by reading a diff. Phase 40
  *
  * Its own command rather than a flag on `check`, and the reason is the shape CI
  * already has. `check`'s exit code is its interface and means "your design is

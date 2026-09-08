@@ -10,7 +10,7 @@ import { Design } from "./design";
  * infrastructure. The alternative — hosting every past registry version — is a
  * permanent operational burden for a benefit recipients do not want.
  *
- * **Decided and unbuilt** (`docs/MILESTONE-9.md`). Nothing encodes or decodes
+ * **Decided and unbuilt** (Phase 9). Nothing encodes or decodes
  * this yet, and it carries no integrity field: the one it used to declare was
  * never verified, which reads as protection while being none.
  */

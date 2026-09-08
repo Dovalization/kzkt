@@ -14,7 +14,7 @@ import authConfig from "@/shared/infra/auth.config";
  * edge-safe. Copying that here would build clean and fail on deploy.
  *
  * An account is required now (invariant 12, reversed 2026-08-07,
- * `docs/MILESTONE-9.md`) — this is the actual gate, not a cookie refresh with
+ * Phase 9) — this is the actual gate, not a cookie refresh with
  * nothing behind it. `auth.config.ts` already throws at import if auth isn't
  * configured, so there is no "unconfigured" case to handle here; every request
  * either has a session or doesn't. See `proxy-exemptions.ts` for which routes

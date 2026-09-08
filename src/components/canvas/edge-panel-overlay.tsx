@@ -80,7 +80,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * SELECTION, not a pin of its own.
    *
    * The declaration used to open by clicking a chip on the board, and the chip
-   * is gone (`docs/MILESTONE-44.md`). Selection is the signal that already
+   * is gone (Phase 44). Selection is the signal that already
    * exists for "this is the edge I am working on", it is what clicking the line
    * or a disc already sets, and it puts the same edge under the inspector — so
    * reading the declaration and editing it are one gesture rather than two.

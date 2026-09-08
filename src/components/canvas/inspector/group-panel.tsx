@@ -28,7 +28,7 @@ const SUGGESTED_TAG_SET: readonly string[] = SUGGESTED_GROUP_TAGS;
  *
  * Scoped to NODE children only, even though `Group.children` can also name
  * another group and `setGroup` accepts it. Nothing else in this phase
- * authors a nested group either — `docs/MILESTONE-6.md` defers nesting's
+ * authors a nested group either — Phase 6 defers nesting's
  * semantics to the matcher, not just to this panel — so a picker for it here
  * would be UI for an authoring path that exists nowhere else yet. A nested
  * group already present in `children` (hand-authored, or a corpus fixture)

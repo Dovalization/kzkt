@@ -84,7 +84,7 @@ export const writeFile = async (
  * failure — and it used to travel as an exception into `repository-binding`'s
  * catch, which calls every throw a storage failure. The status bar then said
  * "Could not write to this browser's storage" about a file that was read and
- * was not there. `docs/MILESTONE-37.md`
+ * was not there. Phase 37
  */
 export const readFile = async (
   workspaceId: string,

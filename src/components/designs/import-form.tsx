@@ -142,7 +142,7 @@ const ARROW_STEP: Record<string, number> = {
  * There used to be a second reason — confirming replaced the local draft
  * when signed out, and a wrong paste silently overwriting the one thing a
  * signed-out session had was worse than the click. `/import` requires a
- * session now (`docs/MILESTONE-9.md`), so that branch is gone; the click
+ * session now (Phase 9), so that branch is gone; the click
  * stayed because the first reason was never about auth.
  */
 interface ImportFormProps {

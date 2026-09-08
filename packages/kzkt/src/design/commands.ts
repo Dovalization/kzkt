@@ -13,7 +13,7 @@ import type { Command } from "./history";
 /**
  * Which objects the renderer has to repaint — a lower bound on what changed,
  * never an exact account. Where a command's blast radius is arguable this errs
- * wide, for the reason `docs/MILESTONE-15.md` gives.
+ * wide, for the reason Phase 15 gives.
  */
 export interface DirtySet {
   nodes: Set<string>;

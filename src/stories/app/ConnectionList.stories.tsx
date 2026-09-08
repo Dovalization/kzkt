@@ -147,7 +147,7 @@ export const Disconnecting: Story = {
  *
  * A row that stays put with no word is read as a click that missed — which is
  * exactly what the first build of this did on SUCCESS, before the refresh moved
- * out of the action. `docs/MILESTONE-29.5.md`.
+ * out of the action. Phase 29.5.
  */
 export const DisconnectFailed: Story = {
   args: { connections: [SIGNED_IN_WITH, SECOND] },

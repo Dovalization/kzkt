@@ -24,7 +24,7 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  * on the rows that have them, is the version where a repository appears once.
  *
  * **No cache and nothing to invalidate**, which is what keeps this clear of the
- * merged listing `docs/MILESTONE-30.md` rejected. That one needed an index of
+ * merged listing Phase 30 rejected. That one needed an index of
  * every host's repositories and webhooks to keep it true. This is a join on an
  * id between a list the server just fetched and a directory listing from the
  * disk under this tab, both read fresh on every render.

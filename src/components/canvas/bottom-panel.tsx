@@ -20,7 +20,7 @@ import type { ReactNode } from "react";
  *
  * The timeline has owned `grid-row: 3` since Phase 4; this is that row given
  * tabs, so the findings can live somewhere with the board's full width instead
- * of in a 384px popover hanging off a header button. `docs/MILESTONE-18.md` has
+ * of in a 384px popover hanging off a header button. Phase 18 has
  * the reasoning and the twelve arrangements that were rejected first — the
  * short version is that nearly every complaint about the findings panel was a
  * consequence of its width rather than of its layout.
@@ -123,7 +123,7 @@ interface TabDefinition {
 /**
  * Timeline on arrival, and whatever you picked after that.
  *
- * Two behaviours in one decision, both from `docs/MILESTONE-18.md`'s gate: the
+ * Two behaviours in one decision, both from Phase 18's gate: the
  * first is what the workspace has always done, so opening a design does not
  * suddenly land somewhere new; the second is the ordinary courtesy of a tab
  * strip. What it deliberately does NOT do is move on its own when a rule fires
@@ -141,11 +141,11 @@ export function BottomPanel() {
   /*
    * **Git names the two states, and the tabs follow it.** Work not committed is
    * in the working tree; work committed is in the log. That is the shape
-   * `docs/MILESTONE-37.md`'s gate settled, and it arrived in two halves:
+   * Phase 37's gate settled, and it arrived in two halves:
    * Changes at Phase 38.5, and the Timeline folding into it.
    *
    * **Two, and the second is one story rather than two halves.**
-   * `docs/MILESTONE-37.md`'s gate objected to "a third account of the same
+   * Phase 37's gate objected to "a third account of the same
    * thing" and asked for a split on committed versus uncommitted. Building that
    * split raised the question it answers — what IS the difference — and merging
    * turned out to be the stronger version of the same objection: one tab
@@ -161,7 +161,7 @@ export function BottomPanel() {
    * gate said before any of it was built.
    *
    * The commands survive as the undo and redo mechanism (invariant 8). What
-   * stopped is showing them. `docs/MILESTONE-38.5.md`
+   * stopped is showing them. Phase 38.5
    *
    * Issues is the other tab and not a second account: it answers what is WRONG
    * with the design, which is not the question History asks.
@@ -196,7 +196,7 @@ export function BottomPanel() {
         `role="tablist"` may contain nothing but tabs, and the collapse control
         sat inside it — a violation nothing had caught, because no story mounted
         this panel until the status bar's did. The strip is the row; the tablist
-        is the tabs within it. `docs/MILESTONE-33.md`
+        is the tabs within it. Phase 33
       */}
       <div className="flex items-stretch border-b border-border">
         <div className="flex items-stretch" role="tablist">
@@ -255,7 +255,7 @@ export function BottomPanel() {
  * badges below can sum higher than this one. That is not an inconsistency to
  * paper over: this answers "how many things are wrong" and those answer "how
  * many are filed here", and the second question has a different answer on
- * purpose. `docs/MILESTONE-18.md`.
+ * purpose. Phase 18.
  */
 function TabButton({ tab, isActive, onSelect }: TabButtonProps) {
   return (

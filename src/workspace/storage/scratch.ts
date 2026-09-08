@@ -14,14 +14,14 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /**
  * A design that starts with no remote.
  *
- * **`git init`, and nothing else is special.** `docs/MILESTONE-32.md` settled
+ * **`git init`, and nothing else is special.** Phase 32 settled
  * that `scratch` is a repository rather than an absence, on the grounds that
  * every operation in this folder takes a repository id and never asks whether
  * it has a remote — only push does. This is what that decision predicted:
  * creating one is init, write, commit, and the rest of the app cannot tell.
  *
  * **It is durable in ONE browser and nowhere else**, which is the risk
- * `docs/MILESTONE-32.md` names and the reason the surfaces that show one say so
+ * Phase 32 names and the reason the surfaces that show one say so
  * loudly. Giving it a remote is what makes the work travel; the bundle is what
  * makes it portable without one.
  */

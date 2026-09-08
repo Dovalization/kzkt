@@ -47,7 +47,7 @@ const loneEntryNode = (): Design["nodes"] => [
 /**
  * A new design seeded from a `Scenario` rather than from nothing. Deliberately
  * a second function rather than `createSeedDesign` with a flag —
- * `docs/MILESTONE-4.md` has why.
+ * Phase 4 has why.
  *
  * A scenario may ship a `starter`, and then the board opens on a system that
  * already exists and already misbehaves; without one, on the entry node alone.

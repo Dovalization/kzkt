@@ -117,7 +117,7 @@ export const deleteSelection = (
  * What grouping the selection dispatches, or nothing if there is nothing to
  * group. Pure, for the same reason `deleteSelection` is.
  *
- * Requires two or more nodes, matching `docs/MILESTONE-6.md`'s own "done
+ * Requires two or more nodes, matching Phase 6's own "done
  * when": a box around one node says nothing that selecting the node alone
  * doesn't already. `setGroup` itself enforces no minimum — this is a board
  * affordance's choice, not a schema rule.

@@ -75,7 +75,7 @@ import type { ReactNode } from "react";
  *
  * **What would say this was wrong again:** the panel going quiet. If History
  * stops being where somebody reads what happened, this item has become the only
- * door a second time and the same growth follows. `docs/MILESTONE-38.5.md`
+ * door a second time and the same growth follows. Phase 38.5
  */
 
 const LABEL: Record<LocalRepositoryState, string> = {
@@ -388,7 +388,7 @@ export function GitControls() {
         with the same summary, so pressing reads as the compact version growing
         rather than as one surface being swapped for another. What the press
         adds is everything you can DO; what both always say is where the
-        repository stands. `docs/MILESTONE-38.5.md`
+        repository stands. Phase 38.5
       */}
       <PopoverContent
         side="top"

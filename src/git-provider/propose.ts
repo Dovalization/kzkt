@@ -24,7 +24,7 @@ import type { RepositoryOrigin } from "@/workspace/repository";
  * **What it costs is the pull request's identity.** This app never learns the
  * number, so nothing here can key on it — no "your proposal is open" on the
  * board, no checks state, no merge button. That is the whole of the trade, and
- * `docs/MILESTONE-40.md` Step 3 declines to pay it: the person is one click
+ * Phase 40 Step 3 declines to pay it: the person is one click
  * from the provider's own page, which shows all of it, updates without a poll
  * and needs no permission. Re-ask when something in the app actually needs the
  * number.

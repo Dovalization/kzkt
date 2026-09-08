@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
  * **The surface that was missing rather than untidy.** `workspace/storage/history.ts`
  * has exported `commits` since Phase 32 with nothing reading it — a
  * repository-backed design could be committed to, pushed, branched and reverted
- * and never show any of it. `docs/MILESTONE-37.md`
+ * and never show any of it. Phase 37
  *
  * These cover the half a unit test cannot: that the log is read off a real
  * repository in IndexedDB, that selecting a commit says what it changed AND
@@ -67,7 +67,7 @@ type Story = StoryObj<typeof meta>;
  * unreachable from a browser — so the row rendered as a base rather than a
  * commit, authored by `kzkt`, with an apology in its message body. Phase 39.5
  * made the working copy a clone: every row is a commit somebody made, under
- * their own name. `docs/MILESTONE-39.5.md`
+ * their own name. Phase 39.5
  */
 export const OpenedFromARemote: Story = {
   decorators: [inWorkspace("story-commits-opened")],

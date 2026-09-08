@@ -13,7 +13,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * a remote repository's designs; this is the same page one segment over, so
  * truncating a local design's URL walks up to something rather than 404ing.
  * There was no such page before Phase 38, which is why a local design was
- * reachable only at the moment you made one. `docs/MILESTONE-38.md`
+ * reachable only at the moment you made one. Phase 38
  *
  * Every story seeds a real repository in IndexedDB rather than a fixture,
  * because there is nothing else to seed: the component reads the disk, and a

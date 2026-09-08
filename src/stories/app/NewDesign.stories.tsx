@@ -9,7 +9,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * Starting a design, and choosing where it goes.
  *
  * **The one thing that creates a repository with no remote.**
- * `docs/MILESTONE-32.md` decided `scratch` was a repository rather than an
+ * Phase 32 decided `scratch` was a repository rather than an
  * absence and then could not reach it, because every design still arrived from
  * a provider. This is where that stops being true.
  *
@@ -86,7 +86,7 @@ export const Granted: Story = {
  * **The state that reached nothing at all until now.** `requestPersistentStorage`
  * returned a denial correctly from the day it was written and had no caller
  * outside its own test, so the invariant's "the UI has to say so" was a
- * sentence in a document. `docs/MILESTONE-33.md` listed it as shipped.
+ * sentence in a document. Phase 33 listed it as shipped.
  */
 export const Denied: Story = {
   args: {

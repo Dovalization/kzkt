@@ -24,7 +24,7 @@ export const metadata: Metadata = {
  * point rather than an inconsistency: a repository id is exactly ONE segment,
  * so nothing is ambiguous about where it stops and the design begins. The
  * separator exists over there because a project path nests and this one cannot.
- * `docs/MILESTONE-38.md`
+ * Phase 38
  */
 const Params = z.object({
   repositoryId: z.string().min(1),

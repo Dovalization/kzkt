@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
  * travelled" — two marks for the two axes Phase 32 split apart. They replaced a
  * sentence that fused them: a design with uncommitted edits AND an unpushed
  * commit read as "Uncommitted", and the unpushed commit was invisible behind it.
- * `docs/MILESTONE-33.md`
+ * Phase 33
  *
  * These cover the half a unit test cannot — that each mark actually appears on
  * the state it is about, that the counts open the panel they promise, and that
@@ -196,7 +196,7 @@ export const NotInARepository: Story = {
  * **Dispatched inside the wait, and that is the point rather than a workaround.**
  * A working copy WINS on open: the tree is read first and the store adopts it,
  * because a reload must give you back what you were editing rather than the
- * server's copy — the defect `docs/MILESTONE-32.md` records at length. So an
+ * server's copy — the defect Phase 32 records at length. So an
  * edit made before the copy has been read is reverted, correctly, and the only
  * way for a story to make a dirty tree is to keep editing until one exists.
  *

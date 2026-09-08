@@ -22,7 +22,7 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  * otherwise the same address opens two different designs for two people and
  * tells both it is the default. So the memory changes where this SENDS you
  * rather than how the destination reads its own address, and the URL you arrive
- * at says out loud which branch you got. `docs/MILESTONE-38.md`
+ * at says out loud which branch you got. Phase 38
  */
 
 /**

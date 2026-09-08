@@ -21,7 +21,7 @@ import type { GitProviderConnection, GitProviderConnections } from "@/git-provid
  * is about preferring `auth()` for reading a SESSION. This is not that: the
  * credential is on the token and only on the token, so the token is what has to
  * be read. It also handles the chunked-cookie case for free —
- * `docs/MILESTONE-29.5.md` notes Auth.js splits at 3936 bytes rather than
+ * Phase 29.5 notes Auth.js splits at 3936 bytes rather than
  * failing, and a hand-rolled cookie read would meet `.0`/`.1` and see nothing.
  *
  * `salt` is the cookie name, which is what `@auth/core` derives the encryption

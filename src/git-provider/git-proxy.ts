@@ -7,7 +7,7 @@
  * reason: a guard nobody can write a failing test for is a comment.
  *
  * The route composes them; this file knows nothing about sessions, tokens or
- * `fetch`. `docs/MILESTONE-39.5.md`, Step 0.
+ * `fetch`. Phase 39.5, Step 0.
  */
 
 /** Why the proxy said no. Named, because three of these are not errors. */

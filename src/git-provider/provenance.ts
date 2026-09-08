@@ -2,7 +2,7 @@
  * What a file says about where it came from, and when that is worth saying out
  * loud.
  *
- * `docs/MILESTONE-19.md` put `meta.writtenBy` in the format and there was
+ * Phase 19 put `meta.writtenBy` in the format and there was
  * nothing that could read one. **Reading is when you learn a file is foreign**,
  * so the mark lands here — this is the first phase with a file it did not
  * write.

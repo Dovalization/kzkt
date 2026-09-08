@@ -34,7 +34,7 @@ export type SnapStep = (typeof SNAP_STEPS)[number];
  * **24 rather than 48, and it is a feel decision rather than a geometric one.**
  * A card is CENTRED on its coordinate, so what would land on a line is the
  * HALF-dimension. At 192 × 120 that was 96 and 60, only `12` divides 60, and
- * `docs/MILESTONE-31.5.md` was right to call edges-on-lines something nobody is
+ * Phase 31.5 was right to call edges-on-lines something nobody is
  * looking for. The card is 192 × 144 as of Phase 48 and its halves, 96 and 72,
  * do sit on 24's lines — chosen for the card, not for the step. 24 is chosen
  * for the two things that were always the reason: a minimum move of an eighth

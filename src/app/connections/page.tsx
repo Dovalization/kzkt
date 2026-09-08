@@ -182,7 +182,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
  * with a guess is worse than leaving it.
  *
  * One extra request per readable connection, on a page nobody loads in a loop.
- * `docs/MILESTONE-30.md` priced it that way at scoping.
+ * Phase 30 priced it that way at scoping.
  */
 async function derivedCapabilities(
   summaries: GitProviderConnectionSnapshot[],

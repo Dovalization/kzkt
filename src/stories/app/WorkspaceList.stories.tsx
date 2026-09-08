@@ -12,7 +12,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * **The surface that answers a question nothing else can.** A design's status
  * bar says where THAT design stands; this says it for every repository at once,
  * including the ones nobody has open — which is where the risk actually lives.
- * `docs/MILESTONE-33.md`
+ * Phase 33
  *
  * Every story seeds a real repository in IndexedDB rather than a fixture,
  * because there is nothing else to seed: the component reads the disk, and a
@@ -109,7 +109,7 @@ export const SeveralRepositories: Story = {
 /**
  * A repository with no remote, which is a LOUD state rather than a quiet one.
  *
- * `docs/MILESTONE-32.md`'s risk section asks for this by name: a repository
+ * Phase 32's risk section asks for this by name: a repository
  * with nowhere to push is the case where clearing this browser's storage loses
  * the work outright.
  *
@@ -140,7 +140,7 @@ export const NoRemote: Story = {
     //
     // No `/-/` on this side, and the asymmetry is the point: a repository id is
     // exactly one segment, so nothing is ambiguous about where it stops and a
-    // nested design name begins. `docs/MILESTONE-38.md`
+    // nested design name begins. Phase 38
     const design = await canvas.findByRole("link", { name: "systems/checkout" });
     await expect(design).toHaveAttribute("href", "/designs/local/scratch/systems/checkout");
   },

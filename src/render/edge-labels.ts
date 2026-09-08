@@ -18,7 +18,7 @@ import type { Container } from "pixi.js";
  * crossing it costs.
  *
  * **Both are authored rather than derived**, which is what earns them a place
- * the edge chip could not. `docs/MILESTONE-44.md` built that chip — a pill
+ * the edge chip could not. Phase 44 built that chip — a pill
  * naming `fanout`, `retry` and a missing timeout — and dropped it on four
  * counts, the sharpest being that 25 of the corpus's 29 `fanout` declarations
  * are `1`: a mark that says nothing on 86% of edges. The rule it leaves behind

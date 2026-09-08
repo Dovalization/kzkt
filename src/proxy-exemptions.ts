@@ -47,7 +47,7 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * to land.
  *
  * `/scenarios` was a third, and it went in Phase 26 — a scenario preview was
- * meant to run stateless and unauthenticated by design (`docs/MILESTONE-9.md`
+ * meant to run stateless and unauthenticated by design (Phase 9
  * step 4), and that reversed. **An account is required for everything the app
  * DOES; what is public is the menu that describes it.** `ROADMAP.md`,
  * "Reopened once, on the record", has the argument.

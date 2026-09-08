@@ -16,7 +16,7 @@ import { git } from "@/workspace/storage/working-tree";
  * works on a repository that is already here; this is where one arrives from a
  * remote and where its commits go back, carrying the remote's own objects and
  * the remote's own names for them. `docs/REAL-GIT.md` has the measurement that
- * made it possible and `docs/MILESTONE-39.5.md` the phase that spends it.
+ * made it possible and Phase 39.5 the phase that spends it.
  *
  * **One module because it is one subject: the origin.** Who it is —
  * `recordOrigin` and `readOrigin`, the address git stores plus the one fact a
@@ -229,7 +229,7 @@ export const fastForwardBranch = async (
  *
  * **`remote.origin.url` and nothing beside it, plus the one fact a URL cannot
  * carry.** Git already stores a remote's address, so a second record of it is a
- * second thing to drift — which is the argument `docs/MILESTONE-33.md` makes
+ * second thing to drift — which is the argument Phase 33 makes
  * for having no workspace manifest at all. What a URL does not say is WHICH
  * provider is on the other end: `https://git.example.com/team/app.git` could be
  * either, and the design route needs to know. That goes in config under a fixed

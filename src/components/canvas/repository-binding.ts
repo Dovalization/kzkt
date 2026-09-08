@@ -67,7 +67,7 @@ export { initialSnapshot } from "./repository-snapshot";
  * With a working tree there is no pipe. Saving is writing a file, committing is
  * something a person does, and what this module maintains is the RELATIONSHIP
  * between a document and a repository: the tree stays current, the state stays
- * known, and a commit happens when somebody asks. `docs/MILESTONE-32.md`
+ * known, and a commit happens when somebody asks. Phase 32
  *
  * **There is no timer in this file, and the absence is the deliverable.**
  */
@@ -83,7 +83,7 @@ export interface RepositoryBinding extends RepositoryActions {
    * a newer document — which worked and left git out of it entirely: the
    * tracking refs still pointed where the old remote had been, and the local
    * commits were still counted as unpushed. The store learned and the
-   * repository did not. `docs/MILESTONE-33.md`, defect 4.
+   * repository did not. Phase 33, defect 4.
    *
    * Not on `RepositoryActions` because no component calls it: `sync` is the
    * button, and this is the half of it that takes bytes the caller already has.
@@ -111,7 +111,7 @@ export const bindRepository = (
    * Work somebody deliberately kept off `main` landed on `main`. Where HEAD is
    * lives in `at.branch` and is what every write reads now; this one is only
    * what the server told us about, which is a different and much smaller fact.
-   * `docs/MILESTONE-33.md`
+   * Phase 33
    *
    * `main` for a repository with no remote — nothing told us, and `refresh`
    * replaces it with whatever HEAD is actually on within the first tick.
@@ -275,7 +275,7 @@ export const bindRepository = (
    * design and reloading; no test had it, because `fake-indexeddb` cannot model
    * a reload.
    *
-   * A working copy that survives a reload IS the phase (`docs/MILESTONE-32.md`,
+   * A working copy that survives a reload IS the phase (Phase 32,
    * step 0), and surviving means the tree is what you get back. So the file is
    * read first and the store adopts it whenever it differs. The remote's bytes
    * only ever seed a tree that does not exist yet, which is what
@@ -301,7 +301,7 @@ export const bindRepository = (
      * reconcile against — it already exists, because something created it
      * here. `init` is idempotent, so this is the whole of what opening one
      * means. Everything below the remote's own concerns is unchanged, which is
-     * `docs/MILESTONE-32.md`'s point about `scratch`: only push asks.
+     * Phase 32's point about `scratch`: only push asks.
      */
     if (from === undefined) {
       await initRepository(workspaceId, repositoryId);
@@ -445,7 +445,7 @@ export const bindRepository = (
    * become the new base. Diverged is the one this phase deliberately does not
    * try to solve — a design is one file, so both sides changed the same thing,
    * and the honest answer is git's own: the push is refused, and the work
-   * belongs on a branch. Phase 39 is the merge. `docs/MILESTONE-33.md`
+   * belongs on a branch. Phase 39 is the merge. Phase 33
    *
    * **Only while HEAD is on the branch the page is about.** A refresh resolves
    * the default branch; if somebody has moved to a local branch, what the
@@ -458,7 +458,7 @@ export const bindRepository = (
    * — and a working copy sitting on a local branch would have had the default
    * branch's files written over it and committed there. Found by opening a real
    * design that had been left on a branch; no test had it, because every test
-   * starts on the branch the page names. `docs/MILESTONE-33.md`
+   * starts on the branch the page names. Phase 33
    */
   /**
    * Put the working copy on the branch the address named.
@@ -558,7 +558,7 @@ export const bindRepository = (
        * **And the commit both lines came from**, which Phase 39 proved could
        * not exist and Phase 39.5 made ordinary — the history here is the
        * remote's, sha for sha. Local too, and for the same reason as the line
-       * above: the fetch brought the objects. `docs/MILESTONE-39.md`
+       * above: the fetch brought the objects. Phase 39
        */
       const base = await readMergeBase(
         { workspaceId, repositoryId, designPath },
@@ -646,7 +646,7 @@ export const bindRepository = (
    * theirs, which IS take-theirs and would report `0 replayed, 0 dropped`
    * while discarding a version somebody chose to keep. With a base the
    * question is exact rather than a proxy: does this copy differ from the
-   * commit both lines came from. `docs/MILESTONE-39.md`
+   * commit both lines came from. Phase 39
    */
   const hasReplayableWork = (): boolean => {
     const base = readDesignFile(at.diverged?.base?.text);
@@ -693,7 +693,7 @@ export const bindRepository = (
        * command log — and a reload empties it, while arriving at a conflict
        * almost always means a reload. A changeset derived from the base is what
        * this browser DID rather than what it still remembers doing.
-       * `docs/MILESTONE-39.md`
+       * Phase 39
        */
       const { replayed, dropped } = base
         ? store

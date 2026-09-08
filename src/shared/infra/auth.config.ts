@@ -18,7 +18,7 @@ import type { NextAuthConfig } from "next-auth";
  * still the one that must stay edge-safe.
  *
  * **This is where "an account is required" (invariant 12, reversed
- * 2026-08-07, `docs/MILESTONE-9.md`) is actually enforced.** `env.ts` keeps
+ * 2026-08-07, Phase 9) is actually enforced.** `env.ts` keeps
  * these three fields optional in its own parsed type because that module is
  * also imported from Client Components, where they always read as `undefined`
  * regardless of what is configured — this file is never bundled to the
@@ -80,7 +80,7 @@ export default {
      * endpoints, different consent model. An OAuth App that writes to a private
      * repository needs the `repo` scope, which grants access to every
      * repository the user can reach; an App is installed per repository and the
-     * user chooses which. `docs/MILESTONE-29.md` has the argument.
+     * user chooses which. Phase 29 has the argument.
      *
      * The scopes asked for here are about IDENTITY. What the App may do to a
      * repository is declared on the App itself and granted at installation,

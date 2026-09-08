@@ -9,13 +9,13 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  *
  * **Publishing is a push.** There is no upload path of its own: the repository
  * gets an origin, and every commit in it replays through the provider port
- * under the message it was written with. `docs/MILESTONE-33.md`
+ * under the message it was written with. Phase 33
  *
  * **What these cover is the answer nobody wanted.** The picker's first version
  * dropped per-connection failures, so a REJECTED credential rendered as "KZKT
  * is not installed on any repository yet" — sending somebody to re-grant access
  * that was never the problem, which is the exact conflation
- * `docs/MILESTONE-32.md` records being removed from `listRepositories`. It came
+ * Phase 32 records being removed from `listRepositories`. It came
  * back one surface over and was found by using it. Storybook's session stub
  * answers `null`, so every action here refuses — which is the branch worth
  * pinning.

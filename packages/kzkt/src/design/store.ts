@@ -145,7 +145,7 @@ export interface DesignStoreState {
    * conflict almost always means a reload — so replaying nothing onto theirs is
    * take-theirs under another name. `toChangeset` derives the edits from a
    * merge base instead, and a base comes out of the repository rather than out
-   * of memory. `docs/MILESTONE-39.md`
+   * of memory. Phase 39
    */
   replay: (
     design: Design,

@@ -7,7 +7,7 @@ import { z } from "zod";
  * attributes parses and contributes nothing beyond what is declared here.
  *
  * Raw trace JSON rather than the Collector's `servicegraph` metrics, because it
- * is what people already have from any backend (`docs/MILESTONE-10.md`).
+ * is what people already have from any backend (Phase 10).
  */
 
 const OtelAttribute = z.object({

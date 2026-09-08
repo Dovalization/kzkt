@@ -12,7 +12,7 @@ import type { Result } from "@/shared/utils/result";
  *
  * **Everything the installation already grants, and nothing more.** A GitHub App
  * is installed on repositories the user chose, with `contents: write`, on a
- * consent screen that said so — which `docs/MILESTONE-29.md` records as
+ * consent screen that said so — which Phase 29 records as
  * being a stronger designation than anything this app could ask for again. So
  * the list of places a design may go IS the list of repositories KZKT can read,
  * and there is no second permission step.
@@ -36,7 +36,7 @@ export interface PublishTarget {
  * that a picker only needs things to pick from — so a REJECTED credential
  * rendered as "KZKT is not installed on any repository yet", which sends
  * somebody to re-grant access that was never the problem. That is the exact
- * conflation `docs/MILESTONE-32.md` records `listRepositories` being fixed for,
+ * conflation Phase 32 records `listRepositories` being fixed for,
  * reintroduced one surface over and found the same way: by using it.
  *
  * `listed` with an empty array is still a real answer and still means what it

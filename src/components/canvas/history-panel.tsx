@@ -20,7 +20,7 @@ import { useRepositoryBinding } from "./design-provider";
  * nothing uncommitted for controls it could not use.
  *
  * So the controls went to the bar — `git-controls.tsx` — and this is what is
- * left: the commits, newest first. `docs/MILESTONE-38.5.md`
+ * left: the commits, newest first. Phase 38.5
  *
  * **The one thing it still answers for is a branch that does not hold this
  * design**, because that is not a fact about the log — there is no log to show,
@@ -37,7 +37,7 @@ export function HistoryPanel() {
    *
    * There is nothing to show — the file is not there — and `switchTo` already
    * exists, which is what lets this be a control rather than a sentence saying
-   * where to go. `docs/MILESTONE-37.md`
+   * where to go. Phase 37
    */
   if (state === "absent") {
     return (

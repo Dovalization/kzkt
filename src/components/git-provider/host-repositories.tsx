@@ -15,7 +15,7 @@ import type { GitProviderConnection } from "@/git-provider/identity";
  * connection at once — each behind its own boundary, so nothing waits on
  * anything else.
  *
- * That fan-out is the thing `docs/MILESTONE-38.md` removed and has now put
+ * That fan-out is the thing Phase 38 removed and has now put
  * back, and the difference is where the calls sit rather than how many there
  * are: the page it deleted made them *before anything rendered*. There were no
  * Suspense boundaries on that page when the decision was taken.

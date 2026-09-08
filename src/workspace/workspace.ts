@@ -5,7 +5,7 @@ import { type Repository, type RepositoryId, type RepositoryOrigin } from "@/wor
  *
  * **A Map from the first commit, while there is one repository**, for the same
  * reason load propagates as a vector from the first commit: a workspace holding
- * SEVERAL repositories is the decision (`docs/MILESTONE-32.md`), and one-to-many
+ * SEVERAL repositories is the decision (Phase 32), and one-to-many
  * is the retrofit that touches every caller. A workspace is what VS Code means
  * by the word — a set of folders, each usually its own repository — because a
  * single `kzkt-designs` repository would put every design where nobody's pull requests

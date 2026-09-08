@@ -134,7 +134,7 @@ export type GitProviderConnection = z.infer<typeof GitProviderConnection>;
  * **The set lives on the session's JWT, so it lives as long as the session.**
  * Signing out drops every connection and signing back in re-establishes the one
  * you signed in with; a second provider is one click to reconnect. That is the
- * price of `docs/MILESTONE-29.md`'s decision that a token rides the session
+ * price of Phase 29's decision that a token rides the session
  * rather than a store, and the pressure point that would reopen it is somebody
  * reconnecting often enough to notice — not caution now.
  *

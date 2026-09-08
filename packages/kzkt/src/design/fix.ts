@@ -223,7 +223,7 @@ const drainPlateauMs = (
  * every capacity-based fix in this file satisfies: more replicas never
  * makes latency or utilisation worse. Doubles to find an upper bound, then
  * bisects within it — local and pure, no `solve()` anywhere in it, unlike
- * the search `docs/MILESTONE-13.md` scopes for `solve.retry-storm`.
+ * the search Phase 13 scopes for `solve.retry-storm`.
  * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
  * a fix genuinely out of capacity's reach, not a failure of the search.
  */
@@ -377,7 +377,7 @@ const edgeSubject = (
  *
  * Reading the solved `offeredRps` once is safe because it is
  * upstream-determined, not inflated by this node's own saturation.
- * `docs/MILESTONE-13.md` has the derivation, and why capacity can never clear
+ * Phase 13 has the derivation, and why capacity can never clear
  * the `skewPenalty` conjunct.
  */
 const capacityForUtilisation = (context: FixContext): CapacityFix => {
@@ -424,7 +424,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
  * `shardCount` too — that brings the edge's own `timeoutRate` under the
  * threshold its rule states. Searched rather than inverted: every stage is easy
  * to evaluate forward, hard to invert as one expression, and the composition
- * stays monotonic (`docs/MILESTONE-13.md`).
+ * stays monotonic (Phase 13).
  *
  * The three guards below all protect one assumption — that the solved
  * `offeredRps` stays true across every candidate searched.
@@ -510,7 +510,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
  * The one `valueFrom` kind that calls `solve()`: `amplification` is a genuine
  * fixed-point output with no local formula to search instead, so a candidate is
  * evaluated by building the design this fix would produce and solving it.
- * `docs/MILESTONE-13.md` has why the other two fixes' preconditions do not
+ * Phase 13 has why the other two fixes' preconditions do not
  * apply here, and why an unsettled solve never counts as clearing.
  */
 const capacitySearch = (context: FixContext): CapacityFix => {

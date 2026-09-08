@@ -30,7 +30,7 @@ import {
  * function about whether a repository is here yet — which is this module's
  * subject. `publishTo` came from a publish module that was a replay
  * protocol and is now three calls, and it belongs beside `forgetRepository` because letting
- * go of the local copy is the last of them. `docs/MILESTONE-39.5.md`
+ * go of the local copy is the last of them. Phase 39.5
  *
  * The ordering constraint that decided it: `publishTo` needs `forgetRepository`
  * and `readRepositories` needs `readOrigin`, so putting publishing in
@@ -41,7 +41,7 @@ import {
  * repositories are directories, the remote is `remote.origin.url`, the designs
  * are the files, and what is uncommitted or unpushed is what `changes` and
  * `countUnpushed` already answer. A file listing all of that would be a second
- * copy of each, and a second copy is a thing that drifts. `docs/MILESTONE-33.md`
+ * copy of each, and a second copy is a thing that drifts. Phase 33
  *
  * The cost, accepted: listing costs a handful of reads per repository rather
  * than one read in total. At the number of repositories a person has open that

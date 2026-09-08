@@ -17,7 +17,7 @@ import { z } from "zod";
  * the answer is always "unset".
  *
  * **The auth/database fields stay `.optional()` here even though an account is
- * now required (invariant 12, reversed 2026-08-07, `docs/MILESTONE-9.md`).**
+ * now required (invariant 12, reversed 2026-08-07, Phase 9).**
  * That is a client-bundling constraint, not a product statement: this module is
  * imported from Client Components (`design-provider.tsx` reads `NODE_ENV` off
  * it), and in the browser these four always read as `undefined` regardless of

@@ -294,7 +294,7 @@ export const DeclaredCapacity = z.object({
    * (`scenario/slo.ts`), which is the one place a dollar figure is allowed to
    * appear. Omit for `client` — nothing is provisioned for a traffic source.
    *
-   * `docs/MILESTONE-5.md` has the reasoning: pricing each component carries
+   * Phase 5 has the reasoning: pricing each component carries
    * the same uncertainty as one rate on a total, but spreads the audit across
    * seven numbers instead of one.
    */

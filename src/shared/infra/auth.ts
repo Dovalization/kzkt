@@ -118,7 +118,7 @@ const developerProviders = devSignInEnabled(env)
            * It used to upsert a `user`, which made an authentication bypass
            * depend on a database — and gave it an id that would have moved
            * again when Phase 36 removed one. The email is stable, per account,
-           * and already what this form asks for. `docs/MILESTONE-36.md`
+           * and already what this form asks for. Phase 36
            */
           const email = parsed.data;
           return { id: email, email, name: toDeveloperName(email) };
@@ -169,7 +169,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
        * left every workspace looking under a name nothing wrote. Taking the
        * provider's id while both were in hand made it a no-op for storage
        * instead. With no adapter the two are the same value, and this line is
-       * what makes that true rather than incidental. `docs/MILESTONE-36.md`
+       * what makes that true rather than incidental. Phase 36
        *
        * `user.id` is the fallback because Auth.js's own types make both
        * optional, and a sign-in with neither has nothing to key on at all.

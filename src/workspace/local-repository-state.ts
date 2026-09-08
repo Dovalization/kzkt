@@ -24,7 +24,7 @@
  * label covering both a hazard and a normal condition, so the axis split in two:
  * whether the working tree matches the last commit, and whether that commit has
  * reached the remote, are separate questions with separate remedies.
- * `docs/MILESTONE-32.md`
+ * Phase 32
  */
 
 /**
@@ -91,7 +91,7 @@ export type LocalRepositoryState =
    * a design added on `main` is simply not on a branch cut before it. It used
    * to arrive as an exception out of `readFile` and land in the catch that
    * calls every throw a storage failure, so the bar said "cannot reach the
-   * repository" about a repository it had just read. `docs/MILESTONE-37.md`
+   * repository" about a repository it had just read. Phase 37
    */
   | "absent";
 

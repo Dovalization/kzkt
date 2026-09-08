@@ -41,7 +41,7 @@ import type { ReactElement } from "react";
  * another project can only print "add a replica" as a sentence. This is the answer this
  * project's own document model can give instead: preview the recomputed
  * result, then apply it as the real `Command` the rule's own `fix`
- * resolves to — `docs/MILESTONE-12.md`.
+ * resolves to — Phase 12.
  *
  * Runs on click, not on render, and never touches the store until "Apply" —
  * the same non-committal property `blast-radius.tsx`'s own counterfactual
@@ -61,7 +61,7 @@ import type { ReactElement } from "react";
  * modal elsewhere by default.
  *
  * `resolveFixForFinding` can throw `FixUnreachable` — a capacity search that
- * genuinely found nothing, not a bug (`docs/MILESTONE-13.md`). `run` catches
+ * genuinely found nothing, not a bug (Phase 13). `run` catches
  * only that one type and shows its message in place of the numeric preview;
  * anything else `resolveFix` throws is a rule authoring bug and still
  * crashes loudly, on purpose.

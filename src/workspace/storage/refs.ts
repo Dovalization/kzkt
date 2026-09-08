@@ -16,7 +16,7 @@ import { git, writeFile } from "@/workspace/storage/working-tree";
  * a question about a replay and became a question about two refs.
  *
  * A module named for pushing that could not push was the clearest sign the
- * layout described a substrate that no longer existed. `docs/MILESTONE-39.5.md`
+ * layout described a substrate that no longer existed. Phase 39.5
  *
  * The third concern beside the working tree and the history, and it is a
  * concern rather than a convenience: a branch is a pointer into history, and a
@@ -26,7 +26,7 @@ import { git, writeFile } from "@/workspace/storage/working-tree";
  * **Free once there is a repository, which is the point** — this whole module is
  * thin because git already does it. Phase 32 replaced a session that "edits on a
  * branch" as a metaphor with one where a branch is a branch, and the measure of
- * that is how little had to be written here. `docs/MILESTONE-32.md`
+ * that is how little had to be written here. Phase 32
  */
 
 /**

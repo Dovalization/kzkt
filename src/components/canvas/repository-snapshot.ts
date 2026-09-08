@@ -51,7 +51,7 @@ export interface LocalRepositorySnapshot {
    * could not be. Phase 39.5 made one exist — the working copy is a clone — and
    * the comparison stayed, because two whole designs is still a better answer
    * than conflict markers in a file nobody edits by hand.
-   * `docs/MILESTONE-39.md`, `docs/MILESTONE-39.5.md`
+   * Phase 39, Phase 39.5
    *
    * **`base` is the commit both lines came from**, absent when there is not
    * exactly one — no base means unrelated histories, which is the migration
@@ -65,7 +65,7 @@ export interface LocalRepositorySnapshot {
    * shared commit — but "the branch moved under your work" is a false sentence
    * for a migration, where the branch did not move and the substrate did.
    * Inferring it would mean one state meaning two things, which is how the
-   * branch address went wrong once already. `docs/MILESTONE-38.md`
+   * branch address went wrong once already. Phase 38
    */
   diverged:
     | { sha: string; text: string; base?: { sha: string; text: string }; reason?: "migrated" }
@@ -117,7 +117,7 @@ export interface LocalRepositorySnapshot {
    * A number rather than the boolean `unpushed` already implies, because a
    * partial push is a real state: replay stops at the first refusal and the
    * remote keeps the prefix, so "three of five are still here" is a different
-   * thing to know from "some of it is". `docs/MILESTONE-33.md`
+   * thing to know from "some of it is". Phase 33
    */
   unpushed: number;
   /**

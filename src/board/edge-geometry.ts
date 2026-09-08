@@ -31,7 +31,7 @@ export interface EdgeEndpoint {
  * every `in` on a card's left edge and every `out` on its right;
  * `resolveEdgeAnchors` has chosen sides from where the other node sits since
  * Phase 45, so both were dead in `src` and reachable only from a test — which
- * was therefore pinning a shape the board does not draw. `docs/MILESTONE-45.md`
+ * was therefore pinning a shape the board does not draw. Phase 45
  */
 
 /** How far an orthogonal edge leaves its port before it may turn. One grid step. */
@@ -96,7 +96,7 @@ export const isVertical = (side: Side): boolean => side === "top" || side === "b
  * Two stubs on the SAME axis meet at a midpoint on that axis — a Z. Two on
  * DIFFERENT axes need exactly one corner, and which corner is decided by which
  * stub owns which coordinate. Anything else is the obstacle problem, which this
- * does not try to solve: `docs/MILESTONE-45.md` keeps lane assignment and
+ * does not try to solve: Phase 45 keeps lane assignment and
  * card avoidance as later steps with their own triggers.
  */
 export const between = (from: Point, fromSide: Side, to: Point, toSide: Side): Point[] => {

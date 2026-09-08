@@ -27,7 +27,7 @@ interface LocalRepositoryPageProps {
  * address chain have a page at the same depth. Before Phase 38 there was none:
  * a local design was addressable only in full, which made it reachable exactly
  * once — at the moment you created one — and lost the moment you navigated
- * away. `docs/MILESTONE-38.md`
+ * away. Phase 38
  *
  * **The server knows nothing about it, and cannot.** The repository is in this
  * browser's IndexedDB, so all this page contributes is who you are. Even

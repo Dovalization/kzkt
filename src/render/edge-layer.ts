@@ -243,7 +243,7 @@ const drawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTr
    * so only the read track ever reached the arrowhead; tapering it back to the
    * centre put a CURVE into an orthogonal edge, which is the one thing
    * orthogonal exists to remove. An edge that carries both and wants to say so
-   * is two edges now, which `docs/MILESTONE-45.md` measured as costing the
+   * is two edges now, which Phase 45 measured as costing the
    * solver nothing at all.
    *
    * Worst-kind colouring keeps the one property the split had that mattered: a

@@ -11,7 +11,7 @@ import { changes, git } from "@/workspace/storage/working-tree";
  * disk, and the cadence apparatus that grew around that — WIP-versus-
  * checkpoint, squashing, a thirty-second debounce, a floor, an arithmetic of
  * content-generating requests per hour — was scaffolding around a missing
- * filesystem. `docs/MILESTONE-32.md`
+ * filesystem. Phase 32
  *
  * Depends on the working tree, never the reverse: a commit has to know what
  * changed, and writing a file does not care that commits exist.
@@ -142,7 +142,7 @@ export const head = async (workspaceId: string, id: RepositoryId): Promise<strin
  * **A question that could not be asked before Phase 39.5.** The working copy's
  * history was snapshots and a push replayed commits under new shas, so the two
  * lines shared no commit BY CONSTRUCTION — which is what
- * `docs/MILESTONE-39.md` proved before scoping and what a clone plus a packfile
+ * Phase 39 proved before scoping and what a clone plus a packfile
  * falsified. It costs no request: the fetch that moved the tracking ref brought
  * the objects with it.
  *

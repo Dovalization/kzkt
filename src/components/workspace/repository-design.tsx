@@ -34,7 +34,7 @@ import type { ReactNode } from "react";
  * of nothing before the board appears, and no title in the tab until it does.
  * It is paid on a COLD open — a direct link to a design in a repository this
  * browser has never seen — and browsing the repository first pays it there
- * instead, which is the common path. `docs/MILESTONE-39.5.md` has the
+ * instead, which is the common path. Phase 39.5 has the
  * measurement that made that trade: 853 ms and 36 KB for a clone, against two
  * provider round trips per design on every open, forever.
  */
@@ -83,7 +83,7 @@ export function RepositoryDesign({
      * is why the default arrives as a prop rather than being assumed to be
      * `main`. Consulting a remembered branch here would break it: the same URL
      * would open different designs for two people. The memory lives one step
-     * earlier, on the LINKS into a design. `docs/MILESTONE-38.md`
+     * earlier, on the LINKS into a design. Phase 38
      */
     const branch = wanted ?? defaultBranch;
 

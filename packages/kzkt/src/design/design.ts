@@ -293,7 +293,7 @@ export const EdgeRoute = z.object({
    * that goes STALE: move either endpoint and a bend stays where it was put.
    * The policy is to drop an edge's waypoints when either of its nodes moves —
    * translating them proportionally sounds kinder and produces a route nobody
-   * chose. `docs/MILESTONE-45.md`
+   * chose. Phase 45
    */
   via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
 });

@@ -16,7 +16,7 @@ import type { GitProviderPort, RepositorySnapshot } from "@/git-provider/port";
  * when `GitProviderPort` had eight methods and a second provider meant a second
  * implementation of reading files, listing trees, creating branches and writing
  * commits. 39.5 turned every one of those into something git already does over
- * a protocol identical on both providers, and `docs/MILESTONE-29.5.md` recorded
+ * a protocol identical on both providers, and Phase 29.5 recorded
  * the consequence at the time: _"there is one method and git answers the rest."_
  * Nobody re-sized the table. This is that one method.
  *

@@ -116,7 +116,7 @@ export const rebasedPatch = (
  * replays `pendingHistory`, and a reload empties it — so after one, replaying
  * onto theirs is take-theirs wearing a different label. A changeset derived
  * from a merge base comes out of the repository rather than out of memory, and
- * survives the reload by not being remembered. `docs/MILESTONE-39.md`
+ * survives the reload by not being remembered. Phase 39
  *
  * Still entries rather than bare commands, and still clockless: `createdAt` is
  * the dispatching client's, so stamping one here would need a clock in the one

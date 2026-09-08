@@ -13,7 +13,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * committed on a debounce because there was no disk, so the indicator existed to
  * answer "is my work safe yet" — Phase 32 gave it a working tree and deleted the
  * timer, and Phase 33 moved what is left into a status bar along the bottom.
- * `docs/MILESTONE-33.md`
+ * Phase 33
  *
  * What it answers now is two questions rather than one: whether the tree matches
  * its last commit (`main*`), and whether the commits have travelled (`↑1`). The
@@ -63,7 +63,7 @@ export const Saved: Story = {
  * Then a control row above the log turned out to state the branch a second time
  * and to charge a clean design a row for controls it could not use, so the
  * actions came back here — one item now rather than a strip, with the commit
- * log holding the panel. `docs/MILESTONE-38.5.md`
+ * log holding the panel. Phase 38.5
  *
  * What is pinned is the shape rather than the position: ONE control, opening
  * onto the actions. A second bar item appearing beside it is the drift this

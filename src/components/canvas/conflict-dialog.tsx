@@ -39,7 +39,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * CONSTRUCTION. Phase 39.5 made the working copy a clone, and this dialog kept
  * its shape: two complete designs is a better answer than conflict markers in a
  * file nobody edits by hand, and markers would stop it parsing at all.
- * `docs/MILESTONE-39.md`, `docs/MILESTONE-39.5.md`
+ * Phase 39, Phase 39.5
  *
  * **What the base changed is what the dialog can SAY.** One diff compares two
  * documents and cannot tell you who moved; two diffs from a common ancestor
@@ -223,7 +223,7 @@ export function ConflictDialog() {
    * not have: whether the two sides touched different elements is an
    * intersection over ids, not a judgement about which edits look independent.
    * It says nothing about which version is better — only that replaying keeps
-   * both, which is a fact about the documents. `docs/MILESTONE-39.md`
+   * both, which is a fact about the documents. Phase 39
    */
   const isIndependent =
     base !== undefined && theirs !== undefined && isDisjoint(base, input.design, theirs.design);
@@ -233,7 +233,7 @@ export function ConflictDialog() {
    * settles it: nothing dropped AND no behavioural difference. Everything else
    * gets the figures and no advice — a claim derived from a computation is
    * defensible, one derived from a resemblance is not, and the difference is
-   * invisible in the UI. `docs/MILESTONE-39.md`
+   * invisible in the UI. Phase 39
    */
   const isIdentical =
     difference !== undefined &&
@@ -310,7 +310,7 @@ export function ConflictDialog() {
             and "the branch moved under your work" is simply false of a
             migration: the branch did not move, the substrate under it did.
             Inferring which from the state would be one state meaning two
-            things, so `repository-binding.ts` says which. `docs/MILESTONE-38.md`
+            things, so `repository-binding.ts` says which. Phase 38
             records where that lesson came from.
           */}
           <DialogTitle>

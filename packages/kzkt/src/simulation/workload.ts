@@ -99,7 +99,7 @@ export const WorkloadInput = z.object({
          *
          * `.partial()` alone made `id` optional too, and an override naming no
          * segment is meaningless in memory as well as on disk — there is no key
-         * to file it under and nothing to apply it to. `docs/MILESTONE-19.md`
+         * to file it under and nothing to apply it to. Phase 19
          * left the schema alone and had the WRITER refuse one, under that
          * phase's rule that anything the format wants from a type is a finding
          * rather than an edit taken mid-phase; the gate was to decide whether

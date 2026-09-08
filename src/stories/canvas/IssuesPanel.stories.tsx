@@ -16,7 +16,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  *
  * The panel is as wide as the board, which is the whole reason Phase 18 exists:
  * a row is one line here and was three or four in the 384px popover this
- * replaced. `docs/MILESTONE-18.md`.
+ * replaced. Phase 18.
  */
 const meta = {
   title: "Canvas/IssuesPanel",

@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
  *
  * Behind `proxy.ts`'s gate like everything else the app does. It was the one
  * route exempt from it — a scenario is registry content, the same for
- * everyone, and a stateless preview needed no account (`docs/MILESTONE-9.md`,
+ * everyone, and a stateless preview needed no account (Phase 9,
  * step 4) — and Phase 26 reversed that: what is public is the menu describing
  * the product, not the product.
  *

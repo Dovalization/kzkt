@@ -24,14 +24,14 @@ interface StartCardProps {
  *
  * There used to be a "Draft" card here — a blank canvas needing no account,
  * back when one was optional (invariant 12, reversed 2026-08-07,
- * `docs/MILESTONE-9.md`). `/designs` replaced it, and Phase 35 deleted that in
+ * Phase 9). `/designs` replaced it, and Phase 35 deleted that in
  * turn: a design lives in a repository now, so the card leads to the workspace
  * and starting blank is `NewDesignButton` there.
  *
  * **"Your designs" used to be listed below.** It came off a server read, and a
  * workspace is IndexedDB — so the section could only come back as a client
  * island on the one page that is public and server-rendered whole. What this
- * page should be once designs live in repositories is `docs/MILESTONE-37.md`'s
+ * page should be once designs live in repositories is Phase 37's
  * question, and it is the one that already owns the three-doors problem.
  */
 export default async function MenuPage() {
@@ -61,7 +61,7 @@ export default async function MenuPage() {
           Points at the workspace rather than at `/designs`, which Phase 35
           deleted along with the table behind it. A RETARGET rather than a
           redesign: what this page should say now that a design lives in a
-          repository is `docs/MILESTONE-37.md`'s question, and it has the
+          repository is Phase 37's question, and it has the
           three-doors problem scoped already. This is the minimum that keeps
           the card from leading to a 404.
         */}

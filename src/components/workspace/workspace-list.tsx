@@ -27,7 +27,7 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  * status bar says where THAT design stands; this says it for every repository
  * at once, including the ones nobody has open — which is the case the risk
  * actually lives in. A browser can clear its storage, and work that is only
- * here goes with it. `docs/MILESTONE-33.md`
+ * here goes with it. Phase 33
  *
  * **A client component, and it has to be.** The answer is in IndexedDB, so no
  * server render can produce it: the list arrives after mount. That is the shape
@@ -36,7 +36,7 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  *
  * It reads no provider API at all, which is what makes it a different thing
  * from `/repositories`. That one asks GitHub what exists; this one asks the
- * disk. `docs/MILESTONE-30.md` declined merging them, and the reason stands:
+ * disk. Phase 30 declined merging them, and the reason stands:
  * a merged list needs an index cache and the webhooks to invalidate it.
  */
 
@@ -222,7 +222,7 @@ export function RepositoryRow({ repository, onForget, workspaceId, href }: Repos
 
           {/*
             "No remote" is a LOUD state rather than a quiet one, which
-            `docs/MILESTONE-32.md`'s risk section asks for by name: a repository
+            Phase 32's risk section asks for by name: a repository
             with nowhere to push is the case where clearing this browser's
             storage loses the work outright.
           */}

@@ -58,7 +58,7 @@ export const endpoints = (gitProvider: GitProvider, host: string): GitProviderEn
  * an open question again rather than a closed one. Whether KZKT creates
  * repositories was reopened 2026-08-20 and deferred to Phase 31, where a design
  * first needs somewhere to go with no repository yet and the trade can be
- * judged against a real first run. `docs/MILESTONE-29.md`.
+ * judged against a real first run. Phase 29.
  *
  * **GitLab has no installation, so the OAuth grant is the whole of it** and it
  * is account-wide. That asymmetry is not a wrinkle in this model, it is a real

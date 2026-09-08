@@ -63,7 +63,7 @@ const envValues = (workload: K8sWorkloadResource): string[] =>
  * pair of workloads: naming the same Service in three env vars is one edge.
  *
  * A Service matching no workload contributes none, and one matching several
- * contributes an edge to each — `docs/MILESTONE-8.md` has why.
+ * contributes an edge to each — Phase 8 has why.
  */
 export const inferEdges = (resources: readonly K8sResource[]): InferredWorkloadEdge[] => {
   const workloads = resources.filter(isK8sWorkload);

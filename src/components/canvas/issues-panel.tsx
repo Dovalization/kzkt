@@ -35,7 +35,7 @@ import type { LucideIcon } from "lucide-react";
  * nothing needs to — pressing any of them selects every subject, and the board
  * lights all of them up.
  *
- * `docs/MILESTONE-18.md` has the twelve arrangements this replaced.
+ * Phase 18 has the twelve arrangements this replaced.
  */
 
 /**

@@ -11,7 +11,7 @@ import type { Edge, RetryPolicy } from "kzkt/design/design";
  * cannot see why the design fails". It was built, measured against the corpus
  * and dropped: 25 of 29 declared fan-outs are `1`, the rule that fires on a
  * fan-out already states the fact with its repair attached, and the effect is
- * drawn downstream anyway. `docs/MILESTONE-44.md` has the full accounting.
+ * drawn downstream anyway. Phase 44 has the full accounting.
  *
  * What survived is the reading itself, in the one place it was always useful —
  * the panel that opens on the edge you are pointing at.
@@ -66,7 +66,7 @@ const describeMultiplier = (values: readonly number[]): string => {
  * it is where the two coefficients are told apart in words rather than by which
  * row they happen to sit on. They are NOT one field: `edgeReach` reads `share`
  * and deliberately not `fanout`, so the same number in each produces the same
- * load and a different p99. `docs/MILESTONE-44.md`
+ * load and a different p99. Phase 44
  */
 const describeShare = (values: readonly number[]): string => {
   const low = Math.min(...values) * 100;

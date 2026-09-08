@@ -322,7 +322,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       const { scenarioId, accountId } = scene;
       /*
        * No log: an attempt is scratch state, not a document with a record
-       * (`docs/MILESTONE-16.md`). The debounce survives the move off Postgres
+       * (Phase 16). The debounce survives the move off Postgres
        * even though a local write costs nothing — `startAutosave` is also what
        * coalesces a drag into one write, and a write per pointer frame would be
        * a write per pointer frame wherever it lands.
