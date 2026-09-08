@@ -151,6 +151,13 @@ and drew as though nobody had bent it. Invisible here for the same reason as eve
 in this section: every route the layout writes runs between a left side and a right one, and
 so did every fixture. `tests/edge-waypoints.test.ts` pins all four sides at both ends.
 
+**The growing stub is fixed too _(2026-09-07, `f4aa8ab`)_, and the numbers are in
+`testbeds/bend-survival.ts`.** A bent edge keeps the plain stub whatever its slot. On the case
+above: 2 of 2 waypoints walked with one and with two neighbours, where it was 0 of 2, and no
+crossing added. What remains is a 12-unit jog per neighbour — the slot moves the port and the
+corner does not — which none of the three candidates touches, and which `PLACEMENT.md` §9 now
+carries against E10.
+
 ### 2.5 `clearTurns` searches a discrete set, and the set is scored against a shared map
 
 The corridor search is deliberately small: one free coordinate, nine candidates from

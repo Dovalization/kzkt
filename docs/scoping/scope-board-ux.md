@@ -182,7 +182,7 @@ Independent of 49 and 50. Only item 1 needs 48.
 
 | #   | Work                                                           | Size                                      |
 | --- | -------------------------------------------------------------- | ----------------------------------------- |
-| 1   | The bend that vanishes when a neighbour joins the side         | XS–S, **or S with a decision**            |
+| 1   | ~~The bend that vanishes when a neighbour joins the side~~     | **done 2026-09-07**, the third candidate  |
 | 2   | The pin default: a dot means "here", a face means "you choose" | S + the extraction that makes it testable |
 | —   | ~~A witness for a pinned end~~                                 | **deferred 2026-09-07**                   |
 | 4   | ~~A starter with authored pins and a bend~~                    | **done 2026-09-07**                       |
@@ -200,6 +200,19 @@ growing standoff. The module already partitions on that predicate — `isPinned`
 `edge-anchors.ts:550`, "what cannot move is placed first". Cost: two edges on a side could
 share a stub distance and their approaches could cross, which is what the nesting exists to
 prevent. That is a decision, so it sits beside the other two rather than being smuggled in.
+
+**Decided by measurement, 2026-09-07, and landed as `f4aa8ab`.** `testbeds/bend-survival.ts` draws
+the audit's case — a bend 36 units out, then one and two neighbours joining the side — and every
+starter, under each candidate. Trimming from the anchor keeps the bend and doubles back 24 per
+neighbour, 60 for two. Clamping moves the bend, which is E10 failed a different way, and still
+doubles back. The third keeps the bend where it was left, adds **no** crossing on any board — the
+cost it was named for did not materialise, because a bent edge is placed first and the free ones
+route around it — and leaves a 12-unit jog per neighbour that all three share: the slot moves the
+port and the corner stays where it was written. That residual is E10's remaining gap and is
+recorded in `PLACEMENT.md` §9 rather than argued away. The same testbed found the checkout route
+crossing the read's drop into the cache, so it runs under the cache row now (`452cdc1`), and that
+the layout's own corridors on `checkout.fan-out` double back 24 and cross twice regardless of
+candidate — a layout matter, not a trim one, and open.
 
 **Item 2 has three unnamed consequences.** It deletes `agreesWithPull` (correctly — that
 guard exists only to soften an over-eager pin). It puts **N2 at risk**: with no pin, a node
