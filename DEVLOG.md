@@ -5547,7 +5547,7 @@ p99 went from 89ms to 117ms, which is the one figure a user would notice.
 
 ---
 
-## Phase 47 — a palette you summon, and a component that says what it is
+## Phase 47 — a palette you summon, and a component's summary
 
 Two features that look like one control. ⌘⇧P opens a catalogue over the middle of the board;
 beside the list, always, is what the highlighted component says about itself.

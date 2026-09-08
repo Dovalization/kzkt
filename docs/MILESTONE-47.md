@@ -1,8 +1,8 @@
-# Milestone 47 — a palette you summon, and a component that says what it is
+# Milestone 47 — a palette you summon, and a component's summary
 
 **Built 2026-09-04. Closed 2026-09-04.** Five commits. Two features that look like one
-control: a second way to get a node onto the board, and the first surface anywhere that
-shows what a component says about itself before you commit to it.
+control: a second way to get a node onto the board, and the first surface that shows a
+component's `summary`, `caveats` and cited `capacity` before you place it.
 
 `ROADMAP.md` has locked drag-from-port as the primary affordance since Phase 3, "with `/`
 as the keyboard route". The gesture is untouched — it is fast, contextual, and creates the

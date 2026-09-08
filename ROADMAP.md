@@ -2580,7 +2580,7 @@ console link as how you sign in twice with one GitHub account. Nothing replaces 
 A leftover from Phase 26 went with it: the sign-in page still offered "Try a scenario without
 signing in", which stopped being true when scenarios went behind the gate.
 
-### Phase 47 — a palette you summon, and a component that says what it is
+### Phase 47 — a palette you summon, and a component's summary
 
 **Built 2026-09-04. Closed 2026-09-04.** Full breakdown in `docs/MILESTONE-47.md`. Five commits.
 ⌘⇧P opens a centred catalogue over the board; `⏎` places at the camera focus, `⇧⏎` stars the row

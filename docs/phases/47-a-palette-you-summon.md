@@ -1,10 +1,10 @@
-# Phase 47 — a palette you summon, and a component that says what it is
+# Phase 47 — a palette you summon, and a component's summary
 
 **Status:** closed 2026-09-04. Five commits.
 
-Two features that look like one control: a second way to get a node onto the board, and
-the first surface anywhere that shows what a component says about itself before you commit
-to it.
+Two features that look like one control. The first is a second way to get a node onto the
+board. The second is the first surface that shows a component's `summary`, `caveats` and
+cited `capacity` before you place it.
 
 ## Why now
 
