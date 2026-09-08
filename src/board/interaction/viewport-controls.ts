@@ -8,6 +8,7 @@ import { candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
+import { connectCommands } from "@/board/interaction/connect-edge";
 import { pinEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import {
@@ -200,59 +201,31 @@ export function attachViewportControls({
       .dispatch({ op: "setReplicas", nodeId, replicas }, `scaled to ${String(replicas)}`);
   };
 
-  // Two ends rather than five strings: `connect(fromPort, fromNode, …)`
-  // compiles and draws an edge between the wrong things (CS015). `from` takes
-  // the gesture's own field names so the live gesture passes straight in.
+  /*
+   * The edge and whatever the release pinned land as ONE batch, so connecting is
+   * one undo rather than two — and so an undo can never leave a route pointing
+   * at an edge that no longer exists.
+   *
+   * `connectCommands` holds the rule about which end a release pins. Two ends
+   * rather than four strings: `connect(fromPort, fromNode, …)` compiles and
+   * draws an edge between the wrong things (CS015).
+   */
   const connect = (
-    from: { fromNode: string; fromPort: string; fromSide: EdgeSide },
+    from: { fromNode: string; fromPort: string },
     to: { node: string; port: string | undefined; side: EdgeSide | undefined },
   ) => {
-    const { fromNode, fromPort, fromSide } = from;
-    const { node: toNode, port: toPort, side: toSide } = to;
-    // The thing being connected TO decides, per `ComponentDefinition.inboundEdgeMode`.
-    const target = nodeById(design.getState().design, toNode);
-    const mode = (target ? components.get(target.component) : undefined)?.inboundEdgeMode;
+    const target = nodeById(design.getState().design, to.node);
 
-    const edgeId = crypto.randomUUID();
-
-    /*
-     * The edge and its pinned side land as ONE command, so connecting is one
-     * undo rather than two — and so an undo can never leave a route pointing at
-     * an edge that no longer exists.
-     *
-     * **Both ends where both were chosen, which is the rule `finishEdgeEnd`
-     * already states.** The side pulled FROM was always a decision. The side
-     * landed ON is one too whenever the release was on a dot: the card draws a
-     * dot per slot while an edge is in the air and the preview commits to the
-     * one under the pointer, so a new edge let go on the top of a card that sits
-     * to the right was drawn arriving at the top and landed on the left. A dot
-     * the release will not honour is an affordance with nothing to check it.
-     *
-     * Onto the FACE pins nothing, which is how the gesture says "no opinion" —
-     * the face is the larger target and the router picks better than a pointer
-     * position does. `docs/scoping/scope-slot-control.md` §6.
-     */
     design.getState().dispatch(
       {
         op: "batch",
         label: "connected",
-        commands: [
-          {
-            op: "addEdge",
-            edge: {
-              id: edgeId,
-              from: { node: fromNode, port: fromPort },
-              to: { node: toNode, ...(toPort ? { port: toPort } : {}) },
-              mode: mode ?? "sync",
-              fanout: 1,
-            },
-          },
-          {
-            op: "setEdgeRoute",
-            edgeId,
-            route: { from: { side: fromSide }, ...(toSide ? { to: { side: toSide } } : {}) },
-          },
-        ],
+        commands: connectCommands({
+          edgeId: crypto.randomUUID(),
+          from: { node: from.fromNode, port: from.fromPort },
+          to,
+          target: target ? components.get(target.component) : undefined,
+        }),
       },
       "connected",
     );

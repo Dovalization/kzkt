@@ -54,11 +54,17 @@ where I dropped it.**
   already said which side by clicking that dot.
 - It lands where an arrange would have put it, so a board built entirely of clicks is
   already in the shape an arrange would produce rather than one it would immediately move.
-- **The last clause is at risk from §11.2.** With no pin written by a drag, a node grown by
-  dragging into empty space has its side chosen by `facing` from where it landed, which can
-  disagree with the side pulled from. The CLICK path is safe — it places exactly on the side
-  clicked — so either this weakens to "usually" for the drag, or the grow paths keep a pin as
-  a stated exception. Flagged 2026-09-07; unresolved.
+- **Settled 2026-09-08 by measurement: the grow paths keep their pin**, and that is the
+  stated exception. Dropping it was the other option and the numbers refuse it — `facing`
+  answers left or right whenever two cards are a card's width apart horizontally, whatever
+  the vertical gap, so a node grown by pulling from a TOP or BOTTOM port would leave by
+  another side on 80% of the places a hand could drop it. That is not "usually". A left or
+  right pull loses 17%, all of it directly above or below the source. The CLICK path needs no
+  exception: `landingSpot` places on the side clicked and `facing` reads all four back
+  unchanged. `scope-board-ux.md` §4, `testbeds/pull-versus-facing.ts`.
+- The exception is narrow, and it was already written that way. The pull is an instruction
+  only while the drop AGREES with it: pull right, drop left, and the drop wins — which is
+  this story's own first bullet, "puts it where I let go".
 - Either way the new node arrives connected, and the edge leaves by the side I pulled from.
 
 **N3. I drop a component onto an existing line and it splices in.**
@@ -311,14 +317,14 @@ where the row says `node`; the section is in brackets.
 | E10, N2                 | a node grown from a port can land on a bent edge's corridor [board-ux §4, item 7]                                          | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                             | ~   |
 | E13                     | a pinned end is drawn exactly like an automatic one [§3]                                                                   | ✗   |
-| E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3]                                             | ✗   |
+| E2                      | fixed 2026-09-08 (`SHA`) — a dot pins its own end, a face pins neither; the pull stops pinning [board-ux §4]               | ✓   |
 | N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its aim, the outside keeps it                                       | ✓   |
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                                                   | ✗   |
 | N4                      | every position is legal; nothing prevents or explains an overlap                                                           | ✗   |
 | N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                           | ✓   |
 | N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                              | ✓   |
 | N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                                                | ✓   |
-| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default                                                          | —   |
+| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default, which it now has (2026-09-08)                           | —   |
 | N4a                     | a selection changes shape when it moves, half a step per drag [node §2]                                                    | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                        | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                                                            | ✓   |

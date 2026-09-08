@@ -180,15 +180,15 @@ to crowd a board be the one that may.
 
 Independent of 49 and 50. Only item 1 needs 48.
 
-| #   | Work                                                                       | Size                                      |
-| --- | -------------------------------------------------------------------------- | ----------------------------------------- |
-| 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate  |
-| 2   | The pin default: a dot means "here", a face means "you choose"             | S + the extraction that makes it testable |
-| —   | ~~A witness for a pinned end~~                                             | **deferred 2026-09-07**                   |
-| 4   | ~~A starter with authored pins and a bend~~                                | **done 2026-09-07**                       |
-| 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**          |
-| 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                       |
-| 7   | A grown node lands on a bent edge's corridor                               | observation — decide with 49's margin     |
+| #   | Work                                                                       | Size                                     |
+| --- | -------------------------------------------------------------------------- | ---------------------------------------- |
+| 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate |
+| 2   | ~~The pin default: a dot means "here", a face means "you choose"~~         | **done 2026-09-08**                      |
+| —   | ~~A witness for a pinned end~~                                             | **deferred 2026-09-07**                  |
+| 4   | ~~A starter with authored pins and a bend~~                                | **done 2026-09-07**                      |
+| 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**         |
+| 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                      |
+| 7   | A grown node lands on a bent edge's corridor                               | observation — decide with 49's margin    |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
 waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
@@ -255,6 +255,46 @@ arranging an arranged board moves nothing. What did not, in order of surprise:
 - **Arranging a SUBSET lands its row on the cards outside it.** Selecting three of five and
   arranging put the re-laid row over the Client and the SQL Store. N4's known gap, already in
   `PLACEMENT.md` §9; worth restating because a partial arrange is the button people press.
+
+**Item 2 landed 2026-09-08 (`SHA`), and its three unnamed consequences came out two to
+one.** `connect` no longer pins the side it was pulled from; a release on a dot pins that end
+and a release on a face pins neither, which is E2 and E3 said in one rule. The extraction was
+the real cost and it earned its budget: `connectCommands` is a pure function in
+`interaction/connect-edge.ts` with a test file, where the rule had been an inline closure in
+`viewport-controls.ts`, which has none — and the tell is that the change passed all 2294
+existing tests without touching one. Nothing regression-tested the most-cited finding in the
+audit. `viewport-controls.ts` came down 800 → 772 lines with it.
+
+**The splice stayed exempt**, as predicted — `spliceNodeCommands` writes both sides from the
+direction the line was travelling, and N3 requires it.
+
+**`agreesWithPull` did NOT go, and the prediction that it would was wrong.** It was made
+before the numbers: `facing` answers left or right whenever two cards are a card's width
+apart horizontally, whatever the vertical gap, so a node grown by pulling from a top or
+bottom port and dropped anywhere a hand would reach leaves by a different side 80% of the
+time. Decision 1 in §8 offered "N2 weakens to usually" or "the grow paths keep a pin as a
+stated exception", and 80% is not usually. **The grow paths keep the pin**, and
+`agreesWithPull` is what keeps it narrow — pull right, drop left, and the drop wins.
+
+The measurement is `testbeds/pull-versus-facing.ts`, over 926 drop points at 48 units:
+
+| pulled | pinned today | of those, `facing` disagrees | where it goes instead |
+| ------ | ------------ | ---------------------------- | --------------------- |
+| right  | 450          | 76 (17%)                     | top 38, bottom 38     |
+| left   | 450          | 76 (17%)                     | top 38, bottom 38     |
+| top    | 451          | 362 (**80%**)                | left 181, right 181   |
+| bottom | 451          | 362 (**80%**)                | left 181, right 181   |
+
+The 17% is the honest half of the case for dropping it — those are drops directly above or
+below the source, where the card really is stacked and the pin is the doubtful one. The 80%
+is the reason it stays. The CLICK path needs no exception either way: `landingSpot` places on
+the side clicked and `facing` reads all four back unchanged, which is part one of the same
+testbed.
+
+**Looked at on the board, not only in the tests.** A face drop from the Client onto the Cache
+put both edges leaving the Client on its RIGHT, in two slots, with the context menu offering
+no pin row — which is E2 drawn rather than asserted. The dot half would not drive through a
+synthetic drag and is unchanged code; it is covered in `tests/connect-edge.test.ts`.
 
 **Item 6 landed 2026-09-08 (`f435744`), and it was two changes rather than one.** A stub is
 never a candidate — not a heuristic but a fact about what `via` can say, since a stub's near
@@ -398,11 +438,10 @@ Six were open; five were settled on 2026-09-07 and recorded where they belong �
 12 and the splice exception in `PLACEMENT.md`, the count's placement, the status fallback and
 the crest over the top port in `UI.md` §2, and the witness deferred in §4. What is left:
 
-1. **N2 under the new pin rule** (§4). With no pin written by a drag, a node grown by dragging
-   into empty space has its side chosen by `facing` from where it landed, which can disagree
-   with the side pulled from; the click path is safe. So N2 weakens to "usually" for the drag,
-   or the grow paths keep a pin as a stated exception. Not blocking — a sentence, decided when
-   51.2 is written.
+1. ~~**N2 under the new pin rule**~~ — **settled 2026-09-08 with 51.2: the grow paths keep
+   the pin.** Measured rather than argued: a top or bottom pull would lose its side on 80% of
+   the drops a hand could make, which is not the "usually" the other option needed. §4 has the
+   table and `testbeds/pull-versus-facing.ts` produces it.
 2. **Off-ladder coordinates for a selection's followers** (§2, item 4). The only way to keep a
    selection rigid, and against a rule written to make unquantised coordinates inexpressible.
    Blocking for that item, which now sits in Phase 49.
