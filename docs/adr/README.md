@@ -101,3 +101,13 @@ of a default.
 | 015 | The registry is YAML for its prose, and not as a moat             | `accepted`              |
 | 016 | Open everything, split-licensed                                   | `accepted`              |
 | 017 | The funnel is visual, and the gate is the moat                    | `accepted`              |
+| 018 | A breaker is a rule, because a clockless model cannot say "now"   | `accepted`              |
+| 019 | The headline `system.p99` is a maximum over segments              | `accepted`              |
+| 020 | Cost is dimensionless units, and the solver never sees a currency | `accepted`              |
+| 021 | The board does not draw the document's own values                 | `accepted`              |
+| 022 | An edge's route lives in its own sidecar, keyed by edge id        | `accepted`              |
+| 023 | The edit history is session-only                                  | `superseded` by ADR-024 |
+| 024 | The edit history is persisted                                     | `accepted`              |
+| 025 | The name is KZKT, read as "Kaskat"                                | `accepted`              |
+| 026 | A share link opens without an account, and forking needs one      | `accepted`              |
+| 027 | A node arrives with `replicas: 1`, whatever it is                 | `accepted`              |
