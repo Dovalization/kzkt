@@ -91,8 +91,8 @@ export const segmentHandles = (
    * Read off the shape rather than searched for by coordinate: two waypoints on
    * one line are indistinguishable by value, so a search would pick whichever
    * came first and write the drag into the wrong one. The duplicates dedupe
-   * would have removed are zero-length segments here, and the clearance test
-   * discards them for free.
+   * would have removed are zero-length segments here, and the runs below absorb
+   * them rather than cutting on them.
    */
   const drawn = [attachment.from, leaving, ...(attachment.via ?? []), arriving, attachment.to];
 
@@ -118,24 +118,64 @@ export const segmentHandles = (
     return { at: point, index: surviving[before] ?? declared.length, replaces: false };
   };
 
-  const segments = drawn.flatMap((point, index): { onScreen: number; handle: SegmentHandle }[] => {
-    const next = drawn[index + 1];
-    if (!next) return [];
+  /** Whether the path runs straight through a point rather than turning at it. */
+  const isStraightThrough = (index: number): boolean => {
+    const [before, here, after] = [drawn[index - 1], drawn[index], drawn[index + 1]];
+    if (!before || !here || !after) return false;
 
-    const [here, there] = [projector.project(point), projector.project(next)];
-    const onScreen = Math.hypot(there.x - here.x, there.y - here.y);
+    return (
+      (before.x === here.x && here.x === after.x) || (before.y === here.y && here.y === after.y)
+    );
+  };
 
-    return [
-      {
-        onScreen,
-        handle: {
-          at: { x: (point.x + next.x) / 2, y: (point.y + next.y) / 2 },
-          isHorizontal: Math.abs(next.x - point.x) >= Math.abs(next.y - point.y),
-          ends: [cornerAt(index, point), cornerAt(index + 1, next)],
-        },
-      },
-    ];
+  /*
+   * Where the drawn path may be cut, which is not at every point on it.
+   *
+   * **Neither stub is a segment.** A stub's near corner IS the anchor, so
+   * sliding one writes a waypoint at the card's own edge, the trim removes it,
+   * and the line goes out to the new coordinate and comes straight back. That
+   * is not a tuning question: `via` cannot express a moved anchor, so a stub has
+   * nothing to write. It reached the board because the fallback below takes the
+   * longest segment and a straight edge's segments are all one stub long.
+   *
+   * **Between them, a straight run is ONE segment** however many turns lie along
+   * it. `clearTurns` returns a degenerate Z for a straight line — two turns at
+   * the same point — which cut a 48-unit run into 24, 0 and 24 and sent the tie
+   * for longest to whichever came first. The turns inside a run are the router's
+   * and are recomputed on the next resolve; only the two ends reach `via`.
+   *
+   * A DECLARED waypoint stops a run, because it does reach `via`. Sliding across
+   * one would move the ends and leave it behind, drawing a spike out to a point
+   * the drag never touched.
+   */
+  const [firstCut, lastCut] = [1, drawn.length - 2];
+  const cutPoints = drawn.flatMap((point, index) => {
+    if (index < firstCut || index > lastCut) return [];
+    const isEnd = index === firstCut || index === lastCut;
+
+    return isEnd || declaredAt.has(index) || !isStraightThrough(index) ? [{ index, point }] : [];
   });
+
+  const segments = cutPoints
+    .slice(1)
+    .flatMap((end, order): { onScreen: number; handle: SegmentHandle }[] => {
+      const start = cutPoints[order];
+      if (!start || (start.point.x === end.point.x && start.point.y === end.point.y)) return [];
+
+      const [here, there] = [projector.project(start.point), projector.project(end.point)];
+
+      return [
+        {
+          onScreen: Math.hypot(there.x - here.x, there.y - here.y),
+          handle: {
+            at: { x: (start.point.x + end.point.x) / 2, y: (start.point.y + end.point.y) / 2 },
+            isHorizontal:
+              Math.abs(end.point.x - start.point.x) >= Math.abs(end.point.y - start.point.y),
+            ends: [cornerAt(start.index, start.point), cornerAt(end.index, end.point)],
+          },
+        },
+      ];
+    });
 
   /*
    * Whichever segments have room — and if none does, the longest anyway.

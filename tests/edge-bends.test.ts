@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
-import { edgePath } from "@/board/edge-geometry";
+import { edgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { boardCursor } from "@/board/interaction/hover-target";
+import { NODE_FOOTPRINT } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
@@ -71,6 +72,22 @@ const isOnPath = (point: Point, path: readonly Point[]): boolean =>
     return withinX && withinY && straight;
   });
 
+/** Two consecutive segments on one axis running opposite ways — a spur. */
+const doublesBack = (path: readonly Point[]): boolean =>
+  path.slice(1, -1).some((corner, index) => {
+    const [before, after] = [path[index], path[index + 2]];
+    if (!before || !after) return false;
+
+    return (
+      (before.y === corner.y &&
+        corner.y === after.y &&
+        Math.sign(corner.x - before.x) * Math.sign(after.x - corner.x) < 0) ||
+      (before.x === corner.x &&
+        corner.x === after.x &&
+        Math.sign(corner.y - before.y) * Math.sign(after.y - corner.y) < 0)
+    );
+  });
+
 describe("the segments an edge offers", () => {
   it("puts every handle on the line it moves", () => {
     const document = design();
@@ -95,6 +112,47 @@ describe("the segments an edge offers", () => {
     }));
 
     expect(handlesIn(design(staircase)).length).toBeGreaterThan(4);
+  });
+
+  it("puts a straight edge's one handle between the stubs, not on one", () => {
+    /*
+     * The simplest edge there is, and it was the broken one. `clearTurns` returns
+     * a degenerate Z for a straight line — two turns at the same point — so every
+     * drawn segment was one stub long, the tie for longest went to the first, and
+     * that first is `from → leaving`. The run between the two stub ends is one
+     * segment however many turns the router left along it.
+     */
+    const straight: Design = {
+      ...design(),
+      layout: { api: { x: 0, y: 0 }, db: { x: NODE_FOOTPRINT.width + 96, y: 0 } },
+    };
+    const handles = handlesIn(straight);
+    const [anchor] = pathOf(straight);
+
+    expect(handles).toHaveLength(1);
+    expect(handles[0]?.at).toEqual({ x: (NODE_FOOTPRINT.width + 96) / 2, y: 0 });
+    expect(handles[0]?.at.x).not.toBe(anchor?.x);
+  });
+
+  it("slides a straight edge into a detour rather than a spur", () => {
+    /*
+     * What a human found on a real board: the one handle was on the stub, whose
+     * near corner IS the anchor, so the trim dropped the corner it wrote and the
+     * line went out to the new coordinate and straight back along itself. E9 and
+     * E11 both, on the simplest edge there is.
+     */
+    const straight: Design = {
+      ...design(),
+      layout: { api: { x: 0, y: 0 }, db: { x: NODE_FOOTPRINT.width + 96, y: 0 } },
+    };
+    const handle = handlesIn(straight)[0];
+    if (!handle) throw new Error("a straight edge offered nothing to slide");
+
+    const { via } = viaWithSegmentAt([], handle, 96);
+    const slid = pathOf({ ...straight, routes: { "api-db": { via } } });
+
+    expect(slid.some(({ y }) => y === 96)).toBe(true);
+    expect(doublesBack(slid)).toBe(false);
   });
 
   it("names each segment's own axis, which is the one a drag cannot use", () => {
@@ -212,10 +270,11 @@ describe("sliding a segment", () => {
   });
 
   it("leaves every other waypoint alone", () => {
-    const untouched = [
-      { x: 120, y: 480 },
-      { x: 600, y: 480 },
-    ];
+    // One waypoint, so the tail of the route is still two generated corners. With
+    // two, every run ends on a declared one and replaces it — which is the repair,
+    // not a gap: a run that starts on a waypoint used to insert beside it and
+    // leave the original behind.
+    const untouched = [{ x: 120, y: 480 }];
     const document = design(untouched);
 
     /*
@@ -236,30 +295,42 @@ describe("sliding a segment", () => {
 });
 
 /**
- * A route that is opened always offers something.
+ * A route that is opened offers something, unless there is nothing there.
  *
  * Two cards side by side are joined by segments that are all shorter than the
  * clearance, so opening that route offered nothing at all: the reader asks for
  * the controls, the board says nothing, and the only available reading is that
  * the feature is broken. It was the first thing anybody hit after the mode
  * shipped.
+ *
+ * The floor stops at the stubs. Push the cards close enough that the two stubs
+ * MEET and there is no line between them to slide — every candidate is a stub,
+ * and a stub slid draws a spur rather than a detour. Offering one there is not
+ * the honest answer to the complaint above, it is the complaint's answer given
+ * to a different question.
  */
 describe("a route with no room", () => {
-  const adjacent = (): Design => ({
+  const apart = (gap: number): Design => ({
     ...design(),
-    // Close enough that every segment between them is under the screen clearance.
-    layout: { api: { x: 0, y: 0 }, db: { x: 240, y: 0 } },
+    layout: { api: { x: 0, y: 0 }, db: { x: NODE_FOOTPRINT.width + gap, y: 0 } },
   });
 
   it("still offers one handle, on the longest segment it has", () => {
-    const handles = handlesIn(adjacent());
-
-    expect(handles).toHaveLength(1);
+    // A 24-unit run between the stubs: under the 36-pixel clearance at zoom 1,
+    // so it arrives through the fallback rather than past the filter.
+    expect(handlesIn(apart(72))).toHaveLength(1);
   });
 
   it("offers the roomy ones instead as soon as there are any", () => {
     // The fallback is a floor, not a cap: a route with room gets every segment.
     expect(handlesIn(design()).length).toBeGreaterThan(1);
+  });
+
+  it("offers nothing once the two stubs meet, rather than a stub that draws a spur", () => {
+    // Two stubs of 24 into a 48-unit gap: they land on the same point, and the
+    // whole drawn line is the two stubs. `via` cannot move an anchor, so there is
+    // no coordinate a drag could write that does not double back.
+    expect(handlesIn(apart(ORTHOGONAL_STUB * 2))).toHaveLength(0);
   });
 });
 
@@ -296,7 +367,10 @@ describe("settling a route once the segment is put down", () => {
 
     const returned = slid(document, back, 0);
 
-    expect(returned).toHaveLength(3);
+    // Two entries rather than three: both corners of this run sit ON declared
+    // waypoints now, so the drag replaces them instead of inserting beside one
+    // and stranding it. The settle still has the collinear pair to collapse.
+    expect(returned).toHaveLength(2);
     expect(settledIn(returned)).toEqual([{ x: 360, y: 0 }]);
   });
 
