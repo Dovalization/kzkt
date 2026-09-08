@@ -1,0 +1,86 @@
+# Architecture decision records
+
+One decision per file. A record says what the project decided, why, and what it costs.
+
+The convention matches the one already in use elsewhere in the vault, so a reader who
+knows those knows these.
+
+## What belongs here
+
+A decision belongs here when it meets both tests:
+
+1. **Somebody can reasonably choose otherwise.** A record with no alternative is a
+   description, and a description belongs in `docs/reference/`.
+2. **The reasoning outlives the change.** If nobody will ask "why is it like this" in six
+   months, the commit message is enough.
+
+What does NOT belong here:
+
+| Kind                            | Home              |
+| ------------------------------- | ----------------- |
+| How something works now         | `docs/reference/` |
+| What a phase shipped, and when  | `docs/roadmaps/`  |
+| What is next, and in what order | `ROADMAP.md`      |
+
+## Naming
+
+`NNNN-kebab-slug.md`. The number follows the order in which somebody RECORDS a decision,
+not the order in which they take it. Never reuse a number, and let a retired record keep
+the number it has.
+
+Cite a record by its id — `ADR-0007` — and never by its path. An id survives a move.
+
+## Status
+
+| Status       | Meaning                                                 |
+| ------------ | ------------------------------------------------------- |
+| `proposed`   | Written down, not yet agreed                            |
+| `accepted`   | In force                                                |
+| `superseded` | A later record replaces it. `superseded_by` names which |
+
+**Never delete a superseded record, and never edit one into agreement.** It is the
+evidence that somebody asked the question before, and the reason the answer changed. This
+project reversed six decisions on the record. Each reversal is worth more than the
+decision it replaced.
+
+## Frontmatter
+
+```yaml
+---
+status: accepted
+date: 2026-09-08
+deciders:
+  - Guilherme Doval
+related:
+  - Phase 47
+tags:
+  - board
+  - accessibility
+---
+```
+
+`superseded_by: "ADR-0031"` goes on the retired record. `supersedes: "ADR-0004"` goes on
+the one that replaces it. Write both, so the pair reads from either end.
+
+## Sections
+
+`TEMPLATE.md` has them. In order: **Context**, **Decision**, **Consequences**,
+**Alternatives considered**, **Implementation notes**, **References**.
+
+Only the first three are required. A record with no alternatives fails test 1 above.
+
+## Writing
+
+House style is ASD-STE100 Simplified Technical English, en-GB spelling. The
+`simplifying-technical-english` skill has the rules and a checker.
+
+**Consequences includes the costs.** A record that lists only benefits is advocacy. This
+project's strongest records name the price. Drop-at-the-pointer went with the dock. The
+p50 is understated by 2 to 8 percent. A fresh design carries findings that are artefacts
+of a default.
+
+## Index
+
+| #   | Decision     | Status |
+| --- | ------------ | ------ |
+| —   | _(none yet)_ |        |
