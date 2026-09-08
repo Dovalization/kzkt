@@ -324,7 +324,7 @@ where the row says `node`; the section is in brackets.
 | N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                           | ✓   |
 | N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                              | ✓   |
 | N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                                                | ✓   |
-| E13                     | parked 2026-09-08 — a candidate mark drawn and pointed at the one hand-built board: nothing to draw [board-ux §4]          | —   |
+| E13                     | open at M — a drawn board aims 1 edge in 7 against the corpus's 1 in 30, so the mark has a subject [board-ux §4]           | ✗   |
 | N4a                     | repair decided 2026-09-08 — normalise once at grab, then a snapped delta; not built [board-ux §3]                          | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                        | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                                                            | ✓   |
@@ -400,14 +400,17 @@ hide one.
 3. **N8 keeps aimed sides through a move and discards bends.** The alternative is to keep
    both and let the reader clear them, which is more faithful to P2 and produces routes
    that describe where cards used to be.
-4. ~~**E13 asks for a visible mark on an aimed end.**~~ — **answered 2026-09-08 by looking,
-   and the alternative won.** The mark was built as a candidate and pointed at
-   `placement-testbed`, the one board in this repository somebody drew by hand: not one tick
-   drew, because every bend on it is the router's and 51.2 means a drag no longer pins. So
-   aiming did not become rare enough that a mark stays quiet — it became rare enough that the
-   mark is EMPTY. What that does not settle is whether people would aim deliberately once the
-   gesture is discoverable, which is a fact about a behaviour nobody has yet. Re-ask when a
-   real board carries a pin somebody put there on purpose. `docs/evidence/scope-board-ux.md` §4
+4. **E13 asks for a visible mark on an aimed end.** The alternative was to make aiming so
+   rare that it needs no mark. **Measured 2026-09-08 and the alternative loses:** a candidate
+   was drawn and pointed at `placement-testbed`, the one board here somebody built by hand,
+   and one of its seven edges is aimed at both ends. A drawn board runs four times the
+   corpus's density, so the mark has a subject — and two marks on a seven-edge board is quiet
+   by arithmetic rather than by styling, which is the case for building it. What is still
+   open is what it looks like: the first candidate was a two-pixel tick in the card's own
+   outline colour, and it was quiet enough that its own author read two screenshots as
+   identical. Legible to somebody looking for it is the bar.
+   `docs/evidence/scope-board-ux.md` §4
+
 5. **N6 asks for hysteresis on the side choice.** It buys stability with a cost worth
    stating: two boards with cards in identical positions could draw an edge differently,
    depending on how each got there. Everything else in this file is a pure function of the
