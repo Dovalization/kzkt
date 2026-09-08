@@ -112,7 +112,7 @@ lookup. It was not a port and it was not a lookup.
 **Mechanism words where domain words exist.** `materialise` for opening a working copy,
 `sink` for the thing that binds a document to its repository. Both named the plumbing
 shape rather than the thing, and both survived precisely because plumbing words sound
-technical. If the word does not appear in `docs/strategic-ddd.md`'s glossary and is not
+technical. If the word does not appear in `docs/reference/strategic-ddd.md`'s glossary and is not
 a candidate for it, it is probably a mechanism word.
 
 **A word the architecture is defined against.** `SyncState` named the mirroring design
@@ -133,7 +133,7 @@ Two consequences worth stating separately.
 `git-provider`'s `Repository` is a remote address; `workspace`'s is a repository on a
 disk. Reaching for `Repo` to dodge the overlap makes the naming worse and hides that two
 models met. Alias at the one call site that holds both, and record the pair in
-`docs/strategic-ddd.md`.
+`docs/reference/strategic-ddd.md`.
 
 **A qualifier belongs where the name travels, not where it lives.** `Repository` needs no
 `Local` inside `workspace/`, where nothing else exists. `LocalRepositoryState` earns it,
@@ -732,7 +732,7 @@ Parse failures that can reach a user, log, or API response need route-specific o
 ### Keep Schema Ownership Feature-Local
 
 Each context owns its types, and there is no barrel — `CLAUDE.md` names the
-contexts and `docs/strategic-ddd.md` draws the map. A schema lives with the
+contexts and `docs/reference/strategic-ddd.md` draws the map. A schema lives with the
 thing it describes:
 
 ```txt
@@ -747,7 +747,7 @@ Avoid re-export-only `types` files unless they reduce coupling. Re-exports that 
 
 ### Separate Data From Logic
 
-Pure logic that evaluates data belongs in the context that owns it — see `docs/strategic-ddd.md`.
+Pure logic that evaluates data belongs in the context that owns it — see `docs/reference/strategic-ddd.md`.
 
 If both a context and the UI need display metadata, put it in `src/shared/lib/*` — that is what `colours.ts` is, after five components turned out to be importing it from inside the renderer.
 
@@ -1282,7 +1282,7 @@ src/components/*       -> ALL React, by feature
 src/components/ui/*    -> generic primitives
 ```
 
-Contexts are named in `docs/strategic-ddd.md`. A file belongs to a context when the
+Contexts are named in `docs/reference/strategic-ddd.md`. A file belongs to a context when the
 context owns the decision it encodes, not when it happens to be imported from there.
 
 ### Enforce Import Boundaries

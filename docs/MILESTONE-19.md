@@ -10,7 +10,7 @@ decision in the git-native arc that cannot be taken back.
 **Scoped 2026-08-19. Built 2026-08-19/20 — all five steps done. Gate closed 2026-08-25.** First slice
 of the arc in `docs/GIT-NATIVE.md`. Depended on nothing unshipped.
 
-`docs/FORMAT.md` is the spec. `packages/kzkt/src/design/format/` holds `document.ts`,
+`docs/reference/FORMAT.md` is the spec. `packages/kzkt/src/design/format/` holds `document.ts`,
 `text.ts`, `positions.ts`, `migrate.ts`, `checks.ts`, `errors.ts` and `discover.ts`;
 `Design` has lost its `id`; the golden corpus is `tests/format/golden/`.
 
@@ -325,7 +325,7 @@ src/design/format/
   migrate.ts      The version chain, and failing by name.
   checks.ts       Secret-shaped keys, non-finite numbers, unknown versions.
   errors.ts       Typed failures — every one names a file and a path.
-docs/FORMAT.md    The spec. Public, and outlives this milestone.
+docs/reference/FORMAT.md    The spec. Public, and outlives this milestone.
 tests/format/     Round-trip properties, golden files, migration fixtures.
 ```
 
@@ -333,7 +333,7 @@ tests/format/     Round-trip properties, golden files, migration fixtures.
 
 ### Step 0 — the spec, written down first
 
-`docs/FORMAT.md`: the three files and their names, the id-keyed mapping and why, field
+`docs/reference/FORMAT.md`: the three files and their names, the id-keyed mapping and why, field
 order, the versioning rules, what a consumer may assume and what it may not, and the
 compatibility promise. Written BEFORE the code, because a format described by its
 implementation is a format nobody else can implement — and the arc's whole premise is
@@ -385,7 +385,7 @@ not, and one thing to carry to step 3.
 has to mean is that TWO libraries agree, since the arc's premise is that the CLI and the
 app implement one format. `yaml` writes the string `yes` unquoted — correct under YAML
 1.2's core schema, and read as `true` by the YAML 1.1 readers that are most of them
-outside JavaScript. So the quoting rule is ours (`docs/FORMAT.md` §4.7) and enforced per
+outside JavaScript. So the quoting rule is ours (`docs/reference/FORMAT.md` §4.7) and enforced per
 scalar, rather than inherited from whatever the library thinks is necessary. A block
 scalar is likewise only reachable when no line needs whitespace it cannot keep: a trailing
 space inside one survives the round trip and breaks §4.1, so it falls through to quoting.
@@ -473,7 +473,7 @@ are byte-stable across runs and across machines. `pnpm check`, `pnpm test`,
 **Done 2026-08-20.** All three hold, and the interesting half of this step was the word
 list.
 
-**The secret check needed two tiers, and the corpus is why.** `docs/FORMAT.md` shipped a
+**The secret check needed two tiers, and the corpus is why.** `docs/reference/FORMAT.md` shipped a
 single substring list containing `token` and — implicitly, through `apikey` — the shape of
 `key`. Implementing it against the registry found `keySkew`, a real param on `cache.redis`,
 and the obvious near-miss beside it: `tokenBucketSize` is what a rate limiter would declare,
@@ -557,7 +557,7 @@ a tree over HTTP rather than off a disk anyway.
 
 What survives is the half that is genuinely ours: given a listing of paths and their
 contents, decide which are designs and pair each with its sidecars. That is pure, it is
-`docs/FORMAT.md` §2, and it has no caller until Phase 23 walks a working tree or Phase 30
+`docs/reference/FORMAT.md` §2, and it has no caller until Phase 23 walks a working tree or Phase 30
 reads a repository.
 
 Three ways to settle it, and the gate should pick one rather than leaving the module in a

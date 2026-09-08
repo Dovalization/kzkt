@@ -32,7 +32,7 @@ all — and it is already losing keys silently, today, on the build we ship.
 `design/format/migrate.ts` already carries the whole apparatus: `DESIGN_SCHEMA` at `latest: 2`, a
 `migrations` chain keyed by the version each step migrates FROM, `oldestReadable` as a
 subtraction over it, `UnsupportedVersionError` for a file this build is too old to read, and
-`migratedFrom` on the parse result so a migration is never silent. `docs/FORMAT.md` §8 states the
+`migratedFrom` on the parse result so a migration is never silent. `docs/reference/FORMAT.md` §8 states the
 four rules those implement.
 
 It even handles the one case a chain cannot. `@1 → @2` is not a document migration — `@1` was
@@ -93,7 +93,7 @@ guard was put on the values and not on the shape holding them.
 This is the part that makes it a format question rather than a validation one. An unknown key has
 two possible causes — a typo, and a file written by a newer `kzkt` — and the right response
 differs: name the typo, versus say "this file was written for a newer kzkt, upgrade". **Nothing in
-the file distinguishes them.** That is precisely what `docs/FORMAT.md` §8 rule 2 exists for on the
+the file distinguishes them.** That is precisely what `docs/reference/FORMAT.md` §8 rule 2 exists for on the
 design side: an unknown newer version must fail BY NAME rather than as a heap of validation
 issues, because the reader is somebody whose colleague upgraded first.
 

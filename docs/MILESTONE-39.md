@@ -184,7 +184,7 @@ change while claiming to have merged it.
 **Not pull requests.** `docs/GIT-NATIVE.md` has "design and infra in one pull request" as Phase 42,
 after 41. This is the thing that makes a PR possible to reason about, not the PR.
 
-**Not multi-file.** A design is one file (`docs/FORMAT.md`). A conflict is between two versions of
+**Not multi-file.** A design is one file (`docs/reference/FORMAT.md`). A conflict is between two versions of
 that file, which is the whole reason a two-design comparison is sufficient here and would not be
 in a source tree.
 

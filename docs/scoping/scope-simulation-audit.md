@@ -3,7 +3,7 @@
 The queueing model stopped assuming one server in `bee2fab`, the largest move the solver has
 taken. Before building on it, every load-bearing module of the simulation was read against its
 own reasoning: is each choice stated, is the stated reason sound, is each limitation on the
-record, and does the code do what its comment says. `docs/MODEL.md` is the durable result — the
+record, and does the code do what its comment says. `docs/reference/MODEL.md` is the durable result — the
 choices, their reasons, and their limits in one place. This file is the evidence: what was
 measured, what was found, and the decisions that are now waiting.
 
@@ -50,7 +50,7 @@ multiplicative form overstates the p99 (1.38 against 1.11, +24%) and **understat
 (1.38 against 1.50, −8%).
 
 So the comment paired the right conclusion with the mechanism from the other regime. Three
-things follow and are now in `docs/MODEL.md` §2.3: the `Cs²` floor is what keeps the corpus safe
+things follow and are now in `docs/reference/MODEL.md` §2.3: the `Cs²` floor is what keeps the corpus safe
 at c = 1; the p50 is understated by 2–8% at ρ ≥ 0.9 on wide components, the first number in the
 model known to err in the unsafe direction; and the additive column is why the obvious fix is
 not one — at one server it understates the p99 by 3.5×. The right form is the quantile of a sum,

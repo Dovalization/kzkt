@@ -870,7 +870,7 @@ blocked on container authoring.
 - **Multi-class workloads**, and therefore `cache.on-write-path`
 - **Circuit breakers, retry budgets, fallbacks** — Phase 5, unchanged
 - **Scenarios, beats, grading** — Phase 4, unchanged
-- **Hedging findings by confidence tier.** `docs/SCHEMA.md` floats down-weighting a finding
+- **Hedging findings by confidence tier.** `docs/reference/SCHEMA.md` floats down-weighting a finding
   whose capacity number is only an `estimate`. Real, and not now
 
 ## The check at the end — ANSWERED YES, 2026-08-02

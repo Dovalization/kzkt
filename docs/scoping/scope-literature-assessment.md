@@ -5,7 +5,7 @@ answering §3's eight challenges, and it withdrew a citation, relabelled another
 headline recommendation. Read §6 before acting on §5._
 
 The first outside research this project has commissioned on the solver. A dossier was written
-from `docs/MODEL.md`, the audit and the queueing note — the product constraints, the maths with
+from `docs/reference/MODEL.md`, the audit and the queueing note — the product constraints, the maths with
 formulas, the declared limitations, the known defects, and the in-house measurements — and put to
 a research agent with fifteen ranked questions. The report is
 `compass_artifact_wf-36a92f12…_text_markdown.md`, kept beside this note.
@@ -338,7 +338,7 @@ inaccurate for typical x values of interest"_ — which is the region we read, n
 **No published study gives a σ-indexed quantile at which the log-normal waiting-time tail departs
 from exponential behaviour.** Our corpus runs σ ≈ 0.5–0.8 (p99/p50 of 3.3 to 6) and the literature
 is silent exactly there. Both closed-form tail routes are therefore unsupported in our regime, which
-is the second independent confirmation of §2.1's note in `docs/MODEL.md` that
+is the second independent confirmation of §2.1's note in `docs/reference/MODEL.md` that
 `tests/queueing-closed-form.test.ts` is the only instrument.
 
 ### 6c. Q12 is confirmed on both counts, and the derivation appears to be novel

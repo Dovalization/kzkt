@@ -54,4 +54,4 @@ ESLint enforces it, over packages as well as folders.
 ## References
 
 - `eslint.config.ts` holds the fence.
-- `docs/strategic-ddd.md` names the contexts.
+- `docs/reference/strategic-ddd.md` names the contexts.

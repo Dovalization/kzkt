@@ -311,8 +311,8 @@ key to sort on, and order may itself be meaningful.
 
 ## Build order
 
-**Sequencing and status live in [`ROADMAP.md`](../ROADMAP.md)**, and the reasoning behind
-the order in [`DESIGN.md`](./DESIGN.md) §7. This file used to carry a five-step list of
+**Sequencing and status live in [`ROADMAP.md`](../../ROADMAP.md)**, and the reasoning behind
+the order in [`DESIGN.md`](../DESIGN.md) §7. This file used to carry a five-step list of
 its own, which is one more place for the plan to drift out of step with itself.
 
 Phases 1 and 2 are the differentiated part. Everything after is table stakes.

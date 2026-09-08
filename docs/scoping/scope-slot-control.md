@@ -366,7 +366,7 @@ fix and all of them worth knowing before the first one is reported as new.
   `CLAUDE.md`'s rule — do not remove the only thing that can contradict a visual channel —
   cuts the other way here: there is nothing to remove, because nothing was ever drawn.
   Smallest candidate: the end discs a selected edge already draws, filled when that end is
-  pinned. `docs/UI.md` owns the answer.
+  pinned. `docs/reference/UI.md` owns the answer.
 
 ## 8. Alternatives that were considered
 

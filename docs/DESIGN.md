@@ -4,7 +4,7 @@
 the date it was taken, and the ones that were reversed say so rather than being edited away.
 The body is current; §1's framing is the original and is kept as written.
 **Last updated:** 25 August 2026 (drafted 30 July 2026)
-**Companion docs:** [`SCHEMA.md`](./SCHEMA.md),
+**Companion docs:** [`SCHEMA.md`](./reference/SCHEMA.md),
 [`packages/kzkt/src/design/design.ts`](../packages/kzkt/src/design/design.ts),
 [`GIT-NATIVE.md`](./GIT-NATIVE.md), `packages/kzkt/registry/`
 
@@ -337,7 +337,7 @@ axis §2 already ranks first: your own system, your own numbers.
 
 ## 3. Schema
 
-Full spec in [`SCHEMA.md`](./SCHEMA.md); schema in [`src/design/design.ts`](../src/design/design.ts) — each context owns its own types, and there is no barrel.
+Full spec in [`SCHEMA.md`](./reference/SCHEMA.md); schema in [`src/design/design.ts`](../src/design/design.ts) — each context owns its own types, and there is no barrel.
 
 Four schema files — three registry entries contributors write (`ComponentDef`, `Rule`,
 `Scenario`) and one design the user authors (`Design`). All plain data, all diffable, none
@@ -431,7 +431,7 @@ Notable decisions:
   that boundary sharp stops LLM plausibility leaking into the numbers.
 - **`keySkew`** on sharded datastores — makes "just add replicas" visibly fail, up to
   the shard count. Past it each partition gains a copy and machines start counting
-  again; `docs/SCHEMA.md` has the correction and why two earlier formulas could not
+  again; `docs/reference/SCHEMA.md` has the correction and why two earlier formulas could not
   express it.
 - **Groups carry tags** (`deployment`, `trust_zone`, `ownership`, `logical` suggested,
   never exhaustive). An untagged group is a rectangle. Half the interesting checks need
@@ -648,9 +648,9 @@ Also from day one: the solver emits a `Derivation` per node — equation, named 
 contributing upstream edges — not just the final number. Retrofitting means re-running
 instrumented, and by then trace and computation have drifted.
 
-### Art direction — SUPERSEDED by `docs/UI.md`
+### Art direction — SUPERSEDED by `docs/reference/UI.md`
 
-> **`docs/UI.md` is canonical for the visual language.** This section is kept because it
+> **`docs/reference/UI.md` is canonical for the visual language.** This section is kept because it
 > records the reasoning that chose vector over isometric and pixel art, which still holds —
 > but **its camera decision is dead.** It says "DECIDED: pitched, not flat top-down" and lists
 > three consequences as "all now live": a grid converging to a vanishing point, tilted group

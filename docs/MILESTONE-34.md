@@ -167,7 +167,7 @@ script is an ordinary repository-backed design when it arrives.
 
 ### `meta.writtenBy` says nothing, because the commits say it instead
 
-**Nothing is stamped into the file.** `docs/FORMAT.md` §5.2 reserves `writtenBy` and
+**Nothing is stamped into the file.** `docs/reference/FORMAT.md` §5.2 reserves `writtenBy` and
 `migratedFrom` for a SCHEMA migration (§8.4) — `sdc/design@1 → @2` — and these designs never
 changed format. A file claiming one would make the two provenances indistinguishable to the
 reader the stamp exists for, which is worse than not answering.

@@ -116,7 +116,7 @@ say about it — `orders-records` retries with no timeout, so a slow datastore i
 retried after an unbounded wait. Block style throughout and no flow mappings is
 the format's own rule, not a preference: `kzkt fmt` writes exactly this.
 
-[`docs/FORMAT.md`](./docs/FORMAT.md) is the format, normatively. It is public
+[`docs/reference/FORMAT.md`](./docs/reference/FORMAT.md) is the format, normatively. It is public
 API: files in this format live in repositories that outlive the build that wrote
 them, so a field named wrong is named wrong for years.
 
@@ -261,19 +261,19 @@ contains segments; segments are traffic.
 
 ## Documents
 
-| File                      | Authority                                                     |
-| ------------------------- | ------------------------------------------------------------- |
-| `docs/FORMAT.md`          | **The file format, normatively.** Public API.                 |
-| `docs/strategic-ddd.md`   | **Canonical for structure.** Contexts, subdomains, glossary.  |
-| `docs/SCHEMA.md`          | How the schema works and why. Read before changing the types. |
-| `docs/DESIGN.md`          | Product rationale, competitive context, rejected options.     |
-| `docs/GIT-NATIVE.md`      | The git-native arc — the direction the roadmap now serves.    |
-| `ROADMAP.md`              | **Sequencing and status.** Phases, and what is locked.        |
-| `DEVLOG.md`               | Narrative log, one entry per phase, written as it happens.    |
-| `docs/MILESTONE-*.md`     | One phase each, in detail, with acceptance criteria.          |
-| `CLAUDE.md`               | Invariants, stack, conventions, what not to do.               |
-| `code-style.md`           | TypeScript, React and Next conventions. Binding.              |
-| `packages/kzkt/registry/` | Real files that parse. Keep them valid — they are the corpus. |
+| File                              | Authority                                                     |
+| --------------------------------- | ------------------------------------------------------------- |
+| `docs/reference/FORMAT.md`        | **The file format, normatively.** Public API.                 |
+| `docs/reference/strategic-ddd.md` | **Canonical for structure.** Contexts, subdomains, glossary.  |
+| `docs/reference/SCHEMA.md`        | How the schema works and why. Read before changing the types. |
+| `docs/DESIGN.md`                  | Product rationale, competitive context, rejected options.     |
+| `docs/GIT-NATIVE.md`              | The git-native arc — the direction the roadmap now serves.    |
+| `ROADMAP.md`                      | **Sequencing and status.** Phases, and what is locked.        |
+| `DEVLOG.md`                       | Narrative log, one entry per phase, written as it happens.    |
+| `docs/MILESTONE-*.md`             | One phase each, in detail, with acceptance criteria.          |
+| `CLAUDE.md`                       | Invariants, stack, conventions, what not to do.               |
+| `code-style.md`                   | TypeScript, React and Next conventions. Binding.              |
+| `packages/kzkt/registry/`         | Real files that parse. Keep them valid — they are the corpus. |
 
 `docs/DESIGN.md` records decisions **and the reasoning behind them**, including
 options considered and rejected. If something looks arbitrary, the rationale is

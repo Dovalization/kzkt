@@ -187,7 +187,7 @@ first for a reason beyond its own worth: 2.2 depends on it, it uses a primitive 
 and it closes a gap our own solver documents against itself.
 
 Every item here moves solver numbers, so each one is a sign-off gate before it lands, and each needs
-its error re-measured across the registry the way `docs/MODEL.md` §2 records the congestion factor's.
+its error re-measured across the registry the way `docs/reference/MODEL.md` §2 records the congestion factor's.
 
 ---
 

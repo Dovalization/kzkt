@@ -5,7 +5,7 @@ multiply back on itself until the design either settles somewhere terrible or do
 settle at all.
 
 This is where propagation stops being a forward pass. `docs/DESIGN.md` §4 and
-`docs/SCHEMA.md` both state it the same way:
+`docs/reference/SCHEMA.md` both state it the same way:
 
 ```
 attempted(e) = base(e) × (1 + expectedRetries(e, failureRate(target)))

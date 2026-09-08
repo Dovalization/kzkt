@@ -427,7 +427,7 @@ loud tone, because `unpushed` reads "committed here, and nowhere else" and with 
 is no somewhere.
 
 **A repository holds MANY designs — asked and confirmed 2026-08-26.** It was already true
-everywhere except the one place it mattered: a design's identity is its path (`docs/FORMAT.md`
+everywhere except the one place it mattered: a design's identity is its path (`docs/reference/FORMAT.md`
 §3), `discoverDesigns` returns a list, the repository page lists them, and the wedge depends on
 it — designs live beside the code they describe, and a service repository holds a few.
 
@@ -537,7 +537,7 @@ arrives as `Add design: Search read path`, authored as the user.
   rule `git-provider/tree.ts` already states in those words.
 
   Listing counts `*.design.yaml` by NAME, which is cheap and is what the format makes
-  meaningful — `docs/FORMAT.md` §3 puts a design's identity in its path. Deciding by CONTENT
+  meaningful — `docs/reference/FORMAT.md` §3 puts a design's identity in its path. Deciding by CONTENT
   is `discoverDesigns`' job and costs a read of every file in every repository to draw a list.
   A file that turns out not to parse is discovered where it is opened, and `LocalDesign`
   already answers that with a state of its own rather than an empty canvas.

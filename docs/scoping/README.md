@@ -121,7 +121,7 @@ reasoning, once, after its largest change.** Dated 2026-09-01, the day `bee2fab`
 congestion assuming one server. Four passes over four slices — the queueing closed form and the
 drain it composes with, the node, the edge, and propagation — each asking whether every choice
 is stated, whether the stated reason is sound, whether every limitation is on the record, and
-whether the code does what its comment says. Its durable product is `docs/MODEL.md`, which is
+whether the code does what its comment says. Its durable product is `docs/reference/MODEL.md`, which is
 canonical for what the solver models; this file is the evidence. Kept for the measurement that
 found `walk.ts` explaining a right number with the mechanism from the wrong regime, for the
 per-component table showing every scenario stepping at the shed threshold, for two findings in
@@ -133,7 +133,7 @@ landed: a node that read `shedding` while serving every request, found by openin
 same size.
 
 **`scope-literature-assessment.md` is the eleventh kind: the model put to the outside, and the
-answer read back against the code.** Dated 2026-09-02. A dossier built from `docs/MODEL.md`, the
+answer read back against the code.** Dated 2026-09-02. A dossier built from `docs/reference/MODEL.md`, the
 audit and the queueing note — the maths with its formulas, the declared limitations, the known
 defects and the in-house measurements — went to a research agent with fifteen ranked questions,
 and the report is kept beside this file. Its headline is that nothing in the dossier's
@@ -163,7 +163,7 @@ published derives the open fraction that way. A report worth arguing with twice.
 **`scope-competitor-model.md` is the twelfth kind: a competitor's engine audited in our own
 document's shape.** Dated 2026-09-02. `another project` is MIT, ten days old, 943 stars, and
 does what this project does with a discrete-event simulator instead of a closed form — so its
-engine is read here the way `docs/MODEL.md` reads ours, choice by choice, to find out what the
+engine is read here the way `docs/reference/MODEL.md` reads ours, choice by choice, to find out what the
 other answer to the same question looks like. Kept for three things. The convergences, which are
 the strongest evidence either project has that a choice is right: the slowest child sets the wait,
 a retry is real load on its target, arrivals are Poisson, and a breaker needs a minimum sample
@@ -180,7 +180,7 @@ compound, and a per-request key that lets a whole chain agree which record it to
 terms, with no comparison in it at all.** Dated 2026-09-02. `scope-competitor-model.md` reads their
 engine against ours choice by choice, which is the right shape for deciding what to argue about and
 the wrong shape for answering "how do they model things" — a reader after the second question has to
-subtract us from every paragraph. This one answers it directly, in `docs/MODEL.md`'s sections, and
+subtract us from every paragraph. This one answers it directly, in `docs/reference/MODEL.md`'s sections, and
 it closes the gaps that document's §9 admitted: the five `behaviour-*.ts` modules, the heap, and
 every test file. Kept for three things. **The archetype system**, which is the largest part of their
 engine and the easiest to underestimate — 33 node kinds, each carrying a mechanism no other kind has,

@@ -49,7 +49,7 @@ comments: the registry is _"handed in, never loaded here"_; the renderer _"never
 a second opinion about which finding matters most — the layer that owns the document
 resolves it, the renderer draws what it is handed."_
 
-Swappable by design, with its own doc (`docs/pixi-notes.md`), its own lint rule (BD001) and
+Swappable by design, with its own doc (`docs/reference/pixi-notes.md`), its own lint rule (BD001) and
 its own two-mode machinery — dirty-set while editing, ticker while simulating. Board keeps
 the spatial _model_; Render is a different technology consuming a published language.
 
@@ -159,34 +159,34 @@ an import instead of a shared file. Design depends on Simulation, deliberately a
 One term, one meaning. Several of these were renamed once already; the rename is recorded
 so the old word is not reintroduced by someone reading older code.
 
-| Term                | Meaning                                                                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Design**          | The document the user authors — nodes, edges, params. Was `Scene` until 2026-08-05.                                                                      |
-| **Scene**           | A screen you are on: menu, draft, scenario, design. Never the document.                                                                                  |
-| **Draft**           | The anonymous local design at `/draft`. Not "sandbox".                                                                                                   |
-| **Scenario**        | A problem: brief, requirements, workload, SLOs, and optionally a starter.                                                                                |
-| **Starter**         | The system a scenario hands you, already running and already misbehaving. `ScenarioDesignStarter`. Absent means the board opens on the entry node alone. |
-| **Attempt**         | One submission of a scenario: a design, its workload, its traffic factor, a timestamp. **Never a result** — `solve()` is pure, so it re-derives.         |
-| **Archetype**       | One of seven behaviours the solver implements. Contributors set numbers; they never write behaviour (invariant 9).                                       |
-| **Component**       | A contributed `ComponentDefinition` — what a block _is_. Not a React component, which is why React lives in `components/` and this does not.             |
-| **Rule**            | A contributed static check over a design and its solve. Produces a **Finding**.                                                                          |
-| **Finding**         | What a rule says about a design. Ranked, and withheld inside an unsubmitted scenario.                                                                    |
-| **Derivation**      | The solver's working for one node — equation, named terms, contributing edges. Not just the answer.                                                      |
-| **Workload**        | The load pinned to a solve. Not part of the design (invariant 4) and not part of the scenario either.                                                    |
-| **Traffic segment** | One stream within a workload, with a `kind` of read or write. An open set; rules key on `kind`, never on `id`.                                           |
-| **Traffic factor**  | The slider. Multiplies share-based segments and leaves absolute ones alone.                                                                              |
-| **SLO / Objective** | A checkable threshold the quest log grades live. Distinct from a **Requirement**, which is prose and is never ticked.                                    |
-| **Fixed point**     | Where the retry loop settles. `SolveStatus` says whether it got there.                                                                                   |
-| **Amplification**   | Attempted calls over base calls on an edge. `1` is a call tried once.                                                                                    |
-| **Skew penalty**    | How many times over an even key would out-serve this one. Pairs with `utilisation` to ask about the gap.                                                 |
-| **Model limit**     | Something the solver ignores on every design, forever. Printed where it is relevant, never in the findings list.                                         |
-| **Confidence tier** | `rule_of_thumb` / `estimate` / `measured` on a capacity number. Required — an uncited number fails the build.                                            |
-| **Design path**     | A design's identity: its file path without `.design.yaml`. `systems/checkout.design.yaml` is the design `systems/checkout`. `docs/FORMAT.md` §3.         |
-| **Workspace**       | A set of repositories somebody works across — VS Code's sense of the word, not a screen. One filesystem, one directory per repository.                   |
-| **Working tree**    | The files of a repository as they are on disk. Never shortened to "tree": a **tree** in git is an object type, and this context talks about both.        |
-| **Working copy**    | A local repository standing in for a remote one. Invariant 12's word — "a working copy and its remote are ONE home, not two".                            |
-| **Change**          | One path that differs between the working tree and the last commit: added, modified or deleted. Never "diff", which means the design comparison.         |
-| **Home**            | Where a design lives: Postgres, or a git repository. Exactly one at a time (invariant 12). A working copy and its remote are one home, not two.          |
+| Term                | Meaning                                                                                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Design**          | The document the user authors — nodes, edges, params. Was `Scene` until 2026-08-05.                                                                        |
+| **Scene**           | A screen you are on: menu, draft, scenario, design. Never the document.                                                                                    |
+| **Draft**           | The anonymous local design at `/draft`. Not "sandbox".                                                                                                     |
+| **Scenario**        | A problem: brief, requirements, workload, SLOs, and optionally a starter.                                                                                  |
+| **Starter**         | The system a scenario hands you, already running and already misbehaving. `ScenarioDesignStarter`. Absent means the board opens on the entry node alone.   |
+| **Attempt**         | One submission of a scenario: a design, its workload, its traffic factor, a timestamp. **Never a result** — `solve()` is pure, so it re-derives.           |
+| **Archetype**       | One of seven behaviours the solver implements. Contributors set numbers; they never write behaviour (invariant 9).                                         |
+| **Component**       | A contributed `ComponentDefinition` — what a block _is_. Not a React component, which is why React lives in `components/` and this does not.               |
+| **Rule**            | A contributed static check over a design and its solve. Produces a **Finding**.                                                                            |
+| **Finding**         | What a rule says about a design. Ranked, and withheld inside an unsubmitted scenario.                                                                      |
+| **Derivation**      | The solver's working for one node — equation, named terms, contributing edges. Not just the answer.                                                        |
+| **Workload**        | The load pinned to a solve. Not part of the design (invariant 4) and not part of the scenario either.                                                      |
+| **Traffic segment** | One stream within a workload, with a `kind` of read or write. An open set; rules key on `kind`, never on `id`.                                             |
+| **Traffic factor**  | The slider. Multiplies share-based segments and leaves absolute ones alone.                                                                                |
+| **SLO / Objective** | A checkable threshold the quest log grades live. Distinct from a **Requirement**, which is prose and is never ticked.                                      |
+| **Fixed point**     | Where the retry loop settles. `SolveStatus` says whether it got there.                                                                                     |
+| **Amplification**   | Attempted calls over base calls on an edge. `1` is a call tried once.                                                                                      |
+| **Skew penalty**    | How many times over an even key would out-serve this one. Pairs with `utilisation` to ask about the gap.                                                   |
+| **Model limit**     | Something the solver ignores on every design, forever. Printed where it is relevant, never in the findings list.                                           |
+| **Confidence tier** | `rule_of_thumb` / `estimate` / `measured` on a capacity number. Required — an uncited number fails the build.                                              |
+| **Design path**     | A design's identity: its file path without `.design.yaml`. `systems/checkout.design.yaml` is the design `systems/checkout`. `docs/reference/FORMAT.md` §3. |
+| **Workspace**       | A set of repositories somebody works across — VS Code's sense of the word, not a screen. One filesystem, one directory per repository.                     |
+| **Working tree**    | The files of a repository as they are on disk. Never shortened to "tree": a **tree** in git is an object type, and this context talks about both.          |
+| **Working copy**    | A local repository standing in for a remote one. Invariant 12's word — "a working copy and its remote are ONE home, not two".                              |
+| **Change**          | One path that differs between the working tree and the last commit: added, modified or deleted. Never "diff", which means the design comparison.           |
+| **Home**            | Where a design lives: Postgres, or a git repository. Exactly one at a time (invariant 12). A working copy and its remote are one home, not two.            |
 
 ### Cross-boundary term alignment
 

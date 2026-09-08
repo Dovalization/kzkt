@@ -467,5 +467,5 @@ recorded there with measurements: the mean-derived factor applied to both quanti
 explained in `walk.ts` with the mechanism from the wrong regime — at wide parallelism the
 distribution narrows rather than widens, so the p99 is overstated and the **p50 understated by
 2–8% at ρ ≥ 0.9**, the first number in the model known to err in the unsafe direction — and the
-drain branch above. `docs/MODEL.md` §2 is now the canonical statement of the congestion model;
+drain branch above. `docs/reference/MODEL.md` §2 is now the canonical statement of the congestion model;
 this file stays as the record of how it was arrived at.

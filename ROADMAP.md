@@ -340,7 +340,7 @@ rather than only as a predicate.
 **`src/` was reorganised into bounded contexts.** Not scope creep so much as a debt this
 phase kept tripping over: `engine/` was 23 files of which 12 were board geometry, and
 `lib/` was six unrelated things in twelve. Six contexts now — Simulation, Design, Board,
-Render, Scenario, Registry — over a `shared/` that is not one, with `docs/strategic-ddd.md`
+Render, Scenario, Registry — over a `shared/` that is not one, with `docs/reference/strategic-ddd.md`
 as the canonical description and the boundaries enforced over packages as well as folders.
 
 The move paid for itself in defects rather than in tidiness: a renderer that appeared to
@@ -442,7 +442,7 @@ particular order, and this one's scope turned out to be as small as it looked.
 An async edge was invisible to the latency and failure walk entirely, unconditionally —
 right for fire-and-forget, wrong for a caller that genuinely waits on a reply over a
 queue. The schema's own comment on `EdgeState.callerWaitMs` already named the gap, and
-`docs/DESIGN.md`/`docs/SCHEMA.md` had independently proposed the same fix before this
+`docs/DESIGN.md`/`docs/reference/SCHEMA.md` had independently proposed the same fix before this
 phase existed to build it: `Edge.awaited`. Load was already blind to `mode` entirely, so
 the whole change was widening which edges the walk treats as children — one filter, and
 the existing recursive walk did latency, failure inheritance and critical-path marking
@@ -1112,7 +1112,7 @@ which is what put the teaching within reach of a keyboard at all.
 ### Phase 19 — the file format, which is public API
 
 **Built 2026-08-19/20, at the gate.** Full breakdown in `docs/MILESTONE-19.md`; the format
-itself is `docs/FORMAT.md`, which outlives the milestone and is the thing to read before
+itself is `docs/reference/FORMAT.md`, which outlives the milestone and is the thing to read before
 changing what a file says.
 
 A design becomes three files in a directory — `design.yaml`, `layout.yaml`, `workload.yaml` —
@@ -1135,7 +1135,7 @@ order is code-unit, not `localeCompare`**, which is locale-sensitive and so cann
 rule. And **the secret-key check needed two tiers**: a substring match on `key` refuses
 `keySkew`, a real param on a shipped component, and a refusal blocks a save.
 
-Six decisions the spec took beyond the milestone are listed in `docs/FORMAT.md` §12. Two
+Six decisions the spec took beyond the milestone are listed in `docs/reference/FORMAT.md` §12. Two
 questions are open at the gate — a profile's segment override that names nothing, and where
 `discover.ts` belongs, since `src/design/**` is fenced against `node:*` and cannot walk a
 directory at all.
@@ -1380,7 +1380,7 @@ discarding that at the moment it finally becomes a git history would throw away 
 makes this better than an export. `created_at` becomes the commit date, and an undo becomes a
 commit that says it undid something, because that is what happened.
 
-**Nothing is stamped into the file, because git already has the field.** `docs/FORMAT.md` §5.2
+**Nothing is stamped into the file, because git already has the field.** `docs/reference/FORMAT.md` §5.2
 reserves `meta.writtenBy` for a schema migration and these designs never changed format, so the
 provenance goes where it is a fact about — the commits. The author is the person who made the
 edit; the committer is the script, which is what `git am` and `git rebase` use the split for.
@@ -1936,7 +1936,7 @@ a `batch` of `move`s, so eleven nodes tidy in one undo. Invariant 8 meant no new
 
 **Left open, deliberately.** Edge routing needs a sidecar the format does not have: `layout`
 is keyed by node id, and waypoints need either edge ids in the same record — which assumes one
-id namespace — or a new field. `docs/FORMAT.md` is public API. And whether a rule's verdict may
+id namespace — or a new field. `docs/reference/FORMAT.md` is public API. And whether a rule's verdict may
 share an object with the document's own values stopped being a blocker once the chip was
 dropped; the precedent, for whenever it is asked again, is that `node-badges.ts` already does
 it and orders **by stability**.
@@ -2119,7 +2119,7 @@ transforms one parsed value and `@1` was three FILES, so no transform of the des
 fold in two files it was never handed. The version bump still earns its keep on the other half —
 an `@1` file parses cleanly as a `@2` with its layout and workload silently gone, which is
 exactly what a version exists to refuse. `VersionedSchema.unreadable` shipped instead, so the
-refusal names the remedy, and `docs/FORMAT.md` §11 records that the compatibility promise
+refusal names the remedy, and `docs/reference/FORMAT.md` §11 records that the compatibility promise
 therefore begins at `@2`. The chain is still untested by a real step, and will be until a
 version changes the DOCUMENT — a worse position than the milestone expected and the honest one.
 

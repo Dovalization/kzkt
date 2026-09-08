@@ -229,7 +229,7 @@ Two secondary facts about pins:
 
 - **There is no pin mark.** A pinned end is drawn exactly like an automatic one; the only
   sign is a context-menu row that appears. `scope-slot-control.md` §7 already names this
-  and hands it to `docs/UI.md`. It matters more than it looks, because the two kinds of
+  and hands it to `docs/reference/UI.md`. It matters more than it looks, because the two kinds of
   edge behave differently under every edit above and the reader has no way to sort them.
 - **Nothing ages a pin out.** A side chosen when the target was to the left is still
   honoured after the target is dragged to the right, and the only repairs are a

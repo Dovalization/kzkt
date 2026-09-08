@@ -65,7 +65,7 @@ Three consequences for this slice:
 ### There is no integration layer for an outbound API to sit beside
 
 `src/shared/infra/` is seven flat files: `accounts.ts`, `auth.config.ts`, `auth.ts`,
-`email.ts`, `env.ts`, `prisma.ts`, `redis.ts`. `docs/strategic-ddd.md:55` gives the
+`email.ts`, `env.ts`, `prisma.ts`, `redis.ts`. `docs/reference/strategic-ddd.md:55` gives the
 folder's test — "Talks to the outside world" — so it is the right _kind_ of home, but
 every file there is one concern in one module. A forge adapter is a dozen files.
 
@@ -197,7 +197,7 @@ the durable store**. That is the whole claim.
 The alternative considered and not recommended: putting the adapter in
 `src/shared/infra/forge/`. It is already exempt and `strategic-ddd.md:55` says that folder
 "talks to the outside world" — but every file there is one module for one concern, and the
-context map (`docs/strategic-ddd.md:97`) wants a named context for something this large.
+context map (`docs/reference/strategic-ddd.md:97`) wants a named context for something this large.
 Flag the choice at the milestone; do not take it silently.
 
 Split:

@@ -148,7 +148,7 @@ handle, _and_ guard the frame already executing — and it is not a development-
 concern. Any component that unmounts a canvas hits the same race in production;
 strict mode just makes it fire every single time instead of occasionally.
 
-All four traps are now in `docs/pixi-notes.md`, which deliberately does not
+All four traps are now in `docs/reference/pixi-notes.md`, which deliberately does not
 duplicate the API surface. That belongs to the docs server, which will stay
 current when a hand-written file would rot.
 
@@ -1137,7 +1137,7 @@ parses. Checked before touching anything rather than after: `migrate dev` wanted
 database and failed, so both were hand-written and applied with `migrate deploy`, which
 needs none.
 
-`docs/SCHEMA.md` opened with "Four document kinds" over a table whose own last column
+`docs/reference/SCHEMA.md` opened with "Four document kinds" over a table whose own last column
 contradicted it — three written by contributors, one by the user in the app. Those are not
 one kind of thing, and "document" now means the `Design` alone.
 
@@ -1196,7 +1196,7 @@ simulation engine was mostly drawing maths. `lib/` was six unrelated things in t
 files: registry loading, local persistence, cloud persistence, config, helpers, a cache.
 "Where does this go" had no answer, so new code landed wherever.
 
-Six bounded contexts now, named and mapped in `docs/strategic-ddd.md`: Simulation, Design,
+Six bounded contexts now, named and mapped in `docs/reference/strategic-ddd.md`: Simulation, Design,
 Board, Render, Scenario, Registry, over a `shared/` that is not a context. Each owns its
 schema; the barrel is gone.
 
@@ -2882,7 +2882,7 @@ exists to forbid.
 So the bump stands on its other half, which was always the stronger one, and what shipped is
 `VersionedSchema.unreadable`: a note keyed by a version the chain cannot carry, folded into the
 refusal so it says what the file needs rather than only which versions exist. One entry, `@1`.
-`docs/FORMAT.md` §11 records that the compatibility promise therefore **begins at `@2`** — a
+`docs/reference/FORMAT.md` §11 records that the compatibility promise therefore **begins at `@2`** — a
 promise broken deliberately, on the record, while the format had no users outside this
 repository. The chain is still untested by a real step and will be until a version changes the
 document. That is worse than this phase expected to leave things, and writing a no-op to have
@@ -3163,7 +3163,7 @@ diff between the last two is one line: `replicas: 3` to `replicas: 6`.
 ### Where the provenance went, and why not into the file
 
 The open question was what a replayed design's `meta.writtenBy` should say. The answer is
-nothing. `docs/FORMAT.md` §5.2 reserves it for a SCHEMA migration, and these designs never
+nothing. `docs/reference/FORMAT.md` §5.2 reserves it for a SCHEMA migration, and these designs never
 changed format; a file claiming one would make the two provenances indistinguishable to the
 reader the stamp exists for.
 
@@ -5214,7 +5214,7 @@ It calls `toCapacity` now, and there is one formula.
 **A better lesson than either formula before it.** Replicas relieve a hot partition only once
 there are more of them than partitions: on a four-partition store the second, third and fourth
 machine do nothing for the hot one, and the eighth is the first that gives it a second copy.
-`docs/SCHEMA.md` says `keySkew` "makes 'just add replicas' visibly fail" — true in the range
+`docs/reference/SCHEMA.md` says `keySkew` "makes 'just add replicas' visibly fail" — true in the range
 anyone is in, false past it, and neither earlier formula could express the difference. I asserted
 both unqualified versions during the day before the measurement caught up.
 

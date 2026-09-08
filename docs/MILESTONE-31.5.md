@@ -11,7 +11,7 @@ is written against whatever the format says and writing it twice is the avoidabl
 
 ## Why now, specifically
 
-`docs/FORMAT.md` is public API and the arc treats it as such — "files in user repos live
+`docs/reference/FORMAT.md` is public API and the arc treats it as such — "files in user repos live
 forever; an old CLI meeting a newer file fails by name". That is exactly why this is cheap
 **today** and expensive in a month:
 
@@ -106,7 +106,7 @@ before   systems/checkout/design.yaml   + layout.yaml + workload.yaml
 after    systems/checkout.design.yaml
 ```
 
-`docs/FORMAT.md` §3 says a design's identity is its path; that survives, as **the file path
+`docs/reference/FORMAT.md` §3 says a design's identity is its path; that survives, as **the file path
 without its extension** — `systems/checkout.design.yaml` is the design `systems/checkout`.
 Renaming the file moves the design and git's rename detection carries the history, exactly as
 before.
@@ -139,7 +139,7 @@ its first genuine value.
 >
 > What shipped instead is `VersionedSchema.unreadable` — a note keyed by a version the chain
 > cannot carry, folded into the refusal so it says what the file needs rather than only which
-> versions exist. The one entry is `@1`. `docs/FORMAT.md` §8.3 and §11 record the exception,
+> versions exist. The one entry is `@1`. `docs/reference/FORMAT.md` §8.3 and §11 record the exception,
 > including that it breaks the compatibility promise and that the promise therefore begins at
 > `@2`.
 >

@@ -83,7 +83,7 @@ shippable incrementally, since every existing design has none. **Invariant 11:**
 stays out of `canonicalDesignForm`, exactly as `layout` does, so aiming an edge does not
 change what a design compares as.
 
-`docs/FORMAT.md` documented the field before any code wrote one.
+`docs/reference/FORMAT.md` documented the field before any code wrote one.
 
 ### Commands
 

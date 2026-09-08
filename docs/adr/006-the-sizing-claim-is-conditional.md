@@ -68,7 +68,7 @@ write it. The solver reads it now.
   the model says. Overclaiming loses an engineering team permanently, the first time they
   check a number against reality. That argument got sharper when the disclaimer went, not
   weaker.
-- **What is still wrong stays on the record.** `docs/MODEL.md` §8 is the live
+- **What is still wrong stays on the record.** `docs/reference/MODEL.md` §8 is the live
   list. At wide parallelism the p50 is understated by 2 to 8 percent. That is the first
   number in the model known to err in the unsafe direction.
 
@@ -82,6 +82,6 @@ write it. The solver reads it now.
 
 ## References
 
-- `docs/MODEL.md` is canonical for what the solver models, and its §8 lists what
+- `docs/reference/MODEL.md` is canonical for what the solver models, and its §8 lists what
   is known to be wrong.
 - ADR-002 is the other reversal that was decided with its cost stated rather than hidden.

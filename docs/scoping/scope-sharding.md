@@ -181,7 +181,7 @@ caught it. It calls `toCapacity` now.
 And it produced a better lesson than either formula before it. Replicas relieve a hot partition
 only once there are more of them than partitions: on a four-partition store the second, third and
 fourth machine do nothing for the hot one, and the eighth is the first that gives it a second
-copy. `docs/SCHEMA.md`'s claim for `keySkew` — "makes 'just add replicas' visibly fail" — is true
+copy. `docs/reference/SCHEMA.md`'s claim for `keySkew` — "makes 'just add replicas' visibly fail" — is true
 in the range anyone is in and false past it, and neither earlier formula could say that.
 
 ## 9. Sequence, if this is taken

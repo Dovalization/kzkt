@@ -7,12 +7,12 @@ Four documents say what the board does and what it should do, and none says in w
 fix it. This is the decomposition: what the work is, what it depends on, what it costs, and
 which orderings are forced rather than chosen.
 
-| Source                    | What it contributes                                    |
-| ------------------------- | ------------------------------------------------------ |
-| `scope-edge-placement.md` | seven ranked edge findings, each measured              |
-| `scope-node-placement.md` | five ranked node findings, each measured               |
-| `docs/PLACEMENT.md`       | thirty-five stories; §9 lists the ones the board fails |
-| `docs/UI.md` §2           | the node face direction, decided 2026-09-03            |
+| Source                        | What it contributes                                    |
+| ----------------------------- | ------------------------------------------------------ |
+| `scope-edge-placement.md`     | seven ranked edge findings, each measured              |
+| `scope-node-placement.md`     | five ranked node findings, each measured               |
+| `docs/reference/PLACEMENT.md` | thirty-five stories; §9 lists the ones the board fails |
+| `docs/reference/UI.md` §2     | the node face direction, decided 2026-09-03            |
 
 **The shape: one seam, then three builds that do not depend on each other.** Most findings
 here are two modules disagreeing about what a node occupies or where an edge attaches.
@@ -434,7 +434,7 @@ removed, and `node-geometry.ts:205-215` records six placements with the reason e
 The count goes on the LABEL LINE, in the slot the type icon vacates when the crest takes
 identity — a swap rather than an addition, and the seventh placement. The crest is what makes
 it viable: leading the label line failed as "three things long", and with the icon on the
-card's edge the line is two. `docs/UI.md` §2 has the reasoning.
+card's edge the line is two. `docs/reference/UI.md` §2 has the reasoning.
 
 **The freed row buys the crest, not a fourth figure.** The body budget is fixed by a runtime
 throw, three rows leave about 30 units, and that is very nearly what the crest needs to dip

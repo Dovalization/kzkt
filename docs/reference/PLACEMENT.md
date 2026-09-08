@@ -89,7 +89,7 @@ tidying up afterwards.**
   order to accept a drop (P1).
 - **The test is a minimum CLEARANCE, measured on what is DRAWN.** A card is 192 × 120 and a
   node occupies more than that — the marks below it, and the icon cresting its top edge once
-  the face redesign lands (`docs/UI.md` §2). Two nodes may not overlap and may not come
+  the face redesign lands (`docs/reference/UI.md` §2). Two nodes may not overlap and may not come
   closer than **half a grid step, 12 units**, drawn extent to drawn extent. Touching is as
   bad as overlapping: a board where two cards are one unit apart reads as a mistake.
 - **12 is what the board already produces** _(decided 2026-09-07)_. `layeredLayout` reserves
@@ -341,7 +341,7 @@ drop-on-a-dot pinned nothing on 104 of 109 dots (`a40720d`).
   wrong, and none is satisfied by a figure being right.
 - **Nothing about which components may connect to which.** Invariant 7: `accepts` ranks the
   menu and never blocks a connection, and no story here asks for a refusal.
-- **No shortcuts, no chrome, no colours.** `docs/UI.md` owns the visual language; these are
+- **No shortcuts, no chrome, no colours.** `docs/reference/UI.md` owns the visual language; these are
   about behaviour that would survive a re-skin.
 
 ## 11. The decisions these stories take

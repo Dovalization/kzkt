@@ -50,7 +50,7 @@ by up to half a step in one drag — silently, and with no way back except undo.
 
 At the coarsest step that is half a card width of relative movement, from a gesture that
 said "move these two together". It is a straightforward violation of the first principle in
-`docs/PLACEMENT.md` — the board changed something the reader did not change — and it is the
+`docs/reference/PLACEMENT.md` — the board changed something the reader did not change — and it is the
 kind that is hard to attribute, because the card that jumped is one the reader was holding.
 
 **Reachable today without doing anything unusual.** Authored starter positions are all on
@@ -139,7 +139,7 @@ than nothing. It is a papercut rather than a trap. But it is exactly the kind th
 palette then asks where instead of putting the node there. That is the house precedent for
 what the board does about overlap — **refuse and ask, never push a neighbour aside** — and
 it is the right instinct. It was made the rule for every gesture on 2026-09-07:
-`docs/PLACEMENT.md` N4 forbids an overlapping DROP, keeps the card in hand when one is
+`docs/reference/PLACEMENT.md` N4 forbids an overlapping DROP, keeps the card in hand when one is
 refused, and says why. This section is what that rule costs today, before the reach is
 narrowed to the card.
 
@@ -183,7 +183,7 @@ comment suggests.
 
 ## 7. The clearance a board actually has
 
-`docs/PLACEMENT.md` N4 asks for a minimum distance between nodes, on the drawn extent. This
+`docs/reference/PLACEMENT.md` N4 asks for a minimum distance between nodes, on the drawn extent. This
 is what the board produces today — as authored, as `layeredLayout` computes it, and as it
 LANDS once `movesTo` has snapped it.
 
