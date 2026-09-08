@@ -40,7 +40,7 @@ find it off by 40%, and never open it again. `p50`, `costUnits` and anything res
 network hop were excluded on those grounds, and Phase 46 closed two of the three the same
 week: a hop is priced by `Edge.networkMs`, and a bill moves with the load for a fleet that
 declares `Node.autoscale`. `p50` is still excluded and still overstated by the queueing
-approximation. `ROADMAP.md`, "Reopened once, on the record"; `docs/MILESTONE-46.md` for what
+approximation. ADR-006; `docs/MILESTONE-46.md` for what
 each of the three turned out to be.
 
 **The exclusions that replaced them are weaker and worth stating**, because a limitation
@@ -299,7 +299,7 @@ file format in tooling of their own — a higher bar, presupposing a level of tr
 nothing here has yet, and never subjected to a corpus test the way `Expr` or
 `Matcher.path` were. Whatever open-sourcing is worth doing now rests on credibility and
 portfolio value alone. **Whether that's still reason enough is open** — see
-`CLAUDE.md`, "Open, deliberately".
+ADR-016.
 
 #### The moat argument, three phases of evidence later — 2026-08-02, closed 2026-08-07
 
@@ -445,7 +445,7 @@ rule_of_thumb | estimate`, + optional url/note), scoped to `capacity` only. Moti
   by contribution review more than user trust: `rpsPerReplica: 40000` in a PR is
   unreviewable without one, and an open registry that accepts everything is unreliable.
   Surfaces on request in the derivation panel (§6); hedging findings by tier later.
-- **Share links are a dense export.** ~~With a content hash~~ — the hash was dropped 2026-08-11; see `ROADMAP.md`, "Reopened once, on the record". Sparse storage needs the
+- **Share links are a dense export.** ~~With a content hash~~ — the hash was dropped 2026-08-11; see ADR-004. Sparse storage needs the
   registry, so exports embed the resolved capacity actually used — reproducible forever,
   no infrastructure, and recipients see what the sender saw. Hash covers the canonical
   semantic form with `layout` excluded, which also gives free diff short-circuiting and
@@ -655,7 +655,7 @@ instrumented, and by then trace and computation have drifted.
 > but **its camera decision is dead.** It says "DECIDED: pitched, not flat top-down" and lists
 > three consequences as "all now live": a grid converging to a vanishing point, tilted group
 > planes as literal elevated floors, and zoom as a dolly at constant focal length. The pitched
-> camera went on 2026-08-03 (`ROADMAP.md`, "Reopened once, on the record") and none of the
+> camera went on 2026-08-03 (ADR-002) and none of the
 > three survives. Read the text below as the record of a decision that was reversed, not as a
 > description of the code.
 
@@ -770,7 +770,7 @@ insertion affordance). What's left is answerable better with something running.
 
 _**The 30 July list, kept whole and struck as it was answered** — the same treatment §5 gets,
 and for the same reason: a rationale document that quietly loses its history stops being one.
-`CLAUDE.md`'s "Open, deliberately" is the LIVE list; this is where these started. Read a struck
+`docs/adr/` holds what these settled into; this is where they started. Read a struck
 line for what it was asked about, not for what is open now._
 
 **Schema**

@@ -4,7 +4,7 @@ Assemble a system from typed blocks, connect them, and run traffic through it to
 find structural failures. A tool for real systems, not interview prep — and it
 sizes to the accuracy of the numbers it is given: reasoning on registry
 defaults, sizing on measured ones. _(Reversed from "not a sizing tool" on
-2026-08-31 — see "Reopened once, on the record".)_
+2026-08-31 — see ADR-006.)_
 
 This file owns **sequencing and status**. `docs/DESIGN.md` owns the reasoning
 behind the order; where the two touch, the rationale lives there and the state
@@ -13,297 +13,49 @@ and expanded in `docs/DESIGN.md` §9 — not duplicated here.
 
 Phases 1 and 2 are the differentiated part. Everything after is table stakes.
 
-## Design decisions (locked)
+## Design decisions
 
-Locked means settled with reasoning recorded, not merely current. Reopening one
-is a decision, not a preference — see `docs/DESIGN.md` before relitigating.
+**They live in `docs/adr/`, one per file.** Locked means settled with reasoning recorded,
+not merely current. Reopening one is a decision rather than a preference, and the way to
+reopen it is a new record that supersedes the old one. Never edit a record into agreement.
 
-### Reopened once, on the record
+The direction, in the order it was decided:
 
-**The pitched camera is gone, as of 2026-08-03.** Phase 0 chose a camera pitched
-55° at the board and argued the case at length: the vocabulary it wanted —
-extruded nodes, rim halos, depth fade — is _earned_ by a real vanishing point
-and reads as decoration without one. The argument was sound and the aesthetic
-was never built on it.
+| ADR | Decision                                                                         |
+| --- | -------------------------------------------------------------------------------- |
+| 007 | Real systems, not interview practice                                             |
+| 028 | Git is the substrate, and a design is a file in the user's repository            |
+| 016 | Open everything, split-licensed: Apache-2.0 for the engine, AGPL-3.0 for the app |
+| 017 | The funnel is visual, and the gate is the moat                                   |
 
-What three phases actually produced was flat quads on a converging plane. The
-only thing reading depth was the grid's fade. Meanwhile every reading of the
-board fought the projection: two identical nodes drew at two sizes depending
-where they sat, which is exactly wrong for a tool whose whole job is comparing
-nodes at a glance.
+The engine and the document:
 
-Decided with the cost understood. Extruded faces are no longer expressible —
-there is no side to see from directly above — so the node-anatomy work sketched
-in that direction goes with it. The projection _maths_ is kept rather than
-replaced by an affine transform: it is proven, its inverse is exact and tested,
-and fixing two of its inputs is smaller and more reversible than deleting a
-working camera to write another.
+| ADR | Decision                                                        |
+| --- | --------------------------------------------------------------- |
+| 008 | Seven archetypes, and numbers a reviewer can judge              |
+| 009 | What a design is, and how it changes                            |
+| 010 | `solve()` is pure                                               |
+| 011 | `accepts` ranks, and never forbids                              |
+| 013 | Context boundaries are enforced by the linter                   |
+| 014 | An escape hatch waits until the corpus needs one                |
+| 018 | A breaker is a rule, because a clockless model cannot say "now" |
+| 019 | The headline p99 is a maximum over segments                     |
+| 020 | Cost is dimensionless units, never a currency                   |
 
-**"Not a sizing tool" is retired, as of 2026-08-31, and replaced by a
-conditional claim.** The original stood on its own first page: _"Good enough to
-find single points of failure, retry storms and impossible latency budgets. Not
-good enough to say twelve instances or fourteen — and the UI must never imply
-otherwise."_ It is retired because it stopped describing the tool, not because
-the caution behind it was wrong.
+The board, identity and the rest are 002, 003, 012, 021, 022, 025, 026, 027, 031 and 032.
 
-**The evidence is that it had already stopped being true.** In the two days
-before this entry: the capacity formula was corrected from 48% wrong to 4% wrong
-on a worked example, `retriedWaitMs` was rebuilt against simulation and reported
-mean error falling 8.0% to 2.0%, the write multiplier was proven to be exactly
-the busiest replica's occupancy to twelve decimal places, and `resolveFix`
-computes the smallest replica count that clears a finding — which is the
-"twelve or fourteen" answer, shipped, with a search behind it. Every capacity
-number already carries a `confidence` tier from a four-value enum whose top
-entry is `benchmarked`. That is the apparatus of a tool that expects to be
-checked. Nobody corrects a 2× error for reasoning purposes.
+**Three decisions were reversed, and both halves of each are kept.** That is the point of
+the record: a superseded ADR is the evidence the question was asked before, and the reason
+the answer changed.
 
-**What replaces it is conditional rather than louder.** The accuracy chain has
-two halves and conflating them is what made the original disclaimer look
-necessary. The arithmetic — propagation, fan-out, hit-rate absorption, write
-amplification, the fixed point, the log-normal fit, the retry convolution — is
-measured in single-digit percent. The INPUTS are `rule_of_thumb` figures for a
-generic component and can be an order of magnitude off for any real deployment.
-So the arithmetic was never the limit; the defaults are. The claim:
+| Reversed                               | Superseded by | What changed                                  |
+| -------------------------------------- | ------------- | --------------------------------------------- |
+| 001 a server and an account            | 005           | Phase 1.5 added Postgres. Phase 36 removed it |
+| 023 the edit history is session-only   | 024           | It shipped with "revisit if it bites". It bit |
+| 029 git in the browser is not worth it | 030           | The sha turned out to be makeable             |
 
-> KZKT sizes to the accuracy of the numbers it is given. On registry defaults it
-> reasons — ratios, orderings, what gives way first, and none of those need an
-> accurate absolute. Supply measured figures and the same arithmetic sizes.
-
-The mechanism for saying which is which was already in the schema and unread:
-`provenance: { source: "measured" | "derived" }` on a node's params, written by
-both importers and consumed by nothing. **It is read now** — see the pair's entry
-below. It makes the claim per-figure rather than a global mode: a design where
-the store was measured and the app server guessed can size the store.
-
-**Three things it must never claim, and they are measured rather than
-suspected.** _(All three are fixed as of 2026-08-31; kept as written, with what
-landed recorded under each.)_ `p50` is overstated 15–73% by the M/M/1 factor, recorded in
-`walk.ts` and accepted there because it feeds occupancy rather than the timeout
-rate. ~~`costUnits` is invariant to load — 16.0 at 1x and at 16x — so the traffic
-slider moves latency and errors and never the bill, which is the opposite of how
-an autoscaled system answers traffic.~~ — **built 2026-08-31 as `Node.autoscale`,
-and the entry named the symptom rather than the cause: see the sequencing note
-above.** And a network hop was priced at zero: a
-Dublin-to-Virginia sync chain reported 93.7ms, and so did the same chain in one
-rack.
-
-**That last one was the sharpest, because it made an EXISTING claim false rather
-than a new one unsupported.** "Sync chains that can't meet a latency budget" is
-what the old disclaimer promised the tool was good at, and a cross-region chain
-is the canonical instance of one. Nothing in a `Design` named a region, which
-the deploy entry below observed in 2026-08-19 and filed as a reason not to
-deploy; it was then also the reason the tool could not size a distributed system.
-
-~~**And a network hop is priced at zero.**~~ — **fixed 2026-08-31, the same day,
-as `Edge.networkMs` at `sdc/design@3`.** A three-hop sync chain at 70ms a hop now
-reports 264.9ms against the same chain's 124.9ms in one rack, and the two hops
-are exactly 140ms apart because a constant shifts a distribution without
-stretching it. The interesting half is the interaction rather than the addition:
-the cost is spent INSIDE `timeoutMs` rather than added to it, since a caller's
-timer starts when it sends — so the same chain under a 100ms budget, which is
-fine in one rack, times out 100% of the time across an ocean. That is the
-structural finding, and it was inexpressible the day before.
-
-Two of the three remain, and both are still the flattering direction.
-
-**Decided with the cost understood.** The original's argument does not disappear
-when the disclaimer does — it transfers, and gets sharper: _"they check one
-number against reality, find it off by 40%, and never open it again."_ Under a
-sizing claim the first numbers anyone checks are latency and cost, and both are
-currently wrong in the flattering direction — too fast, too cheap. So the claim
-is sequenced rather than announced: ~~network latency on an edge first, because it
-falsifies something already promised~~ (**built 2026-08-31**); ~~a settable
-`serviceTimeMs` pair second, because a measured tail has nowhere to go today~~
-(**built 2026-08-31**); ~~load-dependent cost third~~ (**built 2026-08-31**).
-All three have landed, so the conditional claim now rests on numbers rather than
-on a promise to fix them.
-
-**The third one was not the change its own entry described.** "`costUnits` is
-invariant to load" was true and the number was RIGHT — a fixed fleet's bill does
-not move with traffic. What was missing was the other mode: every node in every
-design was a fixed fleet, answering a spike by shedding, where most deployments
-answer one by growing. `Node.autoscale` is that mode, opt-in, and the bill
-follows the fleet as a readout — so `docs/MILESTONE-5.md`'s "cost gets no
-opinion about the physics" is untouched.
-
-What it buys is not better numbers. It is that the tier which CANNOT grow stops
-hiding behind the one that can: at 9.5× `ingest.write-path` grows its gateway
-×2→×5 and its API tier ×6→×23, both comfortable, and the single red figure left
-on the board is the event store on the one replica it will always have.
-
-**The pair also made `provenance` real, which the paragraph above had called the
-mechanism for saying which figures are which.** It was declared, written by both
-importers and read by nothing. A trace import now writes the measured pair onto
-the nodes it measured, marks both as `measured`, and the inspector draws a mark
-beside the field — so a design where the store was measured and the app server
-was guessed says so on the face of it, per figure. That was the condition the
-whole claim rests on and it had no user-visible half at all.
-
-`docs/scoping/scope-sharding.md` and the DEVLOG entry for 2026-08-31 carry the
-measurements.
-
-**"No backend in v1" is no longer true.** Phase 0 chose Vite and no server, and
-Phase 1.5 replaced both with Next.js, GitHub sign-in and Postgres. Recording it
-rather than editing it away, because the reasoning matters more than the state:
-
-- The driver was **career, not product.** A browser-only canvas demonstrates
-  frontend and architecture reasoning and no backend, no auth, no data layer.
-  Vite was also inherited from the another project reference rather than chosen.
-- It cost the differentiated bet a weekend. Phase 1 exists to answer _is
-  watching a database saturate fun to poke at?_, and that stayed unanswered
-  while this landed. Decided with that understood.
-- It landed **before Phase 1 step 2** because step 2 is the persistence step,
-  and that is the one piece worth building once against the real target.
-- **Invariant 12 survived intact** and is now enforced rather than documented —
-  see the locked entry below. Had the migration required a login to draw a box,
-  it would have been the wrong trade at any career value. _(Invariant 12 itself was
-  reversed later — see the entry immediately below.)_
-
-**"There is no local draft" is no longer true, reversed 2026-08-20 — but the
-account stays.** Phase 9 removed IndexedDB along with the signed-out canvas. The
-gate is untouched: an account is still required for everything the app does, and
-Phase 26 tightened it further by taking the scenario exemption away. What returns
-is durable **local designs for a signed-in user** — a design with no remote,
-kept in the browser.
-
-It falls out of a model that arrived while discussing something else. A design's
-home is not a repository, it is a set of destinations, and the same concept runs
-from zero to many:
-
-| Destinations  | What it is            | Git's own equivalent  |
-| ------------- | --------------------- | --------------------- |
-| 0             | a local design        | `git init`, no remote |
-| 1 origin      | the normal case       | one remote            |
-| 1 + N mirrors | a migration in flight | multiple remotes      |
-
-The motivating case is the third: a repo on GitHub being moved to GitLab, with
-both live until the cutover. Git answers that with multiple remotes and so does
-this — **origin is the design's identity and the save; mirrors receive the same
-commits and are best-effort.** Dual writes are not atomic, so something has to be
-the truth, and making every save as reliable as your least reliable forge is the
-wrong trade precisely during a migration, when the new one is the one you trust
-least. A mirror write is fast-forward-only: if somebody committed directly to it,
-stop mirroring and say so rather than force-push.
-
-Zero destinations then needs no special pleading — it is a repo with no remote —
-and it is what makes the first run good, since the alternative puts an OAuth
-consent screen in front of the canvas.
-
-**Phase 9's strongest objection survives being restated, and the arc answers
-it.** That argument was not really about IndexedDB: it was that a local path and
-a cloud path are two things that must stay in sync, and the Phase 8
-`DesignProvider` autosave defect came from exactly that. It removed a class of
-bug, not an instance.
-
-What changed is that the two paths collapsed. Phase 19 made a design a set of
-FILES, and a remote design and a local one are now the same document, the same
-parser and the same canonical form — the only difference is whether a commit gets
-pushed anywhere. There is no second representation and no second loader, which is
-where that bug actually lived.
-
-Cost, named rather than left implicit: **invariant 12 v3's wording was silent
-about the browser and would have permitted this by accident.** v1 said the browser
-was the only home, v2 banned it, v3 said "no Design data in any KZKT store"
-thinking about servers. Decided by statement instead — see `docs/GIT-NATIVE.md`.
-And a local design is durable in ONE browser: no sync, no sharing, no recovery
-from a cleared profile. That is what having no remote means, and the UI has to say
-so rather than let somebody discover it.
-
-**"A design has a content hash" is no longer true, reversed 2026-08-11.** The
-canonical semantic form survives — `layout` excluded, keys sorted, id-bearing
-arrays sorted — and is what the diff's `differs` and the solve cache key always
-actually consumed. The SHA-256 over it is gone, along with the `content_hash`
-column and the six-character badge in the design list.
-
-Phase 15 is what surfaced it. Undo became an inverse command, `removeNode`'s
-inverse re-adds a node by appending, and under order-sensitive hashing that made
-undoing a deletion produce a design that behaved identically and identified
-differently. Fixing that properly meant a format change and a migration
-recomputing every stored hash — which prompted asking what the hash was for
-before paying for it. The audit: the badge was the only live consumer, the value
-`saveDesign` returned was never read, and `ShareBundle.contentHash` was declared
-and never verified, for a share feature that is not built. `updatedAt` covers
-what the badge showed, since autosave only writes when the document actually
-changed.
-
-Cost, named rather than left implicit: there is no longer a precise answer to
-"has this design changed since I last looked" — `updatedAt` moves on a redundant
-dispatch that changes nothing semantically, where the hash would not have. If a
-real consumer appears (deduping a fork, verifying a share bundle) the digest
-comes back over the same canonical form, which is deliberately untouched.
-
-**"The account is an enhancement, never a gate" is no longer true, reversed
-2026-08-07.** An account is now required for every route; IndexedDB and the local
-draft are gone from the codebase entirely.
-
-The product is a daily-use team tool now, not a practice tool opened rarely by
-strangers — see the interview-prep pivot in `docs/DESIGN.md` §2 — and nearly
-everything ahead (import, ownership rollups, eventual collaboration) assumes an
-account exists anyway. A fully parallel signed-out path was buying an experience for a
-shrinking slice of real usage, and it was a real bug surface rather than just extra
-code: the Phase 8 `DesignProvider` autosave-subscription defect came directly from
-keeping local-store seeding and cloud loading as two paths that had to stay in sync.
-One backend removes the class of bug, not an instance of it.
-
-Cost, named rather than left implicit: the signed-out `/draft` flow is gone, Phase 8's
-signed-out import branch ("replaces the local draft... after an explicit confirm
-step") is dead code the moment the migration lands, and "works fully offline, an
-account is an enhancement" — claimed in this file, `CLAUDE.md` and `docs/DESIGN.md` —
-is retracted rather than merely updated. **Open:** whether a share link still needs to
-work for a recipient with no account. See `CLAUDE.md`, "Open, deliberately".
-
-- **Real systems, not interview prep.** The practice-with-AI-feedback wedge is
-  occupied by a free product with a working simulator. Scenarios survive as
-  onboarding and solver fixtures; the wedge is abandoned.
-- ~~**A reasoning tool, not a sizing tool.**~~ — **retired 2026-08-31 for a
-  conditional claim; see "Reopened once, on the record".** It sizes to the
-  accuracy of the numbers it is given: reasoning on registry defaults, sizing on
-  measured ones, and `provenance` is how a figure says which it rests on — which
-  it does out loud as of Phase 46, on the node panel. Three numbers were excluded
-  until fixed and two are: a hop is priced by `Edge.networkMs`, and a bill moves
-  with the load for a fleet declaring `Node.autoscale`. `p50` stays excluded,
-  overstated 15–73% by the queueing approximation.
-- **Seven archetypes.** `client`, `proxy`, `service`, `datastore`, `cache`,
-  `queue`, `stream`. Contributors set numbers, never behaviour. An eighth is an
-  engine change and should be rare.
-- **Load propagates as a per-segment vector**, from the first commit. Scalar to
-  vector is the one retrofit that touches every line of the solver.
-- **`solve()` is pure.** No clock, no ambient state, no unseeded RNG. Run
-  history, design diff and the solve cache all depend on it.
-- **Scene params are sparse**, and **workload is not part of the Scene** — it is
-  a pinned input to `solve()`.
-- **All mutations are serialisable commands.** Undo, diff and run history are
-  one mechanism, not three.
-- **`accepts` ranks, never forbids.** It sorts the insertion menu; it cannot
-  block a connection. Gates contradict always-simulable.
-- **Inspector is a sidebar, selection-driven** — nodes, edges and groups.
-  Never a modal: you cannot occlude the system while someone pokes it.
-- **Drag-from-port is the primary insertion affordance**, with `/` as the
-  accelerator and the full palette closed by default.
-- **Capacity numbers carry a confidence tier.** Motivated by contribution
-  review — `rpsPerReplica: 40000` in a PR is unreviewable without one.
-- ~~Share links are a dense export with a content hash~~ over the canonical
-  semantic form, `layout` excluded. **The hash is dropped, reversed 2026-08-11 —
-  see "Reopened once, on the record".** The canonical form stays; the digest
-  over it does not.
-- **Dark spatial vector, square-on camera.** The board plane is z = 0 viewed
-  along its perpendicular. Pan and zoom; never rotate or tilt. _(Reversed from a
-  pitched camera on 2026-08-03 — see below.)_
-- **Context boundaries are mechanical.** Every bounded context is pure except at
-  four named seams — `storage/`, `interaction/`, `store.ts`, `cache.ts` — and
-  `render/` takes a resolved view state and reaches for nothing. Enforced by
-  eslint, not by discipline, over packages as well as folders. _(Restated for
-  bounded contexts on 2026-08-05; the decision did not change, and the shape it
-  is stated in is stronger — see `docs/strategic-ddd.md`. The earlier form named
-  `engine/` and `store/`, which no longer exist.)_
-- ~~The account is an enhancement, never a gate.~~ **An account is required —
-  reversed 2026-08-07.** Every design lives in Postgres; there is no signed-out
-  canvas, no local draft, and no offline path. See "Reopened once, on the record"
-  above.
-- **The schema is canonical, and it is Zod** for everything parsed from outside
-  the process. Solver output stays plain interfaces — nothing parses it, and it
-  is emitted per node per solve. A rule the shape cannot express belongs on the
-  schema as a check, so it fails at load rather than in CI.
+Two more reversals have no superseded half, because the thing they reversed was never
+written as a record: 002 the square-on camera, and 006 the conditional sizing claim.
 
 ## Phases
 
@@ -348,7 +100,7 @@ yes on 2026-08-01 — see "The check between Phase 1 and Phase 2" below.
 ### Phase 1.5 — Framework, auth, cloud save (done)
 
 Interrupts Phase 1 between steps 1 and 2. Driven by career rather than product —
-see "Reopened once, on the record" above.
+see ADR-001.
 
 Vite to Next.js 16 App Router; GitHub sign-in over Auth.js v5; designs saved per
 user in Postgres via Prisma 7. The registry moved from `import.meta.glob` to a
@@ -742,7 +494,7 @@ nothing had, before this. `DEVLOG.md` has the full account.
 
 **Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
 `docs/MILESTONE-9.md`. Direct implementation of the invariant 12 reversal above, not a pick
-from "Not scheduled" — the strategic reasoning lives in "Reopened once, on the record"; this
+from "Not scheduled" — the strategic reasoning is ADR-003; this
 phase is the "how."
 
 | Step                                                                                 | State                 |
@@ -1215,8 +967,8 @@ its own authored entry and is itself revertible.
 people can edit the same design today — sequentially, with no record of who changed what. The
 audit trail should exist before simultaneous editing makes edits collide.
 
-**It reverses "the session's edit history is not persisted"**, settled 2026-08-02 under
-`CLAUDE.md`'s "Open, deliberately" with a "revisit if it actually bites" attached. It bit:
+**It reverses "the session's edit history is not persisted"**, settled 2026-08-02 as ADR-023,
+with a "revisit if it actually bites" attached. It bit:
 a shared document with no record of who changed it is a different product from a private
 scratchpad, and Phase 14 made it shared.
 
@@ -2948,8 +2700,8 @@ are not mistaken for oversights.
 - ~~Open-sourcing the schema as a format others build on~~ — **declined, 2026-08-07.**
   The schema-as-standard bet needed external adoption of the file format itself — a
   higher bar than registry-as-moat, whose evidence was already negative three phases in.
-  See `docs/DESIGN.md` §2. Whether the repo goes open at all, on credibility/portfolio
-  value alone, stays open — see `CLAUDE.md`, "Open, deliberately"
+  See `docs/DESIGN.md` §2. Whether the repo goes open at all, on credibility and portfolio
+  value alone, was settled later as ADR-016
 
 - ~~**Deploy a design to a provider, directly from KZKT**~~ (raised 2026-08-19) —
   **resolved the same day, into the git-native arc.** The reverse-the-arrow version won:

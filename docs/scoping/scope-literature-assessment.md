@@ -115,7 +115,7 @@ Three costs, none of them fatal and none of them "trivial":
    with a transition that is nearly a step at high `n`. This is precisely the shape §2a says Tarski
    gives existence for and not uniqueness.
 3. **It reverses two recorded declines**, so it needs writing up as a reversal rather than landed
-   quietly — `ROADMAP.md`'s "Reopened once, on the record" is the convention.
+   quietly. The ADR `supersedes` pair is the convention.
 
 Consumers if it lands: `breakerOpenFraction` (`edge.ts:207`), read by `walk.ts:428`,
 `edge.ts:797` and `edgeContribution`. The asserted field would stay as an override.

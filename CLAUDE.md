@@ -17,7 +17,7 @@ and the `rule_of_thumb` defaults were always the limit. `provenance` on a node's
 a figure says which it rests on, so the claim is per-figure rather than a mode.
 
 _(Reversed from "a reasoning tool, not a sizing tool" on 2026-08-31 — see `ROADMAP.md`,
-"Reopened once, on the record", which has the evidence that it had already stopped being
+ADR-006, which has the evidence that it had already stopped being
 true and the price of saying so.)_
 
 **Three numbers could not carry that claim. Two are fixed and the third is unchanged**
@@ -371,7 +371,7 @@ disagreement, it's rework.
   tilted floor plane inexpressible, so groups are scoped as a flat treatment — see
   `docs/MILESTONE-6.md`.)_
 - **Square-on camera. Pan and zoom, never rotate or tilt.** _(DECIDED 2026-08-03,
-  reversing the pitched camera — see `ROADMAP.md`, "Reopened once, on the record".)_ The
+  reversing the pitched camera — see ADR-002.)_ The
   board plane is z = 0, viewed along the axis perpendicular to it, so scale is uniform and
   the grid does not converge. `Camera` is `{ focusX, focusY, zoom }`; pitch and yaw are
   gone rather than pinned, because a field nobody can change is state that misleads.
@@ -720,206 +720,41 @@ matches nothing enforces nothing, silently.
 
 Don't resolve these silently — flag them.
 
-- ~~Project name~~ — **resolved (2026-08-10): KZKT** (read "Kaskat"). Chosen for the same
-  reason Sentry, Lighthouse and Notion read as legible names in their categories — a real
-  or near-real word, not an invented string that only means something once the product
-  fills it in. Spelled without vowels (same trick as Flickr/Tumblr, taken one step
-  further) specifically to clear `kaskat.com`, already held by an unrelated dairy-products
-  company. Not a signal about visual direction — the dark spatial vector aesthetic below
-  is unchanged; this was a naming decision only.
-- ~~Whether open-sourcing is still worth doing at all~~ — **resolved (2026-08-19):
-  open everything, split-licensed.** Apache-2.0 for the engine, CLI, schema and
-  registry; AGPL-3.0 for the app. The git-native arc's CI gate gave it the product
-  reason this entry said was missing: `kzkt check` runs in the user's own CI, and IaC
-  culture reads what gates its builds. `docs/GIT-NATIVE.md`.
-- ~~Whether a share link still has to work for a recipient with no account~~ —
-  **resolved (2026-08-07): yes, viewing does; forking one into your own account is the
-  action that requires sign-in.** `docs/MILESTONE-9.md` has the reasoning — decoding a
-  `ShareBundle` is a pure client-side operation with no database read, matching what it
-  was designed to be. Not built yet; the decision is recorded for whenever it is.
-- ~~Whether the `Expr` escape hatch should exist at all~~ — **asked and declined at the
-  Phase 2 gate (2026-08-01).** Stays removed. Phase 2 applies no pressure to it: retries
-  and timeouts are plain numbers on edges, not capacity formulas, so no archetype gap
-  appears. Reinstating stays additive — one arm on `NumericValue`, which is kept as a
-  named alias at every position such a value could occupy precisely so this remains a
-  one-line change. Re-ask when a component actually cannot be expressed by an archetype
-  plus `affects`, not on a schedule. `docs/DESIGN.md` §3
-- ~~**Edge routing, and the sidecar it needs.**~~ — **resolved (2026-08-29): a new
-  top-level `routes`, keyed by edge id.** The question was where waypoints live, since
-  `layout` is `Record<string, LayoutHint>` keyed by NODE id and putting edge ids in it
-  quietly assumes one namespace. They get their own field, which both invariants then bind
-  the same way `layout` is bound: delete `routes` and every edge falls back to the generated
-  shape (invariant 5), and `routes` stays out of `canonicalDesignForm` so aiming an edge does
-  not change what a design compares as (invariant 11).
-
-  **What is built is side pinning; `via` is declared and nothing writes one.** That is the
-  half worth carrying forward, because it was settled by dragging rather than by argument: a
-  card dropped onto an already-good route gets crossed, and **no side pin fixes that**, since
-  neither side is wrong. The gap was mechanical, so the router avoids cards and the user is
-  not handed a job with no judgement in it. A waypoint is for the day a route needs a reason
-  the router cannot know.
-
-  The half of the old entry that did NOT survive is worth naming: it predicted that a user
-  who can route an edge would route around crowding themselves. They do not, and should not
-  have to. `docs/MILESTONE-45.md`
+**Every question this list has ever settled is now an ADR.** `docs/adr/` holds the record,
+one decision per file, with what lost and why. Fifteen of the twenty entries that used to
+sit here are 014 through 032; the rest were phase-level and live in the milestone doc that
+settled them. What is left below is what is genuinely still open.
 
 - **Whether a rule's verdict may share an object with the document's own values.** Asked at
   Phase 44 and left open, because it stopped being a blocker the moment the edge chip was
-  dropped. The precedent is worth knowing before it is asked again: `node-badges.ts` already
-  puts `finding.title` in slot 0 of the same row as solver-derived status and faults, and
-  orders that row **by stability** — "everything after it comes and goes with the traffic
-  slider… at slot 0 it holds still." So the board's answer today is yes, most-stable first.
-- ~~Whether the board should draw the document's own values~~ — **asked and answered no
-  (2026-08-29).** An edge chip naming `fanout`, `retry` and a missing timeout was built and
-  dropped: 25 of the corpus's 29 `fanout` declarations are `1`, the rule that fires on it
-  already states the fact with its repair attached, the effect is drawn downstream anyway,
-  and widening the starters had already made fan-out visible topologically. The rule that
-  came out of it — **anything worth seeing on an edge already raises a rule** — is the one
-  to re-argue against, not the chip. What SHOULD be drawn was `Edge.label` — in the schema,
-  authored, sparse, and rendered nowhere — and it **draws now**, beside the line rather than
-  on it, since the marks own the apex. Authored is the whole argument: the chip drew on every
-  edge because it could and said nothing on 86% of them, where a name appears only where
-  somebody typed one. `docs/MILESTONE-45.md`
-- Whether the original `examples/` corpus exists anywhere; the seeds are stand-ins
-- ~~Registry migration strategy for `schema: "sdc/thing@1"`~~ — **investigated 2026-08-30, and
-  it named the wrong file.** `docs/scoping/scope-format-versions.md` has the evidence.
+  dropped (ADR-021). The precedent is worth knowing before it is asked again:
+  `node-badges.ts` already puts `finding.title` in slot 0 of the same row as solver-derived
+  status and faults, and orders that row **by stability** — "everything after it comes and
+  goes with the traffic slider… at slot 0 it holds still." So the board's answer today is
+  yes, most-stable first.
 
-  Components, rules and scenarios **never leave the package** — they compile to
-  `registry/generated.ts` and the CLI reads that module, so there is no user-supplied registry
-  and the package version IS the boundary. Their `z.literal("sdc/component@1")` is the right
-  shape for a file that ships inside the build reading it. **Revisit the day a user can author
-  a component or a rule**, and not before.
+- **Reconciling `Group.tags`'s `"ownership"` with `NodeInstance.owners`.** Two ways to say
+  who owns a thing. Decided at the Phase 6 gate to stay open rather than be settled there.
+  `docs/MILESTONE-6.md`
 
-  The design format was already finished — `design/format/migrate.ts` has the chain,
-  `oldestReadable`, `UnsupportedVersionError` and `migratedFrom`, with `FORMAT.md` §8 stating
-  the four rules.
-
-  **`kzkt.config.yaml` was named here as the load-bearing unversioned file, and the half that
-  bit has been fixed.** It said `CliConfig` was a plain `z.object` that strips what it does not
-  know, so `{ failOn: "warn", ignroe: [...] }` parsed to `{ failOn: "warn" }` and said nothing —
-  a typo'd suppression that appears to work, which is how a gate stops gating. It is a
-  `z.strictObject` as of `c520cec`: an unknown key refuses, names itself, and lists the keys
-  this build does read. `tests/cli/main.test.ts` pins it.
-
-  **What is left is smaller than it was, and is a trigger rather than a task.** The file still
-  has no `schema:` line, so a key from a NEWER kzkt cannot be told from a typo — and the
-  refusal already says so in as many words: _"an unknown key is a typo, or one that needs a
+- **`kzkt.config.yaml` has no `schema:` line, and that is a trigger rather than a task.**
+  The file is a `z.strictObject` as of `c520cec`, so an unknown key refuses, names itself,
+  and lists the keys this build reads — which closes the half that bit, a typo'd suppression
+  that appeared to work. What is left is that a key from a NEWER kzkt cannot be told from a
+  typo, and the refusal already says so: _"an unknown key is a typo, or one that needs a
   newer kzkt."_ For three keys with no user-authored extension point, a version field nobody
-  writes buys only a better sentence in a case that has not happened. **Add it the day a config
+  writes buys a better sentence in a case that has not happened. **Add it the day a config
   change is BREAKING** — a key renamed, or its meaning changed — because that is the day the
-  ambiguity stops being something a message can cover. Not on a schedule, and not before.
+  ambiguity stops being something a message can cover. Not on a schedule.
+  `docs/scoping/scope-format-versions.md`
 
-- Canonicalisation spec — **narrowed, not closed.** `src/design/canonical-form.ts`
-  settles it for the storage path: recursive key sort, `layout` excluded, non-finite
-  numbers throw rather than compare inconsistently. What is still open is agreement
-  across independent implementations — and the git-native arc makes that question
-  real: the CLI and the app become the two implementations, with the file format
-  defined as the canonical form rendered with id-keyed maps. `docs/GIT-NATIVE.md`. Treat that file as a format decision — changing
-  it changes what every stored design compares as
-- ~~Registry validator~~ — resolved. `ComponentDefinition` is a Zod schema and the rules its
-  shape cannot express are checks on it, so a malformed file fails at build, naming the
-  file and field, rather than in review
-- ~~Async latency semantics~~ — **resolved (2026-08-06): `Edge.awaited`.** An async edge
-  the caller genuinely waits on now widens `DesignIndex.waitEligibleEdges` — the walk's
-  recursion set — exactly as if it were `sync`, so its latency, its failure and whether it
-  sets the critical path all follow for free from the same mechanism a synchronous downstream service
-  already uses. Unawaited async is untouched: `awaited` defaults to absent, and the three
-  tests pinning today's fire-and-forget behavior stayed green through the change with no
-  edits. `docs/MILESTONE-7.md`
-- ~~Whether scenarios survive as onboarding material~~ — **resolved (2026-08-04): yes,
-  scoped narrower than "onboarding" implies.** Phase 4 ships `Scenario` as a loadable
-  problem — a picker seeds a design, SLOs grade live — without the withhold-until-submit
-  gate or `beats` the original phase name promised; those move to Phase 4.5.
-  `docs/MILESTONE-4.md`
-- ~~Whether cost modelling lands day one or after the solver settles~~ — **resolved
-  (2026-08-06): Phase 5, as units rather than currency.** The registry carries
-  dimensionless `costUnits` and the solver totals them; one user-set rate converts to
-  currency in `scenario/slo.ts`, which is already the unit-conversion seam. `solve()` never
-  sees a currency, so the engine's claim stays comparative — which is the only claim it can
-  honestly make. `docs/MILESTONE-5.md`
-- ~~**Group authoring.**~~ — **resolved (2026-08-06): Phase 6.** Selecting two or
-  more nodes and pressing Cmd/Ctrl+G groups them; the board draws a flat panel behind
-  the members (rounded, unlike a node's square-cornered card — the one deliberate
-  shape difference) and highlights every member when the group itself is selected;
-  the inspector renames the group, offers `SUGGESTED_GROUP_TAGS` as toggleable chips
-  plus free entry for anything else, and adds or removes a node child; Backspace/Delete
-  on a selected group dissolves it (`removeGroup` — organisational only, its children
-  survive, only ungrouped). Authoring only ever adds or removes NODE children — a
-  group can still name another group in `children` (nesting is schema-legal, and
-  `setGroup` accepts it), but no UI creates that shape, matching the decision to leave
-  the matcher direct-membership-only rather than build a picker for a question nobody
-  can ask through the UI yet. `spof.replicas-share-deployment` is the first shipped
-  rule to declare `inGroup`, closing the gap `docs/MILESTONE-3.md` §2 named: "the rule
-  that would say something new is most likely a container-shaped one." Reconciling
-  `Group.tags`'s `"ownership"` with `NodeInstance.owners` stays open, decided at the
-  Phase 6 gate to stay that way rather than being settled here. `docs/MILESTONE-6.md`
-- ~~**Multi-segment workloads.**~~ — **resolved (2026-08-02).** The inspector's workload
-  panel adds, edits and removes segments, `Edge.carries` has checkboxes, and
-  `cache.on-write-path` ships — keyed on `TrafficSegment.kind` rather than on a
-  segment's name, because `id` is an open set and a rule spelling `carries: "write"`
-  would miss `writes` and `mutations`. Three collapses that were only ever correct
-  with one segment went with it: a cache absorbing writes, `mergeBySegment` dropping
-  a uniform scalar, and Little's Law pairing the total served rate with the worst
-  segment's wait. The workload is persisted now but still not undoable — it belongs
-  to the run rather than the document, the same way the traffic slider does
-- ~~**The headline `system.p99` is a maximum over segments**~~ — **asked and settled
-  (2026-08-02): it stays a maximum.** A nightly batch at half a percent of the load owns
-  the number the header shows, and gating it the way the walk gates a child out of a
-  quantile — a segment counts only when its share clears 1−q — would be consistent with
-  the model's own principle. Declined because it needs a rule for when no segment clears
-  the bar, it puts a second step-change into a headline, and overstating a tail is the safe
-  direction for a tool whose claim is that it does not overclaim. The consequence is
-  written where the number is computed. `solver/solve.ts`, `systemMetrics`
-- ~~**Whether the session's edit history is persisted**~~ — **settled session-only
-  (2026-08-02), and reversed for Phase 16 (2026-08-11).** The original call: the timeline is
-  useful within a session, the record stays small, and persisting it needs a length bound
-  that interacts with the 50-entry snapshot interval — so reloading loses the timeline, on
-  purpose, with "revisit if it actually bites" attached.
+- **Canonicalisation across independent implementations.** `src/design/canonical-form.ts`
+  settles it for the storage path: recursive key sort, `layout` excluded, non-finite numbers
+  throw rather than compare inconsistently. What is open is agreement between the CLI and
+  the app, which the git-native arc makes real — they are the two implementations, and the
+  file format is the canonical form rendered with id-keyed maps. Treat that file as a format
+  decision: changing it changes what every stored design compares as. `docs/GIT-NATIVE.md`
 
-  It bit. Phase 14 made a design a shared document, and a shared document with no record of
-  who changed it is a different product from a private scratchpad. **Phase 16 shipped it
-  (2026-08-11):** a `design_history` table, written in the same transaction as the `design`
-  column so the two cannot disagree, an authored panel that withholds names below `editor`,
-  and an owner revert that is an ordinary `Command` and so is itself revertible.
-
-  Both original reasons came back as real work, and one of them dissolved. **The bound is
-  gone** — commands are 81–314 bytes, so ten thousand edits is about five megabytes and
-  storage was never the constraint. What is bounded instead is the READ: the panel pages, and
-  the store seeds a 200-entry window. That is also where the snapshot interaction turned up —
-  not in truncation, which no longer happens, but in how much of the log a client holds. See
-  `docs/MILESTONE-16.md`
-
-- ~~**Circuit breaking, and where it belongs.**~~ — **resolved (2026-08-03).** The
-  clockless claim is a Rule and it is written: `breaker.would-be-tripping` pairs
-  `hasCircuitBreaker` with a new `EdgePredicate.timeoutRate`, which is what the note here
-  said was the missing half. It fires at a 20% timeout rate and says what a reader
-  actually needs — that an open breaker fails fast and sheds load, so the downstream
-  figures on that edge are the never-trips case.
-
-  The static half went to `modelLimitsFrom` rather than to the findings list: declaring a
-  breaker at all is a thing the solver ignores entirely, on every design, forever, and a
-  permanent entry in an advisory list is the nagging `docs/DESIGN.md` rules out. The
-  inspector prints it on the edge it is about.
-
-  `EdgeState.breakerOpen` stays deleted, and the reason is unchanged: `openMs` is a
-  duration, so "is it open" is a question about a moment and a closed-form steady state
-  with no clock cannot answer it. What changed is that the question a clockless model CAN
-  answer now has somewhere to live. `simulation/output.ts`, `EdgeState`
-
-  **Re-asked at the Phase 5 gate (2026-08-06) and settled the same way.**
-  `circuitBreaker.openFraction` makes the field look answerable and does not: a fraction
-  says how often, a boolean says now, and only one of those is a steady state. Restoring it
-  would be worse than before, since a `breakerOpen: false` beside an `openFraction: 0.2`
-  reads as a contradiction rather than an absence. What the fraction earns instead is a
-  named contribution in `errorBreakdown` — the rejected share, attributable rather than
-  folded anonymously into `errorRate`. `docs/MILESTONE-5.md` §4
-
-- ~~**The insertion default of `replicas: 1`.**~~ — **resolved (2026-08-19): it stays 1,
-  for everything.** Open since Phase 3, and settled on the honesty argument rather than
-  the ergonomic one: a design should say exactly what was declared and nothing that was
-  not. A registry-declared default per component was the alternative and is the better
-  ergonomics — a dropped Postgres would stop claiming to be a single box — but 3 is as
-  arbitrary as 1, just less often wrong, and it writes a number the user did not choose
-  into their document. The consequence is accepted and unchanged: Phase 3's SPOF rule is
-  about stores rather than replica counts, and a fresh design carries findings that are
-  artefacts of the default
+- **Whether the original `examples/` corpus exists anywhere.** The three seed components
+  were authored fresh, and the design docs refer to a corpus that was not part of the
+  handoff. The seeds are stand-ins.

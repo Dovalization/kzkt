@@ -72,7 +72,7 @@ More standing infrastructure than expected. Do not rebuild any of it.
   <br>_(Superseded, and left as written because this is the record of what Phase 2 started
   from. `timeoutRate` is computed now. `breakerOpen` and the breaker inputs were deleted
   instead — a closed-form steady state has no window to count failures in, so the honest
-  version is a Rule. See `EdgeState` and `CLAUDE.md`, "Open, deliberately".)_
+  version is a Rule. See `EdgeState` and ADR-018.)_
 - **The iteration harness exists** — `settle`, `MAX_ITERATIONS`, `CONVERGENCE_EPSILON`,
   `divergence`. It simply has no retry term
 - **Amplified edges will speed up for free.** `flow-dashes.ts` derives `dashSpeed` from

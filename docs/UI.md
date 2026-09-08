@@ -27,7 +27,7 @@ pinned, because a field nobody can change is state that misleads.
 > 30 Jul and reads "DECIDED: pitched, not flat top-down", with three consequences described
 > as "all now live": a grid converging to a vanishing point, tilted group planes as literal
 > elevated floors, and zoom as a dolly at constant focal length. The pitched camera went on
-> 2026-08-03 — `ROADMAP.md`, "Reopened once, on the record" — and none of the three survives.
+> 2026-08-03 — ADR-002 — and none of the three survives.
 > The section was never updated, so the one document a newcomer would open for the visual
 > direction described a camera the code had not had for a month. Corrected here; that
 > section now points at this file.

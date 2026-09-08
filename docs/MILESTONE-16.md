@@ -48,7 +48,7 @@ without either being a special case of the other.
 
 ## This reverses a recorded decision
 
-`CLAUDE.md`'s "Open, deliberately" settled on 2026-08-02 that **the session's edit history is
+ADR-023 settled on 2026-08-02 that **the session's edit history is
 not persisted** — "reloading loses the timeline, on purpose." It gave two reasons, and both
 come back as this phase's actual work rather than being waved off:
 

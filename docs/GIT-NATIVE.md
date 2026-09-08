@@ -316,8 +316,8 @@ one thing.
   > that never moved.
 
   The v3 text lands in `CLAUDE.md` when the demolition phases ship, not before — the
-  invariant describes the code as it is. `ROADMAP.md`, "Reopened once, on the record",
-  carries the argument, including why Phase 9's objection does not apply to a world where
+  invariant describes the code as it is. ADR-003 and ADR-005
+  carry the argument, including why Phase 9's objection does not apply to a world where
   a design is files.
 
 - **Invariant 11's dropped hash returns by other means** — git's own content
