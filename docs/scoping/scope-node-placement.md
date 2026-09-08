@@ -89,6 +89,11 @@ the routes are `via` waypoints, which a subsequent node move discards anyway. Ne
 changes the shape of the defect: the layout is asked for an answer and then the answer is
 altered before it is applied.
 
+**Fixed at `109a389`.** The layout takes the snap step and lands on it — separations
+rounded up, Brandes–Köpf's half-steps rounded onto it, the arrange's translation snapped
+once as a delta. Re-run: 0 of N cards off the ladder, worst shift 0, card cut 0 → 0, at 24
+and 96 on every starter.
+
 ## 4. The click region is 55 units taller than the card
 
 `pickAt` tests `nodeHitBounds`, which is the card plus the name above it (26) and the badge
@@ -207,6 +212,10 @@ for other positions, it is that the positions themselves stop being the ones the
 guaranteed. **The repair is the same one — snap inside the layout, before it commits to a
 pitch — and the margin is what turns it from a tidy-up into a prerequisite.**
 
+**Built, `109a389`.** The laid clearance is 41 at steps 24 and 48 and 89 at 96 rather than
+the 24 in the table — the pitch rounds UP to the step, so `223` becomes 240 or 288 — and it
+survives the snap, which is now the identity. The table's `laid` column reads 41 today.
+
 **Two shipped starters are authored overlapping**, by 7 units of drawn extent. That is the
 `ROW_SPACING 168` measurement from the row-spacing study, still in the corpus: rows overlap
 before any edge is drawn. It is also the case that proves a placement rule cannot be
@@ -230,12 +239,9 @@ retroactive — those designs have to open and draw exactly as they are, which i
 
 1. **A selection changes shape when it moves** (§2). Recommendation: snap the delta once
    per gesture rather than each destination. Small, local, no decision needed.
-2. **Arrange snaps after routing, and after choosing a pitch** (§3, §7). Recommendation:
-   snap inside the layout, before it computes corridors, so the answer it returns is the
-   answer that gets applied — and so the clearance it guarantees survives. The alternative —
-   leave arrange unsnapped — reintroduces off-phase positions, which is defect 1's fuel. This
-   is a prerequisite for `PLACEMENT.md` N4 rather than an improvement: without it the board's
-   own arrange produces boards its gestures would refuse.
+2. ~~**Arrange snaps after routing, and after choosing a pitch**~~ (§3, §7). Done at
+   `109a389`, as recommended: the snap is inside the layout, before it computes corridors, so
+   the answer it returns is the answer that gets applied and the clearance survives.
 3. **The shared click band** (§4). Recommendation: prefer the nearer CENTRE over draw order
    when two hit regions both contain the pointer, or shrink the band to the face plus the
    label and let the badge row belong to the card below it. Either is a small change in

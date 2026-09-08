@@ -91,10 +91,15 @@ tidying up afterwards.**
   from 199 to 192 and the clearance to 17 — at every rung on the ladder. 17 clears 12 and
   fails 24. So the rule codifies the clearance that is on screen rather than the one the
   layout intends, and every board an arrange has ever produced passes it unchanged.
+  _Overtaken the same day (`109a389`): the layout snaps its own output now, so an arranged
+  board clears 41 at steps 24 and 48 and 89 at 96. The rule stays at 12 — it is the floor,
+  and what the layout leaves is a look._
 - The alternative was 24, the number the layout reserves on purpose. It is the better number
   and it costs the layout its independence from the snap step: separations would have to
   quantise upward, so the same design arranged at step 24 and at step 96 would get rows 216
   and 288 apart, and every imported design would visibly move. Declined for that.
+  _The quantisation was built anyway at 48.5, for a different reason — at the 144-tall card
+  the unsnapped pitch was landing rows −7 apart — and rows do sit 240 apart at 24 and 288 at 96. What was declined stays declined: the margin is not 24._
 - Escape puts the card back where it came from and writes nothing.
 - The move is written when the card LANDS, so undo takes back one placement rather than the
   path I dragged along.
@@ -292,23 +297,23 @@ tidying up afterwards.**
 Measured in `docs/scoping/scope-edge-placement.md`, and in `scope-node-placement.md`
 where the row says `node`; the section is in brackets.
 
-| Story                   | Today                                                                                          |     |
-| ----------------------- | ---------------------------------------------------------------------------------------------- | --- |
-| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                                 | ✗   |
-| E10                     | a bend vanishes when an unrelated edge joins the same side [§2.4]                              | ✗   |
-| N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                 | ~   |
-| E13                     | a pinned end is drawn exactly like an automatic one [§3]                                       | ✗   |
-| E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3]                 | ✗   |
-| N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its aim, the outside keeps it           | ✓   |
-| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                       | ✗   |
-| N4                      | every position is legal; nothing prevents or explains an overlap                               | ✗   |
-| N2                      | a grown node lands 240 below and an arrange 223 (`27767c3`) — level once 48.5 snaps the layout | ~   |
-| N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                  | ✓   |
-| N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                    | ✓   |
-| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default                              | —   |
-| N4a                     | a selection changes shape when it moves, half a step per drag [node §2]                        | ✗   |
-| N5                      | at most one untouched edge redrawn per nudge [§2.2]                                            | ~   |
-| E1, E3, E7, E8, E14, N8 |                                                                                                | ✓   |
+| Story                   | Today                                                                                |     |
+| ----------------------- | ------------------------------------------------------------------------------------ | --- |
+| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                       | ✗   |
+| E10                     | a bend vanishes when an unrelated edge joins the same side [§2.4]                    | ✗   |
+| N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open       | ~   |
+| E13                     | a pinned end is drawn exactly like an automatic one [§3]                             | ✗   |
+| E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3]       | ✗   |
+| N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its aim, the outside keeps it | ✓   |
+| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]             | ✗   |
+| N4                      | every position is legal; nothing prevents or explains an overlap                     | ✗   |
+| N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`     | ✓   |
+| N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                        | ✓   |
+| N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                          | ✓   |
+| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default                    | —   |
+| N4a                     | a selection changes shape when it moves, half a step per drag [node §2]              | ✗   |
+| N5                      | at most one untouched edge redrawn per nudge [§2.2]                                  | ~   |
+| E1, E3, E7, E8, E14, N8 |                                                                                      | ✓   |
 
 The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
 drop-on-a-dot pinned nothing on 104 of 109 dots (`a40720d`).

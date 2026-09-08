@@ -59,15 +59,15 @@ which is exactly where the crest goes.
 
 ## 2. Phase 48 — one extent, and the repairs that follow
 
-| #   | Work                                                                 | Size | Decision?                 |
-| --- | -------------------------------------------------------------------- | ---- | ------------------------- |
-| 1   | ~~One extent, named — and `labelledBounds` deleted into it~~         | XS   | **done 2026-09-07**       |
-| 2   | ~~Grow reaches the layout's own gap~~                                | S    | **done 2026-09-07**       |
-| 3   | ~~Grow tests the card, not the reach~~                               | —    | **dropped: already true** |
-| 4   | A selection keeps its shape when it moves                            | M    | **yes**                   |
-| 5   | The layout snaps its own output, so corridors match where cards land | S    | no                        |
-| 6   | ~~Arrange clears the pin AND the bend on the end that moved~~        | XS   | **done 2026-09-07**       |
-| 7   | ~~Re-lay the two starters authored overlapping~~                     | XS   | **done 2026-09-07**       |
+| #   | Work                                                                     | Size | Decision?                 |
+| --- | ------------------------------------------------------------------------ | ---- | ------------------------- |
+| 1   | ~~One extent, named — and `labelledBounds` deleted into it~~             | XS   | **done 2026-09-07**       |
+| 2   | ~~Grow reaches the layout's own gap~~                                    | S    | **done 2026-09-07**       |
+| 3   | ~~Grow tests the card, not the reach~~                                   | —    | **dropped: already true** |
+| 4   | A selection keeps its shape when it moves                                | M    | **yes**                   |
+| 5   | ~~The layout snaps its own output, so corridors match where cards land~~ | S    | **done 2026-09-07**       |
+| 6   | ~~Arrange clears the pin AND the bend on the end that moved~~            | XS   | **done 2026-09-07**       |
+| 7   | ~~Re-lay the two starters authored overlapping~~                         | XS   | **done 2026-09-07**       |
 
 **Item 3 is deleted.** `landingSpot` already tests `nodeBounds` against `nodeBounds`
 (`grow-node.ts:84-88`) — the card on both sides. Re-implemented four ways and measured, card
@@ -111,6 +111,14 @@ for a 120-tall card. At 144 the drawn extent is 199 and the layout's row pitch 2
 rounds them inward land 192 apart, a clearance of −7 between drawn extents. That fails the
 12-unit margin, so item 5 is among 49's prerequisites again: the arrange has to produce a
 pitch the snap does not move, or the rule refuses a board the arrange button just made.
+
+**Landed as `109a389`.** `layeredLayout` takes the step: each separation is `snapUp` to it,
+Brandes–Köpf's half-step averages are rounded onto it — which cannot violate a step-multiple
+separation, since a whole and a half are never exactly one apart — and `arrangeByFlow` snaps
+its translation once as a delta. Re-measured on the five starters: 0 of N off the ladder, 0
+card cut, clearance 41 at 24 and 48 and 89 at 96. A second arrange of an arranged board
+dispatches nothing, which the on-ladder output made reachable and `arrangeCommands` now
+honours for corridors as `movesTo` did for nodes.
 
 **Item 7 touches four files, not two:** the two YAML starters, the committed
 `registry/generated.ts`, and two golden files under `tests/format/golden/`. The new spacing
@@ -293,7 +301,7 @@ an enum — a registry change touching all nineteen files — or the table carri
 ## 7. Sequencing
 
 **Forced:** 48 before everything; within it, item 1 before 2. 48's items 2, 5 and 7 before
-49 — item 5 left that list on the 12-unit margin and came back with the 144-tall card (§2). Nothing is forced within 51, now that its witness is deferred.
+49 — item 5 left that list on the 12-unit margin and came back with the 144-tall card (§2). All three landed 2026-09-07. Nothing is forced within 51, now that its witness is deferred.
 
 **Chosen 2026-09-07: 48 → 51 → then 49 and 50**, complaint-first. The edges are what prompted
 the audit, 51 is the cheapest of the three, and its last item makes every measurement after it
