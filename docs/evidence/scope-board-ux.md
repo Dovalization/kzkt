@@ -209,15 +209,15 @@ which is a rule that permits exactly the thing the phase exists to prevent.
 
 Independent of 49 and 50. Only item 1 needs 48.
 
-| #   | Work                                                                       | Size                                     |
-| --- | -------------------------------------------------------------------------- | ---------------------------------------- |
-| 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate |
-| 2   | ~~The fixed side default: a dot means "here", a face means "you choose"~~  | **done 2026-09-08**                      |
-| 3   | A fixed-side mark for a fixed end — board-wide, quiet                      | **open 2026-09-08**, M — 1 edge in 7     |
-| 4   | ~~A starter with authored fixes and a bend~~                               | **done 2026-09-07**                      |
-| 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**         |
-| 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                      |
-| 7   | ~~A grown node lands on a bent edge's corridor~~                           | **done 2026-09-08**                      |
+| #   | Work                                                                       | Size                                      |
+| --- | -------------------------------------------------------------------------- | ----------------------------------------- |
+| 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate  |
+| 2   | ~~The fixed side default: a dot means "here", a face means "you choose"~~  | **done 2026-09-08**                       |
+| 3   | ~~A mark for a fixed end~~                                                 | **answered 2026-09-08**, narrower — below |
+| 4   | ~~A starter with authored fixes and a bend~~                               | **done 2026-09-07**                       |
+| 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**          |
+| 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                       |
+| 7   | ~~A grown node lands on a bent edge's corridor~~                           | **done 2026-09-08**                       |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
 waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
@@ -578,9 +578,11 @@ an enum — a registry change touching all nineteen files — or the table carri
 
 **Forced:** 48 before everything; within it, item 1 before 2. 48's items 2, 5 and 7 before
 49 — item 5 left that list on the 12-unit margin and came back with the 144-tall card (§2). All three landed 2026-09-07. Nothing is forced within 51; its items 1, 2, 4, 5 and 6 have
-landed, and what is left — the fixed-side mark (3) and the corridor test (7) — depends on neither.
+landed, and 3 and 7 landed on 2026-09-08. **Phase 51 is closed**, with item 3 answered
+narrower than it was asked: on selection rather than board-wide.
 
-**Chosen 2026-09-07: 48 → 51 → then 49 and 50**, complaint-first. The edges are what prompted
+**Chosen 2026-09-07: 48 → 51 → then 49 and 50**, complaint-first. 48 and 51 are closed;
+49 is next and depends on nothing outstanding. The edges are what prompted
 the audit, 51 is the cheapest of the three, and its last item makes every measurement after it
 describe a board somebody could have built.
 
