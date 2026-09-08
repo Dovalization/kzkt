@@ -317,7 +317,7 @@ where the row says `node`; the section is in brackets.
 | E10, N2                 | a node grown from a port can land on a bent edge's corridor [board-ux §4, item 7]                                          | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                             | ~   |
 | E13                     | a pinned end is drawn exactly like an automatic one [§3]                                                                   | ✗   |
-| E2                      | fixed 2026-09-08 (`SHA`) — a dot pins its own end, a face pins neither; the pull stops pinning [board-ux §4]               | ✓   |
+| E2                      | fixed 2026-09-08 (`32aee26`) — a dot pins its own end, a face pins neither; the pull stops pinning [board-ux §4]           | ✓   |
 | N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its aim, the outside keeps it                                       | ✓   |
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                                                   | ✗   |
 | N4                      | every position is legal; nothing prevents or explains an overlap                                                           | ✗   |

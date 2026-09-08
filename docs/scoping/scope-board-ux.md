@@ -256,7 +256,7 @@ arranging an arranged board moves nothing. What did not, in order of surprise:
   arranging put the re-laid row over the Client and the SQL Store. N4's known gap, already in
   `PLACEMENT.md` §9; worth restating because a partial arrange is the button people press.
 
-**Item 2 landed 2026-09-08 (`SHA`), and its three unnamed consequences came out two to
+**Item 2 landed 2026-09-08 (`32aee26`), and its three unnamed consequences came out two to
 one.** `connect` no longer pins the side it was pulled from; a release on a dot pins that end
 and a release on a face pins neither, which is E2 and E3 said in one rule. The extraction was
 the real cost and it earned its budget: `connectCommands` is a pure function in
