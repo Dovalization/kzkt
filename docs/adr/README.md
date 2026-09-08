@@ -10,17 +10,17 @@ knows those knows these.
 A decision belongs here when it meets both tests:
 
 1. **Somebody can reasonably choose otherwise.** A record with no alternative is a
-   description, and a description belongs in `docs/reference/`.
+   description, and a description belongs with the reference docs.
 2. **The reasoning outlives the change.** If nobody will ask "why is it like this" in six
    months, the commit message is enough.
 
 What does NOT belong here:
 
-| Kind                            | Home              |
-| ------------------------------- | ----------------- |
-| How something works now         | `docs/reference/` |
-| What a phase shipped, and when  | `docs/roadmaps/`  |
-| What is next, and in what order | `ROADMAP.md`      |
+| Kind                            | Home               |
+| ------------------------------- | ------------------ |
+| How something works now         | the reference docs |
+| What a phase shipped, and when  | `docs/roadmaps/`   |
+| What is next, and in what order | `ROADMAP.md`       |
 
 ## Naming
 
