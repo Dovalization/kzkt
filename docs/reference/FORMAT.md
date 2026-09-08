@@ -312,7 +312,7 @@ simulable (invariant 6); there is no completeness gate anywhere in this format.
 They are the generated half of the file: a reader scanning a diff reaches the end of what
 somebody designed before the coordinates start, and a rearranged board does not push a
 semantic hunk down the page. `routes` follows `layout` because a route is read against the
-positions it was aimed between.
+positions it was pinned between.
 
 **`routes` was added within `@2` rather than bumping the version**, and §4.6 is why that is
 safe: it is a sidecar, so a reader that does not know the key drops it and still has a valid

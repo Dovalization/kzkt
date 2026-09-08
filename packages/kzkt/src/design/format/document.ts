@@ -165,7 +165,7 @@ type DocumentMeta = z.infer<typeof DocumentMeta>;
  * should reach the end of what somebody designed before the coordinates start,
  * and a rearranged board should not push a semantic hunk down the page.
  * `routes` follows `layout` because a route is read against the positions it
- * was aimed between.
+ * was pinned between.
  */
 export const DesignDocument = Design.omit({
   nodes: true,

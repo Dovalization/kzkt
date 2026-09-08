@@ -381,10 +381,10 @@ describe("registry/scenarios", () => {
 
   it("ships at least one starter with an authored route", () => {
     /*
-     * So the common real-world configuration — an edge somebody aimed, with a
+     * So the common real-world configuration — an edge somebody pinned, with a
      * bend — is a thing the tests, the testbeds and the screenshots see on a
      * real board rather than only in fixtures. The corpus had none, and a
-     * waypoint trim that dropped every bend aimed off a vertical port shipped
+     * waypoint trim that dropped every bend pinned off a vertical port shipped
      * unnoticed for that reason. A corpus that quietly lost its last route
      * would be back there.
      */

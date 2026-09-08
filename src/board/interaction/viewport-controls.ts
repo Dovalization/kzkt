@@ -8,7 +8,7 @@ import { candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
-import { connectCommands } from "@/board/interaction/connect-edge";
+import { connectCommands, connectedEdge } from "@/board/interaction/connect-edge";
 import { pinEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import {
@@ -214,17 +214,33 @@ export function attachViewportControls({
     from: { fromNode: string; fromPort: string },
     to: { node: string; port: string | undefined; side: EdgeSide | undefined },
   ) => {
-    const target = nodeById(design.getState().design, to.node);
+    const document = design.getState().design;
+    const target = nodeById(document, to.node);
+    const connection = {
+      edgeId: crypto.randomUUID(),
+      from: { node: from.fromNode, port: from.fromPort },
+      to,
+      target: target ? components.get(target.component) : undefined,
+    };
+
+    /*
+     * The sides the router gives the edge once it EXISTS.
+     *
+     * An edge is born fixed, and the sides it is fixed to have to be the ones it
+     * would have taken anyway — otherwise connecting would move the line. So the
+     * edge goes into a provisional document, the router answers, and the answer
+     * is written down. `connect-edge.ts` has why the default is this way round.
+     */
+    const provisional = { ...document, edges: [...document.edges, connectedEdge(connection)] };
+    const attachment = documentEdgeAnchors(provisional, components).get(connection.edgeId);
 
     design.getState().dispatch(
       {
         op: "batch",
         label: "connected",
-        commands: connectCommands({
-          edgeId: crypto.randomUUID(),
-          from: { node: from.fromNode, port: from.fromPort },
-          to,
-          target: target ? components.get(target.component) : undefined,
+        commands: connectCommands(connection, {
+          from: attachment?.fromSide ?? "right",
+          to: attachment?.toSide ?? "left",
         }),
       },
       "connected",
@@ -762,7 +778,7 @@ export function attachViewportControls({
      * One batch, so a re-point and the side it landed on are one undo — and so
      * an undo can never leave a route pinning an end that moved back.
      */
-    const label = hasMovedNode ? "reconnected edge" : "aimed the edge";
+    const label = hasMovedNode ? "reconnected edge" : "pinned the edge";
     design.getState().dispatch(
       {
         op: "batch",

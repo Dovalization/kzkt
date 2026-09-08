@@ -49,7 +49,7 @@ export type DesignComparison =
   | { kind: "added"; path: string }
   /** In the base and gone from the head. */
   | { kind: "removed"; path: string }
-  /** Identical canonical form — `layout` and `routes` are outside it, so a re-aimed edge lands here. */
+  /** Identical canonical form — `layout` and `routes` are outside it, so a re-pinned edge lands here. */
   | { kind: "unchanged"; path: string }
   /** The document changed and moved nothing a solver can see. */
   | { kind: "quiet"; path: string }

@@ -36,7 +36,7 @@ export interface Placement {
  *
  * Unlike a drop onto an EXISTING node, which pins unconditionally — there the
  * target was already on the board when the side was chosen, so the pull really
- * is an aim, and its result is visible the moment the pointer lands.
+ * is a pin, and its result is visible the moment the pointer lands.
  */
 const agreesWithPull = (side: EdgeSide, source: Point, at: Point): boolean => {
   switch (side) {
@@ -68,7 +68,7 @@ export function placeNodeCommands({
   sourceAt,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
-  const aimed = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
+  const isPinned = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
 
   const added: Command = {
     op: "addNode",
@@ -115,7 +115,7 @@ export function placeNodeCommands({
               fanout: 1,
             },
           },
-          ...(aimed
+          ...(isPinned
             ? [{ op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } }]
             : []),
         ]

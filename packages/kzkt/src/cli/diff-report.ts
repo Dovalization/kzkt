@@ -35,7 +35,7 @@ const movements = (comparison: SolveComparison): string[] => [
 /**
  * One line per design, in the vocabulary the three states earn.
  *
- * `unchanged` is deliberately not silent. A pull request that only re-aims an
+ * `unchanged` is deliberately not silent. A pull request that only re-pins an
  * edge changes a file a reviewer can see, and `routes` sits outside the
  * canonical form on purpose — so the honest report says the document is the
  * same to a solver, rather than leaving the reader to wonder whether the tool

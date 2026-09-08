@@ -90,14 +90,14 @@ describe("kzkt diff", () => {
 
   /*
    * And the top state. `routes` is outside the canonical form by invariant 11,
-   * so aiming an edge must not change what a design compares as — a file the
+   * so pinning an edge must not change what a design compares as — a file the
    * reviewer can see differ, reported as the same design.
    *
-   * Re-aims the route the starter ships with rather than appending one: the
+   * Re-pins the route the starter ships with rather than appending one: the
    * checkout starter has carried `routes` since Phase 51, and a second block
    * under the same key is a YAML error, not a design.
    */
-  it("treats a re-aimed edge as no change at all", () => {
+  it("treats a re-pinned edge as no change at all", () => {
     plant("base");
     plant("head", (text) => {
       expect(text).toContain("side: bottom");

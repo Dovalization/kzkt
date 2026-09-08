@@ -24,7 +24,7 @@ import type { Command } from "kzkt/design/history";
  * inside the selection sits on a card that was just re-laid, so its pin and the
  * bend go for the reason above. The end outside sits on a card the arrange did
  * not touch, and a pin there is still the decision it was — clearing it would
- * undo an aim for a card that never moved. Interior edges lose the whole route;
+ * undo a pin for a card that never moved. Interior edges lose the whole route;
  * boundary edges lose half. The asymmetry is the point, not an oversight.
  *
  * **An arranged board arranged again dispatches nothing.** The layout lands on

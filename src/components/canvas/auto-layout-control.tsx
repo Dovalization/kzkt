@@ -24,7 +24,7 @@ import { useInteractionStore } from "./interaction-provider";
  * centre the nodes started from precisely so the camera survives, and a frame
  * on top would spend that. The frame button is the next one along.
  *
- * **It drops every aimed side, in the same batch.** A pinned side is a decision
+ * **It drops every pinned side, in the same batch.** A pinned side is a decision
  * about a layout, and this replaces the layout: an edge pulled from a node's
  * left because its target was on the left keeps leaving on the left after the
  * target moves to the right, and then runs backwards under its own card. Asking

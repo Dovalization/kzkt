@@ -200,16 +200,16 @@ describe("landing where an arrange would put it", () => {
   });
 });
 
-describe("an aimed edge is an occupant", () => {
+describe("a pinned edge is an occupant", () => {
   /*
    * The case this rule exists for, off the board.
    *
-   * `a → b` is aimed through a corridor 360 below the row, so the line leaves
+   * `a → b` is pinned through a corridor 360 below the row, so the line leaves
    * `a`'s bottom port and descends past exactly where a card grown off that
    * same port would land. Both rules did what they say and the result was a
    * line under a card nobody drew through.
    */
-  const aimed: Design = {
+  const pinned: Design = {
     ...design({ a: { x: 0, y: 0 }, b: { x: 576, y: 0 } }),
     edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
     routes: {
@@ -225,7 +225,7 @@ describe("an aimed edge is an occupant", () => {
   };
 
   it("refuses a direction whose card would sit on the drawn line", () => {
-    expect(landingSpot(aimed, components, "a", "bottom", GRID_STEP)).toBeUndefined();
+    expect(landingSpot(pinned, components, "a", "bottom", GRID_STEP)).toBeUndefined();
   });
 
   it("takes the run that REACHES a waypoint, not just the waypoint", () => {
@@ -233,18 +233,18 @@ describe("an aimed edge is an occupant", () => {
     // a test of the declared points alone refuses nothing here — and refuses
     // nothing anywhere in the corpus, because a waypoint sits in the gap
     // between two rows by construction.
-    const via = aimed.routes?.["a-b"]?.via ?? [];
+    const via = pinned.routes?.["a-b"]?.via ?? [];
     const landed = { x: 0, y: -240 };
     expect(via.some((point) => Math.abs(point.y - landed.y) < NODE_FOOTPRINT.height / 2)).toBe(
       false,
     );
   });
 
-  it("lets the same direction through once the aim is gone", () => {
+  it("lets the same direction through once the pin is gone", () => {
     // Only a DECLARED route is an occupant. Drop the routes and the edge is
     // still there, still drawn, and refuses nothing — a corridor the router
     // chose is one it will choose again the moment the board changes.
-    const generated: Design = { ...aimed, routes: undefined };
+    const generated: Design = { ...pinned, routes: undefined };
     expect(landingSpot(generated, components, "a", "bottom", GRID_STEP)).toEqual({
       x: 0,
       y: -240,

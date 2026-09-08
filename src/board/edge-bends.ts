@@ -223,6 +223,28 @@ export const segmentHandles = (
  * that has already written once must go on writing THOSE entries rather than
  * inserting a third and a fourth on the next frame.
  */
+/**
+ * The declared waypoints the path actually turns at, as points.
+ *
+ * Here rather than in `render/` because it is a fact about the route, and the
+ * renderer's job is to paint what it is handed. It is also the difference
+ * between a bend the reader placed and one the router chose, which is the
+ * distinction the pin mark exists to draw.
+ *
+ * A waypoint behind a stub is left out: `keptWaypoints` declines to draw it, so
+ * a mark there would sit where the path has no corner. It is still an
+ * instruction, and moving the node it hides behind brings both back.
+ */
+export const drawnBends = (attachment: EdgeAttachment, declared: readonly Point[]): Point[] => {
+  if (declared.length === 0) return [];
+
+  const { leaving, arriving } = stubEnds(attachment);
+
+  return keptWaypoints(declared, leaving, attachment.fromSide, arriving, attachment.toSide).map(
+    (index) => declared[index] as Point,
+  );
+};
+
 export const viaWithSegmentAt = (
   declared: readonly Point[],
   handle: SegmentHandle,

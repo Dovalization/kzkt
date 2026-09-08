@@ -176,7 +176,7 @@ export interface BoardViewState {
    * Render-only: `edge-preview` builds it as a scratch copy and nothing
    * dispatches it.
    */
-  aimed: Design | undefined;
+  provisional: Design | undefined;
   /**
    * Whether an END is in the air, as opposed to a node being positioned.
    *
@@ -449,7 +449,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     solution: undefined,
     components: new Map(),
     pending: undefined,
-    aimed: undefined,
+    provisional: undefined,
     isHolding: false,
     phantom: undefined,
     candidateNode: undefined,
@@ -548,13 +548,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        *
        * `candidateSlots` already models the arrangement after one more edge —
        * one slot per edge on the side, plus one for the edge being added — so
-       * handing it `loop.aimed`, where the pending edge is already an edge,
+       * handing it `loop.provisional`, where the pending edge is already an edge,
        * counts that edge twice. On a card with one edge on its left it drew
        * three dots at −18 / 0 / +18 while the edges themselves attached at
        * −12 / +12, so the highlighted dot sat between the two the line could
        * actually land on and a third stood for an edge nobody was adding.
        *
-       * The current design gives −12 / +12: the same points the aimed design's
+       * The current design gives −12 / +12: the same points the provisional design's
        * edges attach at, and the same point `pickAt` resolves. All four agree
        * again — the dots, the drawn edges, the line's end, and the drop.
        */
@@ -697,8 +697,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         edges,
         projector,
         // While an end is over an anchor, every edge is drawn from the design
-        // the release would produce — see `LoopState.aimed`.
-        loop.aimed ?? loop.design,
+        // the release would produce — see `LoopState.provisional`.
+        loop.provisional ?? loop.design,
         byId,
         loop.selectedEdges,
         loop.writeSegmentIds,

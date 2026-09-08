@@ -73,9 +73,9 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
   one.minX < other.maxX && one.maxX > other.minX && one.minY < other.maxY && one.maxY > other.minY;
 
 /**
- * The runs an AIMED edge occupies, as rectangles that may be flat.
+ * The runs a PINNED edge occupies, as rectangles that may be flat.
  *
- * **Aimed, and only aimed.** A bend somebody placed is a statement the board
+ * **Pinned, and only pinned.** A bend somebody placed is a statement the board
  * promised to keep, where a corridor the router chose is one it will choose
  * again the moment the board changes — so letting a generated corridor refuse a
  * card would be an automatic answer vetoing a human one. `isPinned` in
@@ -89,13 +89,13 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * through. Testing the declared points alone refuses nothing on this corpus,
  * because a waypoint sits in the gap between two rows by construction.
  */
-const aimedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
-  const aimed = design.edges.filter((edge) => (design.routes?.[edge.id]?.via ?? []).length > 0);
-  if (aimed.length === 0) return [];
+const pinnedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
+  const pinned = design.edges.filter((edge) => (design.routes?.[edge.id]?.via ?? []).length > 0);
+  if (pinned.length === 0) return [];
 
   const anchors = documentEdgeAnchors(design, components);
 
-  return aimed.flatMap((edge) => {
+  return pinned.flatMap((edge) => {
     const attachment = anchors.get(edge.id);
     if (!attachment) return [];
 
@@ -170,7 +170,7 @@ export const landingSpot = (
 
   const isTaken =
     [...positions.values()].some((position) => overlaps(nodeBounds(position), footprint)) ||
-    aimedRuns(design, components).some((run) => overlaps(run, footprint));
+    pinnedRuns(design, components).some((run) => overlaps(run, footprint));
 
   return isTaken ? undefined : lands;
 };

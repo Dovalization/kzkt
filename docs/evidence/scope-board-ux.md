@@ -142,7 +142,7 @@ violate cannot be turned on.
 
 **The mechanism claim in the first draft was wrong.** `designWithPendingEnd` carries an edge
 set and routes, never positions; `renderEdges` takes positions from `byId`, built from
-`renderableNodes(loop.design)`. A carried node's provisional change IS a position, so `aimed`
+`renderableNodes(loop.design)`. A carried node's provisional change IS a position, so `provisional`
 cannot help — under it, every edge on the carried card would stay attached to the old
 position while the ghost floated away, and the ghost would be wired to nothing.
 
@@ -367,7 +367,7 @@ declared waypoints.
 refuses nothing on this corpus — a waypoint sits in the gap between two rows by construction,
 so no card can land on one. Worse, it does not fix the case item 7 exists for: the defect was
 a card grown off a bottom port landing on the VERTICAL RUN descending to the first waypoint,
-not on the waypoint. What an aimed edge occupies is its whole drawn path — the waypoints are
+not on the waypoint. What an pinned edge occupies is its whole drawn path — the waypoints are
 the promise and the runs that reach them are forced by it. `isPinned` still selects which
 edges count, which is the half of the specification that was right, and `tests/grow-node.test.ts`
 pins the distinction. The line is the one the codebase already draws everywhere: a bend somebody
@@ -395,8 +395,8 @@ it and the rule adds nothing. And the baseline was 113 rather than 108, because 
 that builds a starter `Design` was dropping `starter.routes` — see below.
 
 The reasoning the number was there to confirm survives all three: the rule is affordable
-precisely BECAUSE aimed edges are rare, and 51.2 made them rarer by construction. The number
-to re-check is still whether the rate climbs once people aim edges deliberately on real
+precisely BECAUSE pinned edges are rare, and 51.2 made them rarer by construction. The number
+to re-check is still whether the rate climbs once people pin edges deliberately on real
 boards.
 
 That is the measurement confirming the reasoning rather than merely permitting it: the rule is
@@ -408,7 +408,7 @@ aiming edges deliberately on real boards.
 **Every testbed that builds a starter `Design` was dropping `starter.routes`** — five of
 them, found while pricing this. `38203e9` let a starter carry routes and `checkout.fan-out`
 aims an edge, so from that commit until 2026-09-08 every board those testbeds measured had
-no aimed edge on it. It is the same gap `scope-edge-placement.md` named from the other side:
+no pinned edge on it. It is the same gap `scope-edge-placement.md` named from the other side:
 "not one shipped starter declares a `routes` entry, so every test and screenshot in the
 repository is of a board with no pins." A starter declares one now; the instruments did not
 read it. The measurements that ran on those boards are not wrong — a board with no pins is a
@@ -420,9 +420,24 @@ formal logic — the object that proves an existential claim — and it only eve
 working notes; neither `PLACEMENT.md` nor `UI.md` used it, and it stopped a reader to ask what
 it meant, which is the whole case against it. `pin` is what the code already says
 (`isPinned`, `pinEdgeSide`), so the mark is named after the state it attests to. The known
-cost, accepted when it was chosen: the PRODUCT says "aimed" — E13, and the command label
-"aimed the edge's start" — so code and copy stay two vocabularies, and anything user-facing
-keeps saying aimed. Notes written before today keep the old word; nothing new uses it.
+cost, accepted when it was chosen: the PRODUCT said "aimed" — E13, and the command label
+"aimed the edge's start" — so code and copy stayed two vocabularies.
+
+**That cost was not worth paying, and the split is closed the same day: everything says
+PINNED.** Two vocabularies for one concept is a thing to learn for no benefit, and the
+deciding evidence is that "aim" was carrying three meanings in this codebase at once — the
+pin concept, ordinary "aim at a target" (a right-click aimed at three nodes, the card being
+aimed at), and `LoopState.aimed`, which is the PROVISIONAL DESIGN mid-drag and not a pin at
+all. A word with three meanings is the ambiguity `GitProvider` exists to prevent, one feature
+over.
+
+`pinned` won on collisions measured rather than taste: 65 existing uses and every one already
+this concept, against `locked` (taken by the edit lock), `fixed` (taken by `resolveFix` and
+`design/fix.ts`), `anchored` (taken by `resolveEdgeAnchors`, which is a DIFFERENT part of this
+same feature) and `held` (taken by the end being dragged). The user-facing labels are
+"pinned the edge" and "pinned the edge's start"; `LoopState.aimed` is `provisional` now, which
+is what it always meant. Ordinary English "aim at a target" is untouched — it is not this
+concept and never was. Records written before today keep the old word.
 
 **The pin mark is re-opened, at M** _(2026-09-08, reversing the 2026-09-07 deferral, whose own
 trigger was "re-ask once a drag stops pinning by default" — 51.2 fired it)_. The XS was
@@ -430,7 +445,7 @@ filling the end discs a selected edge already draws; it answers the audit's comp
 E13, which asks to see the board's state WITHOUT selecting anything. The M is the story as
 written, and P3 is why it is worth the size rather than a nicety: `PLACEMENT.md` §1 sets P1
 against P2 deliberately and reconciles them in exactly one move — "they are reconciled by
-making the aim VISIBLE (P3) — a pinned end that stays put is only a surprise while I cannot
+making the pin VISIBLE (P3) — a pinned end that stays put is only a surprise while I cannot
 tell it is pinned." With no pin mark that reconciliation does not happen, and a board holds two
 kinds of edge that look identical and behave oppositely under every edit.
 
@@ -452,8 +467,8 @@ So a candidate mark was built — board-wide, independent of selection — and p
 `placement-testbed`, the one hand-built board in the repository. Seven edges, two visibly
 bent.
 
-**One edge is aimed, both ends: App Server to Cache.** The bend above it, App Server to SQL
-Store, is the router's own and carries nothing. So a drawn board runs at **1 aimed edge in 7**
+**One edge is pinned, both ends: App Server to Cache.** The bend above it, App Server to SQL
+Store, is the router's own and carries nothing. So a drawn board runs at **1 pinned edge in 7**
 against the corpus's 1 in 30 — four times the density, which is `scope-edge-placement.md`'s
 prediction confirmed in direction if not in magnitude. Two marks on this board is quiet by
 arithmetic, which is exactly the argument the M was re-opened on.

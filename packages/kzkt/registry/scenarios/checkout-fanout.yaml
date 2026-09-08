@@ -155,7 +155,7 @@ starter:
     mailer: { x: 576, y: 240 }
   # The corpus's one authored route, and the reason this starter has it: the
   # write is the one edge on any starter that has to cross a column, so it is
-  # the one a person would aim. Down out of the API, under the cache row, and up
+  # the one a person would pin. Down out of the API, under the cache row, and up
   # into the ledger from below — drawn the way a hand draws it rather than the
   # detour the router finds on its own. Under the row rather than between the
   # rows, because between them it crosses the read's drop into the cache; at

@@ -76,7 +76,7 @@ export const designWithPendingEnd = (design: Design, pending: PendingEnd): Desig
   /*
    * Over open board the loose end lands on `PENDING_TARGET`, which is a place
    * rather than a card — so the side it arrives by is the router's to choose,
-   * and pinning one would aim an edge at a node that does not exist.
+   * and pinning one would pin an edge at a node that does not exist.
    */
   const onto = pending.onto ?? { node: PENDING_TARGET, side: undefined };
   const other = end === "from" ? "to" : "from";

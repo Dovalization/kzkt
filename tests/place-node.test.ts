@@ -72,7 +72,7 @@ describe("placing a carried component", () => {
   it("keeps the side the edge was pulled from", () => {
     /*
      * The half that shipped missing. An edge dropped on an EXISTING node gets
-     * this pin from `connectNodes`, so without it here the same gesture aims
+     * this pin from `connectNodes`, so without it here the same gesture pins
      * the port when it lands on something and forgets when it creates
      * something — an inconsistency with no reason a user could infer.
      */
@@ -88,7 +88,7 @@ describe("placing a carried component", () => {
   it("drops the pin when the placement went the other way", () => {
     /*
      * The side is chosen before the drop point, so the two disagreeing is a
-     * change of mind rather than an aim. Honouring it there routes the edge
+     * change of mind rather than a pin. Honouring it there routes the edge
      * out past everything on the board and back — which is what a right-hand
      * pull dropped to the left did before this guard.
      */
@@ -311,7 +311,7 @@ describe("the sides a splice pins", () => {
       through,
     });
 
-  it("aims the near hop at the side the line was arriving on", () => {
+  it("pins the near hop at the side the line was arriving on", () => {
     const pinned = spliceThrough({ enters: "top", leaves: "bottom" }).find(
       (command) => command.op === "setEdgeRoute" && command.edgeId === "api-db",
     );
@@ -319,7 +319,7 @@ describe("the sides a splice pins", () => {
     expect(pinned).toMatchObject({ route: { to: { side: "top" } } });
   });
 
-  it("aims the far hop at the side the line was leaving by", () => {
+  it("pins the far hop at the side the line was leaving by", () => {
     const pinned = spliceThrough({ enters: "top", leaves: "bottom" }).find(
       (command) => command.op === "setEdgeRoute" && command.edgeId === "onward",
     );

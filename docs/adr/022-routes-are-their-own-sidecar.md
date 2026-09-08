@@ -14,7 +14,7 @@ tags:
 
 ## Context
 
-An aimed edge needs somewhere to keep its waypoints.
+An pinned edge needs somewhere to keep its waypoints.
 
 `layout` is `Record<string, LayoutHint>` keyed by NODE id. Putting edge ids in it quietly
 assumes one namespace for two kinds of thing.
@@ -24,7 +24,7 @@ assumes one namespace for two kinds of thing.
 A new top-level `routes`, keyed by edge id.
 
 Both invariants bind it the way they bind `layout`. Delete `routes` and every edge falls
-back to the generated shape. `routes` stays out of `canonicalDesignForm`, so aiming an edge
+back to the generated shape. `routes` stays out of `canonicalDesignForm`, so pinning an edge
 does not change what a design compares as.
 
 ## Consequences

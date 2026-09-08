@@ -154,7 +154,7 @@ const aimedAt = (
       toWorld: Point;
       toSide?: EdgeSide;
       path?: readonly Point[];
-      aimed?: Design;
+      provisional?: Design;
       /** Where the loose end stands, for `PENDING_TARGET` to be looked up at. */
       phantom?: Point;
     }
@@ -172,7 +172,7 @@ const aimedAt = (
   if (!anchor)
     return {
       toWorld: world,
-      aimed: designWithPendingEnd(design, pending),
+      provisional: designWithPendingEnd(design, pending),
       phantom: world,
     };
 
@@ -185,7 +185,7 @@ const aimedAt = (
     ...(path ? { path } : {}),
     // The board draws from this while it exists, so every edge on the two cards
     // either side of the drag moves to the slot the release will give it.
-    ...(path ? { aimed: designWithPendingEnd(design, landed) } : {}),
+    ...(path ? { provisional: designWithPendingEnd(design, landed) } : {}),
   };
 };
 
@@ -204,7 +204,7 @@ const aimingState = (
   interaction: InteractionStore,
 ): {
   pending: PendingConnection | undefined;
-  aimed: Design | undefined;
+  provisional: Design | undefined;
   phantom: Point | undefined;
 } => {
   /*
@@ -274,12 +274,13 @@ const aimingState = (
         : gesture.kind === "node" && gesture.from
           ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
-  if (!from?.toWorld) return { pending: undefined, aimed: undefined, phantom: undefined };
+  if (!from?.toWorld) return { pending: undefined, provisional: undefined, phantom: undefined };
 
   const node = nodeById(designDocument, from.node);
   const position = positions.get(from.node);
   const component = node ? components.get(node.component) : undefined;
-  if (!position || !component) return { pending: undefined, aimed: undefined, phantom: undefined };
+  if (!position || !component)
+    return { pending: undefined, provisional: undefined, phantom: undefined };
 
   /*
    * The SLOT the pending edge takes, not the middle of the side it leaves by.
@@ -295,7 +296,7 @@ const aimingState = (
    * keeps the line, the dots and the re-spaced neighbours one answer — and it
    * is the same reason `anchorUnder` stopped doing its own walk.
    */
-  const provisional = "aimed" in from ? (from.aimed as Design | undefined) : undefined;
+  const provisional = "provisional" in from ? (from.provisional as Design | undefined) : undefined;
   const pulled = provisional
     ? resolveEdgeAnchors(provisional, (id) => {
         if (id === PENDING_TARGET && "phantom" in from && from.phantom)
@@ -319,7 +320,7 @@ const aimingState = (
       ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
       ...("path" in from && from.path ? { path: from.path } : {}),
     },
-    aimed: "aimed" in from ? (from.aimed as Design | undefined) : undefined,
+    provisional: "provisional" in from ? (from.provisional as Design | undefined) : undefined,
     phantom: "phantom" in from ? from.phantom : undefined,
   };
 };

@@ -401,9 +401,35 @@ const renderSegmentHandles = (
   });
 };
 
+/**
+ * The two ends of a selected edge, saying which one the router still decides.
+ *
+ * **A FLOATING end is hollow; a FIXED end is solid.** An end with no declared
+ * side floats — the router picks which side it leaves by, and will pick again
+ * the moment the board changes. An end with one is fixed where it was put. They
+ * behave oppositely under every edit and are otherwise drawn identically, which
+ * is `PLACEMENT.md`'s P3: nothing invisible decides behaviour.
+ *
+ * **Borrowed from draw.io, which draws the same distinction on the same
+ * gesture** — their floating end is a circle and their fixed end a cross, both
+ * shown while an edge is selected. What is not borrowed is the colour: they use
+ * blue against green, and here the port's colour already says IN against OUT,
+ * so a recoloured end would collide with the thing beneath it. Fill is free, so
+ * fill is the channel.
+ *
+ * **On selection only, and that is a deliberate narrowing of E13**, which asks
+ * to see this without clicking anything. The board-wide version was built and
+ * removed: at one mark per pinned end it competed with the crest and the badges
+ * for a card's edge, and the two ends are not symmetrical enough to draw the
+ * same way — a `from` end has a port disc to restate and a `to` end has an
+ * arrowhead that must not be touched. What survives is the question a reader
+ * asks WHILE editing one edge. The question they ask at rest — which of these
+ * did I place? — is still unanswered, and `PLACEMENT.md` records that.
+ */
 const renderEndHandles = (
   graphics: Graphics,
   projector: Projector,
+  design: Design,
   attachments: ReadonlyMap<string, EdgeAttachment>,
   placing: ReadonlySet<string>,
 ): void => {
@@ -411,16 +437,47 @@ const renderEndHandles = (
     const attachment = attachments.get(edgeId);
     if (!attachment) return;
 
-    [attachment.from, attachment.to].forEach((at) => {
+    const route = design.routes?.[edgeId];
+    const ends = [
+      { isFixed: route?.from?.side !== undefined, at: attachment.from },
+      { isFixed: route?.to?.side !== undefined, at: attachment.to },
+    ];
+
+    ends.forEach(({ isFixed, at }) => {
       const screen = projector.project(at);
+
       graphics
         .circle(screen.x, screen.y, END_HANDLE_RADIUS)
-        .fill({ color: PALETTE.field })
+        .fill({ color: isFixed ? PALETTE.edgeFixed : PALETTE.field })
         .stroke({ color: PALETTE.nodeSelected, width: 2 });
     });
   });
 };
 
+/**
+ * A collar on every PINNED end, so a route somebody chose does not look like
+ * one the router chose.
+ *
+ * **The story is E13 and the reason is P3.** An edge the router placed will be
+ * re-placed the moment the board changes; a pinned one is held where it was put.
+ * They behave oppositely under every edit and, without this, they are drawn
+ * identically — so `PLACEMENT.md` §1 reconciles P1 against P2 in exactly one
+ * move, by making the pin VISIBLE, and that move is this mark.
+ *
+ * **Quiet by arithmetic rather than by styling.** A drawn board pins about one
+ * edge in seven, so a board carries two or three of these; the corpus pins one
+ * in thirty. That is what lets the mark be always-on without decorating
+ * anything, and it is why 51.2 — a drag no longer pins by default — is what made
+ * this affordable rather than what made it unnecessary.
+ *
+ * **A ring around the port rather than a tick beside it.** The first candidate
+ * was a two-pixel tick in the card's own outline colour a few units out from the
+ * anchor, and it was quiet enough that its own author read two screenshots as
+ * identical and recorded the wrong conclusion. A mark that can be missed by
+ * somebody looking FOR it fails E13 twice over. The ring sits ON the port disc,
+ * concentric with a mark the reader already tracks, so it reads as a state of
+ * that port rather than as a fifth thing on the board.
+ */
 /**
  * Edges as curves, bowed toward the viewer.
  *
@@ -650,7 +707,7 @@ export const renderEdges = (
   if (!drawsControls) return;
 
   renderSegmentHandles(graphics, projector, design, attachments, controlled);
-  renderEndHandles(graphics, projector, attachments, controlled);
+  renderEndHandles(graphics, projector, design, attachments, controlled);
 };
 
 /** One disc on an edge: which edge, which kind, what colour, and where. */

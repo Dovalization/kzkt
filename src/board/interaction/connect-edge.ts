@@ -1,4 +1,5 @@
 import type { EdgeSide } from "@/board/picking";
+import type { Edge } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -28,42 +29,73 @@ export interface Connection {
 }
 
 /**
- * The release decides, and only for the end it lands on.
+ * The sides the router gives the new edge once it exists.
  *
- * **A dot pins that end; a face pins nothing.** The card draws a dot per slot
- * while an edge is in the air, so letting go on one is something somebody did on
- * purpose — a new edge released on the top of a card that sits to the right was
- * drawn arriving at the top, and a dot the release will not honour is an
- * affordance with nothing to check it. The face is the larger target and means
- * the opposite: connect these two, the board chooses where.
- *
- * **The side pulled FROM is not pinned, and that is the change.** It used to be,
- * unconditionally, on every edge dragged out of a port. The reasoning was that
- * the side you pull from is the one part of the gesture that was a decision —
- * true in isolation, and it left a hand-built board with a pin on nearly every
- * edge, put there by people drawing a connection rather than aiming one. From
- * then on `facing` was inert for those ends and the sides stopped following the
- * cards. Measured against pinning both ends and neither, half-pinning was
- * dominated on both counts at once. `scope-edge-placement.md` §3.
- *
- * The grow paths in `place-node.ts` keep their pin, and the difference is that
- * the target does not exist yet: pulling from a dot is the only side anybody
- * states there, where here both cards are already on the board and the release
- * is a second chance to say it.
+ * A second argument rather than a field on `Connection`, because it is not part
+ * of what the gesture asked for — it is what the board answers afterwards.
  */
-export function connectCommands({ edgeId, from, to, target }: Connection): Command[] {
-  const added: Command = {
-    op: "addEdge",
-    edge: {
-      id: edgeId,
-      from: { node: from.node, port: from.port },
-      to: { node: to.node, ...(to.port ? { port: to.port } : {}) },
-      mode: target?.inboundEdgeMode ?? "sync",
-      fanout: 1,
-    },
-  };
+export interface SettledSides {
+  from: EdgeSide;
+  to: EdgeSide;
+}
 
-  return to.side
-    ? [added, { op: "setEdgeRoute", edgeId, route: { to: { side: to.side } } }]
-    : [added];
+/**
+ * The edge a connection adds, before anything is said about its route.
+ *
+ * Exported because the caller has to put it into a provisional design to find
+ * out which sides the router gives it, and building the same edge twice is how
+ * the two drift.
+ */
+export const connectedEdge = ({ edgeId, from, to, target }: Connection): Edge => ({
+  id: edgeId,
+  from: { node: from.node, port: from.port },
+  to: { node: to.node, ...(to.port ? { port: to.port } : {}) },
+  mode: target?.inboundEdgeMode ?? "sync",
+  fanout: 1,
+});
+
+/**
+ * An edge is born FIXED, at the sides the router would have given it anyway.
+ *
+ * **The default is inverted, as of 2026-09-08, and draw.io is the precedent.**
+ * There a connection dropped on a shape's connection point is FIXED and one
+ * dropped on the shape is FLOATING, and most connections end up fixed — which
+ * is why they can afford to show the distinction only on a selected edge. Here
+ * every edge floated, so a board re-routed itself whenever a neighbour moved,
+ * and the reader had no way to ask which lines would hold.
+ *
+ * Measured on the one hand-built board in the repository, sweeping every node
+ * across a full pitch on both axes: all-floating flips a side 16 times and
+ * all-fixed flips none, while the worst card cutting during a drag goes DOWN,
+ * 576 to 516. Fixed wins on both counts at once. The authored starters say the
+ * opposite about cutting — 18% worse — and they are the wrong instrument, which
+ * `scope-edge-placement.md` says of itself: "every board a person draws has one
+ * on nearly every edge."
+ *
+ * **This does not reverse 51.2's evidence, it sidesteps it.** What 51.2 removed
+ * was a pin on the side you PULLED from, chosen before the drop point was known
+ * — so a right-hand pull dropped to the left kept a side that disagreed with the
+ * geometry, on 80% of the drops a hand could make. These sides are read AFTER
+ * the release, off the resolved layout, so they agree with what the board draws
+ * by construction. The rule 51.2 established still holds too: a release on a dot
+ * is a statement, and it wins over the router's own pick for that end.
+ *
+ * **What it costs, and the audit already named it.** Nothing ages a pin out. A
+ * side chosen while the target was to the left is still honoured after the
+ * target is dragged to the right, and today the only repairs are a context-menu
+ * row and an arrange. That was a footnote while one edge in thirty carried a
+ * pin; every edge carries one now.
+ */
+export function connectCommands(connection: Connection, settled: SettledSides): Command[] {
+  const { edgeId, to } = connection;
+
+  return [
+    { op: "addEdge", edge: connectedEdge(connection) },
+    {
+      op: "setEdgeRoute",
+      edgeId,
+      // A dot the reader let go on beats the router's pick for that end.
+      route: { from: { side: settled.from }, to: { side: to.side ?? settled.to } },
+    },
+  ];
 }

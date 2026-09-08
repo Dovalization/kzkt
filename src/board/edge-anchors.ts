@@ -265,7 +265,7 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
      * A pin wins outright, and it is now the ONLY thing that can put an edge on
      * a side its neighbour does not face.
      *
-     * Somebody aimed this edge deliberately, and a generator quietly moving it
+     * Somebody pinned this edge deliberately, and a generator quietly moving it
      * back is worse than a board that looks briefly odd — the override exists
      * precisely for the cases the generator gets wrong. A pin that produces a
      * questionable shape is a rule's business, not this function's; invariant 7.
@@ -333,7 +333,7 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
  * backwards** until Phase 51: world +y is UP, so a `bottom` stub ends at a
  * SMALLER y than its card, and a waypoint behind it has the larger one. The two
  * comparisons were the other way round, which kept a waypoint inside the stub
- * and dropped every one ahead of it — so any edge aimed off a top or bottom
+ * and dropped every one ahead of it — so any edge pinned off a top or bottom
  * port lost its whole bend and drew as though nobody had bent it. Nothing
  * caught it because every route the layout writes runs between left and right.
  */

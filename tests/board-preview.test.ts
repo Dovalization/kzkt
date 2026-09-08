@@ -190,9 +190,9 @@ describe("the dots on the card being aimed at", () => {
       .map(({ point }) => point.y)
       .sort((one, other) => one - other);
 
-  it("names the same points the aimed design's edges attach at", () => {
-    const aimed = designWithPendingEnd(receiving, landed);
-    const arriving = [...resolveEdgeAnchors(aimed, lookupIn(aimed)).values()]
+  it("names the same points the provisional design's edges attach at", () => {
+    const provisional = designWithPendingEnd(receiving, landed);
+    const arriving = [...resolveEdgeAnchors(provisional, lookupIn(provisional)).values()]
       .filter((attachment) => attachment.toSide === "left")
       .map((attachment) => attachment.to.y)
       .sort((one, other) => one - other);
@@ -355,7 +355,7 @@ describe("the card a drag started from", () => {
   });
 
   it("pins the anchored side and leaves the loose end's to the router", () => {
-    // There is no card at the other end yet, so a pin there would aim an edge
+    // There is no card at the other end yet, so a pin there would pin an edge
     // at a node that does not exist.
     const route = dragging.routes?.__kzkt_pending__;
 

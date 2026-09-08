@@ -101,7 +101,7 @@ describe("the document's shape", () => {
     // was chosen rather than inherited: they are the generated half, and a
     // rearranged board must not push a semantic hunk down the page. `routes`
     // follows `layout` because a route is read against the positions it was
-    // aimed between.
+    // pinned between.
     expect(Object.keys(toDesignDocument(MAXIMAL, MAXIMAL_WORKLOAD))).toEqual([
       "schema",
       "meta",

@@ -11,13 +11,13 @@ import {
 import type { Design, EdgeRoute } from "kzkt/design/design";
 
 /**
- * What aiming an edge writes.
+ * What pinning an edge writes.
  *
  * The rule every assertion here is about: a route that has nothing left to say
  * must come OUT of the document rather than sit there empty. `routes` is a
  * sidecar bound by invariants 5 and 11, so a key holding `{}` is a difference
  * the diff reports against a document nobody meaningfully changed — and an edge
- * that was aimed and then un-aimed has to land back exactly where it started.
+ * that was pinned and then unpinned has to land back exactly where it started.
  */
 
 const design = (route?: EdgeRoute): Design => ({
@@ -103,7 +103,7 @@ describe("clearing an edge's route", () => {
 });
 
 describe("dropping the waypoints a move invalidated", () => {
-  it("keeps the sides the edge was aimed at", () => {
+  it("keeps the sides the edge was pinned to", () => {
     const aimedAndBent = { from: { side: "right" as const }, via: [{ x: 24, y: 48 }] };
 
     expect(dropEdgeWaypoints(design(aimedAndBent), "api-db")).toEqual({
@@ -122,7 +122,7 @@ describe("dropping the waypoints a move invalidated", () => {
 
   it("has nothing to do on an edge with no bend to invalidate", () => {
     // A move must not gain a command on the two cases that are the common ones:
-    // an edge nobody aimed, and an edge aimed at a side a move leaves as true.
+    // an edge nobody pinned, and an edge pinned to a side a move leaves as true.
     expect(dropEdgeWaypoints(design(), "api-db")).toBeUndefined();
     expect(dropEdgeWaypoints(design({ to: { side: "left" } }), "api-db")).toBeUndefined();
     // Empty reads as nothing here for the same reason it does in `clearEdgeRoute`.
@@ -164,7 +164,7 @@ describe("releasing one end of an edge", () => {
     });
   });
 
-  it("has nothing to do when that end was not aimed and there is no bend", () => {
+  it("has nothing to do when that end was not pinned and there is no bend", () => {
     expect(releaseEdgeEnd(design({ to: { side: "left" } }), "api-db", "from")).toBeUndefined();
     expect(releaseEdgeEnd(design(), "api-db", "from")).toBeUndefined();
   });

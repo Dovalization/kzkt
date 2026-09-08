@@ -202,7 +202,7 @@ describe("the card an edge is arriving at", () => {
   /*
    * A pin is the only thing that can put an edge on a side its neighbour does
    * not face, so it is also the only way to ask for this: the source sits
-   * directly above and the edge is aimed at the left. The run reaching that
+   * directly above and the edge is pinned to the left. The run reaching that
    * side dropped through the whole card before turning back out to the anchor.
    *
    * That is why the two cards an edge JOINS are obstacles like any other. The

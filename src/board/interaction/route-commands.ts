@@ -15,7 +15,7 @@ import type { Command } from "kzkt/design/history";
  * `canonicalDesignForm`, so none of this changes what a design compares as.
  *
  * **They return `unsetEdgeRoute` the moment the entry empties**, so an edge that
- * was aimed and then un-aimed leaves the document as it found it. A route key
+ * was pinned and then unpinned leaves the document as it found it. A route key
  * holding `{}` is a difference the diff would report against a document nobody
  * meaningfully changed.
  */
@@ -34,7 +34,7 @@ const stored = (edgeId: string, route: EdgeRoute): Command =>
  *
  * `AUTOMATIC` clears the key rather than writing a value, because it is the
  * absence of a pin: invariant 5 binds `routes` the way it binds `layout`, and an
- * edge nobody has aimed should carry nothing.
+ * edge nobody has pinned should carry nothing.
  */
 export const pinEdgeSide = (
   design: Design,
@@ -50,7 +50,7 @@ export const pinEdgeSide = (
 
   return {
     command: stored(edgeId, route),
-    label: `aimed the edge's ${end === "from" ? "start" : "end"}`,
+    label: `pinned the edge's ${end === "from" ? "start" : "end"}`,
   };
 };
 
@@ -77,7 +77,7 @@ export const clearEdgeRoute = (
 };
 
 /**
- * Drop an edge's waypoints and keep the ends it was aimed at.
+ * Drop an edge's waypoints and keep the ends it was pinned to.
  *
  * **`via` is the one part of a route that goes stale.** It holds world
  * coordinates, so moving either endpoint leaves a bend describing where the

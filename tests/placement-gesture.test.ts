@@ -171,15 +171,15 @@ describe("waypoints a move invalidates", () => {
     expect(opsOf(third, ["cache"])).not.toContain("unsetEdgeRoute");
   });
 
-  it("keeps a side the edge was aimed at, and drops only the bend", () => {
+  it("keeps a side the edge was pinned to, and drops only the bend", () => {
     // The bend describes where the cards were; the side is as true after the
     // move as before it. scope-slot-control §7.
-    const aimed = {
+    const pinned = {
       ...routed(),
       routes: { "api-db": { from: { side: "right" as const }, via: [{ x: 120, y: 240 }] } },
     };
 
-    expect(nodeDragCommands(dragTarget(aimed), ["api"], { x: GRID, y: 0 }, GRID)).toContainEqual({
+    expect(nodeDragCommands(dragTarget(pinned), ["api"], { x: GRID, y: 0 }, GRID)).toContainEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: { from: { side: "right" } },
@@ -260,7 +260,7 @@ describe("keeping the bends somebody drew", () => {
    * describes where the nodes were, and once they move it describes nothing; a
    * bend somebody DREW is a decision, and losing it to an unrelated nudge is
    * what stops people tuning anything. So the drop is a preference, off by
-   * default because the common case is a design nobody has aimed.
+   * default because the common case is a design nobody has pinned.
    */
   const routed = (): Design => ({
     ...design(),
