@@ -115,7 +115,7 @@ mechanically, since the importer controls id minting the same way `createSeedDes
 
 ---
 
-## The central design
+## `createImportedDesign`, step by step
 
 `createImportedDesign(idFactory, manifests)`:
 

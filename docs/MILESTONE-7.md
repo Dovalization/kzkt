@@ -83,7 +83,7 @@ unanswerable — it has its own open question and its own future phase.
 
 ---
 
-## The central design
+## `Edge.awaited`, and the one line that carries the change
 
 `Edge.awaited?: boolean`, meaningful alongside `mode: "async"` and a no-op (not rejected)
 on a `sync` edge, the same looseness the schema already extends to `carries` naming a

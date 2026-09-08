@@ -118,7 +118,7 @@ session does.
 
 ---
 
-## The central design
+## `proxy.ts` gates every route, and autosave loses IndexedDB
 
 1. **`proxy.ts`** keeps its matcher (skip static assets and the auth callback route) and
    adds `/scenarios` and `/scenarios/[id]` to the exemption — the stateless preview

@@ -106,7 +106,7 @@ is JSON — `JSON.parse` and a Zod schema, nothing else. Phase 8 got the same be
 
 ---
 
-## The central design
+## `createOtelImportedDesign`, step by step
 
 `createOtelImportedDesign(idFactory, now, traceJson)`:
 

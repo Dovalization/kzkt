@@ -128,7 +128,7 @@ and the detour never touched it.
 
 ---
 
-## The central design
+## The schema, and permissions decided without a database
 
 1. **Schema.** `Design` gains `visibility` (`private` | `restricted` | `public`, defaulting
    to `private`) and a nullable `publicRole`, meaningless unless `visibility` is `public`.
