@@ -386,7 +386,7 @@ export const OutsideClickAbandonsTheEdge: Story = {
   play: async ({ canvas, userEvent }) => {
     clearStarred();
 
-    await expect(canvas.getByTestId("gesture")).toHaveTextContent("connect");
+    await expect(canvas.getByTestId("gesture")).toHaveTextContent("newEdge");
 
     // The backdrop, which is what a click outside the dialog lands on.
     const backdrop = document.querySelector("[data-slot=dialog-overlay]");
