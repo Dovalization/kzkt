@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { documentEdgeAnchors, keptWaypoints } from "@/board/edge-anchors";
-import { edgePath, step } from "@/board/edge-geometry";
+import { edgePath, ORTHOGONAL_STUB, step } from "@/board/edge-geometry";
 
 import type { Side } from "@/board/edge-anchors";
 import type { Point } from "@/board/projection";
@@ -103,5 +103,84 @@ describe("a route aimed off a vertical port", () => {
     const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, via: [tucked] });
 
     expect(path).not.toContainEqual(tucked);
+  });
+});
+
+/**
+ * E10: a bend somebody placed is not affected by anything else on the board.
+ *
+ * The audit's case. A stub grows when a neighbour sorts ahead of it on the same
+ * side, and the trim then dropped every waypoint the longer stub had overtaken —
+ * so a bend 36 units out survived alone and vanished the moment a second edge
+ * joined the side, with nothing in the document changed. A bent edge keeps the
+ * plain stub now, whatever its slot.
+ */
+describe("a bend, as neighbours join the side", () => {
+  const REGISTRY = loadComponentRegistry();
+  const corner = [
+    { x: 132, y: 0 },
+    { x: 132, y: 240 },
+  ];
+
+  const design = (neighbours: number): Design => ({
+    schema: "sdc/design@1",
+    title: "Crowded",
+    nodes: [
+      { id: "api", component: "compute.app_server", replicas: 1 },
+      { id: "db", component: "storage.sql", replicas: 1 },
+      ...Array.from({ length: neighbours }, (_, index) => ({
+        id: `db${String(index + 2)}`,
+        component: "storage.sql",
+        replicas: 1,
+      })),
+    ],
+    edges: [
+      { id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 },
+      ...Array.from({ length: neighbours }, (_, index) => ({
+        id: `api-db${String(index + 2)}`,
+        from: { node: "api" },
+        to: { node: `db${String(index + 2)}` },
+        mode: "sync" as const,
+        fanout: 1,
+      })),
+    ],
+    layout: {
+      api: { x: 0, y: 0 },
+      db: { x: 720, y: 240 },
+      // Below the bent edge's target, so each one sorts AHEAD of it on the side.
+      ...Object.fromEntries(
+        Array.from({ length: neighbours }, (_, index) => [
+          `db${String(index + 2)}`,
+          { x: 720, y: -240 * (index + 1) },
+        ]),
+      ),
+    },
+    routes: { "api-db": { via: corner } },
+  });
+
+  const drawn = (neighbours: number): Point[] => {
+    const attachment = documentEdgeAnchors(design(neighbours), REGISTRY).get("api-db");
+    if (!attachment) throw new Error("the fixture lost its edge");
+    return edgePath(attachment.from, attachment.to, attachment);
+  };
+
+  it("is walked when the edge is alone on its side", () => {
+    corner.forEach((point) => {
+      expect(drawn(0)).toContainEqual(point);
+    });
+  });
+
+  it("is still walked after one, and after two, more edges join the side", () => {
+    [1, 2].forEach((neighbours) => {
+      corner.forEach((point) => {
+        expect(drawn(neighbours), `${String(neighbours)} neighbour(s)`).toContainEqual(point);
+      });
+    });
+  });
+
+  it("keeps the plain stub, so the line reaches the bend without doubling back", () => {
+    const attachment = documentEdgeAnchors(design(2), REGISTRY).get("api-db");
+
+    expect(attachment?.fromStub).toBe(ORTHOGONAL_STUB);
   });
 });

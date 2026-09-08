@@ -435,10 +435,28 @@ export function resolveEdgeAnchors(
         : (slot - bounds.minX) / (bounds.maxX - bounds.minX);
 
       placed.set(`${entry.edgeId}:${entry.end}`, pointOnSide(at, side, along));
-      // Nested outward in the order the slots already run, so the approaches do
-      // not cross each other on their way in — the same ordering the slots use,
-      // for the same reason.
-      standoff.set(`${entry.edgeId}:${entry.end}`, ORTHOGONAL_STUB + index * STUB_PITCH);
+      /*
+       * Nested outward in the order the slots already run, so the approaches do
+       * not cross each other on their way in — the same ordering the slots use,
+       * for the same reason.
+       *
+       * **Except for an edge somebody bent, which keeps the plain stub.** A
+       * nested stub grows when a neighbour sorts ahead on the side, and
+       * `keptWaypoints` then drops every waypoint the longer stub has overtaken:
+       * a bend 36 units out survived alone and vanished the moment a second edge
+       * joined the side, with the document unchanged. The nesting exists for
+       * edges the router shapes; a bent edge's shape is already decided, it is
+       * placed first, and the free edges route around what it claimed. Measured
+       * against the two alternatives — trimming from the anchor, clamping onto
+       * the stub — this is the one that keeps the bend where it was left with no
+       * growing reversal and no crossing the nesting would have prevented.
+       * `docs/scoping/testbeds/bend-survival.ts`.
+       */
+      const isBent = (design.routes?.[entry.edgeId]?.via?.length ?? 0) > 0;
+      standoff.set(
+        `${entry.edgeId}:${entry.end}`,
+        isBent ? ORTHOGONAL_STUB : ORTHOGONAL_STUB + index * STUB_PITCH,
+      );
     });
 
     // `key` is only the grouping identity; the side came off the claims.
