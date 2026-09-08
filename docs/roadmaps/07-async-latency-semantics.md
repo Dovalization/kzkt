@@ -177,11 +177,8 @@ rate to nine decimal places, on the same topology.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 7 — Async latency semantics
-
-**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/07-async-latency-semantics.md`. Landed ahead of Phase 6 — nothing between the two required a
-particular order, and this one's scope turned out to be as small as it looked.
+**Closed 2026-08-06.** Landed ahead of Phase 6 — nothing between the two required a particular
+order, and this one's scope turned out to be as small as it looked.
 
 An async edge was invisible to the latency and failure walk entirely, unconditionally —
 right for fire-and-forget, wrong for a caller that genuinely waits on a reply over a

@@ -440,13 +440,10 @@ never been shown.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 32 — the working tree: git in the browser
-
-**Closed 2026-08-25.** Full breakdown in `docs/roadmaps/32-the-working-tree.md`. A real repository in the
-browser — `isomorphic-git` over `LightningFS` over IndexedDB — and with it the deletion the
-phase existed for: Phase 31's debounce, floor, `wip:` messages and WIP-versus-checkpoint
-split are gone, because all of them were scaffolding around a missing filesystem. There is
-no timer anywhere in the replacement.
+**Closed 2026-08-25.** A real repository in the browser — `isomorphic-git` over `LightningFS`
+over IndexedDB — and with it the deletion the phase existed for: Phase 31's debounce, floor,
+`wip:` messages and WIP-versus-checkpoint split are gone, because all of them were scaffolding
+around a missing filesystem. There is no timer anywhere in the replacement.
 
 **Verified against a real repository, which found what 1556 green tests could not.** A
 reload silently destroyed uncommitted work: the working copy was preserved and the store —

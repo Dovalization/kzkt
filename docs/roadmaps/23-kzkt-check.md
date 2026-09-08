@@ -363,14 +363,11 @@ licence.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 23 — `kzkt check`, and the engine goes out into the world
-
-**Built 2026-08-20, short of the publish.** Full breakdown in `docs/roadmaps/23-kzkt-check.md`.
-
-The wedge. `kzkt check` discovers designs in a repository, solves them and reports what the
-rules say — with no account, no credentials and no network. Three commands (`check`, `fmt`,
-`version`), three reporters (human, SARIF, GitHub annotations), a config file, and 62 tests.
-This repository now gates its own pull requests on a design committed in it.
+**Built 2026-08-20, short of the publish.** The wedge. `kzkt check` discovers designs in a
+repository, solves them and reports what the rules say — with no account, no credentials and no
+network. Three commands (`check`, `fmt`, `version`), three reporters (human, SARIF, GitHub
+annotations), a config file, and 62 tests. This repository now gates its own pull requests on a
+design committed in it.
 
 **The one assertion worth naming is the one that would have been wrong.** The acceptance
 said the published artefact pulls in no `zustand` — and zustand IS a declared dependency,

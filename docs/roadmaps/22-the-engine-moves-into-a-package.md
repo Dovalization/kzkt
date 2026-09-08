@@ -184,14 +184,10 @@ No path manifest anywhere.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 22 — the engine moves into a package of its own
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/22-the-engine-moves-into-a-package.md`.
-
-`simulation`, `registry`, `scenario`, `design` and the registry corpus relocate to
-`packages/kzkt/`, which carries Apache-2.0 while the root carries AGPL-3.0. After this,
-"which licence covers this file" is answered by which directory it is in — no manifest, no
-build step to consult. 560 imports across 184 files, and the test counts are identical
+**Shipped 2026-08-20.** `simulation`, `registry`, `scenario`, `design` and the registry corpus
+relocate to `packages/kzkt/`, which carries Apache-2.0 while the root carries AGPL-3.0. After
+this, "which licence covers this file" is answered by which directory it is in — no manifest,
+no build step to consult. 560 imports across 184 files, and the test counts are identical
 either side: 1312, 194, 74.
 
 **The scoping's boundary was wrong, and the mistake is worth keeping.** It said `shared/lib`

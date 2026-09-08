@@ -169,14 +169,12 @@ that does not exist is now an error naming itself, verified by mutation rather t
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 43 — the provider port grows its second adapter
-
-**Built and closed 2026-08-31.** Full breakdown in `docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md`. GitLab repositories
-list. **The arc sized this `L` and it came in `S`**, because the thing it was large for stopped
-existing two phases earlier: `docs/evidence/git-native.md`'s spine table was written when
-`GitProviderPort` had eight methods, and Phase 39.5 deleted seven of them. Nobody re-sized the
-table — the same shape as the stale statuses swept a day before it, an estimate describing a
-codebase that no longer exists, sitting where somebody would plan from it.
+**Built and closed 2026-08-31.** GitLab repositories list. **The arc sized this `L` and it came
+in `S`**, because the thing it was large for stopped existing two phases earlier:
+`docs/evidence/git-native.md`'s spine table was written when `GitProviderPort` had eight
+methods, and Phase 39.5 deleted seven of them. Nobody re-sized the table — the same shape as
+the stale statuses swept a day before it, an estimate describing a codebase that no longer
+exists, sitting where somebody would plan from it.
 
 **Three decisions, and the first is where GitLab and GitHub genuinely differ.**
 `min_access_level=30` rather than `membership=true` alone: GitHub lists what the INSTALLATION

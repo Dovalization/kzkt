@@ -486,14 +486,9 @@ is Pixi and cannot, and the React layer between them has no stance yet.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 4 — A scenario becomes a loadable problem
-
-**Closed 2026-08-05.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md`.
-
-Narrower than this phase's name once promised. A picker seeds a fresh scene from a
-`Scenario`'s workload; its SLOs grade live against `solve()` output, the same way team
-mode's findings already stream live; one real scenario ships in `registry/scenarios/` to
+**Closed 2026-08-05.** Narrower than this phase's name once promised. A picker seeds a fresh
+scene from a `Scenario`'s workload; its SLOs grade live against `solve()` output, the same way
+team mode's findings already stream live; one real scenario ships in `registry/scenarios/` to
 prove the pipeline against something that isn't a fixture. `Scenario` has been a complete,
 unimported schema since Phase 0 — this phase is almost entirely wiring, not invention.
 

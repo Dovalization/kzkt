@@ -462,14 +462,12 @@ within a session.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 37 — the git surfaces, and the one that is missing
-
 **Both steps closed 2026-08-26; the deferred half shipped at Phase 38.5 four days later**, at
-the trigger this phase set for itself. Full breakdown in `docs/roadmaps/37-the-git-surfaces.md`.
-A repository-backed design has a Commits tab — message, author, when, short oid, and selecting
-one says what it changed and what that did to the numbers. And a design that is not on the branch
-HEAD is on says so, and offers the branches that hold it, instead of reporting a storage failure
-for a file that was read and was not there.
+the trigger this phase set for itself. A repository-backed design has a Commits tab — message,
+author, when, short oid, and selecting one says what it changed and what that did to the
+numbers. And a design that is not on the branch HEAD is on says so, and offers the branches
+that hold it, instead of reporting a storage failure for a file that was read and was not
+there.
 
 **Two steps, and the rest deferred rather than dropped.** The Commits tab a repository-backed
 design has never had, and the defect that reports "could not write to this browser's storage"

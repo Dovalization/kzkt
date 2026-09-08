@@ -360,10 +360,7 @@ Phase 16 is closed.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 16 — Document history: persisted, authored, revertible
-
-**Scoped and closed 2026-08-11.** Full breakdown in `docs/roadmaps/16-document-history.md`. Depends on
-Phase 15.
+**Scoped and closed 2026-08-11.** Depends on Phase 15.
 
 Two mechanisms, deliberately not one. **Undo is personal** — Ctrl+Z touches your own commands,
 and Phase 15 owns it. **Document history is the record** — ordered, authored, shared,
@@ -384,13 +381,12 @@ with a "revisit if it actually bites" attached. It bit:
 a shared document with no record of who changed it is a different product from a private
 scratchpad, and Phase 14 made it shared.
 
-**What shipped, and the three places the scope was wrong.**
-
-The gate expected a length bound and got none. Commands are 81–314 bytes, so ten thousand
-edits is about five megabytes — storage was never the constraint, and a bound would have cost
-three real complications for a problem nobody has. **The READ is bounded instead**: the panel
-pages, and the store seeds a 200-entry window. That is where the snapshot interaction the
-original decision worried about actually turned up.
+**What shipped, and the three places the scope was wrong.** The gate expected a length bound
+and got none. Commands are 81–314 bytes, so ten thousand edits is about five megabytes —
+storage was never the constraint, and a bound would have cost three real complications for a
+problem nobody has. **The READ is bounded instead**: the panel pages, and the store seeds a
+200-entry window. That is where the snapshot interaction the original decision worried about
+actually turned up.
 
 The gate also did not ask three questions it had to. `logPosition` is per-session in Phase 15
 and has to be per-document, which is why the store now seeds from the persisted log. Seeding

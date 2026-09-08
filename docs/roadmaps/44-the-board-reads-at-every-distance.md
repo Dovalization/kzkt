@@ -322,10 +322,8 @@ is pixel-identical to align-left, which is exactly the sort of bug that ships.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 44 — the board reads at every distance, and a chip that did not earn its place
-
-**Built 2026-08-28/29. Closed 2026-08-30.** Full breakdown in `docs/roadmaps/44-the-board-reads-at-every-distance.md`. Closes all three
-consequences `docs/evidence/design-doc.md` §2 had marked _"none of them captured yet"_ — and the first of
+**Built 2026-08-28/29. Closed 2026-08-30.** Closes all three consequences
+`docs/evidence/design-doc.md` §2 had marked _"none of them captured yet"_ — and the first of
 them by disproving its own premise.
 
 **Three tiers, derived rather than chosen.** `shape` / `reading` / `detail` at zoom 0.7 and

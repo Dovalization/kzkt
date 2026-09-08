@@ -114,13 +114,9 @@ with sharing in Phase 27.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 25 — the magic link retires
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/25-the-magic-link-retires.md`.
-
-Sign-in is GitHub and nothing else. Every phase after this assumes a forge identity — a
-design lives in a repository, a commit says who wrote it — so an account with no forge behind
-it is not a lesser account, it is one the product has nothing to offer.
+**Shipped 2026-08-20.** Sign-in is GitHub and nothing else. Every phase after this assumes a
+forge identity — a design lives in a repository, a commit says who wrote it — so an account
+with no forge behind it is not a lesser account, it is one the product has nothing to offer.
 
 **The migration path had to ship in the same commit, and that is the finding.** Auth.js links
 by `provider` + `providerAccountId`, never by email, so a magic-link user signing in with

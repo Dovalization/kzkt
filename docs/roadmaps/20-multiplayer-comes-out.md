@@ -256,14 +256,10 @@ arrives, or whether it wants a deliberate way to provoke it, is a gate question.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 20 — multiplayer comes out
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/20-multiplayer-comes-out.md`.
-
-Presence, live cursors, one editor per node, the WebSocket route, the local realtime server
-and Redis — all deleted. Thirteen files and roughly 3,150 lines of source, nine test files and
-~2,838 lines of tests, four packages, one Docker service. After it, KZKT has **one concurrency
-model**, and `pnpm dev:up` starts Postgres alone.
+**Shipped 2026-08-20.** Presence, live cursors, one editor per node, the WebSocket route, the
+local realtime server and Redis — all deleted. Thirteen files and roughly 3,150 lines of
+source, nine test files and ~2,838 lines of tests, four packages, one Docker service. After it,
+KZKT has **one concurrency model**, and `pnpm dev:up` starts Postgres alone.
 
 It could have gone first in the arc; it depends on nothing. It goes before the package move
 because that diff has to read as "files moved, behaviour identical", and deleting a context

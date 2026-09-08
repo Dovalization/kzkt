@@ -347,7 +347,9 @@ axis §2 already ranks first: your own system, your own numbers.
 
 ## 3. Schema
 
-Full spec in [`SCHEMA.md`](../reference/SCHEMA.md); schema in [`packages/kzkt/src/design/design.ts`](../../packages/kzkt/src/design/design.ts) — each context owns its own types, and there is no barrel.
+Full spec in [`SCHEMA.md`](../reference/SCHEMA.md); schema in
+[`packages/kzkt/src/design/design.ts`](../../packages/kzkt/src/design/design.ts) — each context
+owns its own types, and there is no barrel.
 
 Four schema files — three registry entries contributors write (`ComponentDef`, `Rule`,
 `Scenario`) and one design the user authors (`Design`). All plain data, all diffable, none

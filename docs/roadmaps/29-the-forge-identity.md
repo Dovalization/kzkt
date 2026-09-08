@@ -229,11 +229,8 @@ that state its reason to exist.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 29 — the forge identity
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/29-the-forge-identity.md`. It settles the two
-questions the scoping pass left open, and one of them dissolves the other exactly as that
-note predicted.
+**Shipped 2026-08-20.** It settles the two questions the scoping pass left open, and one of
+them dissolves the other exactly as that note predicted.
 
 **Which credential: a GitHub App, and two tokens split by what they act AS.** A
 user-to-server token for anything acting as the USER — designs, commits, PRs — because a

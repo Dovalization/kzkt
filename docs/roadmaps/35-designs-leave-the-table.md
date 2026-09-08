@@ -194,11 +194,11 @@ summary type.
 
 ## What the build corrected
 
-**Two things the scope had marked for deletion survived, both found by reading before cutting.**
-
-`history-timeline.tsx` reads the STORE, not `design_history` — `useDesign(state => state.history)`
-is the session command log. Deleting it would have emptied the Timeline tab for repository-backed
-designs, which nothing has replaced yet. It is Phase 37's to retire, when Commits takes over.
+**Two things the scope had marked for deletion survived, both found by reading before
+cutting.** `history-timeline.tsx` reads the STORE, not `design_history` — `useDesign(state =>
+state.history)` is the session command log. Deleting it would have emptied the Timeline tab for
+repository-backed designs, which nothing has replaced yet. It is Phase 37's to retire, when
+Commits takes over.
 
 `autosave.ts` is still the scenario attempt's debounce. It moved to `scenario/storage/` rather
 than dying, and lost the half that existed for Postgres: the pending log, the tip it followed,
@@ -292,11 +292,9 @@ real and `git log` reads them.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 35 — designs leave the table
-
-**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/35-designs-leave-the-table.md`. Every design lives in a git
-repository; the `designs` and `design_history` tables are gone, and with them the last storage
-model that is not git. About 4,900 lines out across four steps.
+**Closed 2026-08-26.** Every design lives in a git repository; the `designs` and
+`design_history` tables are gone, and with them the last storage model that is not git. About
+4,900 lines out across four steps.
 
 **Roughly 3,000 lines, two tables, seven Server Actions, three routes.** Phase 27 already shrank
 it — sharing was about a third of the reads this phase has to answer for, and every answer was

@@ -280,13 +280,10 @@ this phase removes.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 46 — the three numbers the sizing claim was sequenced behind
-
-**Built 2026-08-31. Closed 2026-08-31.** Full breakdown in `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md`. The entry
-above retired "not a sizing tool" and ended with a sequence rather than an announcement;
-this is that sequence, built the same day. `Edge.networkMs` prices a hop, `serviceTimeP50Ms`
-/ `serviceTimeP99Ms` let a measured tail be stated rather than invented, and `Node.autoscale`
-gives the model the mode it was missing.
+**Built 2026-08-31. Closed 2026-08-31.** The entry above retired "not a sizing tool" and ended
+with a sequence rather than an announcement; this is that sequence, built the same day.
+`Edge.networkMs` prices a hop, `serviceTimeP50Ms` / `serviceTimeP99Ms` let a measured tail be
+stated rather than invented, and `Node.autoscale` gives the model the mode it was missing.
 
 **Each was a different kind of gap, and only one was a defect.** The network hop was
 inexpressible. The measured tail was expressible and discarded — the importer read both
@@ -313,9 +310,9 @@ trace import writes its measured pair now and the inspector marks it, so a desig
 store was measured and the app server guessed says so on its face.
 
 **One shipped scenario reads worse and it is truthful.** `checkout.fan-out` at 16× goes from
-86.1% errors to 96.5%, because `orders` had been an accidental load shedder at 160% and
-scaling it sends `records` from 76k to 149k offered. Signed off deliberately rather than
-tuned away — `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md` §4 has the argument.
+86.1% errors to 96.5%, because `orders` had been an accidental load shedder at 160% and scaling
+it sends `records` from 76k to 149k offered. Signed off deliberately rather than tuned away —
+§4 above has the argument.
 
 **`p50` is the one of the three that did not move**, still overstated 15–73% by the M/M/1
 factor, still in the safe direction, still feeding occupancy rather than the timeout rate.

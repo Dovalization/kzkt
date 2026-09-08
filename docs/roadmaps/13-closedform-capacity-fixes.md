@@ -333,13 +333,13 @@ a field at all — requiring their absence would make this rule's own fix inappl
 every case the rule fires on. Both gaps close themselves once the mechanism stops
 approximating and starts calling the real solver.
 
-**Monotonicity, confirmed rather than assumed**, closing the one thing `docs/roadmaps/13-closedform-capacity-fixes.md`
-left unverified since the gate: a new test re-solves the same design at `replicas` 1, 2 and 3
-and asserts `amplification` strictly decreases across all three — 2.61 → 2.10 → 1.0005 in the
+**Monotonicity, confirmed rather than assumed**, closing the one thing this record left
+unverified since the gate: a new test re-solves the same design at `replicas` 1, 2 and 3 and
+asserts `amplification` strictly decreases across all three — 2.61 → 2.10 → 1.0005 in the
 concrete numbers the test pins, the last value being the asymptotic floor once retries are no
-longer needed at all. Two more tests confirm the search itself: an unsharded downstream service clearing
-on `replicas` alone (1 → 3), and a sharded one needing the joint leader-bound case (4 → 5,
-`replicas` and `shardCount` together) — the same shape `datastore.hot-partition` and
+longer needed at all. Two more tests confirm the search itself: an unsharded downstream service
+clearing on `replicas` alone (1 → 3), and a sharded one needing the joint leader-bound case (4
+→ 5, `replicas` and `shardCount` together) — the same shape `datastore.hot-partition` and
 `breaker.would-be-tripping` each needed, now proven a third time against a genuinely
 fixed-point quantity rather than a local formula. Every `resolveFix` call in these tests
 completed in single-digit milliseconds, confirming the give-up bound discussion above rather
@@ -372,25 +372,23 @@ Three new tests in `tests/resolve-fix.test.ts`. 941 tests, up from 938.
 
 ## Done when
 
-- `datastore.hot-partition` and `breaker.would-be-tripping` clear without ever calling
-  `solve()` — a test changing the underlying formula's inputs and confirming the fix still
-  tracks the boundary, not today's numbers, the same standard Phase 12 held Tier 1a to. (Both
-  ended up resolved by a local search over a pure formula rather than one-shot algebra —
-  `docs/roadmaps/13-closedform-capacity-fixes.md`'s own step 2 write-up records why — but "no `solve()` call" is the
-  property that actually mattered, and it held for both.)
-- `breaker.would-be-tripping`'s match is one `kind: edge` clause, and its message names the
-  action that actually clears the finding.
-- `solve.retry-storm`'s search is proven monotonic before being relied on, not assumed — a
-  test re-solving the same design at three replica counts and confirming `amplification`
-  strictly decreases. Give-up-honestly is proven too, against the identical shared search
-  helper rather than a retry-storm-specific case: no registry component exposes a settable
-  `baseErrorRate`, so a genuinely unreachable fix isn't constructible for this rule, and
-  `datastore.hot-partition`'s own "no fix within reach" test already exercises the same
-  `smallestClearing` bound-exhaustion path both rules share.
-- `resolveFix`'s widened per-subject return type is exercised by both branches — the ordinary
-  single-`Command` case every earlier rule already took, and the new multi-command case the
-  leader bound forces.
-- `pnpm check` is green throughout.
+- - `datastore.hot-partition` and `breaker.would-be-tripping` clear without ever calling
+    `solve()` — a test changing the underlying formula's inputs and confirming the fix still
+    tracks the boundary, not today's numbers, the same standard Phase 12 held Tier 1a to. (Both
+    ended up resolved by a local search over a pure formula rather than one-shot algebra — this
+    record's own step 2 write-up records why — but "no `solve()` call" is the property that
+    actually mattered, and it held for both.) - `breaker.would-be-tripping`'s match is one `kind:
+edge` clause, and its message names the action that actually clears the finding. -
+    `solve.retry-storm`'s search is proven monotonic before being relied on, not assumed — a test
+    re-solving the same design at three replica counts and confirming `amplification` strictly
+    decreases. Give-up-honestly is proven too, against the identical shared search helper rather
+    than a retry-storm-specific case: no registry component exposes a settable `baseErrorRate`,
+    so a genuinely unreachable fix isn't constructible for this rule, and
+    `datastore.hot-partition`'s own "no fix within reach" test already exercises the same
+    `smallestClearing` bound-exhaustion path both rules share. - `resolveFix`'s widened
+    per-subject return type is exercised by both branches — the ordinary single-`Command` case
+    every earlier rule already took, and the new multi-command case the leader bound forces. -
+    `pnpm check` is green throughout.
 
 ## From the devlog
 
@@ -481,13 +479,9 @@ proves the identical shared helper.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
-
-**Closed 2026-08-08.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/13-closedform-capacity-fixes.md`. Picks up the three rules Phase 12 deferred to "an actual re-solve
-search loop, no static conjunct available... own future phase" —
-`breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm` — the same day
-Phase 12 closed.
+**Closed 2026-08-08.** Picks up the three rules Phase 12 deferred to "an actual re-solve search
+loop, no static conjunct available... own future phase" — `breaker.would-be-tripping`,
+`datastore.hot-partition`, `solve.retry-storm` — the same day Phase 12 closed.
 
 Scoped as three different problems rather than the one "joint capacity search" Phase 12's own
 text guessed at. Reading the actual formulas behind each rule found `skewPenalty` (`node.ts`)

@@ -450,12 +450,9 @@ even with zero retries declared.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 12 — Apply a rule's fix, for the rules that can prove it
-
-**Closed 2026-08-08.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/12-apply-a-rules-fix.md`. The idea `docs/roadmaps/11-a-richer-registry.md` deferred, picked up the same day:
-a Rule finding that can preview its own fix as a diff and apply it as a real `Command` on
-confirm, rather than only printing a sentence about what to do.
+**Closed 2026-08-08.** The idea `docs/roadmaps/11-a-richer-registry.md` deferred, picked up the
+same day: a Rule finding that can preview its own fix as a diff and apply it as a real
+`Command` on confirm, rather than only printing a sentence about what to do.
 
 Scoped narrower than "auto-fix every rule." Every `match` clause is an AND of independent
 conditions, so flipping any one conjunct false clears the whole finding — and when that

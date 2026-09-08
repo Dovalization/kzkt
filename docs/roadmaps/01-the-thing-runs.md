@@ -546,11 +546,8 @@ Phase 2 is unblocked: retries, timeouts, and the fixed point.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 1 — The thing runs (done)
-
-**Goal:** drop a client, an app server and a database on a canvas, turn traffic
-up, and watch the database saturate. No retries, no rules, no AI, no scenarios.
-Full task breakdown and acceptance criteria in `docs/roadmaps/01-the-thing-runs.md`.
+**Goal:** drop a client, an app server and a database on a canvas, turn traffic up, and watch
+the database saturate. No retries, no rules, no AI, no scenarios.
 
 | Step                                                   | State |
 | ------------------------------------------------------ | ----- |

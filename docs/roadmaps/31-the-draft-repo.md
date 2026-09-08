@@ -24,11 +24,10 @@ and it will hand back an empty repository until somebody publishes the template.
 
 ### 1. KZKT creates a repository — through a template, not through the API
 
-**DECIDED: prefilled `github.com/new` with a `template_name`.**
-
-Reopened 2026-08-20 and deferred here, because this is the phase where a design first needs a
-home and there is a real first run to judge against. `docs/roadmaps/29-the-forge-identity.md` has the full record;
-the three candidates were:
+**DECIDED: prefilled `github.com/new` with a `template_name`.** Reopened 2026-08-20 and
+deferred here, because this is the phase where a design first needs a home and there is a real
+first run to judge against. `docs/roadmaps/29-the-forge-identity.md` has the full record; the
+three candidates were:
 
 | Option                                    | Costs                                                           | Gets                                                                   |
 | ----------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -121,11 +120,10 @@ was written. `visibilitychange` joins it for the same reason.
 ### 3. A design has exactly one home at a time
 
 **DECIDED: the interim clause below lands as invariant text in this phase, with the code.**
-
 This phase makes Design data durable in a provider **while Postgres is still the home for every
 other design.** The invariant as written — "no Design data is durable anywhere outside
-Postgres" — forbids that, and the v3 text (`docs/evidence/git-native.md`) does not apply until the
-demolition ships.
+Postgres" — forbids that, and the v3 text (`docs/evidence/git-native.md`) does not apply until
+the demolition ships.
 
 Two homes for one document is also precisely what the arc rejected: _"the hybrid (native engine,
 git mirror) — recommended and overruled; the mirror keeps two sources of truth, which is the
@@ -281,10 +279,8 @@ branch is named on the indicator and in the checkpoint panel.
 Priced per COMMIT against a 500-an-hour limit. A commit is three content-generating requests —
 create tree, create commit, move ref — because the Contents API writes one file per commit and
 three files must land together. The table above is repriced: 30 seconds is 72% of the budget,
-**20 seconds would have been over it.**
-
-The choice survived the correction, which is luck rather than judgement, and the number is now
-right for a reason that is written down.
+**20 seconds would have been over it.** The choice survived the correction, which is luck
+rather than judgement, and the number is now right for a reason that is written down.
 
 ### A repo-backed design has no log positions to compare
 
@@ -502,11 +498,8 @@ the milestone rather than in a footnote.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 31 — the draft repo, and a design that commits itself
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/31-the-draft-repo.md`. The arc's central claim
-becomes true for a real document: a design made in KZKT lives in a repository, as three files,
-in commits.
+**Shipped 2026-08-20.** The arc's central claim becomes true for a real document: a design made
+in KZKT lives in a repository, as three files, in commits.
 
 **Three decisions were taken before anything was built**, because each changed what got built.
 Repository creation goes through a prefilled `github.com/new` carrying a `template_name` — no

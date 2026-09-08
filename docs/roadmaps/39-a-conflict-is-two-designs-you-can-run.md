@@ -412,10 +412,10 @@ usually how these go: the type error was reporting a coupling rather than a conf
 
 ### Phase 39, reopened — the merge base that could not exist
 
-`docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md` has a section called **"The constraint, proved before scoping"**. It says
-there is no merge base and there cannot be one, and it was right when it was written: the working
-copy's history was snapshots and a push REPLAYED commits through the provider API under new shas,
-so the two lines shared no commit by construction. Everything the phase built follows from that —
+This record has a section called **"The constraint, proved before scoping"**. It says there is
+no merge base and there cannot be one, and it was right when it was written: the working copy's
+history was snapshots and a push REPLAYED commits through the provider API under new shas, so
+the two lines shared no commit by construction. Everything the phase built follows from that —
 two whole designs rather than a merge, three answers rather than hunks.
 
 Phase 39.5 falsified it four days later. The working copy clones and the push sends a packfile, so
@@ -526,24 +526,21 @@ anybody would find.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 39 — a conflict is two designs you can run
-
 **Built 2026-08-27, reopened 2026-08-28, rebuilt, and closed 2026-08-30** — all four steps of
 the reopened section are in the tree: `findMergeBase`, `toChangeset`, replay from the base, and
-`isDisjoint` for the second provable sentence. The constraint below — "there is no merge
-base and there cannot be" — was falsified by Phase 39.5, which is the phase that came after it: the
-working copy clones instead of snapshotting and the push sends a packfile instead of replaying, so
-the two histories share commits and `findMergeBase` returns one. `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`'s last
-section has the four steps and what a real divergence changed about them, and the headline is not a
-new answer. **It is that replay stops depending
-on the tab** — `replayOntoTheirs` replays the SESSION's command log, a reload empties it, and
-meeting a conflict almost always means a reload, so the third answer is usually not on offer. A
-changeset derived from the base comes out of the repository rather than out of memory. Second, it
-converts the heuristic this phase rejected into a computation: whether two changesets touch
-disjoint elements is a set intersection over ids, not a resemblance. **The half that survives
-falsification is the half that never depended on it** — this is still not a git merge, because a
-design file has no reader who could resolve a conflict marker, and markers would stop it parsing
-at all.
+`isDisjoint` for the second provable sentence. The constraint below — "there is no merge base
+and there cannot be" — was falsified by Phase 39.5, which is the phase that came after it: the
+working copy clones instead of snapshotting and the push sends a packfile instead of replaying,
+so the two histories share commits and `findMergeBase` returns one. The last section above has
+the four steps and what a real divergence changed about them, and the headline is not a new
+answer. **It is that replay stops depending on the tab** — `replayOntoTheirs` replays the
+SESSION's command log, a reload empties it, and meeting a conflict almost always means a
+reload, so the third answer is usually not on offer. A changeset derived from the base comes
+out of the repository rather than out of memory. Second, it converts the heuristic this phase
+rejected into a computation: whether two changesets touch disjoint elements is a set
+intersection over ids, not a resemblance. **The half that survives falsification is the half
+that never depended on it** — this is still not a git merge, because a design file has no
+reader who could resolve a conflict marker, and markers would stop it parsing at all.
 
 **Verified on a real repository, and the walkthrough changed two labels.** An edit, a local commit,
 a rejected push, a RELOAD and a sync — the case where the third answer used to disappear — replayed
@@ -554,13 +551,12 @@ differently, 1 are only in theirs". A working copy whose file will not parse is 
 the parse happens before the binding that could fetch a good version mounts — which is not new and
 is written down where it was found.
 
-**Built 2026-08-27.** Full breakdown in `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`, which has what the build changed —
-one guard, `hasReplayable()`, because replaying an empty history onto theirs IS take-theirs and
-would have said `0 replayed, 0 dropped` while discarding a version somebody chose to keep. The
-spine's next after 38, and reachable now for a reason 38.5 created: a sync button is a thing somebody presses, so the
-refusal behind it is a thing somebody meets. Today that refusal is one sentence and no exit — it
-does not say what differs, whether the difference matters, or offer anything but giving up on
-agreeing.
+**Built 2026-08-27.** The build changed one guard, `hasReplayable()`, because replaying an
+empty history onto theirs IS take-theirs and would have said `0 replayed, 0 dropped` while
+discarding a version somebody chose to keep. The spine's next after 38, and reachable now for a
+reason 38.5 created: a sync button is a thing somebody presses, so the refusal behind it is a
+thing somebody meets. Today that refusal is one sentence and no exit — it does not say what
+differs, whether the difference matters, or offer anything but giving up on agreeing.
 
 **The constraint was proved before the scope.** There is no merge base and there cannot be: the
 working copy's history is snapshots, a push REPLAYS commits through the provider API and mints new

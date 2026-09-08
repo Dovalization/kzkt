@@ -107,7 +107,6 @@ not on every render.
 ### Where the port lives, and the dead glob it revives
 
 **`src/git-provider/`, a fenced context, with the adapters under `src/git-provider/storage/`.**
-
 The pure half is app-side rather than engine, and the argument is `board/`'s: `board/` is pure
 and fenced and stays out of `packages/kzkt/` because **a CLI has no camera**. A CLI has no
 provider either — `kzkt check` reads the disk it was pointed at. Putting the port in the
@@ -497,13 +496,9 @@ was not written and the milestone says so at the top rather than in a footnote.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 30 — the provider port, and a repo you can read
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/30-the-provider-port.md`.
-
-The first phase that talks to a provider's API. A GitHub connection can be upgraded from
-`identity` to `repos`, a repository's designs are discoverable by content, and one opens on the
-canvas read-only, parsed through Phase 19's format.
+**Shipped 2026-08-20.** The first phase that talks to a provider's API. A GitHub connection can
+be upgraded from `identity` to `repos`, a repository's designs are discoverable by content, and
+one opens on the canvas read-only, parsed through Phase 19's format.
 
 **Re-scoped before it was built, and half the investigator note was dead.** Four of the eight
 contradictions in `docs/evidence/scope-repo-connect.md` had been killed by phases that landed

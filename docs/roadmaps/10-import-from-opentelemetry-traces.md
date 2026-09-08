@@ -413,13 +413,10 @@ closed.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 10 — Import from OpenTelemetry traces
-
-**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/10-import-from-opentelemetry-traces.md`. Picked from "Not scheduled" the same way Phase 8 was — the two
-were bundled together there from the start ("Import from a repo, IaC or OTel"), and Phase
-8's own doc named OTel as "the stronger long-term story and the wrong first bet," worth
-returning to once the Design-construction pipeline existed. It does now.
+**Closed 2026-08-07.** Picked from "Not scheduled" the same way Phase 8 was — the two were
+bundled together there from the start ("Import from a repo, IaC or OTel"), and Phase 8's own
+doc named OTel as "the stronger long-term story and the wrong first bet," worth returning to
+once the Design-construction pipeline existed. It does now.
 
 | Step                                                                       | State |
 | -------------------------------------------------------------------------- | ----- |
@@ -430,27 +427,26 @@ returning to once the Design-construction pipeline existed. It does now.
 | 4. Entry point — beside Kubernetes import, one form, a source picker       | done  |
 | 5. Corpus and tests                                                        | done  |
 
-**Scoped narrower than it was first pitched, and the correction is on the record.** OTel
-import was recommended, three turns before this was scoped, as the source that would
-"upgrade a `rule_of_thumb` capacity number to `measured`." That overclaimed what a service
-graph can honestly support — confidence tiers live on the registry component, not a single
-imported node, and even a per-node capacity override would be stating a ceiling that
-observed-below-capacity traffic never measured. What a trace export actually, honestly
-gives that Kubernetes manifests can't: real edges from observed calls rather than declared
-config, and real per-edge fanout ratios — `Edge.fanout`'s first `measured` provenance
-entries. Capacity, replica counts, and workload volume all stay out of scope, for reasons
-`docs/roadmaps/10-import-from-opentelemetry-traces.md` states plainly rather than glossing over.
+**Scoped narrower than it was first pitched, and the correction is on the record.** OTel import
+was recommended, three turns before this was scoped, as the source that would "upgrade a
+`rule_of_thumb` capacity number to `measured`." That overclaimed what a service graph can
+honestly support — confidence tiers live on the registry component, not a single imported node,
+and even a per-node capacity override would be stating a ceiling that observed-below-capacity
+traffic never measured. What a trace export actually, honestly gives that Kubernetes manifests
+can't: real edges from observed calls rather than declared config, and real per-edge fanout
+ratios — `Edge.fanout`'s first `measured` provenance entries. Capacity, replica counts, and
+workload volume all stay out of scope, for reasons this record states plainly rather than
+glossing over.
 
-Two corrections surfaced and fixed during implementation, both recorded in
-`docs/roadmaps/10-import-from-opentelemetry-traces.md` rather than silently patched: `kubernetes-import/component-mapping.ts`
-had `postgres`/`mysql`/`mariadb` all resolving to `storage.nosql`, stale since before
-`storage.sql` existed as its own component — fixed there too, so Phase 8's importer and
-Phase 10's don't disagree about the same image names. And the first `db.system` value
-table was recollection flagged as unverified in its own comment; checked against the
-current OpenTelemetry semantic-conventions registry, which had renamed `db.system` to
-`db.system.name` with several values moved to a `<vendor>.<product>` pattern — the fix
-reads both the old and current attribute keys and value vocabularies rather than assuming
-every export already speaks the latest spelling. Every item in `docs/roadmaps/10-import-from-opentelemetry-traces.md`'s
-"Done when" list is verified, including the three corpus fixtures step 5 named: a clean
-multi-service chain, an unrecognized `db.system`, and a partial capture — a span whose
-parent falls outside the batch — exercising invariant 6 end to end.
+Two corrections surfaced and fixed during implementation, both recorded here rather than
+silently patched: `kubernetes-import/component-mapping.ts` had `postgres`/`mysql`/`mariadb` all
+resolving to `storage.nosql`, stale since before `storage.sql` existed as its own component —
+fixed there too, so Phase 8's importer and Phase 10's don't disagree about the same image
+names. And the first `db.system` value table was recollection flagged as unverified in its own
+comment; checked against the current OpenTelemetry semantic-conventions registry, which had
+renamed `db.system` to `db.system.name` with several values moved to a `<vendor>.<product>`
+pattern — the fix reads both the old and current attribute keys and value vocabularies rather
+than assuming every export already speaks the latest spelling. Every item in the "Done when"
+list above is verified, including the three corpus fixtures step 5 named: a clean multi-service
+chain, an unrecognized `db.system`, and a partial capture — a span whose parent falls outside
+the batch — exercising invariant 6 end to end.

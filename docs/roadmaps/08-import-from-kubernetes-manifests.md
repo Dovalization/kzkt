@@ -164,7 +164,7 @@ and is not an error, just nothing this pipeline can connect.
 
 One entry-point detail the central design left open got settled during Step 3: which workload the synthesized client connects to when a manifest set has no `Ingress` at all. Resolved as "every workload with no incoming inferred edge" — nothing else in the set calls it, so external traffic is the only thing left that could reach it. An `Ingress` naming a Service, where one exists, wins outright over that fallback rather than merely agreeing with it.
 
-Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignProvider`'s store directly with an imported document (matching `createSeedDesign`'s own pattern) never triggers `startAutosave`'s change-subscription, because there is no CHANGE for it to see — the store simply opens already holding the value. The fix routes a pending import through `store.getState().load(...)` instead, deferred one microtask so it lands after every effect in the same commit has subscribed, not before. this record has the full account.
+Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignProvider`'s store directly with an imported document (matching `createSeedDesign`'s own pattern) never triggers `startAutosave`'s change-subscription, because there is no CHANGE for it to see — the store simply opens already holding the value. The fix routes a pending import through `store.getState().load(...)` instead, deferred one microtask so it lands after every effect in the same commit has subscribed, not before. This record has the full account.
 
 ---
 
@@ -296,21 +296,18 @@ touching storage twice.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 8 — Import from Kubernetes manifests
+**Closed 2026-08-07.** The first phase without a pre-existing scope to inherit — every phase
+through 7 was named by an earlier phase's own deferral or by the original product sketch, and
+this one was picked fresh from "Not scheduled" below, once that list stopped naming anything
+else more pressing.
 
-**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/08-import-from-kubernetes-manifests.md`. The first phase without a pre-existing scope to inherit — every
-phase through 7 was named by an earlier phase's own deferral or by the original product
-sketch, and this one was picked fresh from "Not scheduled" below, once that list stopped
-naming anything else more pressing.
-
-`NodeInstance`/`Edge` had carried a `provenance` sidecar since Phase 0, unused, with its
-own schema comment naming the reason: "import is post-v1." Of the three sources "Not
-scheduled" bundled together — a repo, IaC, OTel — Kubernetes manifests were the narrowest
-honest slice: the registry's seven components are a small enough surface that resource
-mapping is a lookup table, `Service` selectors give real structural edges Terraform mostly
-doesn't, and `yaml` was already a dependency. Terraform, OTel and source analysis all stay
-explicitly out of scope for this phase — see `docs/roadmaps/08-import-from-kubernetes-manifests.md`'s own list.
+`NodeInstance`/`Edge` had carried a `provenance` sidecar since Phase 0, unused, with its own
+schema comment naming the reason: "import is post-v1." Of the three sources "Not scheduled"
+bundled together — a repo, IaC, OTel — Kubernetes manifests were the narrowest honest slice:
+the registry's seven components are a small enough surface that resource mapping is a lookup
+table, `Service` selectors give real structural edges Terraform mostly doesn't, and `yaml` was
+already a dependency. Terraform, OTel and source analysis all stay explicitly out of scope for
+this phase — see the list above.
 
 `createImportedDesign(idFactory, now, manifestText)` parses a manifest bundle, maps each
 `Deployment`/`StatefulSet` onto one of the seven registry components (an unmapped workload

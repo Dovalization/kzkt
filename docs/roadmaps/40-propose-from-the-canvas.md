@@ -508,11 +508,9 @@ can contradict stays wrong — and here the only witness was the running app.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 40 — propose from the canvas, and the gate says what changed
-
-**Scoped 2026-08-28. Not built.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. The spine's next
-after 39 — `docs/evidence/git-native.md` calls it 38, and that number was spent on the address phase, so
-the arc's 40–43 are labels rather than positions now.
+**Scoped 2026-08-28. Not built.** The spine's next after 39 — `docs/evidence/git-native.md`
+calls it 38, and that number was spent on the address phase, so the arc's 40–43 are labels
+rather than positions now.
 
 **Scoped with a concern on the record.** `docs/evidence/design-doc.md` §"The funnel is visual, and the gate is
 the moat" decided five days ago where effort goes when the two compete, and this is gate work
@@ -540,11 +538,9 @@ first: `design.yml` already gates `kzkt/checkout.design.yaml`.
 it is the permission, and the person is one click from the provider's own page — which updates
 without a poll and is not a third account of the same subject.
 
-#### Phase 40 — propose from the canvas, and the gate says what changed
-
-**Built and closed 2026-08-30.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. Steps 1 and 2 shipped;
-Step 3 declined at scoping and still declined. The Defend-versus-Discover concern it was scoped
-under cleared when Phase 44 closed all three of `docs/evidence/design-doc.md` §2's consequences.
+**Built and closed 2026-08-30.** Steps 1 and 2 shipped; Step 3 declined at scoping and still
+declined. The Defend-versus-Discover concern it was scoped under cleared when Phase 44 closed
+all three of `docs/evidence/design-doc.md` §2's consequences.
 
 **`kzkt diff <base> [paths…]` is its own command**, and CI decided that rather than taste: a fork
 PR gets a read-only token, so the step that POSTS a comment must be skippable while the step that

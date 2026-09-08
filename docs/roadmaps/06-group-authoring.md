@@ -270,17 +270,12 @@ exercised" gap independent of whether a shipped rule used either — which, now,
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 6 — Group authoring
-
-**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/06-group-authoring.md`.
-
-`Group` (called `Container` when this phase was first scoped) had been schema-only since
-Phase 0: `NodePredicate.inGroup` and `EdgePredicate.crossesGroup` were implemented by the
-Phase 3 matcher and sat unreachable, because no rule declared either and nothing in the UI
-created a group or assigned a child to one. Scoping found the command layer, the diff and
-the content hash already treated a group as a first-class citizen — `setGroup` had been a
-working command since Phase 3.5, built for `DesignDiff` completeness rather than
+**Closed 2026-08-06.** `Group` (called `Container` when this phase was first scoped) had been
+schema-only since Phase 0: `NodePredicate.inGroup` and `EdgePredicate.crossesGroup` were
+implemented by the Phase 3 matcher and sat unreachable, because no rule declared either and
+nothing in the UI created a group or assigned a child to one. Scoping found the command layer,
+the diff and the content hash already treated a group as a first-class citizen — `setGroup` had
+been a working command since Phase 3.5, built for `DesignDiff` completeness rather than
 authoring — so most of this phase was the board affordance, the render treatment and the
 inspector panel, not new schema.
 

@@ -422,13 +422,10 @@ is an argument for writing the doc.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 14 — Permissioned designs, and sharing to an account
-
-**Closed 2026-08-10.** Full task breakdown, decisions and acceptance
-criteria in `docs/roadmaps/14-permissioned-designs.md`. Comes off the "Not scheduled" list below, where it read
-"Sharing a design _to_ an account, as opposed to via a link" — the only entry naming this
-axis. A design stops being strictly single-owner: the same `/designs/[id]` URL opens for an
-invited viewer or editor, and for anyone at all once its owner sets it public.
+**Closed 2026-08-10.** Comes off the "Not scheduled" list below, where it read "Sharing a
+design _to_ an account, as opposed to via a link" — the only entry naming this axis. A design
+stops being strictly single-owner: the same `/designs/[id]` URL opens for an invited viewer or
+editor, and for anyone at all once its owner sets it public.
 
 `design/storage/designs.ts` needed no restructuring, which is what kept this phase small.
 Every function already took a `userId` and filtered by it, and single-row writes already used

@@ -594,11 +594,8 @@ gate question.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 19 — the file format, which is public API
-
-**Built 2026-08-19/20, at the gate.** Full breakdown in `docs/roadmaps/19-the-file-format.md`; the format
-itself is `docs/reference/FORMAT.md`, which outlives the milestone and is the thing to read before
-changing what a file says.
+**Built 2026-08-19/20, at the gate.** The format itself is `docs/reference/FORMAT.md`, which
+outlives the milestone and is the thing to read before changing what a file says.
 
 A design becomes three files in a directory — `design.yaml`, `layout.yaml`, `workload.yaml` —
 with id-bearing arrays written as **maps keyed by id**, which is the one decision that lets

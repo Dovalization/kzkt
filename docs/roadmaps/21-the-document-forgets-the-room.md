@@ -131,13 +131,10 @@ protecting the one thing the arc says survives.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 21 — the document forgets the room
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/21-the-document-forgets-the-room.md`.
-
-The surface Phase 20 left inert: `locks` nothing populated, a `pendingRemote` queue nothing
-enqueued to, a held-node tint drawn from a permanently empty map. Roughly 1,400 lines out of
-the two stores, the reconciler, the renderer and the palette, and 47 tests with them.
+**Shipped 2026-08-20.** The surface Phase 20 left inert: `locks` nothing populated, a
+`pendingRemote` queue nothing enqueued to, a held-node tint drawn from a permanently empty map.
+Roughly 1,400 lines out of the two stores, the reconciler, the renderer and the palette, and 47
+tests with them.
 
 It is the defect `CLAUDE.md` already names. The pitched camera's `pitch` and `yaw` were
 deleted rather than pinned because "a field nobody can change is state that misleads"; every

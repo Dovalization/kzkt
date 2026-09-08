@@ -443,14 +443,9 @@ The plan had `/designs/repositories/<host>/<projectPath>/-/<design>`. Asked whet
 earned its place, the answer was no — and finding out why produced the property the whole scheme
 now rests on.
 
-**Every prefix of a design's URL is a page.**
-
-```
-/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout   a design
-/designs/github.com/Dovalization/test-kzkt-repo                      its repository
-/designs/github.com                                                  that server's repositories
-/designs                                                             this browser, and every server
-```
+**Every prefix of a design's URL is a page.** `/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout a design
+/designs/github.com/Dovalization/test-kzkt-repo its repository /designs/github.com that
+server's repositories /designs this browser, and every server`
 
 A `repositories/` segment sat in the middle of that chain and broke it.
 `/designs/repositories/github.com` was not a page and never could be, because a project path is
@@ -517,11 +512,8 @@ either of them.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 38 — one address for a design
-
-**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/38-one-address-for-a-design.md`. Every design moved under
-`/designs`, the word "workspace" left the URLs, and a design's address stopped being a query
-string.
+**Closed 2026-08-26.** Every design moved under `/designs`, the word "workspace" left the URLs,
+and a design's address stopped being a query string.
 
 **Three route families answered one question and none of them said so.** `/workspace/<id>?design=`
 is named after the mechanism rather than the thing, and collides with `canvas/workspace.tsx`,

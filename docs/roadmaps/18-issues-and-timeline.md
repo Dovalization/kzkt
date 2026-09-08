@@ -284,13 +284,10 @@ was rewritten rather than deleted with the file. 1378 tests and 198 stories. Pha
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 18 — Issues and Timeline, in a panel at the bottom
-
-**Shipped 2026-08-19.** Full breakdown in `docs/roadmaps/18-issues-and-timeline.md`.
-
-The findings list stops being a popover hanging off a header button and becomes an **Issues** tab in
-a panel along the bottom of the board, beside **Timeline** — the editor's arrangement, and the one
-the workspace is already half-way to, since `.history-timeline` owns `grid-row: 3` today.
+**Shipped 2026-08-19.** The findings list stops being a popover hanging off a header button and
+becomes an **Issues** tab in a panel along the bottom of the board, beside **Timeline** — the
+editor's arrangement, and the one the workspace is already half-way to, since
+`.history-timeline` owns `grid-row: 3` today.
 
 Thirteen layouts were drawn at true size before this one was chosen. What that exercise established
 is worth more than the choice: **nearly every complaint about the panel was a consequence of 384

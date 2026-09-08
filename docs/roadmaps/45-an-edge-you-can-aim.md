@@ -496,12 +496,9 @@ now, which is what it had become. 183 lines deleted, and no skipped tests left i
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 45 — an edge you can aim, and three rules that had to go
-
-**Built 2026-08-29. Closed 2026-08-30.** Full breakdown in `docs/roadmaps/45-an-edge-you-can-aim.md`. An edge's shape is a
-thing the design says now — automatic by default, overridable where it is wrong — and most of
-the work was **deleting** rules rather than adding them, one of which the scoping document had
-itself proposed.
+**Built 2026-08-29. Closed 2026-08-30.** An edge's shape is a thing the design says now —
+automatic by default, overridable where it is wrong — and most of the work was **deleting**
+rules rather than adding them, one of which the scoping document had itself proposed.
 
 **Four-side anchors, derived slots, orthogonal wiring, and a `routes` sidecar.** A new
 top-level field beside `layout`, keyed by edge id, out of `canonicalDesignForm` — invariant 5

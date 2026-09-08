@@ -429,12 +429,11 @@ so the curve's shape is preserved rather than left to drift for free.
 
 #### The fixed point, rebuilt around one state variable
 
-Milestone 2 turned out to already have its design written — `docs/roadmaps/02-retries.md`, steps 1b
-through 7, formulas and acceptance criteria included, sitting unbuilt. The instruction that
-mattered most going in: pin today's numbers before touching anything. `tests/solver-parity.test.ts`
-did that — the chain at five traffic factors, a cache scene, a capped cycle, six decimal places
-— and it is the reason every step after could be checked by running the suite rather than by
-argument.
+Milestone 2 turned out to already have its design written — this record, steps 1b through 7,
+formulas and acceptance criteria included, sitting unbuilt. The instruction that mattered most
+going in: pin today's numbers before touching anything. `tests/solver-parity.test.ts` did that
+— the chain at five traffic factors, a cache scene, a capped cycle, six decimal places — and it
+is the reason every step after could be checked by running the suite rather than by argument.
 
 `propagate` now iterates over `offered` alone; everything else — served, latency, failure rate,
 timeout rate, attempt multiplier — is derived fresh each round in `resolve.ts`'s post-order
@@ -532,16 +531,12 @@ Phase 3 is unblocked: rules and the matcher.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 2 — Retries, timeouts, and the fixed point (done)
-
 Where propagation stopped being a forward pass. Offered load depends on
 downstream failure rate; downstream failure rate depends on offered load, so it
 iterates to a fixed point. Cascading failure falls out of the algorithm rather
 than being built as a feature.
 
 This was the most differentiated work in the project.
-
-Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/02-retries.md`.
 
 | Step                                             | State |
 | ------------------------------------------------ | ----- |

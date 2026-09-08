@@ -79,14 +79,10 @@ off the database is that autosave is debounced and writes only on a change.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 26 — a scenario attempt dies with the tab, and needs an account first
-
-**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/26-a-scenario-attempt-dies-with-the-tab.md`.
-
-An `Attempt` holds a design, a workload and a registry version — Design data, which invariant
-12 v3 leaves nowhere durable to live. It could have earned an exception and does not; what is
-lost is comparing against your own past attempts, and that is not worth a table surviving the
-demolition for it alone.
+**Shipped 2026-08-20.** An `Attempt` holds a design, a workload and a registry version — Design
+data, which invariant 12 v3 leaves nowhere durable to live. It could have earned an exception
+and does not; what is lost is comparing against your own past attempts, and that is not worth a
+table surviving the demolition for it alone.
 
 **Most of the phase was deletion, because the signed-out path already was this.** Its own
 comment said so: submit computes a verdict, reveals it, appends to React state, persists

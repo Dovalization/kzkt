@@ -940,12 +940,12 @@ the check passed everything. A guard that silently never fires is worse than no 
 
 #### The plan was wrong twice, and writing the test is what found it
 
-`docs/roadmaps/03-rules.md` claimed single-pass `supersededBy` _avoids_ the cycle problem a fixed
-point would have. It does not — two rules each saying "the other one covers it" suppress each
-other under either scheme, and the problem they were both written to report goes unreported.
-Single-pass buys termination and nothing else. The guard moved to where rules enter the
-process, for the same reason duplicate ids are rejected there: it needs every rule at once, so
-it cannot live on the schema.
+This record claimed single-pass `supersededBy` _avoids_ the cycle problem a fixed point would
+have. It does not — two rules each saying "the other one covers it" suppress each other under
+either scheme, and the problem they were both written to report goes unreported. Single-pass
+buys termination and nothing else. The guard moved to where rules enter the process, for the
+same reason duplicate ids are rejected there: it needs every rule at once, so it cannot live on
+the schema.
 
 And the blast radius was designed around "per-node status transitions", which would have
 shipped an empty answer for the case the feature exists to explain. **A hard-down dependency
@@ -1039,13 +1039,9 @@ snapshot is exact rather than approximate.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 3 — Rules and the matcher (done)
-
 Six rules, not sixty. Severity-ranked, collapsed by default, plus two explicit
 interrogation modes — what breaks if this dies, and where is my bottleneck at
 10x. Rules push, interrogation pulls; a tool with only the first is a linter.
-
-Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/03-rules.md`.
 
 | Step                                            | State |
 | ----------------------------------------------- | ----- |
@@ -1061,9 +1057,9 @@ Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/03-rule
 | 9. Interrogation — where's my bottleneck at 10× | done  |
 | 10. Tests, and the false-positive guard         | done  |
 
-**Phase 3 is closed.** All eleven steps built, and the check that closes it —
-does a finding say anything the board did not already say, or is it decoration —
-answered yes on 2026-08-02. Recorded in `docs/roadmaps/03-rules.md`.
+**Phase 3 is closed.** All eleven steps built, and the check that closes it — does a finding
+say anything the board did not already say, or is it decoration — answered yes on 2026-08-02.
+Recorded above.
 
 The rule format needed almost nothing invented — `Rule`, `Matcher`,
 `NodePredicate` and `EdgePredicate` have been complete Zod schemas since Phase 0

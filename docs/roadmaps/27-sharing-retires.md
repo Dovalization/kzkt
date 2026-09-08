@@ -318,12 +318,9 @@ the one design this developer held a viewer grant on 404s.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 27 — sharing retires, and a design is one person's
-
-**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/27-sharing-retires.md`. ~1,800 lines out across 14
-files, one Prisma model, two enums, two columns. Phase 14 made a design a shared document; this takes it back, so the
-phase that moves designs into git has one owner to move rather than a many-to-many grant to
-translate.
+**Closed 2026-08-26.** ~1,800 lines out across 14 files, one Prisma model, two enums, two
+columns. Phase 14 made a design a shared document; this takes it back, so the phase that moves
+designs into git has one owner to move rather than a many-to-many grant to translate.
 
 **A strict narrowing — nothing new was built.** Every mutation goes back to owner-only, which is
 what shipped before Phase 14.

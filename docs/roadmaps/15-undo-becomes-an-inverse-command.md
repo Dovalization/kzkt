@@ -543,12 +543,9 @@ them, rather than by remembering. Phase 15 is closed.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 15 — Undo becomes an inverse command
-
-**Scoped and closed 2026-08-11.** Full breakdown in `docs/roadmaps/15-undo-becomes-an-inverse-command.md`. Not a feature —
-a refactor that turns `undo` from a cursor move over a replayed log into what every other
-mutation already is: a forward `Command`, appended once. `history` becomes append-only;
-`cursor` and branch-truncation go away.
+**Scoped and closed 2026-08-11.** Not a feature — a refactor that turns `undo` from a cursor
+move over a replayed log into what every other mutation already is: a forward `Command`,
+appended once. `history` becomes append-only; `cursor` and branch-truncation go away.
 
 It exists because scoping the realtime work found the current design cannot survive a second
 editor, for two reasons. **Undo has no wire representation** — it is `cursor -= 1` plus a
@@ -594,17 +591,15 @@ and no corpus check anywhere relating a param to the `SolverField` it `affects`.
 densification half is Phase 15's; the rest is separate work, and the `keySkew` correction is
 a solver number move.
 
-**What shipped, and the two places this scope was wrong.**
-
-The milestone prescribed deriving undo/redo state from the log by following
-`undoesLogPosition`. Building it found **both halves of that rule fail** — the first kills
-undo outright the moment you press redo, and the second offers to redo an edit long after a
-new one buried it. Reproducing today's behaviour by derivation needs an entry's polarity, the
-set of entries not reversed by a live reversal, and a scan of the trailing run; what shipped
-is the classic pair of stacks holding log positions, in the store rather than in the log,
-since which entries are in force is a question about a session and not about a document. The
-counterexamples are written into the milestone, because the rule that does not work is the
-plausible one.
+**What shipped, and the two places this scope was wrong.** The milestone prescribed deriving
+undo/redo state from the log by following `undoesLogPosition`. Building it found **both halves
+of that rule fail** — the first kills undo outright the moment you press redo, and the second
+offers to redo an edit long after a new one buried it. Reproducing today's behaviour by
+derivation needs an entry's polarity, the set of entries not reversed by a live reversal, and a
+scan of the trailing run; what shipped is the classic pair of stacks holding log positions, in
+the store rather than in the log, since which entries are in force is a question about a
+session and not about a document. The counterexamples are written into the milestone, because
+the rule that does not work is the plausible one.
 
 Eleven inverses became **thirteen**, both from the table under-specifying. `move`'s inverse is
 not "one field": `layout` is sparse the way `params` is, so undoing the first drag on a node

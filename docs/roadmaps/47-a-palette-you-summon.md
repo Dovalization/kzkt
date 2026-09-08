@@ -87,12 +87,10 @@ Arrows were never available. `cmdk` binds `⌘↓` and `⌘↑` to the first and
 `⌥↓` and `⌥↑` jump between groups. `⌥S` is the one remaining letter, it is now uncontested,
 and it shows only the starred.
 
-**Two traps, both worth knowing.**
-
-`cmdk` handles `Enter` on its root and **does not check `shiftKey`**. It prevents the
-default and selects whatever is highlighted, whatever the modifier. So `⇧⏎` is bound on the
-INPUT, which is a descendant, and `stopPropagation` is what stops one keystroke from both
-starring a component and placing it.
+**Two traps, both worth knowing.** `cmdk` handles `Enter` on its root and **does not check
+`shiftKey`**. It prevents the default and selects whatever is highlighted, whatever the
+modifier. So `⇧⏎` is bound on the INPUT, which is a descendant, and `stopPropagation` is what
+stops one keystroke from both starring a component and placing it.
 
 On macOS, `⌥` plus a letter delivers a different `key`. `⌥S` is `"ß"`, `⌥Q` is `"œ"`, and
 `⌥E`, `⌥I`, `⌥U` and `⌥N` are dead keys that start an accent composition. Everything here
@@ -124,10 +122,8 @@ Nothing is released, so that cost nothing. After a release it is a migration.
 components since somebody wrote them, and no surface showed them. You chose a component by
 its name. You learnt what it does by placing it and reading the inspector.
 
-**The palette does not show them. The inspector does.**
-
-We built four shapes inside the palette first, and each one lost to a rule the next had to
-keep:
+**The palette does not show them. The inspector does.** We built four shapes inside the palette
+first, and each one lost to a rule the next had to keep:
 
 | Shape                               | Lost to                                                                                                                                     |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -388,14 +384,11 @@ than being left as machinery nothing can reach.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 47 — a palette you summon, and a component's summary
-
-**Built 2026-09-04. Closed 2026-09-04.** Full breakdown in `docs/roadmaps/47-a-palette-you-summon.md`. Five commits.
-⌘⇧P opens a centred catalogue over the board; `⏎` places at the camera focus, `⇧⏎` stars the row
-under the pointer, `⌥S` shows only the starred. Beside the list, always, is the first surface
-anywhere that shows a component's `summary`, `caveats` and cited `capacity` — three fields that
-have been in the registry for all nineteen components since they were written and were readable
-nowhere.
+**Built 2026-09-04. Closed 2026-09-04.** Five commits. ⌘⇧P opens a centred catalogue over the
+board; `⏎` places at the camera focus, `⇧⏎` stars the row under the pointer, `⌥S` shows only
+the starred. Beside the list, always, is the first surface anywhere that shows a component's
+`summary`, `caveats` and cited `capacity` — three fields that have been in the registry for all
+nineteen components since they were written and were readable nowhere.
 
 **The insertion menu also learns.** A count of what has been inserted from each SOURCE ARCHETYPE
 ranks above `accepts`, which is the registry's opinion about what connects to what — a good

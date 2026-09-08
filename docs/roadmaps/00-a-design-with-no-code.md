@@ -360,8 +360,6 @@ that being true.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 0 — Scaffold (done)
-
 Vite + TypeScript strict + PixiJS v8 + React 19 + Zustand + Vitest. Full source
 layout, registry directories, three seed component definitions, and the layer
 boundaries enforced from the first commit rather than added later.

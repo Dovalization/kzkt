@@ -711,12 +711,9 @@ makes that the only kind there is.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 33 — the workspace: several repos, and push
-
-**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/33-the-workspace.md`. Phase 32 shipped local
-branches and shipped push as the tail of `commit()`, and never joined the two. Scoping found
-four defects, all in one direction — **git's account of where work is and the app's account of
-it are two accounts**:
+**Closed 2026-08-26.** Phase 32 shipped local branches and shipped push as the tail of
+`commit()`, and never joined the two. Scoping found four defects, all in one direction —
+**git's account of where work is and the app's account of it are two accounts**:
 
 1. **A commit on a local branch is pushed to the branch the design was opened at**, silently
    and successfully, because `repository-binding.ts` reads `branch` off the home once at bind

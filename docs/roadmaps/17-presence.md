@@ -1389,10 +1389,8 @@ at a time; two of them were vacuous and only the mutation revealed it. Phase 17 
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 17 — Presence, live cursors, and one editor per node
-
-**Scoped 2026-08-11, closed 2026-08-14.** Full breakdown in `docs/roadmaps/17-presence.md`. Depends on
-15 and 16. The realtime half of the plan Phase 14 came from.
+**Scoped 2026-08-11, closed 2026-08-14.** Depends on 15 and 16. The realtime half of the plan
+Phase 14 came from.
 
 Two people open the same `/designs/[id]` and see each other work: cursors at 5Hz drawn in Pixi,
 a roster in the header, one editor per node, and a command dispatched in one board appearing in

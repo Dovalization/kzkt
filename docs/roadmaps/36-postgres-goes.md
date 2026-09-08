@@ -343,11 +343,9 @@ carrying the interim text one phase further.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 36 — Postgres goes, and the container with it
-
-**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/36-postgres-goes.md`. The last database left:
-identity is the Git provider account, sessions stay JWT, and `pnpm dev:up` no longer exists.
-Setup is `pnpm install && pnpm dev`, with no service to start first.
+**Closed 2026-08-26.** The last database left: identity is the Git provider account, sessions
+stay JWT, and `pnpm dev:up` no longer exists. Setup is `pnpm install && pnpm dev`, with no
+service to start first.
 
 **Invariant 12 reached v3 here**, which is what made this the end of something rather than one
 more deletion. `docs/evidence/git-native.md` had reserved the text for "when the demolition phases ship,

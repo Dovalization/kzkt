@@ -295,20 +295,13 @@ re-pinning.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 5 — Fallbacks, breakers, and what it costs
-
-**Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/05-fallbacks.md`.
-
-Cost is the axis a free competitor does not have: 53 replicas is a very
-different decision at a given monthly spend. It is also where overclaiming would
-cost the most — a p99 reads as a model output and a dollar figure reads as a
-quote, and the first team to check one against a bill stops trusting the board.
-So the model produces **cost units** and one user-set rate converts them to
-currency at the grading boundary, where `slo.ts` already turns solver fractions
-into SLO percent. Seven component prices is seven things to audit; one rate is
-one, and every comparison stays exactly right regardless of what the unit is
-worth.
+**Closed 2026-08-06.** Cost is the axis a free competitor does not have: 53 replicas is a very
+different decision at a given monthly spend. It is also where overclaiming would cost the most
+— a p99 reads as a model output and a dollar figure reads as a quote, and the first team to
+check one against a bill stops trusting the board. So the model produces **cost units** and one
+user-set rate converts them to currency at the grading boundary, where `slo.ts` already turns
+solver fractions into SLO percent. Seven component prices is seven things to audit; one rate is
+one, and every comparison stays exactly right regardless of what the unit is worth.
 
 | Step                                           | State |
 | ---------------------------------------------- | ----- |

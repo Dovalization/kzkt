@@ -357,16 +357,13 @@ is closed.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-### Phase 11 — A richer registry, and the first free rule
-
-**Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
-`docs/roadmaps/11-a-richer-registry.md`. Not picked from "Not scheduled" — this one came out of a live
-competitive walkthrough of another project on 2026-08-07, the same day Phase 10
-closed. another project's canvas palette carries 44 named component types against this registry's 8;
-read closely, almost none of that is engine breadth, and at least two of its categories
-are decorative — boxes with no capacity math. The phase took the registry-content depth
-that actually earned its place and turned the one load-bearing idea in another project's decorative
-"Network" category into a rule instead of a static box.
+**Closed 2026-08-07.** Not picked from "Not scheduled" — this one came out of a live
+competitive walkthrough of another project on 2026-08-07, the same day Phase 10 closed.
+another project's canvas palette carries 44 named component types against this registry's 8; read closely,
+almost none of that is engine breadth, and at least two of its categories are decorative —
+boxes with no capacity math. The phase took the registry-content depth that actually earned its
+place and turned the one load-bearing idea in another project's decorative "Network" category into a rule
+instead of a static box.
 
 | Step                                              | State                 |
 | ------------------------------------------------- | --------------------- |
@@ -390,17 +387,15 @@ said had never happened once in eight rules. Doesn't reopen registry-as-moat —
 data-only rule after the claim was already dropped is a data point, not a reversal — but
 worth having on record given how flatly that post-mortem stated the opposite.
 
-Three corrections along the way, all recorded in `docs/roadmaps/11-a-richer-registry.md` rather than
-silently made: `doesNot` was renamed to `caveats` across the schema, all thirteen
-component files, the inspector UI and every living doc, mid-phase, on direct request;
-`src/registry/component.ts`'s `Archetype` enum carried an inline comment listing CDN under
-`proxy`, contradicting the file's own docblock four lines above it, fixed as a same-file
-consistency correction; and `storage.vector` shipped with Kubernetes image hints but
-deliberately no OTel `db.system` mapping — checked against the current semantic-conventions
-registry rather than assumed, and confirmed no vector database has a registered value to
-match against, so none was guessed.
+Three corrections along the way, all recorded here rather than silently made: `doesNot` was
+renamed to `caveats` across the schema, all thirteen component files, the inspector UI and
+every living doc, mid-phase, on direct request; `src/registry/component.ts`'s `Archetype` enum
+carried an inline comment listing CDN under `proxy`, contradicting the file's own docblock four
+lines above it, fixed as a same-file consistency correction; and `storage.vector` shipped with
+Kubernetes image hints but deliberately no OTel `db.system` mapping — checked against the
+current semantic-conventions registry rather than assumed, and confirmed no vector database has
+a registered value to match against, so none was guessed.
 
-A larger, related idea from the same conversation — a Rule finding carrying a `Command` it
-can preview as a diff and apply on confirm — is explicitly not this phase; it touches the
-Command system and findings UI, not the registry, and is noted in `docs/roadmaps/11-a-richer-registry.md`
-for its own gate.
+A larger, related idea from the same conversation — a Rule finding carrying a `Command` it can
+preview as a diff and apply on confirm — is explicitly not this phase; it touches the Command
+system and findings UI, not the registry, and is noted above for its own gate.
