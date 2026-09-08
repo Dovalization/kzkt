@@ -189,13 +189,24 @@ tidying up afterwards.**
 
 - Same grid, same effect on the lines, same undo granularity.
 
-**N8. Moving a card does not throw away work I did on its edges.**
+**N8. Moving a card re-attaches its OWN edges, and touches nobody else's.**
 
-- A side I fixed survives the move (P2).
-- A bend I placed is a decision about a shape between two cards, and once those cards
-  move it describes nothing — so it goes, and the line returns to automatic. That is the
-  one thing a move is allowed to discard, and it is discarded visibly, in the same undo as
-  the move.
+- The ends on the card I moved go back to automatic. I moved that card, so where its lines
+  leave it is mine to have changed (P1).
+- The far end of each of those edges keeps its side. That card did not move, and the side
+  facing it is as true as it was.
+- A bend I placed is a decision about a shape between two cards, and once those cards move
+  it describes nothing — so it goes with them, visibly, in the same undo as the move.
+
+_(Reversed 2026-09-08. It read "a side I fixed survives the move (P2)", which was right
+while a fixed side meant somebody had chosen it. E2's inversion made every edge born fixed,
+so nothing aged one out: after a dozen card moves, half of every end on five of six boards
+was held to a side the cards had left, and the lines went the long way round to reach it —
+70% more line drawn. Three repairs were measured. Releasing every REVERSED side recovers the
+length by giving back three quarters of the flips, which is floating with extra steps.
+Releasing the moved card's own ends matches or beats a fully floating board on five of six
+starters and cannot flip an edge on a card nobody touched, because it never looks at one.
+`docs/evidence/testbeds/stale-sides.ts`)_
 
 **N9. When I arrange a selection, I get a clean layout and no leftovers.**
 
@@ -434,9 +445,12 @@ hide one.
    before the drop point was known. These sides are read after the release, off the
    resolved layout.
 
-3. **N8 keeps fixed sides through a move and discards bends.** The alternative is to keep
-   both and let the reader clear them, which is more faithful to P2 and produces routes
-   that describe where cards used to be.
+3. ~~**N8 keeps fixed sides through a move and discards bends.**~~ — **settled 2026-09-08 by
+   measurement, and the other way.** A move now releases the ends of the card that moved and
+   keeps the far ones. The alternative it beat was not the original — keeping everything
+   became untenable once every edge was born fixed — but releasing every side that had
+   REVERSED, which recovers the same line length by reintroducing three quarters of the
+   flips. This one reintroduces none, because it never looks at a card nobody touched.
 4. **E13 asks for a visible mark on a fixed end.** The alternative was to make fixing so
    rare that it needs no mark. **Measured 2026-09-08 and the alternative loses:** a candidate
    was drawn and pointed at `placement-testbed`, the one board here somebody built by hand,

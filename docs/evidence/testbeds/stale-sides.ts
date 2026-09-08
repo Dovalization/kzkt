@@ -10,7 +10,9 @@ import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { edgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
+import { nodeBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 import type { Design } from "kzkt/design/design";
 
@@ -80,7 +82,44 @@ boards.push({
   } as Design,
 });
 
+/** How much card every edge covers, and how much line it takes to get there. */
+const drawing = (d: Design): { cut: number; length: number } => {
+  const anchors = resolveEdgeAnchors(d, lookup(d));
+  const cards = [...resolvePositions(d).values()].map((at) => nodeBounds(at));
+
+  return d.edges.reduce(
+    (total, edge) => {
+      const a = anchors.get(edge.id);
+      if (!a) return total;
+      const path = edgePath(a.from, a.to, a);
+
+      return path.reduce((run, point, index) => {
+        const previous = path[index - 1];
+        if (!previous) return run;
+        const horiz = Math.abs(point.x - previous.x) >= Math.abs(point.y - previous.y);
+        const covered = cards.reduce((cov, box) => {
+          const across = horiz ? previous.y : previous.x;
+          const [aLo, aHi] = horiz ? [box.minY, box.maxY] : [box.minX, box.maxX];
+          if (across < aLo || across > aHi) return cov;
+          const along = horiz ? [previous.x, point.x] : [previous.y, point.y];
+          const [sLo, sHi] = horiz ? [box.minX, box.maxX] : [box.minY, box.maxY];
+          return (
+            cov + Math.max(0, Math.min(Math.max(...along), sHi) - Math.max(Math.min(...along), sLo))
+          );
+        }, 0);
+        return {
+          cut: run.cut + covered,
+          length: run.length + Math.abs(point.x - previous.x) + Math.abs(point.y - previous.y),
+        };
+      }, total);
+    },
+    { cut: 0, length: 0 },
+  );
+};
+
 const STRIDE = 144;
+const harm: string[] = [];
+const flips: string[] = [];
 console.log(
   "board                 | edges | one move: worst / mean          | stale after a session",
 );
@@ -92,6 +131,61 @@ for (const { id, design } of boards) {
   let worst = 0,
     total = 0,
     samples = 0;
+
+  const OPPOSITE_SIDE: Record<string, string> = {
+    left: "right",
+    right: "left",
+    top: "bottom",
+    bottom: "top",
+  };
+
+  /** The narrow rule: keep every fixed side except one the target has crossed away from. */
+  const released = (d: Design): Design => {
+    const bare: Design = { ...d, routes: undefined };
+    const natural = new Map(resolveEdgeAnchors(bare, lookup(bare)));
+    return {
+      ...d,
+      routes: Object.fromEntries(
+        d.edges.flatMap((edge) => {
+          const route = d.routes?.[edge.id];
+          const nat = natural.get(edge.id);
+          if (!route || !nat) return [];
+          const keep = { ...route };
+          if (route.from?.side && OPPOSITE_SIDE[route.from.side] === nat.fromSide) delete keep.from;
+          if (route.to?.side && OPPOSITE_SIDE[route.to.side] === nat.toSide) delete keep.to;
+          return [[edge.id, keep]] as const;
+        }),
+      ),
+    };
+  };
+
+  let narrowFlips = 0;
+  for (const node of born.nodes) {
+    const at = positions.get(node.id);
+    if (!at) continue;
+    for (const axis of ["x", "y"] as const) {
+      const walk = Array.from({ length: 11 }, (_, s) => ({
+        ...born,
+        layout: {
+          ...base,
+          [node.id]:
+            axis === "x"
+              ? { x: at.x + STRIDE * (s - 5), y: at.y }
+              : { x: at.x, y: at.y + STRIDE * (s - 5) },
+        },
+      }));
+      const taken = walk.map((d) => {
+        const r = released(d);
+        return [...resolveEdgeAnchors(r, lookup(r))].map(
+          ([id, a]) => `${id}:${a.fromSide}:${a.toSide}`,
+        );
+      });
+      narrowFlips += taken.reduce(
+        (n, each, i) => (i === 0 ? n : n + each.filter((s, j) => s !== taken[i - 1]?.[j]).length),
+        0,
+      );
+    }
+  }
 
   for (const node of born.nodes) {
     const at = positions.get(node.id);
@@ -119,8 +213,30 @@ for (const { id, design } of boards) {
         samples++;
       }
   }
+  /*
+   * P1's own shape: a card that MOVES gives up the sides of its own edges.
+   *
+   * "The board changes what I changed" — so moving a card may re-attach its own
+   * lines, and may not touch anybody else's. It ages a side out exactly where
+   * somebody is working and nowhere else.
+   */
+  const releaseOwn = (d: Design, nodeId: string): Design => ({
+    ...d,
+    routes: Object.fromEntries(
+      d.edges.flatMap((edge) => {
+        const route = d.routes?.[edge.id];
+        if (!route) return [];
+        const keep = { ...route };
+        if (edge.from.node === nodeId) delete keep.from;
+        if (edge.to.node === nodeId) delete keep.to;
+        return [[edge.id, keep]] as const;
+      }),
+    ),
+  });
+
   // Cumulative: a board edited over a session, with no repair in between.
   let layout = { ...base };
+  let owned: Design = born;
   const cumulative: number[] = [];
   let seed = 7;
   const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -135,6 +251,7 @@ for (const { id, design } of boards) {
         [node!.id]: axis === "x" ? { x: at.x + delta, y: at.y } : { x: at.x, y: at.y + delta },
       };
     }
+    if (node) owned = releaseOwn({ ...owned, layout }, node.id);
     const moved: Design = { ...born, layout };
     const natural = naturalSides(moved);
     cumulative.push(
@@ -145,8 +262,74 @@ for (const { id, design } of boards) {
     );
   }
   const pct = (n: number) => `${Math.round((100 * n) / ends)}%`;
+  flips.push(
+    `${id.padEnd(21)} | narrow rule reintroduces ${String(narrowFlips).padStart(3)} flips`,
+  );
+
+  // Does a stale board DRAW worse? The same twelve edits, held fixed against
+  // the same board left floating.
+  const after: Design = { ...born, layout };
+  const held = drawing(after);
+  const free = drawing({ ...after, routes: undefined });
+
+  /*
+   * The same board with only the OPPOSITE ends released.
+   *
+   * A side that merely differs from the natural pick may still draw fine — left
+   * against top is a quarter turn. A side pointing the other way is the one that
+   * sends a line out past everything and back, so this is the narrow rule: keep
+   * every fixed side except the ones whose target has crossed to the far face.
+   */
+  const OPPOSITE: Record<string, string> = {
+    left: "right",
+    right: "left",
+    top: "bottom",
+    bottom: "top",
+  };
+  const naturalNow = new Map(
+    [
+      ...resolveEdgeAnchors(
+        { ...after, routes: undefined },
+        lookup({ ...after, routes: undefined }),
+      ),
+    ].map(([id, a]) => [id, a]),
+  );
+  const narrowed: Design = {
+    ...after,
+    routes: Object.fromEntries(
+      after.edges.flatMap((edge) => {
+        const route = after.routes?.[edge.id];
+        const natural = naturalNow.get(edge.id);
+        if (!route || !natural) return [];
+        const keep = { ...route };
+        if (route.from?.side && OPPOSITE[route.from.side] === natural.fromSide) delete keep.from;
+        if (route.to?.side && OPPOSITE[route.to.side] === natural.toSide) delete keep.to;
+        return [[edge.id, keep]] as const;
+      }),
+    ),
+  };
+  const narrow = drawing(narrowed);
+  const ownDrawing = drawing({ ...owned, layout });
+  harm.push(
+    `${id.padEnd(21)} | cut ${String(Math.round(held.cut)).padStart(5)} vs ${String(Math.round(free.cut)).padStart(5)}` +
+      ` | line ${String(Math.round(held.length)).padStart(6)} → opp ${String(Math.round(narrow.length)).padStart(6)}` +
+      ` → own ${String(Math.round(ownDrawing.length)).padStart(6)} vs free ${String(Math.round(free.length)).padStart(6)}`,
+  );
   console.log(
     `${id.padEnd(21)} | ${String(ends).padStart(5)} | ${String(worst).padStart(4)} of ${ends}   ${((100 * total) / (samples * ends)).toFixed(0)}% mean` +
       `  | after 4/8/12 edits: ${pct(cumulative[3] ?? 0)} ${pct(cumulative[7] ?? 0)} ${pct(cumulative[11] ?? 0)}`,
   );
 }
+
+console.log("\nAfter the same twelve edits — does a stale board DRAW worse?\n");
+console.log(
+  "board                 | card cut: fixed vs free | line: all fixed → opposite released vs free",
+);
+harm.forEach((row: string) => {
+  console.log(row);
+});
+
+console.log("\nDoes the narrow rule bring the flips back?\n");
+flips.forEach((row: string) => {
+  console.log(row);
+});

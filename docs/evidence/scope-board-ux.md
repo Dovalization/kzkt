@@ -490,7 +490,7 @@ deliberate. They have. That prediction was filed as a reason to wait; it turns o
 reason the expensive option is affordable, because rarity is what lets an always-on mark stay
 quiet.
 
-## 4b. What the inversion created — a fixed side that nobody ages out
+## 4b. What the inversion created — a fixed side that nobody aged out ~~(open)~~ **(built 2026-09-08)**
 
 **Not a defect the audit found; a defect the repair for E2 made.** It was already written
 down as a footnote: `scope-edge-placement.md` §3, _"Nothing ages a fixed side out. A side
@@ -540,9 +540,24 @@ Three places it could go, none built:
    writing the board's answer down is what lost it. It needs a schema field —
    `{ side, by: "reader" | "board" }` — and `FORMAT.md` §6.1 would carry it.
 
-**3 is the one to reach for first**, because it restores a distinction rather than tuning a
-constant, and because it is the only one that makes E13 answerable again: with provenance,
-"which of these did I place" has an answer that does not depend on selecting anything.
+**None of the three was the answer, and measuring is what found the fourth.** Provenance was
+the recommendation here and it is wrong: ageing out the board's own picks is the floating
+behaviour by another name, because the board's picks are exactly the ones that would flip.
+The threshold option was measured too — releasing every side that has REVERSED recovers the
+line length by giving back three quarters of the flips, which is floating with extra steps
+and a constant to tune.
+
+**What works is a fourth shape nobody proposed, and it is P1 stated as a mechanism: a card
+that moves gives up the sides of its OWN edges, and nobody else's.** Total line drawn after
+the same twelve edits, `checkout.fan-out`: all-fixed 5664, reversed-released 4752,
+own-ends-released **3492**, fully floating 3190. It matches or beats a floating board on five
+of six starters — better on `feed.read-path`, 3072 against 3576 — and it cannot flip an edge
+on a card nobody touched, because it never looks at one. It needs no schema field, no
+constant and no hidden state.
+
+It landed as a reversal of N8, which read "a side I fixed survives the move". That was right
+while a fixed side meant somebody chose it, and stopped being right the day every edge was
+born with one.
 
 ## 5. Phase 50 — the face
 

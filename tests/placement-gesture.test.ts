@@ -171,19 +171,47 @@ describe("waypoints a move invalidates", () => {
     expect(opsOf(third, ["cache"])).not.toContain("unsetEdgeRoute");
   });
 
-  it("keeps a side the edge was fixed to, and drops only the bend", () => {
-    // The bend describes where the cards were; the side is as true after the
-    // move as before it. scope-slot-control §7.
+  it("gives up the side of the end that MOVED, and keeps the one that did not", () => {
+    /*
+     * Reversed 2026-09-08, and the measurement is the reason. Keeping the side
+     * was right while a fixed side meant somebody chose it; every edge is born
+     * fixed now, so nothing ever aged one out and after a dozen moves half of
+     * every end was held to a side the cards had left. Releasing the MOVED
+     * card's own ends matches a fully floating board's line length on five of
+     * six starters, and cannot flip an edge on a card nobody touched.
+     * `docs/evidence/testbeds/stale-sides.ts`
+     */
     const fixed = {
       ...routed(),
-      routes: { "api-db": { from: { side: "right" as const }, via: [{ x: 120, y: 240 }] } },
+      routes: {
+        "api-db": {
+          from: { side: "right" as const },
+          to: { side: "left" as const },
+          via: [{ x: 120, y: 240 }],
+        },
+      },
     };
 
+    // `api` is the FROM end, so its side goes and `db`'s stays.
     expect(nodeDragCommands(dragTarget(fixed), ["api"], { x: GRID, y: 0 }, GRID)).toContainEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
-      route: { from: { side: "right" } },
+      route: { to: { side: "left" } },
     });
+  });
+
+  it("clears the whole route when both ends moved together", () => {
+    // Neither side is a decision about a layout that still exists.
+    const fixed = {
+      ...routed(),
+      routes: {
+        "api-db": { from: { side: "right" as const }, to: { side: "left" as const } },
+      },
+    };
+
+    expect(
+      nodeDragCommands(dragTarget(fixed), ["api", "db"], { x: GRID, y: 0 }, GRID),
+    ).toContainEqual({ op: "unsetEdgeRoute", edgeId: "api-db" });
   });
 
   it("leaves a drag on a board with no routes exactly as it was", () => {
