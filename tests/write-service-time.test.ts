@@ -130,7 +130,7 @@ describe("a write that costs more than a read", () => {
 
   it("lengthens the latency the write path reports", () => {
     // `system.p99` is a max over segments, so a slower write shows there while
-    // the read segment is untouched — which the read-only case below pins.
+    // the read segment is untouched — which the read-only case below fixes.
     expect(at({ p50: 30, p99: 120 }).system.p99).toBeGreaterThan(at().system.p99);
   });
 

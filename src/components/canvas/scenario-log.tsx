@@ -22,7 +22,7 @@ import type { SloReading } from "kzkt/scenario/slo";
 import type { Verdict } from "kzkt/scenario/verdict";
 
 /**
- * The problem you are working on, pinned to the corner of the board.
+ * The problem you are working on, fixed to the corner of the board.
  *
  * Over the canvas rather than in the frame, which `CLAUDE.md` allows on the
  * terms `LegendPopover` already meets: one element, anchored to a SCREEN corner

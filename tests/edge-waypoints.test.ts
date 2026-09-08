@@ -14,7 +14,7 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
  * The trim has one job: a waypoint BETWEEN a stub's end and its card is dropped,
  * because walking out to it and back draws a reversal. It had that backwards on
  * the two vertical sides — world +y is up, so a `bottom` stub ends at a smaller
- * y than its card — and every route pinned off a top or bottom port lost its
+ * y than its card — and every route fixed off a top or bottom port lost its
  * whole bend. `edge-bends.test.ts` never noticed because its two cards sit side
  * by side, so every route it draws runs between a right side and a left one.
  */
@@ -63,7 +63,7 @@ describe("keptWaypoints, on every side", () => {
  * the channel between two rows, into a top port. Drawn against the real router,
  * so this is the case a user actually hits rather than the predicate alone.
  */
-describe("a route pinned off a vertical port", () => {
+describe("a route fixed off a vertical port", () => {
   const REGISTRY = loadComponentRegistry();
 
   const design = (route: EdgeRoute): Design => ({

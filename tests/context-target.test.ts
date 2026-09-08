@@ -71,7 +71,7 @@ describe("selectionAfterRightClick", () => {
 
   it("selects the node under a badge, a port and a stepper plate", () => {
     // All three are drawn ON a node and address it, which `hitNodeId` already
-    // reads them as. The plate is the one worth pinning: stepping the replica
+    // reads them as. The plate is the one worth fixing: stepping the replica
     // count stays a LEFT-click action, so a right-click there must select the
     // node rather than quietly change a number on the way to opening a menu.
     const hits: Hit[] = [

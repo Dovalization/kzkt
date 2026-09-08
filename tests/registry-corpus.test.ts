@@ -81,7 +81,7 @@ describe("registry/components", () => {
    * drawn sync, a session lands whole on the caller's latency budget. A caller
    * that genuinely waits for a queued answer still says so with `awaited`.
    *
-   * Pinned here because the mechanism is two `??` expressions at the insertion
+   * Fixed here because the mechanism is two `??` expressions at the insertion
    * sites — there is nothing to get wrong there, and everything to get wrong in
    * which components claim it.
    */
@@ -381,10 +381,10 @@ describe("registry/scenarios", () => {
 
   it("ships at least one starter with an authored route", () => {
     /*
-     * So the common real-world configuration — an edge somebody pinned, with a
+     * So the common real-world configuration — an edge somebody fixed, with a
      * bend — is a thing the tests, the testbeds and the screenshots see on a
      * real board rather than only in fixtures. The corpus had none, and a
-     * waypoint trim that dropped every bend pinned off a vertical port shipped
+     * waypoint trim that dropped every bend fixed off a vertical port shipped
      * unnoticed for that reason. A corpus that quietly lost its last route
      * would be back there.
      */

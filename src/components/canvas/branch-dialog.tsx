@@ -57,7 +57,7 @@ interface BranchDialogProps {
   current: string;
   /** Every branch, so the start point can be one this working copy is not on. */
   branches: string[];
-  /** Uncommitted files. Any at all pins the start point to `current`. */
+  /** Uncommitted files. Any at all fixes the start point to `current`. */
   isDirty: boolean;
   /** The name derived from the draft commit subject — what the field opens with. */
   suggested: string;

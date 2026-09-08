@@ -312,7 +312,7 @@ simulable (invariant 6); there is no completeness gate anywhere in this format.
 They are the generated half of the file: a reader scanning a diff reaches the end of what
 somebody designed before the coordinates start, and a rearranged board does not push a
 semantic hunk down the page. `routes` follows `layout` because a route is read against the
-positions it was pinned between.
+positions it was fixed between.
 
 **`routes` was added within `@2` rather than bumping the version**, and §4.6 is why that is
 safe: it is a sidecar, so a reader that does not know the key drops it and still has a valid
@@ -393,7 +393,7 @@ no other mechanism that reaches a file somebody wrote last year.
 
 The bound on it: a version moves only for designs that actually named the renamed key.
 Everything else keeps the version it had, which is what stops a rename affecting a handful
-of files from making the whole corpus unreadable to a pinned build.
+of files from making the whole corpus unreadable to a fixed build.
 
 #### 5.3.1 `autoscale`
 
@@ -478,13 +478,13 @@ Keyed by group id. Each value:
 suggested values are `deployment`, `trust_zone`, `ownership`, `logical`, and a reader MUST
 accept any string.
 
-### 5.7 The design pins no registry version
+### 5.7 The design fixes no registry version
 
 A design file MUST NOT declare which registry or engine version it was written against.
 
 A design is sparse, so it needs a registry to be interpretable — but the version that
-matters is **the reader's**, pinned where every other tool version is pinned: the workflow
-file. `npx kzkt@1.4.0 check` is reproducible. A design pinning its own registry would mean
+matters is **the reader's**, fixed where every other tool version is fixed: the workflow
+file. `npx kzkt@1.4.0 check` is reproducible. A design fixing its own registry would mean
 designs going stale in place, and every file in the repository needing an edit to adopt an
 improved default — which is what invariant 3 exists to prevent.
 
@@ -596,10 +596,11 @@ produces a diff nobody caused.
 object because renderer-specific extras are its stated purpose; a route has no such purpose,
 so §4.6's ordinary rule applies and an unknown key is dropped.
 
-**A pinned side overrides everything**, including the archetype's own list of sides and a
-side already carrying the other direction. Somebody aimed the edge deliberately, and a
-generator quietly moving it back is worse than a board that looks briefly odd. A pin that
-produces a questionable shape is a rule's business, not the format's — invariant 7.
+**A fixed side overrides everything**, including the archetype's own list of sides and a
+side already carrying the other direction. It is what the board settled on, written down,
+and a generator quietly moving it back is worse than a board that looks briefly odd. A
+fixed side that produces a questionable shape is a rule's business, not the format's —
+invariant 7.
 
 **`via` goes stale and `from`/`to` do not.** A side survives its nodes moving; a coordinate
 does not. An editor SHOULD drop an edge's `via` when either endpoint moves rather than
@@ -607,7 +608,7 @@ translating the points, which sounds kinder and produces a route nobody chose.
 
 ## 7. `workload`
 
-The load a design is asked to carry. Not part of the design (invariant 4) — a pinned input
+The load a design is asked to carry. Not part of the design (invariant 4) — a fixed input
 to `solve()`, which is why it is a key you can delete and why a reader MUST hand it back
 separately rather than as a field of the design.
 
@@ -685,12 +686,12 @@ The version in `schema` is a property of the **content**, not of the writer.
 
 A writer MUST emit the lowest version able to express what the document actually contains.
 `packages/kzkt/src/design/format/document.ts` implements this.
-The hosted app, always latest, writing `sdc/design@3` into a repository whose CI is pinned
+The hosted app, always latest, writing `sdc/design@3` into a repository whose CI is fixed
 to `kzkt@1` would make our release their outage, on a file our own app produced. So it
 does not.
 
 Adding a field at `@3` does not touch a design that does not use it: that design still says
-`@1`, and a pinned `kzkt@1` reads it correctly, forever. A build refuses exactly the
+`@1`, and a fixed `kzkt@1` reads it correctly, forever. A build refuses exactly the
 documents that genuinely use something it cannot understand.
 
 Two consequences:
@@ -705,7 +706,7 @@ Two consequences:
 floor: a document declares it unless something in it needs more. Three things ask for more:
 `networkMs` on an edge takes `@3` (§5.4), either half of the service-time pair takes `@4`
 (§5.3), and `autoscale` on a node takes `@5` (§5.3.1). So a design that prices no links,
-states no service time and declares no policy still writes `@2`, and a build pinned before
+states no service time and declares no policy still writes `@2`, and a build fixed before
 any of those versions reads it.
 
 Clauses are tested HIGHEST first — a document that needs `@5` is not asked whether it also
@@ -850,7 +851,7 @@ had to make to be implementable, and are the ones to argue with:
 1. **Key order is UTF-16 code-unit order, not locale collation** (§4.4).
    `canonicalDesignForm` uses `localeCompare`, which is locale-sensitive and therefore
    cannot be the file rule if two implementations are to agree.
-2. **Number emission is pinned to shortest-round-trip** (§4.5). The milestone requires
+2. **Number emission is fixed to shortest-round-trip** (§4.5). The milestone requires
    byte-stability and does not say how; this is the most likely place for a second
    implementation to diverge.
 3. **`layout` entries are open where everything else drops unknown keys** (§6),

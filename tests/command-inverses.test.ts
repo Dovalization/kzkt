@@ -13,7 +13,7 @@ import type { Command } from "kzkt/design/history";
  * `toStrictEqual` rather than `toEqual` throughout, deliberately. The
  * distinctions that matter most here are exactly the ones `toEqual` forgives:
  * `params: {}` where `params` was absent, and a `layout` key that came back
- * pinned when it should have gone. Both are "equivalent" designs and neither is
+ * fixed when it should have gone. Both are "equivalent" designs and neither is
  * the same design — the first changes `canonicalDesignForm`, so undo would move
  * what the diff and the solve cache both treat as the document's identity.
  */
@@ -71,7 +71,7 @@ const roundTripped = new Set<Command["op"]>();
  *
  * It also catches the two absences `toEqual` forgives and this phase turns on:
  * `params: {}` where `params` was gone, and a `layout` key that came back
- * pinned when the node had never been pinned.
+ * fixed when the node had never been fixed.
  */
 const itRoundTrips = (what: string, start: Design, command: Command) => {
   roundTripped.add(command.op);

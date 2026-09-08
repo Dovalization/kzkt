@@ -120,7 +120,7 @@ describe("solving the feed scenario", () => {
 /**
  * The two scenarios that hand over a system rather than an empty board.
  *
- * What is pinned here is the thing an exercise set has to get right and no
+ * What is fixed here is the thing an exercise set has to get right and no
  * schema can check: that the starter is HEALTHY where its brief says it has
  * been fine, and gives way where its brief says it is about to. A scenario
  * failing its own SLOs at 1x is not hard, it is broken — and it reads as
@@ -149,7 +149,7 @@ const statuses = (readings: ReturnType<typeof gradeSlos>) =>
  * The split each scenario declares, resolved through the same helper the
  * traffic bar reads.
  *
- * Pinned per scenario rather than once, because the arithmetic is the point: a
+ * Fixed per scenario rather than once, because the arithmetic is the point: a
  * share that stopped scaling, or a segment whose `source` drifted off the entry
  * node, produces a smaller number rather than an error. `feed.read-path` has
  * had this since Phase 4; the two that arrived with starters get it now.
@@ -312,7 +312,7 @@ describe("the ingest scenario's starter", () => {
   it("grades its cost objective once a rate is supplied, against the registry's own weights", () => {
     // 2 × api_gateway (0.5) + 6 × app_server (1.0) + 1 × nosql (2.5)
     // + 2 × stream (1.2) + 4 × worker (1.2) = 16.7 units — the same registry
-    // weights `tests/solve.test.ts`'s "cost" suite pins. At $100 the starter
+    // weights `tests/solve.test.ts`'s "cost" suite fixes. At $100 the starter
     // passes its own $2,000 budget; at $200 it does not, which is the doubling
     // the SLO exists to make visible.
     const { result, scenario } = solveStarter("ingest.write-path", 1);
@@ -358,7 +358,7 @@ describe("the checkout scenario's starter", () => {
      * serving every request. scope-simulation-audit N1,
      * scope-corpus-retune.
      *
-     * This is the rung the write charge moved, and nothing pinned it — the
+     * This is the rung the write charge moved, and nothing fixed it — the
      * suite was green through the move before this test existed.
      */
     const { result, slos } = solveStarter("checkout.fan-out", 6);

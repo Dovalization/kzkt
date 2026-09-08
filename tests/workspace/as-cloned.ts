@@ -10,7 +10,7 @@ import { initRepository, writeFile } from "@/workspace/storage/working-tree";
  *
  * **Built rather than cloned, and the tests are honest about which.** A real
  * clone needs a server, and `remote.ts` is the one module in this context that
- * touches the wire — so what the suite pins is the STATE a clone produces, not
+ * touches the wire — so what the suite fixes is the STATE a clone produces, not
  * the fetch that produces it: a history, a working tree, and
  * `refs/remotes/origin/<branch>` naming a commit both sides have.
  *

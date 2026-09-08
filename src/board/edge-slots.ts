@@ -59,7 +59,7 @@ export const sideSlots = (position: Point, side: Side, count: number): Point[] =
  * end up. Counting the side and asking for `n + 1` shows the arrangement the
  * release produces, which is the only version worth previewing.
  *
- * Every slot on a side does the same thing — a pin names the side, not the slot,
+ * Every slot on a side does the same thing — a fixed side names the side, not the slot,
  * and which one the new edge takes is the router's to decide from the ordering.
  * What the extra dots say is where the side is GOING, and the pending line says
  * which of them the edge in hand will occupy.

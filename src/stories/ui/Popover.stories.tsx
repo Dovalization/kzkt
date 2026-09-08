@@ -35,7 +35,7 @@ export const Default: Story = {
         <PopoverHeader>
           <PopoverTitle>WorkloadInput</PopoverTitle>
           <PopoverDescription>
-            Pinned by the scenario — the mix is fixed, the multiplier is not.
+            Fixed by the scenario — the mix is fixed, the multiplier is not.
           </PopoverDescription>
         </PopoverHeader>
       </PopoverContent>

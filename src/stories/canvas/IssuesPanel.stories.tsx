@@ -118,7 +118,7 @@ export const NothingToReport: Story = {
 /**
  * The reasoning, opened from the rule that made the claim.
  *
- * Hovering previews it; pressing pins it, so the pointer can travel into the
+ * Hovering previews it; pressing fixes it, so the pointer can travel into the
  * panel and scroll `explain` without it vanishing — which is the reason this is
  * a `Popover` and not one of the board's hover tooltips. Escape and a click
  * outside both dismiss.

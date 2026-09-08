@@ -24,14 +24,14 @@ export interface EdgeEndpoint {
  * open, its own docstring promising that "if orthogonal wins it becomes the only
  * style and this goes". It won at Phase 45 and outlived the question by a phase.
  * A field nobody can change is state that misleads — the pitched camera's
- * precedent for deleting rather than pinning — and `edgeControlPoint`, the bow
+ * precedent for deleting rather than fixing — and `edgeControlPoint`, the bow
  * it bent, went with it.
  *
  * **The old anchoring path went too.** `edgeAnchorPoint` and `edgeAnchors` put
  * every `in` on a card's left edge and every `out` on its right;
  * `resolveEdgeAnchors` has chosen sides from where the other node sits since
  * Phase 45, so both were dead in `src` and reachable only from a test — which
- * was therefore pinning a shape the board does not draw. Phase 45
+ * was therefore fixing a shape the board does not draw. Phase 45
  */
 
 /** How far an orthogonal edge leaves its port before it may turn. One grid step. */

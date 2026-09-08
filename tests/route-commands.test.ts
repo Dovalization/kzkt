@@ -4,20 +4,20 @@ import {
   AUTOMATIC,
   clearEdgeRoute,
   dropEdgeWaypoints,
-  pinEdgeSide,
+  fixEdgeSide,
   releaseEdgeEnd,
 } from "@/board/interaction/route-commands";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
 
 /**
- * What pinning an edge writes.
+ * What fixing an edge writes.
  *
  * The rule every assertion here is about: a route that has nothing left to say
  * must come OUT of the document rather than sit there empty. `routes` is a
  * sidecar bound by invariants 5 and 11, so a key holding `{}` is a difference
  * the diff reports against a document nobody meaningfully changed — and an edge
- * that was pinned and then unpinned has to land back exactly where it started.
+ * that was fixed and then floating has to land back exactly where it started.
  */
 
 const design = (route?: EdgeRoute): Design => ({
@@ -31,9 +31,9 @@ const design = (route?: EdgeRoute): Design => ({
   ...(route ? { routes: { "api-db": route } } : {}),
 });
 
-describe("pinning an edge's side", () => {
+describe("fixing an edge's side", () => {
   it("writes the side on the end it was asked about", () => {
-    expect(pinEdgeSide(design(), "api-db", "from", "top")?.command).toEqual({
+    expect(fixEdgeSide(design(), "api-db", "from", "top")?.command).toEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: { from: { side: "top" } },
@@ -43,7 +43,7 @@ describe("pinning an edge's side", () => {
   it("leaves the other end and the bends alone", () => {
     const before: EdgeRoute = { to: { side: "left" }, via: [{ x: 24, y: 48 }] };
 
-    expect(pinEdgeSide(design(before), "api-db", "from", "right")?.command).toEqual({
+    expect(fixEdgeSide(design(before), "api-db", "from", "right")?.command).toEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: { from: { side: "right" }, to: { side: "left" }, via: [{ x: 24, y: 48 }] },
@@ -51,7 +51,7 @@ describe("pinning an edge's side", () => {
   });
 
   it("clears the key for Automatic rather than writing a fifth side", () => {
-    const command = pinEdgeSide(
+    const command = fixEdgeSide(
       design({ from: { side: "top" }, to: { side: "left" } }),
       "api-db",
       "from",
@@ -67,12 +67,12 @@ describe("pinning an edge's side", () => {
 
   it("removes the route entirely once the last thing in it goes", () => {
     expect(
-      pinEdgeSide(design({ from: { side: "top" } }), "api-db", "from", AUTOMATIC)?.command,
+      fixEdgeSide(design({ from: { side: "top" } }), "api-db", "from", AUTOMATIC)?.command,
     ).toEqual({ op: "unsetEdgeRoute", edgeId: "api-db" });
   });
 
   it("names an edge that is not there as nothing to do", () => {
-    expect(pinEdgeSide(design(), "gone", "from", "top")).toBeUndefined();
+    expect(fixEdgeSide(design(), "gone", "from", "top")).toBeUndefined();
   });
 });
 
@@ -86,7 +86,7 @@ describe("clearing an edge's route", () => {
     });
   });
 
-  it("clears an edge that only has a side pinned", () => {
+  it("clears an edge that only has a side fixed", () => {
     expect(clearEdgeRoute(design({ to: { side: "left" } }), "api-db")?.command).toEqual({
       op: "unsetEdgeRoute",
       edgeId: "api-db",
@@ -103,7 +103,7 @@ describe("clearing an edge's route", () => {
 });
 
 describe("dropping the waypoints a move invalidated", () => {
-  it("keeps the sides the edge was pinned to", () => {
+  it("keeps the sides the edge was fixed to", () => {
     const aimedAndBent = { from: { side: "right" as const }, via: [{ x: 24, y: 48 }] };
 
     expect(dropEdgeWaypoints(design(aimedAndBent), "api-db")).toEqual({
@@ -122,7 +122,7 @@ describe("dropping the waypoints a move invalidated", () => {
 
   it("has nothing to do on an edge with no bend to invalidate", () => {
     // A move must not gain a command on the two cases that are the common ones:
-    // an edge nobody pinned, and an edge pinned to a side a move leaves as true.
+    // an edge nobody fixed, and an edge fixed to a side a move leaves as true.
     expect(dropEdgeWaypoints(design(), "api-db")).toBeUndefined();
     expect(dropEdgeWaypoints(design({ to: { side: "left" } }), "api-db")).toBeUndefined();
     // Empty reads as nothing here for the same reason it does in `clearEdgeRoute`.
@@ -143,9 +143,9 @@ describe("releasing one end of an edge", () => {
     });
   });
 
-  it("is ONE command, so the bend cannot come back with the pin", () => {
+  it("is ONE command, so the bend cannot come back with the fixed side", () => {
     /*
-     * The composition it replaces. `pinEdgeSide` and `dropEdgeWaypoints` each
+     * The composition it replaces. `fixEdgeSide` and `dropEdgeWaypoints` each
      * rebuild the route from the document, so applied one after the other the
      * second restores what the first removed — and there was no test that would
      * have said so, because each is right on its own.
@@ -164,7 +164,7 @@ describe("releasing one end of an edge", () => {
     });
   });
 
-  it("has nothing to do when that end was not pinned and there is no bend", () => {
+  it("has nothing to do when that end was not fixed and there is no bend", () => {
     expect(releaseEdgeEnd(design({ to: { side: "left" } }), "api-db", "from")).toBeUndefined();
     expect(releaseEdgeEnd(design(), "api-db", "from")).toBeUndefined();
   });

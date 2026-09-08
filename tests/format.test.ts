@@ -161,7 +161,7 @@ describe("formatLatency", () => {
  * strings, so a delta between two solves can subtract them at the same
  * precision they are shown at. `design-diff.test.ts` cannot cover the panel
  * itself — it is a client component — so the rounding it depends on is
- * pinned here instead.
+ * fixed here instead.
  */
 describe("roundedLatencyMs", () => {
   it("agrees with formatLatency's own rounding on both sides of the boundary", () => {

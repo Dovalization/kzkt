@@ -101,7 +101,7 @@ describe("the document's shape", () => {
     // was chosen rather than inherited: they are the generated half, and a
     // rearranged board must not push a semantic hunk down the page. `routes`
     // follows `layout` because a route is read against the positions it was
-    // pinned between.
+    // fixed between.
     expect(Object.keys(toDesignDocument(MAXIMAL, MAXIMAL_WORKLOAD))).toEqual([
       "schema",
       "meta",
@@ -272,7 +272,7 @@ describe("the workload section", () => {
     // The writer used to refuse this at runtime, naming the profile and the
     // index. `id` is required on a profile's segment override now, so the
     // refusal is unreachable and gone — the schema turns it away first, and
-    // this is where that is pinned. Phase 19.
+    // this is where that is fixed. Phase 19.
     const nameless = {
       ...MAXIMAL_WORKLOAD,
       profiles: [{ id: "peak", label: "Peak", rps: 1, segments: [{ rate: { share: 1 } }] }],

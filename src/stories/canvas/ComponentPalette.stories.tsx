@@ -195,7 +195,7 @@ export const Armed: Story = {
 /**
  * Point at a row, press ⇧⏎, and it gains a star.
  *
- * It stays exactly where it was. A Starred group pinned above the categories
+ * It stays exactly where it was. A Starred group fixed above the categories
  * was the first shape and it listed the component twice; the star marks it in
  * place instead, and ⌥S is what gathers them.
  *

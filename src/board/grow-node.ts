@@ -73,12 +73,12 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
   one.minX < other.maxX && one.maxX > other.minX && one.minY < other.maxY && one.maxY > other.minY;
 
 /**
- * The runs a PINNED edge occupies, as rectangles that may be flat.
+ * The runs a FIXED edge occupies, as rectangles that may be flat.
  *
- * **Pinned, and only pinned.** A bend somebody placed is a statement the board
+ * **Fixed, and only fixed.** A bend somebody placed is a statement the board
  * promised to keep, where a corridor the router chose is one it will choose
  * again the moment the board changes — so letting a generated corridor refuse a
- * card would be an automatic answer vetoing a human one. `isPinned` in
+ * card would be an automatic answer vetoing a human one. `isFixed` in
  * `edge-anchors.ts` is the same partition the router itself claims lanes in:
  * declared waypoints, or nothing.
  *
@@ -90,12 +90,12 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * because a waypoint sits in the gap between two rows by construction.
  */
 const pinnedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
-  const pinned = design.edges.filter((edge) => (design.routes?.[edge.id]?.via ?? []).length > 0);
-  if (pinned.length === 0) return [];
+  const fixed = design.edges.filter((edge) => (design.routes?.[edge.id]?.via ?? []).length > 0);
+  if (fixed.length === 0) return [];
 
   const anchors = documentEdgeAnchors(design, components);
 
-  return pinned.flatMap((edge) => {
+  return fixed.flatMap((edge) => {
     const attachment = anchors.get(edge.id);
     if (!attachment) return [];
 

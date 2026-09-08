@@ -11,7 +11,7 @@ import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosav
  * **The sink has changed twice and this suite has not**, which is the point of
  * it: `idb-keyval` first, then a Server Action against Postgres, and now a file
  * in IndexedDB. The debounce, the "ignore a no-op change" check and the
- * flush-on-teardown guarantee are the decisions worth pinning, and none of them
+ * flush-on-teardown guarantee are the decisions worth fixing, and none of them
  * was ever about where the bytes went.
  *
  * Three suites went with Phase 35 rather than moving here — the pending log a

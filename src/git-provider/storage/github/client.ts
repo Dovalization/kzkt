@@ -61,7 +61,7 @@ export interface GitHubClientOptions {
 }
 
 /**
- * `2022-11-28` is GitHub's current REST version and is pinned deliberately.
+ * `2022-11-28` is GitHub's current REST version and is fixed deliberately.
  * Unpinned, the API is free to change under a deployment that has not been
  * touched in a year, which is the failure mode a version header exists to
  * prevent.

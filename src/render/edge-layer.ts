@@ -419,7 +419,7 @@ const renderSegmentHandles = (
  *
  * **On selection only, and that is a deliberate narrowing of E13**, which asks
  * to see this without clicking anything. The board-wide version was built and
- * removed: at one mark per pinned end it competed with the crest and the badges
+ * removed: at one mark per fixed end it competed with the crest and the badges
  * for a card's edge, and the two ends are not symmetrical enough to draw the
  * same way — a `from` end has a port disc to restate and a `to` end has an
  * arrowhead that must not be touched. What survives is the question a reader
@@ -473,30 +473,6 @@ const renderEndHandles = (
   });
 };
 
-/**
- * A collar on every PINNED end, so a route somebody chose does not look like
- * one the router chose.
- *
- * **The story is E13 and the reason is P3.** An edge the router placed will be
- * re-placed the moment the board changes; a pinned one is held where it was put.
- * They behave oppositely under every edit and, without this, they are drawn
- * identically — so `PLACEMENT.md` §1 reconciles P1 against P2 in exactly one
- * move, by making the pin VISIBLE, and that move is this mark.
- *
- * **Quiet by arithmetic rather than by styling.** A drawn board pins about one
- * edge in seven, so a board carries two or three of these; the corpus pins one
- * in thirty. That is what lets the mark be always-on without decorating
- * anything, and it is why 51.2 — a drag no longer pins by default — is what made
- * this affordable rather than what made it unnecessary.
- *
- * **A ring around the port rather than a tick beside it.** The first candidate
- * was a two-pixel tick in the card's own outline colour a few units out from the
- * anchor, and it was quiet enough that its own author read two screenshots as
- * identical and recorded the wrong conclusion. A mark that can be missed by
- * somebody looking FOR it fails E13 twice over. The ring sits ON the port disc,
- * concentric with a mark the reader already tracks, so it reads as a state of
- * that port rather than as a fifth thing on the board.
- */
 /**
  * Edges as curves, bowed toward the viewer.
  *
@@ -714,7 +690,7 @@ export const renderEdges = (
    * Not the edge being HELD, whose line is already hidden.
    *
    * Its handles are computed from the route it still has in the document, so
-   * they stayed pinned to a shape that is no longer drawn — a scatter of bars
+   * they stayed fixed to a shape that is no longer drawn — a scatter of bars
    * and discs hanging in empty space while the line they belong to was
    * somewhere else entirely. Whatever is being dragged has one mark, which is
    * the pending line.

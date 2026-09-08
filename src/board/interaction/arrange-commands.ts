@@ -15,16 +15,16 @@ import type { Command } from "kzkt/design/history";
  * had to subdivide, says where they run. Half of that applied without the other
  * half is a design whose waypoints point at where its nodes used to be.
  *
- * Every route the arrange does not write is CLEARED. A pinned side is a
+ * Every route the arrange does not write is CLEARED. A fixed side is a
  * decision about a layout, and this replaces the layout: an edge pulled from a
  * node's left because its target was on the left keeps leaving on the left
  * after the target moves right, and then runs backwards under its own card.
  *
  * **An edge crossing the selection's boundary loses ONE end, not both.** The end
- * inside the selection sits on a card that was just re-laid, so its pin and the
+ * inside the selection sits on a card that was just re-laid, so its fixed side and the
  * bend go for the reason above. The end outside sits on a card the arrange did
- * not touch, and a pin there is still the decision it was — clearing it would
- * undo a pin for a card that never moved. Interior edges lose the whole route;
+ * not touch, and a fixed side there is still the decision it was — clearing it would
+ * undo a fixed side for a card that never moved. Interior edges lose the whole route;
  * boundary edges lose half. The asymmetry is the point, not an oversight.
  *
  * **An arranged board arranged again dispatches nothing.** The layout lands on

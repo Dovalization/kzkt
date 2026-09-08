@@ -72,7 +72,7 @@ describe("placing a carried component", () => {
   it("keeps the side the edge was pulled from", () => {
     /*
      * The half that shipped missing. An edge dropped on an EXISTING node gets
-     * this pin from `connectNodes`, so without it here the same gesture pins
+     * this pin from `connectNodes`, so without it here the same gesture fixes
      * the port when it lands on something and forgets when it creates
      * something — an inconsistency with no reason a user could infer.
      */
@@ -85,10 +85,10 @@ describe("placing a carried component", () => {
     });
   });
 
-  it("drops the pin when the placement went the other way", () => {
+  it("drops the fixed side when the placement went the other way", () => {
     /*
      * The side is chosen before the drop point, so the two disagreeing is a
-     * change of mind rather than a pin. Honouring it there routes the edge
+     * change of mind rather than a fixed side. Honouring it there routes the edge
      * out past everything on the board and back — which is what a right-hand
      * pull dropped to the left did before this guard.
      */
@@ -174,9 +174,9 @@ describe("placing for an end lifted off an edge", () => {
     expect(patch).toMatchObject({ patch: { from: { node: "placed", port: outbound } } });
   });
 
-  it("pins no side, because a grabbed handle chose none", () => {
+  it("fixes no side, because a grabbed handle chose none", () => {
     // `agreesWithPull` reads a side that was DECIDED — pulling right means
-    // right. Grabbing an end decides nothing about sides, so a pin here would
+    // right. Grabbing an end decides nothing about sides, so a fixed side here would
     // be the router's own guess written into the document as if somebody meant it.
     const commands = place("storage.sql", repointing("to"), { x: 240, y: 0 });
 
@@ -290,7 +290,7 @@ describe("splicing a component into an edge", () => {
  * neighbours now sit, which is correct by its own lights and nothing like what
  * was asked for. It was the first thing anybody noticed after the splice landed.
  */
-describe("the sides a splice pins", () => {
+describe("the sides a splice fixes", () => {
   const original: Edge = {
     id: "api-db",
     from: { node: "api" },
@@ -311,23 +311,23 @@ describe("the sides a splice pins", () => {
       through,
     });
 
-  it("pins the near hop at the side the line was arriving on", () => {
-    const pinned = spliceThrough({ enters: "top", leaves: "bottom" }).find(
+  it("fixes the near hop at the side the line was arriving on", () => {
+    const fixed = spliceThrough({ enters: "top", leaves: "bottom" }).find(
       (command) => command.op === "setEdgeRoute" && command.edgeId === "api-db",
     );
 
-    expect(pinned).toMatchObject({ route: { to: { side: "top" } } });
+    expect(fixed).toMatchObject({ route: { to: { side: "top" } } });
   });
 
-  it("pins the far hop at the side the line was leaving by", () => {
-    const pinned = spliceThrough({ enters: "top", leaves: "bottom" }).find(
+  it("fixes the far hop at the side the line was leaving by", () => {
+    const fixed = spliceThrough({ enters: "top", leaves: "bottom" }).find(
       (command) => command.op === "setEdgeRoute" && command.edgeId === "onward",
     );
 
-    expect(pinned).toMatchObject({ route: { from: { side: "bottom" } } });
+    expect(fixed).toMatchObject({ route: { from: { side: "bottom" } } });
   });
 
-  it("pins nothing when the drop point says nothing", () => {
+  it("fixes nothing when the drop point says nothing", () => {
     // Absent leaves both sides to the router, which is right when there is no
     // direction to preserve.
     expect(spliceThrough(undefined).some((command) => command.op === "setEdgeRoute")).toBe(false);

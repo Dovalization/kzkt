@@ -36,7 +36,7 @@ const labelsOf = (node: NodeState | undefined, archetype: Archetype | undefined)
 /**
  * The rows after `replicas`, which always leads.
  *
- * Slot zero is pinned to it — `stepperLayout` puts the plates there, and picking would
+ * Slot zero is fixed to it — `stepperLayout` puts the plates there, and picking would
  * otherwise need the solve result to locate them. So every assertion about "what a node
  * leads with" means what it leads with AFTER that.
  */

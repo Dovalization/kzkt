@@ -12,7 +12,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  *
  * `withNodeDown` (the counterfactual half, `blast-radius.tsx`) lives outside
  * `simulation/` now, so the fixture here just stops a node directly rather
- * than importing it; what this file pins is `compareSolves` itself.
+ * than importing it; what this file fixes is `compareSolves` itself.
  */
 
 const REGISTRY = loadComponentRegistry();

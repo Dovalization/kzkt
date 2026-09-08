@@ -21,7 +21,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * segment that produced `latencyMs`, and `callerWaitMs` takes the segment
  * that waits longest on that edge — and with two segments those can be
  * different segments, so the identity is only exact when there is one. That
- * collapse is documented on `EdgeState`; this pins the arithmetic underneath
+ * collapse is documented on `EdgeState`; this fixes the arithmetic underneath
  * it.
  */
 
@@ -111,7 +111,7 @@ describe("callerWaitMs", () => {
   it("costs the caller more than its target takes, when the edge fans out", () => {
     /*
      * The measurement that justifies the whole field, and it is counterintuitive
-     * enough to be worth pinning: a caller can wait LONGER on the faster store.
+     * enough to be worth fixing: a caller can wait LONGER on the faster store.
      *
      * `wide` has 24 replicas and answers in 27 ms; `narrow` has two and takes
      * 36 ms. But the edge into `wide` fans out to 8 parallel calls, and a
@@ -212,7 +212,7 @@ describe("callerWaitMs", () => {
  * the asymmetry `forwardedFraction` and `cache.on-write-path` are both built
  * around, and the one an attempt-weighted headline averages away.
  *
- * The property worth pinning is that it reconstructs the headline. The total
+ * The property worth fixing is that it reconstructs the headline. The total
  * is `attemptWeightedTimeoutRate` over the same per-segment numbers, so if
  * the two ever disagreed it would mean the published figure was not the one
  * the solver actually used.

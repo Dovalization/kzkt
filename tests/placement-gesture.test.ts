@@ -110,7 +110,7 @@ describe("which way an arrow points", () => {
    * axis runs the maths way and a screen-space habit writes both keys inverted.
    *
    * Asserted through the PROJECTOR rather than against a constant, so it stays
-   * true if the camera's convention ever changes — what is being pinned is that
+   * true if the camera's convention ever changes — what is being fixed is that
    * pressing up moves the node up the screen, not that a number is positive.
    */
   const projector = createProjector(DEFAULT_CAMERA, { width: 800, height: 600 });
@@ -171,15 +171,15 @@ describe("waypoints a move invalidates", () => {
     expect(opsOf(third, ["cache"])).not.toContain("unsetEdgeRoute");
   });
 
-  it("keeps a side the edge was pinned to, and drops only the bend", () => {
+  it("keeps a side the edge was fixed to, and drops only the bend", () => {
     // The bend describes where the cards were; the side is as true after the
     // move as before it. scope-slot-control §7.
-    const pinned = {
+    const fixed = {
       ...routed(),
       routes: { "api-db": { from: { side: "right" as const }, via: [{ x: 120, y: 240 }] } },
     };
 
-    expect(nodeDragCommands(dragTarget(pinned), ["api"], { x: GRID, y: 0 }, GRID)).toContainEqual({
+    expect(nodeDragCommands(dragTarget(fixed), ["api"], { x: GRID, y: 0 }, GRID)).toContainEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: { from: { side: "right" } },
@@ -260,7 +260,7 @@ describe("keeping the bends somebody drew", () => {
    * describes where the nodes were, and once they move it describes nothing; a
    * bend somebody DREW is a decision, and losing it to an unrelated nudge is
    * what stops people tuning anything. So the drop is a preference, off by
-   * default because the common case is a design nobody has pinned.
+   * default because the common case is a design nobody has fixed.
    */
   const routed = (): Design => ({
     ...design(),

@@ -31,12 +31,12 @@ export interface Placement {
  *
  * The pull is chosen BEFORE the drop point, so it is an instruction only while
  * the two agree. Pull right and drop to the LEFT and it is a change of mind:
- * pinning it there sends the route out past everything and back, which is what
+ * fixing it there sends the route out past everything and back, which is what
  * this design's App Server did to its Object Store before the guard existed.
  *
- * Unlike a drop onto an EXISTING node, which pins unconditionally — there the
+ * Unlike a drop onto an EXISTING node, which fixes unconditionally — there the
  * target was already on the board when the side was chosen, so the pull really
- * is a pin, and its result is visible the moment the pointer lands.
+ * is a fixed side, and its result is visible the moment the pointer lands.
  */
 const agreesWithPull = (side: EdgeSide, source: Point, at: Point): boolean => {
   switch (side) {
@@ -68,7 +68,7 @@ export function placeNodeCommands({
   sourceAt,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
-  const isPinned = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
+  const isFixed = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
 
   const added: Command = {
     op: "addNode",
@@ -115,7 +115,7 @@ export function placeNodeCommands({
               fanout: 1,
             },
           },
-          ...(isPinned
+          ...(isFixed
             ? [{ op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } }]
             : []),
         ]

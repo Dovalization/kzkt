@@ -40,7 +40,7 @@ describe("a plain wheel", () => {
    * The two axes move in OPPOSITE senses, which looks like a bug and is not:
    * screen y grows downward and world y grows away from the viewer, so a pan
    * that follows the gesture on screen has to subtract on one axis and add on
-   * the other. Pinned because a refactor that "tidied" the signs to match would
+   * the other. Fixed because a refactor that "tidied" the signs to match would
    * invert vertical panning and read as correct.
    */
   it("follows the gesture on x and opposes it on y", () => {

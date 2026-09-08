@@ -76,7 +76,7 @@ export const designWithPendingEnd = (design: Design, pending: PendingEnd): Desig
   /*
    * Over open board the loose end lands on `PENDING_TARGET`, which is a place
    * rather than a card — so the side it arrives by is the router's to choose,
-   * and pinning one would pin an edge at a node that does not exist.
+   * and fixing one would fix an edge at a node that does not exist.
    */
   const onto = pending.onto ?? { node: PENDING_TARGET, side: undefined };
   const other = end === "from" ? "to" : "from";
@@ -96,7 +96,7 @@ export const designWithPendingEnd = (design: Design, pending: PendingEnd): Desig
       };
 
   /*
-   * Both sides pinned, because both are decided: the anchored end keeps the side
+   * Both sides fixed, because both are decided: the anchored end keeps the side
    * it is already drawn on, and the loose end takes the anchor it is over. A
    * preview that let the router re-choose either would jump as the pointer
    * moved, which is the opposite of what a preview is for.

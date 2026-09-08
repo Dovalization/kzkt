@@ -39,16 +39,16 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 
 /** Solved for real, so `utilisation` is the number the board would show. */
 const contextFor = (subject: Design, trafficFactor = 1, workload?: WorkloadInput) => {
-  const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
+  const fixed = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return ruleContext(
     subject,
     solve(
-      { design: subject, workload: pinned, registryVersion: "test", trafficFactor },
+      { design: subject, workload: fixed, registryVersion: "test", trafficFactor },
       { components: REGISTRY },
     ),
     REGISTRY,
-    pinned,
+    fixed,
   );
 };
 

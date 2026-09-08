@@ -66,7 +66,7 @@ which is exactly where the crest goes.
 | 3   | ~~Grow tests the card, not the reach~~                                   | —    | **dropped: already true** |
 | 4   | A selection keeps its shape when it moves → **49.1**, same field         | M    | **yes**                   |
 | 5   | ~~The layout snaps its own output, so corridors match where cards land~~ | S    | **done 2026-09-07**       |
-| 6   | ~~Arrange clears the pin AND the bend on the end that moved~~            | XS   | **done 2026-09-07**       |
+| 6   | ~~Arrange clears the fixed side AND the bend on the end that moved~~     | XS   | **done 2026-09-07**       |
 | 7   | ~~Re-lay the two starters authored overlapping~~                         | XS   | **done 2026-09-07**       |
 
 **Item 3 is deleted.** `landingSpot` already tests `nodeBounds` against `nodeBounds`
@@ -212,9 +212,9 @@ Independent of 49 and 50. Only item 1 needs 48.
 | #   | Work                                                                       | Size                                     |
 | --- | -------------------------------------------------------------------------- | ---------------------------------------- |
 | 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate |
-| 2   | ~~The pin default: a dot means "here", a face means "you choose"~~         | **done 2026-09-08**                      |
-| 3   | A pin mark for a pinned end — board-wide, quiet                            | **open 2026-09-08**, M — 1 edge in 7     |
-| 4   | ~~A starter with authored pins and a bend~~                                | **done 2026-09-07**                      |
+| 2   | ~~The fixed side default: a dot means "here", a face means "you choose"~~  | **done 2026-09-08**                      |
+| 3   | A fixed-side mark for a fixed end — board-wide, quiet                      | **open 2026-09-08**, M — 1 edge in 7     |
+| 4   | ~~A starter with authored fixes and a bend~~                               | **done 2026-09-07**                      |
 | 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**         |
 | 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                      |
 | 7   | ~~A grown node lands on a bent edge's corridor~~                           | **done 2026-09-08**                      |
@@ -227,7 +227,7 @@ the stub. Clamping changes `keptWaypoints`' index contract, which two modules de
 breaks `tests/edge-bends.test.ts:128-137` outright.
 
 **A third candidate satisfies E10 and is one line**: an edge carrying `via` does not take a
-growing standoff. The module already partitions on that predicate — `isPinned` at
+growing standoff. The module already partitions on that predicate — `isFixed` at
 `edge-anchors.ts:550`, "what cannot move is placed first". Cost: two edges on a side could
 share a stub distance and their approaches could cross, which is what the nesting exists to
 prevent. That is a decision, so it sits beside the other two rather than being smuggled in.
@@ -246,9 +246,9 @@ the layout's own corridors on `checkout.fan-out` double back 24 and cross twice 
 candidate — a layout matter, not a trim one, and open.
 
 **Item 2 has three unnamed consequences.** It deletes `agreesWithPull` (correctly — that
-guard exists only to soften an over-eager pin). It puts **N2 at risk**: with no pin, a node
+guard exists only to soften an over-eager fixed side). It puts **N2 at risk**: with no fixed side, a node
 grown by DRAGGING into empty space has its side chosen by `facing`, which may disagree with
-the side pulled from. And **the splice must stay exempt**, because N3 requires a pin and the
+the side pulled from. And **the splice must stay exempt**, because N3 requires a fixed side and the
 drop is on a line rather than a dot. Also: `connect` is an inline closure and
 `viewport-controls.ts` has no test file, so the most-cited defect in the whole audit sits on
 the one write site nothing can regress-test. Budget the pure-function extraction.
@@ -286,8 +286,8 @@ arranging an arranged board moves nothing. What did not, in order of surprise:
   `PLACEMENT.md` §9; worth restating because a partial arrange is the button people press.
 
 **Item 2 landed 2026-09-08 (`32aee26`), and its three unnamed consequences came out two to
-one.** `connect` no longer pins the side it was pulled from; a release on a dot pins that end
-and a release on a face pins neither, which is E2 and E3 said in one rule. The extraction was
+one.** `connect` no longer fixes the side it was pulled from; a release on a dot fixes that end
+and a release on a face fixes neither, which is E2 and E3 said in one rule. The extraction was
 the real cost and it earned its budget: `connectCommands` is a pure function in
 `interaction/connect-edge.ts` with a test file, where the rule had been an inline closure in
 `viewport-controls.ts`, which has none — and the tell is that the change passed all 2294
@@ -301,28 +301,28 @@ direction the line was travelling, and N3 requires it.
 before the numbers: `facing` answers left or right whenever two cards are a card's width
 apart horizontally, whatever the vertical gap, so a node grown by pulling from a top or
 bottom port and dropped anywhere a hand would reach leaves by a different side 80% of the
-time. Decision 1 in §8 offered "N2 weakens to usually" or "the grow paths keep a pin as a
-stated exception", and 80% is not usually. **The grow paths keep the pin**, and
+time. Decision 1 in §8 offered "N2 weakens to usually" or "the grow paths keep a fixed side as a
+stated exception", and 80% is not usually. **The grow paths keep the fixed side**, and
 `agreesWithPull` is what keeps it narrow — pull right, drop left, and the drop wins.
 
 The measurement is `testbeds/pull-versus-facing.ts`, over 926 drop points at 48 units:
 
-| pulled | pinned today | of those, `facing` disagrees | where it goes instead |
-| ------ | ------------ | ---------------------------- | --------------------- |
-| right  | 450          | 76 (17%)                     | top 38, bottom 38     |
-| left   | 450          | 76 (17%)                     | top 38, bottom 38     |
-| top    | 451          | 362 (**80%**)                | left 181, right 181   |
-| bottom | 451          | 362 (**80%**)                | left 181, right 181   |
+| pulled | fixed today | of those, `facing` disagrees | where it goes instead |
+| ------ | ----------- | ---------------------------- | --------------------- |
+| right  | 450         | 76 (17%)                     | top 38, bottom 38     |
+| left   | 450         | 76 (17%)                     | top 38, bottom 38     |
+| top    | 451         | 362 (**80%**)                | left 181, right 181   |
+| bottom | 451         | 362 (**80%**)                | left 181, right 181   |
 
 The 17% is the honest half of the case for dropping it — those are drops directly above or
-below the source, where the card really is stacked and the pin is the doubtful one. The 80%
+below the source, where the card really is stacked and the fixed side is the doubtful one. The 80%
 is the reason it stays. The CLICK path needs no exception either way: `landingSpot` places on
 the side clicked and `facing` reads all four back unchanged, which is part one of the same
 testbed.
 
 **Looked at on the board, not only in the tests.** A face drop from the Client onto the Cache
 put both edges leaving the Client on its RIGHT, in two slots, with the context menu offering
-no pin row — which is E2 drawn rather than asserted. The dot half would not drive through a
+no fixed side row — which is E2 drawn rather than asserted. The dot half would not drive through a
 synthetic drag and is unchanged code; it is covered in `tests/connect-edge.test.ts`.
 
 **Item 6 landed 2026-09-08 (`f435744`), and it was two changes rather than one.** A stub is
@@ -367,13 +367,13 @@ declared waypoints.
 refuses nothing on this corpus — a waypoint sits in the gap between two rows by construction,
 so no card can land on one. Worse, it does not fix the case item 7 exists for: the defect was
 a card grown off a bottom port landing on the VERTICAL RUN descending to the first waypoint,
-not on the waypoint. What an pinned edge occupies is its whole drawn path — the waypoints are
-the promise and the runs that reach them are forced by it. `isPinned` still selects which
+not on the waypoint. What an fixed edge occupies is its whole drawn path — the waypoints are
+the promise and the runs that reach them are forced by it. `isFixed` still selects which
 edges count, which is the half of the specification that was right, and `tests/grow-node.test.ts`
-pins the distinction. The line is the one the codebase already draws everywhere: a bend somebody
+fixes the distinction. The line is the one the codebase already draws everywhere: a bend somebody
 placed is a statement the board promised to keep (E10), where a corridor the router chose is
 a thing the router will choose again the moment the board changes — constraining a card with
-it would be letting an automatic answer veto a human one. `isPinned` in `edge-anchors.ts:577`
+it would be letting an automatic answer veto a human one. `isFixed` in `edge-anchors.ts:577`
 is the predicate, and it is already the partition the router itself claims lanes in.
 
 A hard refusal rather than a soft cost, and the reason is that `landingSpot` already has
@@ -395,64 +395,64 @@ it and the rule adds nothing. And the baseline was 113 rather than 108, because 
 that builds a starter `Design` was dropping `starter.routes` — see below.
 
 The reasoning the number was there to confirm survives all three: the rule is affordable
-precisely BECAUSE pinned edges are rare, and 51.2 made them rarer by construction. The number
-to re-check is still whether the rate climbs once people pin edges deliberately on real
+precisely BECAUSE fixed edges are rare, and 51.2 made them rarer by construction. The number
+to re-check is still whether the rate climbs once people fixed side edges deliberately on real
 boards.
 
 That is the measurement confirming the reasoning rather than merely permitting it: the rule is
 affordable precisely BECAUSE declared bends are rare, and 51.2 has just made them rarer by
-construction — a drag no longer pins, so a `routes` entry is now written on purpose or not at
+construction — a drag no longer fixes, so a `routes` entry is now written on purpose or not at
 all. The number to re-check is not this one; it is whether the rate climbs once people start
 aiming edges deliberately on real boards.
 
 **Every testbed that builds a starter `Design` was dropping `starter.routes`** — five of
 them, found while pricing this. `38203e9` let a starter carry routes and `checkout.fan-out`
 aims an edge, so from that commit until 2026-09-08 every board those testbeds measured had
-no pinned edge on it. It is the same gap `scope-edge-placement.md` named from the other side:
+no fixed edge on it. It is the same gap `scope-edge-placement.md` named from the other side:
 "not one shipped starter declares a `routes` entry, so every test and screenshot in the
-repository is of a board with no pins." A starter declares one now; the instruments did not
-read it. The measurements that ran on those boards are not wrong — a board with no pins is a
+repository is of a board with no fixes." A starter declares one now; the instruments did not
+read it. The measurements that ran on those boards are not wrong — a board with no fixes is a
 real board — but they answer a narrower question than their headings claim, and only the
 route-facing rows were ever going to notice.
 
-**"Witness" is retired as of 2026-09-08; the thing is a PIN MARK.** It was borrowed from
+**"Witness" is retired as of 2026-09-08; the thing is a FIXED SIDE.** It was borrowed from
 formal logic — the object that proves an existential claim — and it only ever lived in these
 working notes; neither `PLACEMENT.md` nor `UI.md` used it, and it stopped a reader to ask what
-it meant, which is the whole case against it. `pin` is what the code already says
-(`isPinned`, `pinEdgeSide`), so the mark is named after the state it attests to. The known
+it meant, which is the whole case against it. `fixed side` is what the code already says
+(`isFixed`, `fixEdgeSide`), so the mark is named after the state it attests to. The known
 cost, accepted when it was chosen: the PRODUCT said "aimed" — E13, and the command label
 "aimed the edge's start" — so code and copy stayed two vocabularies.
 
 **That cost was not worth paying, and the split is closed the same day: everything says
-PINNED.** Two vocabularies for one concept is a thing to learn for no benefit, and the
+FIXED.** Two vocabularies for one concept is a thing to learn for no benefit, and the
 deciding evidence is that "aim" was carrying three meanings in this codebase at once — the
-pin concept, ordinary "aim at a target" (a right-click aimed at three nodes, the card being
-aimed at), and `LoopState.aimed`, which is the PROVISIONAL DESIGN mid-drag and not a pin at
+fixed side concept, ordinary "aim at a target" (a right-click aimed at three nodes, the card being
+aimed at), and `LoopState.aimed`, which is the PROVISIONAL DESIGN mid-drag and not a fixed side at
 all. A word with three meanings is the ambiguity `GitProvider` exists to prevent, one feature
 over.
 
-`pinned` won on collisions measured rather than taste: 65 existing uses and every one already
+`fixed` won on collisions measured rather than taste: 65 existing uses and every one already
 this concept, against `locked` (taken by the edit lock), `fixed` (taken by `resolveFix` and
 `design/fix.ts`), `anchored` (taken by `resolveEdgeAnchors`, which is a DIFFERENT part of this
 same feature) and `held` (taken by the end being dragged). The user-facing labels are
-"pinned the edge" and "pinned the edge's start"; `LoopState.aimed` is `provisional` now, which
+"fixed the edge" and "fixed the edge's start"; `LoopState.aimed` is `provisional` now, which
 is what it always meant. Ordinary English "aim at a target" is untouched — it is not this
 concept and never was. Records written before today keep the old word.
 
-**The pin mark is re-opened, at M** _(2026-09-08, reversing the 2026-09-07 deferral, whose own
-trigger was "re-ask once a drag stops pinning by default" — 51.2 fired it)_. The XS was
+**The fixed-side mark is re-opened, at M** _(2026-09-08, reversing the 2026-09-07 deferral, whose own
+trigger was "re-ask once a drag stops fixing by default" — 51.2 fired it)_. The XS was
 filling the end discs a selected edge already draws; it answers the audit's complaint and not
 E13, which asks to see the board's state WITHOUT selecting anything. The M is the story as
 written, and P3 is why it is worth the size rather than a nicety: `PLACEMENT.md` §1 sets P1
 against P2 deliberately and reconciles them in exactly one move — "they are reconciled by
-making the pin VISIBLE (P3) — a pinned end that stays put is only a surprise while I cannot
-tell it is pinned." With no pin mark that reconciliation does not happen, and a board holds two
+making the fixed side VISIBLE (P3) — a fixed end that stays put is only a surprise while I cannot
+tell it is fixed." With no fixed-side mark that reconciliation does not happen, and a board holds two
 kinds of edge that look identical and behave oppositely under every edit.
 
 **The tension it has to resolve, which the decision does not settle.** E13 also asks for a
 QUIET mark — "a thing I look for when I want it, not something that decorates every board I
 open" — and always-on pulls against that, with 50's crest and badges already competing for
-the card's budget. What makes it tractable is the same thing that re-opened it: pins are rare
+the card's budget. What makes it tractable is the same thing that re-opened it: fixes are rare
 now, so a mark on three edges in forty is quiet by arithmetic rather than by styling. Sequence
 it against 50 deliberately for that reason.
 
@@ -467,8 +467,8 @@ So a candidate mark was built — board-wide, independent of selection — and p
 `placement-testbed`, the one hand-built board in the repository. Seven edges, two visibly
 bent.
 
-**One edge is pinned, both ends: App Server to Cache.** The bend above it, App Server to SQL
-Store, is the router's own and carries nothing. So a drawn board runs at **1 pinned edge in 7**
+**One edge is fixed, both ends: App Server to Cache.** The bend above it, App Server to SQL
+Store, is the router's own and carries nothing. So a drawn board runs at **1 fixed edge in 7**
 against the corpus's 1 in 30 — four times the density, which is `scope-edge-placement.md`'s
 prediction confirmed in direction if not in magnitude. Two marks on this board is quiet by
 arithmetic, which is exactly the argument the M was re-opened on.
@@ -485,7 +485,7 @@ method: whatever ships has to be legible to somebody looking FOR it, and the fir
 was not.
 
 **What the deferral got right, and it is the reason the M is now the answer rather than the
-XS:** it predicted that once a drag stopped pinning by default, pins would become rare and
+XS:** it predicted that once a drag stopped fixing by default, fixes would become rare and
 deliberate. They have. That prediction was filed as a reason to wait; it turns out to be the
 reason the expensive option is affordable, because rarity is what lets an always-on mark stay
 quiet.
@@ -578,7 +578,7 @@ an enum — a registry change touching all nineteen files — or the table carri
 
 **Forced:** 48 before everything; within it, item 1 before 2. 48's items 2, 5 and 7 before
 49 — item 5 left that list on the 12-unit margin and came back with the 144-tall card (§2). All three landed 2026-09-07. Nothing is forced within 51; its items 1, 2, 4, 5 and 6 have
-landed, and what is left — the pin mark (3) and the corridor test (7) — depends on neither.
+landed, and what is left — the fixed-side mark (3) and the corridor test (7) — depends on neither.
 
 **Chosen 2026-09-07: 48 → 51 → then 49 and 50**, complaint-first. The edges are what prompted
 the audit, 51 is the cheapest of the three, and its last item makes every measurement after it
@@ -592,11 +592,11 @@ That leaves 48 entirely decision-free except for item 2's snapping question.
 
 Six were open; five were settled on 2026-09-07 and recorded where they belong — the margin at
 12 and the splice exception in `PLACEMENT.md`, the count's placement, the status fallback and
-the crest over the top port in `UI.md` §2, and the pin mark deferred in §4 — since re-opened.
+the crest over the top port in `UI.md` §2, and the fixed-side mark deferred in §4 — since re-opened.
 What is left:
 
-1. ~~**N2 under the new pin rule**~~ — **settled 2026-09-08 with 51.2: the grow paths keep
-   the pin.** Measured rather than argued: a top or bottom pull would lose its side on 80% of
+1. ~~**N2 under the new fixed side rule**~~ — **settled 2026-09-08 with 51.2: the grow paths keep
+   the fixed side.** Measured rather than argued: a top or bottom pull would lose its side on 80% of
    the drops a hand could make, which is not the "usually" the other option needed. §4 has the
    table and `testbeds/pull-versus-facing.ts` produces it.
 2. ~~**Off-ladder coordinates for a selection's followers**~~ — **settled 2026-09-08:
@@ -621,7 +621,7 @@ parts were verified and which were merely written:
   change than described — and a better one, since a provisional design fixes group panels and
   labels for free.
 - **One item is not implementable as written**: the splice under N4.
-- **One item does not satisfy its own story**: the pin mark.
+- **One item does not satisfy its own story**: the fixed-side mark.
 - **Three latent bugs were found in passing**, none of them this work's subject:
   `labelledBounds` pads the wrong side by the wrong constant; Escape mid-drag clears the
   selection while the drag continues; `gesture.moved` is written and never read.

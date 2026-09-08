@@ -34,7 +34,7 @@ export const OnADocument: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
 };
 
-/** Pinned by a scenario, so it states the workload rather than offering it. */
+/** Fixed by a scenario, so it states the workload rather than offering it. */
 export const PinnedByAScenario: Story = {
   decorators: [canvasHarness({ scene: scenarioScene(), className: PANEL })],
 };

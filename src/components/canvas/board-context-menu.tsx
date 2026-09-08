@@ -269,7 +269,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         {/*
           The one route control that is not a drag, and the reason it is the only
           one: every other decision is made by putting something somewhere —
-          dropping an end on a side pins that side, sliding a run writes the
+          dropping an end on a side fixes that side, sliding a run writes the
           bend. None of those can say "no opinion", which is an absence rather
           than a place. So it clears the whole entry rather than offering a row
           per part; ten radio rows for four sides twice over is what a menu looks

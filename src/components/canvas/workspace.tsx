@@ -180,7 +180,7 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
   // between selections and lost on every reload. See `board-preferences.ts`.
   const opensOnSelect = useOpensInspectorOnSelect();
 
-  // Pinned in Edit, where the panel IS the mode — a click picks a subject to
+  // Fixed in Edit, where the panel IS the mode — a click picks a subject to
   // tune, and the fields it opens are the thing being tuned. UI §6.
   const isEditing = useInteraction((state) => state.mode === "edit");
 

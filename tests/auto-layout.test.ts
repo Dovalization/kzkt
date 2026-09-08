@@ -14,7 +14,7 @@ import type { Design, Edge } from "kzkt/design/design";
  *
  * Asserted as RELATIONS — this is left of that, these two share a row, the
  * async branch is below the spine — never as coordinates. The spacings are a
- * look, and pinning them would turn every visual adjustment into a test edit.
+ * look, and fixing them would turn every visual adjustment into a test edit.
  */
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
@@ -196,7 +196,7 @@ describe("properness", () => {
 });
 
 describe("separation", () => {
-  // Derived rather than pinned: what a node reserves is `drawnNodeExtent`, and a test that
+  // Derived rather than fixed: what a node reserves is `drawnNodeExtent`, and a test that
   // restates it is a test that has to be edited whenever the card changes rather than one
   // that says what the layout owes.
   const NODE_HEIGHT = drawnNodeExtent().height;

@@ -262,15 +262,15 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
     const towards = other.position;
 
     /*
-     * A pin wins outright, and it is now the ONLY thing that can put an edge on
+     * A fixed side wins outright, and it is now the ONLY thing that can put an edge on
      * a side its neighbour does not face.
      *
-     * Somebody pinned this edge deliberately, and a generator quietly moving it
+     * Somebody fixed this edge deliberately, and a generator quietly moving it
      * back is worse than a board that looks briefly odd — the override exists
-     * precisely for the cases the generator gets wrong. A pin that produces a
+     * precisely for the cases the generator gets wrong. A fixed side that produces a
      * questionable shape is a rule's business, not this function's; invariant 7.
      */
-    const pinned = design.routes?.[edge.id]?.[end]?.side;
+    const fixed = design.routes?.[edge.id]?.[end]?.side;
 
     /*
      * Where this end's line actually heads, which is the far node only for an
@@ -285,7 +285,7 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
       edgeId: edge.id,
       end,
       nodeId,
-      side: pinned ?? facing(at, towards),
+      side: fixed ?? facing(at, towards),
       towards,
     };
   };
@@ -333,7 +333,7 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
  * backwards** until Phase 51: world +y is UP, so a `bottom` stub ends at a
  * SMALLER y than its card, and a waypoint behind it has the larger one. The two
  * comparisons were the other way round, which kept a waypoint inside the stub
- * and dropped every one ahead of it — so any edge pinned off a top or bottom
+ * and dropped every one ahead of it — so any edge fixed off a top or bottom
  * port lost its whole bend and drew as though nobody had bent it. Nothing
  * caught it because every route the layout writes runs between left and right.
  */
@@ -574,15 +574,15 @@ export function resolveEdgeAnchors(
     ];
   };
 
-  const isPinned = (edge: Edge): boolean => (design.routes?.[edge.id]?.via ?? []).length > 0;
+  const isFixed = (edge: Edge): boolean => (design.routes?.[edge.id]?.via ?? []).length > 0;
 
   /*
    * The edges with nowhere else to go, FIRST.
    *
    * An edge carrying declared waypoints does not consult the lanes at all — its
    * shape is already decided, by a layout that reserved it a corridor. Walking
-   * the document in order let a free edge pick a corridor before a pinned one
-   * had claimed it, and the pinned edge then drew straight through, because by
+   * the document in order let a free edge pick a corridor before a fixed one
+   * had claimed it, and the fixed edge then drew straight through, because by
    * then it was not choosing anything. 288 units of an async edge came out
    * exactly underneath a sync one that way, on a nine-node board, and the only
    * thing that gave it away was the dashes reappearing at either end.
@@ -593,8 +593,8 @@ export function resolveEdgeAnchors(
    * nothing about what is returned.
    */
   const inClaimOrder = [
-    ...design.edges.filter(isPinned),
-    ...design.edges.filter((edge) => !isPinned(edge)),
+    ...design.edges.filter(isFixed),
+    ...design.edges.filter((edge) => !isFixed(edge)),
   ];
 
   return inClaimOrder.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {
@@ -864,7 +864,7 @@ const clearTurns = (
    * The same Z, turned onto the other axis — and it is the whole of the repair
    * for the one shape the search could not reach.
    *
-   * A Z leaves its middle segment free and its two LEGS pinned, at whatever
+   * A Z leaves its middle segment free and its two LEGS fixed, at whatever
    * coordinate each anchor sits on. When both endpoints share a row, that is
    * exactly the row anything between them is on, and no value of the free
    * coordinate lifts a leg off it — measured at 12 of 28 single-node drags
@@ -874,7 +874,7 @@ const clearTurns = (
    *
    * Listed second, so a tie still goes to the shape a reader expects. Offered
    * only for a same-axis pair, because the other pair already has the freedom —
-   * its two stubs travel on different axes, so its corner is not pinned to
+   * its two stubs travel on different axes, so its corner is not fixed to
    * either anchor's line.
    *
    * The reach is deliberately larger than `turnCandidates` gives: with both

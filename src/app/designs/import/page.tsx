@@ -34,7 +34,7 @@ export default async function ImportPage() {
   /*
    * `PageShell` like every other route, which it was not until 2026-09-04.
    * This page hand-rolled its own `<main>`, its own `<h1>` and an account panel
-   * pinned to the bottom under a rule — so the one screen reachable from the
+   * fixed to the bottom under a rule — so the one screen reachable from the
    * home page's third card had no header, no way back, and its account control
    * somewhere no other page puts it. Nothing recorded that as a choice; it is
    * a page that was written beside the shell rather than in it.

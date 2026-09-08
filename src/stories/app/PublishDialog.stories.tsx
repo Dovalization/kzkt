@@ -18,7 +18,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * Phase 32 records being removed from `listRepositories`. It came
  * back one surface over and was found by using it. Storybook's session stub
  * answers `null`, so every action here refuses — which is the branch worth
- * pinning.
+ * fixing.
  */
 const meta = {
   title: "App/PublishDialog",

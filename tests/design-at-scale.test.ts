@@ -14,10 +14,10 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /**
  * The engine against designs three times the size of anything in the registry.
  *
- * **Properties, not figures.** `tests/scenario-solve.test.ts` pins the corpus's
+ * **Properties, not figures.** `tests/scenario-solve.test.ts` fixes the corpus's
  * numbers because those numbers are the product — a scenario's crossings are
  * what it teaches. These three are here for the opposite reason: to say the
- * solver still behaves at 24 nodes, and pinning their digits would make every
+ * solver still behaves at 24 nodes, and fixing their digits would make every
  * legitimate solver change a fixture update for designs nobody ships.
  *
  * They exist because the corpus tops out at eight nodes and a real system is
@@ -71,7 +71,7 @@ const at = ({ design, workload }: Candidate, trafficFactor: number) =>
  * above them: changing `posts` from six replicas to sixty passed every
  * assertion in this file. Counts catch a node added or an edge dropped; the sum
  * catches the sizing, which is the edit somebody actually makes by accident.
- * Neither pins a solver figure, which is the whole point of this file.
+ * Neither fixes a solver figure, which is the whole point of this file.
  */
 const SHAPE: Record<string, { nodes: number; edges: number; replicas: number }> = {
   commerce: { nodes: 25, edges: 26, replicas: 84 },

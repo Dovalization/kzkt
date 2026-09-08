@@ -75,7 +75,7 @@ import type { KeyboardEvent } from "react";
  * shortcut a command palette has everywhere, so the missing route is the one
  * this closes rather than a reversal of that decision.
  *
- * **Summoned, not docked.** It was a panel pinned to the board's corner first,
+ * **Summoned, not docked.** It was a panel fixed to the board's corner first,
  * and a catalogue that is always up is a catalogue permanently covering part of
  * the thing it adds to. A node lands at the CAMERA FOCUS — the world point under
  * the middle of the viewport — so it arrives where the reader is already
@@ -200,7 +200,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   /*
    * Either the whole catalogue by category, or the scope — never both.
    *
-   * A Starred GROUP pinned above the categories was the first shape, and it
+   * A Starred GROUP fixed above the categories was the first shape, and it
    * listed a component twice: once starred, once where it has always lived. Two
    * rows for one component is noise in a nineteen-row list, and it cost real
    * correctness — `cmdk` keys both the highlight and its mounted-item registry

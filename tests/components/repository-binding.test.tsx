@@ -518,7 +518,7 @@ describe("when the remote has moved", () => {
     /*
      * **The address wins, and the local branch survives it.**
      *
-     * This pinned the opposite until the branch became part of a design's
+     * This fixed the opposite until the branch became part of a design's
      * address: a copy left on a local branch stayed there and `reconcile`
      * silently did nothing, so the URL named one branch and the canvas drew
      * another. `arriveAt` settles the branch first now.

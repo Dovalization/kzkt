@@ -26,7 +26,7 @@ import type { Design } from "kzkt/design/design";
  * obviously broken — the line never pointed at one node and landed on another.
  *
  * `anchorUnder` calls `pickAt` now, so agreement is by construction and this
- * pins it there. It is a grid rather than a handful of points because the defect
+ * fixes it there. It is a grid rather than a handful of points because the defect
  * was a difference in REACH: any single position either lands in the gap or
  * does not, and picking one by hand is picking the answer.
  */
@@ -354,8 +354,8 @@ describe("the card a drag started from", () => {
     expect(leaving(dragging, standing)).toEqual(dots);
   });
 
-  it("pins the anchored side and leaves the loose end's to the router", () => {
-    // There is no card at the other end yet, so a pin there would pin an edge
+  it("fixes the anchored side and leaves the loose end's to the router", () => {
+    // There is no card at the other end yet, so a fixed side there would pin an edge
     // at a node that does not exist.
     const route = dragging.routes?.__kzkt_pending__;
 

@@ -256,7 +256,7 @@ export function GitControls() {
    * pressed to pin. So it flickered, and the things inside it could not be
    * reached without knowing to press first.
    *
-   * `isPinned` went with it. One press, one state, and the two interaction bugs
+   * `isFixed` went with it. One press, one state, and the two interaction bugs
    * that lived in the old machine cannot recur: a press that closed the panel
    * while the pointer was still on the trigger, and a press Base UI answered
    * with a dismissal of its own.
@@ -750,7 +750,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
    * from — the bytes were assembled in this tab and never left it, which is the
    * whole point of an escape hatch that works when nothing else does. Revoked
    * immediately: the download has already started by the time the click
-   * returns, and an unrevoked blob URL pins its bytes for the life of the
+   * returns, and an unrevoked blob URL fixes its bytes for the life of the
    * document.
    */
   const onDownloadBundle = () => {

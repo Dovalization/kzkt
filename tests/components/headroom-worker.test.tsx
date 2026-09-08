@@ -12,7 +12,7 @@ import { StandInWorker } from "./stand-in-worker";
  * Headroom's ladder through the worker: nothing asked until asked, one request
  * for nine rungs, and the last ladder held while the next one is solved so an
  * edit never flickers back to the ask. The protocol's own invariants — a stale
- * reply dropped, one question queued, the fallback — are pinned in
+ * reply dropped, one question queued, the fallback — are fixed in
  * `solution-provider-worker.test.tsx`, through the hook both share.
  */
 

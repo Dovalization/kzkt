@@ -18,7 +18,7 @@ const SAMPLES = [
  * The camera is square on to the board and cannot be turned.
  *
  * These replaced a suite that asserted the opposite of several of them — that
- * the grid converged, that a horizon existed, that it stayed pinned across zoom
+ * the grid converged, that a horizon existed, that it stayed fixed across zoom
  * because zoom is a dolly. Those were true of the pitched camera and are not
  * facts this projection has any more. Kept as a rewrite rather than as edits,
  * because "farther ground is compressed" flipping to "every point scales alike"

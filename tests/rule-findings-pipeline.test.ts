@@ -180,7 +180,7 @@ describe("ranking", () => {
   });
 
   it("leaves a merely saturated design to the rules", () => {
-    // Worth pinning, because it is the boundary in one assertion: at 8x the
+    // Worth fixing, because it is the boundary in one assertion: at 8x the
     // store is well past capacity and the solver says nothing at all. That a
     // design is bad is not a fact about the solve — solveFindings reports how
     // the iteration went, and this iteration went fine.
@@ -273,7 +273,7 @@ describe("supersededBy", () => {
     // both written to report goes unreported. Nothing appears and nothing
     // complains — the failure code-style.md calls the harder one to notice.
     //
-    // Pinned here as the reason `checkSupersession` exists, and rejected where
+    // Fixed here as the reason `checkSupersession` exists, and rejected where
     // rules enter the process rather than papered over in the evaluator.
     const mutual = [
       rule("left", "warn", anyNode, { supersededBy: ["right"] }),

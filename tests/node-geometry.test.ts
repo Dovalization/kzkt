@@ -382,7 +382,7 @@ describe("the replicas row", () => {
 
 describe("the ports", () => {
   /*
-   * Three tests lived here and all three pinned `portAnchors` — two inputs on
+   * Three tests lived here and all three fixed `portAnchors` — two inputs on
    * the left edge 16 apart, inputs on `minX` and outputs on `maxX`, slots spread
    * inside the face. Every one of them described a placement the board stopped
    * using at Phase 45, when `resolveEdgeAnchors` began choosing sides from where
@@ -391,7 +391,7 @@ describe("the ports", () => {
    * `PORT_RADIUS` is what survives, and it is still 8 for the reason those tests
    * were written to hold: two discs on one side of a card have to clear each
    * other, and at the old radius of 11 they overlapped. `edge-routing.test.ts`
-   * is where a side's slots are pinned now.
+   * is where a side's slots are fixed now.
    */
   it("leaves room for two discs on one side of a card", () => {
     const node = nodeBounds(AT);

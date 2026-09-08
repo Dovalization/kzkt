@@ -20,9 +20,17 @@ story says, §9 says so — the stories are the intent, not a description.
 - **P1 — The board changes what I changed.** After an edit, anything that moved that I did
   not touch is a thing I have to explain to myself. One or two is a puzzle. Every time is
   a board I stop trusting.
-- **P2 — A pin is a promise; an absence is not.** If I put an end somewhere on purpose, it
-  stays there until I move it. If I did not, the board is free to choose — and must go on
-  choosing as the layout changes around it, rather than freezing the first guess.
+- **P2 — The board chooses once, and then it is a promise.** If I put an end somewhere on
+  purpose, it stays there until I move it. If I did not, the board chooses for me — and
+  then holds that choice, rather than re-deciding it every time something near it moves.
+
+  _(Rewritten 2026-09-08, and the old wording is the interesting half: "an absence is not
+  a promise… the board must go on choosing as the layout changes, rather than freezing the
+  first guess." Measured, going on choosing is what makes a board change what you did not
+  change — 16 side flips on a hand-built board against zero when every end is fixed. That
+  is P1's complaint exactly, so the tension below is now settled in P1's favour.
+  `docs/evidence/scope-board-ux.md` §4.)_
+
 - **P3 — Nothing invisible decides behaviour.** If two edges respond differently to the
   same edit, I can see which is which without clicking either.
 - **P4 — Every automatic choice can be overridden, and every override can be undone**, both
@@ -31,10 +39,18 @@ story says, §9 says so — the stories are the intent, not a description.
   little. A gesture that crosses no boundary I can see should not produce a jump I cannot
   miss.
 
-P1 and P2 are in tension on purpose, and the tension is the subject: P2 says a thing I
-pinned must not move, P1 says the board must not surprise me. They are reconciled by making
-the pin VISIBLE (P3) — a pinned end that stays put is only a surprise while I cannot tell
-it is pinned.
+P1 and P2 were in tension on purpose, and the tension WAS the subject: P2 said a thing I
+fixed must not move, P1 said the board must not surprise me, and they were reconciled by
+making the fixed side VISIBLE (P3) — an end that stays put is only a surprise while I
+cannot tell it is held.
+
+**The tension is mostly gone, because the second clause of P2 was the half causing it.** A
+board that re-chose its sides surprised P1 every time a neighbour moved; a board that
+chooses once surprises nobody, and there is no longer a mixture of two kinds of edge
+behaving oppositely for P3 to have to disambiguate. What P3 still has to answer is
+narrower and it is about the PATH, not the sides: a bend somebody placed is kept where a
+generated corridor is not, and only one of those is a promise. The edge panel's `route`
+row says which, and the end handles say which sides were chosen deliberately.
 
 ## 2. Placing a node
 
@@ -46,7 +62,7 @@ where I dropped it.**
 - No other card moves.
 - Undo removes it and nothing else.
 
-**N2. I grow the next node straight out of the one I am on, without pinning twice.**
+**N2. I grow the next node straight out of the one I am on, without fixing twice.**
 
 - Pulling from a port and letting go on empty board asks what to put there, and puts it
   where I let go.
@@ -54,7 +70,7 @@ where I dropped it.**
   already said which side by clicking that dot.
 - It lands where an arrange would have put it, so a board built entirely of clicks is
   already in the shape an arrange would produce rather than one it would immediately move.
-- **Settled 2026-09-08 by measurement: the grow paths keep their pin**, and that is the
+- **Settled 2026-09-08 by measurement: the grow paths keep their fixed side**, and that is the
   stated exception. Dropping it was the other option and the numbers refuse it — `facing`
   answers left or right whenever two cards are a card's width apart horizontally, whatever
   the vertical gap, so a node grown by pulling from a TOP or BOTTOM port would leave by
@@ -175,7 +191,7 @@ tidying up afterwards.**
 
 **N8. Moving a card does not throw away work I did on its edges.**
 
-- A side I pinned survives the move (P2).
+- A side I fixed survives the move (P2).
 - A bend I placed is a decision about a shape between two cards, and once those cards
   move it describes nothing — so it goes, and the line returns to automatic. That is the
   one thing a move is allowed to discard, and it is discarded visibly, in the same undo as
@@ -183,9 +199,9 @@ tidying up afterwards.**
 
 **N9. When I arrange a selection, I get a clean layout and no leftovers.**
 
-- Nodes are re-laid; the edges between them go back to automatic, because the pins I made
+- Nodes are re-laid; the edges between them go back to automatic, because the sides I fixed
   were about the layout that was just replaced.
-- An edge with one end outside the selection also gives up the pin on the end that moved.
+- An edge with one end outside the selection also gives up the fixed side on the end that moved.
   Nothing keeps pointing at where a card used to be.
 
 ## 4. Drawing an edge
@@ -197,14 +213,21 @@ tidying up afterwards.**
   cursor.
 - Letting go leaves the line where the preview had it.
 
-**E2. Dropping on a card's FACE means "connect these two, you choose where".**
+**E2. Dropping on a card's FACE means "connect these two, you choose where — once".**
 
-- The board picks both attachment points, and goes on picking them as the cards move
-  (P2 — I made no promise, so nothing is frozen).
+- The board picks both attachment points, writes them down, and then holds them. It does
+  not go on re-picking as the cards move.
+- _(Reversed 2026-09-08. It used to mean the board went on choosing for ever. Measured on
+  the one hand-built board here, all-floating flips a side 16 times over a full sweep and
+  all-fixed flips none, while the worst card cutting during a drag goes DOWN. draw.io is
+  the precedent: a connection dropped on a shape's connection point is fixed, and most end
+  up fixed. `docs/evidence/scope-board-ux.md` §4)_
 
-**E3. Dropping on a specific DOT means "connect them here".**
+**E3. Dropping on a specific DOT means "connect them HERE, not wherever you would have".**
 
 - That end attaches at that dot and stays on that side as the cards move.
+- It beats the side the board would have chosen for that end, which is the whole of what a
+  dot is now for: both ends are fixed either way, and the dot says to which side.
 - The other end is untouched: dropping precisely at one end is not a statement about the
   other.
 - The dot is a big enough target that I hit the one I am looking at, at the zoom I am
@@ -233,7 +256,8 @@ tidying up afterwards.**
 **E7. I pick up an end and put it somewhere else, and only that end moves.**
 
 - The other end stays exactly where it is, on the side it was on.
-- Dropping on a dot pins it (E3). Dropping on a face hands that end back to the board.
+- Dropping on a dot fixes it to that side (E3). Dropping on a face lets the board pick the
+  side, once, and then fixes it there too (E2).
 - Dropping it back where it came from changes nothing at all — an abandoned gesture writes
   nothing.
 
@@ -270,7 +294,7 @@ tidying up afterwards.**
 
 - Sides and bends together. After it, the edge behaves exactly like one I never touched.
 
-**E13. I can see which edges I have pinned and which I have not.**
+**E13. I can see which edges I have fixed and which I have not.**
 
 - Without clicking them, without a menu, and without having to remember what I did five
   minutes ago (P3).
@@ -279,7 +303,7 @@ tidying up afterwards.**
 
 **E14. Undo takes back exactly one thing I did.**
 
-- A connection and the pin that came with it are one action, not two.
+- A connection and the side it fixed are one action, not two.
 - A move and the bend it invalidated are one action.
 - Nothing I did not do appears in the timeline.
 
@@ -316,21 +340,21 @@ where the row says `node`; the section is in brackets.
 | E11                     | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]        | ~   |
 | E10, N2                 | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]       | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                             | ~   |
-| E13                     | a pinned end is drawn exactly like an automatic one — there is no pin mark [§3]                                            | ✗   |
-| E2                      | fixed 2026-09-08 (`32aee26`) — a dot pins its own end, a face pins neither; the pull stops pinning [board-ux §4]           | ✓   |
-| N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its pin, the outside keeps it                                       | ✓   |
+| E13                     | a fixed end is drawn exactly like an automatic one — there is no fixed-side mark [§3]                                      | ✗   |
+| E2                      | rewritten 2026-09-08 — the board chooses ONCE and then holds; every edge is born fixed [board-ux §4]                       | ✓   |
+| N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                | ✓   |
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                                                   | ✗   |
 | N4                      | every position is legal; the refusal rule is decided (per-pair, against the origin) and not built [board-ux §3]            | ✗   |
 | N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                           | ✓   |
 | N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                              | ✓   |
 | N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                                                | ✓   |
-| E13                     | open at M — a drawn board pins 1 edge in 7 against the corpus's 1 in 30, so the mark has a subject [board-ux §4]           | ✗   |
+| E13                     | open at M — a drawn board bends 1 edge in 7 against the corpus's 1 in 30, so the mark has a subject [board-ux §4]          | ✗   |
 | N4a                     | repair decided 2026-09-08 — normalise once at grab, then a snapped delta; not built [board-ux §3]                          | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                        | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                                                            | ✓   |
 
 The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
-drop-on-a-dot pinned nothing on 104 of 109 dots (`a40720d`).
+drop-on-a-dot fixed nothing on 104 of 109 dots (`a40720d`).
 
 ## 10. What these stories deliberately do not say
 
@@ -386,24 +410,37 @@ hide one.
    every position they could be dropped in still has them too close.
 
 2. **E2 and E3 make the FACE mean "no opinion" and the DOT mean "here"** _(decided
-   2026-09-07)_. That is a behaviour change: today the source side is pinned on every edge
-   dragged out, pinned or not. Two alternatives were weighed. Keeping the source pin is
+   2026-09-07)_. That is a behaviour change: today the source side is fixed on every edge
+   dragged out, fixed or not. Two alternatives were weighed. Keeping the source side is
    defensible — the side you pulled from is a thing you chose — but it is measured as the
    worst of the three configurations [§3], and it makes E2 unreachable, since there would
-   be no way to say "you choose" about the source end. Pinning nothing from a drag at all
+   be no way to say "you choose" about the source end. Fixing nothing from a drag at all
    would leave the board never surprising anybody, and would make the dots it draws mean
    nothing.
 
    One rule, both ends, both gestures: a drop on a dot attaches there and stays; a drop on
    a face hands that end to the router and leaves it there.
 
-3. **N8 keeps pinned sides through a move and discards bends.** The alternative is to keep
+   **Superseded the next day, and by measurement rather than by argument** _(2026-09-08)_.
+   The half that survives is the dot: a release on one is a statement and beats what the
+   router would have chosen. The half that goes is the face meaning "you choose, for ever".
+   Every edge is born FIXED at both ends now, at the sides the router would have given it
+   anyway — so connecting moves no line, and the line then holds. On the one hand-built
+   board here, all-floating flips a side 16 times over a full sweep against zero for
+   all-fixed, and the worst card cutting during a drag goes DOWN. The authored starters say
+   the opposite about cutting and are the wrong instrument, which §3 of
+   `docs/evidence/scope-edge-placement.md` says of itself. This does not reverse the
+   measurement above it: what was dominated was fixing the side you PULLED from, chosen
+   before the drop point was known. These sides are read after the release, off the
+   resolved layout.
+
+3. **N8 keeps fixed sides through a move and discards bends.** The alternative is to keep
    both and let the reader clear them, which is more faithful to P2 and produces routes
    that describe where cards used to be.
-4. **E13 asks for a visible mark on a pinned end.** The alternative was to make pinning so
+4. **E13 asks for a visible mark on a fixed end.** The alternative was to make fixing so
    rare that it needs no mark. **Measured 2026-09-08 and the alternative loses:** a candidate
    was drawn and pointed at `placement-testbed`, the one board here somebody built by hand,
-   and one of its seven edges is pinned at both ends. A drawn board runs four times the
+   and one of its seven edges is fixed at both ends. A drawn board runs four times the
    corpus's density, so the mark has a subject — and two marks on a seven-edge board is quiet
    by arithmetic rather than by styling, which is the case for building it. What is still
    open is what it looks like: the first candidate was a two-pixel tick in the card's own

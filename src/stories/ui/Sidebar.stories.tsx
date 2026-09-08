@@ -27,7 +27,7 @@ import type { CSSProperties } from "react";
  * in a story and one is a trap in the app.
  *
  * `collapsible="none"` is the only branch that lays out plainly. The default —
- * `offcanvas` or `icon` — is `fixed inset-y-0 h-svh`, so it pins to the
+ * `offcanvas` or `icon` — is `fixed inset-y-0 h-svh`, so it fixes to the
  * VIEWPORT rather than to whatever contains it, and `hidden md:block` means it
  * vanishes below 768px. The app uses `variant="floating"` inside a `relative`
  * cell for exactly that reason, which is what these stories reproduce.

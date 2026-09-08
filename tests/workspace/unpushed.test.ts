@@ -16,7 +16,7 @@ import { asCloned } from "./as-cloned";
  * **This file used to be about replay order and it is not any more.** While a
  * push meant one REST write per commit, the questions were which commits, in
  * what sequence, carrying which message, against which parent — and there were
- * eleven tests pinning them, because getting any of it wrong lost somebody's
+ * eleven tests fixing them, because getting any of it wrong lost somebody's
  * commit message or built a commit on a stranger's work. `git.push` sends a
  * packfile and negotiates all of that itself. Phase 39.5
  *

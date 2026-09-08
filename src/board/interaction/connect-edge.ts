@@ -73,18 +73,18 @@ export const connectedEdge = ({ edgeId, from, to, target }: Connection): Edge =>
  * on nearly every edge."
  *
  * **This does not reverse 51.2's evidence, it sidesteps it.** What 51.2 removed
- * was a pin on the side you PULLED from, chosen before the drop point was known
+ * was a fixed side on the side you PULLED from, chosen before the drop point was known
  * — so a right-hand pull dropped to the left kept a side that disagreed with the
  * geometry, on 80% of the drops a hand could make. These sides are read AFTER
  * the release, off the resolved layout, so they agree with what the board draws
  * by construction. The rule 51.2 established still holds too: a release on a dot
  * is a statement, and it wins over the router's own pick for that end.
  *
- * **What it costs, and the audit already named it.** Nothing ages a pin out. A
+ * **What it costs, and the audit already named it.** Nothing ages a fixed side out. A
  * side chosen while the target was to the left is still honoured after the
  * target is dragged to the right, and today the only repairs are a context-menu
  * row and an arrange. That was a footnote while one edge in thirty carried a
- * pin; every edge carries one now.
+ * fixed side; every edge carries one now.
  */
 export function connectCommands(connection: Connection, settled: SettledSides): Command[] {
   const { edgeId, to } = connection;

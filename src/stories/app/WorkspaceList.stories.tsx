@@ -114,7 +114,7 @@ export const SeveralRepositories: Story = {
  * the work outright.
  *
  * **This story asserted the opposite until 2026-08-26, and that is why the bug
- * survived.** It pinned the design being named WITHOUT a link, which was correct
+ * survived.** It fixed the design being named WITHOUT a link, which was correct
  * while `scratch` had no route and became a dead end the moment it got one — the
  * only way to a local design was to create one, and navigating away lost it. An
  * assertion that something is absent goes stale silently: it keeps passing after

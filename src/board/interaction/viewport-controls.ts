@@ -9,7 +9,7 @@ import { snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
 import { connectCommands, connectedEdge } from "@/board/interaction/connect-edge";
-import { pinEdgeSide } from "@/board/interaction/route-commands";
+import { fixEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import {
   boardShowing,
@@ -202,11 +202,11 @@ export function attachViewportControls({
   };
 
   /*
-   * The edge and whatever the release pinned land as ONE batch, so connecting is
+   * The edge and whatever the release fixed land as ONE batch, so connecting is
    * one undo rather than two — and so an undo can never leave a route pointing
    * at an edge that no longer exists.
    *
-   * `connectCommands` holds the rule about which end a release pins. Two ends
+   * `connectCommands` holds the rule about which end a release fixes. Two ends
    * rather than four strings: `connect(fromPort, fromNode, …)` compiles and
    * draws an edge between the wrong things (CS015).
    */
@@ -756,12 +756,12 @@ export function attachViewportControls({
      * so the sides are on screen and dropping on one is a thing somebody did on
      * purpose. The nearest FACE was the first rule and it made an abandoned
      * drag write: pick an end up, think better of it, put it back — and the
-     * card's nearest side got pinned from a gesture that meant "never mind".
+     * card's nearest side got fixed from a gesture that meant "never mind".
      *
      * Read off the hit, not resolved again. A second walk over the four side
      * MIDPOINTS stood here, and the dots on a side already carrying an edge sit
      * a grid step either side of the midpoint, outside its reach — so a drop on
-     * a drawn dot pinned nothing on 104 of the 109 such dots across the corpus.
+     * a drawn dot fixed nothing on 104 of the 109 such dots across the corpus.
      * scope-slot-control §3.1.
      */
     const side = target.kind === "port" ? target.anchorSide : undefined;
@@ -772,13 +772,13 @@ export function attachViewportControls({
     if (!hasMovedNode && (!side || document.routes?.[gesture.edgeId]?.[gesture.end]?.side === side))
       return;
 
-    const pin = side ? pinEdgeSide(document, gesture.edgeId, gesture.end, side) : undefined;
+    const fixed = side ? fixEdgeSide(document, gesture.edgeId, gesture.end, side) : undefined;
 
     /*
      * One batch, so a re-point and the side it landed on are one undo — and so
-     * an undo can never leave a route pinning an end that moved back.
+     * an undo can never leave a route fixing an end that moved back.
      */
-    const label = hasMovedNode ? "reconnected edge" : "pinned the edge";
+    const label = hasMovedNode ? "reconnected edge" : "fixed the edge";
     design.getState().dispatch(
       {
         op: "batch",
@@ -793,7 +793,7 @@ export function attachViewportControls({
                 },
               ]
             : []),
-          ...(pin ? [pin.command] : []),
+          ...(fixed ? [fixed.command] : []),
         ],
       },
       label,

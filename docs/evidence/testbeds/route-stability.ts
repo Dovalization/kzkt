@@ -511,11 +511,11 @@ const withNeighbour: Design = {
   );
 });
 
-// ── 8. What a pinned board does when its cards move ────────────────────
+// ── 8. What a fixed board does when its cards move ────────────────────
 //
-// Every drop on a port dot writes a side pin, and a pin makes `facing` inert for
+// Every drop on a port dot writes a side pin, and a fixed side makes `facing` inert for
 // that end forever. Nothing on the board says which ends carry one. This is the
-// same sweep as part 3, against a board where every end has been pinned to the
+// same sweep as part 3, against a board where every end has been fixed to the
 // side it currently takes — the state a few minutes of dragging produces.
 console.log("\n8. PINNED vs AUTOMATIC — the same sweep, the same board\n");
 console.log(

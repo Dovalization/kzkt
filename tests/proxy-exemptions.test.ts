@@ -19,7 +19,7 @@ describe("isExemptRoute", () => {
   });
 
   /**
-   * The one assertion here that pins a REACHABILITY rather than a policy: the
+   * The one assertion here that fixes a REACHABILITY rather than a policy: the
    * tags naming this image are well-formed whether or not it is exempt, so
    * nothing else in the suite can tell a working link preview from a 307.
    */

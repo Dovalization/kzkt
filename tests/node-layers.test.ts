@@ -16,7 +16,7 @@ import type { Command } from "kzkt/design/history";
  * Which node paints in front of which — the document half of it.
  *
  * `placedNodes` is the only place that order is decided, so this is also where
- * the painter and the picker are pinned to one answer: `renderableNodes` passes
+ * the painter and the picker are fixed to one answer: `renderableNodes` passes
  * this list straight through and `pickAt` reduces over it taking the last on a
  * tie. A test that a card is drawn over another card would need Pixi; a test
  * that they arrive in the right ORDER needs none of it.

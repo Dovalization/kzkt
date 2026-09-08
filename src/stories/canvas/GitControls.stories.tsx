@@ -65,7 +65,7 @@ export const Saved: Story = {
  * actions came back here — one item now rather than a strip, with the commit
  * log holding the panel. Phase 38.5
  *
- * What is pinned is the shape rather than the position: ONE control, opening
+ * What is fixed is the shape rather than the position: ONE control, opening
  * onto the actions. A second bar item appearing beside it is the drift this
  * catches.
  */

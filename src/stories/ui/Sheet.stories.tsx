@@ -21,7 +21,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * whose story is mostly a reference for a thing you meet indirectly.
  *
  * It is `fixed` to the viewport by design, so it escapes the preview's padding
- * and pins to the browser edge. That is correct behaviour rather than a story
+ * and fixes to the browser edge. That is correct behaviour rather than a story
  * artefact — a drawer anchored to its container would not be a drawer.
  */
 const meta = {

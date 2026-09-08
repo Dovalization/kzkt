@@ -151,8 +151,8 @@ export function BottomPanel() {
    * turned out to be the stronger version of the same objection: one tab
    * telling one story is fewer accounts than two.
    *
-   * **The Timeline went, and so did the pin it owned.** Auditing it first made
-   * a case for keeping it — it solved every point, and its pin was the only way
+   * **The Timeline went, and so did the fixed side it owned.** Auditing it first made
+   * a case for keeping it — it solved every point, and its fixed side was the only way
    * to compare an arbitrary earlier state against the current one. That case
    * was answered by the model rather than by the feature: git is what this tool
    * borrowed, and git has two subjects, a working tree and the commits behind

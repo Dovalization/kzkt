@@ -77,7 +77,7 @@ const LEVEL_DETAIL: Partial<Record<ReturnType<typeof trackLevel>, (track: FlowTr
 export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   const hovered = useInteraction((state) => state.hovered);
   /*
-   * SELECTION, not a pin of its own.
+   * SELECTION, not a fixed side of its own.
    *
    * The declaration used to open by clicking a chip on the board, and the chip
    * is gone (Phase 44). Selection is the signal that already
@@ -87,7 +87,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    *
    * The panel still lives only while hovering, so the screen anchor it was
    * measured against is never stale. That is what keeps it inside `CLAUDE.md`'s
-   * test for HTML over the canvas, which a pinned panel had to bend.
+   * test for HTML over the canvas, which a fixed panel had to bend.
    */
   const selectedEdges = useInteraction((state) => state.selection.edges);
   const design = useSolvedDesign();
@@ -99,9 +99,9 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   const findings = useFindings();
 
   /*
-   * A pinned face outranks a hover, and holds even when the pointer is
+   * A fixed face outranks a hover, and holds even when the pointer is
    * elsewhere: it was asked for, and a panel that vanished the moment you moved
-   * toward it would be unreadable. A hover on the pinned edge itself collapses
+   * toward it would be unreadable. A hover on the fixed edge itself collapses
    * into the same panel rather than raising a second one.
    */
   /*

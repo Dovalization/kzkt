@@ -1,9 +1,9 @@
-// If a drag stops pinning the side it was pulled from, where does the edge go?
+// If a drag stops fixing the side it was pulled from, where does the edge go?
 //
-// `scope-board-ux.md` §4 item 2 stops `connect` pinning the source side on every
-// edge dragged out of a port. `place-node.ts` pins the same side on the grow
+// `scope-board-ux.md` §4 item 2 stops `connect` fixing the source side on every
+// edge dragged out of a port. `place-node.ts` fixes the same side on the grow
 // path, guarded by `agreesWithPull` — "the pull is an instruction only while the
-// drop agrees with it". Dropping the pin hands both to `facing`, and N2's last
+// drop agrees with it". Dropping the fixed side hands both to `facing`, and N2's last
 // clause promises the edge leaves by the side you pulled from.
 //
 //   pnpm exec tsx docs/evidence/testbeds/pull-versus-facing.ts
@@ -12,9 +12,9 @@
 // question is whether `facing` reads that placement back as the same side.
 //
 // Part two: the DRAG path, swept over every drop point a hand could reach. For
-// each pulled side: how many drops `agreesWithPull` pins today, and on how many
+// each pulled side: how many drops `agreesWithPull` fixes today, and on how many
 // of those `facing` would have chosen a DIFFERENT side — which is exactly the
-// set where removing the pin changes what the board draws.
+// set where removing the fixed side changes what the board draws.
 //
 // Nothing here asserts; the numbers go in the note.
 
@@ -45,7 +45,7 @@ const boardWith = (grownAt: Point): Design => ({
   layout: { api: { x: 0, y: 0 }, grown: { x: grownAt.x, y: grownAt.y } },
 });
 
-/** The side the board picks for the source end, with nothing pinned. */
+/** The side the board picks for the source end, with nothing fixed. */
 const automaticSide = (grownAt: Point): EdgeSide | undefined =>
   documentEdgeAnchors(boardWith(grownAt), components).get("api-grown")?.fromSide;
 
@@ -94,14 +94,14 @@ for (let x = -REACH; x <= REACH; x += GRID_STEP * 2) {
 }
 
 console.log(`  ${drops.length.toString()} drop points, ${GRID_STEP * 2} apart, within ${REACH}\n`);
-console.log("  pulled   pinned today   of those, facing disagrees   where it disagrees");
+console.log("  pulled   fixed today   of those, facing disagrees   where it disagrees");
 console.log("  ------------------------------------------------------------------------");
 
 const disagreements = new Map<string, Point[]>();
 
 SIDES.forEach((side) => {
-  const pinned = drops.filter((at) => agreesWithPull(side, source, at));
-  const differs = pinned.filter((at) => automaticSide(at) !== side);
+  const fixed = drops.filter((at) => agreesWithPull(side, source, at));
+  const differs = fixed.filter((at) => automaticSide(at) !== side);
   const byChoice = differs.reduce<Map<string, number>>((counts, at) => {
     const chosen = automaticSide(at) ?? "—";
     return counts.set(chosen, (counts.get(chosen) ?? 0) + 1);
@@ -109,9 +109,9 @@ SIDES.forEach((side) => {
 
   disagreements.set(side, differs);
 
-  const share = pinned.length === 0 ? 0 : (differs.length / pinned.length) * 100;
+  const share = fixed.length === 0 ? 0 : (differs.length / fixed.length) * 100;
   console.log(
-    `  ${side.padEnd(8)} ${pinned.length.toString().padStart(6)}` +
+    `  ${side.padEnd(8)} ${fixed.length.toString().padStart(6)}` +
       `        ${differs.length.toString().padStart(6)} (${share.toFixed(0).padStart(2)}%)` +
       `            ${[...byChoice].map(([choice, count]) => `${choice} ${count.toString()}`).join(", ")}`,
   );
@@ -119,7 +119,7 @@ SIDES.forEach((side) => {
 
 console.log("\n=== 3. the shape of the disagreement, for one side ===\n");
 console.log("  Pulled RIGHT. Rows are y (world +y is up), columns x. `=` facing agrees,");
-console.log("  a letter is the side facing picks instead, `.` is outside the pinned set.\n");
+console.log("  a letter is the side facing picks instead, `.` is outside the fixed set.\n");
 
 const initial: Record<string, string> = { right: "=", left: "L", top: "T", bottom: "B" };
 const column = (x: number) => x.toString().padStart(6);

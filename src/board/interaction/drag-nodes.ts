@@ -72,7 +72,7 @@ export function nodeDragCommands(
  *
  * Only where there is something to drop, so an ordinary drag on a board with no
  * routes at all still dispatches exactly the moves it always did — and only the
- * BEND, so an edge somebody also pinned keeps the sides it was pinned to.
+ * BEND, so an edge somebody also fixed keeps the sides it was fixed to.
  *
  * `keepsRoutes` turns it off, and the reason it is a preference rather than a
  * rule is that the two kinds of route want opposite things. A corridor the

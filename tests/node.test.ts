@@ -395,7 +395,7 @@ describe("what the charged rate turns out to be", () => {
   /*
    * Charging every write against an inflated fleet pool READS as a device: the
    * capacity answer comes out right through a ratio that seems to describe no
-   * actual machine. It is not a device. Pinned because an algebraic identity
+   * actual machine. It is not a device. Fixed because an algebraic identity
    * nobody checked is one somebody later "simplifies" — and because the shape
    * of the argument for it was, first time round, a reservation about the
    * model rather than a proof about it.
@@ -437,7 +437,7 @@ describe("scaledReplicas", () => {
    * The fleet a node is actually running, which was `node.replicas` for every
    * node in every design until `autoscale` existed.
    *
-   * The distinction this pins is what the scaler can SEE. It sizes for the load
+   * The distinction this fixes is what the scaler can SEE. It sizes for the load
    * it is offered against a per-replica rate — a capacity planner's arithmetic —
    * and it is deliberately blind to the shard skew and the replication cost that
    * `toCapacity` knows about. That blindness is why a hot partition survives

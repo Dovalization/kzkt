@@ -41,7 +41,7 @@ export interface PendingConnection {
   /** The card the drag came out of, which goes on offering its dots. */
   fromNode: string;
   fromWorld: Point;
-  /** The side it was pulled from, which the finished edge will pin. */
+  /** The side it was pulled from, which the finished edge will fix. */
   fromSide: EdgeSide;
   /** WORLD, not screen — the line is routed the way a real edge is routed. */
   toWorld: Point;
@@ -60,7 +60,7 @@ export interface PendingConnection {
    * Absent while it is over open board, where there is nothing to arrive at and
    * `arrivingSide` guessing from the direction of travel is the best available
    * answer. Present, it is not a guess at all — it is the side the release will
-   * pin, so the preview bends into the card exactly where the edge will.
+   * fix, so the preview bends into the card exactly where the edge will.
    */
   toSide?: EdgeSide;
 }

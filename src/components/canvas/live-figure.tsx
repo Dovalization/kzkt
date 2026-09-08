@@ -9,7 +9,7 @@ interface LiveFigureProps {
    */
   width: number;
   /**
-   * Which edge the figure is pinned to.
+   * Which edge the figure is fixed to.
    *
    * `left` for a reading with its unit inside the slot, so the slack falls after
    * the last word. `right` for a bare number whose DECIMAL COLUMN has to hold

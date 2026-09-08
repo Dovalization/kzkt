@@ -125,7 +125,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
    * of last resort". What that costs is stated where it is chosen: the control
    * confirms first, because this cannot be undone.
    *
-   * The scenario's own workload comes back with the design. It is pinned while a
+   * The scenario's own workload comes back with the design. It is fixed while a
    * scenario is active, so leaving the previous one would restore the problem
    * against traffic the problem did not describe.
    */

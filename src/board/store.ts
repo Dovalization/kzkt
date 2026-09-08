@@ -94,7 +94,7 @@ export type Gesture =
       fromNode: string;
       fromPort: string;
       /**
-       * The side the drag started on, which the finished edge pins.
+       * The side the drag started on, which the finished edge fixes.
        *
        * Without it the router would choose a side from where the target ended
        * up — and quietly overrule the one the user actually pulled from, which

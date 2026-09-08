@@ -110,7 +110,7 @@ starters().forEach((authored) => {
 
 // ── Part two: which drawn dots the re-point release can pin ──────────
 const projector = createProjector(DEFAULT_CAMERA, { width: 1600, height: 1000 });
-const tally = { sides: 0, carrying: 0, dots: 0, pinned: 0, dotsOnCarrying: 0, pinnedOnCarrying: 0 };
+const tally = { sides: 0, carrying: 0, dots: 0, fixed: 0, dotsOnCarrying: 0, pinnedOnCarrying: 0 };
 
 starters().forEach((design) => {
   const lookup = lookupFor(design);
@@ -124,12 +124,12 @@ starters().forEach((design) => {
     dots.forEach((dot) => {
       const isCarrying = (perSide.get(dot.side) ?? 0) > 1;
       const reach = candidateReach(projector, dot.point);
-      const pinned =
+      const fixed =
         nearestCandidate(candidateAnchors(lookup, node.id), dot.point, reach) !== undefined;
       tally.dots += 1;
-      if (pinned) tally.pinned += 1;
+      if (fixed) tally.fixed += 1;
       if (isCarrying) tally.dotsOnCarrying += 1;
-      if (isCarrying && pinned) tally.pinnedOnCarrying += 1;
+      if (isCarrying && fixed) tally.pinnedOnCarrying += 1;
     });
   });
 });
@@ -142,8 +142,8 @@ console.log(
   `sides ${String(tally.sides)}, of which ${String(tally.carrying)} already carry an edge`,
 );
 console.log(
-  `dots drawn ${String(tally.dots)}; a re-pointed end let go on one pins a side at ${String(tally.pinned)}`,
+  `dots drawn ${String(tally.dots)}; a re-pointed end let go on one fixes a side at ${String(tally.fixed)}`,
 );
 console.log(
-  `dots on sides already carrying an edge ${String(tally.dotsOnCarrying)}; pinned at ${String(tally.pinnedOnCarrying)}`,
+  `dots on sides already carrying an edge ${String(tally.dotsOnCarrying)}; fixed at ${String(tally.pinnedOnCarrying)}`,
 );

@@ -301,7 +301,7 @@ async function HostView({ host, workspaceId }: HostViewProps) {
       <HostRepositories workspaceId={workspaceId} connection={connection} />
 
       {/*
-        **Pinned to the bottom so the list above can resize under it.** The main
+        **Fixed to the bottom so the list above can resize under it.** The main
         is `min-h-dvh flex-col`, so `mt-auto` puts this tail against the bottom
         edge and a repository list that turns out to be shorter or longer than
         its skeleton moves nothing here.
@@ -315,7 +315,7 @@ async function HostView({ host, workspaceId }: HostViewProps) {
         `mt-auto` does nothing and the layout is what it always was.
       */}
       {/*
-        Still pinned, because this is what sits below the list now and the
+        Still fixed, because this is what sits below the list now and the
         list's length is not known until the provider answers. With more content
         than fits the viewport there is no free space, so this does nothing and
         the layout is what it always was.

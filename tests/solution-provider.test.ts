@@ -17,7 +17,7 @@ const SCENARIOS = loadScenarioRegistry();
  * takes the corpus registry every other consumer is handed, so a
  * locally-built `Scenario` with a
  * colliding id would never be what `workloadForSolve` actually returns; it
- * would be shadowed by this one. `registry-corpus.test.ts` already pins that
+ * would be shadowed by this one. `registry-corpus.test.ts` already fixes that
  * `feed.read-path` exists, so a missing corpus fails loudly there first.
  */
 const scenario = () => {

@@ -77,7 +77,7 @@ const deletionLabel = (nodes: number, edges: number, groups: number): string => 
  *
  * Pure, and exported for its own test rather than for reuse — the rest of this
  * module is `window` listeners, and the suite runs in node with no DOM. The two
- * rules worth pinning both live here.
+ * rules worth fixing both live here.
  *
  * EDGES FIRST. `removeNode` cascades the edges attached to it, because an edge
  * with a missing endpoint is an invalid design rather than a lesser one, and

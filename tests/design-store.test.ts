@@ -33,7 +33,7 @@ const chain = (): Design => ({
   edges: [edge("client-api", "client", "api")],
 });
 
-/** A pinned clock: `HistoryEntry.createdAt` is the only non-determinism in here. */
+/** A fixed clock: `HistoryEntry.createdAt` is the only non-determinism in here. */
 const store = (design: Design = chain()) =>
   createDesignStore(design, createDefaultWorkload("client"), {
     now: () => "2026-01-01T00:00:00.000Z",
@@ -164,7 +164,7 @@ const withConcurrencyDefault = (value: number): ReadonlyMap<string, ComponentDef
 
 /**
  * Why normalisation lives at dispatch and not inside `applyCommand`
- * (Phase 15 step 0), pinned rather than argued from the code.
+ * (Phase 15 step 0), fixed rather than argued from the code.
  *
  * `applyCommand` is registry-free, so a command's effect is a pure function of
  * the document. Normalising at apply time would break that: the same log would
@@ -1017,7 +1017,7 @@ describe("the log is append-only", () => {
   /**
    * The one that would catch a wrong stack. Each press is asserted against what
    * a cursor over a truncating log would have shown, so "behaves exactly as it
-   * does today from a user's seat" is pinned rather than argued — and the tail
+   * does today from a user's seat" is fixed rather than argued — and the tail
    * of it is the sequence the old code got right only by discarding entries.
    */
   it("lands where a cursor would have, through edits and reversals interleaved", () => {

@@ -48,7 +48,7 @@ export function SweepTransport() {
    * Always two decimals, and never trimmed. The slider moves in quarters, so
    * this is exact rather than padded — and a trimmed `×2` beside a `×1.25` is a
    * string that changes LENGTH sixty times a second, which reads as a flicker
-   * even inside a fixed slot. Two places plus a right-aligned slot pins the
+   * even inside a fixed slot. Two places plus a right-aligned slot fixes the
    * decimal point to one column and nothing on the row moves.
    */
   const factor = trafficFactor.toFixed(2);

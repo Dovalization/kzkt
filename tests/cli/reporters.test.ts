@@ -42,7 +42,7 @@ describe("where an annotation points", () => {
     const report = reportFor("checkout.fan-out");
     const lines = readFileSync(join(GOLDEN, "checkout.fan-out.design.yaml"), "utf8").split("\n");
 
-    // Selected by rule rather than taken from `annotations[0]`, which pinned an
+    // Selected by rule rather than taken from `annotations[0]`, which fixed an
     // ORDER as well as a target: findings rank by severity then subject count,
     // and subjects come out in the document's own edge order, which the writer
     // sorts by key. A second retrying edge sorting ahead of `orders-records`

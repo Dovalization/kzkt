@@ -15,12 +15,12 @@ import type { Command } from "kzkt/design/history";
  * `canonicalDesignForm`, so none of this changes what a design compares as.
  *
  * **They return `unsetEdgeRoute` the moment the entry empties**, so an edge that
- * was pinned and then unpinned leaves the document as it found it. A route key
+ * was fixed and then floating leaves the document as it found it. A route key
  * holding `{}` is a difference the diff would report against a document nobody
  * meaningfully changed.
  */
 
-/** The absence of a pin, spelled so a caller can pass it. Not a fifth side. */
+/** The absence of a fixed side, spelled so a caller can pass it. Not a fifth side. */
 export const AUTOMATIC = "automatic";
 
 /** Whatever is left of a route, as the command that stores it — or removes it. */
@@ -30,13 +30,13 @@ const stored = (edgeId: string, route: EdgeRoute): Command =>
     : { op: "setEdgeRoute", edgeId, route };
 
 /**
- * Pin one end of an edge to a side, or hand that end back to the router.
+ * Fix one end of an edge to a side, or hand that end back to the router.
  *
  * `AUTOMATIC` clears the key rather than writing a value, because it is the
- * absence of a pin: invariant 5 binds `routes` the way it binds `layout`, and an
- * edge nobody has pinned should carry nothing.
+ * absence of a fixed side: invariant 5 binds `routes` the way it binds `layout`, and an
+ * edge nobody has fixed should carry nothing.
  */
-export const pinEdgeSide = (
+export const fixEdgeSide = (
   design: Design,
   edgeId: string,
   end: "from" | "to",
@@ -50,7 +50,7 @@ export const pinEdgeSide = (
 
   return {
     command: stored(edgeId, route),
-    label: `pinned the edge's ${end === "from" ? "start" : "end"}`,
+    label: `fixed the edge's ${end === "from" ? "start" : "end"}`,
   };
 };
 
@@ -58,7 +58,7 @@ export const pinEdgeSide = (
  * Hand an edge back to the router entirely — sides, bends and all.
  *
  * **The one thing dragging cannot say.** Every other route decision is made by
- * putting something somewhere: dropping an end on a side pins that side,
+ * putting something somewhere: dropping an end on a side fixes that side,
  * sliding a segment writes the bend. None of those can express "no opinion", which
  * is an absence rather than a place, so it is the only route control left with
  * a menu row — and it clears the whole entry rather than one part of it,
@@ -77,11 +77,11 @@ export const clearEdgeRoute = (
 };
 
 /**
- * Drop an edge's waypoints and keep the ends it was pinned to.
+ * Drop an edge's waypoints and keep the ends it was fixed to.
  *
  * **`via` is the one part of a route that goes stale.** It holds world
  * coordinates, so moving either endpoint leaves a bend describing where the
- * cards were; a pinned SIDE is as true after the move as before it. Unsetting
+ * cards were; a fixed SIDE is as true after the move as before it. Unsetting
  * the whole entry — which is what a move did — took the sides with it for a
  * reason that only ever applied to the bend.
  */
@@ -99,12 +99,12 @@ export const dropEdgeWaypoints = (design: Design, edgeId: string): Command | und
  * Hand ONE end back to the router, and drop the bend with it.
  *
  * What an edge loses when the card on that end is re-laid under it and the card
- * on the other end is not: the pin on the moved end was a decision about a
+ * on the other end is not: the fixed side on the moved end was a decision about a
  * layout that no longer exists, and `via` holds world coordinates for where
- * that card was. The other end keeps its pin — that card did not move, and the
- * pin is a decision about it.
+ * that card was. The other end keeps its fixed side — that card did not move, and
+ * the fixed side is a decision about it.
  *
- * One command rather than `pinEdgeSide(…, AUTOMATIC)` followed by
+ * One command rather than `fixEdgeSide(…, AUTOMATIC)` followed by
  * `dropEdgeWaypoints`, because each of those rebuilds the route from the
  * document: the second would put back what the first took out.
  */

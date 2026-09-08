@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
  * The rule format, before there is a matcher to run it.
  *
  * These types sat in the schema unimported since Phase 0, which is exactly why
- * they are worth pinning now: step 0 changed three of them, and nothing else in
+ * they are worth fixing now: step 0 changed three of them, and nothing else in
  * the codebase would have noticed if a change had been wrong. What is asserted
  * here is only what the shape itself decides — the matcher's semantics belong
  * to its own suite, and whether the shipped corpus is any good belongs to
@@ -109,7 +109,7 @@ describe("Rule", () => {
     expect(parsed.match.kind).toBe("edge");
   });
 
-  it("pins the severity scale the ranking depends on", () => {
+  it("fixes the severity scale the ranking depends on", () => {
     // Order matters — findings are ranked by it before the collapsed surface
     // decides what its one visible line says.
     expect(Severity.options).toEqual(["info", "warn", "error"]);

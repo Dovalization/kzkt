@@ -118,7 +118,7 @@ export function SolutionProvider({ children }: SolutionProviderProps) {
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   // A scenario's own workload wins over the store's when the design names one.
   // The traffic slider still multiplies whichever is in effect; a scenario
-  // pins the SHAPE of the load, not the slider.
+  // fixes the SHAPE of the load, not the slider.
   //
   // Resolved once, here, rather than by every reader that wants to know
   // whether a scenario is active — `scenarioById` is a single `Map.get`, but

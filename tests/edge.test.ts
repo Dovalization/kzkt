@@ -29,7 +29,7 @@ import type { Edge } from "kzkt/design/design";
  * `fanoutAmplifiedFailure`) is where a retry storm either is or is not a real
  * number — wrong here, and the graph still draws something plausible. The
  * fitted latency distribution (`normalCdf`/`normalQuantile`/`interpolateP95`/
- * `toMean`/`exceedance`/`maxOfN`) is pinned at the properties the model
+ * `toMean`/`exceedance`/`maxOfN`) is fixed at the properties the model
  * rests on: the pair passes through its own quantiles, the tails agree with
  * the exponential fallback at the one point the registry states, and N = 1
  * is the identity everywhere.
@@ -589,7 +589,7 @@ describe("edgeWaitMs", () => {
     // Two decimals, and the reason is on `BISECTION_STEPS`: the search resolves
     // a bracket of `attempts x 4 x p99` — 2400ms here — to `2400 / 2^20`, about
     // two microseconds, forty times inside the tenth of a millisecond latency
-    // is read at. Demanding more than the estimator claims would be pinning
+    // is read at. Demanding more than the estimator claims would be fixing
     // the search rather than the answer.
     expect(
       edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
@@ -802,7 +802,7 @@ describe("edgeWaitMs", () => {
      * quantile by the ratio of expected attempts, which understated the p99 by
      * 9% against the mixture.
      *
-     * The bound is what makes this readable without pinning the estimator: a
+     * The bound is what makes this readable without fixing the estimator: a
      * budget can only ever move the wait DOWN from the unbudgeted policy and
      * never below what a single attempt costs, because the population it
      * changes is the one that would have retried.

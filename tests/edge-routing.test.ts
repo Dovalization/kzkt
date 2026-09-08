@@ -120,7 +120,7 @@ describe("routing around the cards", () => {
 
   /*
    * This was the stated LIMIT, and it is now a capability — the assertion
-   * survives inverted rather than deleted, because what it pins is the same
+   * survives inverted rather than deleted, because what it fixes is the same
    * fact either way.
    *
    * Two nodes on one axis leave the middle run zero length, so a Z has nothing
@@ -200,9 +200,9 @@ describe("a side that already emits", () => {
 
 describe("the card an edge is arriving at", () => {
   /*
-   * A pin is the only thing that can put an edge on a side its neighbour does
+   * A fixed side is the only thing that can put an edge on a side its neighbour does
    * not face, so it is also the only way to ask for this: the source sits
-   * directly above and the edge is pinned to the left. The run reaching that
+   * directly above and the edge is fixed to the left. The run reaching that
    * side dropped through the whole card before turning back out to the anchor.
    *
    * That is why the two cards an edge JOINS are obstacles like any other. The
@@ -308,7 +308,7 @@ describe("where a slot sits on its side", () => {
    * third and two thirds; n divide the side into n+1. Nothing about where the
    * traffic is going enters into it.
    *
-   * That reverses the rule these tests pinned until 2026-09-05, under which each
+   * That reverses the rule these tests fixed until 2026-09-05, under which each
    * slot asked for the point BETWEEN its two nodes and the answers were
    * separated only as much as they had to be. It bought straightness — two ends
    * asking for the midpoint agree whenever a straight line is possible at all —
@@ -545,8 +545,8 @@ describe("what cannot move is routed first", () => {
   /*
    * An edge carrying declared waypoints does not consult the lanes at all — its
    * shape was decided by a layout that reserved it a corridor. Walking the
-   * document in order let a FREE edge take that corridor before the pinned one
-   * had claimed it, and the pinned edge then drew straight through, because by
+   * document in order let a FREE edge take that corridor before the fixed one
+   * had claimed it, and the fixed edge then drew straight through, because by
    * then it was not choosing anything.
    *
    * On the nine-node pipeline that put 288 units of an async edge exactly
@@ -565,15 +565,15 @@ describe("what cannot move is routed first", () => {
     d: { x: 600, y: 700 },
   };
 
-  /** The pinned edge is listed SECOND, which is what used to lose it the lane. */
+  /** The fixed edge is listed SECOND, which is what used to lose it the lane. */
   const bothWays: Design = {
     ...design(positions),
     edges: [
       { id: "free", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
-      { id: "pinned", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+      { id: "fixed", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
     ],
     routes: {
-      pinned: {
+      fixed: {
         via: [
           { x: 300, y: 300 },
           { x: 300, y: 700 },
@@ -587,12 +587,12 @@ describe("what cannot move is routed first", () => {
     return attachment?.via?.[0]?.x;
   };
 
-  it("leaves the free edge off the corridor a pinned one declared", () => {
+  it("leaves the free edge off the corridor a fixed one declared", () => {
     expect(verticalSegmentOf(bothWays, "free")).not.toBe(300);
   });
 
-  it("keeps the pinned edge on the corridor it was given", () => {
-    expect(verticalSegmentOf(bothWays, "pinned")).toBe(300);
+  it("keeps the fixed edge on the corridor it was given", () => {
+    expect(verticalSegmentOf(bothWays, "fixed")).toBe(300);
   });
 });
 

@@ -144,7 +144,7 @@ describe("taking a repository out of this browser", () => {
   });
 
   /*
-   * `true` rather than the `undefined` this pinned when the call returned
+   * `true` rather than the `undefined` this fixed when the call returned
    * `void`: a repository that was never here IS gone, which is the question
    * being asked, and answering `false` would send a caller to a failure toast
    * about a removal that has nothing left to do.

@@ -168,7 +168,7 @@ describe("saturation", () => {
 
     expect(shedAbove).toBe(0.95);
 
-    // Every rung past the first node's saturation, not one of them — the pin is
+    // Every rung past the first node's saturation, not one of them — the fixed side is
     // what makes the contradiction permanent rather than a crossing.
     [3, 4, 8, 16].forEach((trafficFactor) => {
       const second = solve(at(trafficFactor, twoOfTheSame), components).nodes.second;
@@ -597,7 +597,7 @@ describe("backpressure", () => {
    * server is comfortable by every measure except the one that matters: every
    * worker is blocked on a synchronous call to something that is not.
    *
-   * The concurrency is pinned low because occupancy runs on the MEAN wait —
+   * The concurrency is fixed low because occupancy runs on the MEAN wait —
    * a blocked node has to genuinely run out of workers, and the registry's
    * 128 slots per replica ride out this store's honest latency at any load.
    */
@@ -1092,7 +1092,7 @@ describe("a cycle", () => {
 
   it("saturates both ends on LOAD, which settles", () => {
     // Each node can only serve what it can serve, so the loop is bounded by
-    // capacity and load reaches a fixed point. A bad one — both ends pinned —
+    // capacity and load reaches a fixed point. A bad one — both ends fixed —
     // but a real answer rather than a runaway.
     const result = solve(at(1, mutualLoop()), components);
 
@@ -1310,7 +1310,7 @@ describe("retries and timeouts", () => {
     // — and a 95ms timeout cuts into the distribution rather than sitting off
     // either end of it. It was 5ms against a latency "well over 1000ms", which
     // is what the old congestion produced; against 103ms a 5ms timeout expires
-    // on every attempt and the rate pins at exactly 1, which tests less than
+    // on every attempt and the rate fixes at exactly 1, which tests less than
     // this does. The assertion is that the rate is strictly interior.
     const result = solve({ ...at(8), design: withApiDbEdge({ timeoutMs: 95 }) }, components);
 
@@ -1538,7 +1538,7 @@ describe("a retry budget", () => {
 
   it("holds amplification at exactly 1 + budget", () => {
     // 2.9985 unbudgeted — near the full three attempts, which is what a storm
-    // pinned at its ceiling looks like.
+    // fixed at its ceiling looks like.
     expect(solved().edges["api-db"]?.amplification ?? 0).toBeCloseTo(3, 4);
 
     expect(solved(0.5).edges["api-db"]?.amplification ?? 0).toBeCloseTo(1.5, 9);
@@ -1574,7 +1574,7 @@ describe("a retry budget", () => {
   });
 
   it("bounds the storm without pretending to fix the store", () => {
-    // The honest half, and worth pinning so nobody reads a budget as a repair.
+    // The honest half, and worth fixing so nobody reads a budget as a repair.
     // The store is four times over its ceiling on base traffic alone, so it is
     // saturated at every budget and availability is zero at every budget. What
     // a budget stops is making it WORSE — it is not capacity.
@@ -1852,7 +1852,7 @@ describe("solveKey", () => {
 
   it("leaves one extra entry for the first note on an otherwise untouched node", () => {
     // Stripping the only param leaves `params: {}`, which does not hash as
-    // absent. Pinned rather than fixed: the cost is one entry per annotated
+    // absent. Fixed rather than fixed: the cost is one entry per annotated
     // design, where the bug this replaced cost one per keystroke.
     const noted = { ...at(1), design: withNodeParams("db", { notes: "anything" }) };
 

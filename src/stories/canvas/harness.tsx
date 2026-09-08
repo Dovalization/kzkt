@@ -258,7 +258,7 @@ interface Seeded {
    * it is seeded the same way a selection is, rather than dragged.
    */
   connectingFrom?: { node: string; port: string; side: EdgeSide };
-  /** Which point in the log the diff is pinned against. */
+  /** Which point in the log the diff is fixed against. */
 }
 
 /**

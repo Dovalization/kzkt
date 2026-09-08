@@ -60,7 +60,7 @@ describe("the solver's cost against the size of the design", () => {
 
   it("still answers the same thing at both sizes", () => {
     // A scaling test that stopped solving correctly would still pass the ratio
-    // above, so this pins that the work is real work.
+    // above, so this fixes that the work is real work.
     const solved = solve(
       { design: tree(250), workload: benchWorkload, registryVersion: "scaling", trafficFactor: 1 },
       { components },

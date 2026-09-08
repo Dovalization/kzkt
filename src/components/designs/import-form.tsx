@@ -174,7 +174,7 @@ const PREVIEW_DEBOUNCE_MS = 300;
  * Deployments in a manifest set are two real nodes with nothing between them,
  * and that is an import worth opening.
  *
- * `tests/components/import-form.test.tsx` pins the seeding both importers do, so
+ * `tests/components/import-form.test.tsx` fixes the seeding both importers do, so
  * this reads a fact rather than assuming one.
  */
 const isWorthShowing = (result: ImportResult): boolean => result.design.nodes.length > 1;

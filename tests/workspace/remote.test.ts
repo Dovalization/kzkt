@@ -16,7 +16,7 @@ import type * as RemoteModule from "@/workspace/storage/remote";
  * Giving a remote-backed design a working copy.
  *
  * **The subject changed completely and the file kept its name**, which is worth
- * saying because the old tests read as if they still applied. They pinned that
+ * saying because the old tests read as if they still applied. They fixed that
  * a snapshot held the remote's BYTES rather than a re-serialisation, and that
  * one synthetic commit recorded where it came from — behaviour that existed
  * because there was no way to obtain the remote's real objects. Opening clones

@@ -89,7 +89,7 @@ describe("kzkt check against the golden corpus", () => {
        * not a design, and the two things are checked by two different layers.
        *
        * Asserted rather than skipped, because "the checker rejects this" is the
-       * claim worth pinning: it went unmade until `paramProblems` existed, and
+       * claim worth fixing: it went unmade until `paramProblems` existed, and
        * `note` sat in this file as a typo for `notes` the whole time.
        */
       const outcome = checked("maximal");

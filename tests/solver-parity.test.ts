@@ -35,7 +35,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * corpus. It exists for components whose capacity is connections rather than
  * requests — see `tests/node.test.ts`, "a ceiling stated in slots".
  *
- * ── Deliberate moves since the pin ───────────────────────────
+ * ── Deliberate moves since the fixed side ───────────────────────────
  *
  * **Three cost weights are a published price rather than a judgement
  * (2026-09-03), and nothing here moved.** `storage.sql` went 3.0 to 1.85 and
@@ -133,7 +133,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * scope-simulation-audit §5 item 18
  *
  * **The retried wait's bisection went from 32 to 20 halvings (2026-09-03), and
- * nothing here moved at the resolution it is pinned at.** The search resolves a
+ * nothing here moved at the resolution it is fixed at.** The search resolves a
  * bracket of seconds to microseconds now rather than nanoseconds — the
  * `normalCdf` underneath has an error of 7.5 × 10⁻⁸, so the extra twelve
  * halvings were resolving below it, and they were most of what a retried
@@ -318,7 +318,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * claimed exactly that since it was written — "Does NOT help writes" — while
  * the model absorbed every segment at the read hit rate.
  *
- * Nothing in this file moves, and that is the property worth pinning rather
+ * Nothing in this file moves, and that is the property worth fixing rather
  * than a symptom of the change being inert: `TrafficSegment.kind` is optional
  * and absent means read, so every workload authored before it — including
  * this file's `createDefaultWorkload` — is unaffected to the last digit. The
@@ -642,7 +642,7 @@ describe("solver parity — a cache in front of the store", () => {
     // Literal changed with step 2, per this file's own docstring: `edgeStates`
     // (and `contributorsTo`) omitted the forwarded fraction before this step,
     // so an edge leaving a cache with `hitRate: 0.9` reported ten times the
-    // load that actually flowed. `db.offeredRps` was already pinned at
+    // load that actually flowed. `db.offeredRps` was already fixed at
     // `599.9999999999999` above — this is that same number, now agreeing
     // with the edge that carries it, which is the bug getting fixed.
     assertEdgeBaseRps(result.edges, "cache-db", 599.9999999999999);
@@ -723,7 +723,7 @@ describe("solver parity — the capped cycle", () => {
 });
 
 /**
- * `stream.log`, pinned because nothing pinned it and a wrong number lived
+ * `stream.log`, fixed because nothing fixed it and a wrong number lived
  * there for five phases.
  *
  * `event-stream.yaml` authored `keySkew` as a 1–20 ratio — "how much busier

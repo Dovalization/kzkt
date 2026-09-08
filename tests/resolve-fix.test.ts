@@ -374,7 +374,7 @@ describe("resolveFix", () => {
 
   it("datastore.hot-partition: replicas do nothing until they pass the shard count", () => {
     /*
-     * The nuance the split made expressible, and it is the one worth pinning:
+     * The nuance the split made expressible, and it is the one worth fixing:
      * machines relieve a hot partition only once there are more of them than
      * partitions.
      *
@@ -706,7 +706,7 @@ describe("resolveFix", () => {
 
   /**
    * `replicas` is the only node field any shipped rule fixes, so the guard that
-   * says so has never had a rule to fire against. Pinned here because a fix
+   * says so has never had a rule to fire against. Fixed here because a fix
    * naming another node field would otherwise be answered with a `setReplicas`
    * that has nothing to do with what it asked for.
    */

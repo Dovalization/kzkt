@@ -47,18 +47,18 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 
 /** Which rules fire on this design at this traffic level. */
 const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): string[] => {
-  const pinned = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
+  const fixed = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return evaluateRules(
     RULES,
     ruleContext(
       subject,
       solve(
-        { design: subject, workload: pinned, registryVersion: "test", trafficFactor },
+        { design: subject, workload: fixed, registryVersion: "test", trafficFactor },
         { components: COMPONENTS },
       ),
       COMPONENTS,
-      pinned,
+      fixed,
     ),
   ).map((finding) => finding.ruleId);
 };
@@ -326,7 +326,7 @@ const CASES: RuleCase[] = [
   },
   {
     ruleId: "service.blocked-not-busy",
-    // Concurrency pinned low enough that the workers genuinely run out —
+    // Concurrency fixed low enough that the workers genuinely run out —
     // occupancy runs on the mean wait, so a blocked node has to actually be
     // blocked, and the registry's 128 slots per replica ride out this
     // store's honest latency at any replica count.
@@ -829,7 +829,7 @@ describe("what the rules deliberately do not say", () => {
     // The rule shipped in Phase 3 against `archetype: service` alone, before
     // `net.load_balancer` existed as a concurrency-bound proxy — same shape
     // as the CASES entry above, a load balancer standing in for the app
-    // server it pins low on concurrency.
+    // server it fixes low on concurrency.
     const proxyBlocked = design(
       [
         CLIENT,

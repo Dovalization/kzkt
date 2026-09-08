@@ -587,7 +587,7 @@ describe("picking up an edge's end", () => {
 });
 
 /**
- * The anchor a drop landed on, which is the whole of the side-pinning gesture.
+ * The anchor a drop landed on, which is the whole of the side-fixing gesture.
  *
  * Geometry with no port in it, deliberately: `hitWithin` pairs the same test
  * with an out port because starting a drag needs somewhere for traffic to
@@ -615,7 +615,7 @@ describe("nearestCandidate", () => {
 
   it("names nothing for a point on the card but off every anchor", () => {
     // Which is what makes an abandoned drag write nothing: picking an end up and
-    // putting it back down pins a side only if it landed on one.
+    // putting it back down fixes a side only if it landed on one.
     const design = board();
     const at = resolvePositions(design).get("middle");
     if (!at) throw new Error("the fixture lost a node");
@@ -735,7 +735,7 @@ describe("candidate anchors while an edge is in the air", () => {
  * forty dots says nothing about where the edge is going, and the marks compete
  * with the line that does. What matters for correctness is that the renderer and
  * the hit test agree — a card drawn without ports must not quietly keep them as
- * targets — so the reach is one exported function and this pins its edges.
+ * targets — so the reach is one exported function and this fixes its edges.
  */
 describe("offering ports near the pointer", () => {
   const projector = createProjector(DEFAULT_CAMERA, SCREEN);
