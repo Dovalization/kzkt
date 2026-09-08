@@ -292,23 +292,23 @@ tidying up afterwards.**
 Measured in `docs/scoping/scope-edge-placement.md`, and in `scope-node-placement.md`
 where the row says `node`; the section is in brackets.
 
-| Story                   | Today                                                                          |     |
-| ----------------------- | ------------------------------------------------------------------------------ | --- |
-| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                 | ✗   |
-| E10                     | a bend vanishes when an unrelated edge joins the same side [§2.4]              | ✗   |
-| N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open | ~   |
-| E13                     | a pinned end is drawn exactly like an automatic one [§3]                       | ✗   |
-| E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3] | ✗   |
-| N9                      | an edge crossing the selection boundary keeps its aim [§2.6]                   | ✗   |
-| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]       | ✗   |
-| N4                      | every position is legal; nothing prevents or explains an overlap               | ✗   |
-| N2                      | a grown node lands 144 below, where an arrange puts one 199 [node §4, §5]      | ✗   |
-| N4                      | grow leaves drawn extents overlapping by 31 [node §4]                          | ✗   |
-| N9                      | two shipped starters are authored 7 units OVERLAPPING [node §7]                | ✗   |
-| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default              | —   |
-| N4a                     | a selection changes shape when it moves, half a step per drag [node §2]        | ✗   |
-| N5                      | at most one untouched edge redrawn per nudge [§2.2]                            | ~   |
-| E1, E3, E7, E8, E14, N8 |                                                                                | ✓   |
+| Story                   | Today                                                                                          |     |
+| ----------------------- | ---------------------------------------------------------------------------------------------- | --- |
+| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                                 | ✗   |
+| E10                     | a bend vanishes when an unrelated edge joins the same side [§2.4]                              | ✗   |
+| N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                 | ~   |
+| E13                     | a pinned end is drawn exactly like an automatic one [§3]                                       | ✗   |
+| E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3]                 | ✗   |
+| N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its aim, the outside keeps it           | ✓   |
+| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                       | ✗   |
+| N4                      | every position is legal; nothing prevents or explains an overlap                               | ✗   |
+| N2                      | a grown node lands 240 below and an arrange 223 (`27767c3`) — level once 48.5 snaps the layout | ~   |
+| N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                  | ✓   |
+| N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                    | ✓   |
+| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default                              | —   |
+| N4a                     | a selection changes shape when it moves, half a step per drag [node §2]                        | ✗   |
+| N5                      | at most one untouched edge redrawn per nudge [§2.2]                                            | ~   |
+| E1, E3, E7, E8, E14, N8 |                                                                                                | ✓   |
 
 The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
 drop-on-a-dot pinned nothing on 104 of 109 dots (`a40720d`).

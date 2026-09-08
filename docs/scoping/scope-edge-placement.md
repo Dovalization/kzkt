@@ -172,15 +172,16 @@ corridor it wants and the last takes what is left.
 | `segment-drag`  | `via`                                  | sliding a segment                      |
 | `layeredLayout` | `via`                                  | arrange, for edges it had to subdivide |
 
-| Clearer                         | Clears          | When                                                            |
-| ------------------------------- | --------------- | --------------------------------------------------------------- |
-| context menu, "Automatic route" | the whole entry | asked for                                                       |
-| `arrangeCommands`               | the whole entry | arrange, and **only** for edges with BOTH ends in the selection |
-| `dropEdgeWaypoints`             | `via` only      | a node moves (as of 2026-09-06)                                 |
+| Clearer                         | Clears                                                                                                          | When                                         |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| context menu, "Automatic route" | the whole entry                                                                                                 | asked for                                    |
+| `arrangeCommands`               | the whole entry for an edge with both ends inside; the inside end's pin and `via` for one crossing the boundary | arrange — the crossing half as of 2026-09-07 |
+| `dropEdgeWaypoints`             | `via` only                                                                                                      | a node moves (as of 2026-09-06)              |
 
-The asymmetry to note is the arrange one: arranging a selection re-lays its nodes and
-clears their routes, but an edge leaving the selection keeps a pin that was chosen for a
-layout that no longer exists.
+The arrange asymmetry this paragraph used to name — an edge leaving the selection kept a
+pin chosen for a layout that no longer existed — closed at `b607b49`. The end inside the
+selection is released, pin and bend; the end outside keeps its pin, because that card did
+not move and the pin is a decision about it.
 
 ## 3. The pin is invisible state, and the current default is the worst corner
 
@@ -257,8 +258,8 @@ shipped starters after `layeredLayout`.
 4. **Side capacity is undeclared** (§2.3). Recommendation: say what a full side is —
    four on a vertical side — and decide what a fifth edge does. Today it compresses until
    the dots overlap and the affordance stops being pointable, with nothing said.
-5. **Arrange leaves boundary pins** (§2.6). Recommendation: clear the pin on the END that
-   moved, rather than only on edges wholly inside the selection.
+5. ~~**Arrange leaves boundary pins**~~ (§2.6). Done at `b607b49`, as recommended: the end
+   inside the selection loses its pin and the bend, and the end outside keeps its pin.
 6. **The corpus has no routes at all** (§3). Recommendation: one starter with authored
    pins and a bend, so the common real-world configuration is a thing the tests and the
    screenshots can see. This is the cheapest item here and it is what would have caught
