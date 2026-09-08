@@ -43,7 +43,7 @@ has been a complete, unimported schema since Phase 0.
 | Does the full withhold-until-submit practice loop ship here? | **No.** A scenario-seeded design streams findings live, same as any other design. Submission, grading gates and the graded-result view move to **Phase 4.5**.                                                                                   |
 | Do `beats` ship here?                                        | **No.** `TeachingBeat` stays declared and unused this phase — the same treatment `owners` already gets on nodes. Beats are what the submission gate exists to grade against, so they move to 4.5 with it rather than shipping half-connected.   |
 | Does `rubric` get graded?                                    | **No.** Its own doc comment scopes it to "the language layer," and `ROADMAP.md`'s "Not scheduled" list defers LLM narration and grading outright. `slos` — mechanical, numeric, checkable against `solve()` output — is what this phase grades. |
-| How many scenarios ship in the corpus?                       | **One.** Proves validation, seeding and grading end to end. A second is cheap once the first works; six rules taught the same lesson in Milestone 3.                                                                                            |
+| How many scenarios ship in the corpus?                       | **One.** Proves validation, seeding and grading end to end. A second is cheap once the first works; six rules taught the same lesson in Phase 3.                                                                                                |
 | Is the workload panel editable while a scenario is active?   | **No.** `WorkloadPanel` goes read-only when `design.scenarioId` is set — the workload is the scenario's claim about the problem, not the reader's to relitigate mid-exercise. Team mode is unaffected.                                          |
 | Where do SLOs render?                                        | **In `TrafficBar`**, beside the system stats they're a claim about — `p99`, `errorRate` and friends already live there.                                                                                                                         |
 | Where do the brief and requirements render?                  | **In the inspector**, above the account block — the one region visible regardless of what's selected on the board.                                                                                                                              |
@@ -60,7 +60,7 @@ or a schema change.
   `schema: "sdc/scenario@1"`). `title`, `difficulty`, `brief`, `requirements`, `workload`,
   `slos` — everything this phase grades against — has been sitting there since Phase 0
 - **`TeachingBeat` and `Slo` are complete too** (`workload.ts:78-100`). `beats` stays
-  optional and unused this phase, the same way `Matcher.path` sat unused before Milestone 3
+  optional and unused this phase, the same way `Matcher.path` sat unused before Phase 3
   gave it a reason not to exist
 - **`Design.scenarioId` already exists** (`design.ts:213`), optional, read by nothing
 - **`SolveResult.system` already reports four of `Slo.metric`'s five values** —
@@ -73,7 +73,7 @@ null`, with a comment naming this exact phase as where it changes
 unknown> = {}` today, but the shape a scenario would arrive in is already there
 - **`indexById` is already generic** (`registry-validate.ts:69`), typed over `{ id: string
 }` and taking its error-message source as a parameter. No per-kind hardcoding to fix here,
-  unlike Milestone 3's own defect against `ComponentDef`
+  unlike Phase 3's own defect against `ComponentDef`
 - **The workload panel already has a place for this to land.** The read/write ratio work
   that shipped just before this milestone gives a scenario's `workload` a clean two-class
   shape to be authored as, and the panel a read-only mode is a small subtraction from rather
@@ -117,7 +117,7 @@ person would recognise as a problem." Built on the four components that already 
 `client`, `app-server`, `cache`, `nosql-store` — so nothing here waits on a fifth.
 
 Working premise, open to a better one: a read-heavy feed under load. Not a novel scenario —
-`DESIGN.md`'s own pitch is _"try it on Twitter's feed first"_ — but the first time it
+`docs/evidence/design-doc.md`'s own pitch is _"try it on Twitter's feed first"_ — but the first time it
 becomes a document instead of a line of copy.
 
 ```yaml
@@ -336,7 +336,7 @@ deselect, and absent entirely on `/draft`.
 
 The smallest defensible version: an item beside "new design" that lists `CLIENT_SCENARIOS`
 by title and difficulty, and creates a design seeded the way any new design is (a lone
-`client` node, invariant per `SCHEMA.md`) with `scenarioId` set to the one picked.
+`client` node, invariant per `docs/reference/SCHEMA.md`) with `scenarioId` set to the one picked.
 
 **Done when:** picking a scenario from a cold start lands on a design with one node, the
 scenario's brief showing, and the workload panel already read-only and already showing the

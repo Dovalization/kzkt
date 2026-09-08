@@ -14,7 +14,7 @@ attempted(e) = base(e) × (1 + expectedRetries(e, failureRate(target)))
 Offered load depends on downstream failure rate; downstream failure rate depends on offered
 load. Neither side can be computed first, so it iterates.
 
-`ROADMAP.md` calls this the most differentiated work in the project, and `DESIGN.md:443` is
+`ROADMAP.md` calls this the most differentiated work in the project, and `docs/evidence/design-doc.md:443` is
 blunter: propagation and the fixed point are the differentiated part, and everything after
 is table stakes a competitor already ships.
 
@@ -22,7 +22,7 @@ Read `CLAUDE.md` first — the invariants there are not negotiable within this m
 Invariant 1 (`solve()` is pure) and invariant 2 (per-class vector) are the two this phase
 is most likely to be tempted to bend.
 
-**Entry gate: passed.** Milestone 1's closing check — _is this fun to poke at?_ — was
+**Entry gate: passed.** Phase 1's closing check — _is this fun to poke at?_ — was
 answered yes on 2026-08-01 and recorded in `ROADMAP.md`, `docs/roadmaps/01-the-thing-runs.md` and
 this record.
 
@@ -173,8 +173,8 @@ The docs say ~50; 64 costs nothing, and 24 was chosen for a loop that always set
 
 ### The design docs are wrong about what a retry storm looks like
 
-`DESIGN.md:246` and `SCHEMA.md:94` both say **"non-convergence _is_ the retry storm"**, and
-`SCHEMA.md:96` calls it the single most valuable output the engine can produce. Under this
+`docs/evidence/design-doc.md:246` and `docs/reference/SCHEMA.md:94` both say **"non-convergence _is_ the retry storm"**, and
+`docs/reference/SCHEMA.md:96` calls it the single most valuable output the engine can produce. Under this
 closed form that is false, and building to it would ship a headline finding that never fires
 on the case it was written for.
 
@@ -229,7 +229,7 @@ below 5,000 rps and looser above, which is exactly what step 1b exists to check.
 
 ## 3. Errors propagate upstream
 
-`SCHEMA.md:104` — rejection propagates upstream as error rate. A caller whose synchronous
+`docs/reference/SCHEMA.md:104` — rejection propagates upstream as error rate. A caller whose synchronous
 downstream service still fails after every retry inherits `residualFailure` into its own error rate.
 
 This is the line that makes cascading failure emergent rather than a feature, and it does
@@ -323,7 +323,7 @@ only in tests. Minimal on purpose; Phase 3 replaces it.
 
 There is **no cache component** in `registry/components/`, so `forwardedFraction` always
 returns 1 in practice and `hitRate` is exercised only by a locally-defined `ComponentDef` in
-a test. Adding one was deferred out of Milestone 1 step 1 to "step 3 or 5, where there is
+a test. Adding one was deferred out of Phase 1 step 1 to "step 3 or 5, where there is
 something to see them do" — a retry storm is that something.
 
 Add `cache` at minimum. `queue` and `worker` make async retries meaningful and take the corpus
@@ -399,7 +399,7 @@ up. The question is whether the amplification is **legible** — whether a reade
 the store is at 400% _because the app server is trying three times_, and not merely that it
 is at 400%.
 
-That is a different question from Milestone 1's, and it is the one Phase 3's rules are
+That is a different question from Phase 1's, and it is the one Phase 3's rules are
 downstream of. If the number is right but the story is not readable from the board and the
 inspector, the rules engine will be papering over a presentation failure.
 
@@ -429,7 +429,7 @@ so the curve's shape is preserved rather than left to drift for free.
 
 #### The fixed point, rebuilt around one state variable
 
-Milestone 2 turned out to already have its design written — this record, steps 1b through 7,
+Phase 2 turned out to already have its design written — this record, steps 1b through 7,
 formulas and acceptance criteria included, sitting unbuilt. The instruction that mattered most
 going in: pin today's numbers before touching anything. `tests/solver-parity.test.ts` did that
 — the chain at five traffic factors, a cache scene, a capped cycle, six decimal places — and it
@@ -480,8 +480,8 @@ Verified live: a saturated store with no retry policy anywhere in the scene stil
 caller's error rate from its own base rate up to 75%, because `residualFailure` flows upward
 regardless of whether anything is being retried.
 
-The design docs' own headline claim didn't survive contact with the arithmetic. `DESIGN.md` and
-`SCHEMA.md` both said non-convergence _is_ the retry storm. It isn't — `attemptMultiplier` is
+The design docs' own headline claim didn't survive contact with the arithmetic. `docs/evidence/design-doc.md` and
+`docs/reference/SCHEMA.md` both said non-convergence _is_ the retry storm. It isn't — `attemptMultiplier` is
 bounded by the attempt budget and `served` is bounded by capacity, so a cycle containing
 anything with a ceiling is bounded too. A retry storm converges, to a terrible fixed point.
 `solve()` now reports one of four outcomes instead of a converged boolean — `settled`, `growing`,
@@ -520,7 +520,7 @@ inspector, invisible until this session because `keySkew` never reached the solv
 
 The answer this phase was built around — does the amplification read as _legible_, can you see
 that a store is at 400% because the app server in front of it is trying three times, not just
-that it's at 400% — was checked the same way Milestone 1's was: at the canvas, traffic turned up,
+that it's at 400% — was checked the same way Phase 1's was: at the canvas, traffic turned up,
 watching the numbers move. They do.
 
 Phase 3 is unblocked: rules and the matcher.
@@ -551,7 +551,7 @@ This was the most differentiated work in the project.
 | 7. Registry corpus — a cache to point a retry at | done  |
 
 **One claim in the design docs did not survive contact with the closed form.**
-`DESIGN.md` §4 and `SCHEMA.md` both said non-convergence _is_ the retry storm.
+`docs/evidence/design-doc.md` §4 and `docs/reference/SCHEMA.md` both said non-convergence _is_ the retry storm.
 It is not: `attemptMultiplier` is bounded by the attempt budget and `served` is
 bounded by capacity, so a cycle containing anything with a ceiling is bounded
 too. **A retry storm converges — to a terrible fixed point.** It is reported

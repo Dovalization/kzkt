@@ -93,7 +93,7 @@ same answer. A comment would have been the other option, and would have rotted.
 ### The rename, and why the format owns it
 
 `serviceTimeMs` meant the p50 and never said so, which is the confusion that let the
-invention happen quietly. Renaming it is a REGISTRY change — `FORMAT.md` §5.3 calls param
+invention happen quietly. Renaming it is a REGISTRY change — `docs/reference/FORMAT.md` §5.3 calls param
 keys registry references and the format does not enumerate them — but it lands in files
 somebody wrote last year, and a key nothing resolves is not inert: `assertDesignIntegrity`
 reports it while the solver quietly substitutes the component's default.
@@ -180,7 +180,7 @@ kind of thing that looks like a defect six months from now.
 
 ## 5. Three versions in one day, and what the machinery cost
 
-`FORMAT.md` §8.1 rule 0 bumps the schema for every addition, so this phase shipped `@3`
+`docs/reference/FORMAT.md` §8.1 rule 0 bumps the schema for every addition, so this phase shipped `@3`
 (`networkMs`), `@4` (the rename) and `@5` (`autoscale`). Two of those steps are identity.
 
 **The first one nearly took every annotation in the world.** §8.4 drops a document's source

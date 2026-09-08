@@ -44,7 +44,7 @@ There was a narrow escape hatch — `Expr`, written `{ expr: "50000 * params.sha
 and evaluated in a sandbox with only `params`, `replicas` and `workload` in scope. It is
 **not implemented**, and as of the Phase 2 gate it stays that way: nothing in `registry/`
 used it, and both of its documented examples turned out to be behaviour the archetype
-already provides. See `DESIGN.md` §3.
+already provides. See `docs/evidence/design-doc.md` §3.
 
 Until then `NumericValue` is a plain number, and the pressure the hatch was meant to
 relieve shows up instead as the honest question of whether an archetype is missing.
@@ -312,7 +312,7 @@ key to sort on, and order may itself be meaningful.
 ## Build order
 
 **Sequencing and status live in [`ROADMAP.md`](../../ROADMAP.md)**, and the reasoning behind
-the order in [`DESIGN.md`](../evidence/design-doc.md) §7. This file used to carry a five-step list of
+the order in [`docs/evidence/design-doc.md`](../evidence/design-doc.md) §7. This file used to carry a five-step list of
 its own, which is one more place for the plan to drift out of step with itself.
 
 Phases 1 and 2 are the differentiated part. Everything after is table stakes.

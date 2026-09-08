@@ -26,7 +26,7 @@ same continuation Phase 3.5 was to Phase 3.
 
 ---
 
-## Why this isn't the "search-loop phase" `MILESTONE-12.md` named it
+## Why this isn't the "search-loop phase" Phase 12 named it
 
 Phase 12 split every rule's conjuncts into "declared" and "solved," and assumed everything
 solved would need the same treatment as everything else solved — pick a candidate, re-solve,

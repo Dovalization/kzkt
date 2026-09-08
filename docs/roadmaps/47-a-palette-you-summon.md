@@ -414,20 +414,3 @@ Six defects were found by opening the app, none of which a passing suite could s
 including shadcn's own `data-selected:` variant, which matches on the attribute BEING PRESENT
 while `cmdk` writes `data-selected="false"` on every unselected row, so every row in the list was
 painted as the highlighted one.
-
-## The git-native arc — discovered 2026-08-19
-
-The next major direction, scoped in one discovery session the day Phase 18 closed.
-**`docs/evidence/git-native.md` is the record** — decisions, reasoning, rejected options, and a
-provisional nine-slice sequence. The one-paragraph version:
-
-Designs become files in the user's own GitHub/GitLab repo, and the forge's branches,
-PRs and permissions are THE branches, PRs and permissions. The engine ships open
-source as a CLI so `kzkt check` gates PRs in the user's CI with no server involved —
-findings as CI is the wedge. Multiplayer, Redis, Postgres, Prisma and the magic link
-are all deleted along the way: one concurrency model (git's), one durable home for a
-design (its repo), a thin KV layer for tokens and caches. Deployment arrives at the
-end of the arc as GitOps delegation — design change and manifest patch in one PR,
-Argo/Flux converges — which is automatic deployment with zero credential custody.
-
-Slices become numbered phases as each is scoped into a milestone doc.

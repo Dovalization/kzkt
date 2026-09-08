@@ -247,7 +247,7 @@ Retries, timeouts, circuit breakers, backpressure, the fixed-point solver, rules
 findings, scenarios and grading, any LLM call, share links, cost modelling, provenance,
 ownership, containers beyond visual grouping.
 
-All of it is designed for in `src/engine/schema.ts`. None of it belongs in milestone 1.
+All of it is designed for in `src/engine/schema.ts`. None of it belongs in Phase 1.
 
 Content hashing came off this list early — Phase 1.5 needed it to store a design, so it
 lives in `src/engine/content-hash.ts` now. Share links, which were the other reason to
@@ -265,10 +265,10 @@ walk that makes a cycle terminate instead of overflowing the stack.
 ## The check at the end — ANSWERED YES, 2026-08-01
 
 Build a small design and turn the traffic up. If the answer to "is this fun to poke at?"
-is no, stop and work out why before building milestone 2. The strategy in `DESIGN.md`
+is no, stop and work out why before building Phase 2. The strategy in `docs/evidence/design-doc.md`
 rests entirely on this loop being compelling — everything downstream is elaboration.
 
-**Answered by Guilherme, at the canvas: it's fun.** Milestone 1 is closed and Phase 2 is
+**Answered by Guilherme, at the canvas: it's fun.** Phase 1 is closed and Phase 2 is
 unblocked.
 
 Left short on purpose. The value of this gate was that it got asked as a real question
@@ -365,10 +365,10 @@ possible: a formula over `params` depends on a node instance, and node instances
 don't exist until step 2. Building it honestly means parsing at load _and_
 evaluating at solve, spread across two layers.
 
-So it was cut — not deferred quietly, but written up in `DESIGN.md` §3 as an open
+So it was cut — not deferred quietly, but written up in `docs/evidence/design-doc.md` §3 as an open
 question with the evidence, phrased the way it actually needs answering: _if a
 component cannot be expressed with an archetype plus `affects`, is that evidence
-of a missing expression language, or of a missing archetype?_ `SCHEMA.md` already
+of a missing expression language, or of a missing archetype?_ `docs/reference/SCHEMA.md` already
 argues the second, since a programming language in your data files means
 sandboxing, versioning and a contribution bar nobody clears. The counter is real
 too — seven archetypes is a bet that seven is enough, and the hatch was the
@@ -424,7 +424,7 @@ said not to write it. Step 2 is the scene store and the command log.
 
 ### Phase 1, step 6 — The slider, and the question it exists to ask
 
-Milestone 1 is six steps and the last one is a top bar. That framing undersells it: every
+Phase 1 is six steps and the last one is a top bar. That framing undersells it: every
 step before this built something that could only be checked against a test, and this is
 the one where you drag a control and find out whether any of it was worth doing.
 
@@ -516,7 +516,7 @@ there is a permitted violation, which leaves the rule still wrong for the next o
 
 #### Where this leaves things
 
-Every step of Milestone 1 is built. At 5.5× the store reads 275% behind a red face and a
+Every step of Phase 1 is built. At 5.5× the store reads 275% behind a red face and a
 full bar, the app server is amber at 61%, the top bar reports 38.2% shed, and the
 derivation behind any of those numbers is one click away.
 
@@ -528,7 +528,7 @@ tested is how a project spends six months elaborating a loop nobody enjoyed.
 
 #### The answer
 
-**It's fun.** Answered at the canvas on 2026-08-01, and Milestone 1 closes on it.
+**It's fun.** Answered at the canvas on 2026-08-01, and Phase 1 closes on it.
 
 Two words is the whole entry, and that is the right length. The point of the gate was
 never to produce a verdict worth quoting — it was to make the question survive being
@@ -566,7 +566,7 @@ elsewhere.
 **Phase 1 is closed.** All six steps built, and the check that closes it answered
 yes on 2026-08-01 — see "The check between Phase 1 and Phase 2" below.
 
-## The check between Phase 1 and Phase 2 — ANSWERED YES, 2026-08-01
+### The check between Phase 1 and Phase 2 — ANSWERED YES, 2026-08-01
 
 **This was the whole bet.** Build a small design, turn the traffic up, and ask
 whether it is fun to poke at. If the answer had been no, the instruction was to

@@ -18,7 +18,7 @@ Read `CLAUDE.md` first. Invariant 6 (every scene is always simulable) and invari
 a rule is the thing those invariants deferred to, and the temptation is to let it start
 blocking.
 
-**Entry gate: passed.** Milestone 2's closing check — _is the amplification legible, can you
+**Entry gate: passed.** Phase 2's closing check — _is the amplification legible, can you
 see that the store is at 400% because the app server is trying three times_ — was answered
 yes on 2026-08-01. That answer is load-bearing here. `docs/roadmaps/02-retries.md` said so at the
 time: if the number were right but the story unreadable, **the rules engine would be papering
@@ -111,7 +111,7 @@ Small, all in the blast radius, all cheaper now than later.
 
 ## 0. Schema — the changes that get dearer later
 
-Same reasoning as Milestone 2's step 0 rename: every one of these is a find-and-replace today
+Same reasoning as Phase 2's step 0 rename: every one of these is a find-and-replace today
 and a corpus migration once six YAML files and a matcher reference them.
 
 **Remove the `path` arm from `Matcher`** — the hand-written type and the `z.lazy` union both.
@@ -422,7 +422,7 @@ already say. Applying it to the draft six ahead of authoring them changed two.
 **`client.direct-to-datastore` is cut.** The board draws the edge; the user drew it on purpose.
 The rule amounts to noticing what someone did deliberately, and its only real content was the
 teaching in `explain` — onboarding value, not reasoning value. Replaced by
-`service.blocked-not-busy`, which is Milestone 1's own hard case: twenty replicas at 27%
+`service.blocked-not-busy`, which is Phase 1's own hard case: twenty replicas at 27%
 utilisation, comfortable by every measure except that every worker is blocked on a saturated
 store. The board shows amber next to a low percentage, which reads as a contradiction; this is
 the rule that resolves it.
@@ -431,7 +431,7 @@ the rule that resolves it.
 exactly that: _write rules against the thing, not a proxy… the tell is that the fixed version
 trips the rule as loudly as the broken one._ The draft matched `keySkew ≥ 0.3` together with
 `utilisation ≥ 0.7` — but fix the skew by adding shards and both are still true. The thing
-itself is `hottestShardUtilisation`, which the solver has computed since Milestone 1.
+itself is `hottestShardUtilisation`, which the solver has computed since Phase 1.
 
 **Both fixes needed the same schema change**, and the cause is worth recording rather than the
 symptom. `NodeState` reports `status`, `queueDepth`, `latencyMs`, `errorRate` and
@@ -654,7 +654,7 @@ is dead. `servedFrom`'s guard was `effectiveRps > 0`, which read both as "no cei
 served everything through.
 
 Nothing caught it because nothing had ever produced a dead node. `statusFor` has returned
-`down` since Milestone 1 with no caller, so the branch and the rest of the model had never been
+`down` since Phase 1 with no caller, so the branch and the rest of the model had never been
 in the same room. **A declared-and-never-driven branch agreeing with the model turns out to be
 a coincidence** — this is the fourth thing this milestone has found sitting behind that
 pattern, after `Rule`, `Derivation.contributors` and `Rule.title`.
@@ -810,8 +810,8 @@ the practice; the four new UI surfaces were checked in the browser instead, whic
 last three milestones found the bugs the suite missed — and did again here, twice.
 
 **`solve.oscillates` and `solve.still-settling` still have no direct assertion**, carried over
-from Milestone 2. Both need a scene where damping engages, and this record records that none of
-Phase 2's fixtures ever did. Constructing one is real work and it is Milestone 2's debt, not
+from Phase 2. Both need a scene where damping engages, and this record records that none of
+Phase 2's fixtures ever did. Constructing one is real work and it is Phase 2's debt, not
 this one's. Recorded rather than quietly skipped.
 
 Five exported symbols are unreferenced by any test — `BreakingPoint`, `MatchSet`, `NodeImpact`,
@@ -838,7 +838,7 @@ Two consequences worth being explicit about:
 - **A rule never blocks a connection.** Invariant 7 — `accepts` ranks rather than forbids
   precisely so that a questionable topology becomes a Rule finding instead of a hard stop
 
-**And that second promise is currently unkept.** `SCHEMA.md` makes it in as many words: _let
+**And that second promise is currently unkept.** `docs/reference/SCHEMA.md` makes it in as many words: _let
 someone wire a cache to a load balancer, then have a Rule say it's odd._ No rule in this corpus
 does. The one candidate, `client.direct-to-datastore`, was cut for saying nothing the board did
 not already show — which was the right call on its own terms and leaves the promise
@@ -881,11 +881,11 @@ The question is not whether they are correct. It is whether any of them says som
 board did not already say. If the rules only restate what the colours showed — the red node is
 saturated, the amber one is queueing — then they are decoration, and six is five too many.
 
-A different question from Milestone 1's and Milestone 2's, and the same shape: written down
+A different question from Phase 1's and Phase 2's, and the same shape: written down
 before the work starts, kept out of the hands of the person doing it, answered separately at
 the end.
 
-**Answered by Guilherme, at the canvas: it's legible.** Milestone 3 is closed.
+**Answered by Guilherme, at the canvas: it's legible.** Phase 3 is closed.
 
 Kept short on purpose, as its two predecessors were. The value of this gate is that it was
 asked as a real question before the answer was assumed — and this time the question had teeth,
@@ -916,7 +916,7 @@ and replaced by `from`/`to` on `EdgePredicate` — which is the fixed three-step
 candidate rule actually wanted, at the one position it wanted it.
 
 The worst was `statusFor`'s `down` branch. It has returned `down` for a node with capacity
-and no replicas since Milestone 1, and nothing had ever produced such a node — so when the
+and no replicas since Phase 1, and nothing had ever produced such a node — so when the
 counterfactual finally did, it turned out **a node the solver reported as dead was serving
 100% of its load**. `Capacity.effectiveRps` is `0` both for a client, which declares no
 `rpsPerReplica` and is a traffic source, and for a node scaled to zero replicas, which is
@@ -960,7 +960,7 @@ The milestone's closing check asks whether a finding says anything the board did
 say. Applying it to the draft slate _before_ authoring changed two of the six.
 
 `client.direct-to-datastore` was cut: the board draws the edge and the user drew it on purpose,
-so the rule amounted to noticing a deliberate decision. Its replacement is Milestone 1's own
+so the rule amounted to noticing a deliberate decision. Its replacement is Phase 1's own
 hard case — twenty replicas at 27% utilisation with every worker blocked on a saturated store,
 where the board shows amber beside a low number and reads as a contradiction.
 
@@ -980,7 +980,7 @@ repaired.
 
 #### Two things about the model, recorded rather than fixed
 
-`hottestShardUtilisation` duplicates `utilisation` exactly, and has since Milestone 1.
+`hottestShardUtilisation` duplicates `utilisation` exactly, and has since Phase 1.
 
 And **`keySkew` does not defeat scaling**, though `capacity.ts` calls it "the parameter that
 makes 'just add replicas' visibly fail to fix a hot key" and `nosql-store.yaml` promises the
@@ -1018,7 +1018,7 @@ because a fence nobody has seen bite is a comment.
 `engine/counterfactual.ts` is covered. Two gaps recorded rather than skipped: there are no
 component tests anywhere in this repo and this phase did not start the practice, and
 `solve.oscillates` / `solve.still-settling` still have no direct assertion, carried from
-Milestone 2 because both need a scene where damping engages and none of Phase 2's fixtures ever
+Phase 2 because both need a scene where damping engages and none of Phase 2's fixtures ever
 did.
 
 #### The answer

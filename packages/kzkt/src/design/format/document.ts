@@ -68,8 +68,8 @@ const DESIGN_SCHEMA_LINES = [
 const SERVICE_TIME_KEYS = ["serviceTimeP50Ms", "serviceTimeP99Ms"];
 
 /**
- * The lowest version able to express what this document contains — `FORMAT.md`
- * §8.2, as code rather than as a rule somebody has to remember.
+ * The lowest version able to express what this document contains, as code
+ * rather than as a rule somebody has to remember.
  *
  * A writer that always stamped `latest` would make every save unreadable to the
  * colleague who had not upgraded, over a field their file does not use. So the

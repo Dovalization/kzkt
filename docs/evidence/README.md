@@ -23,6 +23,21 @@ the real code, one per slice. They stayed useful because the phases they describ
 mostly unwritten at the time, and an investigator's file and line citations are the fastest
 way back to why a phase is shaped the way it is.
 
+**A note here cites a document by the name it had when somebody wrote the note**, and
+several of those names changed in the 2026-09-08 restructure. The citations are left alone
+because most carry a line number, and a line number is only true against the file it was
+read from. The names map like this:
+
+| Cited as                | Now                                    |
+| ----------------------- | -------------------------------------- |
+| `GIT-NATIVE.md`         | `docs/evidence/git-native.md`          |
+| `BROWSER-GIT.md`        | `docs/evidence/browser-git.md`         |
+| `REAL-GIT.md`           | `docs/evidence/real-git.md`            |
+| `DESIGN.md`             | `docs/evidence/design-doc.md`          |
+| `MODEL.md`, `SCHEMA.md` | `docs/reference/`                      |
+| `FORMAT.md`, `UI.md`    | `docs/reference/`                      |
+| `MILESTONE-N.md`        | the Phase N record in `docs/roadmaps/` |
+
 What follows describes each note and why it was kept. The kinds are numbered in the order
 they arrived rather than by any taxonomy, which is honest about how the folder grew.
 

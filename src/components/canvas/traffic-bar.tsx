@@ -146,8 +146,8 @@ export function TrafficBar() {
         {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the
             base error rates a healthy system still carries. Red from 1%: a
-            baseline 0.1% glowing red forever is the nagging DESIGN.md rules
-            out, and 1 in 100 requests failing is where a reader should look
+            baseline 0.1% glowing red forever is the nagging an advisory must
+            not do, and 1 in 100 requests failing is where a reader should look
             up. */}
         <span
           className={cn(

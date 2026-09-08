@@ -684,6 +684,7 @@ MUST refuse rather than drop or invent one.
 The version in `schema` is a property of the **content**, not of the writer.
 
 A writer MUST emit the lowest version able to express what the document actually contains.
+`packages/kzkt/src/design/format/document.ts` implements this.
 The hosted app, always latest, writing `sdc/design@3` into a repository whose CI is pinned
 to `kzkt@1` would make our release their outage, on a file our own app produced. So it
 does not.
