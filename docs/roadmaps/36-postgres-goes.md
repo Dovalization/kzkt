@@ -224,8 +224,117 @@ outside `pnpm check` — and `.env.example` opened by naming a Postgres every de
 down: a container nothing reads is a thing a new contributor starts, waits for, and learns nothing
 from.
 
-## What the build found
+## From the devlog
 
-**The identity fix had to run in a browser, and while Postgres was still alive.** A Node
-script cannot write to IndexedDB, and the old id was only readable from a table this phase
-deletes. That is why Step 0 is Step 0: the steps have an order rather than a preference.
+Written as the phase happened, absorbed whole.
+
+### Phase 36 — the last database leaves, and an invariant reaches v3
+
+Four commits, and the fourth was not in the plan.
+
+The phase was scoped as "delete Postgres", which by the time it ran was a much smaller job than
+its 2026-08-19 note described — Phases 27 and 35 had already taken the design half, leaving four
+Auth.js tables and three importers of `getPrisma`. What made it interesting was not the deletion.
+It was that a project can be one careless commit away from making every user's local work
+unreachable, and the warning on file was about the wrong mechanism.
+
+#### The trap, and why the recorded version of it had gone stale
+
+`docs/evidence/scope-demolition-2.md` warned that dropping the Prisma adapter changes what
+`token.sub` is — the adapter's uuid becomes the provider's account id — so every design would
+become invisible, because `designs.user_id` held the uuid. True when written. Phase 35 deleted
+that table, so read literally the warning had expired.
+
+What had quietly inherited it was worse. `kzkt-workspace-<id>` and `kzkt-attempts-<id>` are
+IndexedDB databases named after the same value, and **a workspace holds designs with no remote by
+definition** — so the adapter's removal would not have made a design hard to find, it would have
+made it unreachable with no other copy anywhere. The old trap had a migration script as its
+remedy. This one cannot: a Node script cannot write to IndexedDB, which Phase 34 had already
+established when it ruled out a browser repository as a migration target.
+
+So the fix had to run in a browser, and it had to run **while Postgres was still alive**, because
+the old id was only readable from a table this phase deletes. That is Step 0, and it is the whole
+reason the steps have an order rather than a preference.
+
+#### Step 1 was a premise, and the file it was about had already refuted it
+
+The scope said name, email and image came off the adapter's `User` row and would need somewhere
+else to come from. `auth.ts`'s own comment said `session: { strategy: "jwt" }` means the adapter
+"stops owning session lookup" — which is the same sentence, pointed the other way. The session was
+already built from the token, the token is seeded from the provider's profile, and `read:user
+user:email` is requested. Nothing to do. Verified by signing out and in with the adapter removed
+rather than by reasoning about it twice.
+
+The commit author never went through Postgres at all.
+
+#### The copier deleted itself
+
+The gate had left three questions, and the first was "when is the one-shot copier deleted." It
+reads a store keyed by an id that stops existing, so it becomes dead once every browser has run
+it — and with more than one user that is never provably finished. A date seemed like the only
+possible answer.
+
+It is not what happens. `RekeyStores` mounts on `session.legacyUserId`, and `auth.ts` sets that
+only when `user.id` and `account.providerAccountId` **differ** — which is true exactly while the
+adapter is minting uuids. With no adapter, `@auth/core`'s GitHub provider returns
+`id: profile.id.toString()`, and `providerAccountId` is the same value. The two can no longer
+differ, so no future sign-in can produce a legacy id, and the only cookies still carrying one are
+cookies whose copy already ran.
+
+The window had closed with Step 2. Keeping the copier would have been code that reads as live
+migration and is a no-op — `copyStore` finding a non-empty destination and refusing, forever. The
+question had a commit for an answer rather than a date.
+
+The residual is on the record rather than papered over: a browser holding a store under the old
+uuid that never signed in during the window between Steps 0 and 2 has no route back to it, and
+nothing could have given it one, because the id was a `User` row's primary key and the table is
+deleted.
+
+#### Redis had been dead for sixteen phases
+
+The scope said `compose.yaml` declared Postgres and Redis. It declared Postgres. Redis was a CI
+service container and an orphan container on this machine, left from a `compose.yaml` that had
+stopped naming it — Phase 20 removed the room state it held and nothing noticed. The scope's claim
+came from reading `docker compose ps` rather than the file, which is the kind of mistake that
+looks like evidence.
+
+#### What the deletion actually cost
+
+`auth.config.ts` required `DATABASE_URL` to boot. It is the file that enforces "an account is
+required", and its throw listed four variables; after this it lists three, because refusing to
+start over a variable nothing reads is a worse failure than the one the throw exists to prevent.
+
+The documentation was the larger half. The README said to run `pnpm dev:up` and
+`prisma migrate dev` in three places, `.env.example` opened by naming a Postgres every design
+lived in, and `CLAUDE.md` described a stack with a database in it — including a `storage/` context
+that is "app-side whole because it speaks Prisma", which is an argument that survives its subject
+intact: `workspace/storage/` speaks IndexedDB and still does not belong in something a CLI
+imports.
+
+#### Invariant 12 v3
+
+`docs/evidence/git-native.md` wrote the text months ago and reserved it: it lands "when the demolition
+phases ship, not before — the invariant describes the code as it is." This was the last of them.
+
+> **No Design data on a KZKT server.** A design's durable home is its repository. A design with NO
+> remote is durable in the browser and nowhere else, for a signed-in user — and the account
+> requirement is untouched, which is the half of invariant 12 that never moved.
+
+v1 was "no design data outside the browser", v2 "no Design data outside Postgres", and the arc
+ends roughly where it started with the account requirement — the part that never moved — carrying
+the difference.
+
+The interim clause went with the choice it described. A design had exactly one home at a time,
+Postgres until it was migrated and a repository afterwards, and there is no Postgres. What
+outlived it is the half that stops a pushed design looking like the rejected hybrid: **a working
+copy and its remote are ONE home, not two.** A clone and its origin are one repository in two
+places, and reconciling them is not a sync process somebody has to write, it is what git is.
+
+Rewriting the invariant found three references inside it that had rotted — `workspace/storage/fs.ts`
+is `filesystem.ts`, `requestDurableStorage` is `requestPersistentStorage`, and the scenario
+attempt is no longer a `Design` row. None of them would have been caught by a test, and the style
+checker only sees the ones inside `src/`. A long invariant is a document that needs re-reading on
+the phase that changes what it is about, which is an argument for landing v3 here rather than
+carrying the interim text one phase further.
+
+---

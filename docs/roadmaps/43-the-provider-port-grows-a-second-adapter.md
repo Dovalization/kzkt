@@ -116,3 +116,51 @@ our code, rather than that our code matches GitLab. The pure parts above it — 
 v4 API and parsed narrowly, so a changed field fails naming itself rather than silently. The first
 real connection is what confirms it, and `docs/roadmaps/40-propose-from-the-canvas.md`'s rule applies: where the only
 witness to a value is the running product, budget for looking at it.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 43 — the provider port grows its second adapter
+
+Built and closed 2026-08-31. GitLab repositories list, and the phase the arc sized `L` that came
+in `S`.
+
+#### It was small because Phase 39.5 made it small
+
+`docs/evidence/git-native.md`'s spine table sized this in 2026-08-19 and was right then: `GitProviderPort`
+had eight methods, so a second provider meant a second implementation of `readFile`, `readHead`,
+`listTree`, `listBranches`, `createBranch`, `deleteBranch` and `writeCommit`, each against a
+different API with different error bodies. Phase 39.5 deleted seven of them — once the working
+copy became a real clone, every one became something git already does over a protocol identical
+on both providers.
+
+`docs/roadmaps/29.5-a-second-git-provider.md` recorded the consequence the day it landed: _"there is one method and
+git answers the rest."_ Nobody re-sized the table. That is the same shape as the stale statuses
+swept the day before — an estimate describing a codebase that no longer exists, sitting where
+somebody would plan from it.
+
+#### `isReadable` meant two things, and one of them told a user the wrong story
+
+`readConnectionRepositories` set `isReadable: port !== undefined`. That was false for GitLab,
+which had no adapter — and **also** false for any connection whose credential had expired,
+because both arrive as an absent port. So a GitHub user whose token had died was told:
+
+> Reading GitHub repositories is not built yet. The connection is fine — nothing here can use it.
+
+Both halves wrong, and the remedy on offer was nothing. Nothing filters expired credentials
+upstream, so the path was live rather than theoretical. It is the same failure the
+`listing: "unauthorized"` work of 2026-08-25 fixed one layer down — that fix added the right
+sentence and left a flag that short-circuits past it. Giving GitLab an adapter is what made the
+flag's two meanings collapse into one, and the one it kept already had a better sentence below it.
+
+#### And the checker had lost half its coverage
+
+`SERVER_ONLY_MODULES` names the modules `BD002` requires an `import "server-only"` on. Four of
+its eight entries named files that do not exist — `shared/infra/prisma.ts` went with the database
+at Phase 36, `port-for.ts` was renamed, `read-design.ts`/`write-design.ts` went at 39.5 — while
+`provider-port.ts` and `connection-repositories.ts` carry the marker and were not listed.
+
+That is precisely `CLAUDE.md`'s "a glob that matches nothing enforces nothing, silently", inside
+the checker that exists to catch it. `BD003` is the guard against a repeat: an allow-listed path
+that does not exist is now an error naming itself, verified by mutation rather than assumed.

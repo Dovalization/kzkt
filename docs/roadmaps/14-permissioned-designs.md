@@ -249,3 +249,171 @@ collaborators)` returns `"owner" | "editor" | "viewer" | null` and touches no da
   teams.
 - **Any change to the solver, the rules, or the registry.** As with Phase 9, this phase is
   persistence, authorisation and chrome.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 14 — Permissioned designs, and sharing to an account
+
+Off the "Not scheduled" list, where it read "Sharing a design _to_ an account, as opposed to
+via a link" — the only entry there naming this axis. A design stops being single-owner: the
+same `/designs/[id]` URL opens for an invited viewer or editor, and for anyone at all once
+its owner makes it public.
+
+#### An infrastructure chain that was scoped in full and then deleted
+
+The realtime half was planned first, as a self-hosted Python service. What followed is worth
+writing down because every link in it was locally sensible.
+
+A self-hosted service cannot reach a managed Postgres without a stable egress IP, so
+Postgres was to move onto a VPS. It cannot verify an Auth.js session without reimplementing
+its JWE format, so Auth.js was to be replaced with custom OAuth. Next.js then followed onto
+the same box to keep the deployment coherent. Four infrastructure decisions, each existing
+only to support the one before it.
+
+Undoing the root collapsed all of them at once. What was actually on the table was one
+person maintaining an auth implementation, a database, two deploy targets and a service in a
+second language, indefinitely, for a capability a managed provider already sells. Nothing
+about hosting changed in the end — Next.js on Vercel, Postgres managed, Auth.js intact. The
+permission model never depended on the answer either way, which is the tell that the whole
+chain was orthogonal to the phase.
+
+#### The storage layer needed no restructuring, which is why the phase was small
+
+`design/storage/designs.ts` already took a `userId` in every function and filtered on it,
+and already used `updateMany`/`deleteMany` so the ownership filter and the write are one
+statement. A role check is therefore a longer `OR`, not a new access layer. The one addition
+is `writableBy(userId)`, factored out once a fourth caller needed the identical three
+branches.
+
+`deleteDesign` deliberately does not use it. An editor can change every field of a design
+and the history timeline makes that recoverable; removing the row is recoverable by nothing.
+
+The authorization itself is pure — `designRoleFor` takes the design's owner/visibility/
+publicRole and the caller's collaborator row, touches no database, and returns the caller's
+ceiling rather than two booleans, because `editor` is a strict superset of `viewer`
+everywhere it is consumed. Every branch is a unit test rather than an integration test.
+
+#### A read-only board is the same board
+
+`createDesignStore` takes `readOnly`, and `dispatch`/`undo`/`redo`/`setWorkload` return
+without touching the document. The store _describes_ the rejection rather than acting on it
+— `readOnlyRejection` carries the attempted action and a monotonic `seq` — so it stays
+driveable with no React and no toast library mounted at all. `DesignProvider` is the single
+place that decides what a rejection looks like.
+
+No second rendering path. Invariant 6 says incompleteness lowers confidence and never
+availability; a viewer running the simulation exactly as an editor does is that invariant
+applied to people instead of documents. A separate read-only renderer would also be a second
+thing to keep in step with every future board change.
+
+#### The chrome was not the goal and took the most iterations
+
+A "View only" badge and a share control need somewhere to live that does not vanish when the
+inspector is collapsed, so the account controls left the inspector's top strip for a page
+header, and the inspector became a collapsible `Sidebar`. It **overlays** the board rather
+than displacing it: a width change resizes the Pixi surface and redraws every node, so a
+panel that displaces makes opening the inspector cost a full re-render.
+
+It shares the board's grid cell, which is what gives it the board's exact vertical band with
+neither the traffic bar's height nor the timeline's written down anywhere. Placement had to
+become explicit on every `.workspace` child in the process — with the panel claiming the
+board's cell, an auto-placed board finds it taken and silently opens a second column.
+
+A backdrop-less `Sheet` was considered for the same job and declined. Modality is not the
+obstacle (`modal={false}` exists); the portal is. `SheetContent` portals unconditionally, so
+it cannot be a grid child at all, and everything above depends on it being one.
+
+#### The registry overwrite that broke every separator in the app
+
+Installing shadcn primitives through the real CLI rather than hand-porting them was the
+right call and cost two regressions worth recording. `tooltip.tsx` lost the
+`anchor`/`disableAnchorTracking`/`arrowClassName` props this app had added on top of it —
+caught immediately by typecheck, since four virtual-anchor call sites over the canvas depend
+on them.
+
+`separator.tsx` was the quiet one. The registry version keys on `data-horizontal:`; Base UI
+1.6.0's `Separator` declares no custom style-hook mapping, so its state reaches the DOM as
+`data-orientation="horizontal"` and the shorthand matches nothing. Not a rule that looks
+wrong — a rule with no height. Every separator in the application became a zero-height div,
+in the inspector, the legend popover and everywhere else, and nothing failed: not typecheck,
+not lint, not 971 tests. It surfaced only as "the separators need some work" while looking
+at the share panel.
+
+#### The last acceptance criterion was stuck, so the phase grew a feature
+
+Verifying the permission model needs a second account, and requiring a second _GitHub_
+account made that needlessly expensive. Auth.js gained a magic-link provider over Resend,
+reusing the transport the collaborator invite already had. `VerificationToken` was already
+in the schema from the original Auth.js scaffold, so no migration.
+
+It is declared in `auth.ts` and never in `auth.config.ts`, which is load-bearing: an email
+provider needs an adapter to store its token, Auth.js throws `MissingAdapter` without one,
+and `proxy.ts` builds its own instance from the edge-safe config that has no adapter by
+design. Putting the provider there would have taken the middleware down on every request
+rather than failing at build.
+
+With Resend unconfigured the link prints to the dev console — the same branch the invite
+email already took. That is the whole point rather than a fallback: a second local account
+needs no mail server, no key and no second GitHub account.
+
+#### The verification, and the two things it found
+
+`localhost` and `127.0.0.1` are different cookie hosts, so one dev server holds two
+independent sessions. Five assertions, each confirmed in the server log and in Postgres
+rather than only on screen: an uninvited signed-in account gets 404 and not 403; a viewer
+renders and simulates the board behind a "View only" badge with no share control; a viewer's
+edit is refused with a toast and writes nothing; the same edit succeeds once promoted to
+editor and reaches the database; removing the collaborator returns them to 404.
+
+It cost one dev-config change. Next blocks client chunks for a dev request whose origin it
+does not recognise, so `127.0.0.1` served the page and then never mounted anything behind a
+`dynamic(..., { ssr: false })` — the board, here. Full chrome around an empty canvas, nothing
+in the console.
+
+Two findings came out of the run. Re-inviting an existing collaborator with a different role
+**upserts** rather than erroring, which is what made "promote to editor" possible at all and
+is entirely undocumented in the panel. And a viewer is still shown the replica stepper on a
+node's face — harmless, since the store refuses the command, but an affordance whose only
+outcome is a refusal. Both recorded in the milestone doc rather than patched: hiding
+affordances per role means the board renders differently for different people, which is the
+second rendering path already ruled out above.
+
+#### Sharing became a dialog, and the reason is a misclick
+
+`SharePanel` shipped as a Popover, matching `traffic-control.tsx` and
+`findings-summary.tsx`. Wrong convention: those two hover beside the board because you
+adjust them _while watching it react_, and sharing says nothing about the canvas. It is also
+the one surface where a slip grants a stranger write access.
+
+The first version committed visibility on the radio's own change event, which made a misclick
+on "Public" instantly a live public link. Visibility is now a draft until Save. Inviting and
+removing still commit immediately — each already has its own button; the control that needed
+confirming was the one acting on mere selection.
+
+The role chip became a button that toggles viewer and editor, and it deliberately does not
+re-invite. Both end at the same upsert, but inviting _notifies_, and being promoted is not a
+second "someone shared a design with you" email.
+
+#### Three toast bugs, all found by looking rather than by tests
+
+The toast was 188px left of centre — an offset added when the inspector displaced the board
+and the canvas really was narrower than the window, still compensating for a layout that no
+longer existed.
+
+It rendered _behind_ an open dialog's backdrop. Everything in `ui/` sat at `z-50`, and at an
+equal z-index paint order falls to DOM order: `Dialog` portals to the end of `<body>`, the
+toast viewport mounts in the root layout. The toasts this hid were the worst possible ones —
+confirmations that the dialog's own action succeeded, since inviting and changing a role both
+leave it open. Only the Save path looked right, and only because Save closes the dialog
+first.
+
+And they laid out as a list rather than a stack. All three were invisible to typecheck, lint
+and the whole suite; all three were obvious on screen.
+
+`.env.example` was in the plan from the start and simply did not get done — no `RESEND_*`
+keys, a stale pointer at "Vercel Postgres". It was caught by writing the milestone doc, which
+is an argument for writing the doc.
+
+976 tests, up from 948 at the phase's start. Phase 14 is closed, verification included.

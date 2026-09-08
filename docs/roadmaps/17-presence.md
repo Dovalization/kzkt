@@ -1280,3 +1280,107 @@ indistinguishable from a fix that does not work.
 - **Team accounts and billing.** Still unscheduled.
 - **The two items Phase 14 left open** — the viewer's replica stepper and role-change-by-
   re-invite. Both are UI decisions with no realtime content.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 17 — Presence, live cursors, and one editor per node
+
+Two people open the same design and see each other work. Cursors move at 5Hz, a roster says who
+is here, a node someone has selected cannot be selected by anyone else, and an edit in one board
+lands in the other without a reload. Undo travels as the ordinary command Phase 15 made it, and
+the persisted log Phase 16 built is what everybody orders against — neither needed a second path
+for being shared, which is the whole reason those two were entry gates.
+
+#### The gate reversed its own proposal about when a lock is taken
+
+The scoping proposed acquiring on first mutation rather than on selection, reasoning that this is
+a tool where people look far more than they edit, so locking on selection would hold nodes nobody
+is changing. Both halves are true, and together they are an argument for the opposite. Acquiring
+on the first keystroke means the keystroke happens before the answer does — the edit is
+optimistic, and a denial has to take it back. Selecting is already the gesture that says "this one
+is mine", it is reversible by clicking elsewhere, and it costs a round trip nobody is waiting on.
+
+The rollback path still had to exist, because a claim and its answer are a round trip apart and a
+drag starts on the same click that selects. It turned out to be the thing the phase got most wrong,
+twice.
+
+#### Five defects, all found by verification, none by reasoning
+
+Everything below passed its own tests before it was found. That is the pattern worth keeping: each
+lived in a seam between two parts that were individually correct.
+
+**A reconnect asked what it had missed and was never heard.** `openSession` was `async`, so an
+adapter could only attach its message listener after four Redis round trips. A client sends
+`resume` the instant the handshake completes, and a socket with no listener discards the event
+rather than queueing it — so every reconnect silently diverged. No gap, no `mustReload`, nothing in
+a log. Found by sending the identical frame a second later by hand and watching that one get
+answered. It returns synchronously now, which makes the mistake unrepresentable rather than fixed:
+there is nothing left for the next adapter to remember.
+
+**A refused lock rolled back locally and nowhere else.** The rollback itself was never broken — I
+spent an hour in two browser tabs failing to prove otherwise, and the reason is worth recording: a
+denial races an autosave there, and I never once confirmed `granted: false` on any run. Moving it
+to a unit test settled it in minutes. What was broken was the other half of the same sentence in
+the acceptance criteria: the relay's throttle publishes the first frame of a drag immediately, so
+the edit was already on everybody's board before the denial arrived. Every other client kept a move
+no save would ever confirm.
+
+**Then the fix for that had the same bug one layer down.** Holding an edit until its claim is
+answered needs the claim cleared when the answer arrives — and clearing it _before_ the callback
+that performs the rollback means the re-offer runs with the claim settled and the entry not yet
+withdrawn. The refused edit went out one step before it was taken back. Every unit test passed;
+two tabs caught it in one run, because neither store can see it alone.
+
+**Every peer wrote the whole document row on every edit.** Autosave subscribes to the design
+changing and cannot tell a local edit from a previewed remote one; a spectator has nothing pending;
+and a save with no history entries took a path with no tip check and no log append. So one edit in
+a room of N produced one authoritative write and N−1 blind full-row writes — and if the author's
+save never landed, the row kept a command the log never got. The fix is to make the log the test
+rather than the design: your own work always moves `history`, a previewed command waits in
+`pendingRemote`. The traffic model needed its own narrower write, being the one change with no
+command behind it.
+
+**Authorisation was a decision about a moment, and the socket lasts thirty minutes.** Removing a
+collaborator told them nothing — presence, cursors, locks and relay all continued. The heartbeat
+re-checks the role now, every sixth beat, and a failed read is deliberately not a revocation: a
+brief Postgres blip would otherwise disconnect every editor in every room at once.
+
+**And an outage was indistinguishable from a refusal.** The retry ladder ended after eighteen
+seconds and latched "refused", on the reasoning that a 401 will still be a 401 in five seconds.
+True of a 401 — but a failed handshake carries no status at all, so the same eighteen seconds
+caught a deploy restarting the route and a laptop waking up, and every open tab went single-player
+permanently. Nothing said so, either: the roster read `status` zero times, and an empty roster is
+pixel-identical to being alone. A refusal is established by asking over HTTP now, where the route's
+checks all happen before the upgrade and a real status code exists.
+
+#### The two that were not realtime at all
+
+Trying to model KZKT itself in KZKT failed, which is worth recording precisely because the tool's
+claim is that it is for real systems. A WebSocket is a held slot rather than a rate, and the whole
+engine propagates rates; Redis here is a coordination store and a message bus, not a cache. Both
+are archetype gaps, and adding an archetype is an engine change — so they are written down and
+waiting for a second case rather than built for the first.
+
+And the renderer had no per-node z-order. It surfaced the moment a context menu could reorder
+anything: nodes were drawn per kind, so a "bring to front" had nothing to move. `LayoutHint.layer`
+in the sidecar and a container per node came out of that, along with the paragraph in invariant 5
+explaining why paint order is not a violation of it — and why the tempting version, reordering
+`design.nodes`, is the broken one, since `canonicalDesignForm` sorts them and the diff would report
+no change to a document that had changed.
+
+#### On the local server
+
+`experimental_upgradeWebSocket` reads a context the Vercel runtime injects, so `next dev` cannot
+open a socket at all and neither can `vercel dev`, which shells out to it. `pnpm dev:realtime`
+serves the same rooms on port 3100. Only the upgrade is duplicated — presence, ordering, relay,
+locks and redaction are one shared `openSession`, because a local server with its own idea of
+permissions would let you test a model nobody deploys. It has no watch mode, which cost real time
+twice: a stale server is indistinguishable from a fix that does not work.
+
+1419 tests and 99 database tests, up from 1040 and 68 — measured by checking out `efdffb1` and
+running both, not remembered. Every new test was checked by reintroducing the bug it guards, one
+at a time; two of them were vacuous and only the mutation revealed it. Phase 17 is closed.
+
+---

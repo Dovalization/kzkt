@@ -219,3 +219,103 @@ narrower call about how that persistence is structured, not what triggers it.
 - **OTel or any real-numbers import work.** A different, unrelated axis.
 - **Any change to the solver, rules, or registry.** This phase is entirely about
   persistence and auth.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 9 — Account required, and the end of local-only mode
+
+Not picked from "Not scheduled" — this one came out of a straight product conversation.
+Registry-as-moat and schema-as-standard both got dropped as reasons for this to stay
+open-source infrastructure, which left "works signed out, no account needed" holding up
+nothing except its own maintenance cost. Once that was said out loud, invariant 12 — the
+tool works offline, no signed-out mode — reversed outright, the same day, rather than
+staying on the books as a decision nobody was still defending.
+
+#### The route gate can't be built on the module that makes it real
+
+`proxy.ts` is where "account required" actually gets enforced, route-wide, but it cannot
+import `@/auth` to do it — that module carries the Prisma adapter, and `proxy.ts` runs on
+the edge runtime, which cannot run Prisma at all. `@/auth.config` is the leaner module
+underneath it (OAuth provider config, JWT callbacks, no adapter), safe on the edge and
+already the thing `@/auth` itself is built from. `isExemptRoute` — `/sign-in` and
+`/scenarios*` need to stay reachable with no session — lives in its own
+`proxy-exemptions.ts` rather than inline in `proxy.ts`, for a narrower reason: a test
+importing `proxy.ts` directly would drag in the whole NextAuth chain just to check which
+paths are exempt, and the exemption list is a pure function that never needed to be next
+to the code enforcing it.
+
+#### Where "required" actually gets enforced, and the build that found the wrong place for it
+
+The obvious place to make `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, and
+`DATABASE_URL` required was `env.ts`'s own Zod schema — it was already the one shared
+validation point, so tightening `.optional()` to required there looked like the entire
+change. It broke every page importing `design-provider.tsx`, which reads `NODE_ENV` off
+that same module. `env.ts` is imported by Client Components, and a browser bundle
+substitutes an unset server-only variable with `undefined` rather than refusing to build —
+so a required-field parse that's perfectly correct on the server throws on every page load
+in the browser, for variables that were never supposed to reach the browser in the first
+place. The schema went back to optional, matching what it had always been, and the actual
+enforcement — throw if any of the four are missing — moved to `auth.config.ts`, which
+`proxy.ts` and `auth.ts` both import and a Client Component never does. One file states
+the shape; a different one carries the guarantee, and the two had looked like the same
+file until a broken build said otherwise.
+
+#### Two persistence paths become one, and the new shape wasn't the first draft
+
+Every design, every in-progress scenario, and every submitted attempt needed to end up in
+Postgres, scoped by `userId`, the way `design/storage/designs.ts` already worked for a
+saved design. The first proposal for scenario continuity invented a new store for it;
+corrected before it was built: in-progress scenario state becomes a `Design` row instead —
+a nullable `scenarioId` column on the existing table, unique on `(userId, scenarioId)`, so
+resuming a scenario is the same upsert-by-key `getScenarioDesign`/`saveScenarioDesign`
+already do for a regular design. Submitted attempts get their own append-only table
+instead, splitting the two the same way the local IndexedDB version already split
+`scenario/storage/attempts.ts` from autosave — continuity is a thing you resume, an
+attempt is a thing you keep. The debounce-and-persist shape underneath both was by this
+point being written a third time (design autosave, scenario continuity, and now this),
+which is exactly the count `CLAUDE.md`'s own DRY rule waits for — `startCloudAutosave`
+is what got extracted, rather than a third hand-rolled copy.
+
+#### Submitting stays free, saving doesn't — and the first pass had that backwards
+
+The plan going in was that submitting a scenario would route through sign-in first. Built
+that way, it was wrong: forcing a redirect the instant Submit is clicked means a visitor
+never sees the one thing most worth seeing before being asked for anything —
+whether their design actually meets the objective. Corrected to the governing rule this
+phase converged on: **account required gates persistence, not interaction.** `submit()`
+always computes and shows a verdict locally, signed in or not; a "Sign in to save this
+attempt" action appears only once the verdict is already on screen, next to it rather than
+in front of it. Accepting that action stashes the just-computed attempt into
+`sessionStorage` through a new `pending-attempt.ts` — the same handoff shape
+`pending-import.ts` used for import-before-signup, deleted a few steps earlier in this
+same phase and immediately needed again for a second flow — then redirects to
+`/sign-in?callbackUrl=...`. On return, the load effect calls `takePendingAttempt()`
+synchronously, not inside a `.then()`, specifically to land ahead of Strict Mode's
+double-invoke the way Phase 8's import bug taught this codebase to worry about: the second
+of two mounts finding nothing left to consume, and silently doing nothing, is the safe
+failure here — the first mount already claimed it.
+
+#### The smaller corrections along the way
+
+`prisma migrate dev` failed with "relation already exists" against a database that
+`prisma migrate status` confirmed was actually healthy — a shadow-database
+inconsistency, not a real schema problem, so the fix was hand-written migration SQL
+applied with `prisma db execute` and recorded into history with
+`migrate resolve --applied`, rather than reaching for `migrate reset` against a database
+that had done nothing wrong. Five test files broke a second way once
+`attempt-provider.tsx` started calling `useRouter()` — every test mounting
+`CanvasProviders` hit Next's "invariant expected app router to be mounted" — fixed once,
+globally, with a `next/navigation` mock in `tests/setup-dom.ts` rather than five local
+ones. And pulling a `"use server"` action chain into `design-provider.tsx` dragged
+`next-auth` itself into those same tests' import graphs, where its own `next/server`
+import fails outside Next's bundler; the fix aliases `@/shared/infra/auth` — this
+project's own module, never the `next-auth` package directly — to a stub, the same
+seam every other impure dependency in this test suite already goes through.
+
+`idb-keyval` came out of the dependency list entirely once nothing imported it anymore,
+not just out of the import graph. The exact test count at this phase's close was never
+recorded on its own — Phase 10 was scoped and built directly on top of the same
+uncommitted tree, so 906, verified at Phase 10's close, is these two phases' combined
+count, not Phase 9's alone. Phase 9 is closed.

@@ -200,3 +200,94 @@ Step 4 surfaced a real bug the design here did not anticipate: seeding `DesignPr
   mechanism — that is team-mode territory, and team mode is still unscheduled.
 - **Inventing capacity numbers.** An imported node's `params` stays sparse, identical to a
   hand-placed one; nothing here estimates `rpsPerReplica` from CPU/memory requests.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 8 — Import from Kubernetes manifests
+
+Every scoped phase was closed, and `ROADMAP.md` named no Phase 8. First stretch of work
+this project picked without inheriting its scope from an earlier phase's own deferral —
+chosen from "Not scheduled"'s bundled "import from a repo, IaC or OTel," and scoping which
+of the three to build was as much the work as building it.
+
+#### The schema had already decided which source, three phases before anyone asked
+
+`NodeInstance`/`Edge` carried a `Provenance` sidecar since Phase 0 — `source: "measured" |
+"derived"`, a staleness timestamp — with a comment that had been sitting there, true and
+unactioned, since the first commit: _"the only states needing storage are the ones that
+arrive from outside — and import is post-v1."_ That sentence, read literally, is the whole
+case for this phase over the other two bundled with it. Kubernetes won out over Terraform on
+two structural facts rather than a preference: the registry ships exactly one component per
+archetype, so resource-to-component mapping is a short lookup table rather than a vendor
+catalog; and a `Service`'s selector resolving to a `Deployment`'s pod labels is a real,
+declared edge, where Terraform mostly states resources and leaves the calls between them to
+inference. OTel — the stronger long-term story, since spans give real traffic numbers a
+manifest set never can — needs trace aggregation this phase had no reason to build first,
+and was left for whenever a second source actually gets plugged into the pipeline this one
+built.
+
+#### The pipeline is four pure functions, and none of them needed a byte of new schema
+
+`parseManifests` reads a `---`-separated bundle through four Zod schemas — `Deployment`,
+`StatefulSet`, `Service`, `Ingress` — never throwing, since a manifest set is untrusted
+input with no build-time gate ahead of it: a document that fails to parse, or parses as a
+kind nothing here reads, is silently absent from the result rather than failing the whole
+upload. `componentIdFor` maps a workload onto one of the seven registry components by image
+hint, with a deliberate asymmetry: a `Deployment` with no recognized image defaults to
+`compute.app_server` — that IS what a Deployment's own Kubernetes semantics claim — while an
+unrecognized `StatefulSet` is left unmapped and reported, because Kubernetes reaches for a
+StatefulSet for stateful workloads in general, and guessing which KIND of stateful thing it
+is from nothing would be exactly the invented archetype invariant 9 rules out. `inferEdges`
+draws a caller → downstream service edge wherever a workload's env var names a Service that fronts
+another workload — a bare hostname or a connection string embedding one, matched by
+substring, deduplicated by pair. `createImportedDesign` assembles the three into a `Design`,
+minting every id through the same `idFactory` parameter `createSeedDesign` already takes,
+and a `now` parameter beside it for the same reason: a `Provenance.at` timestamp is ambient
+state exactly like an unseeded id would be, and passing both in rather than reading a clock
+keeps the whole function deterministic and trivially testable.
+
+The one entry-point question the design doc left open settled itself during this step: which
+workload does the synthesized client connect to. `Ingress` naming a Service is the strong
+signal and wins outright where one exists; absent one, every workload with no incoming
+inferred edge becomes an entry point — nothing else in the set calls it, so something outside
+the upload must be what reaches it.
+
+#### A real bug, and not the one anyone was looking for
+
+`/import` collects a manifest set, runs the pipeline client-side, and — confirmed on a
+preview screen first, since replacing the local draft with no undo is a real cost of getting
+this wrong — either saves a new design (signed in, through `createDesignFrom`,
+`createDesign`'s sibling for a caller-built document instead of a bare seed) or becomes the
+local draft (signed out, the only slot a signed-out session has). Manually testing the
+signed-out path against a live dev server surfaced something the design doc had no way to
+anticipate: the import rendered correctly, and vanished on the very next reload.
+
+`DesignProvider` seeds its store with `useState(() => createDesignStore(design, workload))`
+— the same call `createSeedDesign` has used since Phase 0 — and `startAutosave` persists
+whatever changes the store SUBSEQUENTLY sees, by subscribing to it. A value the store opens
+already holding is not a change; it is what the store was born with. Nothing had ever needed
+to load a document into an existing session before — every other path either seeds fresh
+(draft) or hands the store what the server already sent (an opened cloud design) — so this
+gap had been sitting in working code since the store's own first commit, unreachable for
+exactly the reason `groupFrom`'s `inGroup` comment gave three phases ago: nothing had ever
+called the thing that would have found it.
+
+The fix routes a pending import through `store.getState().load(...)` instead of through the
+store's own construction — which should have been enough on its own, and was not. Effects run
+in declaration order within one commit, and `startAutosave`'s subscription is the SECOND
+effect in this component; calling `load()` synchronously from the FIRST one fires before
+anything is listening, which is the identical bug wearing a subtler disguise. `restoreDocument`
+never hits this, because its own `.then()` callback is inherently asynchronous — it resolves
+strictly after every effect in the commit has already run and subscribed, for free. The fix
+gives the import path that same ordering on purpose, with `queueMicrotask`, rather than relying
+on it by accident the way the pre-existing restore path always had. A second, quieter fix rode
+alongside it: Strict Mode's double-invoke would otherwise race the pending-import branch
+specifically — the first run clears `sessionStorage` and applies the import; the second, finding
+nothing left to consume, would fall through to `restoreDocument` and silently reintroduce
+whatever the draft held before, ahead of the first run's own debounced write ever reaching
+IndexedDB. A single `useRef` flag, scoped to that one branch, is what keeps the two runs from
+touching storage twice.
+
+856 tests, up from 821. Phase 8 is closed.

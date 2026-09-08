@@ -401,3 +401,83 @@ Named here so a reviewer does not read their absence as an oversight.
   and a future scenario that wants to should wait.
 - **A second or third scenario.** One is the proof; more is Phase 4.5's problem or later,
   once the pipeline it exercises is trusted.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 4 — A scenario becomes a loadable problem
+
+`Scenario` had been a complete, unimported schema since Phase 0: title, brief,
+requirements, workload, SLOs, all parsed by nothing. This phase was meant to be wiring.
+Most of it was. The parts that were not are the parts worth writing down.
+
+#### The word that was in the way
+
+Three separate naming problems turned out to be one. `Scene` named the document a user
+draws — a graphics word doing a semantic job, in a codebase whose stated rule is that the
+semantic model carries no renderer state. It also occupied the word the app needed for
+something else, because a scenario is a screen you are on and so are the draft, the menu
+and an open design.
+
+So the document became `Design` and the screens became `Scene`: 243 references across 56
+files, eleven filenames, and the storage names with them. `Scenario` was never at risk —
+it is `scena`, not `scene`.
+
+The migration is the half that would have bitten. Renaming the column moves the bytes and
+not what they say: every stored design carries its own `schema` field, so `Design.parse`
+would have rejected every row written before the rename. Two migrations — `ALTER TABLE
+… RENAME COLUMN`, then a `jsonb_set` rewriting the literal — and the saved row still
+parses. Checked before touching anything rather than after: `migrate dev` wanted a shadow
+database and failed, so both were hand-written and applied with `migrate deploy`, which
+needs none.
+
+`docs/reference/SCHEMA.md` opened with "Four document kinds" over a table whose own last column
+contradicted it — three written by contributors, one by the user in the app. Those are not
+one kind of thing, and "document" now means the `Design` alone.
+
+#### Where the entry point actually went
+
+The gate said the picker would sit beside "new design". It could not: `NewDesignButton`
+lives only on `/designs`, which redirects a signed-out reader to `/sign-in`, so the only
+route to bundled registry content would have been through a login — the thing `CLAUDE.md`
+says must be an explicit decision rather than a side effect.
+
+So the routes split instead. `/scenarios` is public and lists the problems;
+`/scenarios/[id]` opens one as a canvas that is local exactly as the draft is — seeded,
+autosaving to a slot of its own, never writing a row. `?design=` became `/designs/[id]`,
+because a design is a resource rather than a mode of one page, and a design that is not
+yours now 404s instead of quietly rendering the draft. `/` became the way in.
+
+#### The factor of a hundred
+
+`solve()` reports `errorRate` and `availability` as fractions of one; an SLO writes them
+as percent. A comparison that skips the conversion reads `0.02 <= 1` and calls a two
+percent failure rate a pass — green through exactly the collapse the readout exists to
+catch. `engine/slo.ts` converts into the SLO's unit, and a new check on `Slo` pins which
+unit each metric may use, so the conversion is total rather than hopeful.
+
+`costMonthly` reads `not-modelled`, never `pass`. It is the one metric the schema accepts
+and the solver does not report, and a green tick for a number never computed is the
+overclaim this tool cannot afford.
+
+`SolveResult.system.sloResults` was deleted with it — declared in Phase 0, filled with an
+empty array on every solve since. Grading turned out to belong outside the solver, because
+a `Scenario` is not an input to `solve()`, so the field could only ever have stayed empty.
+
+#### What the UI kept teaching
+
+Three defects this phase, all found by looking rather than by testing. A scenario-seeded
+design showed 95/5 in one panel and 5/95 in another, because five readers took the store's
+raw workload instead of the resolved one. A trigger rendered as a plain span on scenarios,
+so there was nothing to click where a control appeared to be. The quest log's collapsed
+chip came out four times the width of its own title, because the detail stays in the DOM
+for the height animation and an auto-width box shrink-to-fits to the max-content of a
+paragraph it is not showing.
+
+`vitest.config.ts` is `environment: "node"`. Nothing here exercises a React tree, and this
+milestone's notes say so twice in its own acceptance criteria. That is the gap this phase
+leaves behind, named rather than fixed: the engine is pure and tests beautifully, the board
+is Pixi and cannot, and the React layer between them has no stance yet.
+
+681 tests, up from 655. Phase 4 is closed.

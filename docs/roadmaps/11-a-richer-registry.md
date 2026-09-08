@@ -266,3 +266,89 @@ from 909.
   group boundary and does not fire on an async one or one stated within the same zone,
   with direct rule tests matching `ownership.crosses-into-datastore`'s own test shape.
 - `pnpm check` is green throughout.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 11 — A richer registry, and the first free rule
+
+Not picked from a backlog. Came out of live competitor research the same day Phase 10
+closed — a walkthrough of another project's actual product rather than the Phase 0
+notes about it, prompted by "anything worth stealing" turning into "what about the rest
+of another project's components." Their canvas palette carries 44 named component types across 9
+categories against this registry's 8, and the honest read mattered more than the count:
+almost none of that 44 is engine breadth. Most of it is a handful of archetypes wearing
+different icons and default numbers, and at least two whole categories — Observability,
+Network — are near-certainly decorative, boxes with no capacity math, there so a diagram
+reads like a real system design answer rather than because the simulator does anything
+with them.
+
+#### The bar, and what cleared it
+
+Rather than port the 44, every candidate had to either fix an existing miscategorization
+or be inferable from a real import signal, with a `caveats` genuinely distinct from every
+existing component sharing its archetype. Five cleared it: `storage.search` (Elasticsearch
+and OpenSearch had been resolving to `storage.nosql`, the same shape of stale mapping
+Phase 10 found and fixed for `postgres`/`mysql`/`mariadb`), `storage.vector` (approximate
+results and no relational structure are a real capacity-curve difference, not a label),
+`compute.worker` (its `ports.in` excludes `client`, so it structurally cannot be an entry
+point the way an app server can), `cache.cdn`, and `net.api_gateway`.
+
+The last two were supposed to be "pick one, pending an archetype question" — does a CDN
+behave like a `proxy` or a `cache`. Resolved by reading the mechanism instead of guessing:
+`cache.redis`'s `hitRate` absorbs a fraction of traffic at the node's own latency and only
+forwards misses downstream (`edge.ts`'s `1 - hitRate` scaling), which is exactly CDN
+behavior, and exactly what a `proxy` archetype has no machinery to do at all. Once that
+was settled, both edge components turned out to be independently justified rather than a
+package deal, so both shipped. Checking the mechanism also surfaced a same-file
+inconsistency worth fixing on its own: `component.ts`'s `Archetype` enum carried an inline
+comment listing CDN under `proxy`, directly contradicting the file's own docblock four
+lines above it, which had already used a CDN as the worked example for why `cache` exists.
+Not a reopened decision — the docblock was already right, the inline comment just never
+agreed with it.
+
+#### A verification that came back negative, and shipped that way
+
+`storage.vector`'s Kubernetes image hints (`weaviate`, `milvus`, `qdrant`, `chroma`) were
+easy — real, observable, commonly self-hosted image names. The OTel side wasn't a shortcut:
+checked against the current semantic-conventions registry the way Phase 10 insisted on for
+`db.system`, and the answer was that no vector database has a registered value at all. The
+enum is documented as extensible — a custom value is allowed — but a custom string carries
+no spec behind its spelling the way every other value in that table does, and guessing one
+would be exactly the invented precision this pipeline already refuses for an unrecognized
+`StatefulSet`. `storage.vector` shipped with no OTel mapping, and the absence is recorded
+as a checked fact in both mapping files' own docblocks, not a gap that looked like an
+oversight.
+
+#### The free rule, and the fixture bug it caught on the way out
+
+`network.cross-zone-sync-call` is the actual headline. `docs/evidence/design-doc.md`'s own moat
+post-mortem, closed at the Phase 9 gate, said flatly that zero rules had ever been added
+as pure data — every one shipped so far needed a schema or engine change to be
+expressible. This one doesn't: `SUGGESTED_GROUP_TAGS` already ships `"trust_zone"`,
+`EdgePredicate.edge.mode` and `.crossesGroup` already exist and already compose, proven by
+`ownership.crosses-into-datastore`. A fourth YAML rule file, nothing else.
+
+Writing its test corpus caught something in the fixture, not the engine. `crossesGroup`
+reads "no zone stated" as different from "zone A" — `groupFrom` returns `undefined` for an
+untagged node, and `undefined !== "zone-a"` is `true`. The first draft left the client node
+untagged while the app server carried a zone, so the client's own edge into it satisfied
+`crossesGroup` on every version of the fixture — trips, repaired, even the same-zone
+case — because that edge alone kept the rule firing no matter what changed downstream.
+`ownership.crosses-into-datastore` never surfaced this: its match also requires landing on
+a datastore, which a client's outbound edge never does, so the same asymmetric-tagging
+case had been sitting untested there too, just masked by a second condition this rule
+doesn't carry. Fixed in the fixture, not the mechanism — every version now puts the client
+in whichever zone the app server is in, so the only crossing edge is the one actually under
+test.
+
+#### One rename, done mid-phase because it was asked for
+
+`doesNot` became `caveats` — the schema field, all thirteen component files, the inspector
+UI, three code comments, and every living doc — on direct request partway through
+authoring the new components. Historical narrative (this log, closed milestone docs) kept
+the old name, since that's what the field was actually called when those phases happened.
+
+Registry: 13 components, up from 8. 13 rules, up from 12. 914 tests, up from 906. Phase 11
+is closed.

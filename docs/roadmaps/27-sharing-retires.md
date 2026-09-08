@@ -238,8 +238,78 @@ After the arc a design lives in a repository, and who owns it is a question for 
 provider — which `git-provider/` already asks, and which has nothing to do with the `userId`
 column on a row that no longer exists.
 
-## What the build found
+## From the devlog
 
-**This is not a reversal of Phase 16's disclosure decision.** That rule — a design's readers
-must not learn who edited it — is untouched. After this phase a design has exactly one
-reader, who is the person who edited it. The rule is not reversed. Its subject is removed.
+Written as the phase happened, absorbed whole.
+
+### Phase 27 — sharing retires, and a design is one person's again
+
+Phase 14 made a design a shared document. This takes it back, and the reason is sequencing
+rather than regret: **Phase 35 has to answer "what does this become in git?" for every read of
+the `Design` row**, roughly a third of those reads are about sharing, and the answer for all of
+them is _gone_. Answering it twice — once as a translation, once as a deletion — is the waste.
+The scoping note from 2026-08-19 made the same argument about repo-connect and was right early.
+
+~1,800 lines out across fourteen files, one Prisma model, two enums, two columns. Nothing new
+was built.
+
+#### The access change is one `where`
+
+`getDesign` widened to `OR: [{ userId }, { collaborators: … }, { visibility: "public" }]`.
+Narrowing it to `{ userId }` IS the security change; the panel, the four Server Actions, the
+permission model, the account lookup and the invite email were the surface that made the
+widening worth having.
+
+`writableBy` went with it, because "you own it" is a thing a `where` says plainly and a helper
+around a single property is a name standing in front of a fact.
+
+#### Scoping got the step order backwards
+
+The plan put the access change first, with the sharing tests failing on purpose. That does not
+compile: `writableBy` is shared by `getDesign` and by the three storage functions the four
+actions call, so narrowing it breaks `actions.ts`, which breaks `share-panel.tsx`. The work runs
+UI → actions → storage → schema, because that is the direction the imports point. A plan that
+reads well and does not build is a plan that was written from the outside.
+
+#### `withAuthors` had no bet in it
+
+Scoping called deleting it "a bet on Phase 38 reviving a non-owner reader", and checking turned
+that up as false. `history.ts` is deleted whole at Phase 35, so the parameter lives one phase
+either way, and Phase 38's reader reads a git history through a pull request rather than calling
+`listHistory`. Keeping it preserved nothing for anybody.
+
+**And it is not a reversal of Phase 16's disclosure decision.** That rule — a design's readers
+must not learn who edited it — is untouched. After this phase a design has exactly one reader,
+who is the person who edited it. The rule is not reversed; its subject is removed.
+
+#### `readOnly` survived and changed meaning
+
+It looked like a sharing concept and is not: `repositories/design/…/page.tsx` sets it from
+`canCommit`, for a repository-backed design whose head could not be resolved. So the prop, the
+store flag, the dispatch refusal and the header branch all stay. What changed is that the
+`View only` badge was the other arm of a conditional whose first arm was the Share button, and
+now stands alone.
+
+#### Three things the tooling found that a person would not have
+
+`check-code-style`'s CS013 caught a comment in `history-panel.tsx` pointing at
+`share-panel.tsx`, which no longer exists — a reader who greps it finds nothing.
+`exactOptionalPropertyTypes` refused a story passing `storage: undefined`, which was not a type
+nuisance but a story that would have passed or failed on Chromium's storage policy. And
+`.env.example` had already predicted its own deletion: "Phase 27 retires the sharing this
+existed to test anyway."
+
+#### The migration, and the one thing that needed a human
+
+`prisma migrate dev` refuses non-interactively when a drop would lose data, so the migration was
+authored with `migrate diff --from-schema` against the committed schema and applied with
+`migrate deploy`. Two foreign keys, two columns, one table, two types, no data step. It dropped
+three collaborator grants and five visibility values, every one a Phase 14 verification fixture.
+
+Then the browser said `The column designs.visibility does not exist in the current database` —
+which was not a defect but a stale process, the trap this project already had written down:
+`migrate deploy` and `generate` do not reach a running `next dev`. After a restart, the design
+opens for its owner with no share control, the history panel still names who made each edit, and
+the one design this developer held a viewer grant on 404s.
+
+---

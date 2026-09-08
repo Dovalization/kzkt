@@ -215,3 +215,105 @@ The merged panel itself stays: it took the flow tracks and the declaration into 
 fixed a ring that showed green on an edge with two findings, and put the panel on the side
 the cards are not. Its declaration section is the honest home for what the chip was trying to
 say.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 44 — the board reads at every distance, and a chip that did not earn its place
+
+Three consequences had been sitting in `docs/evidence/design-doc.md` §2 marked "none of them captured
+yet". This phase closed all three, and the most useful thing it produced was discovering
+that one of them was wrong about its own premise.
+
+#### The starters became systems, and the framing got worse
+
+Widening the registry scenarios was the easy one — it is a file. Four scenarios, real
+branching, coverage from 4 of 14 components to 12. Then the column step went from 240 to
+288 so annotations had somewhere to live, and the row step went with it, and feed's default
+framing dropped from 1.14 to 0.96.
+
+Sixteen percent smaller at rest, for nothing. A chip is offset perpendicular to its edge but
+its text always runs horizontally, so **x is the axis that buys room on both horizontal and
+vertical edges**. The vertical half bought only the shrink. Reverted, framing restored,
+which is the kind of thing you only notice by looking at it.
+
+#### Detail arrives with distance
+
+Three tiers at zoom 0.7 and 1.8, derived rather than chosen: the projection is square-on
+with the focal length cancelling, so one world unit is exactly `zoom` pixels and 11 units of
+type is 7.7px at 0.7. Below that a card keeps its colour, its icon, its meter and its name,
+and drops everything that has to be read.
+
+The name was contested. The first build dropped it and the board became twelve anonymous
+boxes — countable, traceable, unreadable. Identity is the reason to zoom out.
+
+Picking came free by gating `boardShowing`, which already meant "what the board is drawing".
+That is the second time this phase that a thing was cheap because someone had named a seam
+properly.
+
+#### `fanout` and `share` are not one field
+
+I wrote, in an artifact, that they were one coefficient wearing two names — the solver
+multiplies them together, `share: 0.2` and `fanout: 0.2` produce identical load, so the
+split is by intent rather than mechanism. The user read it and said: make them one.
+
+Then I checked. `edgeReach` reads `share` and deliberately not `fanout`, and the source says
+why: _"reach is the probability a request takes this path, and a request that fans out to
+150 calls still took the path once."_ Reach gates the latency walk at `reach > 1 − q`.
+
+One design, solved twice, same 0.005 in each field: **5 rps downstream either way, p99 of
+49.09ms as a share against 94.11ms as a fan-out.** Branching against batching — two
+different systems. Collapsing them makes batching inexpressible, and `ingest.write-path`'s
+`fanout: 0.01` was the correct spelling all along, not the misuse I had called it.
+
+A format change decided on my evidence, reversed by measuring the thing I had not measured.
+
+#### The chip, and why it is not shipping
+
+The first bullet asked the board to draw the document rather than only its status, and named
+the test: a reader who cannot see the fan-out cannot see why the design fails. So I built the
+chip — a pill per edge naming its declared fields, tier-aware, with placement that scored
+candidate positions on overlap area to stay clear of cards.
+
+It works. It is not shipping.
+
+Twenty-nine edges in the corpus declare `fanout`; twenty-five are `1`. The rule already says
+it better — _"One request, several calls, into something loaded"_, plus which lever is
+cheaper. The effect is already drawn: the downstream meter, the edge's own rate. And
+`checkout-fanout.yaml` carries a comment I wrote earlier the same day while widening the
+starters:
+
+> The fan-out is TOPOLOGICAL as well as numeric… Three branches out of `orders` can be seen.
+
+**Step 1 was the fix.** I spent the afternoon building a second one without rereading the
+first. The corpus told me and I did not look.
+
+What the failure left behind is the useful part: **anything worth seeing on an edge already
+raises a rule.** And by the end, one edge had seven surfaces — two discs, a chip, a hover
+panel, a disc tooltip, an inspector panel, an Issues row — which is accretion, not design.
+
+`Edge.label` turns out to already exist in the schema, authored and sparse, read in exactly
+one place and drawn nowhere. `fetch line items` says more than `×3` ever will, and only
+appears where somebody cared enough to name it.
+
+#### The importers were laying everything in one row
+
+Found by feeding the OTel importer a hand-built trace: eleven services, 320 spans. It parsed,
+it derived fan-out from real call counts, and it drew a straight line of twelve nodes —
+because neither importer wrote a `layout`, so `fallbackPosition` put them at `index × 240`.
+
+That function describes itself as _"a safety net rather than a layout engine"_, fine _"for a
+case that should stay rare, and visible enough to notice if it stops being rare."_ It had
+stopped being rare and nobody had noticed, because nobody had imported anything in a while.
+Both importers got a layered placement; the safety net is untouched.
+
+#### Arranging
+
+Align, distribute and arrange-by-flow on a multi-selection — which the inspector previously
+answered by picking the first selected node and describing that one. Every button is a
+`batch` of `move`s, so eleven nodes tidy in one undo. Both commands already existed;
+invariant 8 meant an arrange needed no new mechanism at all.
+
+Align-right aligns right **edges**, not positions. With equal-width cards the wrong version
+is pixel-identical to align-left, which is exactly the sort of bug that ships.

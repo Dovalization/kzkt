@@ -391,3 +391,88 @@ Three new tests in `tests/resolve-fix.test.ts`. 941 tests, up from 938.
   single-`Command` case every earlier rule already took, and the new multi-command case the
   leader bound forces.
 - `pnpm check` is green throughout.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
+
+Also 2026-08-08, straight after 12, picking up the three rules it deferred to "an actual
+re-solve search loop... own future phase."
+
+#### The phase Phase 12 named was not the phase this turned out to be
+
+Phase 12 sorted conjuncts into "declared" and "solved," then assumed everything solved would
+need the same treatment: pick a candidate, re-solve, check, repeat. That assumption did not
+survive reading the actual formulas.
+
+`skewPenalty` reduces to `1 + keySkew × (shardCount − 1)` — a function of two declared
+fields with nothing solved in it at all. `edgeTimeoutRate` is `exceedance(p50, p99,
+timeoutMs)`, a closed-form log-normal survival function. Neither is a fixed-point output.
+Exactly one of the three is: `amplification`, because retried load raising offered load
+raising failure rate raising more retries is the specific cyclic structure Phase 2 built the
+iteration to handle. Everything else that _looked_ solved was a one-way walk, and a one-way
+walk inverts without calling `solve()` twice.
+
+So the axis that matters is **"needs `solve()`"**, not "closed-form versus search" — and
+step 2 sharpened that further. `datastore.hot-partition`'s formula inverted symbolically in
+one shot; `breaker.would-be-tripping`'s did not, because a node's own latency is a
+bounded-queue cap composed with a log-normal survival function, piecewise rather than one
+expression. Both shipped as a **local bounded search over a pure formula** — evaluating
+cheap already-declared arithmetic a handful of times instead of once, never touching
+`solve()`. The phase title undersells its own mechanism slightly, which is recorded rather
+than retitled.
+
+#### Two bugs the work surfaced, neither of them the work
+
+Step 1's first version was wrong by one. Floating-point division landed a leader-bound case
+just short of the exact integer the algebra meant, silently under-provisioning and not
+actually clearing the finding — the failure mode where the fix applies, the number changes,
+and the badge stays. Caught by a test, and fixed with a bounded verification against the
+same closed-form formula: up to four candidate integers, never a re-solve. Every fix in the
+phase carries it now.
+
+Step 2 found a latent one while refactoring step 1 onto shared helpers. `effectiveRps`
+applied `min(replicas, shardCount)` unconditionally, so an unsharded component's capacity
+was capped at one replica's worth forever — `min(replicas, 1)` is `1` however large
+`replicas` grows. `datastore.hot-partition` never exercised it, because `skewPenalty` cannot
+reach its boundary on a `shardCount: 1` node, so the rule structurally excludes the case the
+bug lived in. `breaker.would-be-tripping`'s downstream service can be any archetype, and would have hit
+it on the first ordinary service. Refactoring is what found it: the bug was invisible for as
+long as only one caller existed.
+
+Two small rule corrections rode along in step 2 rather than being fixed separately: a
+needless `all` of two clauses that both live on the same `EdgePredicate` collapsing into one
+edge match, and a `message` suggesting `circuitBreaker.openFraction` — which
+`docs/roadmaps/05-fallbacks.md` had already established does not change the `timeoutRate` the rule
+fires on, making it a suggested action that can never clear its own finding.
+
+#### The one real search, and the preconditions that dissolved
+
+`solve.retry-storm` is the only rule of the thirteen that needs to call `solve()` more than
+once to compute its own fix. It is also the shortest of the three to read, because almost
+everything was already built: `applyCommands` makes the candidate design, `solve()` runs it,
+and `searchCapacity` bisects unmodified from steps 1 and 2. The new code is about ten lines
+reading `amplification` back out.
+
+Neither of the other two fixes' preconditions survived contact with it, and both for the
+same reason. "No downstream wait on the downstream service" existed because a hand-rolled local formula
+cannot walk past one node — a real `solve()` walks the whole graph by construction. "No
+retry on the fixed edge" existed to protect a local formula's fixed-`offeredRps` assumption,
+and retries are the entire reason `amplification` exists as a field; requiring their absence
+would have made the fix inapplicable to every case its own rule fires on. Both guards close
+themselves the moment the mechanism stops approximating.
+
+Monotonicity was the one thing left unverified since the gate, and it is now a test rather
+than an assumption: the same design re-solved at 1, 2 and 3 replicas, asserting
+`amplification` strictly decreases — 2.61 → 2.10 → 1.0005, the last being the asymptotic
+floor once retries are no longer needed.
+
+One case is not tested, and the absence is recorded rather than papered over: "no fix within
+reach" is not constructible for this rule against the current registry, because no shipped
+component exposes a settable `baseErrorRate` and the floor sits well under the rule's
+boundary. The give-up path itself is not unexercised — `datastore.hot-partition`'s own test
+proves the identical shared helper.
+
+941 tests, up from 927. Phase 13 is closed.

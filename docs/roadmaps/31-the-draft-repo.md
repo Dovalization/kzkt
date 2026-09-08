@@ -413,12 +413,87 @@ rather than a nicety.
   commit that says who wrote it is that caller, if the provider's commit API needs to be told
   rather than inferring from the token.
 
-## What the build found
+## From the devlog
 
-**Repository creation goes through a template, and the honest reason is that it gives
-more.** `POST /user/repos` needs `administration: write`, which every installer would then
-read as "repository creation, deletion, settings, teams, and collaborators" — including the
-majority who only ever connect something that already exists. A prefilled `github.com/new`
-costs no permission and hands back a repository that already contains a `kzkt check`
-workflow, where the API hands back an empty one. The CI gate is the wedge, so arriving with
-it wired is the outcome rather than the consolation prize.
+Written as the phase happened, absorbed whole.
+
+### Phase 31 — the draft repo, and a design that commits itself
+
+The phase where the arc's central claim stops being a plan: a design made in KZKT is three files
+in somebody's repository, in commits, and the canvas that edits it writes them.
+
+**Three decisions were taken before anything was built**, which is the part worth keeping. Each
+changed what got built rather than how it was finished, and deciding them against a written plan
+rather than against a half-finished implementation is why none of them had to be undone.
+
+**And one of them was offered with wrong arithmetic.** The cadence options — 10, 20 and 30
+seconds — were priced per COMMIT against GitHub's 500-an-hour secondary limit, and a commit is
+not a request. An atomic three-file commit is three content-generating requests: create tree,
+create commit, move ref, because the Contents API writes one file per commit and three files
+must land together or a reader sees a layout referencing nodes that do not exist. Repriced, 30
+seconds is 72% of the budget and **20 seconds would have been over it**. The slowest option was
+not the conservative one among three workable ones; it was the only one that fits. The choice
+survived the correction, which is luck rather than judgement, and the number is now right for a
+reason that is written down rather than by accident.
+
+**The installation turned out to be the designation.** Scoping said writes go to "a home you
+designated", which implied a preference to store and a step to designate it. Building it showed
+the designation already exists and is stronger than anything this app could record: an App is
+installed on repositories the user chose, with `contents: write`, on a consent screen that said
+so. Inventing a second one would ask somebody to say the same thing twice — the exact move Phase
+29.5 refused about connecting the provider you signed in with. So there is no
+`User.designsRepository`, no migration, and nothing to delete at the demolition. What survives of
+the original worry is the narrow part — committing to the default branch of a real project
+repository — and that is Phase 32's.
+
+**Repository creation goes through a template, and the honest reason is that it gives more.**
+`POST /user/repos` needs `administration: write`, which every installer would then read as
+"repository creation, deletion, settings, teams, and collaborators", including the majority who
+only ever connect something that already exists. A prefilled `github.com/new` costs no
+permission and hands back a repository that already contains a `kzkt check` workflow, where the
+API hands back an empty one. The CI gate is the wedge, so arriving with it wired is the outcome
+rather than the consolation prize.
+
+Four things the build found.
+
+**A repository-backed design has no log positions to compare, so the conflict recovery would
+silently never have run.** The rebase-on-refresh effect gates on `serverTip > persistedThrough`,
+and a design read out of a repository has no history seed — `serverTip` is zero, and the effect
+returned before touching anything. The whole `stale` → refresh → rebase → replay path this phase
+leans on was dead on arrival for the only kind of design that needs it. The two homes count
+differently and now say so: Postgres compares log positions, a repository compares the head sha
+this client last committed against.
+
+**A `"use server"` module may export only async functions.** A pure slug helper sat beside the
+action that used it, and Turbopack refused the build outright — which is how it was found, and
+the fix is better than the original. Path arithmetic is its own pure module now, imported by the
+writer AND by the dialog that shows a design's path before it is written; neither could have
+imported the other, since one is `server-only` and the other is a client component.
+
+**`node:crypto` at module scope broke twenty-three stories at once.** The same shape
+`.storybook/stubs/prisma.ts` exists for: Next strips server-action bodies from the client build,
+Storybook's Vite does not, and every canvas story reaches the commit sink which reaches the
+action. `crypto.randomUUID()` — the Web Crypto global — needs no import and no stub, and is what
+the test suite was already using.
+
+**Axe caught a popover with no accessible name.** Base UI renders a `role="dialog"` and one
+without a name fails; `legend-popover.tsx` had already solved it with `aria-label` and this had
+not. Found by the story suite rather than by review, which is the argument for running axe at
+`error` rather than as a backlog — made again, because it keeps being true.
+
+Phase 20's residue went too. `pendingRemote`, `localRefs` and `lastPersisted` were initialised
+in the store's state object and declared nowhere — three fields allocated on every store and
+read by nothing, survivors of both the multiplayer deletion and the phase named for forgetting
+the room. And `autosave.ts` explained its flush guard **by reference to them**: "a peer's
+previewed command waits in `pendingRemote`". The guard is still correct for a reason nobody had
+written down — what it prevents is a redundant write after a rebase adopted the server's
+document, and after `markPersisted` cleared the log — so it is `onlyWhenLogPending` now, with a
+comment about the thing it actually does.
+
+**Two claims this phase does not make.** The adapter has still never run against GitHub, and
+Phase 30's unverified half is now load-bearing for writes as well as reads. And
+`kzkt/designs-starter` does not exist: the link that points at it is built and correct, and it
+will hand back an empty repository until somebody publishes the template. Both are at the top of
+the milestone rather than in a footnote.
+
+1493 tests and 210 stories. Phase 31 is closed.

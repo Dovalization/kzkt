@@ -344,3 +344,104 @@ alongside the full suite; `pnpm check` stayed green throughout.
 - The preview shows both the metrics delta and which findings clear/appear, before
   anything is committed.
 - `pnpm check` is green throughout.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 12 — Apply a rule's fix, for the rules that can prove it
+
+_Phases 12 and 13 are written up after the fact, on 2026-08-10, from `ROADMAP.md`, the
+milestone docs and the commits — both closed on 2026-08-08 and neither got an entry at the
+time. Everything below is checkable against those; what a contemporaneous entry would have
+added is the dead ends that left no trace, and those are gone. Phase 14 below was logged as
+it happened._
+
+Not a backlog item. `docs/roadmaps/11-a-richer-registry.md` deferred the idea and Phase 12 picked it up the
+same day Phase 11 closed: a Rule finding that previews its own fix as a diff and applies it
+as a real `Command`, rather than only printing a sentence about what to do.
+
+#### The observation that scoped the whole phase
+
+Every rule's `match` is an AND of independent conditions, so flipping any **one** conjunct
+false clears the finding. And when the conjunct you flip is a **declared** field rather than
+solved state, the fix is provably correct without ever calling `solve()` again — nothing
+downstream can move the number you just set.
+
+That one line sorts all 13 shipped rules. Four are free, with no authored data at all
+(`spof.single-instance-store`, `cache.single-instance`, `fanout.into-loaded-dependency`,
+`network.cross-zone-sync-call`) — the clearing value falls straight out of the rule's own
+predicate: `{eq: 1}` means 2, `{gt: 1}` means 1, an enum means the other member. Two more
+need a value from somewhere, because they gate on a field being _absent_ rather than on a
+threshold (`retry.without-timeout`, `sync.no-timeout-into-saturated`). Three gate purely on
+solved state and were left for Phase 13. Three stay prose-only indefinitely — all
+structural, all genuinely ambiguous about which topology change is "the" fix.
+
+The thirteenth is the interesting one. `service.blocked-not-busy`'s real lever sits on a
+downstream node its own `match` never names, so it is not a search problem waiting for a
+bigger hammer — it is a missing mechanism, and saying so was worth more than filing it with
+the search group and discovering that later.
+
+#### `Finding.subjects` looked like the answer and wasn't
+
+The obvious way to point a fix at a field is to reuse what the finding already reports. It
+doesn't work: an edge-kind rule's subjects are only the edge id, even when the match reaches
+into `edge.from.node`. `cache.single-instance`'s finding never names the cache node it is
+actually about. A fix needs its own way to say where the fixable field lives _relative to
+the match_.
+
+The first draft answered that with a separate `target` classifier — `node | edge | fromNode
+| toNode`, filled in by every rule. It collapsed into one concept instead of two: `field` is
+a **path**, spelled exactly the way `EdgePredicate` already nests things in `match`. Bare
+for the ordinary case, dotted (`from.replicas`) only when the value lives on one of an
+edge's endpoints. Five of the six rules write a short string in that slot and one writes a
+longer one; nobody learns a second vocabulary.
+
+Reshaping `cache.single-instance`'s own `match` to avoid even that was considered and
+rejected. It is edge-kind on purpose, so it cannot fire vacuously on a disconnected cache
+with nothing behind it, and an `all` matcher's node-set and edge-set are independent —
+nothing would still tie the qualifying cache to a real outgoing edge. Simplifying a schema
+is not worth reintroducing a bug the rule was deliberately shaped to avoid.
+
+#### The Tier 1b correction, which inverted the value source
+
+The first proposal derived a timeout from the downstream service's **solved** p99. That is wrong, and
+wrong in a way that only shows up if you check it against the conditions the rule fires
+under: these two rules trigger on a _saturated_ downstream service, whose solved p99 is already inflated
+by queueing delay. The derived timeout would have been "however slow it currently is while
+broken" — a number that barely protects the caller at all, computed with great precision.
+
+The value source is the downstream service's **declared** `capacity.serviceTimeMs.p99` instead — its
+healthy service time, sitting on `context.components` with no solve needed. "Comfortably
+exceed how long this call takes when nothing is wrong, then give up" is what a timeout is
+for. The correction also bought something the phase hadn't scoped: with Tier 1b reading a
+declared number, `resolveFix` has no re-solve loop anywhere in it, for either tier.
+
+#### The UI had no pattern to copy, and that was the answer
+
+There is no Dialog or modal pattern anywhere in this codebase — a fact that reads as a gap
+until you notice `blast-radius.tsx` already solves the same problem. A fix preview is a
+counterfactual question in exactly the sense a blast radius is: compute on click, hold it in
+local state, never touch the store until confirmed. `fix-preview.tsx` follows that shape
+rather than inventing one.
+
+Two supporting pieces: `compareFindings()`, the findings-side counterpart to the
+`compareSolves()` that already backed blast radius and design diff, and
+`resolveFixForFinding()`, which lifts `resolveFix` from one subject to a whole finding —
+deduping identical commands (two edges out of the same under-replicated cache resolve to the
+same `setReplicas` twice) and batching distinct ones into a single undo entry.
+
+Verified in the browser rather than only headlessly, per this project's own standard.
+"The checkout that retries itself down" ships a starter design already tripping
+`retry.without-timeout`; apply set both segments' timeout to 36ms — `storage.nosql`'s
+declared p99 of 18 times the rule's margin of 2.0, which also confirms `downstream serviceServiceTime`
+resolved the edge's `to` node and not its `from` — and the findings badge disappeared. The
+badge is the part that matters: the preview agreeing with itself proves nothing.
+
+A rule audit run alongside the scoping found one real defect the same day.
+`sync.no-timeout-into-saturated` had no cross-reference to `solve.retry-storm` despite the
+two co-firing on the most common real shape. Fixed with an explanatory sentence rather than
+a blanket `supersededBy` — they name genuinely different mechanisms, and the first is real
+even with zero retries declared.
+
+927 tests. Phase 12 is closed.

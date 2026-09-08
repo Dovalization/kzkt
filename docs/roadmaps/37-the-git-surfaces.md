@@ -394,3 +394,66 @@ Both are the same family as Step 1's own defect: absence travelling as a non-ans
   and the clause has no second home left to gate on.
 
   The first two above are Step 0's, and are the only ones this narrowed phase has to answer.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 37 (part) — the panel reads git
+
+Narrowed to two steps before a line was written, and the narrowing is the decision worth
+recording. This phase was widened at its own gate from the arc's "the panel reads git" into a
+pass over every git surface — still the right diagnosis, but the wrong next thing to build after
+two demolition phases removed 6,700 lines. A size-L UX pass straight after that is redesign by
+momentum, and half of it touches surfaces `docs/evidence/browser-git.md` leaves open.
+
+The Commits tab is not one of those, which is why it survived the cut: it reads a LIST of
+`{ oid, message, author, timestamp }`, and a working copy that stopped being a git repository
+would produce the same shape. It is also the experiment that record asks for — if a local history
+is worth a surface, git earns more of its keep.
+
+#### The thing that was missing rather than untidy
+
+`workspace/storage/history.ts` has exported `commits` since Phase 32 with nothing reading it. You
+could commit, push, branch and revert, and never see any of it.
+
+Selecting one says what it changed AND what that did: the structural diff through
+`describeChanges` — exported rather than duplicated, so there is one vocabulary for "what
+changed" — and both sides solved. A message says what somebody meant, a diff says what moved,
+and the numbers say whether it helped. No other surface can answer all three.
+
+Both of the phase's open questions were answered on screen rather than in advance. A commit with
+nothing before it says so and shows where the numbers started, because a first commit is not a
+change to anything and rendering a design as additions buries the useful reading. And no cache of
+its own is wanted, because `solve()` is already memoised by input.
+
+#### Three defects, all the same shape
+
+A **story** caught the first: the panel re-read its log on `snapshot.state`, and a repository
+opens `saved` and stays `saved` while its working copy is created — so it read an empty log once
+and never looked again. The binding publishes `head` now, which `refresh` was already resolving.
+
+The **browser** caught the second: a commit that predates the design left the panel on
+"Reading it…" for ever. A repository holds many designs, so a blob can simply be absent, and the
+first version returned silently into a permanent loading state.
+
+And the third was Step 1's own subject, found while verifying Phase 34: opening a design on a
+branch that does not hold it reported **"Could not write to this browser's storage"** — about a
+file that was read and was not there. `readFile` throws; `enqueue`'s catch calls every throw a
+storage failure.
+
+All three are absence travelling as a non-answer. `readFile` returns `undefined` now, the way
+`readFileAt` always did, and absence is a state that beats every other in the precedence —
+"uncommitted" beside a missing file sends somebody to commit something that does not exist. The
+popover offers the branches that DO hold it as buttons, because `switchTo` already existed and an
+offer beats a sentence naming where to go.
+
+#### The cost of narrowing, named
+
+Three tabs — Issues, Timeline, Commits — is exactly the "third account of the same thing" the
+gate objected to. The two-tab shape arrives with the Changes tab, which is deferred, so the
+Timeline stays: retiring it first would leave uncommitted work with no surface but the status
+bar's `*`. The trigger for building Changes is three tabs reading badly, and that will be visible
+within a session.
+
+---

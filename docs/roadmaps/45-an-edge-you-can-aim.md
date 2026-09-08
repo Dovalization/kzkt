@@ -365,3 +365,129 @@ The replica stack question is closed too. It extended the silhouette 12 units ri
 while anchors sat on `nodeBounds`, so a busy node's port appeared to sit ON the stack. The
 stack gave: `renderReplicaStacks` draws the ghosts UNDER the edges, so a busy node no longer
 swallows the lines reaching it.
+
+## From the devlog
+
+Written as the phase happened, absorbed whole.
+
+### Phase 45 — an edge you can aim, and three rules that had to go
+
+The board drew every edge as a bow between two fixed points, `in` on the left and `out` on
+the right, and nothing about that was authorable. The phase was meant to add: four-side
+anchors, a `routes` sidecar, orthogonal wiring, waypoints. Most of what it actually did was
+**delete**, and one of the deletions was a rule the scoping document had itself proposed.
+
+#### The flow had been running backwards for 698 commits
+
+`strokeFlowDashes` walks each dash toward distance zero, so the traffic animation had been
+running target → source on every edge on the board since `f22b073` on 2026-07-31 — the
+commit that introduced flowing edges at all. Every phase from 1 to 44.
+
+It survived because the only mark that states an edge's direction independently is the
+arrowhead, and the arrowhead was drawn at the port anchor with `nodes` added to the world
+after `edges`, so it sat under the port disc on every edge, always. Two errors, each hiding
+the evidence for the other.
+
+No test could have caught it. `strokeFlowDashes` is geometrically correct — the dashes lie
+on the path, the spacing is right — and nothing is wrong except which way time runs, which
+no assertion in 1709 tests asks. The story suite renders a frame, not a sequence. A human
+found it by looking at a board where the arrowhead had become visible for the first time.
+
+**A visual channel that nothing else can contradict will stay wrong indefinitely.** And the
+reasoning that had removed the arrowhead earlier in the same phase was circular: "the
+animation already shows direction" is true only when the animation is right, and the
+arrowhead was the sole check on whether it was. That went into `CLAUDE.md`'s do-not list the
+same day.
+
+#### The archetype table only ever acted by disagreeing with the layout
+
+The scope proposed it and it shipped: `queue` and `stream` pinned to left-in/right-out,
+everything else free. Then the arithmetic — the side is `facing()` filtered by an allowed
+list, so the result differs from the plain facing side **if and only if** the facing side is
+filtered out. When it agrees it is redundant; when it disagrees it overrides where the user
+put the card. No third case, so no softer version either: a bias strong enough to matter is
+the restriction.
+
+Measured before deleting: swapping both entries for all four sides moved zero anchors across
+all three starters. And what it defended does not exist — `render/` keys on archetype in
+exactly two places, which figures a card shows and which icon it gets, so a queue is the same
+rectangle as a service. The anchors were the only thing asserting a shape nothing draws.
+
+The file had also argued against itself three paragraphs above the table: _"`ports` ranks the
+insertion menu; it does not gate the geometry. Invariant 7."_
+
+#### A port carries one direction, not a whole side
+
+"A side has one direction, set by its first edge" was the right rule at the wrong grain, and
+it caused the defect it was meant to prevent: a card whose top already emitted could not also
+receive from directly above, so the arriving edge was pushed onto a horizontal side and
+travelled around the card to reach it.
+
+A port IS a slot, and slots are derived one per edge, so the exclusivity needs no bookkeeping
+at all — an arrival and a departure sharing a side land at different fractions along it. The
+`Map` went, and `candidateAnchors` stopped needing the whole design and a full anchor pass
+just to draw four dots on one hovered card.
+
+#### Waypoints were not the gap
+
+Step 5 was waypoints. Three drags on `feed.read-path` said otherwise: a realistic move routes
+cleanly with no intervention, and dropping a third card onto an already-good route sends the
+middle run through it — which **no side pin fixes**, because neither side is wrong. Mechanical
+rather than editorial, so obstacle avoidance got built and `via` stays in the format, unbuilt.
+
+Building it turned up the reason the router had no freedom in the case that mattered: the
+single-corner L is a **member of the two-turn family**, at the arriving stub's own
+coordinate. Read as its own shape it looked fixed, which is how an edge came to cut through
+the card it was arriving at — the destination card having also been excluded from its own
+obstacle set, by name.
+
+#### Ports: built, measured, reverted
+
+Making the anchor resolver read the registry's declared ports works, and its two consequences
+are not separable from it. Convergence: `feed`'s three calls leave one dot, which with one
+port per direction says nothing more than "this is the out side". And a compromise wherever
+edges disagree, because a port is one place — measured across the corpus, exactly one port
+pays it, and that edge was clean before.
+
+Three lines out of a service means three dots. Three distinct dependencies, each with its own
+`fanout`, `carries`, retry and timeout.
+
+The investigation left one thing worth keeping: **some ports are shared and some are
+enumerated, and the registry cannot say which.** `ledger.queries` is one interface with two
+callers; `orders.calls` is four dependencies. The split follows _who initiates_ rather than
+in/out — `firehose.consume` is an output that behaves like an input. The trigger for
+revisiting it is a component that declares two ports of one direction, which nothing does.
+
+#### And three things that landed after the phase was written up
+
+**Everything reading an edge was walking a different line from the one drawn.** The apex,
+the mark row, the panel side and the mark bounds all took `(start, end)` and nothing else,
+so they computed the pre-anchor shape — out of the right, in through the left — while the
+renderer stroked the routed one. On `checkout.fan-out`'s `orders-ledger` that is a drift of
+**143 world units**, further than a card is tall: every disc and hover target on that edge
+pointed at empty board. The hit test had it half right, passing the two sides rebuilt into a
+fresh object, which dropped `via` and walked the pre-avoidance path.
+
+The fix is one shape — stop reducing `EdgeAttachment` to two points. `hover-target`'s
+`edgeSpan` was resolving the whole attachment and returning `[from, to]`, throwing away
+exactly what it needed.
+
+It is the third instance of this phase's own rule and the cleanest. Nothing on the board
+contradicts a mark's position, so it stayed wrong until somebody looked. The guard against
+the fix silently becoming a no-op is a test asserting the apex is more than a badge radius
+from where the default shape puts it.
+
+**An edge can be named.** `Edge.label` was Phase 44's answer to the chip it dropped — in the
+schema, authored, sparse, drawn nowhere. It draws beside the line rather than on it, because
+the marks own the apex. Authored is the whole argument: the chip drew on every edge because
+it could and said nothing on 86% of them, while a name appears only where somebody typed
+one. The golden diff was exactly four lines — the emitter already knew how to write `label`,
+nothing had ever set one. No new command either: `patchEdge` with `undefined` clears a key,
+and the inverse restores it with no special case.
+
+**`EDGE_STYLE` collapsed, and took the old anchoring path with it.** The constant sat at
+`"orthogonal"` with both arms compiling and nine bow tests permanently skipped. Deleting it
+turned up something better: `edgeAnchorPoint` and `edgeAnchors` were **dead in `src`**, kept
+alive by three tests that were therefore pinning a left/right placement the board does not
+draw — and passing, because both ends were wrong together. `portAnchors` is `outPortKey`
+now, which is what it had become. 183 lines deleted, and no skipped tests left in the suite.
