@@ -227,7 +227,7 @@ full pinning or worse. Whatever one thinks of pinning, half of it is the wrong a
 
 Two secondary facts about pins:
 
-- **There is no witness.** A pinned end is drawn exactly like an automatic one; the only
+- **There is no pin mark.** A pinned end is drawn exactly like an automatic one; the only
   sign is a context-menu row that appears. `scope-slot-control.md` §7 already names this
   and hands it to `docs/UI.md`. It matters more than it looks, because the two kinds of
   edge behave differently under every edit above and the reader has no way to sort them.

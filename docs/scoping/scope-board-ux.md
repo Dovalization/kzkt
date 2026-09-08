@@ -176,6 +176,35 @@ to crowd a board be the one that may.
 **48.4 and 49.1 want the same field** — a cumulative snapped delta on the gesture rather than
 `lastWorld`. They should be one change, which argues for pulling 48.4 into 49.
 
+**Item 1's coordinate question is settled _(2026-09-08)_: normalise once at grab.** Each
+selected node's destination is `snapPoint(origin, step) + snappedDelta`, where `snappedDelta`
+is the grabbed node's snapped travel. The grid is uniform, so a snapped delta preserves every
+relative offset; `snapPoint(origin)` puts each card on the ladder once; and `moveTo` re-snaps
+idempotently rather than converging anything, which is what the "snap the delta" no-op above
+actually ran into. Rigid from the first frame, on the ladder always, and
+`move-command.ts:12-19` keeps its rule intact — nothing bypasses the funnel, so there is
+still no way to write an unquantised coordinate.
+
+The cost is a ONE-TIME deformation of a mixed-phase selection, worth up to half a step per
+card, paid at the first move and inside the same undo as that move. That is the same
+first-principle violation N4a complains about, spent once and visibly, against a version
+spent silently on every drag forever.
+
+**What it leaves to the implementer, and it is not a decision so much as a trap.** With a
+zero `snappedDelta` the formula still reads `snapPoint(origin)`, so a nudge under half a step
+would normalise a selection without moving it — and `nodeDragCommands` skips only the nodes
+already there, so it would dispatch. Normalise on the first frame with a NON-ZERO snapped
+delta, not on the grab.
+
+**Item 2's comparison is settled _(2026-09-08)_: per-pair minimum clearance.** For each
+carried/non-carried pair, compare the clearance at the landing against the clearance at the
+origin, and refuse only a pair that is BOTH under the margin and tighter than it was. That
+grandfathers the two starters authored overlapping and any internally-tight selection — a
+card already at 8 can be put back down at 8 — while still refusing a pair that was clear and
+is not any more. Aggregate overlap was the alternative and it is the wrong shape: summing
+lets a card open a brand-new overlap with B as long as an old one with A happened to ease,
+which is a rule that permits exactly the thing the phase exists to prevent.
+
 ## 4. Phase 51 — an edge that stays where you put it
 
 Independent of 49 and 50. Only item 1 needs 48.
@@ -184,11 +213,11 @@ Independent of 49 and 50. Only item 1 needs 48.
 | --- | -------------------------------------------------------------------------- | ---------------------------------------- |
 | 1   | ~~The bend that vanishes when a neighbour joins the side~~                 | **done 2026-09-07**, the third candidate |
 | 2   | ~~The pin default: a dot means "here", a face means "you choose"~~         | **done 2026-09-08**                      |
-| —   | ~~A witness for a pinned end~~                                             | **deferred 2026-09-07**                  |
+| 3   | A pin mark for a pinned end — board-wide, quiet                            | **re-opened 2026-09-08**, M              |
 | 4   | ~~A starter with authored pins and a bend~~                                | **done 2026-09-07**                      |
 | 5   | ~~A bend off a vertical port was trimmed, never drawn~~                    | **found by 4, fixed 2026-09-07**         |
 | 6   | ~~A straight edge's only handle is its stub, and sliding it draws a spur~~ | **done 2026-09-08**                      |
-| 7   | A grown node lands on a bent edge's corridor                               | observation — decide with 49's margin    |
+| 7   | A grown node lands on a bent edge's corridor                               | **decided 2026-09-08**, S — see below    |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
 waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
@@ -329,11 +358,63 @@ handle is touched. Sliding the one run it offers draws another. Both cards are 1
 24 apart at that point, which is the overlap Phase 49 exists to prevent; fixing the handle
 would leave the line just as wrong. Measured, not fixed.
 
-**The witness is deferred** _(decided 2026-09-07)_. Filling the end disc is XS and answers
-the audit's complaint; it does not answer E13, which asks to see the board's state without
-selecting anything, and that is M. Both are the wrong question now: once a drag stops pinning
-by default, pins become rare and deliberate, and whether rare-and-invisible is a problem is
-something to look at with real boards rather than predict. Re-ask after item 2.
+**Item 7 is decided _(2026-09-08)_: a DECLARED route is an occupant, a generated one is
+not.** `landingSpot` tests cards today; it gains a second test against `design.routes[id].via`
+and nothing else. The line is the one the codebase already draws everywhere: a bend somebody
+placed is a statement the board promised to keep (E10), where a corridor the router chose is
+a thing the router will choose again the moment the board changes — constraining a card with
+it would be letting an automatic answer veto a human one. `isPinned` in `edge-anchors.ts:577`
+is the predicate, and it is already the partition the router itself claims lanes in.
+
+A hard refusal rather than a soft cost, and the reason is that `landingSpot` already has
+somewhere to fall back to: nothing means the palette opens and you place the answer yourself,
+which its own docstring calls "deliberately the same outcome as before rather than a
+refusal". A soft cost has the failure mode the router's placement search already hit — on a
+dense board nothing is clear, so the tie-break stops meaning anything.
+
+**Priced 2026-09-08, and it is cheap: 1.1%.** Across the corpus authored and laid — 272 grow
+directions, four sides on every node of six starters — 108 are refused today because a card is
+already there, and the new test refuses **3 more**. All three are on `checkout.fan-out`, the
+only starter carrying a declared route (2 as authored, 1 after `layeredLayout`). The rule
+costs nothing anywhere else because nowhere else has aimed an edge.
+
+That is the measurement confirming the reasoning rather than merely permitting it: the rule is
+affordable precisely BECAUSE declared bends are rare, and 51.2 has just made them rarer by
+construction — a drag no longer pins, so a `routes` entry is now written on purpose or not at
+all. The number to re-check is not this one; it is whether the rate climbs once people start
+aiming edges deliberately on real boards.
+
+**"Witness" is retired as of 2026-09-08; the thing is a PIN MARK.** It was borrowed from
+formal logic — the object that proves an existential claim — and it only ever lived in these
+working notes; neither `PLACEMENT.md` nor `UI.md` used it, and it stopped a reader to ask what
+it meant, which is the whole case against it. `pin` is what the code already says
+(`isPinned`, `pinEdgeSide`), so the mark is named after the state it attests to. The known
+cost, accepted when it was chosen: the PRODUCT says "aimed" — E13, and the command label
+"aimed the edge's start" — so code and copy stay two vocabularies, and anything user-facing
+keeps saying aimed. Notes written before today keep the old word; nothing new uses it.
+
+**The pin mark is re-opened, at M** _(2026-09-08, reversing the 2026-09-07 deferral, whose own
+trigger was "re-ask once a drag stops pinning by default" — 51.2 fired it)_. The XS was
+filling the end discs a selected edge already draws; it answers the audit's complaint and not
+E13, which asks to see the board's state WITHOUT selecting anything. The M is the story as
+written, and P3 is why it is worth the size rather than a nicety: `PLACEMENT.md` §1 sets P1
+against P2 deliberately and reconciles them in exactly one move — "they are reconciled by
+making the aim VISIBLE (P3) — a pinned end that stays put is only a surprise while I cannot
+tell it is pinned." With no pin mark that reconciliation does not happen, and a board holds two
+kinds of edge that look identical and behave oppositely under every edit.
+
+**The tension it has to resolve, which the decision does not settle.** E13 also asks for a
+QUIET mark — "a thing I look for when I want it, not something that decorates every board I
+open" — and always-on pulls against that, with 50's crest and badges already competing for
+the card's budget. What makes it tractable is the same thing that re-opened it: pins are rare
+now, so a mark on three edges in forty is quiet by arithmetic rather than by styling. Sequence
+it against 50 deliberately for that reason.
+
+**What the deferral got right, and it is the reason the M is now the answer rather than the
+XS:** it predicted that once a drag stopped pinning by default, pins would become rare and
+deliberate. They have. That prediction was filed as a reason to wait; it turns out to be the
+reason the expensive option is affordable, because rarity is what lets an always-on mark stay
+quiet.
 
 ## 5. Phase 50 — the face
 
@@ -422,7 +503,8 @@ an enum — a registry change touching all nineteen files — or the table carri
 ## 7. Sequencing
 
 **Forced:** 48 before everything; within it, item 1 before 2. 48's items 2, 5 and 7 before
-49 — item 5 left that list on the 12-unit margin and came back with the 144-tall card (§2). All three landed 2026-09-07. Nothing is forced within 51, now that its witness is deferred.
+49 — item 5 left that list on the 12-unit margin and came back with the 144-tall card (§2). All three landed 2026-09-07. Nothing is forced within 51; its items 1, 2, 4, 5 and 6 have
+landed, and what is left — the pin mark (3) and the corridor test (7) — depends on neither.
 
 **Chosen 2026-09-07: 48 → 51 → then 49 and 50**, complaint-first. The edges are what prompted
 the audit, 51 is the cheapest of the three, and its last item makes every measurement after it
@@ -436,15 +518,21 @@ That leaves 48 entirely decision-free except for item 2's snapping question.
 
 Six were open; five were settled on 2026-09-07 and recorded where they belong — the margin at
 12 and the splice exception in `PLACEMENT.md`, the count's placement, the status fallback and
-the crest over the top port in `UI.md` §2, and the witness deferred in §4. What is left:
+the crest over the top port in `UI.md` §2, and the pin mark deferred in §4 — since re-opened.
+What is left:
 
 1. ~~**N2 under the new pin rule**~~ — **settled 2026-09-08 with 51.2: the grow paths keep
    the pin.** Measured rather than argued: a top or bottom pull would lose its side on 80% of
    the drops a hand could make, which is not the "usually" the other option needed. §4 has the
    table and `testbeds/pull-versus-facing.ts` produces it.
-2. **Off-ladder coordinates for a selection's followers** (§2, item 4). The only way to keep a
-   selection rigid, and against a rule written to make unquantised coordinates inexpressible.
-   Blocking for that item, which now sits in Phase 49.
+2. ~~**Off-ladder coordinates for a selection's followers**~~ — **settled 2026-09-08:
+   normalise once at grab, and neither horn of the dilemma is taken.** The question assumed
+   the only rigid formulation writes off-ladder coordinates. It does not, because `moveTo`
+   snaps at the funnel and is IDEMPOTENT: send it a destination already on the ladder and it
+   changes nothing. So take each follower's destination as `snapPoint(origin) + snappedDelta`
+   rather than `origin + delta`. Every destination is on the ladder by construction, the
+   funnel needs no escape hatch, and the relative offsets are constant from the first frame
+   on. §3 item 1 has the consequence and the one thing it leaves to the implementer.
 
 ## 9. What the review changed
 
@@ -459,7 +547,7 @@ parts were verified and which were merely written:
   change than described — and a better one, since a provisional design fixes group panels and
   labels for free.
 - **One item is not implementable as written**: the splice under N4.
-- **One item does not satisfy its own story**: the pinned-end witness.
+- **One item does not satisfy its own story**: the pin mark.
 - **Three latent bugs were found in passing**, none of them this work's subject:
   `labelledBounds` pads the wrong side by the wrong constant; Escape mid-drag clears the
   selection while the drag continues; `gesture.moved` is written and never read.

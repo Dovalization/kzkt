@@ -314,18 +314,18 @@ where the row says `node`; the section is in brackets.
 | E9                      | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                             | ✓   |
 | E9, E11                 | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                   | ✓   |
 | E11                     | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]        | ~   |
-| E10, N2                 | a node grown from a port can land on a bent edge's corridor [board-ux §4, item 7]                                          | ~   |
+| E10, N2                 | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]       | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                             | ~   |
-| E13                     | a pinned end is drawn exactly like an automatic one [§3]                                                                   | ✗   |
+| E13                     | a pinned end is drawn exactly like an automatic one — there is no pin mark [§3]                                            | ✗   |
 | E2                      | fixed 2026-09-08 (`32aee26`) — a dot pins its own end, a face pins neither; the pull stops pinning [board-ux §4]           | ✓   |
 | N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its aim, the outside keeps it                                       | ✓   |
 | E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                                                   | ✗   |
-| N4                      | every position is legal; nothing prevents or explains an overlap                                                           | ✗   |
+| N4                      | every position is legal; the refusal rule is decided (per-pair, against the origin) and not built [board-ux §3]            | ✗   |
 | N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                           | ✓   |
 | N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                              | ✓   |
 | N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                                                | ✓   |
-| E13                     | deferred 2026-09-07 — re-ask once a drag stops pinning by default, which it now has (2026-09-08)                           | —   |
-| N4a                     | a selection changes shape when it moves, half a step per drag [node §2]                                                    | ✗   |
+| E13                     | re-opened 2026-09-08 at M, the story as written — 51.2 fired the deferral's own trigger [board-ux §4]                      | —   |
+| N4a                     | repair decided 2026-09-08 — normalise once at grab, then a snapped delta; not built [board-ux §3]                          | ✗   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                        | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                                                            | ✓   |
 

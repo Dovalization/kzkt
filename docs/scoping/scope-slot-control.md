@@ -359,7 +359,7 @@ fix and all of them worth knowing before the first one is reported as new.
 - **An arrange clears every pin** (`arrange-commands.ts:45`). That is the right escape hatch
   and it is silent; the reader who pinned three slots and pressed arrange learns from the
   board. `keepsRoutes` guards a drag and not an arrange.
-- **A pin has no witness.** The only sign that an edge is pinned is a context-menu row that
+- **A pin has no mark.** The only sign that an edge is pinned is a context-menu row that
   appears (`board-context-menu.tsx:282`, "Automatic route"). For a side that was
   survivable, since a pinned side is usually the side the router would choose. A pinned
   SLOT is chosen against the router's own ordering and looks exactly like an unpinned one.
@@ -398,7 +398,7 @@ goes through the release, and the release currently cannot see the dot.
 | Schema and format                                     | `design.ts`, `FORMAT.md` §6.1, `format/document.ts`, golden      | S    |
 | Merge rule                                            | `edge-anchors.ts` (`resolveEdgeAnchors`), `edge-routing.test.ts` | S    |
 | Both releases write `{ side, slot }`; preview pins it | `viewport-controls.ts`, `edge-preview.ts`, `route-commands.ts`   | S    |
-| A witness for a pinned end                            | `graph-layer.ts`, `UI.md`                                        | S    |
+| A pin mark for a pinned end                           | `graph-layer.ts`, `UI.md`                                        | S    |
 
 Tests, in the order they become writable: a solve of the corpus routes byte-identically with
 no pins (the additive proof); `pinEdgeSide` writes and `AUTOMATIC` clears the slot; a pinned
