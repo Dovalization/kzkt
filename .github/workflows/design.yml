@@ -7,7 +7,7 @@
 # open-source decision rests on, tested here rather than described.
 #
 # Scoped to `kzkt/` rather than the repository root on purpose. Discovery is
-# content-based (`docs/FORMAT.md` §2), so a bare run also finds the golden
+# content-based (FORMAT §2), so a bare run also finds the golden
 # fixtures under `tests/format/golden/` — which are corpus, not architecture,
 # and some of them are deliberately broken.
 name: design
@@ -29,7 +29,7 @@ jobs:
       contents: read
       # For the comment below, and nothing more. Reading a pull request's state
       # or authoring a check run would each be a new permission on every
-      # existing installation — `docs/MILESTONE-40.md` finding 3.
+      # existing installation — Phase 40 finding 3.
       pull-requests: write
       # For the SARIF upload below, which is what puts a finding in the
       # repository's security tab rather than only in a log.

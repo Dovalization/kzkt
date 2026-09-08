@@ -80,7 +80,7 @@ Three losses, in order of how expensive they are to retrofit:
 1. **The `Document` is built and thrown away on line 148.** `yaml`'s `Document` nodes
    carry `range: [start, value-end, node-end]` character offsets. The parse that would
    give patch-out its byte offsets already happens; only `.toJS()` discards it. This is
-   the identical argument `docs/MILESTONE-19.md:237-243` makes for retaining source
+   the identical argument `docs/roadmaps/19-the-file-format.md:237-243` makes for retaining source
    positions in the format parser — cheap while the parse is being written, expensive
    once it has consumers.
 
@@ -170,7 +170,7 @@ solve cache key. See §5.1 — this is a live contradiction with the arc's sidec
 **Foreign manifests must use the CST path.** A reviewer looking at a PR that touched
 `spec.replicas: 3 → 6` must see a one-line diff, not a 200-line reflow of a file they
 maintain. The Document API is not good enough for that; the CST API is exactly built for
-it. Zero new dependency either way — the same argument `docs/MILESTONE-8.md` used to pick
+it. Zero new dependency either way — the same argument `docs/roadmaps/08-import-from-kubernetes-manifests.md` used to pick
 Kubernetes over Terraform in the first place.
 
 ---
@@ -422,7 +422,7 @@ directory upload, name retention, and a document index. That is a UI change, an
 
 ### 5.4 Two YAML writers with opposite contracts
 
-`docs/MILESTONE-19.md:211-231` decides our format is **not** comment-preserving, explicitly
+`docs/roadmaps/19-the-file-format.md:211-231` decides our format is **not** comment-preserving, explicitly
 handing surgical writes to this slice for foreign files, and naming the consequence (inline
 `# kzkt-disable` is foreclosed). That is coherent. But it leaves the codebase with
 `design/format/text.ts` emitting fresh text and a patch-out module preserving every byte —

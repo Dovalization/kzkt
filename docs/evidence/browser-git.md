@@ -18,7 +18,7 @@ decisions "without saying so explicitly" — this is the saying-so.
 >
 > Read §4 and the decision at the end with that in mind: every MEASUREMENT here still reproduces,
 > and the conclusion drawn from them does not. `docs/evidence/real-git.md` is the falsification and
-> `docs/MILESTONE-39.5.md` is what was built from it.
+> `docs/roadmaps/39.5-git-is-real.md` is what was built from it.
 
 ## The question
 
@@ -46,7 +46,7 @@ export interface ReplayCommit {
 A message, some file texts, some paths. **No git objects cross the wire.** `localOid` is not
 sent to the provider at all — it comes back so the local side can record what landed.
 
-`docs/MILESTONE-32.md` states the consequence plainly and accepts it: "**a replayed history gets
+`docs/roadmaps/32-the-working-tree.md` states the consequence plainly and accepts it: "**a replayed history gets
 new SHAs.** Nothing in this product compares SHAs across that boundary." An entire ref namespace
 exists to hold the second name — `refs/kzkt/remote/<branch>`, in `working-copy.ts`, whose doc
 comment explains it stores an oid "this repository does NOT have".
@@ -112,7 +112,7 @@ And four defects that exist only because the substrate does:
    `phase-33-branch-push` could be committed to and never pushed. Moved to a ref namespace.
 3. **Opening a design absent from the current branch reports a storage failure** — `readFile`
    throws `ENOENT` and `enqueue`'s catch turns every throw into "Could not write to this
-   browser's storage". Found 2026-08-26; recorded in `docs/MILESTONE-37.md`.
+   browser's storage". Found 2026-08-26; recorded in `docs/roadmaps/37-the-git-surfaces.md`.
 4. **Two tabs on one repository lose each other's commits.** LightningFS holds a cross-tab Web
    Lock, so the filesystem cannot corrupt — but `commit()` is a sequence, not an atom.
    `docs/evidence/scope-browser-storage.md` §1.
@@ -131,7 +131,7 @@ feature.
 **It works.** Phases 32 and 33 verified every path against a real repository, and Phase 34's
 migrated design opens from its provider today.
 
-**Phase 39's merge sounds like it needs git — and does not, yet.** `docs/MILESTONE-32.md`
+**Phase 39's merge sounds like it needs git — and does not, yet.** `docs/roadmaps/32-the-working-tree.md`
 concedes the working copy has no shared ancestry with the remote: "a true merge base is exactly
 what a snapshot does not give." Real history needs the smart-HTTP path or a bulk object fetch,
 deferred. So local git is not providing a merge base today, and the merge argument cannot be
@@ -365,7 +365,7 @@ stronger than it is today.
 > What actually happened is neither arm: a spike found that a proxy could obtain the real objects
 > after all, so the object model earns its place by holding the remote's own commits rather than
 > by fetching more of a fiction. "Retire the fiction" was completed by removing what made it
-> fictional. `docs/evidence/real-git.md`, `docs/MILESTONE-39.5.md`
+> fictional. `docs/evidence/real-git.md`, `docs/roadmaps/39.5-git-is-real.md`
 
 ### First: this record's own cost figure was wrong
 
@@ -486,7 +486,7 @@ browser cannot obtain. **The sha cannot be made true within this architecture.**
 > ~60-line route handler, and `isomorphic-git` clones the real repository into IndexedDB in
 > **1068 ms** with `main` at GitHub's own sha.
 >
-> **Decided and built the same day.** `docs/MILESTONE-39.5.md` — the working copy is a clone, the
+> **Decided and built the same day.** `docs/roadmaps/39.5-git-is-real.md` — the working copy is a clone, the
 > synthetic root is gone, and the sentence in bold above is false of the app as it stands.
 
 That strengthens the decision rather than reopening it: "keep it, retire the fiction" is not a

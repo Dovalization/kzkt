@@ -279,7 +279,7 @@ Nothing here is a decision. But the reading supports one ordering the argument a
 it does.** O7 lets the tool state a fact about async paths it already knows and never says; O6a
 makes the fix its own marquee finding recommends actually do something. Neither moves a settled
 number, so neither needs the sign-off cycle, and both are the kind of defect this project has
-learned it only finds by reading its own output rather than its tests — `docs/MILESTONE-40.md`,
+learned it only finds by reading its own output rather than its tests — `docs/roadmaps/40-propose-from-the-canvas.md`,
 _"a unit test checks that a value is passed through faithfully; it never asks whether the value
 is worth passing."_
 

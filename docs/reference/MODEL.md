@@ -71,15 +71,15 @@ and is listed in the audit.
 
 ### 1.2 What a fleet can absorb
 
-| Choice                                                                                                        | Reason                                                                                                                                                                      | Where                                              |
-| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Reads scale with `replicas`; nothing subtracts for partitioning                                               | a partition is readable from every machine holding a copy                                                                                                                   | `node.ts` `toCapacity`, `scope-sharding.md` §8     |
-| A write is charged `copiesPerShard = max(1, replicas / shardCount)` reads, datastores only                    | a write is applied to every copy; a shard is a unit of serialisation for writes and only writes                                                                             | `node.ts` `writeCostMultiplier`                    |
-| The hottest shard's ceiling is the machine it lives on, `min` against the fleet's total                       | a partition taking most of the traffic gets most of its box; the old form handed it a fraction of the fleet                                                                 | `node.ts` `toCapacity`, `scope-sharding.md` §3     |
-| `hottestShardShare = 1/n + keySkew × (1 − 1/n)`                                                               | at skew 0 the hot shard takes an even share, at 1 everything                                                                                                                | `node.ts` `toCapacity`                             |
-| Cost is `costUnits × replicas`, unaffected by skew                                                            | cost is what is provisioned, not what is reachable                                                                                                                          | `node.ts` `toCapacity`, `docs/MILESTONE-5.md`      |
-| An autoscaling fleet is sized on **offered** load at `targetUtilisation` (default 0.7), floored at `replicas` | a planner asks how many machines this much traffic needs; it cannot see a hot partition or a single writer, which is what lets autoscaling reveal the tier that cannot grow | `node.ts` `scaledReplicas`, `docs/MILESTONE-46.md` |
-| Offered, not served, sizes the fleet                                                                          | scaling on served would hold shedding steady forever                                                                                                                        | `node.ts` `scaledReplicas`                         |
+| Choice                                                                                                        | Reason                                                                                                                                                                      | Where                                                                                |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Reads scale with `replicas`; nothing subtracts for partitioning                                               | a partition is readable from every machine holding a copy                                                                                                                   | `node.ts` `toCapacity`, `scope-sharding.md` §8                                       |
+| A write is charged `copiesPerShard = max(1, replicas / shardCount)` reads, datastores only                    | a write is applied to every copy; a shard is a unit of serialisation for writes and only writes                                                                             | `node.ts` `writeCostMultiplier`                                                      |
+| The hottest shard's ceiling is the machine it lives on, `min` against the fleet's total                       | a partition taking most of the traffic gets most of its box; the old form handed it a fraction of the fleet                                                                 | `node.ts` `toCapacity`, `scope-sharding.md` §3                                       |
+| `hottestShardShare = 1/n + keySkew × (1 − 1/n)`                                                               | at skew 0 the hot shard takes an even share, at 1 everything                                                                                                                | `node.ts` `toCapacity`                                                               |
+| Cost is `costUnits × replicas`, unaffected by skew                                                            | cost is what is provisioned, not what is reachable                                                                                                                          | `node.ts` `toCapacity`, `docs/roadmaps/05-fallbacks.md`                              |
+| An autoscaling fleet is sized on **offered** load at `targetUtilisation` (default 0.7), floored at `replicas` | a planner asks how many machines this much traffic needs; it cannot see a hot partition or a single writer, which is what lets autoscaling reveal the tier that cannot grow | `node.ts` `scaledReplicas`, `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md` |
+| Offered, not served, sizes the fleet                                                                          | scaling on served would hold shedding steady forever                                                                                                                        | `node.ts` `scaledReplicas`                                                           |
 
 **Utilisation is the busiest replica's.** On an unsharded store `(reads + writes × N) / (N ×
 rps)` equals `(writes + reads / N) / rps`: one box taking every write plus its share of the
@@ -334,7 +334,7 @@ A bounded queue cannot hold more wait than its own drain time: at a full queue e
 request waits behind `queueDepth × replicas` requests draining at `nominalRps` — which is
 `queueDepth ÷ rpsPerReplica`, one replica's queue at one replica's rate — so latency plateaus at
 `service + drain` on both quantiles and what grows past that is loss.
-`walk.ts`, `node.ts` `nodeLatencyMs`, `docs/MILESTONE-13.md`.
+`walk.ts`, `node.ts` `nodeLatencyMs`, `docs/roadmaps/13-closedform-capacity-fixes.md`.
 
 **A queue fills at capacity, not at the shed threshold.** `walkNode` reads
 `chargedOffered >= effectiveRps`. This is the M/M/c/K reading: below capacity a wide bounded queue
@@ -390,13 +390,13 @@ falling when shedding starts, which no shipped component reaches.
 
 ### 3.1 Reach and contribution
 
-| Choice                                                                                      | Reason                                                                                               | Where                         |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------- |
-| A cache forwards `1 − hitRate` of a read segment and all of a write segment                 | "a cache does NOT help writes" has been in `cache.yaml` since it was written                         | `edge.ts` `forwardedFraction` |
-| `reach = forwarded × share`, zero when `carries` excludes the segment; fan-out not included | reach is the probability a request takes the path; a request fanning to 150 calls took the path once | `edge.ts` `edgeReach`         |
-| `contribution = served × forwarded × fanout × share × (1 − openFraction)`, one function     | three copies of the product had drifted — an edge off a cache once reported ten times its real load  | `edge.ts` `edgeContribution`  |
-| A breaker's `openFraction` removes load before retries and is asserted, never derived       | a rejected call never attempts; deriving it needs a clock (invariant 1)                              | `design.ts`, `edge.ts`        |
-| `share` absent is 1, not an even split                                                      | every order writes the ledger and calls payments; a split would be a claim nobody made               | `docs/MILESTONE-45.md`        |
+| Choice                                                                                      | Reason                                                                                               | Where                                     |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| A cache forwards `1 − hitRate` of a read segment and all of a write segment                 | "a cache does NOT help writes" has been in `cache.yaml` since it was written                         | `edge.ts` `forwardedFraction`             |
+| `reach = forwarded × share`, zero when `carries` excludes the segment; fan-out not included | reach is the probability a request takes the path; a request fanning to 150 calls took the path once | `edge.ts` `edgeReach`                     |
+| `contribution = served × forwarded × fanout × share × (1 − openFraction)`, one function     | three copies of the product had drifted — an edge off a cache once reported ten times its real load  | `edge.ts` `edgeContribution`              |
+| A breaker's `openFraction` removes load before retries and is asserted, never derived       | a rejected call never attempts; deriving it needs a clock (invariant 1)                              | `design.ts`, `edge.ts`                    |
+| `share` absent is 1, not an even split                                                      | every order writes the ledger and calls payments; a split would be a claim nobody made               | `docs/roadmaps/45-an-edge-you-can-aim.md` |
 
 **Every edge leaving a cache carries misses only.** There is no port on `Edge.from`, so an
 async edge from a cache to a metrics stream sees `1 − hitRate` of the traffic — 300 rps of
@@ -529,25 +529,25 @@ component declaring a zero-width pair, and no shipped scenario contains one.
 
 An `async` edge is off the caller's clock and off its failure; `awaited: true` puts it on both
 exactly as if it were `sync`, by widening the set of edges the walk recurses into and nothing
-else. `docs/MILESTONE-7.md`. Both receive load, retries included.
+else. `docs/roadmaps/07-async-latency-semantics.md`. Both receive load, retries included.
 
 ---
 
 ## 4. Propagation and the fixed point
 
-| Choice                                                                                         | Reason                                                                                                                                                                  | Where                              |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| The iterated state is offered load alone; everything else is derived per round                 | keeps the fixed point well-defined and determinism trivial                                                                                                              | `graph.ts`, `docs/MILESTONE-2.md`  |
-| Iterate rather than sweep topologically                                                        | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                          | `graph.ts`                         |
-| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across segments  | a shedder refuses before saturation; choosing which segment to drop is a feature nobody has built                                                                       | `design-index.ts` `servedFraction` |
-| `queueDepth` is absent from loss                                                               | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue | `design-index.ts`                  |
-| Damping is off (α = 1) until a per-node per-segment sign flip; then 0.5, halving to 0.125      | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5         | `graph.ts`, `docs/MILESTONE-2.md`  |
-| Convergence: relative ε = 1e-4 per node per segment, floor 0.001 rps, on the undamped residual | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                  | `graph.ts` `hasConverged`          |
-| `MAX_ITERATIONS = 64`                                                                          | depth plus a geometric tail                                                                                                                                             | `graph.ts`                         |
-| A cycle's latency iterates: a re-entry reads last round's downstream terms                     | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                | `walk.ts` `CycleSeed`              |
-| Latency has its own settle test, only on cycle nodes                                           | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                        | `graph.ts` `latencyHasSettled`     |
-| Not settled at the cap: `alpha < 1` → oscillating; Δ/total > 1% → growing; else unfinished     | damping only engages on a flip, so its presence at the cap is the oscillation record                                                                                    | `graph.ts`                         |
-| An unsettled cycle's final walk is seeded with nothing                                         | seeds at the cap are a multiple of the cap, not an answer                                                                                                               | `graph.ts`                         |
+| Choice                                                                                         | Reason                                                                                                                                                                  | Where                                     |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| The iterated state is offered load alone; everything else is derived per round                 | keeps the fixed point well-defined and determinism trivial                                                                                                              | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Iterate rather than sweep topologically                                                        | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                          | `graph.ts`                                |
+| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across segments  | a shedder refuses before saturation; choosing which segment to drop is a feature nobody has built                                                                       | `design-index.ts` `servedFraction`        |
+| `queueDepth` is absent from loss                                                               | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue | `design-index.ts`                         |
+| Damping is off (α = 1) until a per-node per-segment sign flip; then 0.5, halving to 0.125      | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5         | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Convergence: relative ε = 1e-4 per node per segment, floor 0.001 rps, on the undamped residual | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                  | `graph.ts` `hasConverged`                 |
+| `MAX_ITERATIONS = 64`                                                                          | depth plus a geometric tail                                                                                                                                             | `graph.ts`                                |
+| A cycle's latency iterates: a re-entry reads last round's downstream terms                     | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                | `walk.ts` `CycleSeed`                     |
+| Latency has its own settle test, only on cycle nodes                                           | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                        | `graph.ts` `latencyHasSettled`            |
+| Not settled at the cap: `alpha < 1` → oscillating; Δ/total > 1% → growing; else unfinished     | damping only engages on a flip, so its presence at the cap is the oscillation record                                                                                    | `graph.ts`                                |
+| An unsettled cycle's final walk is seeded with nothing                                         | seeds at the cap are a multiple of the cap, not an answer                                                                                                               | `graph.ts`                                |
 
 **"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
 `effectiveRps` a `ceil` step function of offered load, a second non-monotone stage. Fifteen
@@ -649,27 +649,27 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 
 ## 7. Limitations, all in one place
 
-| Limitation                                                                                | Declared to the user | On the record before this document                   |
-| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------- |
-| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/MILESTONE-7.md`                   |
-| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                      |
-| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                      |
-| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                      |
-| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                    |
-| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                          |
-| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                      |
-| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                        |
-| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                              |
-| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document            |
-| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                      |
-| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                   |
-| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/MILESTONE-5.md`                                |
-| `queueDepth` is read as two different queues                                              |                      | this document                                        |
-| The derived `c` is a median count                                                         |                      | this document                                        |
-| A fleet is N independent queues, never a pooled one                                       |                      | this document                                        |
-| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                      |
-| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                        |
-| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms |
+| Limitation                                                                                | Declared to the user | On the record before this document                         |
+| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------- |
+| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/roadmaps/07-async-latency-semantics.md` |
+| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                            |
+| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                            |
+| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                            |
+| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                          |
+| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                |
+| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                            |
+| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                              |
+| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                    |
+| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  |
+| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            |
+| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         |
+| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            |
+| `queueDepth` is read as two different queues                                              |                      | this document                                              |
+| The derived `c` is a median count                                                         |                      | this document                                              |
+| A fleet is N independent queues, never a pooled one                                       |                      | this document                                              |
+| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            |
+| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              |
+| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms       |
 
 ---
 

@@ -570,7 +570,7 @@ so the curve's shape is preserved rather than left to drift for free.
 
 ### The fixed point, rebuilt around one state variable
 
-Milestone 2 turned out to already have its design written — `docs/MILESTONE-2.md`, steps 1b
+Milestone 2 turned out to already have its design written — `docs/roadmaps/02-retries.md`, steps 1b
 through 7, formulas and acceptance criteria included, sitting unbuilt. The instruction that
 mattered most going in: pin today's numbers before touching anything. `tests/solver-parity.test.ts`
 did that — the chain at five traffic factors, a cache scene, a capped cycle, six decimal places
@@ -714,7 +714,7 @@ the check passed everything. A guard that silently never fires is worse than no 
 
 ### The plan was wrong twice, and writing the test is what found it
 
-`docs/MILESTONE-3.md` claimed single-pass `supersededBy` _avoids_ the cycle problem a fixed
+`docs/roadmaps/03-rules.md` claimed single-pass `supersededBy` _avoids_ the cycle problem a fixed
 point would have. It does not — two rules each saying "the other one covers it" suppress each
 other under either scheme, and the problem they were both written to report goes unreported.
 Single-pass buys termination and nothing else. The guard moved to where rules enter the
@@ -1804,7 +1804,7 @@ time. Everything below is checkable against those; what a contemporaneous entry 
 added is the dead ends that left no trace, and those are gone. Phase 14 below was logged as
 it happened._
 
-Not a backlog item. `docs/MILESTONE-11.md` deferred the idea and Phase 12 picked it up the
+Not a backlog item. `docs/roadmaps/11-a-richer-registry.md` deferred the idea and Phase 12 picked it up the
 same day Phase 11 closed: a Rule finding that previews its own fix as a diff and applies it
 as a real `Command`, rather than only printing a sentence about what to do.
 
@@ -1942,7 +1942,7 @@ long as only one caller existed.
 Two small rule corrections rode along in step 2 rather than being fixed separately: a
 needless `all` of two clauses that both live on the same `EdgePredicate` collapsing into one
 edge match, and a `message` suggesting `circuitBreaker.openFraction` — which
-`docs/MILESTONE-5.md` had already established does not change the `timeoutRate` the rule
+`docs/roadmaps/05-fallbacks.md` had already established does not change the `timeoutRate` the rule
 fires on, making it a suggested action that can never clear its own finding.
 
 ### The one real search, and the preconditions that dissolved
@@ -3536,7 +3536,7 @@ Phase 35 left one kind of design. This gives it one kind of address.
 **Next requires a catch-all to be the last segment of a route.** A project path is two or more
 segments and nests arbitrarily on GitLab; a design name nests at any depth. Two variable-length
 paths cannot both be route segments — which is not a preference and not a thing that can be
-designed around. It is why `?design=` existed at all: `docs/MILESTONE-30.md` records it as the one
+designed around. It is why `?design=` existed at all: `docs/roadmaps/30-the-provider-port.md` records it as the one
 place "a design is a resource, not a mode" bends.
 
 So making the design a real route means putting a separator inside one catch-all, and the choice
@@ -3813,7 +3813,7 @@ where the tab is open, the button is on screen, and the working tree is not yet 
 
 Waiting for the button to be **enabled** rather than present fixes it, and that is almost
 certainly the right shape for the two Changes-tab stories I dropped. They are recorded as a gap
-in `docs/MILESTONE-38.5.md` rather than quietly missing, with the caveat that the diagnosis around
+in `docs/roadmaps/38.5-one-panel-for-git.md` rather than quietly missing, with the caveat that the diagnosis around
 them was taken on a machine that was lying.
 
 ### Not done
@@ -4247,7 +4247,7 @@ paragraph.
 
 ### The deletions went further than the scope predicted
 
-The table in `docs/MILESTONE-39.5.md` listed the machinery that exists because commits cannot be
+The table in `docs/roadmaps/39.5-git-is-real.md` listed the machinery that exists because commits cannot be
 sent as commits. Three more things turned out to be on that list without being named.
 
 **`forkPoint`** existed because a branch the remote lacks has no parent to build on. Pushing to it
@@ -4442,7 +4442,7 @@ nothing else covers — a repository that exists here and on no server — and i
 property is a filter; the sections are locations now.**
 
 No cache and nothing to invalidate, which is what keeps this clear of the merged listing
-`docs/MILESTONE-30.md` rejected: that needed an index of every host's repositories and webhooks to
+`docs/roadmaps/30-the-provider-port.md` rejected: that needed an index of every host's repositories and webhooks to
 keep it true, and this is a join on an id between a list the server just fetched and a directory
 listing from the disk under this tab.
 
@@ -4505,7 +4505,7 @@ the fixture rather than in the file that first needed it.
 
 ## Phase 39, reopened — the merge base that could not exist
 
-`docs/MILESTONE-39.md` has a section called **"The constraint, proved before scoping"**. It says
+`docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md` has a section called **"The constraint, proved before scoping"**. It says
 there is no merge base and there cannot be one, and it was right when it was written: the working
 copy's history was snapshots and a push REPLAYED commits through the provider API under new shas,
 so the two lines shared no commit by construction. Everything the phase built follows from that —
@@ -4957,7 +4957,7 @@ it, 6,489 → 13,212 → 26,403 → 52,644. It was one trip round the loop times
 cap allowed — a step count wearing a millisecond's label, and I had written it into
 `solver-parity.test.ts` as a measurement.
 
-**Both are the shape `docs/MILESTONE-40.md` already records**: a unit test checks that a value is
+**Both are the shape `docs/roadmaps/40-propose-from-the-canvas.md` already records**: a unit test checks that a value is
 passed through faithfully, never whether the value is worth passing. Neither was findable by the
 suite. One was findable by reading the product's own advice against its code, and the other by a
 reviewer asking what happened to the numbers.
@@ -5049,7 +5049,7 @@ different API with different error bodies. Phase 39.5 deleted seven of them — 
 copy became a real clone, every one became something git already does over a protocol identical
 on both providers.
 
-`docs/MILESTONE-29.5.md` recorded the consequence the day it landed: _"there is one method and
+`docs/roadmaps/29.5-a-second-git-provider.md` recorded the consequence the day it landed: _"there is one method and
 git answers the rest."_ Nobody re-sized the table. That is the same shape as the stale statuses
 swept the day before — an estimate describing a codebase that no longer exists, sitting where
 somebody would plan from it.

@@ -264,7 +264,7 @@ entry node reports its whole workload served at 0ms and every SLO metric asks ho
 fared. **Two retractions**, and both came from checking a claim against this repository's own
 record. `checkout.fan-out` showing four of its eight nodes was a restored attempt, not a framing bug,
 and the store was one query away the whole time. And "scenarios pass on arrival" is not a defect at
-all: `docs/MILESTONE-4.5.md` tabulates what each starter _holds to_ and gives the reason — a first
+all: `docs/roadmaps/04.5-the-submission-gate.md` tabulates what each starter _holds to_ and gives the reason — a first
 draft that failed its own p99 at 1× "makes 'it has held for a year' a lie". The method failures are
 worth more than the findings were. And **what the comparison actually
 settled**: their vocabulary and content win, ours wins interrogation and reproducible grading, and

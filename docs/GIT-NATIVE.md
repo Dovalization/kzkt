@@ -37,14 +37,14 @@ decision below flows from that call.
 
 ### Identity and storage
 
-| Decision                                                                                                                     | Consequence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Forge account required; magic link retires**                                                                               | GitHub OAuth (then GitLab) is the identity                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| **The canvas comes before the provider** _(added 2026-08-20)_                                                                | A signed-in user reaches the board immediately, on a design that lives in the browser session until "Save to a repository" gives it a home. Needs no invariant-12 change: its own test asks whether the tool works across a reload with no account, and both halves fail. `docs/MILESTONE-29.md`                                                                                                                                                                                                                               |
-| **Everything migrates to repos** — no app-hosted mode survives                                                               | Invariant 12 reverses a second time; see below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| **Drafts, shape A — AMENDED 2026-08-20: the provider is your disk. REOPENED the same day: whether you bring the disk**       | The repository is one the user picks. **Whether KZKT can also create one is open again and deferred to Phase 31** — creating needs `administration: write`, which every installer would see including the majority connecting an existing repository, and a prefilled `github.com/new` with a `template_name` is a third option that costs no permission and returns a repo with the CI gate already wired. `docs/MILESTONE-29.md`. "Push" is still a retarget; shape B (KZKT-hosted git bundles) stays deferred, not rejected |
-| **Postgres deleted.** Prisma, `compose.yaml`, `pnpm dev:up`, the test database, the migrations — all of it                   | JWT sessions with no Auth.js adapter; a thin KV layer remains for App refresh tokens, webhook dedupe, and a rebuildable designs-index cache                                                                                                                                                                                                                                                                                                                                                                                    |
-| **Multiplayer deleted.** Presence, cursors, locks, relay, the realtime route, the local realtime server, and Redis with them | One concurrency model — git's. The provider is the collaboration layer. It was live for nobody (`REDIS_URL` unset in production). The reconnect-replay machinery survives, repurposed as the branch-moved-externally refresh                                                                                                                                                                                                                                                                                                   |
+| Decision                                                                                                                     | Consequence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Forge account required; magic link retires**                                                                               | GitHub OAuth (then GitLab) is the identity                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| **The canvas comes before the provider** _(added 2026-08-20)_                                                                | A signed-in user reaches the board immediately, on a design that lives in the browser session until "Save to a repository" gives it a home. Needs no invariant-12 change: its own test asks whether the tool works across a reload with no account, and both halves fail. `docs/roadmaps/29-the-forge-identity.md`                                                                                                                                                                                                                               |
+| **Everything migrates to repos** — no app-hosted mode survives                                                               | Invariant 12 reverses a second time; see below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| **Drafts, shape A — AMENDED 2026-08-20: the provider is your disk. REOPENED the same day: whether you bring the disk**       | The repository is one the user picks. **Whether KZKT can also create one is open again and deferred to Phase 31** — creating needs `administration: write`, which every installer would see including the majority connecting an existing repository, and a prefilled `github.com/new` with a `template_name` is a third option that costs no permission and returns a repo with the CI gate already wired. `docs/roadmaps/29-the-forge-identity.md`. "Push" is still a retarget; shape B (KZKT-hosted git bundles) stays deferred, not rejected |
+| **Postgres deleted.** Prisma, `compose.yaml`, `pnpm dev:up`, the test database, the migrations — all of it                   | JWT sessions with no Auth.js adapter; a thin KV layer remains for App refresh tokens, webhook dedupe, and a rebuildable designs-index cache                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **Multiplayer deleted.** Presence, cursors, locks, relay, the realtime route, the local realtime server, and Redis with them | One concurrency model — git's. The provider is the collaboration layer. It was live for nobody (`REDIS_URL` unset in production). The reconnect-replay machinery survives, repurposed as the branch-moved-externally refresh                                                                                                                                                                                                                                                                                                                     |
 
 ### Destinations — a design's home is a set, not a repository _(added 2026-08-20)_
 
@@ -79,7 +79,7 @@ different requirement.
   authorises (identity) and installs (repositories) in two separate consents, and only the
   first happens at sign-in. A connection therefore carries a CAPABILITY — `identity` or
   `repos` — and "connected, no repositories yet" is the honest first state rather than "not
-  connected". `docs/MILESTONE-29.5.md`.
+  connected". `docs/roadmaps/29.5-a-second-git-provider.md`.
 
 Consequence for Phase 29, which assumed one credential: `token.forge` becomes a keyed set,
 refresh becomes per-provider, and **connecting a second provider is not a sign-in** — Auth.js
@@ -183,7 +183,7 @@ one thing.
   cause of that was **unquantised float coordinates**, not co-location. Rounding at the format
   boundary makes a trivial drag produce no diff at all, which is a better fix than collapsing a
   file. The `linguist-generated` collapse is the loss, and it is on the record.
-  `docs/MILESTONE-31.5.md`.
+  `docs/roadmaps/31.5-one-file.md`.
 
 - **`schema: sdc/design@1`** with migrations shipped in the loader forever. Files in
   user repos never die; an old CLI meeting a newer file fails by name. The dormant
@@ -203,7 +203,7 @@ one thing.
   repository in the browser** — `isomorphic-git` over a filesystem, with objects, refs and
   branches — because the alternative was conflating saving with committing, which is what forced
   Phase 31's automatic commits, its debounce, and the WIP-versus-checkpoint machinery on top.
-  `docs/MILESTONE-32.md`.
+  `docs/roadmaps/32-the-working-tree.md`.
 
   **Re-examined 2026-08-26, and the record is `docs/evidence/browser-git.md`.** Nothing is reversed: it
   is evidence, an argument and a recommendation, opened because local designs turned out to be
@@ -221,7 +221,7 @@ one thing.
   2026-08-26.)_ CORS on a git endpoint is the SERVER's policy, and a self-hosted GitLab, Gitea
   or Gogs is configured by the customer's own admin — so on a self-hosted host the wire
   protocol is not foreclosed by anything here, it is merely unbuilt. It is worth naming
-  because of where the two open questions meet: `docs/MILESTONE-29.5.md` §"A self-hosted
+  because of where the two open questions meet: `docs/roadmaps/29.5-a-second-git-provider.md` §"A self-hosted
   provider needs a host" leaves an enterprise GitLab behind a VPN unreachable from a
   serverless function, and **the browser is inside that VPN while the server is not**. The one
   deployment shape where the API path is hardest is the one where the wire protocol is
@@ -276,7 +276,7 @@ one thing.
   ambiguously either. Rule and solver changes become semver events — the existing
   sign-off discipline, promoted to contract.
 - **CI failure policy**: errors fail the build, warnings annotate, configurable.
-  Confirmed as the default; specified in `docs/MILESTONE-23.md`, including where
+  Confirmed as the default; specified in `docs/roadmaps/23-kzkt-check.md`, including where
   suppression lives — a config file, not a comment in the design YAML.
 
 ## Rejected, and why
@@ -383,8 +383,8 @@ stops the move relocating `store.ts` and `reconcile.ts` two phases before they a
 The estimate was made when `GitProviderPort` had eight methods, so a second provider meant a
 second implementation of reading files, listing trees, creating branches and writing commits.
 Phase 39.5 turned every one of those into something git already does over a protocol identical on
-both providers, and `docs/MILESTONE-29.5.md` recorded the consequence at the time — _"there is one
-method and git answers the rest."_ Built 2026-08-31; see `docs/MILESTONE-43.md`.
+both providers, and `docs/roadmaps/29.5-a-second-git-provider.md` recorded the consequence at the time — _"there is one
+method and git answers the rest."_ Built 2026-08-31; see `docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md`.
 
 ### Runs in parallel
 
@@ -442,7 +442,7 @@ now does.
   designs-index cache with repo-connect. When the first lands, the direction is Upstash over
   HTTP rather than `ioredis` over TCP — a Vercel function and a long-lived TCP connection are
   a poor pair, which is why Phase 20 deleted `redis.ts` outright rather than re-pointing it.
-  `docs/MILESTONE-29.md`.
+  `docs/roadmaps/29-the-forge-identity.md`.
 - **Whether magic-link accounts can be migrated at all.** They own designs, Auth.js links
   accounts by provider, and they have no provider identity. There may be no path, in which case
   the answer is an explicit data-loss decision rather than an oversight.
@@ -456,7 +456,7 @@ now does.
   It also settled the credential itself: **a GitHub App rather than the OAuth App**, because
   an OAuth App writing to a private repo needs the `repo` scope, which grants every
   repository the user can reach. An App is installed per repository. And as the scoping note
-  predicted, it dissolved the KV question above. `docs/MILESTONE-29.md`.
+  predicted, it dissolved the KV question above. `docs/roadmaps/29-the-forge-identity.md`.
 
 - ~~**Invariant 12's interim text.**~~ — **resolved 2026-08-20: a design has exactly one home at
   a time.** Postgres until it is migrated, the provider afterwards, never both; a design's home
@@ -464,7 +464,7 @@ now does.
   the alternative and was declined, because it is the hybrid this document already rejected as
   "the sync-bug factory the substrate avoids". The clause lands as invariant text **with Phase
   31's code**, not with the demolition — the wording is the decision rather than the paperwork
-  after it. `docs/MILESTONE-31.md`.
+  after it. `docs/roadmaps/31-the-draft-repo.md`.
 - ~~**Whether `DesignDiff.impact` should exist.**~~ — **no; deleted 2026-08-19.** Phase 38
   composes structure and impact where it renders them, as `design-diff.tsx` already does.
   Embedding a solved block in the structural differ would make `design/diff.ts` import the
@@ -487,7 +487,7 @@ now does.
   minute, which is accepted on git's own framing — uncommitted work is lost work — and paid for
   by the three things that ship with it: a checkpoint that commits on demand, `dirty` as a
   visible state, and a flush on teardown and `visibilitychange`. **At this cadence those are
-  acceptance criteria rather than polish.** `docs/MILESTONE-31.md`.
+  acceptance criteria rather than polish.** `docs/roadmaps/31-the-draft-repo.md`.
 - **Whether an account is still required once the work is local.** _(Raised 2026-08-21 by
   Phase 32.)_ Invariant 12's own test asks whether a store would let somebody "use the tool
   across a reload without ever having an account", and **a git repository in the browser would**

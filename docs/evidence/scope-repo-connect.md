@@ -4,7 +4,7 @@ Dated 2026-08-19. Read-only investigation against the tree at `e9f3d4e`. This is
 **scoping note, not a milestone**: it proposes a decomposition, states dependencies with
 their direction, and reports what the code says that `docs/GIT-NATIVE.md` does not.
 
-> **SUPERSEDED IN PART, 2026-08-20 — read `docs/MILESTONE-30.md` first.**
+> **SUPERSEDED IN PART, 2026-08-20 — read `docs/roadmaps/30-the-provider-port.md` first.**
 >
 > Phases 22, 25, 29 and 29.5 landed after this was written, and four of the eight
 > contradictions in §4 are dead: **§4.2** (repo creation — reopened and deferred to Phase 31),

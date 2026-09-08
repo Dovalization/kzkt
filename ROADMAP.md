@@ -78,7 +78,7 @@ Boots to an empty dark board whose grid converges to a real vanishing point.
 
 **Goal:** drop a client, an app server and a database on a canvas, turn traffic
 up, and watch the database saturate. No retries, no rules, no AI, no scenarios.
-Full task breakdown and acceptance criteria in `docs/MILESTONE-1.md`.
+Full task breakdown and acceptance criteria in `docs/roadmaps/01-the-thing-runs.md`.
 
 | Step                                                   | State |
 | ------------------------------------------------------ | ----- |
@@ -145,7 +145,7 @@ than being built as a feature.
 
 This was the most differentiated work in the project.
 
-Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-2.md`.
+Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/02-retries.md`.
 
 | Step                                             | State |
 | ------------------------------------------------ | ----- |
@@ -181,7 +181,7 @@ Six rules, not sixty. Severity-ranked, collapsed by default, plus two explicit
 interrogation modes — what breaks if this dies, and where is my bottleneck at
 10x. Rules push, interrogation pulls; a tool with only the first is a linter.
 
-Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
+Full task breakdown, decisions and acceptance criteria in `docs/roadmaps/03-rules.md`.
 
 | Step                                            | State |
 | ----------------------------------------------- | ----- |
@@ -199,7 +199,7 @@ Full task breakdown, decisions and acceptance criteria in `docs/MILESTONE-3.md`.
 
 **Phase 3 is closed.** All eleven steps built, and the check that closes it —
 does a finding say anything the board did not already say, or is it decoration —
-answered yes on 2026-08-02. Recorded in `docs/MILESTONE-3.md` and `DEVLOG.md`.
+answered yes on 2026-08-02. Recorded in `docs/roadmaps/03-rules.md` and `DEVLOG.md`.
 
 The rule format needed almost nothing invented — `Rule`, `Matcher`,
 `NodePredicate` and `EdgePredicate` have been complete Zod schemas since Phase 0
@@ -241,7 +241,7 @@ reasoning in `CLAUDE.md` rather than as a gap.
 ### Phase 4 — A scenario becomes a loadable problem
 
 **Closed 2026-08-05.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-4.md`.
+`docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md`.
 
 Narrower than this phase's name once promised. A picker seeds a fresh scene from a
 `Scenario`'s workload; its SLOs grade live against `solve()` output, the same way team
@@ -273,7 +273,7 @@ quietly redefine what it shipped.
 ### Phase 4.5 — The submission gate, and an exercise set
 
 **Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-4.5.md`.
+`docs/roadmaps/04.5-the-submission-gate.md`.
 
 Findings are withheld while you work a scenario; you submit; you get a verdict against its
 SLOs and against your own last attempt. Plus an exercise set to spend it on — which needs
@@ -352,7 +352,7 @@ full list, including what it cost.
 ### Phase 5 — Fallbacks, breakers, and what it costs
 
 **Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-5.md`.
+`docs/roadmaps/05-fallbacks.md`.
 
 Cost is the axis a free competitor does not have: 53 replicas is a very
 different decision at a given monthly spend. It is also where overclaiming would
@@ -397,7 +397,7 @@ take the write off the device's clock) cost as differently as they perform.
 ### Phase 6 — Group authoring
 
 **Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-6.md`.
+`docs/roadmaps/06-group-authoring.md`.
 
 `Group` (called `Container` when this phase was first scoped) had been schema-only since
 Phase 0: `NodePredicate.inGroup` and `EdgePredicate.crossesGroup` were implemented by the
@@ -436,7 +436,7 @@ square-on reversal (2026-08-03) made a tilted floor plane inexpressible on its o
 ### Phase 7 — Async latency semantics
 
 **Closed 2026-08-06.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-7.md`. Landed ahead of Phase 6 — nothing between the two required a
+`docs/roadmaps/07-async-latency-semantics.md`. Landed ahead of Phase 6 — nothing between the two required a
 particular order, and this one's scope turned out to be as small as it looked.
 
 An async edge was invisible to the latency and failure walk entirely, unconditionally —
@@ -459,7 +459,7 @@ next to what it pairs with, not in isolation.
 ### Phase 8 — Import from Kubernetes manifests
 
 **Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-8.md`. The first phase without a pre-existing scope to inherit — every
+`docs/roadmaps/08-import-from-kubernetes-manifests.md`. The first phase without a pre-existing scope to inherit — every
 phase through 7 was named by an earlier phase's own deferral or by the original product
 sketch, and this one was picked fresh from "Not scheduled" below, once that list stopped
 naming anything else more pressing.
@@ -470,7 +470,7 @@ scheduled" bundled together — a repo, IaC, OTel — Kubernetes manifests were 
 honest slice: the registry's seven components are a small enough surface that resource
 mapping is a lookup table, `Service` selectors give real structural edges Terraform mostly
 doesn't, and `yaml` was already a dependency. Terraform, OTel and source analysis all stay
-explicitly out of scope for this phase — see `docs/MILESTONE-8.md`'s own list.
+explicitly out of scope for this phase — see `docs/roadmaps/08-import-from-kubernetes-manifests.md`'s own list.
 
 `createImportedDesign(idFactory, now, manifestText)` parses a manifest bundle, maps each
 `Deployment`/`StatefulSet` onto one of the seven registry components (an unmapped workload
@@ -493,7 +493,7 @@ nothing had, before this. `DEVLOG.md` has the full account.
 ### Phase 9 — Account required, and the end of local-only mode
 
 **Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-9.md`. Direct implementation of the invariant 12 reversal above, not a pick
+`docs/roadmaps/09-account-required.md`. Direct implementation of the invariant 12 reversal above, not a pick
 from "Not scheduled" — the strategic reasoning is ADR-003; this
 phase is the "how."
 
@@ -513,10 +513,10 @@ free — an immediate forced redirect the moment Submit is clicked would have co
 the visitor. Signing in is offered explicitly once the verdict is showing, as a "Sign in to
 save this attempt" action, and bridges the attempt across the OAuth round trip the same way
 `pending-import.ts` bridged import → creation before it was deleted in steps 2–3. Every item
-in `docs/MILESTONE-9.md`'s "Done when" list is verified, including that `idb-keyval` is gone
+in `docs/roadmaps/09-account-required.md`'s "Done when" list is verified, including that `idb-keyval` is gone
 from the codebase entirely — not just unimported, removed as a dependency.
 
-All four gate questions in `docs/MILESTONE-9.md` are confirmed (2026-08-07). Two rest on one
+All four gate questions in `docs/roadmaps/09-account-required.md` are confirmed (2026-08-07). Two rest on one
 governing rule — **"account required gates persistence, not interaction"** — scenarios stay
 reachable signed out, narrower than before, as a stateless unsaved preview rather than the
 local-draft continuity IndexedDB currently provides; share links, once built, will be
@@ -530,7 +530,7 @@ already split them from local autosave, and for the same reason.
 ### Phase 10 — Import from OpenTelemetry traces
 
 **Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-10.md`. Picked from "Not scheduled" the same way Phase 8 was — the two
+`docs/roadmaps/10-import-from-opentelemetry-traces.md`. Picked from "Not scheduled" the same way Phase 8 was — the two
 were bundled together there from the start ("Import from a repo, IaC or OTel"), and Phase
 8's own doc named OTel as "the stronger long-term story and the wrong first bet," worth
 returning to once the Design-construction pipeline existed. It does now.
@@ -553,10 +553,10 @@ observed-below-capacity traffic never measured. What a trace export actually, ho
 gives that Kubernetes manifests can't: real edges from observed calls rather than declared
 config, and real per-edge fanout ratios — `Edge.fanout`'s first `measured` provenance
 entries. Capacity, replica counts, and workload volume all stay out of scope, for reasons
-`docs/MILESTONE-10.md` states plainly rather than glossing over.
+`docs/roadmaps/10-import-from-opentelemetry-traces.md` states plainly rather than glossing over.
 
 Two corrections surfaced and fixed during implementation, both recorded in
-`docs/MILESTONE-10.md` rather than silently patched: `kubernetes-import/component-mapping.ts`
+`docs/roadmaps/10-import-from-opentelemetry-traces.md` rather than silently patched: `kubernetes-import/component-mapping.ts`
 had `postgres`/`mysql`/`mariadb` all resolving to `storage.nosql`, stale since before
 `storage.sql` existed as its own component — fixed there too, so Phase 8's importer and
 Phase 10's don't disagree about the same image names. And the first `db.system` value
@@ -564,7 +564,7 @@ table was recollection flagged as unverified in its own comment; checked against
 current OpenTelemetry semantic-conventions registry, which had renamed `db.system` to
 `db.system.name` with several values moved to a `<vendor>.<product>` pattern — the fix
 reads both the old and current attribute keys and value vocabularies rather than assuming
-every export already speaks the latest spelling. Every item in `docs/MILESTONE-10.md`'s
+every export already speaks the latest spelling. Every item in `docs/roadmaps/10-import-from-opentelemetry-traces.md`'s
 "Done when" list is verified, including the three corpus fixtures step 5 named: a clean
 multi-service chain, an unrecognized `db.system`, and a partial capture — a span whose
 parent falls outside the batch — exercising invariant 6 end to end.
@@ -572,7 +572,7 @@ parent falls outside the batch — exercising invariant 6 end to end.
 ### Phase 11 — A richer registry, and the first free rule
 
 **Closed 2026-08-07.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-11.md`. Not picked from "Not scheduled" — this one came out of a live
+`docs/roadmaps/11-a-richer-registry.md`. Not picked from "Not scheduled" — this one came out of a live
 competitive walkthrough of another project on 2026-08-07, the same day Phase 10
 closed. another project's canvas palette carries 44 named component types against this registry's 8;
 read closely, almost none of that is engine breadth, and at least two of its categories
@@ -602,7 +602,7 @@ said had never happened once in eight rules. Doesn't reopen registry-as-moat —
 data-only rule after the claim was already dropped is a data point, not a reversal — but
 worth having on record given how flatly that post-mortem stated the opposite.
 
-Three corrections along the way, all recorded in `docs/MILESTONE-11.md` rather than
+Three corrections along the way, all recorded in `docs/roadmaps/11-a-richer-registry.md` rather than
 silently made: `doesNot` was renamed to `caveats` across the schema, all thirteen
 component files, the inspector UI and every living doc, mid-phase, on direct request;
 `src/registry/component.ts`'s `Archetype` enum carried an inline comment listing CDN under
@@ -614,13 +614,13 @@ match against, so none was guessed.
 
 A larger, related idea from the same conversation — a Rule finding carrying a `Command` it
 can preview as a diff and apply on confirm — is explicitly not this phase; it touches the
-Command system and findings UI, not the registry, and is noted in `docs/MILESTONE-11.md`
+Command system and findings UI, not the registry, and is noted in `docs/roadmaps/11-a-richer-registry.md`
 for its own gate.
 
 ### Phase 12 — Apply a rule's fix, for the rules that can prove it
 
 **Closed 2026-08-08.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-12.md`. The idea `docs/MILESTONE-11.md` deferred, picked up the same day:
+`docs/roadmaps/12-apply-a-rules-fix.md`. The idea `docs/roadmaps/11-a-richer-registry.md` deferred, picked up the same day:
 a Rule finding that can preview its own fix as a diff and apply it as a real `Command` on
 confirm, rather than only printing a sentence about what to do.
 
@@ -694,7 +694,7 @@ findings badge disappearing rather than by the preview alone.
 ### Phase 13 — Closed-form capacity fixes, and the one rule that needs to search
 
 **Closed 2026-08-08.** Full task breakdown, decisions and acceptance criteria in
-`docs/MILESTONE-13.md`. Picks up the three rules Phase 12 deferred to "an actual re-solve
+`docs/roadmaps/13-closedform-capacity-fixes.md`. Picks up the three rules Phase 12 deferred to "an actual re-solve
 search loop, no static conjunct available... own future phase" —
 `breaker.would-be-tripping`, `datastore.hot-partition`, `solve.retry-storm` — the same day
 Phase 12 closed.
@@ -712,7 +712,7 @@ that actually needs to call `solve()` more than once to compute its own fix.
 Two small, unrelated defects surfaced scoping `breaker.would-be-tripping` and are folded into
 its step rather than fixed separately: its match is a needless `all` of two clauses that both
 live on the same `EdgePredicate` and collapse into one `kind: edge` match, and its message
-suggests asserting `circuitBreaker.openFraction` — which `docs/MILESTONE-5.md` already
+suggests asserting `circuitBreaker.openFraction` — which `docs/roadmaps/05-fallbacks.md` already
 established does not change the `timeoutRate` this rule actually fires on, so the suggested
 action can never clear the finding it's attached to.
 
@@ -782,7 +782,7 @@ constructible for this rule against the current registry (no component exposes a
 ### Phase 14 — Permissioned designs, and sharing to an account
 
 **Closed 2026-08-10.** Full task breakdown, decisions and acceptance
-criteria in `docs/MILESTONE-14.md`. Comes off the "Not scheduled" list below, where it read
+criteria in `docs/roadmaps/14-permissioned-designs.md`. Comes off the "Not scheduled" list below, where it read
 "Sharing a design _to_ an account, as opposed to via a link" — the only entry naming this
 axis. A design stops being strictly single-owner: the same `/designs/[id]` URL opens for an
 invited viewer or editor, and for anyone at all once its owner sets it public.
@@ -873,7 +873,7 @@ declined: it portals unconditionally, so it cannot be a grid child at all.
 
 ### Phase 15 — Undo becomes an inverse command
 
-**Scoped and closed 2026-08-11.** Full breakdown in `docs/MILESTONE-15.md`. Not a feature —
+**Scoped and closed 2026-08-11.** Full breakdown in `docs/roadmaps/15-undo-becomes-an-inverse-command.md`. Not a feature —
 a refactor that turns `undo` from a cursor move over a replayed log into what every other
 mutation already is: a forward `Command`, appended once. `history` becomes append-only;
 `cursor` and branch-truncation go away.
@@ -950,7 +950,7 @@ mid-phase; `canonicalDesignForm` stands in its place.
 
 ### Phase 16 — Document history: persisted, authored, revertible
 
-**Scoped and closed 2026-08-11.** Full breakdown in `docs/MILESTONE-16.md`. Depends on
+**Scoped and closed 2026-08-11.** Full breakdown in `docs/roadmaps/16-document-history.md`. Depends on
 Phase 15.
 
 Two mechanisms, deliberately not one. **Undo is personal** — Ctrl+Z touches your own commands,
@@ -1002,7 +1002,7 @@ collaborators.
 
 ### Phase 17 — Presence, live cursors, and one editor per node
 
-**Scoped 2026-08-11, closed 2026-08-14.** Full breakdown in `docs/MILESTONE-17.md`. Depends on
+**Scoped 2026-08-11, closed 2026-08-14.** Full breakdown in `docs/roadmaps/17-presence.md`. Depends on
 15 and 16. The realtime half of the plan Phase 14 came from.
 
 Two people open the same `/designs/[id]` and see each other work: cursors at 5Hz drawn in Pixi,
@@ -1073,7 +1073,7 @@ which surfaced as an overlap bug the moment a context menu could reorder anythin
 
 ### Phase 18 — Issues and Timeline, in a panel at the bottom
 
-**Shipped 2026-08-19.** Full breakdown in `docs/MILESTONE-18.md`.
+**Shipped 2026-08-19.** Full breakdown in `docs/roadmaps/18-issues-and-timeline.md`.
 
 The findings list stops being a popover hanging off a header button and becomes an **Issues** tab in
 a panel along the bottom of the board, beside **Timeline** — the editor's arrangement, and the one
@@ -1111,7 +1111,7 @@ which is what put the teaching within reach of a keyboard at all.
 
 ### Phase 19 — the file format, which is public API
 
-**Built 2026-08-19/20, at the gate.** Full breakdown in `docs/MILESTONE-19.md`; the format
+**Built 2026-08-19/20, at the gate.** Full breakdown in `docs/roadmaps/19-the-file-format.md`; the format
 itself is `docs/reference/FORMAT.md`, which outlives the milestone and is the thing to read before
 changing what a file says.
 
@@ -1142,7 +1142,7 @@ directory at all.
 
 ### Phase 20 — multiplayer comes out
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-20.md`.
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/20-multiplayer-comes-out.md`.
 
 Presence, live cursors, one editor per node, the WebSocket route, the local realtime server
 and Redis — all deleted. Thirteen files and roughly 3,150 lines of source, nine test files and
@@ -1172,7 +1172,7 @@ hottest stores in the app, where a regression in undo must not be attributable t
 
 ### Phase 21 — the document forgets the room
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-21.md`.
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/21-the-document-forgets-the-room.md`.
 
 The surface Phase 20 left inert: `locks` nothing populated, a `pendingRemote` queue nothing
 enqueued to, a held-node tint drawn from a permanently empty map. Roughly 1,400 lines out of
@@ -1201,7 +1201,7 @@ filtering the held out of its move.
 
 ### Phase 22 — the engine moves into a package of its own
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-22.md`.
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/22-the-engine-moves-into-a-package.md`.
 
 `simulation`, `registry`, `scenario`, `design` and the registry corpus relocate to
 `packages/kzkt/`, which carries Apache-2.0 while the root carries AGPL-3.0. After this,
@@ -1224,7 +1224,7 @@ contradicted each other; the acceptance criterion is the half that was right. Th
 `src/storage/design/` and `src/storage/scenario/` now.
 
 Three questions were filed for the gate and all three were inputs to step 0 — the failure
-`docs/MILESTONE-19.md`'s postscript named, made again. Answered in the milestone.
+`docs/roadmaps/19-the-file-format.md`'s postscript named, made again. Answered in the milestone.
 
 The fence moved with the code and was checked the same day by a deliberate violation, per
 the standing convention. Two repo-wide rules had to learn the new shape: vitest's `node`
@@ -1234,7 +1234,7 @@ is for.
 
 ### Phase 23 — `kzkt check`, and the engine goes out into the world
 
-**Built 2026-08-20, short of the publish.** Full breakdown in `docs/MILESTONE-23.md`.
+**Built 2026-08-20, short of the publish.** Full breakdown in `docs/roadmaps/23-kzkt-check.md`.
 
 The wedge. `kzkt check` discovers designs in a repository, solves them and reports what the
 rules say — with no account, no credentials and no network. Three commands (`check`, `fmt`,
@@ -1271,7 +1271,7 @@ running the bundle from a directory with no KZKT checkout reports a real finding
 
 ### Phase 29 — the forge identity
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-29.md`. It settles the two
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/29-the-forge-identity.md`. It settles the two
 questions the scoping pass left open, and one of them dissolves the other exactly as that
 note predicted.
 
@@ -1320,7 +1320,7 @@ the guard.
 
 ### Phase 27 — sharing retires, and a design is one person's
 
-**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-27.md`. ~1,800 lines out across 14
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/27-sharing-retires.md`. ~1,800 lines out across 14
 files, one Prisma model, two enums, two columns. Phase 14 made a design a shared document; this takes it back, so the
 phase that moves designs into git has one owner to move rather than a many-to-many grant to
 translate.
@@ -1355,7 +1355,7 @@ which the magic link's retirement at Phase 25 left behind.
 **Built 2026-08-26. Closed 2026-08-30, because its subject went at Phase 36** — Postgres, the
 three databases, the migration step and the four Prisma packages, and with them the thing this
 script read from. A deadline that has passed is not an open item. Full breakdown in
-`docs/MILESTONE-34.md`. The
+`docs/roadmaps/34-out-of-postgres.md`. The
 designs in the table become designs in git repositories, with their history intact. All four
 replay exactly. One is worth a remote — `KZKT realtime path` — and it is held on disk rather
 than pushed, because a migrated design should be READ on the board before its history goes
@@ -1398,7 +1398,7 @@ history is legible needs a new surface. `git log` answers the second meanwhile.
 
 ### Phase 35 — designs leave the table
 
-**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-35.md`. Every design lives in a git
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/35-designs-leave-the-table.md`. Every design lives in a git
 repository; the `designs` and `design_history` tables are gone, and with them the last storage
 model that is not git. About 4,900 lines out across four steps.
 
@@ -1424,13 +1424,13 @@ and `history-timeline.tsx` are 750 lines about reading it and go too, because Ph
 decided the Timeline retires and Commits becomes the history. Nothing is lost — the commits are
 real, and `git log` reads them.
 
-**Entry gate passed.** `docs/MILESTONE-34.md` made the migration's own check a prerequisite of
+**Entry gate passed.** `docs/roadmaps/34-out-of-postgres.md` made the migration's own check a prerequisite of
 this phase rather than of 37, and `KZKT realtime path` is on its provider repository with its 52
 commits, opened and read on the board.
 
 ### Phase 36 — Postgres goes, and the container with it
 
-**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-36.md`. The last database left:
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/36-postgres-goes.md`. The last database left:
 identity is the Git provider account, sessions stay JWT, and `pnpm dev:up` no longer exists.
 Setup is `pnpm install && pnpm dev`, with no service to start first.
 
@@ -1466,7 +1466,7 @@ machine, read off `docker compose ps` rather than the file.
 ### Phase 37 — the git surfaces, and the one that is missing
 
 **Both steps closed 2026-08-26; the deferred half shipped at Phase 38.5 four days later**, at
-the trigger this phase set for itself. Full breakdown in `docs/MILESTONE-37.md`.
+the trigger this phase set for itself. Full breakdown in `docs/roadmaps/37-the-git-surfaces.md`.
 A repository-backed design has a Commits tab — message, author, when, short oid, and selecting
 one says what it changed and what that did to the numbers. And a design that is not on the branch
 HEAD is on says so, and offers the branches that hold it, instead of reporting a storage failure
@@ -1507,7 +1507,7 @@ loudly on a page with no control that resolves it.
 bottom panel is where git is read and written, and the status bar is an indicator.** Committing
 moves to a Changes tab beside Issues and Commits; the status bar keeps its marks and loses its
 controls. **The Timeline goes** — git already names exactly two states, committed and not, and a
-session log is a third account of the same thing, which `docs/MILESTONE-32.md` refused by name.
+session log is a third account of the same thing, which `docs/roadmaps/32-the-working-tree.md` refused by name.
 Undo is untouched; what goes is a view of it. `/designs` becomes the one door and `/workspace`
 redirects to it. A commit's diff is structural AND solved, which reinstates what Phase 19
 deleted — that went because nothing wrote it, and something writes it now.
@@ -1518,7 +1518,7 @@ have.
 
 ### Phase 38 — one address for a design
 
-**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-38.md`. Every design moved under
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/38-one-address-for-a-design.md`. Every design moved under
 `/designs`, the word "workspace" left the URLs, and a design's address stopped being a query
 string.
 
@@ -1549,7 +1549,7 @@ being parseable from the URL alone.
 
 **Not a merge of the two lists.** `/designs` shows what this browser holds and, separately, which
 servers you can reach; a server's repositories are one click away at `/designs/<host>`.
-`docs/MILESTONE-30.md`'s reason for not merging the DESIGN lists — a merged one needs an index
+`docs/roadmaps/30-the-provider-port.md`'s reason for not merging the DESIGN lists — a merged one needs an index
 cache and the webhooks to invalidate it — is untouched.
 
 **Reopened 2026-08-27: the branch joins the address.** The milestone shipped an address that
@@ -1575,7 +1575,7 @@ with no account.
 
 ### Phase 40 — propose from the canvas, and the gate says what changed
 
-**Scoped 2026-08-28. Not built.** Full breakdown in `docs/MILESTONE-40.md`. The spine's next
+**Scoped 2026-08-28. Not built.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. The spine's next
 after 39 — `docs/GIT-NATIVE.md` calls it 38, and that number was spent on the address phase, so
 the arc's 40–43 are labels rather than positions now.
 
@@ -1607,7 +1607,7 @@ without a poll and is not a third account of the same subject.
 
 ### Phase 39.5 — git is real
 
-**Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-39.5.md`; the evidence is
+**Closed 2026-08-27.** Full breakdown in `docs/roadmaps/39.5-git-is-real.md`; the evidence is
 `docs/evidence/real-git.md`. Net −1658 lines, and `GitProviderPort` is down from eight methods to one:
 `listRepositories`, because which repositories an installation grants is the only thing here
 that git cannot answer. The working copy becomes a clone, commits are sent as commits, and the sha
@@ -1655,7 +1655,7 @@ the reopened section are in the tree: `findMergeBase`, `toChangeset`, replay fro
 `isDisjoint` for the second provable sentence. The constraint below — "there is no merge
 base and there cannot be" — was falsified by Phase 39.5, which is the phase that came after it: the
 working copy clones instead of snapshotting and the push sends a packfile instead of replaying, so
-the two histories share commits and `findMergeBase` returns one. `docs/MILESTONE-39.md`'s last
+the two histories share commits and `findMergeBase` returns one. `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`'s last
 section has the four steps and what a real divergence changed about them, and the headline is not a
 new answer. **It is that replay stops depending
 on the tab** — `replayOntoTheirs` replays the SESSION's command log, a reload empties it, and
@@ -1676,7 +1676,7 @@ differently, 1 are only in theirs". A working copy whose file will not parse is 
 the parse happens before the binding that could fetch a good version mounts — which is not new and
 is written down where it was found.
 
-**Built 2026-08-27.** Full breakdown in `docs/MILESTONE-39.md`, which has what the build changed —
+**Built 2026-08-27.** Full breakdown in `docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md`, which has what the build changed —
 one guard, `hasReplayable()`, because replaying an empty history onto theirs IS take-theirs and
 would have said `0 replayed, 0 dropped` while discarding a version somebody chose to keep. The
 spine's next after 38, and reachable now for a reason 38.5 created: a sync button is a thing somebody presses, so the
@@ -1732,7 +1732,7 @@ rather than a guess.
 
 ### Phase 40 — propose from the canvas, and the gate says what changed
 
-**Built and closed 2026-08-30.** Full breakdown in `docs/MILESTONE-40.md`. Steps 1 and 2 shipped;
+**Built and closed 2026-08-30.** Full breakdown in `docs/roadmaps/40-propose-from-the-canvas.md`. Steps 1 and 2 shipped;
 Step 3 declined at scoping and still declined. The Defend-versus-Discover concern it was scoped
 under cleared when Phase 44 closed all three of `docs/DESIGN.md` §2's consequences.
 
@@ -1771,7 +1771,7 @@ this goes public.
 
 ### Phase 43 — the provider port grows its second adapter
 
-**Built and closed 2026-08-31.** Full breakdown in `docs/MILESTONE-43.md`. GitLab repositories
+**Built and closed 2026-08-31.** Full breakdown in `docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md`. GitLab repositories
 list. **The arc sized this `L` and it came in `S`**, because the thing it was large for stopped
 existing two phases earlier: `docs/GIT-NATIVE.md`'s spine table was written when
 `GitProviderPort` had eight methods, and Phase 39.5 deleted seven of them. Nobody re-sized the
@@ -1797,12 +1797,12 @@ that do not exist, while two files carrying the marker were unlisted. That is `C
 it. `BD003` is the guard against a repeat.
 
 **Not verified against a live GitLab account.** The shapes are read from the documented v4 API
-and parsed narrowly, so a changed field fails naming itself. `docs/MILESTONE-40.md`'s rule
+and parsed narrowly, so a changed field fails naming itself. `docs/roadmaps/40-propose-from-the-canvas.md`'s rule
 applies: where the only witness to a value is the running product, budget for looking at it.
 
 ### Phase 46 — the three numbers the sizing claim was sequenced behind
 
-**Built 2026-08-31. Closed 2026-08-31.** Full breakdown in `docs/MILESTONE-46.md`. The entry
+**Built 2026-08-31. Closed 2026-08-31.** Full breakdown in `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md`. The entry
 above retired "not a sizing tool" and ended with a sequence rather than an announcement;
 this is that sequence, built the same day. `Edge.networkMs` prices a hop, `serviceTimeP50Ms`
 / `serviceTimeP99Ms` let a measured tail be stated rather than invented, and `Node.autoscale`
@@ -1835,14 +1835,14 @@ store was measured and the app server guessed says so on its face.
 **One shipped scenario reads worse and it is truthful.** `checkout.fan-out` at 16× goes from
 86.1% errors to 96.5%, because `orders` had been an accidental load shedder at 160% and
 scaling it sends `records` from 76k to 149k offered. Signed off deliberately rather than
-tuned away — `docs/MILESTONE-46.md` §4 has the argument.
+tuned away — `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md` §4 has the argument.
 
 **`p50` is the one of the three that did not move**, still overstated 15–73% by the M/M/1
 factor, still in the safe direction, still feeding occupancy rather than the timeout rate.
 
 ### Phase 45 — an edge you can aim, and three rules that had to go
 
-**Built 2026-08-29. Closed 2026-08-30.** Full breakdown in `docs/MILESTONE-45.md`. An edge's shape is a
+**Built 2026-08-29. Closed 2026-08-30.** Full breakdown in `docs/roadmaps/45-an-edge-you-can-aim.md`. An edge's shape is a
 thing the design says now — automatic by default, overridable where it is wrong — and most of
 the work was **deleting** rules rather than adding them, one of which the scoping document had
 itself proposed.
@@ -1898,7 +1898,7 @@ compile. `portAnchors` still hardcodes left/right on a board where nothing draws
 
 ### Phase 44 — the board reads at every distance, and a chip that did not earn its place
 
-**Built 2026-08-28/29. Closed 2026-08-30.** Full breakdown in `docs/MILESTONE-44.md`. Closes all three
+**Built 2026-08-28/29. Closed 2026-08-30.** Full breakdown in `docs/roadmaps/44-the-board-reads-at-every-distance.md`. Closes all three
 consequences `docs/DESIGN.md` §2 had marked _"none of them captured yet"_ — and the first of
 them by disproving its own premise.
 
@@ -1943,7 +1943,7 @@ it and orders **by stability**.
 
 ### Phase 38.5 — one panel for git, and a status bar that only reports
 
-**Closed 2026-08-27.** Full breakdown in `docs/MILESTONE-38.5.md`. Phase 37's deferred half,
+**Closed 2026-08-27.** Full breakdown in `docs/roadmaps/38.5-one-panel-for-git.md`. Phase 37's deferred half,
 built at the trigger it set for itself: _"three tabs reading badly, visible within a session."_
 
 **The Timeline was the odd tab, and only the Commits tab could reveal it.** It reset on reload —
@@ -2009,7 +2009,7 @@ unhandled rejections rather than a failing test.
 
 ### Phase 33 — the workspace: several repos, and push
 
-**Closed 2026-08-26.** Full breakdown in `docs/MILESTONE-33.md`. Phase 32 shipped local
+**Closed 2026-08-26.** Full breakdown in `docs/roadmaps/33-the-workspace.md`. Phase 32 shipped local
 branches and shipped push as the tail of `commit()`, and never joined the two. Scoping found
 four defects, all in one direction — **git's account of where work is and the app's account of
 it are two accounts**:
@@ -2064,7 +2064,7 @@ is put in it.
 
 ### Phase 32 — the working tree: git in the browser
 
-**Closed 2026-08-25.** Full breakdown in `docs/MILESTONE-32.md`. A real repository in the
+**Closed 2026-08-25.** Full breakdown in `docs/roadmaps/32-the-working-tree.md`. A real repository in the
 browser — `isomorphic-git` over `LightningFS` over IndexedDB — and with it the deletion the
 phase existed for: Phase 31's debounce, floor, `wip:` messages and WIP-versus-checkpoint
 split are gone, because all of them were scaffolding around a missing filesystem. There is
@@ -2094,7 +2094,7 @@ storage let somebody use the tool across a reload with no ACCOUNT — is untouch
 
 ### Phase 31.5 — one file, and a design that is one
 
-**Shipped 2026-08-23.** Full breakdown in `docs/MILESTONE-31.5.md`. Inserted before Phase 32
+**Shipped 2026-08-23.** Full breakdown in `docs/roadmaps/31.5-one-file.md`. Inserted before Phase 32
 because the working tree is written against whatever the format says. `design.yaml`,
 `layout.yaml` and `workload.yaml` become one `<name>.design.yaml` at `sdc/design@2`, and the
 board snaps to the grid it draws.
@@ -2145,7 +2145,7 @@ landed, which is Phase 31's bug and the mirror of the one its own comment record
 
 ### Phase 31 — the draft repo, and a design that commits itself
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-31.md`. The arc's central claim
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/31-the-draft-repo.md`. The arc's central claim
 becomes true for a real document: a design made in KZKT lives in a repository, as three files,
 in commits.
 
@@ -2185,7 +2185,7 @@ until somebody publishes it.
 
 ### Phase 30 — the provider port, and a repo you can read
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-30.md`.
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/30-the-provider-port.md`.
 
 The first phase that talks to a provider's API. A GitHub connection can be upgraded from
 `identity` to `repos`, a repository's designs are discoverable by content, and one opens on the
@@ -2227,7 +2227,7 @@ written.
 
 ### Phase 29.5 — a second Git provider, and the flow that connects it
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-29.5.md`.
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/29.5-a-second-git-provider.md`.
 
 Phase 29 gave the app one credential: the one you signed in with. That conflates **who you
 are** with **where your work goes**, and the motivating case is ordinary rather than exotic —
@@ -2270,7 +2270,7 @@ docs written before this one keep the old word, because they are the record.
 
 ### Phase 26 — a scenario attempt dies with the tab, and needs an account first
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-26.md`.
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/26-a-scenario-attempt-dies-with-the-tab.md`.
 
 An `Attempt` holds a design, a workload and a registry version — Design data, which invariant
 12 v3 leaves nowhere durable to live. It could have earned an exception and does not; what is
@@ -2299,7 +2299,7 @@ to. What actually keeps a story off the database is that autosave writes only on
 
 ### Phase 25 — the magic link retires
 
-**Shipped 2026-08-20.** Full breakdown in `docs/MILESTONE-25.md`.
+**Shipped 2026-08-20.** Full breakdown in `docs/roadmaps/25-the-magic-link-retires.md`.
 
 Sign-in is GitHub and nothing else. Every phase after this assumes a forge identity — a
 design lives in a repository, a commit says who wrote it — so an account with no forge behind
@@ -2334,7 +2334,7 @@ signing in", which stopped being true when scenarios went behind the gate.
 
 ### Phase 47 — a palette you summon, and a component's summary
 
-**Built 2026-09-04. Closed 2026-09-04.** Full breakdown in `docs/MILESTONE-47.md`. Five commits.
+**Built 2026-09-04. Closed 2026-09-04.** Full breakdown in `docs/roadmaps/47-a-palette-you-summon.md`. Five commits.
 ⌘⇧P opens a centred catalogue over the board; `⏎` places at the camera focus, `⇧⏎` stars the row
 under the pointer, `⌥S` shows only the starred. Beside the list, always, is the first surface
 anywhere that shows a component's `summary`, `caveats` and cited `capacity` — three fields that
@@ -2386,7 +2386,7 @@ Slices become numbered phases as each is scoped into a milestone doc.
 ### Phases 19–43 — the arc, decomposed
 
 **Scoped 2026-08-19.** Twenty-five phases. `docs/GIT-NATIVE.md` carries the full table with
-sizes, dependencies and the parallel track; `docs/MILESTONE-19.md`, `-22.md` and `-23.md`
+sizes, dependencies and the parallel track; `docs/roadmaps/19-the-file-format.md`, `-22.md` and `-23.md`
 are written in full. The rest have investigator notes and become milestone docs as they are
 picked up.
 
@@ -2661,7 +2661,7 @@ are not mistaken for oversights.
   per-document half. Org-level ownership, team accounts and anything billed stay unscheduled
 - ~~Import from a repo, IaC or OTel~~ — **narrowed and scoped as Phase 8** (Kubernetes
   manifests) **and Phase 10** (OTel traces), both closed. Terraform and source analysis
-  stay unscheduled — see `docs/MILESTONE-8.md` and `docs/MILESTONE-10.md`
+  stay unscheduled — see `docs/roadmaps/08-import-from-kubernetes-manifests.md` and `docs/roadmaps/10-import-from-opentelemetry-traces.md`
 - LLM narration and grading. Explains and grades only; it never touches numbers
 - ~~Registry validator CI~~ — landed early, as schema checks rather than a
   separate script. A contributor now sees the failure at build, not in review

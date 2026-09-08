@@ -2,7 +2,7 @@
 
 Investigation dated 2026-08-19, against `main` at `e9f3d4e`. Read-only; nothing in the
 repo was touched. Authority for the arc is `docs/GIT-NATIVE.md`; house style taken from
-`docs/MILESTONE-19.md` / `-20.md` / `-21.md`.
+`docs/roadmaps/19-the-file-format.md` / `-20.md` / `-21.md`.
 
 ---
 
@@ -239,7 +239,7 @@ provider + roster + cursor-layer + story), ~12 edited, 8 test files and ~2,736 t
 removed, 4 packages dropped. The realtime context alone is 2,030 lines.
 
 **Unblocks.** Phase 23 (the lock surface has no writer left). Phase 20's move gets
-smaller: `docs/MILESTONE-20.md:43` lists `realtime` under "Stays", and after this there is
+smaller: `docs/roadmaps/20-multiplayer-comes-out.md:43` lists `realtime` under "Stays", and after this there is
 nothing to list. Demolition II inherits a `compose.yaml` with one service and an `env.ts`
 with two fewer optional fields.
 
@@ -261,7 +261,7 @@ held branch in `graph-layer.ts:263–276`, `labels.holder` in `node-labels.ts`,
 ten CSS custom-property lines. Delete `components/auth/session-channel.ts` and its call in
 `account-menu.tsx` (see §4). Re-cut `tests/design-store.test.ts` and
 `tests/autosave.test.ts`; delete `tests/components/session-channel.test.tsx`. Update the
-`docs/MILESTONE-17.md` references in surviving comments — `board/store.ts:302`,
+`docs/roadmaps/17-presence.md` references in surviving comments — `board/store.ts:302`,
 `canvas-providers.tsx`, `colours.ts:166` — which after Phase 22 point at a phase whose
 feature is gone.
 
@@ -365,7 +365,7 @@ That is not merely a credit error. It changes what has to be protected and when:
   Server Actions. At that moment `rebase` has **zero callers** until Phase 25
   (repo-backed editing) supplies the webhook. A phase that leaves a 100-line pure
   function and 15 tests with no caller for two phases is the shape that gets deleted by
-  a well-meaning dead-code sweep. **The arc should pin this in `docs/MILESTONE-23.md`
+  a well-meaning dead-code sweep. **The arc should pin this in `docs/roadmaps/23-kzkt-check.md`
   explicitly, not in Demolition I.**
 
 ### C2 — The sequence puts Demolition I fourth, and it has no dependencies at all
@@ -374,7 +374,7 @@ That is not merely a credit error. It changes what has to be protected and when:
 the CLI (21). The dependency analysis says it depends on none of them, and that two of
 them get _cheaper_ if it goes first:
 
-- `docs/MILESTONE-20.md:43` lists `realtime` under "**Stays**". If Demolition I lands
+- `docs/roadmaps/20-multiplayer-comes-out.md:43` lists `realtime` under "**Stays**". If Demolition I lands
   first, that line has no subject and the move is one context smaller.
 - Phase 20 moves `design/` — including `design/store.ts` and `design/reconcile.ts` —
   into `packages/kzkt/`. Both are gutted by Phase 23 (§3). Moving them and then gutting
@@ -506,7 +506,7 @@ Demolition II's. Worth naming so the doc does not describe a socket that no long
   moving set.
 - Anything touching `board/store.ts` selection semantics, `render/graph-layer.ts` or
   `render/node-labels.ts` — the node-card work in particular, since 23 removes a band
-  tint and a pooled `Text` from the same card `docs/MILESTONE-18.md` just changed.
+  tint and a pooled `Text` from the same card `docs/roadmaps/18-issues-and-timeline.md` just changed.
 
 ### The one thing that can never overlap either phase
 

@@ -12,7 +12,7 @@ import tseslint from "typescript-eslint";
 /**
  * Context boundaries, mechanical.
  *
- * Two rules, and between them they say what `docs/strategic-ddd.md` says in
+ * Two rules, and between them they say what strategic-ddd says in
  * prose. Every bounded context is pure except at four named seams, and the
  * renderer is downstream of everything and upstream of nothing.
  *

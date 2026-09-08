@@ -186,7 +186,7 @@ without touching `queueingFactor` or the p50 — so the ~170 re-pins mostly do n
 the p50 and the mean do not move. Needs its own derivation and its own simulation before anyone
 believes the scope.
 
-**D. Do nothing, and narrow the claim instead.** `docs/MILESTONE-46.md` §7 already carries "absent
+**D. Do nothing, and narrow the claim instead.** `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md` §7 already carries "absent
 means zero for a network hop" as a stated limitation. "A measured pair much flatter or wider than
 the registry's shapes is outside what the queueing approximation covers" is the same kind of
 sentence, and it is honest. It is also the option that leaves a number wrong on the board.

@@ -5,7 +5,7 @@ it ran. Seven claims came from an external research pass over **excerpts** of
 `src/workspace/storage/`, not the full source — four of them turned out to be wrong or
 already handled, which is the reason this file exists rather than the reason it does not.
 
-Authority for the arc is `docs/GIT-NATIVE.md`; for a phase, `docs/MILESTONE-NN.md`.
+Authority for the arc is `docs/GIT-NATIVE.md`; for a phase, its roadmap record.
 
 ---
 
@@ -62,7 +62,7 @@ pressure — and the browser that returns the third state is Safari before 15.2,
 exactly the one that runs it.
 
 **The larger finding: `requestDurableStorage` had no caller.** Only the test referenced it,
-so the denial reached nothing, while `docs/MILESTONE-33.md:280` listed surfacing it as
+so the denial reached nothing, while `docs/roadmaps/33-the-workspace.md:280` listed surfacing it as
 shipped. **This is a defect against invariant 12**, which licenses browser durability on
 that precise mechanism — "returns a refusal rather than swallowing it, and the UI has to say
 so rather than let somebody discover it."
@@ -92,16 +92,16 @@ torn write, which §2 shows the ordering mostly prevents. Not worth spending on.
 The refusal is explicit at `src/git-provider/push.ts:74-83`. `designPath` is fixed at bind
 time (`repository-binding.ts:223`), so changing a title does not move the file — renaming a
 design is not a deletion — and no surface removes a design from a repository, in the app or
-in `docs/MILESTONE-37.md`.
+in `docs/roadmaps/37-the-git-surfaces.md`.
 
 **Phase 38** is the first that plausibly needs it: a branch that removes a design has to
 push that removal. Re-ask there.
 
 ## 6. Phase 39's merge must not cross the replay boundary — **refuted as stated**
 
-The claim attributed to `docs/MILESTONE-32.md` the opposite of what it says. That file
+The claim attributed to `docs/roadmaps/32-the-working-tree.md` the opposite of what it says. That file
 (`:333-335`) says "a true merge base is exactly what a snapshot does not give";
-`docs/MILESTONE-33.md:299` says this phase's job "is to leave it a real base." Both are
+`docs/roadmaps/33-the-workspace.md:299` says this phase's job "is to leave it a real base." Both are
 defensible about different things and read together they contradict.
 
 Reconciled 2026-08-26 in MILESTONE-33. Nothing in Phase 39's current scope implies a merge
@@ -115,7 +115,7 @@ discipline is not violated because there is nothing yet to violate it.
 a git endpoint is the server's own configuration, and a self-hosted GitLab, Gitea or Gogs is
 configured by the customer's admin.
 
-Where it bites: `docs/MILESTONE-29.5.md:293-299` leaves an enterprise GitLab behind a VPN
+Where it bites: `docs/roadmaps/29.5-a-second-git-provider.md:293-299` leaves an enterprise GitLab behind a VPN
 unreachable from a serverless function, and **the browser is inside that VPN while the
 server is not**. The one deployment shape where the API path is hardest is the one where the
 wire protocol is easiest. The arc foreclosed it by scoping, not by deciding. Narrowed, with

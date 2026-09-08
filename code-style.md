@@ -342,7 +342,7 @@ Use file and function size as a pressure signal — and note that only one of th
 Product files should stay below the project line budget, and `CS011` fails the build when one does not. Top-level function length is reported by `CS012` at `info` and blocks nothing.
 
 `CS013` holds a comment to the paths it cites. A backticked token that names a
-file in this repo — `docs/MILESTONE-9.md`, `design/store.ts`, a bare
+file in this repo — `docs/roadmaps/09-account-required.md`, `design/store.ts`, a bare
 `proxy.ts` — has to resolve, because a reader who greps a dead one finds
 nothing and cannot tell whether the note is stale or they are.
 

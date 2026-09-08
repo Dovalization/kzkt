@@ -2,8 +2,8 @@
 
 Read-only investigation, 2026-08-19. Nothing in the repo was modified.
 
-Source of truth read first: `docs/GIT-NATIVE.md`, `CLAUDE.md`, `docs/MILESTONE-19.md`,
-`docs/MILESTONE-21.md`, `docs/MILESTONE-14.md`, `docs/MILESTONE-20.md`.
+Source of truth read first: `docs/GIT-NATIVE.md`, `CLAUDE.md`, `docs/roadmaps/19-the-file-format.md`,
+`docs/roadmaps/21-the-document-forgets-the-room.md`, `docs/roadmaps/14-permissioned-designs.md`, `docs/roadmaps/20-multiplayer-comes-out.md`.
 
 ---
 
@@ -281,7 +281,7 @@ argument Phase 21 makes for shipping the CLI before the App.
 - **Hard, in-slice:** Phase 19 (parse three files at a ref; source positions), Phase 24 (the
   GitHub App, installation tokens, the forge port), Phase 25 (branch-per-session with commits
   — for the propose half only).
-- **Hard, cross-slice:** `RULES_VERSION` from Phase 21 (`docs/MILESTONE-21.md`, "Version
+- **Hard, cross-slice:** `RULES_VERSION` from Phase 21 (`docs/roadmaps/21-the-document-forgets-the-room.md`, "Version
   stamping"). A comment that cannot say whether their design got worse or our rules got
   stricter is the ambiguity the arc names as disqualifying. If this lands before the CLI,
   pull `RULES_VERSION` forward.
@@ -370,7 +370,7 @@ the forge's own diff view, which is the same store.
 - **Cross-slice, and worth acting on now:** Phase 19 is **unbuilt**. Making
   `positions.ts` bidirectional while it is being written costs nothing; retrofitting the
   inverse into "the module every other module imports" is exactly the wide-blast-radius
-  change M19's own reasoning says not to defer (`docs/MILESTONE-19.md`, "The parser retains
+  change M19's own reasoning says not to defer (`docs/roadmaps/19-the-file-format.md`, "The parser retains
   source positions, before anything reads them"). **Feed this back into Phase 19 before it
   starts.**
 - **Soft:** none. Independent of Phase 27 entirely.
@@ -508,7 +508,7 @@ and never asks git whether it could have. The second is more work and more hones
 sourced from the interaction store (`solution-provider.tsx:100`) and it participates in the
 solve cache key (`history-timeline.tsx:105`).
 
-`docs/MILESTONE-21.md` settled that the gate never takes a traffic flag: _"a finding quoted
+`docs/roadmaps/21-the-document-forgets-the-room.md` settled that the gate never takes a traffic flag: _"a finding quoted
 without its factor is a misleading finding."_ A PR view and a summary comment are quoted
 findings. So on the server this field must come from `gateProfiles`, and a PR view that keeps
 the slider will quote numbers the comment does not. Not a bug today — a decision Phase 26

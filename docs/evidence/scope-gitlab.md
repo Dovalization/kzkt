@@ -3,8 +3,8 @@
 Dated 2026-08-19. Read-only investigation of the repo as it stands, plus anticipatory
 research. Nothing in the repo was modified.
 
-Binding inputs: `docs/GIT-NATIVE.md` (the arc), `docs/MILESTONE-21.md` (the CLI and its
-reporters), `docs/MILESTONE-19.md` (the format), `docs/MILESTONE-20.md` (the package),
+Binding inputs: `docs/GIT-NATIVE.md` (the arc), `docs/roadmaps/21-the-document-forgets-the-room.md` (the CLI and its
+reporters), `docs/roadmaps/19-the-file-format.md` (the format), `docs/roadmaps/20-multiplayer-comes-out.md` (the package),
 `CLAUDE.md` (invariants, layout, conventions).
 
 ---

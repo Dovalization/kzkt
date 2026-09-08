@@ -313,8 +313,8 @@ export type Severity = z.infer<typeof Severity>;
  *
  * Omitting `valueFrom` means the clearing value is computable from `match`
  * itself — a `NumericPredicate`'s boundary, or the other value of a
- * two-valued enum — so most fixes carry no authored number at all. `docs
- * /MILESTONE-12.md` has the full reasoning and the tier split it produced.
+ * two-valued enum — so most fixes carry no authored number at all. Phase 12
+ * has the full reasoning and the tier split it produced.
  */
 export const Fix = z.object({
   field: z.string(),

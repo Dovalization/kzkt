@@ -31,7 +31,7 @@ It is not. Keep what ships, and do not deepen it.
   `push.ts` sends a `ReplayCommit`: a message, some file texts, some paths. **No git objects
   cross the wire.** `localOid` is not sent to the provider at all — it comes back so the
   local side can record what landed.
-- **A replayed history gets new SHAs**, which `docs/MILESTONE-32.md` states plainly and
+- **A replayed history gets new SHAs**, which `docs/roadmaps/32-the-working-tree.md` states plainly and
   accepts. An entire ref namespace exists to hold the second name. Its own comment says
   `refs/kzkt/remote/<branch>` stores an oid this repository does not have.
 - **So content-addressing, the object store and the merkle DAG are a local data structure

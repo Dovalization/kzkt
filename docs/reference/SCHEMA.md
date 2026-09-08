@@ -139,7 +139,7 @@ until the numbers stop moving. Three consequences, all good:
    interesting case: a cycle with no capacity ceiling anywhere in it, reported as
    `solve.did-not-converge`. It comes free with the algorithm either way. Corrected
    from the original claim ("non-convergence is the retry storm") once
-   `docs/MILESTONE-2.md`'s step 4 landed and the closed-form arithmetic showed the
+   `docs/roadmaps/02-retries.md`'s step 4 landed and the closed-form arithmetic showed the
    claim didn't survive contact with it.
 
 3. **Circuit breakers become legible.** A breaker is the thing that caps the
@@ -330,7 +330,7 @@ share/content-addressing: resolved — see above.)_
 - ~~**Async latency.**~~ Resolved. `Edge.awaited` — a genuinely-waited-on async edge
   widens `DesignIndex.waitEligibleEdges`, the walk's own recursion set, exactly as if it
   were `sync`. Unawaited async is untouched: the field is absent by default, and it stays
-  a no-op on a `sync` edge rather than a rejected one. `docs/MILESTONE-7.md`.
+  a no-op on a `sync` edge rather than a rejected one. `docs/roadmaps/07-async-latency-semantics.md`.
 - **Stream fan-out semantics.** One message to N consumers multiplies load in a way
   `fanout` on a single edge doesn't cleanly express. May need consumer groups.
 - ~~**Registry validator.**~~ Resolved. `ComponentDefinition` is a Zod schema, and the rules

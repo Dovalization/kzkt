@@ -52,7 +52,7 @@ exactly that argument for its own use of the field.
 
 ### 1.2 Command byte sizes — the arc's claim verified
 
-`docs/MILESTONE-16.md:81–83` claims 81 / 97 / 89 / 142 / 314 bytes for
+`docs/roadmaps/16-document-history.md:81–83` claims 81 / 97 / 89 / 142 / 314 bytes for
 `setReplicas` / `setParam` / `move` / `addNode` / `removeNode`'s inverse batch.
 
 Verified by reconstruction against the real schemas (`design/history.ts:69–96`,
@@ -680,7 +680,7 @@ Ordered by how early they must be answered.
 
 ```
 docs/GIT-NATIVE.md                              the binding direction
-docs/MILESTONE-15.md, -16.md, -17.md, -18.md    what is being translated
+docs/roadmaps/15-undo-becomes-an-inverse-command.md, -16.md, -17.md, -18.md    what is being translated
 src/design/history.ts                           Command union, HistoryEntry
 src/design/commands.ts                          applyCommand → { design, dirty, inverse }
 src/design/store.ts                             the log, designAt, undo, logPosition arithmetic

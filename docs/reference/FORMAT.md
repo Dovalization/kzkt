@@ -4,8 +4,8 @@
 
 This is a **specification**, not a rationale document. It says what a conforming file
 looks like and what a conforming reader and writer must do. The reasoning behind each
-rule — the options weighed and rejected — is in `docs/MILESTONE-19.md` under "Settled at
-scoping" for `@1` and in `docs/MILESTONE-31.5.md` for what `@2` changed, and the direction
+rule — the options weighed and rejected — is in `docs/roadmaps/19-the-file-format.md` under "Settled at
+scoping" for `@1` and in `docs/roadmaps/31.5-one-file.md` for what `@2` changed, and the direction
 it serves is `docs/GIT-NATIVE.md`. Where this document and those disagree about a rule,
 this one is wrong and should be fixed.
 
@@ -766,7 +766,7 @@ meta:
 
 `@1 → @2` is the first migration this format has ever shipped, which is the reason the
 version was bumped rather than redefined: the chain existed from `@1` and had never
-carried a real step. `docs/MILESTONE-31.5.md`.
+carried a real step. `docs/roadmaps/31.5-one-file.md`.
 
 `@4 → @5` adds an optional field and is identity, like `@2 → @3`. Two of the four steps in
 this chain move nothing, which is the ordinary case rather than a curiosity: rule 0 bumps
@@ -791,7 +791,7 @@ the first such write, and SHOULD carry a visible mark for as long as that is tru
 The consequence to carry forward: **inline suppression is foreclosed for v1.** A
 `# kzkt-disable` comment that the app silently deletes on its next write is worse than no
 suppression at all, so suppression lives in a configuration file instead
-(`docs/MILESTONE-23.md`).
+(`docs/roadmaps/23-kzkt-check.md`).
 
 Preserving comments means surgical writes — patching the parsed document through YAML's
 concrete syntax tree rather than emitting fresh text — which also makes the round-trip
@@ -843,7 +843,7 @@ built there against the case that requires it.
 
 ## 12. Decisions this document makes, flagged for the Phase 19 gate
 
-Everything above except these follows from `docs/MILESTONE-19.md`. These are calls the spec
+Everything above except these follows from `docs/roadmaps/19-the-file-format.md`. These are calls the spec
 had to make to be implementable, and are the ones to argue with:
 
 1. **Key order is UTF-16 code-unit order, not locale collation** (§4.4).

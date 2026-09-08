@@ -64,7 +64,7 @@ shapes we ship". It is "the approximation covers a minority of real inputs".
 
 ## 3. The archetype question — asked by Phase 11, and it does not fire
 
-`docs/MILESTONE-11.md` left the eighth-archetype question with a trigger: revisit when a real
+`docs/roadmaps/11-a-richer-registry.md` left the eighth-archetype question with a trigger: revisit when a real
 import produces an unmapped node that is obviously a missing kind, _"driven by a real skip
 report, not by matching a competitor's catalog."_ `rpctype` is that report, frequency-weighted
 across a real fleet rather than a catalogue:
@@ -98,7 +98,7 @@ tier is the subject has the emphasis of a real system backwards.
 
 Mean 2.15. **Production fans out past one on 38% of caller-callee relationships.**
 
-`docs/MILESTONE-44.md` dropped the edge chip partly on the grounds that _"25 of the corpus's 29
+`docs/roadmaps/44-the-board-reads-at-every-distance.md` dropped the edge chip partly on the grounds that _"25 of the corpus's 29
 `fanout` declarations are `1`: a mark that says nothing on 86% of edges."_ That reasoning was
 about the CHIP, which drew on every edge whether or not it had anything to say, and it survives.
 What does not survive is the implied premise that fan-out of one is the normal case. **Our corpus

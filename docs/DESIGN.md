@@ -40,7 +40,7 @@ find it off by 40%, and never open it again. `p50`, `costUnits` and anything res
 network hop were excluded on those grounds, and Phase 46 closed two of the three the same
 week: a hop is priced by `Edge.networkMs`, and a bill moves with the load for a fleet that
 declares `Node.autoscale`. `p50` is still excluded and still overstated by the queueing
-approximation. ADR-006; `docs/MILESTONE-46.md` for what
+approximation. ADR-006; `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md` for what
 each of the three turned out to be.
 
 **The exclusions that replaced them are weaker and worth stating**, because a limitation
@@ -196,7 +196,7 @@ Three axes remain, in descending order of defensibility:
    custom modelling, a living versioned document, ownership — and that is a better wedge than
    cost was, because it is the half that needs the git substrate rather than a price table.
    Our own cost story is the dimensionless unit plus one user rate, decided in
-   `docs/MILESTONE-5.md` so the engine's claim stays comparative; an absolute one is now a
+   `docs/roadmaps/05-fallbacks.md` so the engine's claim stays comparative; an absolute one is now a
    competitive gap rather than a deferred nicety.
 
 2. **A deeper failure model.** See §4.
@@ -259,8 +259,8 @@ Three consequences, ~~none of them captured yet~~ **all three settled at Phase 4
   raises a rule**, so board-resident copies of the document's own values duplicate a surface
   that explains them better. The one thing that SHOULD be drawn was `Edge.label` — already in
   the schema, authored, sparse, read in one place and rendered nowhere — and it draws now.
-  `docs/MILESTONE-45.md`
-  `docs/MILESTONE-44.md`
+  `docs/roadmaps/45-an-edge-you-can-aim.md`
+  `docs/roadmaps/44-the-board-reads-at-every-distance.md`
 
 - ~~**The starter designs have no topological width.**~~ — **done.** Four scenarios with
   real branching, component coverage from 4 of 14 to 12 of 14, every figure re-measured.
@@ -496,7 +496,7 @@ offered load. Iterate until stable. Three consequences:
    an already-saturated node. Non-convergence — `outcome: "growing"`, reported as
    `solve.did-not-converge` — means something narrower and less interesting: a cycle
    with no ceiling anywhere. Either way this is the single most valuable output the
-   engine can produce, and it comes free with the algorithm. See `docs/MILESTONE-2.md`
+   engine can produce, and it comes free with the algorithm. See `docs/roadmaps/02-retries.md`
    §4, landed.
 
 3. **Circuit breakers become legible.** A breaker caps the iteration. Add one, watch the
@@ -788,7 +788,7 @@ line for what it was asked about, not for what is open now._
   agreement across independent implementations, which the CLI and the app now are.
 - ~~Async latency~~ — **resolved.** `Edge.awaited` puts a genuinely-waited-on async edge
   back on the caller's budget, widening the walk's own recursion set rather than adding a
-  second mechanism next to it. `docs/MILESTONE-7.md`.
+  second mechanism next to it. `docs/roadmaps/07-async-latency-semantics.md`.
 - Stream fan-out: one message to N consumers doesn't cleanly express as `fanout` on a
   single edge. Only matters if streams are in v1.
 
@@ -797,13 +797,13 @@ line for what it was asked about, not for what is open now._
 - ~~Name.~~ — **KZKT, 2026-08-10.** `CLAUDE.md` has why the vowels are missing.
 - ~~Do scenarios survive as onboarding and demo material?~~ — **yes, scoped narrower than
   "onboarding" implies.** Phase 4 shipped `Scenario` as a loadable problem; Phase 4.5 added the
-  withhold-until-submit gate. `docs/MILESTONE-4.md`.
+  withhold-until-submit gate. `docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md`.
 - Does team mode ever import from anywhere — repo, IaC, OTel? Shapes the roadmap story
   more than the v1 code. _(Half-answered by events: Phases 8 and 10 shipped Kubernetes and OTel
   import for everyone, so the question is now only about team mode's own story.)_
 - ~~Where does cost modelling sit: day one, or after the solver settles?~~ — **Phase 5, as
   dimensionless units rather than currency.** `solve()` never sees a currency; `scenario/slo.ts`
-  converts. `docs/MILESTONE-5.md`.
+  converts. `docs/roadmaps/05-fallbacks.md`.
 
 **Housekeeping**
 
