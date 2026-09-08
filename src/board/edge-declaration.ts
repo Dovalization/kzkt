@@ -1,6 +1,6 @@
 import { declaredValues } from "kzkt/simulation/solver";
 
-import type { Edge, RetryPolicy } from "kzkt/design/design";
+import type { Edge, EdgeRoute, RetryPolicy } from "kzkt/design/design";
 
 /**
  * What an edge was told to do, as label and value.
@@ -83,7 +83,10 @@ const describeShare = (values: readonly number[]): string => {
  * line the corpus's headline rules fire on, so an absence is a row here where
  * on the board it would be silence.
  */
-export const edgeDeclarationRows = (edge: Edge): EdgeDeclarationRow[] => {
+export const edgeDeclarationRows = (
+  edge: Edge,
+  route: EdgeRoute | undefined,
+): EdgeDeclarationRow[] => {
   const fanout = declaredValues<number>(edge.fanout);
   const share = declaredValues<number>(edge.share);
   const attempts = declaredValues<RetryPolicy>(edge.retry).map((policy) => policy.attempts);
@@ -148,5 +151,29 @@ export const edgeDeclarationRows = (edge: Edge): EdgeDeclarationRow[] => {
     ...(edge.carries === undefined
       ? []
       : [{ label: "carries", value: edge.carries.join(", "), isDeclared: true }]),
+    /*
+     * Who shaped this line, which is the one thing about an edge the board
+     * cannot otherwise be asked.
+     *
+     * **A row rather than a mark, and that is the third placement tried.** At
+     * the ends the two sides are not symmetrical — a `from` end has a port disc
+     * to restate and a `to` end has an arrowhead that must not be touched. In
+     * the middle it lost the hit test to the line beneath it, so pointing at the
+     * mark opened the edge's own panel instead of the mark's, and it interrupted
+     * the line it was describing. Here it costs no board pixels, cannot compete
+     * with anything for a hover, and sits in the panel a reader already opens to
+     * ask what an edge is doing.
+     *
+     * **A bend is `yours`; sides alone are not.** Since an edge is born fixed,
+     * every edge carries a pair of sides and a row saying so on all of them
+     * would say nothing — the argument `asyncIcon` makes for drawing nothing on
+     * sync. The router never writes a `via`, so a bend is always somebody
+     * stating where the line goes, and `isDeclared` lights only for that.
+     */
+    {
+      label: "route",
+      value: (route?.via ?? []).length > 0 ? "yours" : "automatic",
+      isDeclared: (route?.via ?? []).length > 0,
+    },
   ];
 };

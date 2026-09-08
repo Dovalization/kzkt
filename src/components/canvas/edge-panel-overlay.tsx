@@ -219,7 +219,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
         <TrackRow key={track.kind} track={track} />
       ))}
 
-      {isSelected && <Declaration rows={edgeDeclarationRows(edge)} />}
+      {isSelected && <Declaration rows={edgeDeclarationRows(edge, design.routes?.[edge.id])} />}
     </MarkTooltip>
   );
 }

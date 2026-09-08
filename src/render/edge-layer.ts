@@ -446,10 +446,29 @@ const renderEndHandles = (
     ends.forEach(({ isFixed, at }) => {
       const screen = projector.project(at);
 
+      /*
+       * SHAPE, not fill.
+       *
+       * Fill was tried and is not enough: `--canvas-edge-fixed` resolves to the
+       * same cyan as the handle's own stroke, so a filled handle is a uniform
+       * disc sitting on a cyan line, and it was missed by somebody looking for
+       * it. That is the second time a mark for this failed the same way — the
+       * bar is legible to a reader who is LOOKING, and quiet is bought by the
+       * mark being rare rather than by it being faint.
+       *
+       * Square against round is the widest contrast the edge vocabulary has
+       * left. A disc is a port and an edge badge; a bar across the line is a
+       * bend handle and means the opposite of held. It also borrows from the
+       * card language, where the square corner is the fixed thing.
+       */
+      const size = END_HANDLE_RADIUS + (isFixed ? 1 : 0);
+
+      if (isFixed) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
+      else graphics.circle(screen.x, screen.y, size);
+
       graphics
-        .circle(screen.x, screen.y, END_HANDLE_RADIUS)
         .fill({ color: isFixed ? PALETTE.edgeFixed : PALETTE.field })
-        .stroke({ color: PALETTE.nodeSelected, width: 2 });
+        .stroke({ color: PALETTE.field, width: 2 });
     });
   });
 };

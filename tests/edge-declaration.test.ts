@@ -14,7 +14,7 @@ const edge = (extra: Partial<Edge> = {}): Edge => ({
 });
 
 const rowsBy = (subject: Edge) =>
-  Object.fromEntries(edgeDeclarationRows(subject).map((row) => [row.label, row]));
+  Object.fromEntries(edgeDeclarationRows(subject, undefined).map((row) => [row.label, row]));
 
 describe("edgeDeclarationRows", () => {
   /*
@@ -72,8 +72,8 @@ describe("edgeDeclarationRows", () => {
   // Absent optional fields get no row at all, unlike the five that are always
   // present — there is no useful "breaker: none" to state.
   it("omits a breaker, fallback and carries that are not declared", () => {
-    const bare = edgeDeclarationRows(edge()).map((row) => row.label);
-    expect(bare).toEqual(["mode", "fan-out", "share", "retry", "network", "timeout"]);
+    const bare = edgeDeclarationRows(edge(), undefined).map((row) => row.label);
+    expect(bare).toEqual(["mode", "fan-out", "share", "retry", "network", "timeout", "route"]);
 
     const full = edgeDeclarationRows(
       edge({
@@ -81,6 +81,7 @@ describe("edgeDeclarationRows", () => {
         fallback: "shed",
         carries: ["reads"],
       }),
+      undefined,
     ).map((row) => row.label);
     expect(full).toContain("breaker");
     expect(full).toContain("fallback");
@@ -90,7 +91,7 @@ describe("edgeDeclarationRows", () => {
 
 describe("the network cost, and the timeout it has to fit inside", () => {
   const rowFor = (label: string, patch: Parameters<typeof edge>[0]) =>
-    edgeDeclarationRows(edge(patch)).find((row) => row.label === label);
+    edgeDeclarationRows(edge(patch), undefined).find((row) => row.label === label);
 
   it("says same rack when nothing declared one, as a reading rather than a silence", () => {
     // The panel's own rule: a reader who opened it asked to be told everything,
