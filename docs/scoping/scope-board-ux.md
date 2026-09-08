@@ -61,13 +61,13 @@ which is exactly where the crest goes.
 
 | #   | Work                                                                 | Size | Decision?                 |
 | --- | -------------------------------------------------------------------- | ---- | ------------------------- |
-| 1   | One extent, named — and `labelledBounds` deleted in favour of it     | XS   | no                        |
-| 2   | Grow reaches the layout's own gap, 144 → 199                         | S    | **yes** — see below       |
+| 1   | ~~One extent, named — and `labelledBounds` deleted into it~~         | XS   | **done 2026-09-07**       |
+| 2   | ~~Grow reaches the layout's own gap~~                                | S    | **done 2026-09-07**       |
 | 3   | ~~Grow tests the card, not the reach~~                               | —    | **dropped: already true** |
 | 4   | A selection keeps its shape when it moves                            | M    | **yes**                   |
 | 5   | The layout snaps its own output, so corridors match where cards land | S    | no                        |
 | 6   | Arrange clears the pin AND the bend on the end that moved            | XS   | no                        |
-| 7   | Re-lay the two starters authored 7 units overlapping                 | XS   | no                        |
+| 7   | ~~Re-lay the two starters authored overlapping~~                     | XS   | **done 2026-09-07**       |
 
 **Item 3 is deleted.** `landingSpot` already tests `nodeBounds` against `nodeBounds`
 (`grow-node.ts:84-88`) — the card on both sides. Re-implemented four ways and measured, card
@@ -75,12 +75,18 @@ versus extent at reach 199 is identical on every starter, and item 2 does not re
 refusals either: `ingest.write-path` goes 11 → 13. The sentence in `scope-node-placement.md`
 §4 claiming otherwise is corrected there.
 
-**Item 2 carries a decision nobody had noticed.** The grow path never snaps —
+**Item 2's decision, taken: the reach rounds UP to the snap step.** The grow path never snaps —
 `place-node.ts` puts `at` straight into `addNode` and the command writes it verbatim. 144
 and 288 are on the ladder by luck; 199 is not, so every grown node would land 7 units off,
-forever, until a drag snapped it and destroyed the clearance the change bought. Either
-`addNode` gains a snapping funnel the way `moveTo` has one, or `REACH` becomes a function of
-the snap step. Both are larger than the item looked.
+forever, until a drag snapped it and destroyed the clearance the change bought. The alternative was a snapping
+funnel on `addNode` the way `moveTo` has one; rounding the reach is smaller and strictly
+safer, because rounding to NEAREST at a coarse rung would land a grown node 7 units inside
+its neighbour where rounding up never lands it closer than the layout would have put it.
+
+**The card is 192 × 144 as of the same day**, so these numbers moved: the extent is 199, the
+layout separates by 223, and the reach rounds that to 240 at the default step. The defect it
+fixes was unchanged in size — 31 units of overlapping drawn extent either way, because both
+formulas shifted by the same 24.
 
 **Item 4's stated repair was a no-op.** "Snap the delta once" hands the destination to
 `moveTo`, which snaps it again — cards at 0 and 12 still land at 24 and 48. The formulation
