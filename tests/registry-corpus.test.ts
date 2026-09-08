@@ -367,6 +367,35 @@ describe("registry/scenarios", () => {
     expect(zones.flatMap((group) => group.children)).toContain("ledger");
   });
 
+  it("carries a starter's routes onto the seeded design", () => {
+    // The same gap `groups` was, one field over: `routes` has been on a design
+    // since Phase 45 and a starter had no way to say one, so a `routes:` block
+    // parsed cleanly and vanished. Asserted on the seed, for the reason above.
+    const seeded = createScenarioSeedDesign(scenarioOrThrow("checkout.fan-out"));
+    const route = seeded.routes?.["orders-ledger"];
+
+    expect(route?.from?.side).toBe("bottom");
+    expect(route?.to?.side).toBe("top");
+    expect(route?.via).toHaveLength(2);
+  });
+
+  it("ships at least one starter with an authored route", () => {
+    /*
+     * So the common real-world configuration — an edge somebody aimed, with a
+     * bend — is a thing the tests, the testbeds and the screenshots see on a
+     * real board rather than only in fixtures. The corpus had none, and a
+     * waypoint trim that dropped every bend aimed off a vertical port shipped
+     * unnoticed for that reason. A corpus that quietly lost its last route
+     * would be back there.
+     */
+    const routed = [...loadScenarioRegistry().values()].filter((scenario) => {
+      const routes = Object.values(scenario.starter?.routes ?? {});
+      return routes.some((route) => (route.via?.length ?? 0) > 0 && route.from !== undefined);
+    });
+
+    expect(routed.length).toBeGreaterThan(0);
+  });
+
   it("keys every scenario by its own id", () => {
     [...loadScenarioRegistry().entries()].forEach(([id, scenario]) => expect(scenario.id).toBe(id));
   });

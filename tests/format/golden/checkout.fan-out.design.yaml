@@ -151,3 +151,14 @@ layout:
   records:
     x: 288
     "y": 0
+routes:
+  orders-ledger:
+    from:
+      side: bottom
+    to:
+      side: top
+    via:
+      - x: 0
+        "y": -120
+      - x: 576
+        "y": -120

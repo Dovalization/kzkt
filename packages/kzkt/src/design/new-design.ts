@@ -70,6 +70,7 @@ export function createScenarioSeedDesign(scenario: Scenario): Design {
     edges: starter?.edges ?? [],
     ...(starter?.groups ? { groups: starter.groups } : {}),
     ...(starter?.layout ? { layout: starter.layout } : {}),
+    ...(starter?.routes ? { routes: starter.routes } : {}),
     scenarioId: scenario.id,
   };
 }

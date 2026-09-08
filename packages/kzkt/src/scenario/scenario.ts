@@ -1,4 +1,4 @@
-import { Edge, Group, LayoutHint, NodeInstance } from "kzkt/design/design";
+import { Edge, EdgeRoute, Group, LayoutHint, NodeInstance } from "kzkt/design/design";
 import { SchemaFileBase, Unit } from "kzkt/primitives";
 import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
@@ -95,6 +95,15 @@ export const ScenarioDesignStarter = z.object({
    * `kzkt.config.yaml`.
    */
   groups: z.array(Group).optional(),
+  /**
+   * How an edge is drawn — a pinned side, a bend — keyed by edge id, exactly as
+   * on `Design`. The same schema gap `groups` was: `routes` has been on a design
+   * since Phase 45 and no starter could carry one, so the corpus had no pinned
+   * or bent edge anywhere and nothing that draws one was ever exercised against
+   * a real board. Optional for invariant 5's reason, and absent on every starter
+   * but the one that exists to have it.
+   */
+  routes: z.record(z.string(), EdgeRoute).optional(),
 });
 export type ScenarioDesignStarter = z.infer<typeof ScenarioDesignStarter>;
 
