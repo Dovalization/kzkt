@@ -490,6 +490,60 @@ deliberate. They have. That prediction was filed as a reason to wait; it turns o
 reason the expensive option is affordable, because rarity is what lets an always-on mark stay
 quiet.
 
+## 4b. What the inversion created — a fixed side that nobody ages out
+
+**Not a defect the audit found; a defect the repair for E2 made.** It was already written
+down as a footnote: `scope-edge-placement.md` §3, _"Nothing ages a fixed side out. A side
+chosen when the target was to the left is still honoured after the target is dragged to the
+right, and the only repairs are a context-menu row and an arrange."_ That cost one edge in
+thirty when only a hand-placed side existed. Every edge carries one now.
+
+**Measured 2026-09-08, and it is not a footnote at that rate.** `scratch/stale-sides.ts`
+fixes every end at the side it currently takes — the state a board is now born in — then
+moves cards and counts the ends whose fixed side is no longer the one a free board would
+choose.
+
+| board             | ends | one card moved: worst / mean | after 4 / 8 / 12 edits |
+| ----------------- | ---- | ---------------------------- | ---------------------- |
+| checkout.fan-out  | 16   | 6 of 16, 4% mean             | 25% / 38% / **50%**    |
+| feed.read-path    | 14   | 6 of 14, 5% mean             | 14% / 43% / **57%**    |
+| ingest.write-path | 12   | 4 of 12, 5% mean             | 33% / 50% / **50%**    |
+| region.split      | 8    | 4 of 8, 7% mean              | 50% / 75% / **75%**    |
+| timeline.fan-out  | 10   | 6 of 10, 6% mean             | 20% / 40% / **60%**    |
+| placement-testbed | 8    | 4 of 8, 7% mean              | 50% / 25% / **25%**    |
+
+One move is cheap — 4 to 7% of ends, though a single drag can strand a third of one edge's
+board. A dozen moves is not: on five of six boards **half or more of every end** is held to
+a side that disagrees with where the cards ended up.
+
+**The obvious repair is not one.** Releasing a side the moment it stops being the natural
+one is, exactly and by definition, the floating behaviour the inversion removed — it flips
+in precisely the cases floating flipped. Anything that ages sides out on geometry alone
+lands back at 16 flips.
+
+**What the lever actually is: this is N6's hysteresis, and the inversion set it to
+infinity.** `PLACEMENT.md` N6 asks that a side change "once and stay changed" rather than
+flicker, and its open decision names the price — two boards with cards in identical
+positions could draw an edge differently, depending on how each got there. That price is
+already being paid: it is what a fixed side IS. So the question is not whether to have
+hysteresis but where to set it, and today it is set at never.
+
+Three places it could go, none built:
+
+1. **Never — today.** Maximum stability, and the staleness above.
+2. **On a threshold.** Release when the target has moved far enough that the fixed side is
+   not merely sub-optimal but pointing away — the card has crossed to the other side. Keeps
+   the flips that are genuinely earned and drops the rest. Needs a number, and the number
+   wants measuring on the same boards.
+3. **By provenance.** Record WHO chose a side and age out only the board's own picks. This
+   is the distinction the inversion destroyed: absence used to mean "the board chose", and
+   writing the board's answer down is what lost it. It needs a schema field —
+   `{ side, by: "reader" | "board" }` — and `FORMAT.md` §6.1 would carry it.
+
+**3 is the one to reach for first**, because it restores a distinction rather than tuning a
+constant, and because it is the only one that makes E13 answerable again: with provenance,
+"which of these did I place" has an answer that does not depend on selecting anything.
+
 ## 5. Phase 50 — the face
 
 **Depends on 48** for the extent seam. **Size L**, and the review moved two sub-items up and

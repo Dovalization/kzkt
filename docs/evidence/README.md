@@ -47,7 +47,7 @@ is still evidence and should say so plainly rather than read as a plan.
 | --------------------------------- | ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `scope-node-placement.md`         | 2026-09-07 | Three couplings in how a card is placed and picked                    | Nothing built. Reproduced by `testbeds/node-stability.ts`                     |
 | `scope-edge-placement.md`         | 2026-09-07 | The five decisions that place an edge, and what each costs            | Nothing built. Reproduced by `testbeds/route-stability.ts`                    |
-| `scope-board-ux.md`               | 2026-09-07 | The board's placement work, decomposed into one seam and three builds | The Phase 48–51 sequence                                                      |
+| `scope-board-ux.md`               | 2026-09-07 | The board's placement work, decomposed into one seam and three builds | Phases 48 and 51, closed; §4b is open                                         |
 | `scope-slot-control.md`           | 2026-09-06 | Whether manual slot control has a subject in the corpus               | Four repairs landed the same day; five decisions left                         |
 | `scope-layered-layout.md`         | 2026-09-05 | Three patches against one unsatisfiable separation constraint         | The layout half built the same day; the routing half not                      |
 | `scope-solve-cache.md`            | 2026-09-03 | What the solve cache's capacity actually buys                         | Nothing built. The dominant sequence needs a capacity of 1                    |
@@ -442,7 +442,11 @@ disagreement and are not, and collapsing them discards a measured regression. An
 review did to it** — two items deleted as no-ops, two re-sized upward because the repair
 they named does not work, one mechanism claim simply wrong, and six new decisions surfaced.
 The phase shapes survived and the contents did not, which is the argument for reading a plan
-against the code before building it rather than after. It became the Phase 48–51 sequence.
+against the code before building it rather than after. It became the Phase 48–51 sequence, of
+which 48 and 51 are closed. **§4b is a defect the plan created rather than found**: fixing
+every edge's sides by default removed 16 side flips and left nobody ageing a stale side out,
+which after a dozen card moves holds half of every end to a side the cards have moved away
+from. `testbeds/stale-sides.ts` measures it.
 
 **`scope-edge-placement.md` — a felt symptom taken apart into the
 mechanisms that could produce it.** Dated 2026-09-07, after a session of hand-building

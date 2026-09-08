@@ -448,7 +448,16 @@ hide one.
    identical. Legible to somebody looking for it is the bar.
    `docs/evidence/scope-board-ux.md` §4
 
-5. **N6 asks for hysteresis on the side choice.** It buys stability with a cost worth
-   stating: two boards with cards in identical positions could draw an edge differently,
-   depending on how each got there. Everything else in this file is a pure function of the
-   document; this one would not be.
+5. **N6 asks for hysteresis on the side choice, and the E2 inversion set it to infinity**
+   _(2026-09-08)_. The cost this entry warned about — two boards with cards in identical
+   positions drawing an edge differently, depending on how each got there — is no longer
+   hypothetical. It is what a fixed side IS, and every edge has two. So the open question
+   is not whether to have hysteresis but where to set it, and today it is set at never.
+
+   **The price of never, measured:** after a dozen card moves, half or more of every end on
+   five of six boards is held to a side that disagrees with where the cards ended up.
+   `docs/evidence/testbeds/stale-sides.ts` produces it. Releasing a side the moment it stops
+   being natural is not the repair — that is the floating behaviour the inversion removed,
+   flip for flip. What would work is recording WHO chose a side and ageing out only the
+   board's own picks, which restores the distinction the inversion destroyed: absence used
+   to mean "the board chose". `docs/evidence/scope-board-ux.md` §4b
