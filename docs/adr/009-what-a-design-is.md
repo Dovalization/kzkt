@@ -49,6 +49,9 @@ one mechanism.
   - `mergeBySegment` dropping a uniform scalar
   - Little's Law pairing the total served rate with the worst segment's wait
 
+- **A rule keys on `TrafficSegment.kind`, never on a segment's name.** `id` is an open set,
+  so a rule spelling `carries: "write"` misses `writes` and `mutations`. `Edge.carries`
+  becomes expressible at the same time, so an edge can decline a segment.
 - **A registry change reaches every design that never overrode the value.** A design holding
   a copy of last year's default is one that silently stopped tracking the registry. It also
   keeps the diff meaningful: a document that writes defaults produces a diff full of changes

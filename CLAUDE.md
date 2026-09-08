@@ -738,6 +738,13 @@ settled them. What is left below is what is genuinely still open.
   `docs/roadmaps/06-group-authoring.md`
 
 - **`kzkt.config.yaml` has no `schema:` line, and that is a trigger rather than a task.**
+  The registry files are not the subject and never were: components, rules and scenarios
+  **never leave the package**. They compile to `registry/generated.ts` and the CLI reads
+  that module, so there is no user-supplied registry and **the package version IS the
+  boundary**. Their `z.literal("sdc/component@1")` is the right shape for a file that ships
+  inside the build reading it, and it stays that way until a user can author one. The design
+  format was finished separately — `design/format/migrate.ts` has the chain, `oldestReadable`
+  and `UnsupportedVersionError`, with FORMAT §8 stating the four rules.
   The file is a `z.strictObject` as of `c520cec`, so an unknown key refuses, names itself,
   and lists the keys this build reads — which closes the half that bit, a typo'd suppression
   that appeared to work. What is left is that a key from a NEWER kzkt cannot be told from a
