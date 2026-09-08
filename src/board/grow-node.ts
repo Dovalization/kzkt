@@ -1,6 +1,9 @@
+import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
 import { resolvePositions } from "@/board/layout";
-import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
+import { drawnNodeExtent } from "@/board/node-frame";
+import { nodeBounds } from "@/board/node-geometry";
 
+import type { SnapStep } from "@/board/grid";
 import type { EdgeSide } from "@/board/picking";
 import type { Point, WorldRect } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -36,11 +39,29 @@ import type { Design } from "kzkt/design/design";
 /**
  * How far a grown node sits from the one it came from.
  *
- * The gaps `layeredLayout` arranges with, so a node placed this way lands where
- * an arrange would have put it — a board built entirely of clicks is already in
- * the shape an arrange would produce, rather than one it would immediately move.
+ * **The gaps `layeredLayout` arranges with, and now actually read from it.** The claim was
+ * always that a board built entirely of clicks is already in the shape an arrange would
+ * produce rather than one it would immediately move — and it was true across and false
+ * down, because this restated the numbers rather than reading them: a CARD plus a gap
+ * where the layout reserves what a node DRAWS plus the same gap. The two disagreed by the
+ * name above a card and the marks below it, so a grown node overlapped its neighbour's
+ * click region by 31 units while the docstring said otherwise.
+ *
+ * **Rounded UP to the snap step**, because nothing on this path snaps. A drop carries the
+ * pointer's own position, which is already on the grid; this one is computed, and
+ * `addNode` writes what it is given. At the default step the reach is unchanged in spirit
+ * and lands on the ladder; at a coarse step it grows rather than shrinking, so a grown
+ * node never lands closer than the layout would have put it.
  */
-const REACH = { across: NODE_FOOTPRINT.width + 96, down: NODE_FOOTPRINT.height + 24 };
+const reachAt = (step: SnapStep): { across: number; down: number } => {
+  const extent = drawnNodeExtent();
+  const onLadder = (distance: number) => Math.ceil(distance / step) * step;
+
+  return {
+    across: onLadder(extent.width + COLUMN_GAP),
+    down: onLadder(extent.height + ROW_GAP),
+  };
+};
 
 const overlaps = (one: WorldRect, other: WorldRect): boolean =>
   one.minX < other.maxX && one.maxX > other.minX && one.minY < other.maxY && one.maxY > other.minY;
@@ -60,27 +81,34 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * asking.
  *
  * Every card is tested including the one being grown from, with no exception for
- * itself: `REACH` clears a whole footprint on both axes. `grow-node.test.ts`
+ * itself: the reach clears a whole footprint on both axes. `grow-node.test.ts`
  * asserts that gap rather than an exception, because the gap is the property
- * that makes an exception unnecessary — shrink `REACH` and the test says so.
+ * that makes an exception unnecessary — shrink the reach and the test says so.
  */
-export const landingSpot = (design: Design, nodeId: string, side: EdgeSide): Point | undefined => {
+export const landingSpot = (
+  design: Design,
+  nodeId: string,
+  side: EdgeSide,
+  step: SnapStep,
+): Point | undefined => {
   const positions = resolvePositions(design);
   const at = positions.get(nodeId);
   if (!at) return undefined;
 
+  const reach = reachAt(step);
+
   // World +y is UP — `projection.ts` maps it to `centerY - …` — so the side
   // called "top" is the one with the GREATER y.
-  const step: Point =
+  const offset: Point =
     side === "right"
-      ? { x: REACH.across, y: 0 }
+      ? { x: reach.across, y: 0 }
       : side === "left"
-        ? { x: -REACH.across, y: 0 }
+        ? { x: -reach.across, y: 0 }
         : side === "top"
-          ? { x: 0, y: REACH.down }
-          : { x: 0, y: -REACH.down };
+          ? { x: 0, y: reach.down }
+          : { x: 0, y: -reach.down };
 
-  const lands = { x: at.x + step.x, y: at.y + step.y };
+  const lands = { x: at.x + offset.x, y: at.y + offset.y };
   const footprint = nodeBounds(lands);
 
   return [...positions.values()].some((position) => overlaps(nodeBounds(position), footprint))

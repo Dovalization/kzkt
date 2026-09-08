@@ -68,13 +68,29 @@ const boards = starters();
 // rather than by which one the pointer is nearer.
 console.log("1. CLICK REGIONS — the card, plus the name above and the marks below\n");
 console.log(
-  `card ${String(NODE_FOOTPRINT.height)} tall, hit region ${String(drawnNodeExtent().height)} — so ` +
+  `card ${String(NODE_FOOTPRINT.height)} tall, drawn extent ${String(drawnNodeExtent().height)} — so ` +
     `${String(drawnNodeExtent().height - NODE_FOOTPRINT.height)} units of it are outside the card`,
 );
+
+// Read from `landingSpot` rather than restating its arithmetic, which is how the
+// gesture and the layout came to disagree in the first place.
+const grownAbove = landingSpot(
+  {
+    schema: "sdc/design@1",
+    title: "One",
+    nodes: [{ id: "one", component: "compute.app_server", replicas: 1 }],
+    edges: [],
+    layout: { one: { x: 0, y: 0 } },
+  },
+  "one",
+  "top",
+  GRID_STEP,
+);
+const grownGap = (grownAbove?.y ?? 0) - drawnNodeExtent().height;
+
 console.log(
-  `a node grown below another sits ${String(NODE_FOOTPRINT.height + 24)} centre to centre, ` +
-    `which is a face gap of 24 and a click-region overlap of ` +
-    `${String(drawnNodeExtent().height - NODE_FOOTPRINT.height - 24)}\n`,
+  `a node grown above another sits ${String(grownAbove?.y ?? 0)} centre to centre, which leaves ` +
+    `${String(grownGap)} between what the two DRAW\n`,
 );
 console.log("starter                pairs overlapping: faces  click regions");
 
@@ -285,7 +301,7 @@ boards.forEach(({ id, laid }) => {
   const asked = laid.nodes.flatMap((node) =>
     (["top", "right", "bottom", "left"] as EdgeSide[]).map((side) => ({
       side,
-      lands: landingSpot(laid, node.id, side),
+      lands: landingSpot(laid, node.id, side, GRID_STEP),
     })),
   );
 

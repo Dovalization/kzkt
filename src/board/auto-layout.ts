@@ -62,8 +62,15 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * each of them draws, so a constant pitch is only ever right when everything is
  * the same size — and a bend is not the size of a card.
  */
-const ROW_GAP = 24;
-const COLUMN_GAP = 96;
+/**
+ * The air a layout leaves between what two nodes DRAW, and between two columns.
+ *
+ * Exported because `grow-node` places a card one of these away from another and used to
+ * restate them, which is how the two came to disagree by 55 units while a docstring
+ * claimed they were the same. One source, so a change here moves the click too.
+ */
+export const ROW_GAP = 24;
+export const COLUMN_GAP = 96;
 
 /**
  * A node's drawn extent, which is not its card: a name sits above it and a row of status

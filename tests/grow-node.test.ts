@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
+import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
+import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 
 import type { Design } from "kzkt/design/design";
@@ -36,15 +39,15 @@ describe("where a grown node lands", () => {
     // to `centerY - …`, so the side called "top" is the one with the GREATER y
     // — and a side that reached the other way would put every node it made
     // below the card it grew from while the pointer was on the dot above.
-    expect(landingSpot(alone, "api", "top")?.y).toBeGreaterThan(0);
-    expect(landingSpot(alone, "api", "bottom")?.y).toBeLessThan(0);
-    expect(landingSpot(alone, "api", "right")?.x).toBeGreaterThan(0);
-    expect(landingSpot(alone, "api", "left")?.x).toBeLessThan(0);
+    expect(landingSpot(alone, "api", "top", GRID_STEP)?.y).toBeGreaterThan(0);
+    expect(landingSpot(alone, "api", "bottom", GRID_STEP)?.y).toBeLessThan(0);
+    expect(landingSpot(alone, "api", "right", GRID_STEP)?.x).toBeGreaterThan(0);
+    expect(landingSpot(alone, "api", "left", GRID_STEP)?.x).toBeLessThan(0);
   });
 
   it("stays on the axis of the side it was asked about", () => {
-    expect(landingSpot(alone, "api", "right")?.y).toBe(0);
-    expect(landingSpot(alone, "api", "top")?.x).toBe(0);
+    expect(landingSpot(alone, "api", "right", GRID_STEP)?.y).toBe(0);
+    expect(landingSpot(alone, "api", "top", GRID_STEP)?.x).toBe(0);
   });
 
   it("clears a whole footprint on BOTH axes, so a card never blocks itself", () => {
@@ -56,18 +59,18 @@ describe("where a grown node lands", () => {
      * footprint and a card sits on its own landing spot — every direction goes
      * quiet, and nothing else in the suite would notice.
      */
-    expect(landingSpot(alone, "api", "right")?.x).toBeGreaterThan(NODE_FOOTPRINT.width);
-    expect(landingSpot(alone, "api", "top")?.y).toBeGreaterThan(NODE_FOOTPRINT.height);
+    expect(landingSpot(alone, "api", "right", GRID_STEP)?.x).toBeGreaterThan(NODE_FOOTPRINT.width);
+    expect(landingSpot(alone, "api", "top", GRID_STEP)?.y).toBeGreaterThan(NODE_FOOTPRINT.height);
   });
 
   it("says nothing about a node the design does not have", () => {
-    expect(landingSpot(alone, "ghost", "right")).toBeUndefined();
+    expect(landingSpot(alone, "ghost", "right", GRID_STEP)).toBeUndefined();
   });
 });
 
 describe("a direction with something already in it", () => {
   const rightOf = (nodeId: string) => {
-    const lands = landingSpot(alone, nodeId, "right");
+    const lands = landingSpot(alone, nodeId, "right", GRID_STEP);
     if (!lands) throw new Error("the fixture offered no free right-hand spot");
     return lands;
   };
@@ -75,15 +78,15 @@ describe("a direction with something already in it", () => {
   it("answers nothing where the new node would land on another", () => {
     const blocked = design({ api: { x: 0, y: 0 }, db: rightOf("api") });
 
-    expect(landingSpot(blocked, "api", "right")).toBeUndefined();
+    expect(landingSpot(blocked, "api", "right", GRID_STEP)).toBeUndefined();
   });
 
   it("leaves the other three answerable, rather than going quiet altogether", () => {
     const blocked = design({ api: { x: 0, y: 0 }, db: rightOf("api") });
 
-    expect(landingSpot(blocked, "api", "left")).toBeDefined();
-    expect(landingSpot(blocked, "api", "top")).toBeDefined();
-    expect(landingSpot(blocked, "api", "bottom")).toBeDefined();
+    expect(landingSpot(blocked, "api", "left", GRID_STEP)).toBeDefined();
+    expect(landingSpot(blocked, "api", "top", GRID_STEP)).toBeDefined();
+    expect(landingSpot(blocked, "api", "bottom", GRID_STEP)).toBeDefined();
   });
 
   it("counts a PARTIAL overlap as blocked, not merely a direct hit", () => {
@@ -96,7 +99,7 @@ describe("a direction with something already in it", () => {
       db: { x: lands.x + NODE_FOOTPRINT.width / 2, y: lands.y },
     });
 
-    expect(landingSpot(grazed, "api", "right")).toBeUndefined();
+    expect(landingSpot(grazed, "api", "right", GRID_STEP)).toBeUndefined();
   });
 
   it("does not look for somewhere else to put it", () => {
@@ -105,7 +108,58 @@ describe("a direction with something already in it", () => {
     // answers nothing and the caller asks where instead.
     const blocked = design({ api: { x: 0, y: 0 }, db: rightOf("api") });
 
-    expect(landingSpot(blocked, "api", "right")).toBeUndefined();
-    expect(landingSpot(blocked, "api", "right")).not.toEqual(landingSpot(blocked, "api", "top"));
+    expect(landingSpot(blocked, "api", "right", GRID_STEP)).toBeUndefined();
+    expect(landingSpot(blocked, "api", "right", GRID_STEP)).not.toEqual(
+      landingSpot(blocked, "api", "top", GRID_STEP),
+    );
+  });
+});
+
+/**
+ * The claim the reach has always made about itself: a board built by clicking is already
+ * in the shape an arrange would produce, rather than one an arrange would immediately
+ * move.
+ *
+ * It was true across and false down. `layeredLayout` separates two nodes by what they
+ * DRAW plus a gap; this restated it as a CARD plus the same gap, so a grown node sat 55
+ * units nearer than an arranged one and their drawn extents overlapped by 31 — the name
+ * above one card inside the marks below the other.
+ */
+describe("landing where an arrange would put it", () => {
+  const source = { x: 0, y: 0 };
+
+  it("separates two nodes by what they draw, on both axes", () => {
+    const extent = drawnNodeExtent();
+
+    // Rounded UP to the ladder, so the check is a floor rather than an equality.
+    expect(landingSpot(alone, "api", "right", GRID_STEP)?.x).toBeGreaterThanOrEqual(
+      extent.width + COLUMN_GAP,
+    );
+    expect(landingSpot(alone, "api", "top", GRID_STEP)?.y).toBeGreaterThanOrEqual(
+      extent.height + ROW_GAP,
+    );
+  });
+
+  it("leaves the two DRAWN extents clear of each other", () => {
+    // The witness. At a card plus a gap these overlapped by 31 and nothing said so:
+    // the cards themselves were clear, and only the name and the marks collided.
+    const above = landingSpot(alone, "api", "top", GRID_STEP);
+    if (!above) throw new Error("nothing is in the way, so there is a landing spot");
+
+    expect(drawnNodeBounds(above).minY).toBeGreaterThan(drawnNodeBounds(source).maxY);
+  });
+
+  it("lands on the grid, at every step on the ladder", () => {
+    // Nothing on this path snaps — a drop carries the pointer's own position and this one
+    // is computed, so the reach has to be a lattice value itself or every grown node is
+    // off the grid until something drags it back on.
+    SNAP_STEPS.forEach((step) => {
+      const above = landingSpot(alone, "api", "top", step);
+      const right = landingSpot(alone, "api", "right", step);
+      if (!above || !right) throw new Error("nothing is in the way, so both have a spot");
+
+      expect(above.y % step).toBe(0);
+      expect(right.x % step).toBe(0);
+    });
   });
 });

@@ -105,10 +105,16 @@ guarantee because `stepperLayout` pins its plates there. **That row stays**, now
 crest has room of its own — three figures and the count, which is what the card already
 shows and what every archetype actually declares.
 
-**Where the count goes is OPEN again**, and it is worth knowing why rather than reading the
-next paragraph as settled. It was moved to the label line on 2026-09-07 because the crest
-needed the body row it occupied; the taller card gives the crest its own 24, so the move is
-no longer forced. What follows is the reasoning if it is wanted anyway.
+**The count stays in row zero** _(decided 2026-09-07, after being moved and then unmoved the
+same day)_. It went to the label line because the crest needed the body row it occupied; the
+taller card gives the crest its own 24, so the move stopped being forced, and a move that
+buys nothing is a move not to make. Row zero works, is tested, and gives `stepperLayout` the
+fixed slot that keeps the plates hit-testable without a solve — and the row it would free is
+one no archetype has a figure for.
+
+What follows is the reasoning for the label line, kept because it is the seventh placement
+the count has had and the argument may be wanted again — a card that ever needs a fourth
+figure would reach for it.
 
 **The count on the LABEL LINE, in the slot the type icon vacates.** This is a swap rather than an addition — `[icon] [name]` becomes
 `[×6] [name]` — and it is the seventh placement the count has had. `stepperLayout` records

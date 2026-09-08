@@ -683,7 +683,12 @@ export function attachViewportControls({
      */
     const travelled = Math.hypot(point.x - gesture.fromScreen.x, point.y - gesture.fromScreen.y);
     if (travelled <= MOVE_THRESHOLD) {
-      const lands = landingSpot(document, gesture.fromNode, gesture.fromSide);
+      const lands = landingSpot(
+        document,
+        gesture.fromNode,
+        gesture.fromSide,
+        interaction.getState().snapStep,
+      );
       if (lands) {
         interaction.getState().setGesture({ ...gesture, landsAt: lands });
         onEdgeReleased();
