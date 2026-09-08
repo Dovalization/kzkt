@@ -180,13 +180,15 @@ to crowd a board be the one that may.
 
 Independent of 49 and 50. Only item 1 needs 48.
 
-| #   | Work                                                           | Size                                      |
-| --- | -------------------------------------------------------------- | ----------------------------------------- |
-| 1   | ~~The bend that vanishes when a neighbour joins the side~~     | **done 2026-09-07**, the third candidate  |
-| 2   | The pin default: a dot means "here", a face means "you choose" | S + the extraction that makes it testable |
-| —   | ~~A witness for a pinned end~~                                 | **deferred 2026-09-07**                   |
-| 4   | ~~A starter with authored pins and a bend~~                    | **done 2026-09-07**                       |
-| 5   | ~~A bend off a vertical port was trimmed, never drawn~~        | **found by 4, fixed 2026-09-07**          |
+| #   | Work                                                                   | Size                                      |
+| --- | ---------------------------------------------------------------------- | ----------------------------------------- |
+| 1   | ~~The bend that vanishes when a neighbour joins the side~~             | **done 2026-09-07**, the third candidate  |
+| 2   | The pin default: a dot means "here", a face means "you choose"         | S + the extraction that makes it testable |
+| —   | ~~A witness for a pinned end~~                                         | **deferred 2026-09-07**                   |
+| 4   | ~~A starter with authored pins and a bend~~                            | **done 2026-09-07**                       |
+| 5   | ~~A bend off a vertical port was trimmed, never drawn~~                | **found by 4, fixed 2026-09-07**          |
+| 6   | A straight edge's only handle is its stub, and sliding it draws a spur | XS–S, found on the board 2026-09-08       |
+| 7   | A grown node lands on a bent edge's corridor                           | observation — decide with 49's margin     |
 
 **Item 1's two candidates are not equivalent, and neither satisfies E10.** Measuring
 waypoints from the ANCHOR is one line and breaks no test — both existing fixtures put their
@@ -229,6 +231,30 @@ that route exposed `keptWaypoints` with its two vertical comparisons inverted: a
 or bottom port was dropped whole. That is a fourth thing beside item 1's three candidates, not
 one of them — item 1 is about a stub that GROWS, this was a predicate that was wrong at every
 stub length — and it is fixed. `scope-edge-placement.md` §2.4.
+
+**Seen on a real board, 2026-09-08.** A fresh local design, "Placement testbed", built from clicks
+in the app and kept in the browser workspace as the fixture for what follows. What held: a node
+grown from a right or bottom port lands one column pitch (288) or one row pitch (240) out, an edge
+bent out of a bottom port draws where it was left, it keeps its bend when a second edge joins the
+side, the whole-board arrange lands on the ladder at 24 and at 96 (row pitch 240 and 288), and
+arranging an arranged board moves nothing. What did not, in order of surprise:
+
+- **Item 6.** A straight edge — one column apart, or a fresh grow — offers exactly one handle,
+  and it is on the STUB. `clearTurns` returns a degenerate Z for a straight line, so every drawn
+  segment is 24 or 0 long, the tie for longest goes to the first, and that is `from → leaving`.
+  Sliding it writes a corner at the card's own edge, which the trim drops, and the drawn line is a
+  spur out and back. Reproduced off the board: the slide writes `[(-80,-72),(-80,-96)]` and the
+  path goes `(0,-96) → (-80,-96) → (0,-96)`. E9 and E11 both fail on the simplest edge there is.
+  The fix is in `segmentHandles`: a stub is never a candidate, and collinear zero-length turns
+  should not split the run they sit on.
+- **Item 7.** Growing a second node from the App Server's bottom port put the card exactly where
+  the bent edge's corridor ran, so the line runs under the new card. Both rules did what they say
+  — E10 kept the bend, N2 landed the card one pitch out — and the result is a line through a card
+  nobody drew through. `landingSpot` tests cards, not routes. Whether a route should count as an
+  occupant is 49's question, beside the margin.
+- **Arranging a SUBSET lands its row on the cards outside it.** Selecting three of five and
+  arranging put the re-laid row over the Client and the SQL Store. N4's known gap, already in
+  `PLACEMENT.md` §9; worth restating because a partial arrange is the button people press.
 
 **The witness is deferred** _(decided 2026-09-07)_. Filling the end disc is XS and answers
 the audit's complaint; it does not answer E13, which asks to see the board's state without

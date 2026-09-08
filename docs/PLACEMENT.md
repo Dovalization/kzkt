@@ -302,6 +302,8 @@ where the row says `node`; the section is in brackets.
 | E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                                                             | ✗   |
 | E10                     | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4] | ~   |
 | E9                      | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                             | ✓   |
+| E9, E11                 | a straight edge's one handle is its stub, and sliding it draws a spur [board-ux §4, item 6]                                | ✗   |
+| E10, N2                 | a node grown from a port can land on a bent edge's corridor [board-ux §4, item 7]                                          | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                             | ~   |
 | E13                     | a pinned end is drawn exactly like an automatic one [§3]                                                                   | ✗   |
 | E2                      | dropping on a face still pins the source side, so nothing stays automatic [§3]                                             | ✗   |
