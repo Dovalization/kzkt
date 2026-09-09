@@ -107,9 +107,17 @@ export function BoardSettings() {
                 </SegmentedControlItem>
               ))}
             </SegmentedControl>
+            {/*
+              Rewritten 2026-09-08 with the E2 inversion, which made both halves
+              false. Automatic never re-routed "everything" again — it releases
+              the moved card's own ends and leaves every other card alone. And
+              "any edge you have touched" became every edge, because an edge is
+              born fixed now, so Manual holds the whole board rather than the
+              part somebody worked on.
+            */}
             <span className="text-sm leading-relaxed text-muted-foreground">
-              Automatic re-routes everything as nodes move. Manual leaves any edge you have touched
-              alone.
+              Automatic lets a card you move re-attach its own edges. Manual holds every edge where
+              it is, so nothing moves but the card.
             </span>
           </div>
         </div>
