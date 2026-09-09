@@ -1,4 +1,5 @@
 import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
+import { crowdedBy } from "@/board/clearance";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
@@ -69,6 +70,9 @@ const reachAt = (step: SnapStep): { across: number; down: number } => {
   };
 };
 
+/** The id a grown card is judged under, before it has one. See `crowdedBy`. */
+const GROWN = "__grown__";
+
 const overlaps = (one: WorldRect, other: WorldRect): boolean =>
   one.minX < other.maxX && one.maxX > other.minX && one.minY < other.maxY && one.maxY > other.minY;
 
@@ -89,7 +93,7 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * through. Testing the declared points alone refuses nothing on this corpus,
  * because a waypoint sits in the gap between two rows by construction.
  */
-const pinnedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
+const fixedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
   const fixed = design.edges.filter((edge) => (design.routes?.[edge.id]?.via ?? []).length > 0);
   if (fixed.length === 0) return [];
 
@@ -166,11 +170,25 @@ export const landingSpot = (
           : { x: 0, y: -reach.down };
 
   const lands = { x: at.x + offset.x, y: at.y + offset.y };
-  const footprint = nodeBounds(lands);
 
-  const isTaken =
-    [...positions.values()].some((position) => overlaps(nodeBounds(position), footprint)) ||
-    pinnedRuns(design, components).some((run) => overlaps(run, footprint));
+  /*
+   * The SAME rule the palette drop is judged by (49.6), rather than a second
+   * opinion about what "occupied" means.
+   *
+   * It used to test card against card here. `crowdedBy` tests the DRAWN extent
+   * and a margin, which is stricter — at the pitch this gesture uses, one card's
+   * marks already sat on the card below. Two tests for one question is how they
+   * drift, and this one had already drifted from the layout's: 48.3 measured
+   * card against extent as identical at reach 199 and dropped the change, which
+   * was true of the reach and not of the rule.
+   *
+   * A grown card has no origin, so the rule judges it absolutely — nothing to
+   * grandfather, because it has never occupied anything.
+   */
+  const isCrowded = crowdedBy(positions, new Map([[GROWN, lands]])).length > 0;
+  const isOverAFixedRun = fixedRuns(design, components).some((run) =>
+    overlaps(run, nodeBounds(lands)),
+  );
 
-  return isTaken ? undefined : lands;
+  return isCrowded || isOverAFixedRun ? undefined : lands;
 };

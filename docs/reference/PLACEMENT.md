@@ -406,6 +406,14 @@ hide one.
    close enough to share one, and it makes the crest's overhang a thing the rule already
    accounts for rather than a new case.
 
+   **One GRID step, not whichever step the reader selected** _(clarified 2026-09-08, after
+   the first build read it the other way)_. Under the selected step the rule turns on the
+   board's own output: the grow gesture reaches 240 down at step 48 and 288 at step 96,
+   leaving 41 and 89 of clearance against margins of 48 and 96, so growing UPWARD refuses at
+   both. N4 is about cards not LOOKING overlapped, and the eye does not know what snap step
+   somebody picked — a coarse step is a placement convenience, not a claim that cards must
+   sit further apart.
+
    **What the margin costs is that arrange has to satisfy it too**, and today it does not:
    the layout computes exactly 24 and `movesTo` then snaps the positions, which pulls the row
    pitch from 199 down to 192 and the clearance to 17 — at every step on the ladder. So the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clearanceBetween, crowdedBy } from "@/board/clearance";
+import { clearanceBetween, crowdedBy, MARGIN } from "@/board/clearance";
 import { GRID_STEP } from "@/board/grid";
 import { drawnNodeExtent } from "@/board/node-frame";
 
@@ -16,6 +16,19 @@ import type { Point } from "@/board/projection";
 
 const at = (x: number, y: number): Point => ({ x, y });
 const positions = (entries: Record<string, Point>) => new Map(Object.entries(entries));
+
+describe("the margin", () => {
+  it("is the base rung, not whichever step the reader selected", () => {
+    /*
+     * Read the other way, the rule turns on the board's own output: the grow
+     * gesture reaches 240 down at step 48 and 288 at step 96, leaving 41 and 89
+     * of clearance against margins of 48 and 96, so growing UPWARD refuses at
+     * both. N4 is about cards not looking overlapped, and the eye does not know
+     * what snap step somebody picked.
+     */
+    expect(MARGIN).toBe(GRID_STEP);
+  });
+});
 
 describe("the gap between two cards", () => {
   it("is measured on the DRAWN extent, not the card", () => {
@@ -39,7 +52,6 @@ describe("what a landing is refused for", () => {
     const crowded = crowdedBy(
       positions({ a: at(0, 0), b: at(600, 0) }),
       new Map([["a", at(580, 0)]]),
-      GRID_STEP,
     );
 
     expect(crowded).toHaveLength(1);
@@ -57,11 +69,7 @@ describe("what a landing is refused for", () => {
 
     expect(clearanceBetween(at(0, 0), at(exactly, 0))).toBe(GRID_STEP);
     expect(
-      crowdedBy(
-        positions({ a: at(0, 0), b: at(exactly, 0) }),
-        new Map([["a", at(0, 0)]]),
-        GRID_STEP,
-      ),
+      crowdedBy(positions({ a: at(0, 0), b: at(exactly, 0) }), new Map([["a", at(0, 0)]])),
     ).toEqual([]);
   });
 
@@ -74,7 +82,7 @@ describe("what a landing is refused for", () => {
      */
     const tight = positions({ a: at(0, 0), b: at(0, 160) });
 
-    expect(crowdedBy(tight, new Map([["a", at(0, 0)]]), GRID_STEP)).toEqual([]);
+    expect(crowdedBy(tight, new Map([["a", at(0, 0)]]))).toEqual([]);
   });
 
   it("still refuses a pair that was clear and would not be", () => {
@@ -83,7 +91,6 @@ describe("what a landing is refused for", () => {
     const crowded = crowdedBy(
       positions({ a: at(0, 0), b: at(0, 160), c: at(600, 0) }),
       new Map([["a", at(580, 0)]]),
-      GRID_STEP,
     );
 
     expect(crowded.map((each) => each.blocking)).toEqual(["c"]);
@@ -98,7 +105,7 @@ describe("what a landing is refused for", () => {
       ["b", at(400, 160)],
     ]);
 
-    expect(crowdedBy(positions({ a: at(0, 0), b: at(0, 160) }), both, GRID_STEP)).toEqual([]);
+    expect(crowdedBy(positions({ a: at(0, 0), b: at(0, 160) }), both)).toEqual([]);
   });
 });
 
@@ -112,7 +119,7 @@ describe("a card that has never been anywhere", () => {
      */
     const board = positions({ b: at(600, 0) });
 
-    expect(crowdedBy(board, new Map([["fresh", at(580, 0)]]), GRID_STEP)).toHaveLength(1);
-    expect(crowdedBy(board, new Map([["fresh", at(0, 0)]]), GRID_STEP)).toEqual([]);
+    expect(crowdedBy(board, new Map([["fresh", at(580, 0)]]))).toHaveLength(1);
+    expect(crowdedBy(board, new Map([["fresh", at(0, 0)]]))).toEqual([]);
   });
 });

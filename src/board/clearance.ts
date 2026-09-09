@@ -1,6 +1,6 @@
+import { GRID_STEP } from "@/board/grid";
 import { drawnNodeBounds } from "@/board/node-frame";
 
-import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
 
 /**
@@ -68,11 +68,22 @@ export interface Crowding {
  * **`>=` the margin, not `>`.** The layout computes exactly one step and the
  * grow gesture lands at exactly one step, so a strict test refuses the board's
  * own output.
+ *
+ * **The margin is `GRID_STEP`, the base rung, and not whichever step the reader
+ * has selected** _(decided 2026-09-08, and the first build got it wrong)_. N4 is
+ * about cards not LOOKING overlapped, and the eye does not know what snap step
+ * somebody picked — a coarse step is a placement convenience, not a claim that
+ * cards must now sit further apart. Reading it the other way turns the rule on
+ * the board's own output: the grow gesture reaches 240 down at step 48 and 288
+ * at step 96, leaving 41 and 89 of clearance against margins of 48 and 96, so
+ * growing upward refuses at both. `PLACEMENT.md`'s wording is literal — the
+ * margin is one GRID step.
  */
+export const MARGIN = GRID_STEP;
+
 export const crowdedBy = (
   positions: ReadonlyMap<string, Point>,
   landing: ReadonlyMap<string, Point>,
-  step: SnapStep,
 ): Crowding[] =>
   [...landing].flatMap(([carried, to]) => {
     const from = positions.get(carried);
@@ -81,7 +92,7 @@ export const crowdedBy = (
       if (blocking === carried || landing.has(blocking)) return [];
 
       const gap = clearanceBetween(to, at);
-      if (gap >= step) return [];
+      if (gap >= MARGIN) return [];
 
       // A card that was already somewhere may return to a crowding it had; a new
       // one has never occupied anything, so there is nothing to grandfather.

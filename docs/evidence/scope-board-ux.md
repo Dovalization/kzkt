@@ -234,6 +234,18 @@ and a new one has never occupied anything. That mistake is in this note because 
 here first: the measurement above read zero refusals before it was spotted, for that reason
 rather than because the board is clean.
 
+**Item 6 is built _(2026-09-08)_, and it found the margin's ambiguity.** "One grid step" was
+read as the SELECTED step, which turns the rule on the board's own grow gesture: 240 down at
+step 48 and 288 at step 96 leave 41 and 89 of clearance against margins of 48 and 96, so
+growing upward refuses at both. It is `GRID_STEP`, the base rung — the eye does not know what
+snap step somebody picked. The first check missed it by measuring only at 24; it measures all
+four now, and the answer is 0 refused of 71 offered at every step.
+
+The grow click also gave up its own overlap test for this one. It compared card against card
+where the rule compares drawn extents with a margin, and two tests for one question is how
+they drift — this pair already had: 48.3 measured card against extent as identical at reach
+199 and dropped the change, which was true of the REACH and not of the rule.
+
 **Item 2's comparison is settled _(2026-09-08)_: per-pair minimum clearance.** For each
 carried/non-carried pair, compare the clearance at the landing against the clearance at the
 origin, and refuse only a pair that is BOTH under the margin and tighter than it was. That

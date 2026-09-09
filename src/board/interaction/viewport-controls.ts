@@ -2,6 +2,7 @@ import { nodeById } from "kzkt/design/lookup";
 import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
+import { crowdedBy } from "@/board/clearance";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { candidateNodeAt } from "@/board/edge-slots";
@@ -56,6 +57,16 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
 /** Below this a drag is a click. Without it every click runs a zero-area marquee. */
 const MOVE_THRESHOLD = 4;
 
+/**
+ * The id a card being placed is judged under, before it has one.
+ *
+ * `crowdedBy` keys its landing map by node id and a card from the palette has
+ * none yet. Any id absent from the board works — what matters is that it is not
+ * a node, so the rule judges it absolutely rather than grandfathering it against
+ * a position it has never occupied.
+ */
+const PLACING = "__placing__";
+
 export interface ViewportControlsOptions {
   host: HTMLElement;
   interaction: InteractionStore;
@@ -108,6 +119,20 @@ export interface ViewportControlsOptions {
     from: PlacementSource | undefined,
     onto: string | undefined,
   ) => void;
+  /**
+   * Why a landing was refused, said in one sentence.
+   *
+   * A callback rather than a toast raised here, for the reason `onPlaced` is
+   * one: this module decides WHETHER a card may land, and how the board says so
+   * belongs upstairs. It also keeps `board/` free of a React import.
+   *
+   * N4 is explicit that a refusal is not silence — "the board says, in a
+   * sentence, why it refused, and I carry on and put the card down where there
+   * is room" — and the grow gesture already argues the same thing from the other
+   * side: a control that sometimes does nothing is worse than one that sometimes
+   * asks where.
+   */
+  onRefused: (reason: string) => void;
 }
 
 export function attachViewportControls({
@@ -115,6 +140,7 @@ export function attachViewportControls({
   interaction,
   design,
   components,
+  onRefused,
   solution,
   edgeMarks,
   nodeFindings,
@@ -304,7 +330,8 @@ export function attachViewportControls({
     const held = interaction.getState().gesture;
     if (held.kind === "node") {
       event.preventDefault();
-      interaction.getState().setGesture({ kind: "idle" });
+
+      const at = groundUnderPointer(event) ?? held.at;
       const landed = pickAt(
         design.getState().design,
         components,
@@ -313,18 +340,37 @@ export function attachViewportControls({
         showing(),
       );
 
-      onPlaced(
-        held.component,
-        groundUnderPointer(event) ?? held.at,
-        held.from,
-        /*
-         * Only a bare edge splices. A drop on an edge's MARK is a drop on the
-         * disc, which is about the finding it carries — and one pulled from a
-         * port already has an edge of its own to attach, so splicing would leave
-         * it holding two.
-         */
-        landed?.kind === "edge" && !held.from ? landed.edgeId : undefined,
-      );
+      /*
+       * Only a bare edge splices. A drop on an edge's MARK is a drop on the
+       * disc, which is about the finding it carries — and one pulled from a
+       * port already has an edge of its own to attach, so splicing would leave
+       * it holding two.
+       */
+      const onto = landed?.kind === "edge" && !held.from ? landed.edgeId : undefined;
+
+      /*
+       * N4, on the gesture that already carries.
+       *
+       * A splice is exempt and is the only exception (N4d): fitting a third
+       * drawn extent between two arranged cards needs 223 units against 24, so a
+       * splice can never obey the rule by finding a gap — its two neighbours
+       * move apart instead, which is item 7.
+       *
+       * The card has no origin, so `crowdedBy` judges it absolutely. Refusing
+       * does NOT end the gesture: the ghost stays under the cursor and the next
+       * click can put it somewhere with room.
+       */
+      const crowded = onto
+        ? []
+        : crowdedBy(resolvePositions(design.getState().design), new Map([[PLACING, at]]));
+
+      if (crowded.length > 0) {
+        onRefused("No room there — that card would sit on another. Try a clearer spot.");
+        return;
+      }
+
+      interaction.getState().setGesture({ kind: "idle" });
+      onPlaced(held.component, at, held.from, onto);
       return;
     }
 

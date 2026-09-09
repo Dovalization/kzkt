@@ -28,6 +28,7 @@ import { designBounds, resolvePositions } from "@/board/layout";
 import { type EdgeSide, type ScreenRect, toScreenRect } from "@/board/picking";
 import { createProjector } from "@/board/projection";
 import { selectNodes } from "@/board/store";
+import { toast } from "@/components/ui/toast";
 import {
   type BoardView,
   type BoardViewState,
@@ -714,6 +715,17 @@ export function Board() {
         interaction.getState().setPaletteOpen(true);
       },
       onPlaced: placeHeld,
+      /*
+       * N4's refusal, said where the board can say things.
+       *
+       * A toast rather than a mark on the ghost, because the reason is a
+       * sentence and the ghost is already carrying the answer to "where". The
+       * card stays in hand either way — the gesture does not end — so this is
+       * the only thing that tells somebody why their click did nothing.
+       */
+      onRefused: (reason) => {
+        toast.add({ description: reason });
+      },
     });
 
     // Window-scoped, because nothing on the board can hold focus — a listener
