@@ -114,10 +114,10 @@ workload:
 layout:
   authors:
     x: 288
-    "y": 240
+    "y": 264
   cdn:
     x: -288
-    "y": -240
+    "y": -264
   client:
     x: -576
     "y": 0
@@ -129,7 +129,7 @@ layout:
     "y": 0
   graph:
     x: 288
-    "y": -240
+    "y": -264
   posts:
     x: 288
     "y": 0

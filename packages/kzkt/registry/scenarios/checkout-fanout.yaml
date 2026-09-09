@@ -148,18 +148,18 @@ starter:
     client: { x: -576, y: 0 }
     edge: { x: -288, y: 0 }
     orders: { x: 0, y: 0 }
-    history: { x: 288, y: -240 }
-    ledger: { x: 576, y: -240 }
+    history: { x: 288, y: -264 }
+    ledger: { x: 576, y: -264 }
     records: { x: 288, y: 0 }
-    notify: { x: 288, y: 240 }
-    mailer: { x: 576, y: 240 }
+    notify: { x: 288, y: 264 }
+    mailer: { x: 576, y: 264 }
   # The corpus's one authored route, and the reason this starter has it: the
   # write is the one edge on any starter that has to cross a column, so it is
   # the one a person would pin. Down out of the API, under the cache row, and up
   # into the ledger from below — drawn the way a hand draws it rather than the
   # detour the router finds on its own. Under the row rather than between the
   # rows, because between them it crosses the read's drop into the cache; at
-  # −360 it clears the cache's badge band (−341) and crosses nothing. Both ends
+  # −384 it clears the cache's badge band (−377) and crosses nothing. Both ends
   # pinned and a bend, so everything that reads a route has a real board to
   # read it on. scope-edge-placement §3.
   routes:
@@ -167,8 +167,8 @@ starter:
       from: { side: bottom }
       to: { side: bottom }
       via:
-        - { x: 0, y: -360 }
-        - { x: 576, y: -360 }
+        - { x: 0, y: -384 }
+        - { x: 576, y: -384 }
 
 # A third of requests are orders and two thirds are people looking at their
 # order history. It was the other way round until 2026-09-03 — two thirds

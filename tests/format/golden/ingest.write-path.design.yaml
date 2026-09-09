@@ -103,7 +103,7 @@ workload:
 layout:
   alerts:
     x: 576
-    "y": 480
+    "y": 528
   client:
     x: -576
     "y": 0
@@ -112,7 +112,7 @@ layout:
     "y": 0
   firehose:
     x: 288
-    "y": 240
+    "y": 264
   gateway:
     x: -288
     "y": 0
@@ -121,4 +121,4 @@ layout:
     "y": 0
   rollups:
     x: 576
-    "y": 240
+    "y": 264

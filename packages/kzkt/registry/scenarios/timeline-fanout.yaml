@@ -123,10 +123,10 @@ starter:
   layout:
     client: { x: -864, y: 0 }
     api: { x: -576, y: 0 }
-    timelines: { x: 0, y: 240 }
+    timelines: { x: 0, y: 264 }
     tweets: { x: 0, y: 0 }
-    fanout: { x: 0, y: -240 }
-    delivery: { x: 288, y: -240 }
+    fanout: { x: 0, y: -264 }
+    delivery: { x: 288, y: -264 }
 
 # Ninety-nine reads to one post, which is the ratio that makes fan-out on write
 # worth doing at all: you pay 150 writes once so that 99 reads cost one lookup

@@ -247,7 +247,9 @@ describe("a fixed edge is an occupant", () => {
     const generated: Design = { ...fixed, routes: undefined };
     expect(landingSpot(generated, components, "a", "bottom", GRID_STEP)).toEqual({
       x: 0,
-      y: -240,
+      // 264 rather than 240 since the card went to 168: a grow reaches the layout's own
+      // gap, and the gap is measured on the drawn extent — 48.2's whole point.
+      y: -264,
     });
   });
 });

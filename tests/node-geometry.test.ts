@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { GRID_STEP } from "@/board/grid";
+import { FINEST_STEP, GRID_STEP } from "@/board/grid";
 import {
   drawnNodeBounds,
-  nameAnchor,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
   statusBadgeGroupBounds,
-  TYPE_ICON_RADIUS,
-  typeIconCentre,
 } from "@/board/node-frame";
 import {
   BODY_GLYPH_RADIUS,
   cardBodyLayout,
+  CREST,
+  CREST_RISE,
+  crestCentre,
   meterReadingAnchor,
+  nameAnchor,
   NODE_FOOTPRINT,
   nodeBounds,
   rectCentre,
@@ -62,24 +63,24 @@ describe("the card", () => {
     // row is where 50 of those units went, so the always-open card is SHORTER than
     // the card a click used to get you.
     expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeGreaterThan(168 * 96);
-    expect(NODE_FOOTPRINT.height).toBeLessThan(170);
+    expect(NODE_FOOTPRINT.height).toBeLessThan(200);
   });
 
-  it("puts the label OUTSIDE, above the card", () => {
-    // The whole reason the stepper could become permanent: the name no longer
-    // competes with it for the row's width.
+  it("puts the name INSIDE the card, clear of the crest's dip", () => {
+    // It sat above the card until the crest took that band. Below the dip is what
+    // the card grew 144 -> 168 to buy.
     const node = nodeBounds(AT);
 
-    expect(nameAnchor(AT).y).toBeGreaterThan(node.maxY);
-    expect(typeIconCentre(AT).y).toBeCloseTo(nameAnchor(AT).y, 9);
-    expect(typeIconCentre(AT).x).toBeLessThan(nameAnchor(AT).x);
+    expect(nameAnchor(AT).y).toBeLessThan(node.maxY);
+    expect(nameAnchor(AT).y).toBeLessThan(crestCentre(AT).y - CREST.radius / 2);
+    expect(nameAnchor(AT).x).toBeGreaterThan(node.minX);
   });
 
-  it("counts the label as part of the node for picking", () => {
-    // Painter and picker deliberately disagree here, one-directionally: clicking a
-    // node's name and having nothing happen would be a wart.
-    expect(drawnNodeBounds(AT).maxY).toBeGreaterThan(nameAnchor(AT).y);
+  it("counts the crest as part of the node for picking", () => {
+    // Painter and picker deliberately disagree here, one-directionally: clicking the
+    // most obvious mark on a card and having nothing happen would be a wart.
     expect(drawnNodeBounds(AT).maxY).toBeGreaterThan(nodeBounds(AT).maxY);
+    expect(drawnNodeBounds(AT).maxY).toBeCloseTo(crestCentre(AT).y + CREST.radius, 9);
   });
 });
 
@@ -169,12 +170,25 @@ describe("the body", () => {
     expect(cardBodyLayout(AT).rows).toHaveLength(4);
   });
 
-  it("is 144 tall so its half lands on the grid", () => {
-    // A card is centred on its coordinate, so what has to divide is the HALF. At 120 that
-    // was 60, which only the finest rung divides; at 144 it is 72. The extra 24 is held
-    // for the crest rather than spent on a row — see `BODY.crestClearance`.
-    expect(NODE_FOOTPRINT.height).toBe(144);
-    expect((NODE_FOOTPRINT.height / 2) % GRID_STEP).toBe(0);
+  it("is 168 tall, and its half lands on the finest rung rather than the base one", () => {
+    /*
+     * A card is centred on its coordinate, so what has to divide is the HALF.
+     *
+     * **This weakened on 2026-09-08 and the reversal is the point of the test.** The card
+     * went 120 -> 144 so the half was 72 rather than 60, which put its top and bottom
+     * edges on the 24-unit lines the grid actually draws. At 168 the half is 84 and they
+     * never do — they sit 12 off, at every snap step.
+     *
+     * Taken deliberately. The two edges it costs are the two the card stopped having: the
+     * top is CUT by the crest's knockout and the bottom is a full-bleed meter. The edges
+     * that stay rectangular are the left and right, whose half is 96 and lands on every
+     * rung in every option. The alternative was 192 — half 96, every rung — which makes
+     * every board 28% taller than today against this one's 16%, to buy 24 units no
+     * archetype has a figure for.
+     */
+    expect(NODE_FOOTPRINT.height).toBe(168);
+    expect((NODE_FOOTPRINT.height / 2) % FINEST_STEP).toBe(0);
+    expect((NODE_FOOTPRINT.height / 2) % GRID_STEP).not.toBe(0);
     expect((NODE_FOOTPRINT.width / 2) % GRID_STEP).toBe(0);
   });
 });
@@ -402,11 +416,27 @@ describe("the ports", () => {
   });
 });
 
-describe("the type mark", () => {
-  it("leads the label line, flush with the card's left edge", () => {
-    // Flush rather than inset: the badge above it starts at `minX` too, and the
-    // three bands above the card share one left edge on purpose.
-    expect(nameAnchor(AT).x).toBeGreaterThan(typeIconCentre(AT).x + TYPE_ICON_RADIUS);
-    expect(typeIconCentre(AT).x - TYPE_ICON_RADIUS).toBeCloseTo(nodeBounds(AT).minX, 9);
+describe("the crest", () => {
+  it("dips exactly the clearance the card reserved, and rises the rest", () => {
+    // Cresting is the whole design: it is the one mark drawn partly outside the card,
+    // which is what makes it read as identity rather than as another figure. The DIP is
+    // what has to be exact, or the disc lands on the name.
+    const card = nodeBounds(AT);
+
+    expect(crestCentre(AT).x).toBeCloseTo(AT.x, 9);
+    expect(card.maxY - (crestCentre(AT).y - CREST.radius)).toBeCloseTo(24, 9);
+    expect(crestCentre(AT).y + CREST.radius - card.maxY).toBeCloseTo(CREST_RISE, 9);
+  });
+
+  it("covers the top port anchor, which was accepted rather than worked around", () => {
+    // UI Section 2, decided 2026-09-07: the crest wins and the top dots are decorative
+    // under it. Pinned so nobody re-derives it as a defect.
+    const middleOfTheTopEdge = { x: AT.x, y: nodeBounds(AT).maxY };
+    const reach = Math.hypot(
+      middleOfTheTopEdge.x - crestCentre(AT).x,
+      middleOfTheTopEdge.y - crestCentre(AT).y,
+    );
+
+    expect(reach).toBeLessThan(CREST.radius);
   });
 });

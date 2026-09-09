@@ -12,9 +12,8 @@ import {
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
-  TYPE_ICON_RADIUS,
-  typeIconCentre,
 } from "@/board/node-frame";
+import { CREST, crestCentre } from "@/board/node-geometry";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
@@ -727,7 +726,16 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
     for (const [nodeId, stage] of nodeStages) markHeld(stage.container, heldCard(nodeId));
 
-    const typeIcon = typeIconResolver("canvas-label-dim");
+    /*
+     * The type glyph, knocked out of the crest `graph-layer` drew.
+     *
+     * `canvas-field` rather than a label tone: the disc is filled with the component's
+     * category hue and the glyph is the hole in it, which is the same construction the
+     * badge row uses one size down. Drawn at every tier, including `shape` — a crest is
+     * the one mark on a card that says what the node IS, and that is worth most at the
+     * distance where the figures are gone.
+     */
+    const typeIcon = typeIconResolver("canvas-field");
     renderIcons(nodeStage, iconPool, renderables, (renderable) => {
       const icon = typeIcon(renderable);
       return icon
@@ -735,8 +743,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             {
               slot: "type",
               icon,
-              centre: projector.project(typeIconCentre(renderable.position)),
-              radius: Math.max(4, TYPE_ICON_RADIUS * projector.scaleAt(renderable.position)),
+              centre: projector.project(crestCentre(renderable.position)),
+              radius: Math.max(
+                4,
+                CREST.radius * CREST.glyphRatio * projector.scaleAt(renderable.position),
+              ),
             },
           ]
         : [];

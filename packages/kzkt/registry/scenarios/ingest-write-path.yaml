@@ -125,9 +125,9 @@ starter:
     gateway: { x: -288, y: 0 }
     ingest: { x: 0, y: 0 }
     events: { x: 288, y: 0 }
-    firehose: { x: 288, y: 240 }
-    rollups: { x: 576, y: 240 }
-    alerts: { x: 576, y: 480 }
+    firehose: { x: 288, y: 264 }
+    rollups: { x: 576, y: 264 }
+    alerts: { x: 576, y: 528 }
 
 # 6,000 rather than 5,000, and the number is the whole reason this scenario
 # still asks a question. The store takes 12,000 writes a second on one replica

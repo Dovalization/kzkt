@@ -84,18 +84,57 @@ import type { Point, WorldRect } from "./projection";
 export const LABEL_HEIGHT = 18;
 
 /**
- * Eight minor grid cells wide, six tall — and the point is the HALF of each.
+ * Eight minor grid cells wide, seven tall.
  *
- * A card is centred on its coordinate, so what has to land on a grid line is 96 and 72,
- * not 192 and 144. At 120 the half was 60, which only the finest rung of the ladder
- * divides, so a card's top and bottom edges sat off every line the board draws.
- * `grid.ts` records that as the reason 24 was chosen on feel rather than on alignment;
- * at 144 the choice is available on both.
+ * **168 as of 2026-09-08**, from 144, and the 24 it adds is the NAME's — which moved
+ * inside the card when the crest took the band above it. UI §2.
  *
- * The 24 units this added to the card are held at the top of the body — see
- * `BODY.crestClearance`. UI §2.
+ * The half is what has to land on a grid line, because a card is centred on its
+ * coordinate — and this is where 168 costs something. 84 is divided by the finest rung
+ * of the ladder and by nothing above it, where 72 was divided by two of them, which is
+ * the whole argument that took the card off 120 in the first place. The next height
+ * that clears two rungs is 192, and it buys 24 units no archetype has a figure for:
+ * `bodyRows` packs three, and `FIGURES` declares three for every archetype. So the
+ * alignment is spent rather than the space, deliberately and on the record.
  */
-export const NODE_FOOTPRINT = { width: 192, height: 144 };
+export const NODE_FOOTPRINT = { width: 192, height: 168 };
+
+/**
+ * The kind mark, cresting the card's top edge — the one thing on a node drawn
+ * partly outside its own card.
+ *
+ * A filled disc in the component's category hue with the type glyph knocked out of it,
+ * and the card's outline BROKEN where the disc crosses it, so the disc reads as being in
+ * front of the card rather than stuck to it _(decided 2026-09-08)_.
+ *
+ * It is the node's whole identity mark: the type icon that used to sit on the label line
+ * above the card is gone, because two type marks on one node is the restatement the
+ * errors row was deleted for.
+ *
+ * **58 across, centred on the top edge**, so 24 of it dips into the card — which is what
+ * `BODY.crestClearance` reserves — and 34 rises above. The 34 is what `node-frame`
+ * adds to the drawn extent, replacing the label stack it displaced.
+ *
+ * It covers the top port anchor, which sits at the middle of the same edge, and that was
+ * accepted rather than worked around _(2026-09-07)_: the top side is a worse place to aim
+ * than the other three, and the honest cost is the one `CLAUDE.md`'s arrowhead entry
+ * names — a target the eye cannot find is a target that does not exist.
+ */
+export const CREST = {
+  diameter: 58,
+  get radius() {
+    return this.diameter / 2;
+  },
+  /**
+   * How much of the disc the glyph takes.
+   *
+   * Half rather than the badge row's 0.55, because a badge is 22 units across and this is
+   * 58: the same ratio on a disc nearly three times the size reads as a glyph in a tight
+   * collar rather than a mark on a field. The disc is carrying a category HUE as well as a
+   * shape, and the hue needs area to be a hue.
+   */
+  glyphRatio: 0.5,
+};
 
 export const nodeBounds = (position: Point): WorldRect => ({
   minX: position.x - NODE_FOOTPRINT.width / 2,
@@ -340,6 +379,28 @@ const BODY = {
    */
   crestClearance: 24,
   /**
+   * The name, which is INSIDE the card as of 2026-09-08.
+   *
+   * It sat on a label line above the card, and the crest took that band: a 58-unit disc
+   * cresting the top edge rises 34 above it, where the name band was 8 to 26. Moving the
+   * name below the crest's dip is what resolves that, and the card grew by exactly this
+   * line plus its gap to hold it.
+   *
+   * **A name has a width budget again**, which is what the move outside the card bought
+   * and this gives back: the body is 168 units wide inside its insets, and a name longer
+   * than that has to ellipsise. That machinery was deleted rather than tuned, so it comes
+   * back — and it is the price of the crest, stated rather than discovered.
+   */
+  nameHeight: LABEL_HEIGHT,
+  /**
+   * Between the name and the first row.
+   *
+   * The same six as `dividerGap`, so the name is separated from the body by the widest
+   * gap the card has — it is identity rather than mechanism, which is the split the whole
+   * layout is built on and was carried by the card's own edge until the name came inside.
+   */
+  nameGap: 6,
+  /**
    * Between the reading rows. Deliberately TIGHTER than `dividerGap`, so the space around
    * the rule is the widest gap in the body — a divider with the same air either side as the
    * rows have between them reads as one more row rather than as a boundary.
@@ -367,6 +428,8 @@ const BODY = {
     // them, because the gap that would have followed row zero is the divider's.
     return (
       this.crestClearance +
+      this.nameHeight +
+      this.nameGap +
       this.padTop +
       this.rowHeight * this.rows +
       this.dividerGap * 2 +
@@ -383,7 +446,83 @@ if (METER.height + BODY.height !== NODE_FOOTPRINT.height) {
   );
 }
 
+/**
+ * The crest's centre, which is NOT on the card's top edge.
+ *
+ * It sits five units above it, because the dip is what has to be exact: a disc centred on
+ * the edge dips a RADIUS in — 29 — where the body reserves 24, and the extra five would
+ * land on the name. `BODY.crestClearance` is the number the card grew to buy, so the disc
+ * is placed to fit it rather than the other way round.
+ */
+export const crestCentre = (position: Point): Point => ({
+  x: position.x,
+  y: nodeBounds(position).maxY + (CREST.diameter - BODY.crestClearance) - CREST.radius,
+});
+
 export const BODY_GLYPH_RADIUS = BODY.glyphRadius;
+
+/**
+ * The name: CENTRED on the card, under the crest's dip.
+ *
+ * Centred rather than left-anchored, which is what it was outside the card and what the
+ * first pass inside it kept. Under the crest the two are one identity block — a mark and
+ * the name of the thing it marks — and a centred disc over a left-aligned name reads as
+ * two things that failed to line up. The rows below stay left-aligned, which is what
+ * keeps identity and mechanism looking like different kinds of statement.
+ *
+ * Below the dip by construction: the crest occupies `crestClearance` measured down from
+ * the top edge, and this band starts where that one ends.
+ */
+export const nameAnchor = (position: Point): Point => {
+  const card = nodeBounds(position);
+
+  return {
+    x: rectCentre(card).x,
+    y: card.maxY - (BODY.crestClearance + BODY.nameHeight / 2),
+  };
+};
+
+/**
+ * The title strip: the band the crest rises out of and the name sits in.
+ *
+ * Full width and flush to the card's top edge, running down past the crest's dip to the
+ * bottom of the name. It is what stops the crest reading as a badge laid on a flat face:
+ * a disc cresting a BAND is one shape leaving another, where a disc on plain fill is two
+ * shapes that happen to touch.
+ *
+ * `--canvas-node-header` is its fill, and the token predates it — the face carried a
+ * header row before the meter took that band, and this is the same idea returned to the
+ * same place.
+ */
+export const cardHeaderBounds = (position: Point): WorldRect => {
+  const card = nodeBounds(position);
+
+  return { ...card, minY: card.maxY - (BODY.crestClearance + BODY.nameHeight) };
+};
+
+/** How wide a name may be before it has to ellipsise: the body, inset both sides. */
+export const NAME_WIDTH = NODE_FOOTPRINT.width - BODY.inset * 2;
+
+/**
+ * How far the crest reaches above the card's top edge, which is what the drawn extent
+ * gains — 34, against the 26 the label stack it replaced was worth.
+ */
+export const CREST_RISE = CREST.diameter - BODY.crestClearance;
+
+/**
+ * Where the crest crosses the card's top edge, as a half-width from the centre.
+ *
+ * The card's outline stops here and the crest's arc takes over, which is what makes the
+ * two read as ONE path rather than as a disc laid on a rectangle. Pythagoras on the
+ * offset between the disc's centre and the edge it crosses: the centre sits
+ * `radius - crestClearance` above the edge, so the chord is shorter than the diameter
+ * and the arc that replaces it is more than a semicircle.
+ */
+export const crestChordHalfWidth = (): number => {
+  const above = CREST.radius - BODY.crestClearance;
+
+  return Math.sqrt(CREST.radius * CREST.radius - above * above);
+};
 
 /** One row of the body: a mark, a word, and a figure. */
 export interface BodyRow {
@@ -420,7 +559,9 @@ export const cardBodyLayout = (position: Point): CardBodyLayout => {
 
   // Downward from the card's own head, because the meter is at the foot now. Every y
   // falls as its index rises, and `padBottom` is what clears the bar below.
-  const firstY = card.maxY - (BODY.crestClearance + BODY.padTop + BODY.rowHeight / 2);
+  const firstY =
+    card.maxY -
+    (BODY.crestClearance + BODY.nameHeight + BODY.nameGap + BODY.padTop + BODY.rowHeight / 2);
 
   const rows = Array.from({ length: BODY.rows }, (_, index) => {
     // Row zero sits above the rule; everything after it is pushed down by the two gaps

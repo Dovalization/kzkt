@@ -1,4 +1,4 @@
-import { LABEL_HEIGHT, nodeBounds } from "./node-geometry";
+import { CREST_RISE, nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
 
@@ -17,51 +17,22 @@ import type { Point, WorldRect } from "./projection";
  */
 
 /**
- * The label line, above the card: the type mark and the name.
+ * ── The label line is gone ───────────────────────────────────
  *
- * Left-aligned with the card's own edge, so a column of nodes reads as a column of
- * labels rather than as text floating at three different indents.
+ * It held the type mark and the name, above the card, and both left with the crest
+ * _(2026-09-08)_. The crest is a 58-unit disc centred on the card's top edge, rising 34
+ * above it, where the label band sat at 8 to 26 — so they wanted the same space and the
+ * crest won. The name moved INSIDE the card, below the crest's dip
+ * (`node-geometry.ts`'s `nameAnchor`), and the type icon was simply deleted: the crest
+ * says what kind of thing this is, and two type marks on one node is the restatement the
+ * errors row came out of the body to avoid.
  *
- * ── The count is not here any more ───────────────────────────
+ * What that cost is written where it is paid — a name has a width budget again, which is
+ * the one thing moving the label outside the card had bought. `BODY.nameHeight` states it.
  *
- * It was, in a pill hanging in the LEFT MARGIN with its stepper stacked beneath it,
- * and that is the sixth placement it has had. What was wrong with it was structural
- * rather than a matter of taste, which is why nudging it never settled anything: the
- * margin column gave a node THREE left edges — the pill at one x, the card at another,
- * the name aligned to the card — so the silhouette was ragged, and on a board with
- * nodes close together the column crowded the gap between two cards.
- *
- * `replicas` is a body row now, which is what it always was: a label and a value, the
- * one difference being that you can change it. Nothing floats outside the card.
- *
- * Every earlier position is recorded at `stepperLayout`, because each failed for its
- * own reason and rediscovering them would be expensive.
- *
- * A name still has no width budget at all, which is what the move out here bought and
- * is unaffected by the count leaving: nothing sits to the right of it, so it can
- * overrun the card and nothing breaks. That DELETED the measure-and-ellipsise
- * machinery rather than tuning it.
+ * Every earlier position of the replica count is recorded at `stepperLayout`, because
+ * each failed for its own reason and rediscovering them would be expensive.
  */
-const LABEL = { gap: 8, height: LABEL_HEIGHT, iconGap: 6 };
-
-export const TYPE_ICON_RADIUS = 9;
-
-/** How far the label reaches above the card. */
-const LABEL_STACK_HEIGHT = LABEL.gap + LABEL.height;
-
-const labelCentreY = (position: Point): number =>
-  nodeBounds(position).maxY + (LABEL.gap + LABEL.height / 2);
-
-export const typeIconCentre = (position: Point): Point => ({
-  x: nodeBounds(position).minX + TYPE_ICON_RADIUS,
-  y: labelCentreY(position),
-});
-
-/** Left-anchored, starting where the mark ends. */
-export const nameAnchor = (position: Point): Point => ({
-  x: typeIconCentre(position).x + (TYPE_ICON_RADIUS + LABEL.iconGap),
-  y: labelCentreY(position),
-});
 
 /**
  * The status badge: the one mark that says something is wrong here.
@@ -252,9 +223,9 @@ export const statusBadgeGroupBounds = (
  * happen would be a wart.
  *
  * **Asymmetric about the position**, which is the thing to know before using it. The
- * label adds to `maxY` and the badge row to `minY`, and they are not the same size — so a
+ * crest adds to `maxY` and the badge row to `minY`, and they are not the same size — so a
  * caller that rebuilds this as centre ± height / 2 is wrong by their difference, at the
- * TOP edge, which is where anything cresting the card would go.
+ * TOP edge, which is exactly where the crest is.
  *
  * It does not reach LEFT. It did, for the replica pill in the margin, and the count is a
  * body row now.
@@ -264,7 +235,7 @@ export const drawnNodeBounds = (position: Point): WorldRect => {
 
   return {
     ...card,
-    maxY: card.maxY + LABEL_STACK_HEIGHT,
+    maxY: card.maxY + CREST_RISE,
     minY: card.minY - (BAND.gap + BAND.radius * 2),
   };
 };

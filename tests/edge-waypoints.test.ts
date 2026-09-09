@@ -97,9 +97,10 @@ describe("a route fixed off a vertical port", () => {
   });
 
   it("still trims a waypoint tucked between the stub's end and the card", () => {
-    // The card's bottom edge is at −72 and the stub ends at −96; a waypoint at −84 is
+    // The card's bottom edge is at −84 and the stub ends past it; a waypoint at −90 is
     // behind the stub, and walking to it would draw the reversal the trim exists for.
-    const tucked = { x: 0, y: -84 };
+    // Both numbers moved with the card at 168 — the old −84 IS the bottom edge now.
+    const tucked = { x: 0, y: -90 };
     const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, via: [tucked] });
 
     expect(path).not.toContainEqual(tucked);

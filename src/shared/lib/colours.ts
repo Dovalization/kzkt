@@ -1,5 +1,6 @@
 import type { BadgeLevel } from "@/board/node-badges";
 import type { NodeStatus } from "kzkt/primitives";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 
 /**
@@ -157,6 +158,31 @@ export const STATUS_COLOUR = {
  * too — that is what the measurement raising it from 82 to 161 luma bought.
  */
 export const MODE_COLOUR = STATUS_COLOUR.idle;
+
+/**
+ * What KIND of thing a node is, on its crest.
+ *
+ * Keyed on `ComponentDefinition.category`, which is an enum of exactly these four —
+ * so this is total, and adding a fifth category fails to compile until it has a hue.
+ * That is the whole reason the schema tightened from a free string: a typo'd category
+ * used to become a component with no colour and no complaint.
+ *
+ * **Not keyed on the archetype**, which is the tempting shortcut and is wrong:
+ * `cache.redis` is Storage and `cache.cdn` is Traffic & Edge, so one hue per archetype
+ * hands the CDN the storage mauve.
+ *
+ * Four rather than fifteen because a hue has to be learnable to be worth reading, and
+ * category is what predicts behaviour. Every one of them sits below the status ramp in
+ * chroma and none is green, amber, orange or red — kind colour only works while it
+ * cannot be mistaken for health, and the board already spends the warm end of the wheel
+ * on trouble. UI Section 2.
+ */
+export const CATEGORY_COLOUR = {
+  Compute: "canvas-category-compute",
+  Storage: "canvas-category-storage",
+  Async: "canvas-category-async",
+  "Traffic & Edge": "canvas-category-traffic",
+} as const satisfies Record<ComponentDefinition["category"], string>;
 
 /**
  * How the traffic on a track is FARING — green, amber, red.

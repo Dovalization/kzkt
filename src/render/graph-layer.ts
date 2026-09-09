@@ -1,28 +1,16 @@
 import { Container, Graphics } from "pixi.js";
 
-import { type DetailTier, drawsFigures } from "@/board/detail-tier";
+import { type DetailTier } from "@/board/detail-tier";
 import { edgePath } from "@/board/edge-geometry";
 import { placedNodes } from "@/board/layout";
-import { statusBadgeGroups } from "@/board/node-badges";
-import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
-import {
-  cardBodyLayout,
-  nodeBounds,
-  rectCentre,
-  stackDepth,
-  stackedCardBounds,
-  stepperLayout,
-  utilisationBarBounds,
-  utilisationFillBounds,
-} from "@/board/node-geometry";
+import { stackDepth, stackedCardBounds } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
-import { BADGE_LEVEL_COLOUR, isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
-import { isFailing } from "@/shared/lib/format";
 
 import { easeOutBack, easeOutCubic } from "./animation/easing";
-import { PALETTE, themeColour } from "./theme";
+import { drawCard, traceRect } from "./node-card";
+import { PALETTE } from "./theme";
 
 import type { EdgeSide } from "@/board/picking";
 import type { Design } from "kzkt/design/design";
@@ -64,25 +52,6 @@ export interface PendingConnection {
    */
   toSide?: EdgeSide;
 }
-
-/** A world-space rectangle as a closed screen path. Every face part is one. */
-const traceRect = (graphics: Graphics, projector: Projector, rect: WorldRect): boolean => {
-  const corners = [
-    { x: rect.minX, y: rect.minY },
-    { x: rect.maxX, y: rect.minY },
-    { x: rect.maxX, y: rect.maxY },
-    { x: rect.minX, y: rect.maxY },
-  ].map((corner) => projector.project(corner));
-
-  const [first, ...rest] = corners;
-  if (!first) return false;
-
-  graphics.moveTo(first.x, first.y);
-  rest.forEach((point) => graphics.lineTo(point.x, point.y));
-  graphics.closePath();
-
-  return true;
-};
 
 export interface RenderableNode {
   id: string;
@@ -181,28 +150,6 @@ const buildStage = (): NodeStage => {
   return { container, card };
 };
 
-/** What a card wears beyond its own figures, decided once per node per frame. */
-interface CardContext {
-  selected: boolean;
-  /**
-   * Addressed AND running a fixed fleet, which is when the count on the card is
-   * the number a stepper would move. `picking.ts` gates on the same condition —
-   * a plate nobody can see must not be hittable either.
-   */
-  isStepperShown: boolean;
-  /** The worst finding naming this node, or nothing on a design it never fired on. */
-  finding: Finding | undefined;
-  /**
-   * What this zoom permits the card to say.
-   *
-   * The card, its outline colour, its meter and its type icon are drawn at every
-   * tier, because none of them is READ — they are a shape, a hue, a bar and a
-   * silhouette, and all four survive being forty pixels wide. Everything gated on
-   * this is something the eye has to resolve as a symbol or a word.
-   */
-  tier: DetailTier;
-}
-
 /**
  * A stage per node, pooled by id and ordered back to front.
  *
@@ -263,92 +210,6 @@ export const renderNodes = (
   });
 };
 
-const drawCard = (
-  graphics: Graphics,
-  projector: Projector,
-  { position, component, state }: RenderableNode,
-  { selected, isStepperShown, finding, tier }: CardContext,
-): void => {
-  graphics.clear();
-
-  const scale = projector.scaleAt(position);
-  const status = state?.status;
-
-  const card = nodeBounds(position);
-
-  // The replica stack is NOT drawn here. It belongs behind the edges — see
-  // `renderReplicaStacks` — so a line entering a busy node passes over the
-  // ghosts and under the card that is actually the node.
-
-  if (traceRect(graphics, projector, card)) {
-    // Opaque. It sat at 0.94 with no reason recorded, and what that bought was
-    // the grid showing faintly through every card on the board — which reads as
-    // a card that has not finished loading rather than as depth. The replica
-    // stack behind it keeps its own translucency, where being seen through IS
-    // the cue that those are ghosts.
-    graphics.fill({ color: PALETTE.nodeFill, alpha: 1 });
-  }
-
-  /*
-   * The rule under the count, separating the one editable value from the
-   * readings — and the stepper pill that holds the count itself.
-   *
-   * Both are gated on the same tier because both are chrome for text. A rule
-   * divides two things; with the count above it hidden and the rows below it
-   * hidden, it divides nothing and the card reads as a panel that failed to
-   * load rather than as a component. The pill is the same argument: it is a
-   * container for a figure that is not being drawn.
-   *
-   * Selection counts alongside hover because a touch pointer has no hover at all.
-   */
-  if (drawsFigures(tier)) {
-    const { divider } = cardBodyLayout(position);
-    const toRule = projector.project({ x: divider.minX, y: divider.y });
-    const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
-
-    graphics
-      .moveTo(toRule.x, toRule.y)
-      .lineTo(ruleTo.x, ruleTo.y)
-      .stroke({ color: PALETTE.nodeStroke, width: Math.max(0.6, scale), alpha: 0.45 });
-
-    renderStepper(graphics, projector, position, scale, isStepperShown);
-  }
-
-  if (state) {
-    renderUtilisationBar(graphics, projector, position, state, component, scale);
-    if (drawsFigures(tier)) {
-      renderStatusBadges(graphics, projector, position, state, scale, finding);
-    }
-  }
-
-  // The outline goes on LAST, so nothing filled inside the card eats its inner
-  // half — which shows up as one node in the graph having a thinner edge.
-  if (traceRect(graphics, projector, card)) {
-    /*
-     * Selection wins the outline, because you need to know what you are about to edit
-     * more than you need the status colour on that one node — and the meter is still
-     * carrying it.
-     *
-     * FAILING outranks the status colour, which it did not, and the card said so:
-     * a client reading `failing` with a red badge below it had a GREEN outline,
-     * because `status` is derived from capacity and stays `healthy` when a dependency
-     * is rejecting everything. Three surfaces on one node and the largest of them
-     * disagreed with the other two.
-     */
-    const outline = selected
-      ? PALETTE.nodeSelected
-      : state && isFailing(state)
-        ? PALETTE.error
-        : status && !isQuietStatus(status)
-          ? themeColour(STATUS_COLOUR[status])
-          : PALETTE.nodeStroke;
-
-    graphics.stroke({ color: outline, width: Math.max(1, (selected ? 2.6 : 1.7) * scale) });
-  }
-
-  if (!component) return;
-};
-
 /**
  * A single dot, named by the card it is on and the side it sits.
  *
@@ -397,6 +258,55 @@ export interface PortDots {
  * What is offered here is what `candidateAnchors` decides and what `pickAt`
  * hit-tests, so the dots, the targets and the routes are one answer.
  */
+/**
+ * A single dot, named by the card it is on and the side it sits.
+ *
+ * A side is enough to name one, because a card only offers this at REST — and
+ * at rest it draws one dot per side. With a line in the air a side can carry
+ * several slots and a side would name none of them in particular, which is one
+ * of the reasons the treatment does not run then. `board-view`.
+ */
+export interface AimedPort {
+  nodeId: string;
+  side: EdgeSide;
+}
+
+/** One card's worth of what `renderPortDots` needs — see `CardContext` for why. */
+export interface PortDots {
+  position: Point;
+  /** The sides it offers a drag from — see `candidateAnchors`. */
+  candidates: readonly { side: EdgeSide; point: Point }[];
+  /**
+   * How addressed each candidate is, 0 to 1, eased — keyed by its INDEX in
+   * `candidates`. Empty for a card with no dot addressed.
+   *
+   * By index rather than by side, because a side is not a dot. While an edge is
+   * in the air a card offers `candidateSlots` — one per edge already on that
+   * side, plus one for the new one — so "left" can be two dots, and keying by
+   * side lit up both of them as though either would take the drop.
+   */
+  portFocus: ReadonlyMap<number, number>;
+  /** How far the dots have faded IN, 0 to 1 — see `PORT_APPEAR_MS`. */
+  appearance: number;
+}
+
+/**
+ * Every card's port dots, in one pass ABOVE the cards.
+ *
+ * **They used to be drawn by the card itself, and the card's own text went over
+ * them.** A node's figures are pooled `Text` objects added to the same stage
+ * after its `Graphics`, so a dot on the bottom edge came out from under
+ * "2.0k / 30k rps" looking half transparent — which is exactly what it was, and
+ * no amount of alpha would have fixed it. Their own layer is the fix, and it is
+ * the same one the grow chevron already needed for the same reason.
+ *
+ * FOUR sides, or however many the archetype offers — not the left-and-right pair
+ * `portAnchors` used to draw. The affordance used to contradict the board: a
+ * card offered two places to start a drag while its own edges left from four.
+ * What is offered here is what `candidateAnchors` decides and what `pickAt`
+ * hit-tests, so the dots, the targets and the routes are one answer.
+ */
+
 export const renderPortDots = (
   graphics: Graphics,
   projector: Projector,
@@ -483,225 +393,6 @@ const PORT_ALPHA = 0.95;
 /** And what the addressed one draws at — the only mark on the card at full. */
 const PORT_FOCUSED_ALPHA = 1;
 
-type Segment = readonly [Point, Point];
-
-/**
- * The glyph on a stepper plate: a minus, or a plus, as line segments.
- *
- * Segments rather than a font glyph because the plate is a surface that scales
- * with the board, and a `Text` would hold a fixed pixel size over one that does
- * not. A plus is a minus with one more stroke, which is what this says.
- */
-const stepperGlyph = (centre: Point, arm: number, delta: -1 | 1): Segment[] => {
-  const horizontal: Segment = [
-    { x: centre.x - arm, y: centre.y },
-    { x: centre.x + arm, y: centre.y },
-  ];
-  if (delta === -1) return [horizontal];
-
-  const vertical: Segment = [
-    { x: centre.x, y: centre.y - arm },
-    { x: centre.x, y: centre.y + arm },
-  ];
-  return [horizontal, vertical];
-};
-
-/** How much of the plate the glyph spans, as a fraction of its width. */
-const GLYPH_ARM_RATIO = 0.28;
-
-/**
- * The plates that step the replica count, in the first body row.
- *
- * Back in the canvas after a detour through HTML, and back INSIDE the card after a detour
- * through the left margin — `stepperLayout` lists all six placements and why each failed.
- *
- * Revealed rather than permanent, which is a reversal worth being explicit about: this
- * file used to argue the plates had to be always-drawn because "a control nobody can see
- * is a control nobody can hit". That still holds, and it is satisfied differently — the
- * plates are drawn exactly when they are pickable, and `pickAt` gates on the same
- * condition. What was actually wrong before was gating them on a card being OPEN, which
- * is a MODE you had to enter. Hover is not a mode.
- *
- * The count stays put whether or not the plates are showing, so nothing moves under the
- * pointer as it arrives.
- */
-const renderStepper = (
-  graphics: Graphics,
-  projector: Projector,
-  position: Point,
-  scale: number,
-  isAddressed: boolean,
-): void => {
-  const stepper = stepperLayout(position);
-
-  /*
-   * The pill first, and always — the count is a reading, not a control, and it has to be
-   * legible without the pointer anywhere near it.
-   *
-   * A rounded rectangle in SCREEN space, because a corner radius is a screen property: a
-   * radius in world units would grow with the zoom until the pill was a lozenge.
-   */
-  const topLeft = projector.project({ x: stepper.pill.minX, y: stepper.pill.maxY });
-  const bottomRight = projector.project({ x: stepper.pill.maxX, y: stepper.pill.minY });
-
-  graphics
-    .roundRect(
-      topLeft.x,
-      topLeft.y,
-      bottomRight.x - topLeft.x,
-      bottomRight.y - topLeft.y,
-      Math.max(2, 6 * scale),
-    )
-    .fill({ color: PALETTE.stepperFill, alpha: 0.9 });
-
-  if (!isAddressed) return;
-
-  ([stepper.minus, stepper.plus] as const).forEach((bounds, index) => {
-    if (!traceRect(graphics, projector, bounds)) return;
-
-    // A step lighter than the pill, so the two plates read as controls ON the row rather
-    // than as two more pills that happen to be square.
-    graphics.fill({ color: PALETTE.nodeHeader, alpha: 0.96 });
-
-    const centre = rectCentre(bounds);
-    const arm = (bounds.maxX - bounds.minX) * GLYPH_ARM_RATIO;
-
-    stepperGlyph(centre, arm, index === 0 ? -1 : 1).forEach(([from, to]) => {
-      const start = projector.project(from);
-      const end = projector.project(to);
-
-      graphics
-        .moveTo(start.x, start.y)
-        .lineTo(end.x, end.y)
-        .stroke({ color: PALETTE.stepperMark, width: Math.max(1, 1.6 * scale), cap: "round" });
-    });
-  });
-};
-
-/**
- * The row of badges under the card: one disc per thing gone wrong.
- *
- * A disc with its icon knocked out, the treatment the single status badge already had —
- * which is what makes a badge read as a chip rather than as an icon floating on the board.
- * The icons are drawn by `board-view` from its own pool, because geometry cannot
- * rasterise an SVG; this draws the discs beneath them.
- *
- * Nothing at all when nothing is wrong, which is the point: a badge on every node in a
- * working design flags none of them.
- */
-const renderStatusBadges = (
-  graphics: Graphics,
-  projector: Projector,
-  position: Point,
-  state: NodeState,
-  scale: number,
-  finding: Finding | undefined,
-): void => {
-  const groups = statusBadgeGroups(state, finding);
-  const sizes = groups.map((group) => group.badges.length);
-
-  groups.forEach((group, groupIndex) => {
-    // ONE colour for the run, from the level rather than from each badge — that is
-    // what makes three reds read as one claim about the node instead of three
-    // badges that happen to match.
-    const colour = themeColour(BADGE_LEVEL_COLOUR[group.level]);
-
-    /*
-     * Drawn RIGHT to left, so the leftmost disc ends up on top.
-     *
-     * Order is z-order in a single `Graphics`, and the natural loop put the last
-     * badge over the first — which reads as the run being stacked backwards, away
-     * from where the eye enters it. Reversed, the group fans out to the right
-     * from the badge that leads it, and the leading badge is the one whose icon is
-     * never clipped.
-     *
-     * The icons need no equivalent: the overlap is bounded so their shapes never
-     * touch, which is what `STATUS_BADGE_GLYPH_RATIO` is doing beside the spacing.
-     */
-    group.badges.forEach((_, offset) => {
-      const indexInGroup = group.badges.length - 1 - offset;
-      const centre = projector.project(
-        statusBadgeCentre(position, sizes, groupIndex, indexInGroup),
-      );
-
-      graphics
-        .circle(centre.x, centre.y, Math.max(3, STATUS_BADGE_RADIUS * scale))
-        .fill({ color: colour, alpha: 0.95 })
-        .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.4 * scale), alpha: 0.9 });
-    });
-  });
-};
-/**
- * The utilisation gauge: a track, a fill, and a tick where the node starts
- * shedding.
- *
- * The tick is what makes it readable as more than a progress indicator. Without
- * it, 85% and 95% look like "quite full" and "quite full"; with the component's
- * own `shedAbove` marked on the track, one of them is visibly past the line the
- * registry drew and the other is not.
- *
- * The fill is NEUTRAL now, not the status colour. Status was on three channels —
- * outline, fill and now a header icon — and the gauge was the one paying for it:
- * it meant "how full" and "how bad" at once, so a reader had to decide which
- * question a colour was answering. Length says how full. The icon says how bad.
- *
- * Not drawn at all for a node with no throughput ceiling. A client cannot
- * saturate, so an empty track on one is not a meter reading zero — it is a claim
- * that the node is idle, which is false while it passes 8,000 rps. The face's
- * left slot already suppresses the `0%` for the same reason; the gauge was still
- * asserting it.
- */
-const renderUtilisationBar = (
-  graphics: Graphics,
-  projector: Projector,
-  position: Point,
-  state: NodeState,
-  component: ComponentDefinition | undefined,
-  scale: number,
-): void => {
-  const shedAbove = component?.capacity.shedAbove;
-  if ((component?.capacity.rpsPerReplica ?? 0) <= 0) return;
-
-  const track = utilisationBarBounds(position);
-
-  // One track, no frame and no cells. The battery layout is recorded in
-  // `node-geometry` along with why it came out: a chunky bar already carrying its
-  // own reading and a `shedAbove` tick had no room left for dividers as well.
-  if (!traceRect(graphics, projector, track)) return;
-  graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
-
-  const filled = utilisationFillBounds(position, state.utilisation);
-
-  // Below about a unit the quad degenerates and Pixi draws a hairline at the left
-  // edge, which reads as load on a node that has none.
-  if (filled.maxX - filled.minX > 1 && traceRect(graphics, projector, filled)) {
-    // Dimmed, because the meter's own reading is drawn ON it — a saturated fill
-    // would swallow the light text where the two overlap.
-    graphics.fill({ color: PALETTE.gauge, alpha: 0.55 });
-  }
-
-  /*
-   * Where the component's own `shedAbove` sits, as a tick on the scale.
-   *
-   * The registry's number, not one derived from the current load — the whole value
-   * of it is that it stays put while the fill moves past it. Without it, 85% and
-   * 95% look like "quite full" and "quite full".
-   *
-   * A SHORT tick hanging from the top rather than a full-height line, kept from
-   * the segmented round: full height it looked like a cell divider, and now that
-   * there are no cells it would still compete with the reading printed beside it.
-   */
-  if (shedAbove === undefined || shedAbove <= 0 || shedAbove >= 1) return;
-
-  const markX = track.minX + (track.maxX - track.minX) * shedAbove;
-  const top = projector.project({ x: markX, y: track.maxY });
-  const bottom = projector.project({ x: markX, y: track.maxY - (track.maxY - track.minY) * 0.4 });
-
-  graphics
-    .moveTo(top.x, top.y)
-    .lineTo(bottom.x, bottom.y)
-    .stroke({ color: PALETTE.label, width: Math.max(0.8, 1.3 * scale), alpha: 0.9, cap: "round" });
-};
 /**
  * The bracket's weave, in SCREEN pixels.
  *

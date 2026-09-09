@@ -26,7 +26,7 @@ const allFields: ComponentDefinition = {
   id: "test.all-fields",
   name: "All Fields",
   archetype: "service",
-  category: "Test",
+  category: "Compute",
   summary: "A fixture exercising every SolverField mapping.",
   ports: { in: [{ key: "in", label: "In" }] },
   params: [

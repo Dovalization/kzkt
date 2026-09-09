@@ -1,11 +1,6 @@
-import {
-  claimSides,
-  type EndpointLookup,
-  pointOnSide,
-  SLOT_INSET,
-  slotsAlong,
-} from "@/board/edge-anchors";
+import { claimSides, type EndpointLookup } from "@/board/edge-anchors";
 import { nodeBounds } from "@/board/node-geometry";
+import { pointAtSlot, pointOnSide, SLOT_INSET, slotsAlong } from "@/board/side-geometry";
 
 import type { Point, Projector } from "@/board/projection";
 import type { Design, EdgeSide as Side } from "kzkt/design/design";
@@ -26,27 +21,19 @@ import type { Design, EdgeSide as Side } from "kzkt/design/design";
 /**
  * Where `count` edges would sit on one side of a card.
  *
- * The same span, the same `slotsAlong` and the same `pointOnSide` a committed
+ * The same span, the same `slotsAlong` and the same `pointAtSlot` a committed
  * edge goes through, so a previewed port and a real one cannot land in
  * different places — which is the only thing that makes showing them together
  * worth doing.
  */
 export const sideSlots = (position: Point, side: Side, count: number): Point[] => {
   const box = nodeBounds(position);
-  const isVerticalSide = side === "left" || side === "right";
-  const span = isVerticalSide
-    ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
-    : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET };
+  const span =
+    side === "left" || side === "right"
+      ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
+      : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET };
 
-  return slotsAlong(span, count).map((slot) =>
-    pointOnSide(
-      position,
-      side,
-      isVerticalSide
-        ? (slot - box.minY) / (box.maxY - box.minY)
-        : (slot - box.minX) / (box.maxX - box.minX),
-    ),
-  );
+  return slotsAlong(span, count).map((slot) => pointAtSlot(position, side, slot));
 };
 
 /**

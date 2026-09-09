@@ -1,10 +1,14 @@
+import { SCENARIOS } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { clearanceBetween, crowdedBy, MARGIN, spliceRoom } from "@/board/clearance";
 import { GRID_STEP } from "@/board/grid";
+import { resolvePositions } from "@/board/layout";
 import { drawnNodeExtent } from "@/board/node-frame";
 
 import type { Point } from "@/board/projection";
+import type { Design } from "kzkt/design/design";
+import type { Scenario } from "kzkt/scenario/scenario";
 
 /**
  * What N4 refuses, and — mostly — what it does not.
@@ -170,4 +174,55 @@ describe("the room a splice makes", () => {
     // A splice on a long edge should not shove a board about for nothing.
     expect(spliceRoom(positions({ a: at(0, 900) }), at(0, 0), ["a"], GRID_STEP).size).toBe(0);
   });
+});
+
+/**
+ * Every board the product ships obeys the rule the product enforces.
+ *
+ * **The check that was missing, and its absence cost a phase.** N4 was gated on "a rule
+ * the board's own arrange and grow gesture violate cannot be turned on", and that was
+ * satisfied by measuring once, by hand, at Phase 48 — two starters re-laid to 240 and
+ * nothing pinned it. Growing the card for the crest at Phase 50 took the same boards from
+ * 41 units of clearance to 9, under the margin, and 2,336 tests passed: the geometry
+ * constants are one place and the authored coordinates are another, and nothing compared
+ * them.
+ *
+ * The AUTO-LAYOUT is not the subject and needs no test — `auto-layout.ts` reserves
+ * `drawnNodeExtent()`, so its pitch moves with the extent by construction. The authored
+ * layouts are hand-written numbers, which is precisely what goes stale.
+ */
+describe("the starters the corpus ships", () => {
+  const authored = (scenario: Scenario): Design | undefined =>
+    scenario.starter && {
+      schema: "sdc/design@1",
+      title: scenario.id,
+      nodes: scenario.starter.nodes,
+      edges: scenario.starter.edges,
+      ...(scenario.starter.layout ? { layout: scenario.starter.layout } : {}),
+    };
+
+  it.each([...SCENARIOS.values()].filter((scenario) => scenario.starter))(
+    "lays $id clear of the margin it enforces",
+    (scenario: Scenario) => {
+      const design = authored(scenario);
+      if (!design) throw new Error("filtered to scenarios with a starter");
+
+      const placed = [...resolvePositions(design)];
+      const pairs = placed.flatMap(([oneId, one]) =>
+        placed.flatMap(([otherId, other]) =>
+          oneId < otherId
+            ? [{ pair: `${oneId}/${otherId}`, gap: clearanceBetween(one, other) }]
+            : [],
+        ),
+      );
+
+      // Named rather than reduced to a minimum, so a failure says WHICH two cards
+      // are too close instead of only how close the worst pair got.
+      const tight = pairs
+        .filter(({ gap }) => gap < MARGIN)
+        .map(({ pair, gap }) => `${pair} ${gap.toFixed(0)}`);
+
+      expect(tight).toEqual([]);
+    },
+  );
 });

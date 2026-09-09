@@ -437,8 +437,25 @@ export const componentDefBase = SchemaFileBase.extend({
   id: z.string(),
   name: z.string(),
   archetype: Archetype,
-  /** Palette grouping: "Traffic & Edge", "Compute", "Storage", "Messaging". */
-  category: z.string(),
+  /**
+   * What KIND of thing this is, which is what the board colours a crest by.
+   *
+   * **An enum rather than a free string as of 2026-09-08**, and it cost no registry
+   * edit: all nineteen components already declared exactly these four. The board draws
+   * one hue per category, so a typo used to become a component with no colour and no
+   * complaint — which is the failure this schema exists to turn into a load error a
+   * contributor sees.
+   *
+   * The archetype cannot answer this, which is why the field is not derived:
+   * `cache.redis` is Storage and `cache.cdn` is Traffic & Edge. Four rather than
+   * fifteen because category is what predicts BEHAVIOUR, and that is what a glance
+   * should get. UI Section 2.
+   *
+   * This docstring said "Messaging" until the enum was written, and no component has
+   * ever declared it — three declare `Async`. A comment listing values nothing uses is
+   * how a fifth category gets added by someone copying the docstring.
+   */
+  category: z.enum(["Traffic & Edge", "Compute", "Storage", "Async"]),
   summary: z.string(),
 
   /**

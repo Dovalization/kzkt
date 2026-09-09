@@ -88,3 +88,29 @@ site: `Application.destroy` is `destroy(rendererDestroyOptions?, options?)` in
 8.19, renderer options **first**, while the published docs show a
 `{ removeView: true }`-first form from a later branch. Reading the installed
 types is what stops a correct call being "fixed" into a wrong one.
+
+## `arc` draws a line to where it starts, and after a `fill` that is the origin
+
+`Graphics.arc(x, y, radius, from, to)` is a path operation, not a shape: like SVG's
+`A`, it connects the current point to the arc's first point before sweeping. `circle`
+and `rect` do not — they open their own subpath — so nothing else on this board had
+shown it.
+
+The symptom is not subtle and it is not local. Drawing a card's crest as
+`.circle(...).fill(...)` then `.arc(...).stroke(...)` left the current point at the
+origin after the fill, so **every node on the board trailed a line back to the top-left
+of the viewport**. It reads as a camera or projection fault rather than as a path
+operation, because the lines converge on a screen corner rather than on anything in the
+scene.
+
+`moveTo` the arc's own start immediately before it:
+
+```ts
+graphics
+  .moveTo(centre.x + radius * Math.cos(from), centre.y + radius * Math.sin(from))
+  .arc(centre.x, centre.y, radius, from, to, true)
+  .stroke({ color, width });
+```
+
+The zero-length segment that `moveTo` makes costs nothing. `arcTo` has the same
+property and the same fix.

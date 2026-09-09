@@ -41,7 +41,7 @@ const client: ComponentDefinition = {
   id: "test.client",
   name: "Client",
   archetype: "client",
-  category: "Traffic",
+  category: "Traffic & Edge",
   summary: "Under test",
   params: [],
   ports: { out: [{ key: "o", label: "Out" }] },

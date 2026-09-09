@@ -135,16 +135,16 @@ layout:
     "y": 0
   history:
     x: 288
-    "y": -240
+    "y": -264
   ledger:
     x: 576
-    "y": -240
+    "y": -264
   mailer:
     x: 576
-    "y": 240
+    "y": 264
   notify:
     x: 288
-    "y": 240
+    "y": 264
   orders:
     x: 0
     "y": 0
@@ -159,6 +159,6 @@ routes:
       side: bottom
     via:
       - x: 0
-        "y": -360
+        "y": -384
       - x: 576
-        "y": -360
+        "y": -384

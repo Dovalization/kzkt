@@ -117,12 +117,12 @@ starter:
   # `testbeds/node-stability.ts`. 240 leaves 41.
   layout:
     client: { x: -576, y: 0 }
-    cdn: { x: -288, y: -240 }
+    cdn: { x: -288, y: -264 }
     edge: { x: -288, y: 0 }
     feed: { x: 0, y: 0 }
-    graph: { x: 288, y: -240 }
+    graph: { x: 288, y: -264 }
     posts: { x: 288, y: 0 }
-    authors: { x: 288, y: 240 }
+    authors: { x: 288, y: 264 }
 
 # 4,000 rather than 2,000, for the same reason `feed` is eight rather than four:
 # at the old figure the hot partition tops out at 84% across the whole slider,
