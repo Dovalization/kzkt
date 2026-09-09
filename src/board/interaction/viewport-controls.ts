@@ -181,24 +181,11 @@ export function attachViewportControls({
     // same thing, and a control the eye cannot see must never be a target.
     const controls = arrangesGeometry();
 
-    /*
-     * Where the line in the air starts, so a card's dots land where the drop would put it.
-     *
-     * `newEdge` knows its source node; `edgeEnd` is holding one end, so the anchor is the
-     * other one. A held component has no line yet and offers nothing here.
-     */
-    const heldOrigin = ((): Point | undefined => {
-      const positions = resolvePositions(design.getState().design);
-      if (gesture.kind === "newEdge") return positions.get(gesture.fromNode);
-      return gesture.kind === "edgeEnd" ? positions.get(gesture.anchorNode) : undefined;
-    })();
-
     return boardShowing(
       {
         ...selection,
         edges: controls ? placing : new Set<string>(),
         isHolding,
-        ...(heldOrigin === undefined ? {} : { heldOrigin }),
         // The one node offering its ports, decided once rather than by each
         // node for itself — `candidateNodeAt`.
         ...(() => {
@@ -809,14 +796,23 @@ export function attachViewportControls({
      * scope-slot-control §3.1.
      */
     const side = target.kind === "port" ? target.anchorSide : undefined;
+    /*
+     * WHICH port, where the card was offering more than one.
+     *
+     * A card draws a dot per port while an edge is in the air, so dropping on one names a
+     * place rather than a side — and a drop on a DIFFERENT port of the side an end
+     * already holds used to write nothing at all, because the side had not changed. That
+     * was the affordance promising a choice the release threw away.
+     */
+    const slot = target.kind === "port" ? target.slot : undefined;
 
     const hasMovedNode = edge[gesture.end].node !== targetNode;
-    // Dropped on the node it already sits on, and not on one of its anchors:
-    // nothing was asked for, so nothing is written.
-    if (!hasMovedNode && (!side || document.routes?.[gesture.edgeId]?.[gesture.end]?.side === side))
-      return;
+    const pinned = document.routes?.[gesture.edgeId]?.[gesture.end];
+    // Dropped on the node it already sits on, and on the port it already holds: nothing
+    // was asked for, so nothing is written.
+    if (!hasMovedNode && (!side || (pinned?.side === side && pinned.slot === slot))) return;
 
-    const fixed = side ? fixEdgeSide(document, gesture.edgeId, gesture.end, side) : undefined;
+    const fixed = side ? fixEdgeSide(document, gesture.edgeId, gesture.end, side, slot) : undefined;
 
     /*
      * One batch, so a re-point and the side it landed on are one undo — and so

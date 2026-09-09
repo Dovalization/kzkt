@@ -64,14 +64,6 @@ export interface BoardShowing {
    */
   isHolding?: boolean;
   /**
-   * Where the edge in the air is coming FROM, in world units.
-   *
-   * The dots on a card show where its edges would sit if this one landed, and a port is
-   * chosen by where the edge is GOING — so without this the preview draws its dots
-   * somewhere the drop does not put the line. `alignedSlots`.
-   */
-  heldOrigin?: Point;
-  /**
    * Whether a card offers its port dots at all.
    *
    * Off in Edit, where the board is read-only as geometry: a dot there cannot be
@@ -240,6 +232,15 @@ export type Hit =
       side: "in" | "out";
       anchorSide: EdgeSide;
       /**
+       * WHICH port on that side, where the card was offering more than one.
+       *
+       * Set only while an edge is in the air, because that is the only time a card draws
+       * a dot per port. At rest it draws one per side meaning "this side, you choose",
+       * and a drop there names no slot — which is what keeps an ordinary re-point from
+       * pinning something nobody asked to pin.
+       */
+      slot?: number;
+      /**
        * Where the anchor it matched actually is, in world coordinates.
        *
        * Carried so a caller drawing the drop does not have to re-derive it —
@@ -363,7 +364,7 @@ const hitWithin = (
    */
   isStepperShown: boolean,
   /** The sides this node offers a drag from, which is what it draws. */
-  candidates: readonly { side: EdgeSide; point: Point }[],
+  candidates: readonly { side: EdgeSide; point: Point; slot?: number }[],
   /** How far from an anchor's centre still counts, in world units. */
   reach: number,
 ): Hit | undefined => {
@@ -382,6 +383,7 @@ const hitWithin = (
       port,
       side: "out",
       anchorSide: candidate.side,
+      ...(candidate.slot === undefined ? {} : { slot: candidate.slot }),
       at: candidate.point,
     };
   }
@@ -487,7 +489,7 @@ export function pickAt(
         showing.offersPortDots === false
           ? []
           : showing.isHolding === true && showing.candidateNode === node.id
-            ? candidateSlots(design, endpointLookup, node.id, showing.heldOrigin)
+            ? candidateSlots(endpointLookup, node.id)
             : showing.addressed?.has(node.id) === true
               ? candidateAnchors(endpointLookup, node.id)
               : [],
@@ -540,14 +542,21 @@ export type EdgeSide = "top" | "bottom" | "left" | "right";
  * reason, and it is the only ranking that can be drawn honestly: a highlight on
  * the chosen dot has to be able to say WHY that one.
  */
-export const nearestCandidate = (
-  candidates: readonly { side: EdgeSide; point: Point }[],
+/**
+ * Generic over the candidate, so a dot that knows which PORT it is keeps saying so.
+ *
+ * `candidateSlots` tags each dot with the slot a file would name it by, and the release
+ * writes that down — but only if it survives the walk that picks the nearest. Returning
+ * the candidate itself rather than a rebuilt pair is what carries it.
+ */
+export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
+  candidates: readonly T[],
   world: Point,
   reach: number,
-): { side: EdgeSide; point: Point } | undefined =>
+): T | undefined =>
   candidates
     .filter((anchor) => containsPoint(candidateBounds(anchor.point, reach), world))
-    .reduce<{ side: EdgeSide; point: Point } | undefined>((nearest, anchor) => {
+    .reduce<T | undefined>((nearest, anchor) => {
       if (!nearest) return anchor;
 
       const away = (at: Point) => Math.hypot(at.x - world.x, at.y - world.y);

@@ -98,9 +98,63 @@ const PORT_PITCH = GRID_STEP;
  */
 const PORT_REACH = 2;
 
+/** How many ports a side offers, so a reading-order slot can be turned into a lattice one. */
+export const portsPerSide = (span: { low: number; high: number }): number =>
+  Math.min(PORT_REACH, Math.floor((span.high - span.low) / 2 / PORT_PITCH)) * 2 + 1;
+
+/**
+ * A slot as the FILE spells it, turned into the index this module counts in.
+ *
+ * The file counts in reading order — top to bottom on a vertical side, left to right on a
+ * horizontal one. This counts from the low world coordinate, and world y grows upward, so
+ * a vertical side is the same list backwards. `design.ts` records why the file does not
+ * simply use the resolver's order.
+ */
+export const portAt = (
+  span: { low: number; high: number },
+  side: "top" | "right" | "bottom" | "left",
+  slot: number,
+): number => {
+  const reach = (portsPerSide(span) - 1) / 2;
+  const inRange = Math.max(0, Math.min(reach * 2, slot));
+
+  return side === "left" || side === "right" ? reach - inRange : inRange - reach;
+};
+
+/**
+ * The inverse of `portAt`: a coordinate on a side, back to the slot a FILE would name.
+ *
+ * Used where a dot has to say which port it is — the preview draws points and the release
+ * has to write down which one the reader dropped on.
+ */
+export const slotAt = (
+  span: { low: number; high: number },
+  side: "top" | "right" | "bottom" | "left",
+  coordinate: number,
+): number => {
+  const reach = (portsPerSide(span) - 1) / 2;
+  const middle = (span.low + span.high) / 2;
+  const index = Math.round((coordinate - middle) / PORT_PITCH);
+
+  return side === "left" || side === "right" ? reach - index : index + reach;
+};
+
+/** Where one port sits along its side, in world units, from the slot a file names it by. */
+export const portCoordinate = (
+  span: { low: number; high: number },
+  side: "top" | "right" | "bottom" | "left",
+  slot: number,
+): number => (span.low + span.high) / 2 + portAt(span, side, slot) * PORT_PITCH;
+
 export const alignedSlots = (
   span: { low: number; high: number },
   wanted: readonly number[],
+  /**
+   * The port each claim was PINNED to, in this module's own index, or undefined where the
+   * router chooses. A pin is a place the reader named, so it wins its port outright and
+   * the free claims fill in around it.
+   */
+  pinned: readonly (number | undefined)[] = [],
 ): number[] => {
   if (wanted.length === 0) return [];
 
@@ -121,9 +175,20 @@ export const alignedSlots = (
   // so `slotsAlong`'s compressed layout is what answers.
   if (wanted.length > reach * 2 + 1) return slotsAlong(span, wanted.length);
 
-  const preferred = wanted.map((at) =>
-    Math.max(-reach, Math.min(reach, Math.round((at - middle) / pitch))),
-  );
+  /*
+   * A pinned claim asks for its port and nothing else; a free one asks for the port
+   * nearest the midpoint between its two cards.
+   *
+   * Both go through the same passes below, which is what keeps a pin from being a special
+   * case in the geometry: it is a preference the reader wrote down rather than one the
+   * router derived, and the only difference is where the number came from.
+   */
+  const preferred = wanted.map((at, index) => {
+    const pin = pinned[index];
+    const want = pin ?? Math.round((at - middle) / pitch);
+
+    return Math.max(-reach, Math.min(reach, want));
+  });
 
   // Up from the bottom: take the preference, or one above the last index taken.
   const rising = preferred.reduce<number[]>((taken, want) => {

@@ -283,9 +283,27 @@ export type EdgeSide = z.infer<typeof EdgeSide>;
  * shippable against every design that already exists — none of them has a
  * `routes` key, and all of them draw.
  */
+/**
+ * Which of a side's ports an end holds, counted in READING order — top to bottom on
+ * `left` and `right`, left to right on `top` and `bottom`.
+ *
+ * Reading order rather than the resolver's own. World y grows upward, so the resolver
+ * counts a right-hand side from the BOTTOM; a `slot: 0` meaning "bottom" in a document a
+ * colleague reads in a pull request is a fact about the projection leaking into a file
+ * format. The inversion happens once, in `side-geometry.ts`.
+ *
+ * **A place, not an index into a list of edges.** A side offers a fixed row of ports that
+ * do not move when an edge joins or leaves, so slot 1 is the same point on the card
+ * whatever else is attached. That is what makes it worth storing: an index into a list
+ * would mean something different every time the list changed.
+ *
+ * Absent means the router chooses, which is the default and what almost every edge has.
+ */
+const EdgeSlot = z.number().int().min(0);
+
 export const EdgeRoute = z.object({
-  from: z.object({ side: EdgeSide }).optional(),
-  to: z.object({ side: EdgeSide }).optional(),
+  from: z.object({ side: EdgeSide, slot: EdgeSlot.optional() }).optional(),
+  to: z.object({ side: EdgeSide, slot: EdgeSlot.optional() }).optional(),
   /**
    * Points the drawn path must pass through, in world coordinates.
    *

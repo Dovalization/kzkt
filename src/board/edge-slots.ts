@@ -1,9 +1,16 @@
-import { claimSides, type EndpointLookup } from "@/board/edge-anchors";
+import { type EndpointLookup } from "@/board/edge-anchors";
 import { nodeBounds } from "@/board/node-geometry";
-import { alignedSlots, pointAtSlot, pointOnSide, SLOT_INSET } from "@/board/side-geometry";
+import {
+  alignedSlots,
+  pointAtSlot,
+  pointOnSide,
+  portCoordinate,
+  portsPerSide,
+  SLOT_INSET,
+} from "@/board/side-geometry";
 
 import type { Point, Projector } from "@/board/projection";
-import type { Design, EdgeSide as Side } from "kzkt/design/design";
+import type { EdgeSide as Side } from "kzkt/design/design";
 
 /**
  * The ports a card offers, and where they sit.
@@ -27,10 +34,6 @@ const sideSpan = (position: Point, side: Side) => {
     : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET };
 };
 
-/** Which coordinate runs ALONG a side — the one a slot varies in. */
-const alongSide = (side: Side, point: Point): number =>
-  side === "left" || side === "right" ? point.y : point.x;
-
 /**
  * Where edges reaching for `wanted` would sit on one side of a card.
  *
@@ -47,56 +50,52 @@ export const sideSlots = (position: Point, side: Side, wanted: readonly number[]
   alignedSlots(sideSpan(position, side), wanted).map((slot) => pointAtSlot(position, side, slot));
 
 /**
- * Every port a card would have while an edge is in the air — the ones it
- * already carries, plus the one being offered.
+ * Every port a card offers while an edge is in the air.
  *
- * **A dot per SIDE was the first answer and it under-reported.** A side already
- * carrying two edges was drawn with one dot at its middle, where dropping made
- * three ports and moved all of them: the reader was shown a place no port would
- * end up. Counting the side and asking for `n + 1` shows the arrangement the
- * release produces, which is the only version worth previewing.
+ * **A dot per SIDE was the first answer and it under-reported.** A side already carrying
+ * two edges was drawn with one dot at its middle, where dropping made three ports and
+ * moved all of them: the reader was shown a place no port would end up. Counting the side
+ * and asking for `n + 1` replaced it, and showed the arrangement the release produced.
  *
- * Every slot on a side does the same thing — a fixed side names the side, not the slot,
- * and which one the new edge takes is the router's to decide from the ordering.
- * What the extra dots say is where the side is GOING, and the pending line says
- * which of them the edge in hand will occupy.
+ * **Both are gone, because a drop now names a PORT** _(2026-09-09)_. A side has a fixed
+ * row of five that hold still, and the release writes down which one the reader landed
+ * on. So the arrangement a drop produces depends on where it lands, and a preview showing
+ * only the ports currently in use offers no way to reach the rest — the reader drags an
+ * end along the side, finds no dot where they are aiming, and the release writes nothing.
+ *
+ * It needs neither the design nor where the held line comes from any more, which is the
+ * tell that this is the simpler answer: a port is a place on a card, and the card knows
+ * where its own places are.
  */
 export const candidateSlots = (
-  design: Design,
   lookup: EndpointLookup,
   nodeId: string,
-  /**
-   * Where the edge in the air is coming FROM, which is what decides the port it would
-   * take. Absent — a card merely offering its sides — the extra dot asks for the middle,
-   * which is the neutral ask and what a lone edge gets anyway.
-   */
-  towards?: Point,
-): { side: Side; point: Point }[] => {
+): { side: Side; point: Point; slot: number }[] => {
   const at = lookup(nodeId)?.position;
   if (!at) return [];
 
-  const onSide = claimSides(design, lookup).reduce<Map<Side, Point[]>>(
-    (claimed, claim) =>
-      claim.nodeId === nodeId
-        ? claimed.set(claim.side, [...(claimed.get(claim.side) ?? []), claim.towards])
-        : claimed,
-    new Map(),
-  );
-
   return (["top", "right", "bottom", "left"] as Side[]).flatMap((side) => {
     /*
-     * The MIDPOINT between this card and each far end — the same ask `resolveEdgeAnchors`
-     * makes, because a preview computing a different one would draw its dots somewhere
-     * the drop does not put the line.
+     * EVERY port the side has, not one per edge plus one.
      *
-     * Sorted the way `slotOrder` sorts them, for the same reason: `alignedSlots` reads
-     * its preferences in order.
+     * It was the latter — "the ones it already carries, plus the one being offered,
+     * because that is the arrangement the drop produces" — and that stopped being true
+     * when a drop learned to name a port. The arrangement a drop produces now depends on
+     * WHICH port it lands on, so a preview showing only the ports currently in use offers
+     * no way to reach the others: the reader drags an end along the side, finds no dot
+     * where they are aiming, and the release writes nothing.
+     *
+     * A side offers five and a card four sides, so a card being aimed at draws twenty
+     * dots. That is the honest count — every one of them is a place the drop can land and
+     * a place the file can name — and only the one card under the pointer draws them.
      */
-    const wanted = [...(onSide.get(side) ?? []), towards ?? at]
-      .map((far) => (alongSide(side, at) + alongSide(side, far)) / 2)
-      .sort((one, other) => one - other);
+    const span = sideSpan(at, side);
 
-    return sideSlots(at, side, wanted).map((point) => ({ side, point }));
+    return Array.from({ length: portsPerSide(span) }, (_, slot) => ({
+      side,
+      point: pointAtSlot(at, side, portCoordinate(span, side, slot)),
+      slot,
+    }));
   });
 };
 

@@ -551,19 +551,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        */
       const isSource = loop.pending?.fromNode === nodeId;
 
-      /*
-       * The far end of the line in the air, so a card's dots land where the drop would
-       * put it — the same input `pickAt` gets through `BoardShowing.heldOrigin`, so the
-       * dots the eye sees and the targets the pointer takes stay one set.
-       */
-      const heldOrigin = loop.pending
-        ? isSource
-          ? loop.phantom
-          : lookup(loop.pending.fromNode)?.position
-        : undefined;
-
       return loop.isHolding && position && (isSource || loop.candidateNode === nodeId)
-        ? candidateSlots(design, lookup, nodeId, heldOrigin)
+        ? candidateSlots(lookup, nodeId)
         : loop.isHolding
           ? []
           : candidateAnchors(lookup, nodeId);

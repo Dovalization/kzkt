@@ -2,7 +2,7 @@ import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edg
 import { resolvePositions } from "./layout";
 import { drawnNodeBounds, drawnNodeExtent } from "./node-frame";
 import { nodeBounds } from "./node-geometry";
-import { alignedSlots, pointAtSlot, SLOT_INSET } from "./side-geometry";
+import { alignedSlots, pointAtSlot, portAt, SLOT_INSET } from "./side-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
@@ -358,7 +358,22 @@ export function resolveEdgeAnchors(
         ? alongSide(claim.towards)
         : (alongSide(centre) + alongSide(claim.towards)) / 2;
 
-    const slots = alignedSlots(span, ordered.map(midpoint));
+    /*
+     * The port each end was PINNED to, where the reader named one.
+     *
+     * Read off the route sidecar, and only where the pinned SIDE is the side this claim
+     * actually took — a slot on a side the edge no longer uses is an index into a list it
+     * is not in. `design.ts` says a slot cannot be written without a side for the same
+     * reason.
+     */
+    const pinnedPort = (claim: Claim): number | undefined => {
+      const end = design.routes?.[claim.edgeId]?.[claim.end];
+      if (!end || end.side !== claim.side || end.slot === undefined) return undefined;
+
+      return portAt(span, claim.side, end.slot);
+    };
+
+    const slots = alignedSlots(span, ordered.map(midpoint), ordered.map(pinnedPort));
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;

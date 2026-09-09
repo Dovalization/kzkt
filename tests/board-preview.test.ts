@@ -161,11 +161,14 @@ describe("the line's target and the drop's target", () => {
  * The dots a card offers while a line is in the air, against where that line's
  * edges actually land.
  *
- * Four things have to name the same points: the dots drawn on the card, the
- * edges drawn to it, the pending line's own end, and what the release writes.
- * Three of them already agreed; the dots were drawn from the design the drop
- * WOULD leave, and `candidateSlots` models "one more edge than there are" — so
- * on that design the pending edge was counted twice.
+ * Four things have to name the same points: the dots drawn on the card, the edges drawn
+ * to it, the pending line's own end, and what the release writes.
+ *
+ * **The dots are the card's own ports as of 2026-09-09**, every one of them, whatever is
+ * attached. They were "one more edge than there are" — which was the arrangement a drop
+ * produced while a drop only chose a SIDE, and stopped being it once a drop could name a
+ * port. Two of the tests here were about the double-counting that modelling caused, and
+ * they go with it: a set that does not depend on the design cannot count anything twice.
  */
 describe("the dots on the card being aimed at", () => {
   const receiving: Design = {
@@ -202,35 +205,39 @@ describe("the dots on the card being aimed at", () => {
    * is the neutral ask a card offering its sides gets.
    */
   const leftSlots = (document: Design) =>
-    candidateSlots(document, lookupIn(document), "queue", { x: -600, y: -300 })
+    candidateSlots(lookupIn(document), "queue")
       .filter(({ side }) => side === "left")
       .map(({ point }) => point.y)
       .sort((one, other) => one - other);
 
-  it("names the same points the provisional design's edges attach at", () => {
+  it("draws a dot at every point the drop could put an edge", () => {
+    /*
+     * The property that matters, and it survives the change: every port an edge lands on
+     * is a dot the card drew. It was an equality — the dots WERE the arrangement the drop
+     * produced — and it is containment now, because the card offers ports the drop did
+     * not happen to take.
+     */
     const provisional = designWithPendingEnd(receiving, landed);
     const arriving = [...resolveEdgeAnchors(provisional, lookupIn(provisional)).values()]
       .filter((attachment) => attachment.toSide === "left")
-      .map((attachment) => attachment.to.y)
-      .sort((one, other) => one - other);
+      .map((attachment) => attachment.to.y);
 
     expect(arriving).toHaveLength(2);
-    expect(leftSlots(receiving)).toEqual(arriving);
+    for (const at of arriving) expect(leftSlots(receiving)).toContain(at);
   });
 
-  it("offers one dot per edge the drop would leave, and no more", () => {
-    // One already there plus the one being added. A third stands for an edge
-    // nobody is adding, and there is nowhere for it to land.
-    expect(leftSlots(receiving)).toHaveLength(2);
-  });
-
-  it("would double-count if it read the design the drop leaves", () => {
+  it("offers every port on the side, whatever is attached", () => {
     /*
-     * The witness. `candidateSlots` adds one for the edge being added, so on a
-     * design where that edge already exists it adds a second — which is the
-     * three-dots-for-two-edges the board was drawing.
+     * **This asserted "one dot per edge the drop would leave, and no more" until
+     * 2026-09-09**, alongside a witness for the double-counting that modelling caused.
+     * Both go together: a drop names a port now, so the dots are the card's own row and
+     * cannot be counted twice.
+     *
+     * The count is the same whether the design already holds the pending edge or not,
+     * which is what the witness was there to catch and what now cannot happen.
      */
-    expect(leftSlots(designWithPendingEnd(receiving, landed))).toHaveLength(3);
+    expect(leftSlots(receiving)).toHaveLength(5);
+    expect(leftSlots(designWithPendingEnd(receiving, landed))).toHaveLength(5);
   });
 
   it("routes the preview to every dot the release resolves", () => {
@@ -246,7 +253,7 @@ describe("the dots on the card being aimed at", () => {
      */
     const positions = resolvePositions(receiving);
 
-    candidateSlots(receiving, lookupIn(receiving), "queue").forEach((dot) => {
+    candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
       const held = candidateNodeAt(positions, dot.point, projector, undefined);
 
       expect(anchorUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
@@ -259,7 +266,7 @@ describe("the dots on the card being aimed at", () => {
   it("resolves nothing at all while no card is offering its ports", () => {
     // The witness for the one above, and the state the board was actually in:
     // the dots are drawn, and not one of them can be resolved.
-    candidateSlots(receiving, lookupIn(receiving), "queue").forEach((dot) => {
+    candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
       expect(anchorUnder(dot.point, receiving, REGISTRY, projector, undefined)).toBeUndefined();
     });
   });
@@ -272,9 +279,9 @@ describe("the dots on the card being aimed at", () => {
      * outside its reach — the witness is the next test. It reads the hit now,
      * so the hit on a drawn dot has to BE that dot.
      */
-    const dots = candidateSlots(receiving, lookupIn(receiving), "queue");
-    // Four sides, one of them already carrying an edge: 1 + 1 + 1 + 2.
-    expect(dots).toHaveLength(5);
+    const dots = candidateSlots(lookupIn(receiving), "queue");
+    // Four sides of five ports each, in use or not.
+    expect(dots).toHaveLength(20);
 
     dots.forEach((dot) => {
       const hit = pickAt(receiving, REGISTRY, projector, projector.project(dot.point), {
@@ -293,7 +300,7 @@ describe("the dots on the card being aimed at", () => {
 
   it("offers a dot the anchors-only walk cannot reach", () => {
     const lookup = lookupIn(receiving);
-    const missed = candidateSlots(receiving, lookup, "queue")
+    const missed = candidateSlots(lookup, "queue")
       .filter(({ side }) => side === "left")
       .filter(
         ({ point }) =>
@@ -305,17 +312,13 @@ describe("the dots on the card being aimed at", () => {
       );
 
     /*
-     * **Both dots were out of reach until 2026-09-09**, when they sat at ±12 against a
-     * reach of 11. One is now, and the reason is the point rather than a weakening: an
-     * edge level with the card takes the port ON the side's midpoint, which is exactly
-     * where the one-per-side anchor sits. The edge coming from above takes a port two
-     * steps up, and nothing in the anchors-only walk can name it.
-     *
-     * One is all the claim needs. The walk it replaced resolves a card's face for every
-     * dot it cannot reach, so a single unreachable dot is a drop that lands somewhere
-     * the reader did not aim.
+     * **Both dots were out of reach until 2026-09-09**, when a side carrying one edge
+     * drew two at ±12 against a reach of 11. A side draws its whole row now, so four of
+     * the five are out of reach and the one ON the midpoint is not — which is the point
+     * rather than a weakening: the anchors-only walk knows one place per side, and every
+     * other port is a drop it would resolve to the card's face instead.
      */
-    expect(missed).toHaveLength(1);
+    expect(missed).toHaveLength(4);
   });
 });
 
@@ -380,13 +383,20 @@ describe("the card a drag started from", () => {
     expect(leaving(dragging, standing)).toEqual([-48, 0, 48]);
   });
 
-  it("puts those edges exactly where the dots are drawn", () => {
-    const dots = candidateSlots(pulling, standing, "client")
+  it("puts those edges on ports the card actually draws", () => {
+    /*
+     * An equality until 2026-09-09, when the card drew exactly the arrangement the drop
+     * would leave. It draws its whole row of ports now, so what survives is the half that
+     * was always the point: an edge never lands anywhere the card did not offer.
+     */
+    const dots = candidateSlots(standing, "client")
       .filter(({ side }) => side === "right")
-      .map(({ point }) => point.y)
-      .sort((one, other) => one - other);
+      .map(({ point }) => point.y);
 
-    expect(leaving(dragging, standing)).toEqual(dots);
+    const landed = leaving(dragging, standing);
+
+    expect(landed).toHaveLength(3);
+    for (const at of landed) expect(dots).toContain(at);
   });
 
   it("fixes the anchored side and leaves the loose end's to the router", () => {

@@ -712,30 +712,48 @@ describe("candidateSlots", () => {
     })),
   });
 
-  const rightSlots = (document: Design) =>
-    candidateSlots(document, lookupIn(fanned), "hub").filter(({ side }) => side === "right");
+  const rightSlots = () =>
+    candidateSlots(lookupIn(fanned), "hub").filter(({ side }) => side === "right");
 
-  it("offers one more than the side already carries", () => {
-    // Three edges leave the hub's right, so a fourth is what a drop would make.
-    expect(rightSlots(fan())).toHaveLength(4);
+  it("offers every port a side has, in use or not", () => {
+    /*
+     * **It offered one per edge plus one until 2026-09-09**, on the argument that this is
+     * "the arrangement the release produces". A drop names a PORT now, so the arrangement
+     * depends on which one it lands on — and a preview that drew only the ports in use
+     * left the others unreachable: no dot to aim at, so the release wrote nothing.
+     *
+     * Five, whatever the side is carrying. Three edges leave the hub's right here.
+     */
+    expect(rightSlots()).toHaveLength(5);
   });
 
-  it("offers exactly one on a side nothing uses", () => {
-    const slots = candidateSlots(fan(), lookupIn(fanned), "hub");
+  it("offers the same five on a side nothing uses", () => {
+    // A port is a place on a card rather than a slot in a list, so an empty side has
+    // exactly as many as a full one.
+    const slots = candidateSlots(lookupIn(fanned), "hub");
 
-    expect(slots.filter(({ side }) => side === "left")).toHaveLength(1);
-    expect(slots.filter(({ side }) => side === "top")).toHaveLength(1);
+    expect(slots.filter(({ side }) => side === "left")).toHaveLength(5);
+    expect(slots.filter(({ side }) => side === "top")).toHaveLength(5);
+  });
+
+  it("numbers them in the order a file reads them", () => {
+    // Top to bottom on a vertical side. `EdgeRoute.slot` says why the file does not use
+    // the resolver's own order, which counts from the low world coordinate.
+    const byY = [...rightSlots()].sort((one, other) => other.point.y - one.point.y);
+
+    expect(byY.map(({ slot }) => slot)).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("puts them where the drop would put them", () => {
-    // The whole point of showing more than one: each dot is a port the release
-    // actually produces, at the coordinate it produces it.
-    const document = fan();
+    // The whole point of showing them: every port an edge lands on is one of the dots
+    // drawn, at the coordinate it is drawn at. The offered set is now the whole row, so
+    // the landed set is a subset of it rather than equal to it.
+    const base = fan();
     const withFourth: Design = {
-      ...document,
-      nodes: [...document.nodes, { id: "d", component: "compute.app_server", replicas: 1 }],
+      ...base,
+      nodes: [...base.nodes, { id: "d", component: "compute.app_server", replicas: 1 }],
       edges: [
-        ...document.edges,
+        ...base.edges,
         { id: "hub-d", from: { node: "hub" }, to: { node: "d" }, mode: "sync", fanout: 1 },
       ],
     };
@@ -745,10 +763,9 @@ describe("candidateSlots", () => {
       .map((id) => anchors.get(id)?.from.y ?? 0)
       .sort((left, right) => left - right);
 
-    const offered = rightSlots(document)
-      .map(({ point }) => point.y)
-      .sort((left, right) => left - right);
+    const offered = rightSlots().map(({ point }) => point.y);
 
-    expect(offered).toEqual(landed);
+    expect(landed).toHaveLength(4);
+    for (const at of landed) expect(offered).toContain(at);
   });
 });

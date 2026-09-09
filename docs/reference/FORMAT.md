@@ -572,13 +572,30 @@ positioned by the reader however it likes.
 A mapping of **edge** id → route. Absent entirely when every edge is drawn by the
 generator, which is every design written before this key existed.
 
-| Key    | Type                   | Req | Meaning                                  |
-| ------ | ---------------------- | --- | ---------------------------------------- |
-| `from` | `{ side }`, below      |     | Which side of the source the edge leaves |
-| `to`   | `{ side }`, below      |     | Which side of the target it arrives at   |
-| `via`  | sequence of `{ x, y }` |     | Points the drawn path MUST pass through  |
+| Key    | Type                    | Req | Meaning                                  |
+| ------ | ----------------------- | --- | ---------------------------------------- |
+| `from` | `{ side, slot }`, below |     | Which side of the source the edge leaves |
+| `to`   | `{ side, slot }`, below |     | Which side of the target it arrives at   |
+| `via`  | sequence of `{ x, y }`  |     | Points the drawn path MUST pass through  |
 
 `side` is one of `top`, `right`, `bottom`, `left`.
+
+**`slot` names WHICH port on that side**, as a non-negative integer, counted in reading
+order — top to bottom on `left` and `right`, left to right on `top` and `bottom`. It is
+OPTIONAL, and absent means the generator chooses, which is what almost every edge has.
+
+A side offers a fixed row of ports that do not move when an edge joins or leaves it, so a
+slot names a place on the card rather than a position in a list of edges. A slot past the
+end of the row clamps to the last port rather than being refused.
+
+**`slot` requires `side`**, and the shape says so: it lives inside the `{ side }` mapping,
+so there is no way to write one without the other. A slot on a side the generator chose
+would be an index into a list that does not exist yet.
+
+**Added within `@2` like `routes` itself**, on the same reasoning §4.6 records: a droppable
+sidecar gaining a key is not a semantic change. An older reader parses `{ side, slot }` as
+`{ side }` — it keeps the pin it understands and loses the one it does not, which is the
+right degradation, and §4.6 says it SHOULD report the dropped key.
 
 **Its own key rather than entries under `layout`.** `layout` means "where a node is" and is
 keyed by node id; both id spaces come from one generator and nothing enforces that they

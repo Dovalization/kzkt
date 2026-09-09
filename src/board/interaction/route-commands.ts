@@ -41,12 +41,21 @@ export const fixEdgeSide = (
   edgeId: string,
   end: "from" | "to",
   side: EdgeSide | typeof AUTOMATIC,
+  /**
+   * Which port on that side, where the reader named one.
+   *
+   * Absent leaves the choice to the router, and — this is the part that matters — it also
+   * CLEARS a slot that was there. Dropping an end on a side's face means "this side,
+   * anywhere", and a pin that survived that would be a decision nobody could take back
+   * with the gesture that made it.
+   */
+  slot?: number,
 ): { command: Command; label: string } | undefined => {
   if (!edgeById(design, edgeId)) return undefined;
 
   const route: EdgeRoute = { ...design.routes?.[edgeId] };
   if (side === AUTOMATIC) delete route[end];
-  else route[end] = { side };
+  else route[end] = { side, ...(slot === undefined ? {} : { slot }) };
 
   return {
     command: stored(edgeId, route),

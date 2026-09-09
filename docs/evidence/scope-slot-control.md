@@ -32,6 +32,40 @@ and renamed the call in the release without moving it. A slot pin cannot be buil
 seam until the release reads the hit it already holds — which is a smaller change than the
 slot itself, and the right first commit.
 
+## 0. Built 2026-09-09, and the ports are what made it cheap
+
+**A slot is a PLACE now, not an index into a list.** This note was written on 2026-09-06,
+against a resolver that spaced a side's edges evenly about its centre and re-spaced the
+whole side whenever the count changed — so "the second of three" meant a different point
+the moment a fourth arrived, and §4.1 had to argue about clamping and shifting.
+
+E5's repair (2026-09-09) replaced that with a fixed row of five ports a grid step apart
+that hold still when an edge joins or leaves. Three things follow, and all three make this
+feature smaller than it was sized:
+
+- **A pin cannot go stale by arithmetic.** Slot 1 is the same point on the card whatever
+  else is attached, so §4.1's "removing a neighbour leaves an index past the end" is now
+  only reachable from a hand-edited file, where it clamps.
+- **§5's merge rule collapses.** A pinned claim asks for its port and a free one asks for
+  the port nearest the midpoint between its two cards; both go through one pass. There is
+  no separate "pinned take their index, free fill the rest" — a pin is a preference the
+  reader wrote down rather than one the router derived, and nothing else about it differs.
+- **§10's "if dots overlap at the zoom people actually work at" is answered.** Five ports
+  at a fixed grid step is a known spacing rather than something that compresses as a side
+  fills.
+
+**What was NOT anticipated, and it is what made the gesture usable.** The card offered one
+dot per edge plus one, on the argument that this is "the arrangement the release produces".
+That argument dies with the feature: a drop names a port, so the arrangement depends on
+WHICH dot it lands on, and a preview drawing only the ports in use leaves the rest
+unreachable — the reader drags an end along the side, finds no dot where they are aiming,
+and the release writes nothing. `candidateSlots` draws the card's whole row now, which also
+means it needs neither the design nor where the held line comes from.
+
+**§8's alternatives are unaffected** and stay declined for their own reasons. §2's finding
+that the corpus is the wrong instrument stands too — what settled it was somebody trying
+the gesture and finding it did nothing.
+
 ## 1. What a slot is today
 
 An anchor is a side; a slot is derived. `resolveEdgeAnchors` groups every claim by
