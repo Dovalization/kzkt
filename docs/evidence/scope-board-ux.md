@@ -176,6 +176,16 @@ to crowd a board be the one that may.
 **48.4 and 49.1 want the same field** — a cumulative snapped delta on the gesture rather than
 `lastWorld`. They should be one change, which argues for pulling 48.4 into 49.
 
+**Items 4 and 5 came out smaller than they were sized, and one of them was already
+written** _(2026-09-08)_. The refusal (4) fell out of 6: the placement gesture already
+carried, so keeping the card in hand cost only NOT setting the gesture idle, and the sentence
+is `onRefused` handed up to a toast. Escape (5) was already implemented for a carried
+component and merely unpinned — the case that made it worth a test is new, though, because a
+carry now survives a pointer-up, so Escape is the ONLY thing that ends one and an escape
+hatch that silently stopped working would leave a card stuck to the cursor.
+
+What is left of 4 is the board-card path, which has no carry to refuse yet — item 1.
+
 **Item 1 is in three parts and one of them landed** _(2026-09-08, `4cd09e7`)_. The LANDING is
 built: a carry measures its travel from the grab, so where a selection would go is a pure
 function of where the pointer is now, which is what the ghost, the clearance test and the
