@@ -25,12 +25,12 @@ import { createPortFocus } from "./animation/port-focus";
 import { renderBoard } from "./board-layer";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { edgeBadges, renderEdges } from "./edge-layer";
+import { markGhost, toGhost } from "./ghost";
 import {
   type AimedPort,
   type NodeStage,
   type PendingConnection,
   PORT_HOVER_GROWTH,
-  type RenderableNode,
   renderableNodes,
   renderNodes,
   renderOverlay,
@@ -55,7 +55,7 @@ import {
 import type { EdgeEndpoint } from "@/board/edge-geometry";
 import type { EdgeMarkKind } from "@/board/edge-marks";
 import type { EdgeSide } from "@/board/picking";
-import type { Point, Projector } from "@/board/projection";
+import type { Point } from "@/board/projection";
 import type { BoardMode } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -215,7 +215,7 @@ export interface BoardViewState {
    * hand is to not overlap something. A name plate would be more work to draw
    * and would say less about the footprint being committed to.
    */
-  placing: { component: string; at: Point } | undefined;
+  placing: { component: string; at: Point; isRefused: boolean } | undefined;
   /**
    * Governs the two render modes. While this returns false the loop runs
    * strictly on demand with the ticker stopped; while it returns true the loop
@@ -250,51 +250,6 @@ export interface BoardView {
 const GROW_GLYPH_FILL = 0.75;
 
 const MAX_FRAME_MS = 100;
-
-/**
- * How faint a carried component is.
- *
- * Enough that the grid and anything under it still read through — the point of
- * positioning by hand is to see what you are about to cover — and not so faint
- * that its own figures stop being legible.
- */
-const GHOST_ALPHA = 0.5;
-
-/**
- * The id a carried component draws under.
- *
- * Reserved rather than generated: nothing in a `Design` can collide with it,
- * every id there is a uuid, and a stable id is what lets the stage pool keep one
- * container across the whole gesture instead of building a new one per frame.
- */
-const GHOST_ID = "__placing";
-
-/** A held component as one more thing to draw, or nothing to draw. */
-const toGhost = (
-  placing: { component: string; at: Point } | undefined,
-  components: ReadonlyMap<string, ComponentDefinition>,
-  projector: Projector,
-): RenderableNode | undefined => {
-  if (!placing) return undefined;
-
-  const component = components.get(placing.component);
-  if (!component) return undefined;
-
-  const depth = projector.depthAt(placing.at);
-  // Behind the camera, the same filter `renderableNodes` applies to a real one.
-  if (depth <= 0) return undefined;
-
-  return {
-    id: GHOST_ID,
-    position: placing.at,
-    label: undefined,
-    component,
-    replicas: 1,
-    autoscales: false,
-    depth,
-    state: undefined,
-  };
-};
 
 /** The renderable state, plus the bookkeeping only the frame loop touches. */
 interface LoopState extends BoardViewState {
@@ -755,7 +710,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     if (ghost) {
       const stage = nodeStages.get(ghost.id);
-      if (stage) stage.container.alpha = GHOST_ALPHA;
+      if (stage) markGhost(stage.container, loop.placing?.isRefused === true);
     }
 
     const typeIcon = typeIconResolver("canvas-label-dim");

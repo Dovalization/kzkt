@@ -877,6 +877,18 @@ export function attachViewportControls({
       return;
     }
 
+    /*
+     * A card being placed OUTLIVES the pointer, so a pointer-up is not its end.
+     *
+     * It is the one gesture with no button held: armed from the palette, carried
+     * across pans, committed by a click and abandoned by Escape. This branch was
+     * unreachable while a click always committed — the commit set `idle` itself
+     * on pointer-DOWN, so clearing it again here changed nothing. N4's refusal
+     * made it reachable, and reachable meant a refused card was silently taken
+     * out of the reader's hand by the release of the very click that refused it.
+     */
+    if (gesture.kind === "node") return;
+
     if (gesture.kind === "bend") settleSegment(gesture);
 
     setGesture({ kind: "idle" });

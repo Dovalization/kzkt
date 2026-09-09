@@ -8,6 +8,7 @@ import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera } from "@/board/camera";
+import { crowdedBy } from "@/board/clearance";
 import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, flowThrough } from "@/board/edge-geometry";
@@ -70,9 +71,27 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * with no canvas at all.
  */
 
-/** What the renderer draws as a ghost, or nothing while no component is carried. */
-const heldComponent = (gesture: Gesture): { component: string; at: Point } | undefined =>
-  gesture.kind === "node" ? { component: gesture.component, at: gesture.at } : undefined;
+/**
+ * What the renderer draws as a ghost, or nothing while no component is carried.
+ *
+ * `isRefused` rides along because the ghost has to READ as unplaceable before
+ * the click rather than after it (N4) — and the answer is the same `crowdedBy`
+ * the click itself will ask, so the mark and the refusal cannot disagree.
+ */
+const heldComponent = (
+  gesture: Gesture,
+  design: Design,
+): { component: string; at: Point; isRefused: boolean } | undefined =>
+  gesture.kind === "node"
+    ? {
+        component: gesture.component,
+        at: gesture.at,
+        isRefused: crowdedBy(resolvePositions(design), new Map([[GHOST, gesture.at]])).length > 0,
+      }
+    : undefined;
+
+/** The id the ghost is judged under, matching the one the click uses. */
+const GHOST = "__placing__";
 
 /**
  * Whether an END is looking for a side to land on.
@@ -635,7 +654,7 @@ export function Board() {
         reconnecting: heldEdge(gesture),
         mode: interaction.getState().mode,
         candidateNode: interaction.getState().candidateNode,
-        placing: heldComponent(gesture),
+        placing: heldComponent(gesture, designStore.getState().design),
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -692,7 +711,7 @@ export function Board() {
         ...aimingState(state.gesture, designStore, components, projector, interaction),
         isHolding: isHolding(state.gesture),
         reconnecting: heldEdge(state.gesture),
-        placing: heldComponent(state.gesture),
+        placing: heldComponent(state.gesture, designStore.getState().design),
       });
     });
 
