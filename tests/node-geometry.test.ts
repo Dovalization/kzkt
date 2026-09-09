@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { FINEST_STEP, GRID_STEP } from "@/board/grid";
+import { GRID_STEP } from "@/board/grid";
 import {
   drawnNodeBounds,
+  drawnNodeExtent,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
   statusBadgeCentre,
@@ -45,10 +46,23 @@ describe("the card", () => {
     expect(NODE_FOOTPRINT.height % 24).toBe(0);
   });
 
-  it("is a landscape card, not a square one", () => {
-    // 192 × 120. Wider than tall because a chain of these reads left to right, and
-    // because the meter wants length — it is the only channel carrying a magnitude.
-    expect(NODE_FOOTPRINT.width).toBeGreaterThan(NODE_FOOTPRINT.height);
+  it("is square, and what it draws is still portrait", () => {
+    /*
+     * **This asserted a LANDSCAPE card until 2026-09-08**, on two arguments, and only one
+     * of them was about the card's proportion.
+     *
+     * "The meter wants length — it is the only channel carrying a magnitude" is untouched:
+     * the meter runs the card's WIDTH, and the width has not moved off 192 through any of
+     * this. What the card grew was height, to hold the name the crest displaced.
+     *
+     * "A chain of these reads left to right" is the half that had to give, and what
+     * replaces it is that the card is not what a reader sees the shape of. A node draws
+     * 192 x 237 — the crest above it and the badge row below — so the thing on screen is
+     * portrait whatever the rectangle underneath is, which is what `UI.md` Section 2 meant
+     * by the direction being portrait in the first place.
+     */
+    expect(NODE_FOOTPRINT.width).toBe(NODE_FOOTPRINT.height);
+    expect(drawnNodeExtent().height).toBeGreaterThan(drawnNodeExtent().width);
   });
 
   it("costs less board than the card you used to have to open", () => {
@@ -170,25 +184,24 @@ describe("the body", () => {
     expect(cardBodyLayout(AT).rows).toHaveLength(4);
   });
 
-  it("is 168 tall, and its half lands on the finest rung rather than the base one", () => {
+  it("is 192 square, so every half lands on every rung of the ladder", () => {
     /*
      * A card is centred on its coordinate, so what has to divide is the HALF.
      *
-     * **This weakened on 2026-09-08 and the reversal is the point of the test.** The card
-     * went 120 -> 144 so the half was 72 rather than 60, which put its top and bottom
-     * edges on the 24-unit lines the grid actually draws. At 168 the half is 84 and they
-     * never do — they sit 12 off, at every snap step.
+     * 120 -> 144 -> 192, and the middle step is worth knowing about because it was taken
+     * and reversed within a day. 144 gave a half of 72, which the base rung divides; 168
+     * was tried so the card could hold the name the crest displaced, and gave 84 — which
+     * only the FINEST rung divides, the same state 120 was in and the reason it was left.
+     * 192 gives 96, which IS a rung, so the half lands at every snap step the board offers.
      *
-     * Taken deliberately. The two edges it costs are the two the card stopped having: the
-     * top is CUT by the crest's knockout and the bottom is a full-bleed meter. The edges
-     * that stay rectangular are the left and right, whose half is 96 and lands on every
-     * rung in every option. The alternative was 192 — half 96, every rung — which makes
-     * every board 28% taller than today against this one's 16%, to buy 24 units no
-     * archetype has a figure for.
+     * What made 192 affordable was sinking the crest rather than hanging it _(2026-09-09)_.
+     * The drawn extent gains the crest's RISE, not its diameter, so a 42-unit dip leaves
+     * 16. The taller card with the buried crest measures 237 where the shorter card with
+     * the exposed one measured 231: the alignment cost six units of board rather than the
+     * 24 it looked like it would.
      */
-    expect(NODE_FOOTPRINT.height).toBe(168);
-    expect((NODE_FOOTPRINT.height / 2) % FINEST_STEP).toBe(0);
-    expect((NODE_FOOTPRINT.height / 2) % GRID_STEP).not.toBe(0);
+    expect(NODE_FOOTPRINT.height).toBe(192);
+    expect((NODE_FOOTPRINT.height / 2) % GRID_STEP).toBe(0);
     expect((NODE_FOOTPRINT.width / 2) % GRID_STEP).toBe(0);
   });
 });
@@ -418,13 +431,19 @@ describe("the ports", () => {
 
 describe("the crest", () => {
   it("dips exactly the clearance the card reserved, and rises the rest", () => {
-    // Cresting is the whole design: it is the one mark drawn partly outside the card,
-    // which is what makes it read as identity rather than as another figure. The DIP is
-    // what has to be exact, or the disc lands on the name.
+    /*
+     * Mostly SUNK, with the tip breaking the top edge — 42 of 58 inside _(2026-09-08)_.
+     *
+     * The first pass had it the other way round, dipping 24 and rising 34, and the disc
+     * read as a balloon tied to the card. Sinking it is also what pays for the 192-tall
+     * card: the drawn extent gains the RISE rather than the diameter, so a taller card
+     * with a buried crest costs the board the same as a shorter one with a crest hanging
+     * off it. The DIP is what has to be exact either way, or the disc lands on the name.
+     */
     const card = nodeBounds(AT);
 
     expect(crestCentre(AT).x).toBeCloseTo(AT.x, 9);
-    expect(card.maxY - (crestCentre(AT).y - CREST.radius)).toBeCloseTo(24, 9);
+    expect(card.maxY - (crestCentre(AT).y - CREST.radius)).toBeCloseTo(42, 9);
     expect(crestCentre(AT).y + CREST.radius - card.maxY).toBeCloseTo(CREST_RISE, 9);
   });
 

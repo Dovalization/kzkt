@@ -97,7 +97,7 @@ export const LABEL_HEIGHT = 18;
  * `bodyRows` packs three, and `FIGURES` declares three for every archetype. So the
  * alignment is spent rather than the space, deliberately and on the record.
  */
-export const NODE_FOOTPRINT = { width: 192, height: 168 };
+export const NODE_FOOTPRINT = { width: 192, height: 192 };
 
 /**
  * The kind mark, cresting the card's top edge — the one thing on a node drawn
@@ -377,7 +377,7 @@ const BODY = {
    * which is the one thing on the card that needs room OUTSIDE the rows — every figure
    * the registry declares already fits in four. UI §2.
    */
-  crestClearance: 24,
+  crestClearance: 42,
   /**
    * The name, which is INSIDE the card as of 2026-09-08.
    *
@@ -393,13 +393,15 @@ const BODY = {
    */
   nameHeight: LABEL_HEIGHT,
   /**
-   * Between the name and the first row.
+   * Air above and below the name, INSIDE the title strip.
    *
-   * The same six as `dividerGap`, so the name is separated from the body by the widest
-   * gap the card has — it is identity rather than mechanism, which is the split the whole
-   * layout is built on and was carried by the card's own edge until the name came inside.
+   * The strip is the boundary between identity and mechanism now, so the gap that used
+   * to sit under the name went inside it: a band whose text touches both its edges reads
+   * as a bar with a word wedged in it, and the crest's own dip lands directly on the
+   * name's top. Six each side against `padTop`'s seven below the strip, so the two sides
+   * of that boundary carry about the same air.
    */
-  nameGap: 6,
+  namePad: 6,
   /**
    * Between the reading rows. Deliberately TIGHTER than `dividerGap`, so the space around
    * the rule is the widest gap in the body — a divider with the same air either side as the
@@ -428,8 +430,8 @@ const BODY = {
     // them, because the gap that would have followed row zero is the divider's.
     return (
       this.crestClearance +
+      this.namePad * 2 +
       this.nameHeight +
-      this.nameGap +
       this.padTop +
       this.rowHeight * this.rows +
       this.dividerGap * 2 +
@@ -478,7 +480,7 @@ export const nameAnchor = (position: Point): Point => {
 
   return {
     x: rectCentre(card).x,
-    y: card.maxY - (BODY.crestClearance + BODY.nameHeight / 2),
+    y: card.maxY - (BODY.crestClearance + BODY.namePad + BODY.nameHeight / 2),
   };
 };
 
@@ -497,7 +499,7 @@ export const nameAnchor = (position: Point): Point => {
 export const cardHeaderBounds = (position: Point): WorldRect => {
   const card = nodeBounds(position);
 
-  return { ...card, minY: card.maxY - (BODY.crestClearance + BODY.nameHeight) };
+  return { ...card, minY: card.maxY - (BODY.crestClearance + BODY.namePad * 2 + BODY.nameHeight) };
 };
 
 /** How wide a name may be before it has to ellipsise: the body, inset both sides. */
@@ -561,7 +563,7 @@ export const cardBodyLayout = (position: Point): CardBodyLayout => {
   // falls as its index rises, and `padBottom` is what clears the bar below.
   const firstY =
     card.maxY -
-    (BODY.crestClearance + BODY.nameHeight + BODY.nameGap + BODY.padTop + BODY.rowHeight / 2);
+    (BODY.crestClearance + BODY.namePad * 2 + BODY.nameHeight + BODY.padTop + BODY.rowHeight / 2);
 
   const rows = Array.from({ length: BODY.rows }, (_, index) => {
     // Row zero sits above the rule; everything after it is pushed down by the two gaps

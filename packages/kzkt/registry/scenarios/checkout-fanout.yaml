@@ -159,7 +159,7 @@ starter:
   # into the ledger from below — drawn the way a hand draws it rather than the
   # detour the router finds on its own. Under the row rather than between the
   # rows, because between them it crosses the read's drop into the cache; at
-  # −384 it clears the cache's badge band (−377) and crosses nothing. Both ends
+  # −408 it clears the cache's badge band (−389) and crosses nothing. Both ends
   # pinned and a bend, so everything that reads a route has a real board to
   # read it on. scope-edge-placement §3.
   routes:
@@ -167,8 +167,8 @@ starter:
       from: { side: bottom }
       to: { side: bottom }
       via:
-        - { x: 0, y: -384 }
-        - { x: 576, y: -384 }
+        - { x: 0, y: -408 }
+        - { x: 576, y: -408 }
 
 # A third of requests are orders and two thirds are people looking at their
 # order history. It was the other way round until 2026-09-03 — two thirds
