@@ -7,6 +7,8 @@ import { candidateSlots } from "@/board/edge-slots";
 import { AUTOMATIC, fixEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
+import { pickAt } from "@/board/picking";
+import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
 import type { Design, EdgeRoute } from "kzkt/design/design";
@@ -23,6 +25,7 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
  */
 
 const REGISTRY = loadComponentRegistry();
+const PROJECTOR = createProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
 
 const design = (routes?: Design["routes"]): Design => ({
   schema: "sdc/design@1",
@@ -155,5 +158,49 @@ describe("the dots and the file agree about which port is which", () => {
 
       expect(anchorOf(pinned, "from").y).toBeCloseTo(dot.point.y, 6);
     }
+  });
+});
+
+describe("a card that declares no out port", () => {
+  /**
+   * The four datastores declare no `out`, and `outPortKey` gated the whole port HIT on
+   * having one — so a store drew five dots per side that could not be hit, and every drop
+   * on one resolved to the card's face with the side and the port both discarded.
+   *
+   * That is `ports` gating the geometry, which `outPortKey`'s own note says it must not
+   * do. Invariant 7: `accepts` ranks, it never forbids, and the same holds for `ports`.
+   */
+  const sql = REGISTRY.get("storage.sql");
+
+  it("declares none, which is the premise", () => {
+    expect(sql?.ports.out).toBeUndefined();
+  });
+
+  it("still answers a drop on one of its dots with that dot", () => {
+    const document = design();
+    const dot = candidateSlots(lookupIn(document), "db").find(({ side }) => side === "top");
+    if (!dot) throw new Error("a card offers ports on every side");
+
+    const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {
+      isHolding: true,
+      candidateNode: "db",
+    });
+
+    expect(hit).toMatchObject({ kind: "port", nodeId: "db", anchorSide: "top", slot: dot.slot });
+  });
+
+  it("names no port to leave by, so a drag cannot start there", () => {
+    // The half that genuinely needs the registry's name: a new edge records which port it
+    // left by, and a component with no `out` has none to record.
+    const document = design();
+    const dot = candidateSlots(lookupIn(document), "db").find(({ side }) => side === "top");
+    if (!dot) throw new Error("a card offers ports on every side");
+
+    const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {
+      isHolding: true,
+      candidateNode: "db",
+    });
+
+    expect(hit?.kind === "port" ? hit.port : "not a port").toBeUndefined();
   });
 });

@@ -230,7 +230,16 @@ const aimedAt = (
       phantom: world,
     };
 
-  const landed = { ...pending, onto: { node: anchor.node, side: anchor.side } };
+  const landed = {
+    ...pending,
+    onto: {
+      node: anchor.node,
+      side: anchor.side,
+      // The PORT under the pointer, so the preview draws the line where the release will
+      // put it rather than where the router would pick for that side.
+      ...(anchor.slot === undefined ? {} : { slot: anchor.slot }),
+    },
+  };
   const path = previewRoute(design, lookup, landed);
 
   return {

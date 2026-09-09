@@ -55,7 +55,7 @@ export interface PendingEnd {
    * Where the loose end is being offered, or nothing while it is over open
    * board — see `PENDING_TARGET`.
    */
-  onto?: { node: string; side: EdgeSide };
+  onto?: { node: string; side: EdgeSide; slot?: number };
 }
 
 /**
@@ -103,7 +103,17 @@ export const designWithPendingEnd = (design: Design, pending: PendingEnd): Desig
    */
   const route: EdgeRoute = {
     ...design.routes?.[edge.id],
-    ...(onto.side ? { [end]: { side: onto.side } } : {}),
+    /*
+     * The PORT as well as the side, where the release named one.
+     *
+     * Without it the preview drew the line into whatever port the router picked for that
+     * side, whichever dot the pointer was over — so the reader could not see which of the
+     * five they were about to get until they let go, on a gesture whose whole new point
+     * is that they choose.
+     */
+    ...(onto.side
+      ? { [end]: { side: onto.side, ...(onto.slot === undefined ? {} : { slot: onto.slot }) } }
+      : {}),
     [other]: { side: anchor.side },
   };
 
@@ -164,13 +174,18 @@ export const anchorUnder = (
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   candidateNode: string | undefined,
-): { node: string; point: Point; side: EdgeSide } | undefined => {
+): { node: string; point: Point; side: EdgeSide; slot?: number } | undefined => {
   const hit = pickAt(design, components, projector, projector.project(world), {
     isHolding: true,
     ...(candidateNode === undefined ? {} : { candidateNode }),
   });
 
   return hit?.kind === "port"
-    ? { node: hit.nodeId, point: hit.at, side: hit.anchorSide }
+    ? {
+        node: hit.nodeId,
+        point: hit.at,
+        side: hit.anchorSide,
+        ...(hit.slot === undefined ? {} : { slot: hit.slot }),
+      }
     : undefined;
 };

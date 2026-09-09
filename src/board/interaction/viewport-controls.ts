@@ -238,7 +238,12 @@ export function attachViewportControls({
    */
   const connect = (
     from: { fromNode: string; fromPort: string },
-    to: { node: string; port: string | undefined; side: EdgeSide | undefined },
+    to: {
+      node: string;
+      port: string | undefined;
+      side: EdgeSide | undefined;
+      slot: number | undefined;
+    },
   ) => {
     const document = design.getState().design;
     const target = nodeById(document, to.node);
@@ -496,7 +501,9 @@ export function attachViewportControls({
     // the node case below and selects the node, which is the honest reading of
     // the gesture: edges are pulled from the side that calls, and grabbing the
     // receiving end is how you miss a small target, not a second way to wire.
-    if (hit.kind === "port" && hit.side === "out" && arrangesGeometry()) {
+    // `hit.port` is what a new edge records having left BY, so a card that declares no
+    // out port cannot start one — the dot is a drop target on such a card, not a source.
+    if (hit.kind === "port" && hit.side === "out" && hit.port !== undefined && arrangesGeometry()) {
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNode: hit.nodeId,
@@ -724,7 +731,12 @@ export function attachViewportControls({
     if (targetNode !== undefined && targetNode !== gesture.fromNode) {
       const anchor = target?.kind === "port" ? target : undefined;
       interaction.getState().setGesture({ kind: "idle" });
-      connect(gesture, { node: targetNode, port: anchor?.port, side: anchor?.anchorSide });
+      connect(gesture, {
+        node: targetNode,
+        port: anchor?.port,
+        side: anchor?.anchorSide,
+        slot: anchor?.slot,
+      });
       return;
     }
 

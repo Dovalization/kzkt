@@ -228,7 +228,21 @@ export type Hit =
   | {
       kind: "port";
       nodeId: string;
-      port: string;
+      /**
+       * The component's own name for the port an edge would LEAVE by, where it declares
+       * one.
+       *
+       * Optional, because the four datastores declare no `out` at all and a drop on one
+       * still has to land on the dot it was aimed at. It gated the whole hit until
+       * 2026-09-09: `outPortKey` returning nothing meant no port hit, so a card with no
+       * out port drew five dots per side that could not be hit, and every drop on one
+       * resolved to the card's face — the side and the port both discarded.
+       *
+       * That is `ports` gating the geometry, which `outPortKey` itself says it must not
+       * do. What genuinely needs a name is starting a drag FROM a port, and that reads
+       * this and checks it.
+       */
+      port?: string;
       side: "in" | "out";
       anchorSide: EdgeSide;
       /**
@@ -376,11 +390,11 @@ const hitWithin = (
    */
   const port = outPortKey(component);
   const candidate = nearestCandidate(candidates, world, reach);
-  if (candidate && port !== undefined) {
+  if (candidate) {
     return {
       kind: "port",
       nodeId,
-      port,
+      ...(port === undefined ? {} : { port }),
       side: "out",
       anchorSide: candidate.side,
       ...(candidate.slot === undefined ? {} : { slot: candidate.slot }),
@@ -489,7 +503,7 @@ export function pickAt(
         showing.offersPortDots === false
           ? []
           : showing.isHolding === true && showing.candidateNode === node.id
-            ? candidateSlots(endpointLookup, node.id)
+            ? candidateSlots(endpointLookup, node.id, world)
             : showing.addressed?.has(node.id) === true
               ? candidateAnchors(endpointLookup, node.id)
               : [],

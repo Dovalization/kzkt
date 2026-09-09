@@ -25,6 +25,28 @@ import type { EdgeSide as Side } from "kzkt/design/design";
  * and the same `pointOnSide`, so they cannot land in different places.
  */
 
+const SIDES: Side[] = ["top", "right", "bottom", "left"];
+
+/**
+ * Which side of a card a point is nearest, measured to the side's own line.
+ *
+ * The pointer is usually OUTSIDE the card while a line is in the air — it is dragging an
+ * end toward it — so this is the side it would cross to get in, and inside the card it is
+ * the nearest wall. Distances to all four rather than a quadrant test, because a card is
+ * not square in general and the diagonals would lie about a wide one.
+ */
+const nearestSide = (at: Point, near: Point): Side => {
+  const box = nodeBounds(at);
+  const away: Record<Side, number> = {
+    left: Math.abs(near.x - box.minX),
+    right: Math.abs(near.x - box.maxX),
+    top: Math.abs(near.y - box.maxY),
+    bottom: Math.abs(near.y - box.minY),
+  };
+
+  return SIDES.reduce((nearest, side) => (away[side] < away[nearest] ? side : nearest));
+};
+
 /** The stretch of one side that slots may sit on, inset from both corners. */
 const sideSpan = (position: Point, side: Side) => {
   const box = nodeBounds(position);
@@ -70,11 +92,21 @@ export const sideSlots = (position: Point, side: Side, wanted: readonly number[]
 export const candidateSlots = (
   lookup: EndpointLookup,
   nodeId: string,
+  /**
+   * Where the pointer is, so only the side it is near offers its ports.
+   *
+   * A card has four sides of five, and drawing all twenty made a card being aimed at read
+   * as a card covered in dots — nineteen of which the reader was not considering. Absent
+   * gives every side, which is what a caller with no pointer to hand should get.
+   */
+  near?: Point,
 ): { side: Side; point: Point; slot: number }[] => {
   const at = lookup(nodeId)?.position;
   if (!at) return [];
 
-  return (["top", "right", "bottom", "left"] as Side[]).flatMap((side) => {
+  const sides = near === undefined ? SIDES : [nearestSide(at, near)];
+
+  return sides.flatMap((side) => {
     /*
      * EVERY port the side has, not one per edge plus one.
      *

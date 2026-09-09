@@ -22,8 +22,19 @@ export interface Connection {
    * component's own out port, which a card draws on every side it offers.
    */
   from: { node: string; port: string };
-  /** Where it was released: a card, and a side only when the release was on a dot. */
-  to: { node: string; port: string | undefined; side: EdgeSide | undefined };
+  /**
+   * Where it was released: a card, and a side and port only when the release was on a dot.
+   *
+   * `slot` says WHICH port on that side. A card draws its ports while a line is in the
+   * air, so landing on one names a place — and until 2026-09-09 this kept the side and
+   * threw the place away, which is the same gap `finishEdgeEnd` had.
+   */
+  to: {
+    node: string;
+    port: string | undefined;
+    side: EdgeSide | undefined;
+    slot: number | undefined;
+  };
   /** The component being connected TO, which is the one that decides `mode`. */
   target: ComponentDefinition | undefined;
 }
@@ -95,7 +106,15 @@ export function connectCommands(connection: Connection, settled: SettledSides): 
       op: "setEdgeRoute",
       edgeId,
       // A dot the reader let go on beats the router's pick for that end.
-      route: { from: { side: settled.from }, to: { side: to.side ?? settled.to } },
+      route: {
+        from: { side: settled.from },
+        to: {
+          side: to.side ?? settled.to,
+          // Only where the release named one. A drop on a card's face means "this side",
+          // and the router picks the port from where the far end sits.
+          ...(to.slot === undefined ? {} : { slot: to.slot }),
+        },
+      },
     },
   ];
 }

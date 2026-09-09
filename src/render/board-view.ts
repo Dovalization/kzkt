@@ -551,8 +551,34 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        */
       const isSource = loop.pending?.fromNode === nodeId;
 
-      return loop.isHolding && position && (isSource || loop.candidateNode === nodeId)
-        ? candidateSlots(lookup, nodeId)
+      /*
+       * The SOURCE card draws the one port its line leaves from, and no others.
+       *
+       * It drew its whole row, which offered the reader nineteen ports on a choice they
+       * had already made — the drag started at a port, and this gesture cannot move it.
+       * What the dot is for is that the line has something to come out of, which one dot
+       * does.
+       */
+      if (loop.isHolding && position && isSource) {
+        const from = loop.pending?.fromWorld;
+        if (!from) return [];
+
+        // The nearest port to where the line actually leaves, rather than an exact match:
+        // `fromWorld` is captured at the grab and the ports are computed, and asking for
+        // equality between the two would drop the dot on a rounding difference.
+        const nearest = candidateSlots(lookup, nodeId).reduce<
+          { side: EdgeSide; point: Point; slot: number } | undefined
+        >((closest, dot) => {
+          const away = (at: Point) => Math.hypot(at.x - from.x, at.y - from.y);
+          return closest && away(closest.point) <= away(dot.point) ? closest : dot;
+        }, undefined);
+
+        return nearest ? [nearest] : [];
+      }
+
+      return loop.isHolding && position && loop.candidateNode === nodeId
+        ? // The pointer, so only the side being aimed at offers its ports.
+          candidateSlots(lookup, nodeId, loop.phantom)
         : loop.isHolding
           ? []
           : candidateAnchors(lookup, nodeId);

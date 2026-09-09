@@ -20,11 +20,35 @@ const REGISTRY = loadComponentRegistry();
 const connection = (to: Partial<Connection["to"]> = {}): Connection => ({
   edgeId: "new-edge",
   from: { node: "api", port: "out" },
-  to: { node: "db", port: undefined, side: undefined, ...to },
+  to: { node: "db", port: undefined, side: undefined, slot: undefined, ...to },
   target: REGISTRY.get("storage.sql"),
 });
 
 const SETTLED: SettledSides = { from: "right", to: "left" };
+
+describe("the port a new edge lands on", () => {
+  it("keeps the port the release named, not just its side", () => {
+    /*
+     * **It kept only the side until 2026-09-09.** A card draws its ports while a line is
+     * in the air, so the reader aimed at one of five and the router put the line wherever
+     * it liked on that side — the same gap `finishEdgeEnd` had for an end being moved,
+     * on the gesture people use most.
+     */
+    const route = routeIn(connectCommands(connection({ side: "top", slot: 3 }), SETTLED));
+
+    expect(route?.op === "setEdgeRoute" ? route.route.to : undefined).toEqual({
+      side: "top",
+      slot: 3,
+    });
+  });
+
+  it("names no port when the release landed on a card's face", () => {
+    // A drop that named no dot means "this side, anywhere", and the router picks.
+    const route = routeIn(connectCommands(connection({ side: "top" }), SETTLED));
+
+    expect(route?.op === "setEdgeRoute" ? route.route.to : undefined).toEqual({ side: "top" });
+  });
+});
 
 const routeIn = (commands: ReturnType<typeof connectCommands>) =>
   commands.find((command) => command.op === "setEdgeRoute");
