@@ -27,10 +27,10 @@ guessed.
 | `32aee26` | the release decides the pin, and only for the end it lands on                  |
 | `bfbb7a3` | one word for it, and the docs catch up with the inverted default               |
 
-## 2. The inversion: an edge is born FIXED
+## 2. The inversion: the edge default is FIXED
 
 The default was that every end floats — the router re-picks it whenever anything moves — and
-a drag pinned one end. Reversed: an edge is born with both ends fixed to the sides it was
+a drag pinned one end. Reversed: an edge starts with both ends fixed to the sides it was
 drawn on, and the router only re-picks what the reader has explicitly released.
 
 The vocabulary is draw.io's pair, **fixed and floating**, and it was three words before that
@@ -63,7 +63,7 @@ has one on nearly every edge." `testbeds/hand-built-board.yaml` exists so that m
 is repeatable.
 
 **Item 3 was answered narrower than asked**: the mark shows on SELECTED edges only, which is
-draw.io's own model. A board-wide mark on every fixed end, once every edge is born fixed, is
+draw.io's own model. A board-wide mark on every fixed end, once fixed is the default, is
 a mark on everything — and a mark on everything marks nothing.
 
 ## 4. Item 1's third candidate
@@ -81,7 +81,7 @@ decided.
 
 ## 5. What the inversion created, and nobody would have looked for
 
-Making every edge born fixed means every edge has a side nobody chose deliberately, and
+Making fixed the default means every edge has a side nobody chose deliberately, and
 nothing ever released it. So a card could be dragged across the board and its edges would
 keep entering from the side they used at the old position — the "stale sides" defect,
 `testbeds/stale-sides.ts`.

@@ -164,7 +164,7 @@ export const edgeDeclarationRows = (
      * with anything for a hover, and sits in the panel a reader already opens to
      * ask what an edge is doing.
      *
-     * **A bend is `yours`; sides alone are not.** Since an edge is born fixed,
+     * **A bend is `yours`; sides alone are not.** Since the edge default is fixed,
      * every edge carries a pair of sides and a row saying so on all of them
      * would say nothing — the argument `asyncIcon` makes for drawing nothing on
      * sync. The router never writes a `via`, so a bend is always somebody

@@ -2,7 +2,7 @@
 //
 //   pnpm exec tsx docs/evidence/testbeds/stale-sides.ts
 //
-// Every edge is born fixed as of 2026-09-08, so "nothing ages a fixed side out"
+// The edge default is fixed as of 2026-09-08, so "nothing ages a fixed side out"
 // went from a footnote to a property of every edge on every board. This is the
 // rate, measured rather than asserted.
 import { readFileSync } from "node:fs";

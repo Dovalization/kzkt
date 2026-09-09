@@ -199,7 +199,7 @@ tidying up afterwards.**
   it describes nothing — so it goes with them, visibly, in the same undo as the move.
 
 _(Reversed 2026-09-08. It read "a side I fixed survives the move (P2)", which was right
-while a fixed side meant somebody had chosen it. E2's inversion made every edge born fixed,
+while a fixed side meant somebody had chosen it. E2's inversion made fixed the default,
 so nothing aged one out: after a dozen card moves, half of every end on five of six boards
 was held to a side the cards had left, and the lines went the long way round to reach it —
 70% more line drawn. Three repairs were measured. Releasing every REVERSED side recovers the
@@ -327,6 +327,18 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 - When a side genuinely runs out of room, the board tells me by how it draws — it does not
   keep compressing until the dots merge into a smudge.
 
+**The first clause is met and the second is untested, which are different things**
+_(measured 2026-09-09, `testbeds/side-capacity.ts`)_. The card going to 192 at Phase 50 took
+a side's span from 96 units to 144, so it now holds **7 edges at full pitch** where it held
+5, compresses from 8, and does not let the dots touch until 11. Measured across every board we have — the five
+starters as authored and auto-laid, and the hand-built board — **the busiest side anywhere
+carries 4.**
+
+So the dots are far enough apart everywhere, by a factor of two. The compression is still
+silent, and nothing has ever reached it. That is the state to leave it in rather than build
+a mark for a case no board produces: ADR-014's rule is that an escape hatch waits until the
+corpus needs one, and this is the same argument about a warning.
+
 **E16. Lines that run alongside each other are drawn as more than one line.**
 
 - Two edges taking the same corridor are offset so both are readable, rather than one
@@ -352,14 +364,14 @@ where the row says `node`; the section is in brackets.
 | E10, N2                 | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                        | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                              | ~   |
 | E13                     | fixed 2026-09-08 (`b5ad5d0`) — a selected edge's fixed ends are drawn differently from its floating ones                                    | ✓   |
-| E2                      | rewritten 2026-09-08 — the board chooses ONCE and then holds; every edge is born fixed [board-ux §4]                                        | ✓   |
+| E2                      | rewritten 2026-09-08 — the board chooses ONCE and then holds, and the edge default is fixed [board-ux §4]                                   | ✓   |
 | N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                                 | ✓   |
-| E15                     | the 192 card widened it — full pitch to 7 edges from 5, dots touch past 10 from 7; the compression itself is untouched [Phase 50]           | ~   |
+| E15                     | first clause holds on every board we have — worst side is 4 against a wall at 8; the second is unreached rather than met [Phase 50]         | ~   |
 | N4                      | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3] | ✓   |
 | N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                                            | ✓   |
 | N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                                               | ✓   |
 | N9                      | fixed 2026-09-07 (`ead0177`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                     | ✓   |
-| E13                     | answered narrower 2026-09-08 — on SELECTED edges only, since once every edge is born fixed a board-wide mark marks everything [board-ux §4] | ✓   |
+| E13                     | answered narrower 2026-09-08 — on SELECTED edges only, since with fixed as the default a board-wide mark marks everything [board-ux §4]     | ✓   |
 | N4a                     | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                          | ✓   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                                         | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                                                                             | ✓   |
@@ -452,7 +464,7 @@ hide one.
    **Superseded the next day, and by measurement rather than by argument** _(2026-09-08)_.
    The half that survives is the dot: a release on one is a statement and beats what the
    router would have chosen. The half that goes is the face meaning "you choose, for ever".
-   Every edge is born FIXED at both ends now, at the sides the router would have given it
+   Every edge now starts FIXED at both ends, at the sides the router would have given it
    anyway — so connecting moves no line, and the line then holds. On the one hand-built
    board here, all-floating flips a side 16 times over a full sweep against zero for
    all-fixed, and the worst card cutting during a drag goes DOWN. The authored starters say
@@ -465,7 +477,7 @@ hide one.
 3. ~~**N8 keeps fixed sides through a move and discards bends.**~~ — **settled 2026-09-08 by
    measurement, and the other way.** A move now releases the ends of the card that moved and
    keeps the far ones. The alternative it beat was not the original — keeping everything
-   became untenable once every edge was born fixed — but releasing every side that had
+   became untenable once fixed was the default — but releasing every side that had
    REVERSED, which recovers the same line length by reintroducing three quarters of the
    flips. This one reintroduces none, because it never looks at a card nobody touched.
 4. **E13 asks for a visible mark on a fixed end.** The alternative was to make fixing so

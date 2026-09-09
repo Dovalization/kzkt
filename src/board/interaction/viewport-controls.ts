@@ -252,7 +252,7 @@ export function attachViewportControls({
     /*
      * The sides the router gives the edge once it EXISTS.
      *
-     * An edge is born fixed, and the sides it is fixed to have to be the ones it
+     * The edge default is fixed, and the sides it is fixed to have to be the ones it
      * would have taken anyway — otherwise connecting would move the line. So the
      * edge goes into a provisional document, the router answers, and the answer
      * is written down. `connect-edge.ts` has why the default is this way round.

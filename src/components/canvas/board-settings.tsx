@@ -112,7 +112,7 @@ export function BoardSettings() {
               false. Automatic never re-routed "everything" again — it releases
               the moved card's own ends and leaves every other card alone. And
               "any edge you have touched" became every edge, because an edge is
-              born fixed now, so Manual holds the whole board rather than the
+              fixed by default now, so Manual holds the whole board rather than the
               part somebody worked on.
             */}
             <span className="text-sm leading-relaxed text-muted-foreground">

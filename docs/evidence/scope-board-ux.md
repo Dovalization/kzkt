@@ -755,8 +755,15 @@ an enum — a registry change touching all nineteen files — or the table carri
   reason to reopen this.
 - **Slot re-spacing's blast radius.** Drawing one edge redraws one to two others. The repair
   reopens a decision taken 2026-09-05 with its own reasoning.
-- **Side capacity.** A vertical side is full at four edges and compresses silently past that.
-  Wants the face landed first.
+- ~~**Side capacity.**~~ **Answered by the face rather than built** _(measured 2026-09-09,
+  `testbeds/side-capacity.ts`)_. It read "a vertical side is full at four edges and
+  compresses silently past that. Wants the face landed first" — and the face is what moved
+  it. The 192 card gives a side 144 units of span against 96, so it holds **7 edges at full
+  pitch** where it held 5, compresses from 8, and does not let the dots touch until 11. Across every board we have —
+  five starters authored and auto-laid, plus the hand-built board — **the busiest side
+  carries 4.** The four that prompted the story was one short of the old wall; it is half of
+  the new one. The compression is still silent and still unreached, and a mark for a state no
+  board produces is what ADR-014 declines.
 - **Edge-order dependence.** Two edges on one starter; documented; the fix is larger than the
   symptom.
 

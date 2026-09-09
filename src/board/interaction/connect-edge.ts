@@ -55,7 +55,7 @@ export const connectedEdge = ({ edgeId, from, to, target }: Connection): Edge =>
 });
 
 /**
- * An edge is born FIXED, at the sides the router would have given it anyway.
+ * The edge default is FIXED, at the sides the router would have given it anyway.
  *
  * **The default is inverted, as of 2026-09-08, and draw.io is the precedent.**
  * There a connection dropped on a shape's connection point is FIXED and one

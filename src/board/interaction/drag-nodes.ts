@@ -63,7 +63,7 @@ export function nodeDragCommands(
  *
  * **A card that moves gives up the sides of its OWN edges, and nobody else's.**
  * That is P1 written as a mechanism — the board changes what I changed — and it
- * is the repair for the defect the E2 inversion created. Every edge is born
+ * is the repair for the defect the E2 inversion created. Every edge starts
  * fixed now, so without this nothing ever ages a side out: after a dozen card
  * moves, half of every end on five of six boards is held to a side the cards
  * moved away from, and the lines go the long way round to reach it.

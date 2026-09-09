@@ -82,43 +82,43 @@ of a default.
 
 ## Index
 
-| #   | Decision                                                              | Status                  |
-| --- | --------------------------------------------------------------------- | ----------------------- |
-| 001 | A server and an account, reversing "no backend in v1"                 | `superseded` by ADR-005 |
-| 002 | A square-on camera, reversing the pitched one                         | `accepted`              |
-| 003 | An account is required, and there is no signed-out mode               | `accepted`              |
-| 004 | Drop the content hash, keep the canonical form                        | `accepted`              |
-| 005 | A design's home is a set of destinations, and zero is one of them     | `accepted`              |
-| 006 | The sizing claim is conditional, replacing "not a sizing tool"        | `accepted`              |
-| 007 | Real systems, not interview practice                                  | `accepted`              |
-| 008 | Seven archetypes, and numbers a reviewer can judge                    | `accepted`              |
-| 009 | What a design is, and how it changes                                  | `accepted`              |
-| 010 | `solve()` is pure                                                     | `accepted`              |
-| 011 | `accepts` ranks, and never forbids                                    | `accepted`              |
-| 012 | The board never occludes the system, and never blocks the drawing     | `accepted`              |
-| 013 | Context boundaries are enforced by the linter, not by discipline      | `accepted`              |
-| 014 | An escape hatch waits until the corpus needs one                      | `accepted`              |
-| 015 | The registry is YAML for its prose, and not as a moat                 | `accepted`              |
-| 016 | Open everything, split-licensed                                       | `accepted`              |
-| 017 | The funnel is visual, and the gate is the moat                        | `accepted`              |
-| 018 | A breaker is a rule, because a clockless model cannot say "now"       | `accepted`              |
-| 019 | The headline `system.p99` is a maximum over segments                  | `accepted`              |
-| 020 | Cost is dimensionless units, and the solver never sees a currency     | `accepted`              |
-| 021 | The board does not draw the document's own values                     | `accepted`              |
-| 022 | An edge's route lives in its own sidecar, keyed by edge id            | `accepted`              |
-| 023 | The edit history is session-only                                      | `superseded` by ADR-024 |
-| 024 | The edit history is persisted                                         | `accepted`              |
-| 025 | The name is KZKT, read as "Kaskat"                                    | `accepted`              |
-| 026 | A share link opens without an account, and forking needs one          | `accepted`              |
-| 027 | A node arrives with `replicas: 1`, whatever it is                     | `accepted`              |
-| 028 | Git is the substrate, and a design is a file in the user's repository | `accepted`              |
-| 029 | Git in the browser is not worth its cost                              | `superseded` by ADR-030 |
-| 030 | The sha can be made true, so the working copy becomes a real clone    | `accepted`              |
-| 031 | "Forge" is retired, and the word is Git provider                      | `accepted`              |
-| 032 | Identity is pluggable, and entitlement is somebody else's problem     | `accepted`              |
-| 033 | An advisory must not nag                                              | `accepted`              |
-| 034 | The provider port is designed to the intersection                     | `accepted`              |
-| 035 | The command log is a tracked file, not git notes                      | `accepted`              |
-| 036 | UX as capability, not polish                                          | `accepted`              |
-| 037 | An edge is born fixed, and the router only re-picks what you release  | `accepted`              |
-| 038 | A card cannot be dropped on another, and the refusal keeps it in hand | `accepted`              |
+| #   | Decision                                                                     | Status                  |
+| --- | ---------------------------------------------------------------------------- | ----------------------- |
+| 001 | A server and an account, reversing "no backend in v1"                        | `superseded` by ADR-005 |
+| 002 | A square-on camera, reversing the pitched one                                | `accepted`              |
+| 003 | An account is required, and there is no signed-out mode                      | `accepted`              |
+| 004 | Drop the content hash, keep the canonical form                               | `accepted`              |
+| 005 | A design's home is a set of destinations, and zero is one of them            | `accepted`              |
+| 006 | The sizing claim is conditional, replacing "not a sizing tool"               | `accepted`              |
+| 007 | Real systems, not interview practice                                         | `accepted`              |
+| 008 | Seven archetypes, and numbers a reviewer can judge                           | `accepted`              |
+| 009 | What a design is, and how it changes                                         | `accepted`              |
+| 010 | `solve()` is pure                                                            | `accepted`              |
+| 011 | `accepts` ranks, and never forbids                                           | `accepted`              |
+| 012 | The board never occludes the system, and never blocks the drawing            | `accepted`              |
+| 013 | Context boundaries are enforced by the linter, not by discipline             | `accepted`              |
+| 014 | An escape hatch waits until the corpus needs one                             | `accepted`              |
+| 015 | The registry is YAML for its prose, and not as a moat                        | `accepted`              |
+| 016 | Open everything, split-licensed                                              | `accepted`              |
+| 017 | The funnel is visual, and the gate is the moat                               | `accepted`              |
+| 018 | A breaker is a rule, because a clockless model cannot say "now"              | `accepted`              |
+| 019 | The headline `system.p99` is a maximum over segments                         | `accepted`              |
+| 020 | Cost is dimensionless units, and the solver never sees a currency            | `accepted`              |
+| 021 | The board does not draw the document's own values                            | `accepted`              |
+| 022 | An edge's route lives in its own sidecar, keyed by edge id                   | `accepted`              |
+| 023 | The edit history is session-only                                             | `superseded` by ADR-024 |
+| 024 | The edit history is persisted                                                | `accepted`              |
+| 025 | The name is KZKT, read as "Kaskat"                                           | `accepted`              |
+| 026 | A share link opens without an account, and forking needs one                 | `accepted`              |
+| 027 | A node arrives with `replicas: 1`, whatever it is                            | `accepted`              |
+| 028 | Git is the substrate, and a design is a file in the user's repository        | `accepted`              |
+| 029 | Git in the browser is not worth its cost                                     | `superseded` by ADR-030 |
+| 030 | The sha can be made true, so the working copy becomes a real clone           | `accepted`              |
+| 031 | "Forge" is retired, and the word is Git provider                             | `accepted`              |
+| 032 | Identity is pluggable, and entitlement is somebody else's problem            | `accepted`              |
+| 033 | An advisory must not nag                                                     | `accepted`              |
+| 034 | The provider port is designed to the intersection                            | `accepted`              |
+| 035 | The command log is a tracked file, not git notes                             | `accepted`              |
+| 036 | UX as capability, not polish                                                 | `accepted`              |
+| 037 | The edge default is now fixed, and the router re-picks only what you release | `accepted`              |
+| 038 | A card cannot be dropped on another, and the refusal keeps it in hand        | `accepted`              |
