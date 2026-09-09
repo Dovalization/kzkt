@@ -753,8 +753,23 @@ an enum — a registry change touching all nineteen files — or the table carri
   on a threshold, which no sweep can size and nobody has reported. **Note that 50.1 reopens
   it by moving the threshold**, which is a reason to sequence 50 deliberately rather than a
   reason to reopen this.
-- **Slot re-spacing's blast radius.** Drawing one edge redraws one to two others. The repair
-  reopens a decision taken 2026-09-05 with its own reasoning.
+- **Slot re-spacing's blast radius**, and it is one mechanism rather than a class
+  _(measured 2026-09-09, `testbeds/slot-respacing.ts`)_. The headline number — drawing one
+  edge redraws 1.6 to 2.0 others — counts any difference in the drawn polyline, and E5 does
+  not forbid movement. It says a side "MAY make room", then forbids two narrower things.
+  Split into what it forbids and what it permits, with collinear points removed so that a
+  corner is a corner:
+
+  - **No edge ever changes SIDE.** Zero, on every board measured. The fixed default holds.
+  - **0.5 to 0.8 edges per new edge change SHAPE**, and **2,466 of the 2,467 are the same
+    transition, `2 -> 4`.** A straight line gains a jog. Exactly one goes the other way.
+  - The remaining 1.2 or so per new edge only SLIDE along a side they already had, which is
+    the "may make room" the story permits.
+
+  So the defect is precise: **re-spacing slides an anchor 12 units off the alignment that
+  made a line straight.** The repair still reopens the decision taken 2026-09-05 with its own
+  reasoning, and it now reopens it against a known target rather than a headline.
+
 - ~~**Side capacity.**~~ **Answered by the face rather than built** _(measured 2026-09-09,
   `testbeds/side-capacity.ts`)_. It read "a vertical side is full at four edges and
   compresses silently past that. Wants the face landed first" — and the face is what moved
