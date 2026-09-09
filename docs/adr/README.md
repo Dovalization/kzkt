@@ -120,3 +120,5 @@ of a default.
 | 034 | The provider port is designed to the intersection                     | `accepted`              |
 | 035 | The command log is a tracked file, not git notes                      | `accepted`              |
 | 036 | UX as capability, not polish                                          | `accepted`              |
+| 037 | An edge is born fixed, and the router only re-picks what you release  | `accepted`              |
+| 038 | A card cannot be dropped on another, and the refusal keeps it in hand | `accepted`              |

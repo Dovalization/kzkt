@@ -119,6 +119,17 @@ time still resolves.
 | 45   | an edge you can aim, and three rules that had to go                       | closed 2026-08-30 | [`45-an-edge-you-can-aim.md`](./docs/roadmaps/45-an-edge-you-can-aim.md)                                           |
 | 46   | the three numbers the sizing claim was sequenced behind                   | closed 2026-08-31 | [`46-the-three-numbers-the-sizing-claim.md`](./docs/roadmaps/46-the-three-numbers-the-sizing-claim.md)             |
 | 47   | a palette you summon, and a component's summary                           | closed 2026-09-04 | [`47-a-palette-you-summon.md`](./docs/roadmaps/47-a-palette-you-summon.md)                                         |
+| 48   | one extent, and the repairs that follow                                   | closed 2026-09-07 | [`48-one-extent.md`](./docs/roadmaps/48-one-extent.md)                                                             |
+| 51   | an edge that stays where you put it                                       | closed 2026-09-08 | [`51-an-edge-that-stays-where-you-put-it.md`](./docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md)           |
+| 49   | a card you cannot drop on another                                         | closed 2026-09-08 | [`49-a-card-you-cannot-drop-on-another.md`](./docs/roadmaps/49-a-card-you-cannot-drop-on-another.md)               |
+| 50   | the face                                                                  | closed 2026-09-09 | [`50-the-face.md`](./docs/roadmaps/50-the-face.md)                                                                 |
+
+**48, 51, 49, 50 are one arc and ran in that order**, which is why the numbers are out of
+sequence in the table above: the rows are in the order the phases were BUILT, and the phase
+numbers are the order they were scoped in. `docs/evidence/scope-board-ux.md` is the scoping
+note the four came out of, and §7 records why the build order was chosen — complaint-first,
+with the cheapest of the three second so that every measurement after it describes a board
+somebody could have built.
 
 **Work between the phases** — three interludes, two audits, a substrate re-ask, a quality
 pass, a coherence pass, and the four number moves behind Phase 46's claim — is

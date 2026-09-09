@@ -351,15 +351,15 @@ where the row says `node`; the section is in brackets.
 | E11                     | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]                         | ~   |
 | E10, N2                 | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                        | ~   |
 | N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                              | ~   |
-| E13                     | a fixed end is drawn exactly like an automatic one — there is no fixed-side mark [§3]                                                       | ✗   |
+| E13                     | fixed 2026-09-08 (`b5ad5d0`) — a selected edge's fixed ends are drawn differently from its floating ones                                    | ✓   |
 | E2                      | rewritten 2026-09-08 — the board chooses ONCE and then holds; every edge is born fixed [board-ux §4]                                        | ✓   |
 | N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                                 | ✓   |
-| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                                                                    | ✗   |
+| E15                     | the 192 card widened it — full pitch to 7 edges from 5, dots touch past 10 from 7; the compression itself is untouched [Phase 50]           | ~   |
 | N4                      | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3] | ✓   |
 | N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                                            | ✓   |
 | N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                                               | ✓   |
-| N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                                                                 | ✓   |
-| E13                     | open at M — a drawn board bends 1 edge in 7 against the corpus's 1 in 30, so the mark has a subject [board-ux §4]                           | ✗   |
+| N9                      | fixed 2026-09-07 (`ead0177`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                     | ✓   |
+| E13                     | answered narrower 2026-09-08 — on SELECTED edges only, since once every edge is born fixed a board-wide mark marks everything [board-ux §4] | ✓   |
 | N4a                     | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                          | ✓   |
 | N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                                         | ~   |
 | E1, E3, E7, E8, E14, N8 |                                                                                                                                             | ✓   |
