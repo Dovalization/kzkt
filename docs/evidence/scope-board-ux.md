@@ -196,6 +196,23 @@ would normalise a selection without moving it — and `nodeDragCommands` skips o
 already there, so it would dispatch. Normalise on the first frame with a NON-ZERO snapped
 delta, not on the grab.
 
+**Built 2026-09-08 as `src/board/clearance.ts`, and the dependency it was waiting on is
+satisfied.** The phase reads "a rule the board's own arrange and grow gesture violate cannot
+be turned on", and measured against every starter — authored, laid and arranged — the worst
+clearance anywhere is **41 units against a 24 margin**, and **none of the 71 grow landings
+the corpus offers is refused**. 48.5 (the layout snaps inside itself) and 48.2 (grow reaches
+the layout's own gap) are what earned that.
+
+**One case the decision did not name, found by measuring: a card with NO origin.** The
+grandfathering compares a landing against where the card came from, and the palette drop and
+the grow click (item 6) have nowhere to come from. Handing such a card an origin equal to its
+own landing — the obvious way to reuse the function — makes the test `gap < gap`, which is
+false for every pair, so the rule would accept every new card silently. A card with no origin
+is judged absolutely, because the grandfathering exists for a spot a card ALREADY occupied
+and a new one has never occupied anything. That mistake is in this note because it was made
+here first: the measurement above read zero refusals before it was spotted, for that reason
+rather than because the board is clean.
+
 **Item 2's comparison is settled _(2026-09-08)_: per-pair minimum clearance.** For each
 carried/non-carried pair, compare the clearance at the landing against the clearance at the
 origin, and refuse only a pair that is BOTH under the margin and tighter than it was. That

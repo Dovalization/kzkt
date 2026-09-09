@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+
+import { clearanceBetween, crowdedBy } from "@/board/clearance";
+import { GRID_STEP } from "@/board/grid";
+import { drawnNodeExtent } from "@/board/node-frame";
+
+import type { Point } from "@/board/projection";
+
+/**
+ * What N4 refuses, and — mostly — what it does not.
+ *
+ * Every assertion here is about the two things the rule was under-specified on
+ * and which would have bitten: what it compares against, and whether the
+ * board's own output passes it.
+ */
+
+const at = (x: number, y: number): Point => ({ x, y });
+const positions = (entries: Record<string, Point>) => new Map(Object.entries(entries));
+
+describe("the gap between two cards", () => {
+  it("is measured on the DRAWN extent, not the card", () => {
+    // A card is 144 tall and its extent is 175 — the name above and the marks
+    // below. Two cards 160 apart do not overlap as CARDS and do as extents,
+    // which is the case the rule exists for.
+    const extent = drawnNodeExtent();
+    expect(clearanceBetween(at(0, 0), at(0, 160))).toBeLessThan(0);
+    expect(160).toBeLessThan(extent.height);
+  });
+
+  it("takes the axis that SEPARATES, so two cards side by side are clear", () => {
+    // Overlapping rows are fine when the columns are apart. Taking the smaller
+    // separation would refuse every ordinary row of a laid-out board.
+    expect(clearanceBetween(at(0, 0), at(600, 0))).toBeGreaterThan(0);
+  });
+});
+
+describe("what a landing is refused for", () => {
+  it("refuses a card put down inside another's extent", () => {
+    const crowded = crowdedBy(
+      positions({ a: at(0, 0), b: at(600, 0) }),
+      new Map([["a", at(580, 0)]]),
+      GRID_STEP,
+    );
+
+    expect(crowded).toHaveLength(1);
+    expect(crowded[0]?.blocking).toBe("b");
+  });
+
+  it("accepts a gap of exactly one step, which is what the board itself produces", () => {
+    /*
+     * `>=` rather than `>`, and it is not a detail. The layout computes exactly
+     * one step of clearance and the grow gesture lands at exactly one step, so
+     * a strict test refuses the board's own arrange.
+     */
+    const extent = drawnNodeExtent();
+    const exactly = extent.width + GRID_STEP;
+
+    expect(clearanceBetween(at(0, 0), at(exactly, 0))).toBe(GRID_STEP);
+    expect(
+      crowdedBy(
+        positions({ a: at(0, 0), b: at(exactly, 0) }),
+        new Map([["a", at(0, 0)]]),
+        GRID_STEP,
+      ),
+    ).toEqual([]);
+  });
+
+  it("lets a card already too close be put back down where it was", () => {
+    /*
+     * The grandfathering, and the reason the comparison is against the ORIGIN.
+     * Two shipped starters are authored with their extents overlapping. Under an
+     * absolute test, picking one of those cards up means never being able to put
+     * it down — it is already too close at its own position.
+     */
+    const tight = positions({ a: at(0, 0), b: at(0, 160) });
+
+    expect(crowdedBy(tight, new Map([["a", at(0, 0)]]), GRID_STEP)).toEqual([]);
+  });
+
+  it("still refuses a pair that was clear and would not be", () => {
+    // The other half: grandfathering an existing crowding must not licence a new
+    // one. This is what aggregate overlap would have permitted.
+    const crowded = crowdedBy(
+      positions({ a: at(0, 0), b: at(0, 160), c: at(600, 0) }),
+      new Map([["a", at(580, 0)]]),
+      GRID_STEP,
+    );
+
+    expect(crowded.map((each) => each.blocking)).toEqual(["c"]);
+  });
+
+  it("ignores the gaps INSIDE a carried selection", () => {
+    // A selection moves rigidly, so the gaps within it are the same at the
+    // landing as at the origin. Testing them would refuse a move that changed
+    // nothing about them — which is every move of an internally tight group.
+    const both = new Map([
+      ["a", at(400, 0)],
+      ["b", at(400, 160)],
+    ]);
+
+    expect(crowdedBy(positions({ a: at(0, 0), b: at(0, 160) }), both, GRID_STEP)).toEqual([]);
+  });
+});
+
+describe("a card that has never been anywhere", () => {
+  it("is judged absolutely, because it has nothing to have got tighter than", () => {
+    /*
+     * The palette drop and the grow click (item 6). A new card has no origin, so
+     * the grandfathering does not apply to it — and passing it an origin equal to
+     * its own landing is how this rule would silently accept every new card,
+     * since `gap < gap` is false.
+     */
+    const board = positions({ b: at(600, 0) });
+
+    expect(crowdedBy(board, new Map([["fresh", at(580, 0)]]), GRID_STEP)).toHaveLength(1);
+    expect(crowdedBy(board, new Map([["fresh", at(0, 0)]]), GRID_STEP)).toEqual([]);
+  });
+});
