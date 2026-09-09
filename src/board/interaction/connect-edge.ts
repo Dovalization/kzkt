@@ -21,7 +21,7 @@ export interface Connection {
    * it is not part of what the gesture asked for — see below. `port` is the
    * component's own out port, which a card draws on every side it offers.
    */
-  from: { node: string; port: string };
+  from: { node: string; port: string | undefined };
   /**
    * Where it was released: a card, and a side and port only when the release was on a dot.
    *
@@ -59,7 +59,7 @@ export interface SettledSides {
  */
 export const connectedEdge = ({ edgeId, from, to, target }: Connection): Edge => ({
   id: edgeId,
-  from: { node: from.node, port: from.port },
+  from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
   to: { node: to.node, ...(to.port ? { port: to.port } : {}) },
   mode: target?.inboundEdgeMode ?? "sync",
   fanout: 1,

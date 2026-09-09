@@ -10,6 +10,7 @@ import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
+import { targetScale } from "./pointer-targets";
 import { outPortKey, PORT_RADIUS } from "./port-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
@@ -589,7 +590,7 @@ export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
 const CANDIDATE_REACH = 11;
 
 export const candidateReach = (projector: Projector, world: Point): number =>
-  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.scaleAt(world));
+  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.scaleAt(world)) * targetScale();
 
 const candidateBounds = (point: Point, reach: number): WorldRect => ({
   minX: point.x - reach,
@@ -638,7 +639,8 @@ const edgeEndAt = (
   if (!placing || placing.size === 0) return undefined;
 
   const near = (at: Point): boolean =>
-    Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at);
+    Math.hypot(at.x - world.x, at.y - world.y) <=
+    (END_HANDLE_REACH / projector.scaleAt(at)) * targetScale();
 
   return [...placing].reduce<Hit | undefined>((found, edgeId) => {
     if (found) return found;
@@ -672,7 +674,8 @@ const edgeBendAt = (
     const handles = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector);
     const segment = handles.findIndex(
       ({ at }) =>
-        Math.hypot(at.x - world.x, at.y - world.y) <= END_HANDLE_REACH / projector.scaleAt(at),
+        Math.hypot(at.x - world.x, at.y - world.y) <=
+        (END_HANDLE_REACH / projector.scaleAt(at)) * targetScale(),
     );
 
     const grabbed = handles[segment];

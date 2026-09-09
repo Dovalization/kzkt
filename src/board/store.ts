@@ -37,9 +37,11 @@ export interface PlacementSource {
   /**
    * The port the edge leaves by, when the end that stayed put names one.
    *
-   * Always present for a fresh pull, which starts AT a port. Optional because a
-   * repointed end's anchor is an ordinary edge endpoint, and `Edge.from`'s own
-   * `port` is optional — a design that never named one is not obliged to now.
+   * Optional for two reasons, and the first stopped being "always present" on 2026-09-09.
+   * A fresh pull starts AT a port and the component may still declare none — the four
+   * datastores do. And a repointed end's anchor is an ordinary edge endpoint, where
+   * `Edge.from`'s own `port` is optional and a design that never named one is not obliged
+   * to now.
    */
   port?: string;
   side: EdgeSide;
@@ -117,7 +119,16 @@ export type Gesture =
   | {
       kind: "newEdge";
       fromNode: string;
-      fromPort: string;
+      /**
+       * The component's own name for the port the edge leaves by, where it declares one.
+       *
+       * Absent for the four datastores, which declare no `out` at all. An edge out of one
+       * is change-data-capture or replication and has to be drawable — `ports` ranks the
+       * insertion menu, it does not gate the geometry, which is invariant 7's rule for
+       * `accepts` and holds here for the same reason. `Edge.from.port` is optional, so the
+       * edge such a drag makes simply names none.
+       */
+      fromPort: string | undefined;
       /**
        * The side the drag started on, which the finished edge fixes.
        *

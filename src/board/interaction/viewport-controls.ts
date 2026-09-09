@@ -237,7 +237,7 @@ export function attachViewportControls({
    * draws an edge between the wrong things (CS015).
    */
   const connect = (
-    from: { fromNode: string; fromPort: string },
+    from: { fromNode: string; fromPort: string | undefined },
     to: {
       node: string;
       port: string | undefined;
@@ -501,9 +501,7 @@ export function attachViewportControls({
     // the node case below and selects the node, which is the honest reading of
     // the gesture: edges are pulled from the side that calls, and grabbing the
     // receiving end is how you miss a small target, not a second way to wire.
-    // `hit.port` is what a new edge records having left BY, so a card that declares no
-    // out port cannot start one — the dot is a drop target on such a card, not a source.
-    if (hit.kind === "port" && hit.side === "out" && hit.port !== undefined && arrangesGeometry()) {
+    if (hit.kind === "port" && hit.side === "out" && arrangesGeometry()) {
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNode: hit.nodeId,

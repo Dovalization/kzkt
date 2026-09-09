@@ -28,6 +28,7 @@ import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { designBounds, resolvePositions } from "@/board/layout";
 import { type EdgeSide, type ScreenRect, toScreenRect } from "@/board/picking";
+import { setTargetScale } from "@/board/pointer-targets";
 import { createProjector } from "@/board/projection";
 import { selectNodes } from "@/board/store";
 import { toast } from "@/components/ui/toast";
@@ -94,6 +95,18 @@ const heldComponent = (
 
 /** The id the ghost is judged under, matching the one the click uses. */
 const GHOST = "__placing__";
+
+/**
+ * `?targets=<n>` grows the board's small marks, for driving it from a script.
+ *
+ * Read here because `board/` may not touch the DOM and this is the seam that already
+ * mounts the board. Once, at mount: it is a debug knob rather than board state, and
+ * nothing in the product changes it. `pointer-targets.ts` says why it exists.
+ */
+const readTargetScale = () => {
+  const asked = new URLSearchParams(window.location.search).get("targets");
+  setTargetScale(asked === null ? 1 : Number(asked));
+};
 
 /**
  * What the board SHOWS while a selection is carried, which is not what the
@@ -502,6 +515,9 @@ export function Board() {
   const nodeFindingsRef = useRef(nodeFindings);
   const criticalEdgesRef = useRef(criticalEdges);
   const writeSegmentIdsRef = useRef(writeSegmentIds);
+
+  // Before the board draws anything, so the first frame is already at the asked size.
+  useEffect(readTargetScale, []);
 
   useEffect(() => {
     solutionRef.current = solution;

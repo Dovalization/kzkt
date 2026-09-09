@@ -11,6 +11,7 @@ import {
 } from "@/board/edge-geometry";
 import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { PENDING_EDGE } from "@/board/edge-preview";
+import { targetScale } from "@/board/pointer-targets";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
@@ -376,7 +377,8 @@ const renderSegmentHandles = (
     segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).forEach(
       ({ at, isHorizontal }) => {
         const screen = projector.project(at);
-        const [half, thin] = [BEND_HANDLE_RADIUS * 2, BEND_HANDLE_RADIUS * 0.6];
+        const grown = BEND_HANDLE_RADIUS * targetScale();
+        const [half, thin] = [grown * 2, grown * 0.6];
 
         /*
          * A bar ACROSS the segment, which is the axis a drag moves it along.
@@ -461,7 +463,7 @@ const renderEndHandles = (
        * bend handle and means the opposite of held. It also borrows from the
        * card language, where the square corner is the fixed thing.
        */
-      const size = END_HANDLE_RADIUS + (isFixed ? 1 : 0);
+      const size = (END_HANDLE_RADIUS + (isFixed ? 1 : 0)) * targetScale();
 
       if (isFixed) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
       else graphics.circle(screen.x, screen.y, size);

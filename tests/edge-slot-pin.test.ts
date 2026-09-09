@@ -7,7 +7,8 @@ import { candidateSlots } from "@/board/edge-slots";
 import { AUTOMATIC, fixEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
-import { pickAt } from "@/board/picking";
+import { candidateReach, pickAt } from "@/board/picking";
+import { setTargetScale, targetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -202,5 +203,35 @@ describe("a card that declares no out port", () => {
     });
 
     expect(hit?.kind === "port" ? hit.port : "not a port").toBeUndefined();
+  });
+});
+
+describe("the targets a test can turn up", () => {
+  /**
+   * `pointer-targets.ts` is a test aid and it earns a test of its own for one reason: it
+   * multiplies the pointer path, so a mistake there is a mistake in every hit on the
+   * board rather than in a debug surface nobody ships.
+   */
+  const at = { x: 0, y: 0 };
+
+  it("is the shipped size until something asks otherwise", () => {
+    expect(targetScale()).toBe(1);
+  });
+
+  it("grows the reach a drop is judged by", () => {
+    const shipped = candidateReach(PROJECTOR, at);
+    setTargetScale(3);
+
+    expect(candidateReach(PROJECTOR, at)).toBeCloseTo(shipped * 3, 6);
+    setTargetScale(1);
+  });
+
+  it("refuses to shrink a target, whatever the address bar says", () => {
+    // Fed from a URL somebody types. Zero would make every mark unhittable while looking
+    // like nothing had happened, which is the worst failure a debug knob can have.
+    for (const asked of [0, -4, Number.NaN]) {
+      setTargetScale(asked);
+      expect(targetScale()).toBe(1);
+    }
   });
 });

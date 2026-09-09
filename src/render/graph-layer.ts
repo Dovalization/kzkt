@@ -5,6 +5,7 @@ import { edgePath } from "@/board/edge-geometry";
 import { placedNodes } from "@/board/layout";
 import { stackDepth, stackedCardBounds } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
+import { targetScale } from "@/board/pointer-targets";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
@@ -341,7 +342,11 @@ export const renderPortDots = (
           // Scaled by `arriving` as well, so a dot grows in rather than blinking.
           Math.max(
             1,
-            PORT_RADIUS * scale * lerp(1, PORT_HOVER_GROWTH, easeOutBack(focus)) * arriving,
+            PORT_RADIUS *
+              targetScale() *
+              scale *
+              lerp(1, PORT_HOVER_GROWTH, easeOutBack(focus)) *
+              arriving,
           ),
         )
         .fill({
