@@ -1,6 +1,7 @@
-import { GRID_STEP } from "@/board/grid";
+import { GRID_STEP, snapUp } from "@/board/grid";
 import { drawnNodeBounds } from "@/board/node-frame";
 
+import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
 
 /**
@@ -99,3 +100,55 @@ export const crowdedBy = (
       return !from || gap < clearanceBetween(from, at) ? [{ carried, blocking, gap }] : [];
     });
   });
+
+/**
+ * Where the two cards a spliced line joins have to move, so the new one fits.
+ *
+ * **The one gesture allowed to move something the reader did not** _(N4d,
+ * decided 2026-09-07)_. Fitting a third drawn extent between two arranged cards
+ * needs 223 units of vertical room where an arranged board has 24, so a splice
+ * can never obey N4 by finding a gap — there is never one. Landing the card
+ * BESIDE the line instead keeps P1 whole and gives a shape nobody asked for;
+ * exempting the splice makes the gesture most likely to crowd a board the one
+ * gesture that may.
+ *
+ * It is defensible because dropping a component on the line joining two cards is
+ * acting on the relationship between exactly those two — they are not cards
+ * nobody touched. Every other gesture still moves only what was moved.
+ *
+ * **Each neighbour moves along the axis that already separates it**, by what the
+ * gap is short, rounded up to the step so the card lands on the ladder. A
+ * neighbour already clear does not move: a splice on a long edge should not
+ * shove a board about for nothing.
+ */
+export const spliceRoom = (
+  positions: ReadonlyMap<string, Point>,
+  at: Point,
+  nodeIds: readonly string[],
+  step: SnapStep,
+): Map<string, Point> =>
+  new Map(
+    nodeIds.flatMap((nodeId) => {
+      const from = positions.get(nodeId);
+      if (!from) return [];
+
+      const gap = clearanceBetween(at, from);
+      if (gap >= MARGIN) return [];
+
+      const shortfall = snapUp(MARGIN - gap, step);
+      const [awayX, awayY] = [from.x - at.x, from.y - at.y];
+      // The axis that already separates them, so a card above moves further up
+      // rather than sideways — which is the direction the reader can predict.
+      const isVertical = Math.abs(awayY) >= Math.abs(awayX);
+      const sign = (value: number) => (value < 0 ? -1 : 1);
+
+      return [
+        [
+          nodeId,
+          isVertical
+            ? { x: from.x, y: from.y + sign(awayY) * shortfall }
+            : { x: from.x + sign(awayX) * shortfall, y: from.y },
+        ] as const,
+      ];
+    }),
+  );

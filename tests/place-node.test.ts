@@ -1,6 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { GRID_STEP } from "@/board/grid";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 
 import type { PlacementSource } from "@/board/store";
@@ -213,6 +214,7 @@ describe("splicing a component into an edge", () => {
       edge: original,
       design: undefined,
       at: { x: 96, y: 48 },
+      step: GRID_STEP,
       through: undefined,
     });
 
@@ -308,6 +310,7 @@ describe("the sides a splice fixes", () => {
       edge: original,
       design: undefined,
       at: { x: 96, y: 48 },
+      step: GRID_STEP,
       through,
     });
 

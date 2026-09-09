@@ -1,3 +1,8 @@
+import { spliceRoom } from "@/board/clearance";
+import { moveTo } from "@/board/interaction/move-command";
+import { resolvePositions } from "@/board/layout";
+
+import type { SnapStep } from "@/board/grid";
 import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
@@ -161,6 +166,8 @@ export interface Splice {
   design: Design | undefined;
   /** Where the click was, in world coordinates and already on the grid. */
   at: Point;
+  /** The ladder the neighbours are pushed onto when they move apart. */
+  step: SnapStep;
   /**
    * The sides the line should keep using, from the direction it was travelling
    * where it was dropped on — see `flowThrough`. Absent leaves both to the
@@ -177,12 +184,27 @@ export function spliceNodeCommands({
   edge,
   design,
   at,
+  step,
   through,
 }: Splice): Command[] {
   const inbound = component.ports.in?.[0]?.key;
   const outbound = component.ports.out?.[0]?.key;
 
+  /*
+   * The two cards the line joins move apart, which is N4d and P1's only
+   * exception. There is never a gap to find: fitting a third drawn extent
+   * between two arranged cards needs 223 units where an arranged board has 24.
+   *
+   * In the same batch as the splice, so one Cmd+Z takes back the whole gesture
+   * — a splice that could be half-undone would leave two cards pushed apart
+   * around nothing.
+   */
+  const room = design
+    ? spliceRoom(resolvePositions(design), at, [edge.from.node, edge.to.node], step)
+    : new Map<string, Point>();
+
   return [
+    ...[...room].map<Command>(([moved, to]) => moveTo({ layout: design?.layout }, moved, to, step)),
     {
       op: "addNode",
       node: { id: nodeId, component: component.id, replicas: 1 },

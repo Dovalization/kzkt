@@ -541,6 +541,7 @@ export function Board() {
                   at,
                   // The direction the line was travelling where it was dropped
                   // on, so the wire keeps flowing through the new card.
+                  step: interaction.getState().snapStep,
                   through: flowThroughAt(document, onto, at),
                 })
               : placeNodeCommands({

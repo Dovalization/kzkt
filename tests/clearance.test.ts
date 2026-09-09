@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clearanceBetween, crowdedBy, MARGIN } from "@/board/clearance";
+import { clearanceBetween, crowdedBy, MARGIN, spliceRoom } from "@/board/clearance";
 import { GRID_STEP } from "@/board/grid";
 import { drawnNodeExtent } from "@/board/node-frame";
 
@@ -121,5 +121,53 @@ describe("a card that has never been anywhere", () => {
 
     expect(crowdedBy(board, new Map([["fresh", at(580, 0)]]))).toHaveLength(1);
     expect(crowdedBy(board, new Map([["fresh", at(0, 0)]]))).toEqual([]);
+  });
+});
+
+describe("the room a splice makes", () => {
+  const NEIGHBOURS = ["a", "b"];
+
+  it("is needed at all, because an arranged board never has a gap", () => {
+    /*
+     * The number N4d rests on. Two cards at the layout's own row pitch have 41
+     * units between their drawn extents; a third card needs its own 199 plus a
+     * margin on each side. There is never a gap to find, which is why this is
+     * the one gesture allowed to move something the reader did not.
+     */
+    const arranged = clearanceBetween(at(0, 0), at(0, 240));
+    const needed = drawnNodeExtent().height + MARGIN * 2;
+
+    expect(arranged).toBeLessThan(needed);
+    expect(needed).toBeGreaterThan(200);
+  });
+
+  /** Two cards at the layout's own row pitch, with the drop between them. */
+  const ARRANGED = positions({ a: at(0, 0), b: at(0, 240) });
+  const BETWEEN = at(0, 120);
+
+  it("pushes each neighbour away along the axis that already separates them", () => {
+    // A card above moves further UP, not sideways — the direction a reader can
+    // predict from the gesture they made.
+    const room = spliceRoom(ARRANGED, BETWEEN, NEIGHBOURS, GRID_STEP);
+
+    expect(room.size).toBe(2);
+    expect(room.get("a")?.x).toBe(0);
+    expect(room.get("b")?.x).toBe(0);
+    expect(room.get("a")?.y).toBeLessThan(0);
+    expect(room.get("b")?.y).toBeGreaterThan(240);
+  });
+
+  it("moves them exactly far enough, and onto the ladder", () => {
+    const room = spliceRoom(ARRANGED, BETWEEN, NEIGHBOURS, GRID_STEP);
+
+    for (const moved of room.values()) {
+      expect(clearanceBetween(BETWEEN, moved)).toBeGreaterThanOrEqual(MARGIN);
+      expect(Math.abs(moved.y % GRID_STEP)).toBe(0);
+    }
+  });
+
+  it("leaves a neighbour alone when it is already clear", () => {
+    // A splice on a long edge should not shove a board about for nothing.
+    expect(spliceRoom(positions({ a: at(0, 900) }), at(0, 0), ["a"], GRID_STEP).size).toBe(0);
   });
 });
