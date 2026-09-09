@@ -188,3 +188,49 @@ console.log("\nHow a SHAPE change moved the turn count (points in the polyline):
 for (const [move, n] of [...everyTurn].sort((a, b) => b[1] - a[1])) {
   console.log(`  ${move.padEnd(10)} ${String(n).padStart(5)}`);
 }
+
+/*
+ * The cost side. Fixed ports keep an edge where it is; what they give up is that a
+ * side's fan is no longer symmetric about the side's centre. This measures how far
+ * off-centre a fan sits, per busy side, in world units.
+ */
+const offCentre = (design: Design): number[] => {
+  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const positions = resolvePositions(design);
+  const bySide = new Map<string, number[]>();
+
+  for (const edge of design.edges) {
+    const attachment = anchors.get(edge.id);
+    if (!attachment) continue;
+
+    for (const [node, side, at] of [
+      [edge.from.node, attachment.fromSide, attachment.from],
+      [edge.to.node, attachment.toSide, attachment.to],
+    ] as const) {
+      const centre = positions.get(node);
+      if (!centre) continue;
+
+      const vertical = side === "left" || side === "right";
+      const offset = vertical ? at.y - centre.y : at.x - centre.x;
+      const key = `${node}:${side}`;
+      bySide.set(key, [...(bySide.get(key) ?? []), offset]);
+    }
+  }
+
+  return [...bySide.values()]
+    .filter((offsets) => offsets.length > 1)
+    .map((offsets) => Math.abs(offsets.reduce((sum, at) => sum + at, 0) / offsets.length));
+};
+
+console.log("\nHow far off-centre a busy side's fan sits (world units):\n");
+console.log("board             busy sides   mean   worst");
+for (const { id, design } of boards) {
+  const drift = offCentre(design);
+  const mean = drift.length === 0 ? 0 : drift.reduce((sum, at) => sum + at, 0) / drift.length;
+  const worst = drift.length === 0 ? 0 : Math.max(...drift);
+
+  console.log(
+    `${id.padEnd(17)} ${String(drift.length).padStart(10)} ${mean.toFixed(1).padStart(6)} ` +
+      `${worst.toFixed(0).padStart(7)}`,
+  );
+}

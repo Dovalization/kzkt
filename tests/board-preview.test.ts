@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { anchorUnder, designWithPendingEnd, PENDING_TARGET } from "@/board/edge-preview";
 import { candidateAnchors, candidateNodeAt, candidateSlots } from "@/board/edge-slots";
+import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, nearestCandidate, pickAt } from "@/board/picking";
@@ -96,10 +97,21 @@ const byAnchorsOnly = (world: { x: number; y: number }): string | undefined => {
   }, undefined);
 };
 
+/**
+ * A sweep over the board, at a grid step.
+ *
+ * It stepped 60 by 45 until 2026-09-09, which sampled 196 points and happened to pass
+ * within reach of where ports sat under the old centred spacing. Ports are on a fixed
+ * lattice a grid step apart now, so a sweep on any other step can miss every one of them
+ * — which it did, and the two tests below then swept the whole board and found no port at
+ * all. A sweep meant to find the ports should step the way the ports do, and start where
+ * they do: the origin is a multiple of the step, or the sweep is permanently out of phase
+ * with every port on a card whose own centre is on the grid.
+ */
 const grid = (): { x: number; y: number }[] =>
-  Array.from({ length: 196 }, (_, index) => ({
-    x: -260 + (index % 14) * 60,
-    y: -420 + Math.floor(index / 14) * 45,
+  Array.from({ length: 34 * 25 }, (_, index) => ({
+    x: -288 + (index % 34) * GRID_STEP,
+    y: -432 + Math.floor(index / 34) * GRID_STEP,
   }));
 
 describe("the line's target and the drop's target", () => {
@@ -184,8 +196,13 @@ describe("the dots on the card being aimed at", () => {
     onto: { node: "queue", side: "left" as const },
   };
 
+  /**
+   * `api` is where the pending edge comes from, and a port is chosen by where the edge is
+   * GOING — so the preview needs it. Without it the extra dot asks for the middle, which
+   * is the neutral ask a card offering its sides gets.
+   */
   const leftSlots = (document: Design) =>
-    candidateSlots(document, lookupIn(document), "queue")
+    candidateSlots(document, lookupIn(document), "queue", { x: -600, y: -300 })
       .filter(({ side }) => side === "left")
       .map(({ point }) => point.y)
       .sort((one, other) => one - other);
@@ -274,7 +291,7 @@ describe("the dots on the card being aimed at", () => {
     });
   });
 
-  it("would miss both dots beside an occupied side's midpoint by walking the anchors", () => {
+  it("offers a dot the anchors-only walk cannot reach", () => {
     const lookup = lookupIn(receiving);
     const missed = candidateSlots(receiving, lookup, "queue")
       .filter(({ side }) => side === "left")
@@ -287,8 +304,18 @@ describe("the dots on the card being aimed at", () => {
           ) === undefined,
       );
 
-    // One edge already on the left, so two dots at ±12 against a reach of 11.
-    expect(missed).toHaveLength(2);
+    /*
+     * **Both dots were out of reach until 2026-09-09**, when they sat at ±12 against a
+     * reach of 11. One is now, and the reason is the point rather than a weakening: an
+     * edge level with the card takes the port ON the side's midpoint, which is exactly
+     * where the one-per-side anchor sits. The edge coming from above takes a port two
+     * steps up, and nothing in the anchors-only walk can name it.
+     *
+     * One is all the claim needs. The walk it replaced resolves a card's face for every
+     * dot it cannot reach, so a single unreachable dot is a drop that lands somewhere
+     * the reader did not aim.
+     */
+    expect(missed).toHaveLength(1);
   });
 });
 
@@ -339,10 +366,18 @@ describe("the card a drag started from", () => {
       .sort((one, other) => one - other);
 
   it("makes room the moment the drag starts, before there is anywhere to land", () => {
-    // Two edges become three, one `SLOT_PITCH` apart — the loose end is one
-    // more edge on that side whether or not it has found a home.
-    expect(leaving(pulling, standing)).toEqual([-12, 12]);
-    expect(leaving(dragging, standing)).toEqual([-24, 0, 24]);
+    /*
+     * The loose end is one more edge on that side whether or not it has found a home,
+     * and the two it joins do not move to let it in — which is the whole of the change
+     * on 2026-09-09. The ports are a fixed lattice; the arriving edge takes a free one.
+     *
+     * The coordinates were ±12 becoming ∓24/0/+24 under the centred spacing, where every
+     * existing edge slid half a pitch to make room. Both existing ends keep theirs now.
+     */
+    const before = leaving(pulling, standing);
+
+    expect(before).toEqual([-48, 48]);
+    expect(leaving(dragging, standing)).toEqual([-48, 0, 48]);
   });
 
   it("puts those edges exactly where the dots are drawn", () => {

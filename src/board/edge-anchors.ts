@@ -2,7 +2,7 @@ import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edg
 import { resolvePositions } from "./layout";
 import { drawnNodeBounds, drawnNodeExtent } from "./node-frame";
 import { nodeBounds } from "./node-geometry";
-import { pointAtSlot, SLOT_INSET, slotsAlong } from "./side-geometry";
+import { alignedSlots, pointAtSlot, SLOT_INSET } from "./side-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
@@ -337,7 +337,28 @@ export function resolveEdgeAnchors(
         : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET }
       : { low: 0, high: 0 };
 
-    const slots = slotsAlong(span, ordered.length);
+    /*
+     * Each claim asks for the lattice point nearest the MIDPOINT between its two cards.
+     *
+     * The midpoint rather than the far end, and the difference is the whole of whether
+     * this works. Aiming at the far end makes both ends of one edge chase each other: two
+     * cards a step apart each round toward the other's centre, overshoot, and swap — so
+     * the step survives, inverted. Asking for the point BETWEEN them is what the rule
+     * before 2026-09-05 did, and its reason transfers exactly: two ends asking for the
+     * midpoint agree whenever a straight line is possible at all.
+     *
+     * What is new is the quantising. The old rule took the raw coordinate and separated
+     * the answers only as much as it had to, which is what let two edges bunch at one end
+     * of a side; `alignedSlots` rounds the ask onto a fixed lattice instead, so the ports
+     * stay a grid step apart and hold still when a neighbour arrives.
+     */
+    const alongSide = (point: Point): number => (isVerticalSide ? point.y : point.x);
+    const midpoint = (claim: Claim): number =>
+      centre === undefined
+        ? alongSide(claim.towards)
+        : (alongSide(centre) + alongSide(claim.towards)) / 2;
+
+    const slots = alignedSlots(span, ordered.map(midpoint));
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;

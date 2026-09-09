@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { candidateSlots } from "@/board/edge-slots";
+import { GRID_STEP } from "@/board/grid";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
 import type { EdgeEndpoint } from "@/board/edge-geometry";
@@ -143,7 +144,13 @@ describe("routing around the cards", () => {
      * which axis the long run sits on: a Z between two horizontal stubs turns
      * twice on one X, and the cross-axis version turns twice on one Y.
      */
-    const clear = { a: { x: 0, y: 0 }, b: { x: 600, y: 96 } };
+    /*
+     * 240 apart rather than 96 as of 2026-09-09. A side offers five ports at a grid step,
+     * so its two ends can between them absorb 96 units of offset and meet on one
+     * coordinate — at 96 this pair now comes out straight and has no turns to tie-break.
+     * The tie-break is still the subject, so the fixture moves past what the ports reach.
+     */
+    const clear = { a: { x: 0, y: 0 }, b: { x: 600, y: 240 } };
     const path = pathBetween(clear);
     const turns = path.slice(2, -2);
 
@@ -304,48 +311,53 @@ describe("two edges over the same ground", () => {
 
 describe("where a slot sits on its side", () => {
   /*
-   * **Symmetric, always.** One edge sits in the middle of its side; two sit at a
-   * third and two thirds; n divide the side into n+1. Nothing about where the
-   * traffic is going enters into it.
+   * **A fixed row of ports, and each edge asks for the one nearest the MIDPOINT between
+   * its two cards** _(2026-09-09, reversing 2026-09-05)_.
    *
-   * That reverses the rule these tests fixed until 2026-09-05, under which each
-   * slot asked for the point BETWEEN its two nodes and the answers were
-   * separated only as much as they had to be. It bought straightness — two ends
-   * asking for the midpoint agree whenever a straight line is possible at all —
-   * and it cost legibility: a card's ports then sat wherever its traffic pulled
-   * them, so two edges on one side bunched toward whichever end their targets
-   * were.
+   * The rule here until 2026-09-05 aimed at the midpoint and let an edge attach anywhere,
+   * which bought straightness and cost legibility: two edges heading the same way bunched
+   * on top of each other. 2026-09-05 replaced it with a fixed pitch about the side's
+   * centre, which spaces evenly and re-spaces the WHOLE side whenever the count changes.
    *
-   * The straightness it cost is real and is asserted below rather than hidden:
-   * a lone edge between two cards at different heights now steps. On an aligned
-   * row — which is what the layout produces — that step is zero.
+   * Measured, that re-spacing is one defect rather than a class: 2,466 of 2,467 shape
+   * changes on an unrelated edit were a straight line gaining a jog, because a half-pitch
+   * slide breaks the alignment that made it straight. `testbeds/slot-respacing.ts`.
+   *
+   * This takes both halves. The ports are a fixed lattice a grid step apart, so they hold
+   * still when a neighbour arrives and nothing bunches; the ASK is the midpoint, so two
+   * ends of one edge agree whenever a straight line is possible. Aiming at the far card
+   * instead does not work and the reason is worth keeping: both ends lean toward each
+   * other, overshoot, and swap, so the step survives inverted.
+   *
+   * Measured against the rule it replaces, over the corpus and three generated trees:
+   * **19% less drawn line, 3% fewer turns, and 66% fewer of those straight-to-jogged
+   * transitions.** `testbeds/slot-quality.ts` has the first two.
+   *
+   * What it gives up is centring, and that is asserted below rather than hidden.
    */
   const nearlyLevel: Record<string, Point> = { a: { x: 0, y: 24 }, sink: { x: 800, y: 0 } };
   const oneEdge = [
     { id: "a-sink", from: { node: "a" }, to: { node: "sink" }, mode: "sync" as const, fanout: 1 },
   ];
 
-  it("centres a lone edge on its side, whatever it is reaching for", () => {
+  it("meets a nearly-level pair on one port, so the line comes out straight", () => {
+    /*
+     * **This asserted the opposite until 2026-09-09**, under the heading "costs a step
+     * when the two cards are not level" — the straightness the 2026-09-05 rule traded
+     * away, named rather than hidden.
+     *
+     * The two cards are 24 apart, so the midpoint is 12, and both ends round that onto
+     * their own lattice and land on the same coordinate. Nothing about the ports moved to
+     * make this happen: they were always there, and the ask is what changed.
+     */
     const lone: Design = { ...design(nearlyLevel), edges: oneEdge };
     const attachment = resolveEdgeAnchors(lone, lookupIn(nearlyLevel)).get("a-sink");
     if (!attachment) throw new Error("no attachment");
 
-    // Each end on its OWN card's centre line, which is what symmetric means for
-    // a side carrying one.
-    expect(attachment.from.y).toBe(24);
-    expect(attachment.to.y).toBe(0);
-  });
-
-  it("costs a step when the two cards are not level", () => {
-    // Named rather than avoided: the old rule met both ends in the middle and
-    // came out straight, and this is what was traded for ports that hold still.
-    const lone: Design = { ...design(nearlyLevel), edges: oneEdge };
-    const attachment = resolveEdgeAnchors(lone, lookupIn(nearlyLevel)).get("a-sink");
-    if (!attachment) throw new Error("no attachment");
-
-    expect(
-      new Set(edgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size,
-    ).toBeGreaterThan(1);
+    expect(attachment.from.y).toBe(attachment.to.y);
+    expect(new Set(edgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size).toBe(
+      1,
+    );
   });
 
   it("draws a level pair straight, which is what a laid-out row is", () => {
@@ -361,7 +373,20 @@ describe("where a slot sits on its side", () => {
     );
   });
 
-  it("spreads two on one side symmetrically about its centre", () => {
+  it("puts two that want one port a grid step apart, and gives up centring to do it", () => {
+    /*
+     * **The cost of the reversal, asserted rather than described** _(2026-09-09)_. This
+     * read "spreads two on one side symmetrically about its centre" and checked that the
+     * pair's average IS the side's centre.
+     *
+     * Both these edges arrive level with the sink, so both ask for the same port. One
+     * gets it and the other takes the next one up — a grid step apart, which is the
+     * spacing the whole lattice guarantees, but sitting to one side of the centre rather
+     * than mirrored about it.
+     *
+     * That is the trade in one assertion: even spacing is kept, symmetry is not. The
+     * fans on the shipped starters sit up to 60 units off-centre because of it.
+     */
     const twoSources: Record<string, Point> = {
       a: { x: 0, y: 0 },
       b: { x: -400, y: 0 },
@@ -375,14 +400,10 @@ describe("where a slot sits on its side", () => {
       ],
     };
     const anchors = resolveEdgeAnchors(crowded, lookupIn(twoSources));
-    const box = nodeBounds({ x: 800, y: 0 });
-    const centre = (box.minY + box.maxY) / 2;
     const first = anchors.get("a-sink")?.to.y ?? 0;
     const second = anchors.get("b-sink")?.to.y ?? 0;
 
-    // Mirror images about the side's middle: their average IS the centre.
-    expect((first + second) / 2).toBeCloseTo(centre, 6);
-    expect(Math.abs(first - second)).toBeGreaterThan(0);
+    expect(Math.abs(first - second)).toBe(GRID_STEP);
   });
 
   /**

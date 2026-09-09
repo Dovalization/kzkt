@@ -64,6 +64,14 @@ export interface BoardShowing {
    */
   isHolding?: boolean;
   /**
+   * Where the edge in the air is coming FROM, in world units.
+   *
+   * The dots on a card show where its edges would sit if this one landed, and a port is
+   * chosen by where the edge is GOING — so without this the preview draws its dots
+   * somewhere the drop does not put the line. `alignedSlots`.
+   */
+  heldOrigin?: Point;
+  /**
    * Whether a card offers its port dots at all.
    *
    * Off in Edit, where the board is read-only as geometry: a dot there cannot be
@@ -479,7 +487,7 @@ export function pickAt(
         showing.offersPortDots === false
           ? []
           : showing.isHolding === true && showing.candidateNode === node.id
-            ? candidateSlots(design, endpointLookup, node.id)
+            ? candidateSlots(design, endpointLookup, node.id, showing.heldOrigin)
             : showing.addressed?.has(node.id) === true
               ? candidateAnchors(endpointLookup, node.id)
               : [],

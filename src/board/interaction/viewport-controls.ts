@@ -181,11 +181,24 @@ export function attachViewportControls({
     // same thing, and a control the eye cannot see must never be a target.
     const controls = arrangesGeometry();
 
+    /*
+     * Where the line in the air starts, so a card's dots land where the drop would put it.
+     *
+     * `newEdge` knows its source node; `edgeEnd` is holding one end, so the anchor is the
+     * other one. A held component has no line yet and offers nothing here.
+     */
+    const heldOrigin = ((): Point | undefined => {
+      const positions = resolvePositions(design.getState().design);
+      if (gesture.kind === "newEdge") return positions.get(gesture.fromNode);
+      return gesture.kind === "edgeEnd" ? positions.get(gesture.anchorNode) : undefined;
+    })();
+
     return boardShowing(
       {
         ...selection,
         edges: controls ? placing : new Set<string>(),
         isHolding,
+        ...(heldOrigin === undefined ? {} : { heldOrigin }),
         // The one node offering its ports, decided once rather than by each
         // node for itself — `candidateNodeAt`.
         ...(() => {

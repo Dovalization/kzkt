@@ -346,6 +346,17 @@ describe("a route with no room", () => {
 describe("settling a route once the segment is put down", () => {
   const settledIn = (via: Point[]) => settledVia(attachmentIn(design(via)), via);
 
+  /**
+   * The coordinate the stub leaves on, read rather than written down.
+   *
+   * It was `0` in three places until 2026-09-09, which was the card's own centre line and
+   * therefore where a lone edge attached. A side offers five ports now and an edge takes
+   * the one nearest the midpoint between its two cards, so this fixture's ends sit 48 in
+   * from their centres. Every assertion below is about whether a waypoint TURNS anything,
+   * which is a question about the stub — so it asks the stub.
+   */
+  const home = attachmentIn(design()).from.y;
+
   /** Slide one of a document's segments, and hand back the `via` that produces. */
   const slid = (document: Design, segment: number, to: number): Point[] => {
     const handle = handlesIn(document)[segment];
@@ -365,13 +376,13 @@ describe("settling a route once the segment is put down", () => {
     );
     if (back === -1) throw new Error("the fixture lost the segment it was just given");
 
-    const returned = slid(document, back, 0);
+    const returned = slid(document, back, home);
 
     // Two entries rather than three: both corners of this run sit ON declared
     // waypoints now, so the drag replaces them instead of inserting beside one
     // and stranding it. The settle still has the collinear pair to collapse.
     expect(returned).toHaveLength(2);
-    expect(settledIn(returned)).toEqual([{ x: 360, y: 0 }]);
+    expect(settledIn(returned)).toEqual([{ x: 360, y: home }]);
   });
 
   it("keeps a corner that still turns", () => {
@@ -385,7 +396,7 @@ describe("settling a route once the segment is put down", () => {
   it("judges the first waypoint against the stub rather than keeping it for free", () => {
     // Nothing precedes it in `via`, so the only thing that can say whether it
     // turns anything is where the stub already left off.
-    expect(settledIn([{ x: 120, y: 0 }])).toEqual([]);
+    expect(settledIn([{ x: 120, y: home }])).toEqual([]);
   });
 
   it("collapses a stack of collinear points onto the one corner that turns", () => {

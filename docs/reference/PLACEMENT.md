@@ -356,7 +356,7 @@ where the row says `node`; the section is in brackets.
 
 | Story                   | Today                                                                                                                                       |     |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                                                                              | ✗   |
+| E5                      | fixed 2026-09-09 — a side has five ports that never move, and an edge takes the one nearest its midpoint; 2,466 straight-to-jogged → 4      | ✓   |
 | E10                     | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                  | ~   |
 | E9                      | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                              | ✓   |
 | E9, E11                 | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                    | ✓   |

@@ -1,6 +1,6 @@
 import { claimSides, type EndpointLookup } from "@/board/edge-anchors";
 import { nodeBounds } from "@/board/node-geometry";
-import { pointAtSlot, pointOnSide, SLOT_INSET, slotsAlong } from "@/board/side-geometry";
+import { alignedSlots, pointAtSlot, pointOnSide, SLOT_INSET } from "@/board/side-geometry";
 
 import type { Point, Projector } from "@/board/projection";
 import type { Design, EdgeSide as Side } from "kzkt/design/design";
@@ -18,23 +18,33 @@ import type { Design, EdgeSide as Side } from "kzkt/design/design";
  * and the same `pointOnSide`, so they cannot land in different places.
  */
 
+/** The stretch of one side that slots may sit on, inset from both corners. */
+const sideSpan = (position: Point, side: Side) => {
+  const box = nodeBounds(position);
+
+  return side === "left" || side === "right"
+    ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
+    : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET };
+};
+
+/** Which coordinate runs ALONG a side — the one a slot varies in. */
+const alongSide = (side: Side, point: Point): number =>
+  side === "left" || side === "right" ? point.y : point.x;
+
 /**
- * Where `count` edges would sit on one side of a card.
+ * Where edges reaching for `wanted` would sit on one side of a card.
  *
- * The same span, the same `slotsAlong` and the same `pointAtSlot` a committed
+ * The same span, the same `alignedSlots` and the same `pointAtSlot` a committed
  * edge goes through, so a previewed port and a real one cannot land in
  * different places — which is the only thing that makes showing them together
  * worth doing.
+ *
+ * It takes the far ends rather than a COUNT as of 2026-09-09, because that is what
+ * `alignedSlots` needs: a port is chosen by where the edge is going, so a preview built
+ * from a count alone would draw its dots somewhere the drop does not put the line.
  */
-export const sideSlots = (position: Point, side: Side, count: number): Point[] => {
-  const box = nodeBounds(position);
-  const span =
-    side === "left" || side === "right"
-      ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
-      : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET };
-
-  return slotsAlong(span, count).map((slot) => pointAtSlot(position, side, slot));
-};
+export const sideSlots = (position: Point, side: Side, wanted: readonly number[]): Point[] =>
+  alignedSlots(sideSpan(position, side), wanted).map((slot) => pointAtSlot(position, side, slot));
 
 /**
  * Every port a card would have while an edge is in the air — the ones it
@@ -55,21 +65,39 @@ export const candidateSlots = (
   design: Design,
   lookup: EndpointLookup,
   nodeId: string,
+  /**
+   * Where the edge in the air is coming FROM, which is what decides the port it would
+   * take. Absent — a card merely offering its sides — the extra dot asks for the middle,
+   * which is the neutral ask and what a lone edge gets anyway.
+   */
+  towards?: Point,
 ): { side: Side; point: Point }[] => {
   const at = lookup(nodeId)?.position;
   if (!at) return [];
 
-  const alreadyOnSide = claimSides(design, lookup).reduce<Map<Side, number>>(
-    (counted, claim) =>
+  const onSide = claimSides(design, lookup).reduce<Map<Side, Point[]>>(
+    (claimed, claim) =>
       claim.nodeId === nodeId
-        ? counted.set(claim.side, (counted.get(claim.side) ?? 0) + 1)
-        : counted,
+        ? claimed.set(claim.side, [...(claimed.get(claim.side) ?? []), claim.towards])
+        : claimed,
     new Map(),
   );
 
-  return (["top", "right", "bottom", "left"] as Side[]).flatMap((side) =>
-    sideSlots(at, side, (alreadyOnSide.get(side) ?? 0) + 1).map((point) => ({ side, point })),
-  );
+  return (["top", "right", "bottom", "left"] as Side[]).flatMap((side) => {
+    /*
+     * The MIDPOINT between this card and each far end — the same ask `resolveEdgeAnchors`
+     * makes, because a preview computing a different one would draw its dots somewhere
+     * the drop does not put the line.
+     *
+     * Sorted the way `slotOrder` sorts them, for the same reason: `alignedSlots` reads
+     * its preferences in order.
+     */
+    const wanted = [...(onSide.get(side) ?? []), towards ?? at]
+      .map((far) => (alongSide(side, at) + alongSide(side, far)) / 2)
+      .sort((one, other) => one - other);
+
+    return sideSlots(at, side, wanted).map((point) => ({ side, point }));
+  });
 };
 
 /**

@@ -767,8 +767,37 @@ an enum — a registry change touching all nineteen files — or the table carri
     the "may make room" the story permits.
 
   So the defect is precise: **re-spacing slides an anchor 12 units off the alignment that
-  made a line straight.** The repair still reopens the decision taken 2026-09-05 with its own
-  reasoning, and it now reopens it against a known target rather than a headline.
+  made a line straight.**
+
+  **Repaired 2026-09-09, and it beats the rule it replaces on every axis measured.** A side
+  has a FIXED row of five ports a grid step apart, which do not move when the count changes,
+  and each edge takes the one nearest the MIDPOINT between its two cards. Over the corpus
+  and two generated trees:
+
+  |                  | drawn line |   turns | straight edges | straight → jogged |
+  | ---------------- | ---------: | ------: | -------------: | ----------------: |
+  | 2026-09-05 rule  |     38,256 |     337 |      39 of 106 |             2,466 |
+  | five fixed ports | **33,744** | **332** |         **44** |             **4** |
+
+  Three things this cost a wrong turn each, and each is worth more than the repair:
+
+  - **Aiming at the far card does not work.** Both ends lean toward each other, overshoot,
+    and swap, so the step survives inverted — and a second pass makes them oscillate rather
+    than converge. The midpoint is what two ends can agree on, which is the reason the rule
+    before 2026-09-05 aimed there.
+  - **Sliding an overrunning run back inside the side gives up far too easily.** Four edges
+    on a seven-port side overran by one, slid, underran the other end, and fell back to the
+    centred layout. Clamping per index instead took the straight-to-jogged count from 840
+    to 18.
+  - **A tighter pitch measures better and is worse.** At 16 the transitions fall from 11 to
+    4 — by taking the straight edges from 44 to 41. Cards sit on a 24 grid, so a pitch that
+    does not divide 24 puts two cards' port lattices permanently out of phase and no edge
+    between them can ever be straight. Fewer are straight, so fewer can lose it.
+
+  **One port per side was measured and declined.** It is the most stable rule there is —
+  nothing can move — and it draws 39,730 units of line, which is worse than the rule it
+  would replace. Every edge leaves from one spot and the nested stubs pay for it in
+  detours.
 
 - ~~**Side capacity.**~~ **Answered by the face rather than built** _(measured 2026-09-09,
   `testbeds/side-capacity.ts`)_. It read "a vertical side is full at four edges and

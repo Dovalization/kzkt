@@ -39,6 +39,117 @@ import type { EdgeSide as Side } from "kzkt/design/design";
  * card whose ports are evenly spaced is legible in a way one whose ports drift
  * is not.
  */
+/**
+ * Where `count` edges sit when each one asks to line up with its far end.
+ *
+ * **The third option, against a dilemma that recorded two** _(2026-09-09)_. Slots used to
+ * ASK for the coordinate their far end sat at, which kept a lone edge straight and let two
+ * edges bunch at one end of a side; `slotsAlong` below replaced that on 2026-09-05 with a
+ * fixed pitch about the centre, which spaces evenly and moves every existing edge by half a
+ * pitch whenever the count changes. Measured, that is one defect and not a class: **2,466 of
+ * 2,467 shape changes are a straight line gaining a jog**, because the half-pitch slide
+ * breaks the alignment that made it straight. `testbeds/slot-respacing.ts`.
+ *
+ * This keeps `slotsAlong`'s LATTICE and changes only which point each edge takes. An edge
+ * whose far end lines up with a lattice point asks for that point, so the alignment survives
+ * a neighbour arriving — the index depends on the far end rather than on how many edges
+ * share the side.
+ *
+ * The preferences arrive non-decreasing, because `slotOrder` sorts the claims by this same
+ * coordinate. So resolving a collision is one forward pass: take the preference, or one
+ * above the last index taken, whichever is higher. That is the least strictly-increasing
+ * sequence at or above the preferences, which is the smallest displacement that keeps the
+ * fan from crossing itself.
+ *
+ * **It gives up centring, which is the cost.** A card's fan sits where its far ends pull it
+ * rather than symmetric about the side. A run that overflows the side slides back down as a
+ * whole; if it then overflows the other end the side is over capacity, alignment is hopeless,
+ * and `slotsAlong`'s centred layout is what it falls back to.
+ */
+/**
+ * How far apart two ports sit, and it MUST divide the grid cards are placed on.
+ *
+ * A port sits at its card's centre plus a multiple of this, and cards sit on `GRID_STEP`.
+ * So it is spelled as that step rather than borrowed from `SLOT_PITCH` below, which is the
+ * same number for a different reason. Two cards' port lattices coincide only where the
+ * pitch divides the placement step — and a
+ * line is straight only when both of its ends can reach one coordinate. At a pitch of 16
+ * two cards a grid step apart get lattices 8 out of phase, and no edge between them can
+ * ever be drawn straight.
+ *
+ * Measured over the corpus and two generated trees, tightening the pitch looks like a win
+ * on the wrong instrument and is not: 16 takes the straight-to-jogged transitions from 11
+ * down to 4, and it does that by taking the straight edges from 44 down to 41. Fewer
+ * edges are straight, so fewer can lose it. On ink, on turns and on how many lines are
+ * actually straight, a grid step wins. `testbeds/slot-quality.ts` counts all three.
+ */
+const PORT_PITCH = GRID_STEP;
+
+/**
+ * How many ports one side offers, at most — five, so two either side of the middle.
+ *
+ * The side has room for more, and letting it use them measured worse on both counts: at
+ * seven the fan reaches the corners, which costs the straight-to-jogged transitions
+ * (4 against 18) and pulls a busy side's fan up to 60 units off centre against 36. At
+ * three it is far worse again — 1,396 — because the ports run out and the compressed
+ * fallback takes over, which is the very re-spacing this rule exists to avoid.
+ *
+ * Five is where a side stops running out and the fan stays near the middle of the face.
+ */
+const PORT_REACH = 2;
+
+export const alignedSlots = (
+  span: { low: number; high: number },
+  wanted: readonly number[],
+): number[] => {
+  if (wanted.length === 0) return [];
+
+  const room = span.high - span.low;
+  const middle = (span.low + span.high) / 2;
+  /*
+   * The pitch does NOT depend on the count, which is the whole of the repair.
+   *
+   * A side has a fixed set of ports and they are in the same place whether the side
+   * carries one edge or five. An edge arriving takes a free port; it cannot move the
+   * ports that are taken.
+   */
+  const pitch = PORT_PITCH;
+  /** The furthest port index that still lands inside the side. */
+  const reach = Math.min(PORT_REACH, Math.floor(room / 2 / pitch));
+
+  // More edges than the side has ports: alignment is hopeless and something has to give,
+  // so `slotsAlong`'s compressed layout is what answers.
+  if (wanted.length > reach * 2 + 1) return slotsAlong(span, wanted.length);
+
+  const preferred = wanted.map((at) =>
+    Math.max(-reach, Math.min(reach, Math.round((at - middle) / pitch))),
+  );
+
+  // Up from the bottom: take the preference, or one above the last index taken.
+  const rising = preferred.reduce<number[]>((taken, want) => {
+    const last = taken.at(-1);
+    return [...taken, last === undefined ? want : Math.max(want, last + 1)];
+  }, []);
+
+  /*
+   * Down from the top: pull anything that overran the side back inside it.
+   *
+   * Per index rather than by sliding the whole run, which is what this did first and
+   * which gave up too easily — four edges wanting `[-3, 0, 3, 3]` on a seven-port side
+   * overran by one, slid to `[-4, -1, 2, 3]`, underran the other end, and fell back to the
+   * centred layout for a side with three ports to spare.
+   */
+  const settled = rising.reduceRight<number[]>((taken, index) => {
+    const above = taken[0];
+    return [above === undefined ? Math.min(index, reach) : Math.min(index, above - 1), ...taken];
+  }, []);
+
+  // Only now is the side genuinely out of ports, and `slotsAlong` compresses to fit.
+  if ((settled[0] ?? 0) < -reach) return slotsAlong(span, wanted.length);
+
+  return settled.map((index) => middle + index * pitch);
+};
+
 export const slotsAlong = (span: { low: number; high: number }, count: number): number[] => {
   /*
    * A fixed pitch, centred — not the span cut into `count + 1`.
