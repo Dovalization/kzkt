@@ -251,20 +251,23 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
 };
 
 export interface CardRow {
-  label: string;
-  /** Absent on the status row, whose label spans the width. */
-  value?: string;
-  /** Set on the status row only; every other row resolves its mark from `label`. */
-  status?: NodeStatus;
   /**
-   * Whether the node is failing, which `status` cannot say.
+   * What the row is called — or, on a row the status has taken, what the node IS.
    *
-   * A node can be `healthy` and failing at once — `status` comes from capacity and
-   * in-flight work, and neither moves when a hard-down dependency starts rejecting
-   * everything. `BY_STATUS` has no mark for `healthy`, so without this the status row
-   * of a failing client had no glyph while the badge below the same card had one.
+   * `saturated` in place of `usage`, which is a SWAP rather than an addition and is the
+   * whole reason the status costs no figure. See `STATUS_SHARES`.
    */
-  isFailing?: boolean;
+  label: string;
+  /** Absent on `replicas`, whose value is the stepper's pill rather than text. */
+  value?: string;
+  /**
+   * Set on a row the status has taken; every other row resolves its mark from `label`.
+   *
+   * It is what `rowIcon` keys on to draw the status glyph instead of the figure's, and
+   * what `node-labels` keys the value's colour on — so the word, the mark and the colour
+   * are one decision rather than three predicates that have to agree.
+   */
+  status?: NodeStatus;
 }
 
 /**
@@ -277,12 +280,42 @@ export interface CardRow {
 export const ROWS = 4;
 
 /**
- * What a node's body says, top to bottom, already packed.
+ * Which figure each status SHARES a row with, and it is the whole of the rule.
  *
- * The status leads when it is worth saying, which is when it is not `healthy`. A word
- * that appears on every working node is the same noise the zero-valued figures were —
- * it is the outline's colour and the absence of a badge that carry "fine", and this row
- * is better spent on a figure.
+ * A status that has a partner figure takes that row's label — `saturated · 143%` reads
+ * as the state and its reason on one line — so a loud node says what it is in words and
+ * spends no row doing it. That matters because the other three status channels are all
+ * colour: the card's outline, the meter, and the badge disc. Against a deuteranope
+ * response `healthy` is luminance 157 and `saturated` is 154, so hue alone is three
+ * apart, and the word is what makes the state readable rather than merely present.
+ *
+ * **Four of the six pair with nothing, and that is a decision rather than a gap**
+ * _(2026-09-07)_. `shedding`, `failing` and `down` have no figure that IS them, and
+ * pairing `failing` with errors would reverse the move that took the error rows out of
+ * the body — `errors 84%` sat two rows under a status of `failing` and one row above a
+ * badge saying the same thing, which is one fact stated three ways. `idle` and `healthy`
+ * are quiet by the same argument the zero-valued figures were dropped under: a word on
+ * every working node marks nothing.
+ *
+ * The cost, stated: **the card's own words go silent exactly when the node is in the
+ * worst trouble.** A shedding or failing node says nothing in prose and the marks below
+ * it speak instead. That was accepted to keep three figures on every card in every
+ * state.
+ *
+ * Total over `NodeStatus` rather than a partial map, so a seventh status has to say
+ * which row it takes — or say `undefined` on purpose — before it compiles.
+ */
+const STATUS_SHARES: Record<NodeStatus, string | undefined> = {
+  saturated: "usage",
+  queueing: "backlog",
+  shedding: undefined,
+  down: undefined,
+  idle: undefined,
+  healthy: undefined,
+};
+
+/**
+ * What a node's body says, top to bottom, already packed.
  */
 /**
  * What a node's body says, and the ONE place that decides it.
@@ -302,9 +335,18 @@ export const bodyRows = (
   const replicas: CardRow = { label: "replicas" };
   if (!state) return [replicas];
 
+  const shared = STATUS_SHARES[state.status];
+
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
     const value = figure.read(state, shedAbove);
-    return value === undefined ? [] : [{ label: figure.label, value }];
+    if (value === undefined) return [];
+
+    // The status takes the row rather than adding one, and only where that row is
+    // actually there: a component whose archetype declares no `usage` cannot report
+    // being saturated on it, and falls back to the badge below the card.
+    return figure.label === shared
+      ? [{ label: state.status, value, status: state.status }]
+      : [{ label: figure.label, value }];
   });
 
   return [replicas, ...figures].slice(0, ROWS);

@@ -66,7 +66,7 @@ const statusReading = (state: NodeState): string | undefined => {
  * Never emitted for a healthy node. A mark on every node in a working design marks none of
  * them, and "fine" is carried by the outline's colour and by the band being empty.
  */
-const statusRows = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
+const statusRows = (state: NodeState, isNodeFailing: boolean): StatusMark[] => {
   if (state.status === "healthy" && !isNodeFailing) return [];
 
   /*
@@ -233,7 +233,28 @@ export const statusBadgeGroups = (
   });
 };
 
-export interface StatusBadge extends CardRow {
+/**
+ * A status as a mark, before it gains the line that explains it.
+ *
+ * `isFailing` lives HERE rather than on `CardRow` _(2026-09-09)_. It was on the shared
+ * type while the card carried a status row of its own; the card's status shares a figure
+ * row now, and `failing` is one of the four statuses that pairs with no figure — so the
+ * body never sets it and a field on the body's own type that the body never writes is
+ * scaffolding for a row that no longer exists.
+ */
+interface StatusMark extends CardRow {
+  /**
+   * Whether the node is failing, which `status` cannot say.
+   *
+   * A node can be `healthy` and failing at once — `status` comes from capacity and
+   * in-flight work, and neither moves when a hard-down dependency starts rejecting
+   * everything. `BY_STATUS` has no mark for `healthy`, so without this a failing client's
+   * badge had no glyph.
+   */
+  isFailing?: boolean;
+}
+
+export interface StatusBadge extends StatusMark {
   /** One line on what it means, shown under the heading on hover. */
   description: string;
   /**

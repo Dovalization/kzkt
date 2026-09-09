@@ -5,7 +5,7 @@ import { bodyRows, ROWS } from "@/board/node-figures";
 import { nameAnchor } from "@/board/node-geometry";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
-import { isQuietStatus, STATUS_COLOUR } from "@/shared/lib/colours";
+import { STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 
 import { IDLE_ALPHA, PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
@@ -304,13 +304,17 @@ export const renderLabels = (
       place(label, slot?.label ?? position, row ? capitaliseLabel(row.label) : "");
       place(value, slot?.value ?? position, row?.value ?? "");
 
-      // `usage` is `state.status` in numeric form, so it wears the same colour rather
-      // than asking a reader to decode the percentage against a threshold they cannot
-      // see. Every other row stays neutral — this is the one figure that IS the status.
-      value.style.fill =
-        row?.label === "usage" && state && !isQuietStatus(state.status)
-          ? themeColour(STATUS_COLOUR[state.status])
-          : PALETTE.label;
+      /*
+       * A row the status has TAKEN wears the status colour; every other row stays
+       * neutral.
+       *
+       * Keyed on `row.status` rather than on `row.label === "usage"`, which is what it
+       * was. That predicate was the pairing rule written a second time and in one place
+       * only — it coloured a saturated node's usage and said nothing about a queueing
+       * node's backlog, which is the other half of the same idea. `bodyRows` decides
+       * which row the status took; this draws that decision rather than re-deriving it.
+       */
+      value.style.fill = row?.status ? themeColour(STATUS_COLOUR[row.status]) : PALETTE.label;
     });
   });
 };

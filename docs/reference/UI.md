@@ -72,33 +72,59 @@ Ten layouts were drawn on the board's own ground at true proportion, every one s
 same saturated app server so that only the layout varied. The direction that came out is
 **portrait, with the kind icon cresting the top edge**.
 
-**The card is 192 × 144** _(changed from 120 on 2026-09-07)_. The study held it at 120 on
-the argument that the card was already that height, so no starter layout moved and nothing
-was re-measured. That was the cheap answer rather than the right one: a card is CENTRED on
-its coordinate, so what has to land on a grid line is the half — and 60 is divided only by
-the finest rung of the ladder, where 72 is divided by two of them. `grid.ts` records the old
-asymmetry as the reason 24 was chosen on feel rather than on alignment.
+**The card is 192 × 192** _(built 2026-09-09; 120 → 144 → 192, and the middle step was
+taken and reversed within a day)_. A card is CENTRED on its coordinate, so what has to land
+on a grid line is the HALF. 60 is divided only by the finest rung of the ladder; 72 by two
+of them; 168 was tried so the card could hold the name the crest displaced and gave 84,
+which is the finest rung only — the same state 120 was in and the reason it was left. 96 IS
+a rung, so at 192 both halves land at every snap step the board offers.
 
-**The 24 units that bought are the crest's**, held as `BODY.crestClearance` rather than
-spent on a row. Nothing wanted a row: `HELD` and `P99` are alternatives rather than
-additions, so no archetype declares more than three effective figures and a fifth row would
-be empty on every card. Reserving it instead is what lets the crest dip into the card
-without taking anything off the body.
+**What made 192 affordable is that the crest is SUNK rather than hung.** The drawn extent
+gains the crest's RISE, not its diameter — so a 58-unit disc dipping 42 into the card adds
+16, where the same disc dipping 24 added 34. The 192 card with a buried crest measures 237
+against the 168 card with an exposed one at 231: the alignment cost six units of board
+rather than the 24 it looked like it would, and no starter needed re-spacing for it.
 
-Two starters were re-laid with it. `feed.read-path` and `ingest.write-path` were authored at
-168 between rows against a node that now draws 199 tall, so their names and marks overlapped
-before an edge was drawn — measured at −31. Both are at 240 now, which leaves 41.
+It also fixed the drawing. A disc mostly outside the card reads as a balloon tied to it;
+mostly inside, with the tip breaking the edge, it reads as part of the card — which is what
+"cresting" means.
+
+**The 24 the card gained at Phase 48 went to the NAME**, which moved inside the card when
+the crest took the band above it. See the title strip below.
+
+All five starters were re-laid at 264 between rows, against a node that draws 237 tall,
+which leaves 27. They were at 240 for the 199-tall node before the face landed, and every
+one of them fell to 9 — under the margin — the moment the card grew. `auto-layout` reserves
+`drawnNodeExtent()` and re-spaced itself; the authored YAML is hand-written and did not, and
+`tests/clearance.test.ts` now pins the shipped corpus against the rule so the next extent
+change cannot do that silently.
 
 **What the face carries.**
 
 | Part              | Says                                        | Costs a figure slot |
 | ----------------- | ------------------------------------------- | ------------------- |
 | Crest             | what kind of thing this is                  | no                  |
-| Header            | which one it is                             | no                  |
+| Title strip       | which one it is                             | no                  |
 | Meter             | served against capacity, coloured by status | no                  |
-| Margin pill       | `×6 ↗40` — the replica count and autoscale  | no                  |
+| Status            | shares the row of the figure that IS it     | no                  |
 | Finding marks     | below the card, as now                      | no                  |
 | Three figure rows | the mechanism                               | yes                 |
+
+**The title strip is where identity lives, and the label line above the card is gone**
+_(2026-09-09)_. It held the type mark and the name; the crest took that band, so the name
+moved inside the card and the type icon was deleted outright — the crest says what kind of
+thing this is, and two type marks on one node is the restatement the error rows came out of
+the body to avoid. The name is CENTRED under the crest, because a centred disc over a
+left-aligned name reads as two things that failed to line up, and it carries six units of
+air above and below inside the band: a strip whose text touches its own edges reads as a bar
+with a word wedged in it.
+
+The translucent plate behind the name went with the move. Its whole reason was that the name
+was "the one piece of a node drawn OUTSIDE its card, on bare board", and there is no bare
+board behind it now.
+
+**A name has a width budget again**, which is what moving the label outside the card had
+bought and this gives back. That is the price of the crest, stated rather than discovered.
 
 `ROWS = 4` with row zero reserved for replicas, which `node-labels.ts` calls a fixed-slot
 guarantee because `stepperLayout` pins its plates there. **That row stays**, now that the
@@ -112,9 +138,11 @@ buys nothing is a move not to make. Row zero works, is tested, and gives `steppe
 fixed slot that keeps the plates hit-testable without a solve — and the row it would free is
 one no archetype has a figure for.
 
-What follows is the reasoning for the label line, kept because it is the seventh placement
-the count has had and the argument may be wanted again — a card that ever needs a fourth
-figure would reach for it.
+What follows is the reasoning for the label line, and it is now the record of an argument
+that CANNOT be reached for again: the label line is gone, and with it the slot the count
+would have taken. A card that ever needs a fourth figure has to find it somewhere else.
+Kept because it is the seventh placement the count has had, and because knowing why a door
+closed is worth more than not knowing it was there.
 
 **The count on the LABEL LINE, in the slot the type icon vacates.** This is a swap rather than an addition — `[icon] [name]` becomes
 `[×6] [name]` — and it is the seventh placement the count has had. `stepperLayout` records
@@ -129,9 +157,23 @@ machinery stays deleted.
 The pill keeps its rounded shape, because that is what says this one value is editable when
 every other is plain text, and the `−`/`+` plates stay hover-revealed as they are today.
 
-**Status shares a row rather than taking one, where it has a row to share.**
-`saturated · 143%` is the status and the reason on one line, so a loud node costs no figure
-at all — and `isQuietStatus` already exists for the case where the word is not worth saying.
+**Status shares a row rather than taking one, where it has a row to share** _(built
+2026-09-09)_. `saturated · 143%` is the status and the reason on one line — the status takes
+the LABEL of the figure that is it, so a loud node says what it is in words and costs no
+figure at all. `STATUS_SHARES` in `node-figures.ts` is the table, and it is total over
+`NodeStatus` so a seventh status has to say which row it takes before it compiles.
+
+It matters because the other three status channels are all colour — the card's outline, the
+meter, and the badge disc — and hue alone is a three-luminance difference: against a
+deuteranope response `healthy` is 157 and `saturated` is 154. The word is what makes the
+state readable rather than merely present.
+
+The row's mark and its value colour follow the same decision rather than re-deriving it: the
+glyph resolves through `BY_STATUS` instead of `FIGURE_ICON`, so the row and the badge under
+the same card cannot show two shapes for one state, and the value wears the status colour.
+That colour rule replaced a predicate reading `row.label === "usage"` — the pairing written
+a second time, in one place only, which coloured a saturated node's usage and said nothing
+about a queueing node's backlog.
 
 Only two of the six statuses have a partner figure: `saturated` pairs with usage and
 `queueing` with the backlog, both of which `statusReading` already computes. `shedding`,
@@ -160,6 +202,13 @@ component hues is not a palette; category is what predicts behaviour, which is w
 should answer. `--status-down` is the one to watch, since violet and the storage mauve are
 the closest pair.
 
+**Four category hues, keyed on `ComponentDefinition.category`** — which tightened from a
+free `z.string()` to an enum on 2026-09-09 and cost no registry edit, because all nineteen
+components already declared exactly these four. A typo'd category used to become a component
+with no colour and no complaint; it is a load error a contributor sees now. It caught two
+invalid test fixtures on its first run, one of them a deliberately-broken component that was
+broken in a second, accidental way that masked the defect it exists to test.
+
 **What the crest costs the renderer**, all three named rather than discovered:
 
 - **Picking.** The crest is drawn ink outside `nodeBounds`, and a 58-unit mark is the most
@@ -174,8 +223,14 @@ the closest pair.
   than the other three.
 - **Framing.** `fitToDesign` unions node bounds, so a top-row node would sit closer to the
   viewport edge than it looks. One term in the bounds, not a new mechanism.
-- **Row spacing.** Holding at 120 is what removes this one. `layeredLayout` already reserves
-  the DRAWN extent rather than the card, so the crest's overhang has clearance to sit in.
+- **Row spacing.** `layeredLayout` already reserves the DRAWN extent rather than the card, so
+  it re-spaced itself when the extent grew. The AUTHORED starter layouts are hand-written
+  numbers and did not — see above.
+- **`facing`.** Recorded here and in `scope-board-ux.md` as a real cost, and measured as
+  none: the threshold moving 199 → 237 flips **0 of 30 edges** across the corpus. The
+  figures the note carried (175 → ~184) predated the 144-tall card. Left on the record
+  because the reasoning was right and the conclusion was not — the discontinuity is real,
+  and no board in the corpus sits on it.
 
 **What is still open**: whether the figure lookup keys on component id falling back to
 archetype rather than on archetype alone — today `storage.sql`, `storage.search`,

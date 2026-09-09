@@ -170,14 +170,54 @@ describe("what a card says when something is wrong", () => {
     expect(bodyRows(broken, "service")).toHaveLength(bodyRows(state(), "service").length);
   });
 
-  it("keeps the status out of the body entirely, and leads the badges with it", () => {
-    // It was a row, and it came out for the reason the faults did: the same word was already
-    // a disc under the card, so a card read `saturated` two lines above a badge saying
-    // exactly that. Hovering the disc gives the word AND what it means.
-    const saturated = state({ status: "saturated" });
+  it("lets the status SHARE the row of the figure it pairs with, costing none", () => {
+    /*
+     * **This asserted the status was out of the body entirely, until 2026-09-09.**
+     *
+     * It came out as its own ROW, for the reason the faults did: the word sat two lines
+     * above a badge saying exactly the same thing. What returns is not that row. The
+     * status takes the label of the figure that IS it — `saturated · 143%` rather than
+     * `usage 143%` — so the card gains a word and spends nothing, and the badge below is
+     * no longer a restatement but the same fact at a zoom where no digit is legible.
+     *
+     * The row count is what proves it costs nothing, which is why it is asserted beside
+     * the word rather than trusted.
+     */
+    const saturated = state({ status: "saturated", utilisation: 1.43 });
+    const rows = bodyRows(saturated, "service");
 
-    expect(bodyRows(saturated, "service").map((row) => row.status)).not.toContain("saturated");
+    expect(rows.map((row) => row.label)).toContain("saturated");
+    expect(rows.map((row) => row.label)).not.toContain("usage");
+    expect(rows).toHaveLength(bodyRows(state(), "service").length);
     expect(statusBadges(saturated)[0]?.status).toBe("saturated");
+  });
+
+  it("leaves the four statuses with no partner figure to the badges alone", () => {
+    /*
+     * `shedding`, `down`, `idle` and `healthy` pair with nothing, and the cost is stated
+     * where the rule is: the card's own words go quiet exactly when the node is in the
+     * worst trouble. Pinned so nobody re-derives the silence as a defect.
+     *
+     * `failing` is not a status at all — it is a separate axis a node carries WITH one —
+     * and it stays on the badge row for the same reason: pairing it with errors would
+     * reverse the move that took the error rows out of the body.
+     */
+    for (const status of ["shedding", "down", "idle", "healthy"] as const) {
+      const rows = bodyRows(state({ status, utilisation: 1.1 }), "service");
+
+      expect(rows.map((row) => row.status)).not.toContain(status);
+      expect(rows.map((row) => row.label)).toContain("usage");
+    }
+  });
+
+  it("takes the backlog row on a queue, not the usage one", () => {
+    // The other pairing, and the reason the rule is a table rather than a special case
+    // for `usage`: what a status IS in numbers depends on the status.
+    const rows = bodyRows(state({ status: "queueing", queueDepth: 4200 }), "queue");
+
+    expect(rows.map((row) => row.label)).toContain("queueing");
+    expect(rows.map((row) => row.label)).toContain("usage");
+    expect(rows.map((row) => row.label)).not.toContain("backlog");
   });
 
   it("marks a failing node whose status is still healthy", () => {

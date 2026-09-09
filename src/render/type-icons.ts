@@ -465,7 +465,18 @@ const FIGURE_ICON_SCALE: Record<string, number> = { held: 1.15 };
 export const iconScale = (radius: number, icon: ResolvedIcon): number =>
   ((radius * 2) / LUCIDE_VIEWBOX) * (icon.scale ?? 1);
 
-export const rowIcon = (row: { label: string }): ResolvedIcon | undefined => {
+/**
+ * The mark beside one body row.
+ *
+ * A row the STATUS has taken resolves through `BY_STATUS` rather than `FIGURE_ICON`,
+ * because its label is a state rather than a figure's name — `saturated`, not `usage`.
+ * That is also what keeps the row and the badge under the same card showing one shape
+ * for one state: both read this map.
+ */
+export const rowIcon = (row: { label: string; status?: NodeStatus }): ResolvedIcon | undefined => {
+  const taken = row.status === undefined ? undefined : BY_STATUS[row.status];
+  if (taken) return { name: taken.name, node: taken.node, colour: "canvas-label-dim" };
+
   const node = FIGURE_ICON[row.label];
   if (!node) return undefined;
 

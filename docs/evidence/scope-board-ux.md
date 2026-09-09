@@ -653,13 +653,41 @@ born with one.
 **Depends on 48** for the extent seam. **Size L**, and the review moved two sub-items up and
 found that one is not a face change at all.
 
-| #   | Work                                                               | Size                                     |
-| --- | ------------------------------------------------------------------ | ---------------------------------------- |
-| 1   | The crest: knockout, hit area, framing, and the top-port collision | L                                        |
-| 2   | Three figure slots, and the count onto the label line — ONE edit   | M                                        |
-| 3   | Status shares a row where it has one; the other four to the badges | S                                        |
-| 4   | Four category hues                                                 | S board-only, M if they reach the legend |
-| —   | The per-kind figure table                                          | **L, and split out — see below**         |
+| #   | Work                                                                   | Size                             |
+| --- | ---------------------------------------------------------------------- | -------------------------------- |
+| 1   | ~~The crest: knockout, hit area, framing, and the top-port collision~~ | **done 2026-09-09**              |
+| 2   | ~~Three figure slots, and the count onto the label line~~              | **dead — see below**             |
+| 3   | ~~Status shares a row where it has one; the other four to the badges~~ | **done 2026-09-09**              |
+| 4   | ~~Four category hues~~                                                 | **done 2026-09-09**              |
+| —   | The per-kind figure table                                              | **L, and split out — see below** |
+
+**Item 2 was already dead when the phase started.** It reads "three figure slots, and the
+count onto the label line — ONE edit", and `UI.md` reversed the count's move on 2026-09-07:
+row zero stays, `ROWS` stays 4, and the card's growth gave the crest its own clearance
+without touching the rows. The height throw passed untouched. What survived of "items 2 and
+3 are one edit" was item 3 alone, and it was genuinely not built — `bodyRows` carried no
+status at all.
+
+**The blocker this section records for item 1 costs nothing, and the one it does not is the
+one that bit** _(measured 2026-09-08)_. `facing` moving with the extent flips **0 of 30
+edges** across the corpus; its recorded figures (175 → ~184) predated the 144-tall card.
+What actually broke is that every authored starter fell from 41 units of clearance to 9,
+under N4's margin, the moment the card grew — the auto-layout re-spaced itself because it
+reserves `drawnNodeExtent()`, the hand-written YAML did not. All five are re-laid, and
+`tests/clearance.test.ts` now pins the shipped corpus against the rule. Its absence is why a
+41 → 9 drop passed 2,336 tests.
+
+**`archetype → category` being "not a function" is true and was not the obstacle.** The
+section proposes either an enum "touching all nineteen files" or a default. Neither was
+needed: the nineteen components already declare exactly the four categories `UI.md` names,
+so the enum was a one-line schema change with no registry edit at all.
+
+**The card is 192, and the height question was settled by the crest rather than against
+it.** 168 fits the name exactly and gives a half of 84, which only the finest rung divides —
+the state 120 was in. 192 gives 96, which is a rung. What made the taller card affordable is
+that the extent gains the crest's RISE and not its diameter, so sinking the disc (42 in, 16
+out) instead of hanging it (24 in, 34 out) bought back all but six units of the difference.
+`UI.md` Section 2 is canonical for it.
 
 **The margin pill is not where the count goes** _(decided 2026-09-07)_. It was built and
 removed, and `node-geometry.ts:205-215` records six placements with the reason each failed.
