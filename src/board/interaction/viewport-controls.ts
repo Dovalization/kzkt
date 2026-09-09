@@ -27,6 +27,7 @@ import {
   selectEdge,
 } from "@/board/store";
 
+import { carriedTo } from "./carry-nodes";
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
 import { dragTarget, nodeDragCommands } from "./drag-nodes";
@@ -522,18 +523,29 @@ export function attachViewportControls({
     const world = projector().unprojectGround(point);
     if (!world) return;
 
-    // By the world delta rather than snapping each node's centre to the
-    // cursor, so a node grabbed by its corner keeps that grip — and every
-    // dragged node keeps its own offset from the others.
+    /*
+     * The travel is measured from the GRAB, and the anchor never walks forward.
+     *
+     * By a world delta rather than snapping each card's centre to the cursor, so
+     * a card grabbed by its corner keeps that grip. From the grab rather than
+     * from last frame, so the selection stays rigid: a per-frame snapped delta
+     * rounds each card to its own nearest cell and converges them.
+     * `carry-nodes.ts` has the formula, its price, and the zero-delta trap.
+     */
+    const landing = carriedTo(
+      gesture,
+      { x: world.x - gesture.grabbedWorld.x, y: world.y - gesture.grabbedWorld.y },
+      interaction.getState().snapStep,
+    );
     const moves = nodeDragCommands(
       dragTarget(design.getState().design),
-      gesture.nodeIds,
-      { x: world.x - gesture.lastWorld.x, y: world.y - gesture.lastWorld.y },
+      landing,
       interaction.getState().snapStep,
       interaction.getState().keepsRoutesOnMove,
     );
-    // None mid-cell, which is the common case: leaving `lastWorld` where it is
-    // is what lets a slow drag accumulate until it crosses a boundary.
+    // None while the grabbed card is still in its own cell, which is the common
+    // case: the anchor stays at the grab, so a slow drag accumulates rather than
+    // losing each frame's few units to rounding.
     if (moves.length === 0) return;
 
     const label = moves.length > 1 ? "moved nodes" : "moved node";
@@ -541,7 +553,7 @@ export function attachViewportControls({
       coalesceKey: gesture.coalesceKey,
     });
 
-    interaction.getState().setGesture({ ...gesture, lastWorld: world, moved: true });
+    interaction.getState().setGesture({ ...gesture, moved: true });
   };
 
   /**

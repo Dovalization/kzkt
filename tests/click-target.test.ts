@@ -37,10 +37,17 @@ describe("clickOutcome — node target", () => {
     );
 
     expect(outcome.selection).toEqual(selectNodes(["left"]));
+    /*
+     * `origins` and `grabbed` rather than a running anchor, as of 2026-09-08:
+     * a carry measures its travel from the GRAB so the selection stays rigid.
+     * `carry-nodes.ts` has why a per-frame delta converged two cards.
+     */
     expect(outcome.gesture).toEqual({
       kind: "move",
       nodeIds: ["left"],
-      lastWorld: WORLD,
+      origins: new Map([["left", { x: 0, y: 0 }]]),
+      grabbed: "left",
+      grabbedWorld: WORLD,
       moved: false,
       coalesceKey: COALESCE_KEY,
     });

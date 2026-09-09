@@ -1,6 +1,6 @@
 import { groupById } from "kzkt/design/lookup";
 
-import { groupMemberNodeIds } from "@/board/layout";
+import { groupMemberNodeIds, resolvePositions } from "@/board/layout";
 import { selectGroup, selectNodes, toggledNode } from "@/board/store";
 
 import type { Point } from "@/board/projection";
@@ -67,6 +67,42 @@ export const selectionAfterClick = (
  * every node under it (recursively, through any nested group) via the same
  * multi-node `move` gesture a marquee selection already drives.
  */
+/**
+ * What a carry has to remember at the grab, so a selection stays rigid.
+ *
+ * Rigid needs each card's START, not its last frame — a per-frame snapped delta
+ * rounds each card to its own cell and converges them. `carry-nodes.ts` has the
+ * formula and its price.
+ *
+ * The reference card is the one NEAREST the grab, so the card the pointer is on
+ * follows the pointer exactly and everything else keeps its offset from it. For
+ * a node click that is the clicked card; for a group the pointer is on the panel
+ * and the nearest member is the closest thing to the same promise.
+ */
+const toCarry = (
+  design: Design,
+  nodeIds: readonly string[],
+  world: Point,
+): { origins: ReadonlyMap<string, Point>; grabbed: string } | undefined => {
+  const placed = resolvePositions(design);
+  const origins = new Map(
+    nodeIds.flatMap((nodeId) => {
+      const at = placed.get(nodeId);
+      return at ? [[nodeId, at] as const] : [];
+    }),
+  );
+
+  const grabbed = [...origins].reduce<{ id: string; away: number } | undefined>(
+    (nearest, [nodeId, at]) => {
+      const away = Math.hypot(at.x - world.x, at.y - world.y);
+      return nearest && nearest.away <= away ? nearest : { id: nodeId, away };
+    },
+    undefined,
+  );
+
+  return grabbed ? { origins, grabbed: grabbed.id } : undefined;
+};
+
 const groupClickOutcome = (
   selection: Selection,
   groupId: string,
@@ -78,11 +114,20 @@ const groupClickOutcome = (
   const members = group ? groupMemberNodeIds(design, group) : [];
   const isDraggable = group !== undefined && world !== null;
 
+  const carried = isDraggable && world ? toCarry(design, members, world) : undefined;
+
   return {
     selection,
     gesture:
-      isDraggable && world
-        ? { kind: "move", nodeIds: members, lastWorld: world, moved: false, coalesceKey }
+      carried && world
+        ? {
+            kind: "move",
+            nodeIds: members,
+            ...carried,
+            grabbedWorld: world,
+            moved: false,
+            coalesceKey,
+          }
         : undefined,
   };
 };
@@ -91,21 +136,19 @@ const groupClickOutcome = (
 const nodeClickOutcome = (
   selection: Selection,
   nodeId: string,
+  design: Design,
   world: Point | null,
   coalesceKey: string,
 ): ClickOutcome => {
   // A shift-click that just REMOVED the node has nothing left to drag.
   if (!selection.nodes.has(nodeId)) return { selection, gesture: undefined };
 
-  const gesture: Gesture | undefined = world
-    ? {
-        kind: "move",
-        nodeIds: [...selection.nodes],
-        lastWorld: world,
-        moved: false,
-        coalesceKey,
-      }
-    : undefined;
+  const nodeIds = [...selection.nodes];
+  const carried = world ? toCarry(design, nodeIds, world) : undefined;
+  const gesture: Gesture | undefined =
+    world && carried
+      ? { kind: "move", nodeIds, ...carried, grabbedWorld: world, moved: false, coalesceKey }
+      : undefined;
 
   return { selection, gesture };
 };
@@ -122,5 +165,5 @@ export function clickOutcome(
 
   return target.kind === "group"
     ? groupClickOutcome(next, target.groupId, design, world, coalesceKey)
-    : nodeClickOutcome(next, target.nodeId, world, coalesceKey);
+    : nodeClickOutcome(next, target.nodeId, design, world, coalesceKey);
 }

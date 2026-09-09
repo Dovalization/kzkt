@@ -359,46 +359,51 @@ describe("what a move does to a coordinate", () => {
  * This is what extracting `drag-nodes.ts` from `viewport-controls.ts` bought:
  * the interesting part of a drag is which frames produce a command and which do
  * not, and that was previously only reachable through a real pointer gesture.
+ *
+ * The travel arithmetic moved to `carry-nodes.ts` on 2026-09-08, so it is tested
+ * there — a landing map arrives here already decided, and what is left is which
+ * of those landings is worth a command.
  */
 describe("what one frame of a drag produces", () => {
   const dragging = dragTarget(design({ ...FLAT, second: { x: 0, y: 0 } }));
+  const landing = (entries: Record<string, { x: number; y: number }>) =>
+    new Map(Object.entries(entries));
 
-  /** Under and over the half-cell boundary, in steps rather than in pixels. */
-  const inside = GRID_STEP / 2 - 1;
-  const across = GRID_STEP / 2 + 1;
-
-  it("nothing at all while the cursor stays inside the cell", () => {
-    // The case that makes snapping work rather than merely tidy up after it.
-    // Emit here and `lastWorld` advances, so the node is left behind forever.
-    expect(nodeDragCommands(dragging, ["second"], { x: inside, y: -inside }, GRID_STEP)).toEqual(
-      [],
-    );
+  it("nothing at all for a card already where it is being put", () => {
+    // The common case mid-cell: `carriedTo` returns the same position it read,
+    // and a command that moves a node nowhere is an undo entry for nothing.
+    expect(nodeDragCommands(dragging, landing({ second: { x: 0, y: 0 } }), GRID_STEP)).toEqual([]);
   });
 
-  it("a move the moment the cursor crosses one", () => {
-    const [move] = nodeDragCommands(dragging, ["second"], { x: across, y: 0 }, GRID_STEP);
+  it("a move for a card whose landing is somewhere else", () => {
+    const [move] = nodeDragCommands(
+      dragging,
+      landing({ second: { x: GRID_STEP, y: 0 } }),
+      GRID_STEP,
+    );
 
     expect(move).toEqual({ op: "move", nodeId: "second", to: { x: GRID_STEP, y: 0 } });
   });
 
   it("moves the whole selection together, or none of it", () => {
-    // Every node takes the same delta and every node is on the same ladder, so
-    // they cross their boundaries on the same frame and keep their offsets.
+    // `carriedTo` lands every card or none, so the rigidity is upstream — what
+    // this pins is that nothing here splits a landing back up.
     const both = dragTarget(
       design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } }),
     );
+    const still = { second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } };
+    const over = {
+      second: { x: GRID_STEP, y: 0 },
+      third: { x: GRID_STEP * 5, y: GRID_STEP * 2 },
+    };
 
-    expect(
-      nodeDragCommands(both, ["second", "third"], { x: inside, y: 0 }, GRID_STEP),
-    ).toHaveLength(0);
-    expect(
-      nodeDragCommands(both, ["second", "third"], { x: across, y: 0 }, GRID_STEP),
-    ).toHaveLength(2);
+    expect(nodeDragCommands(both, landing(still), GRID_STEP)).toHaveLength(0);
+    expect(nodeDragCommands(both, landing(over), GRID_STEP)).toHaveLength(2);
   });
 
   it("skips a node it has no position for rather than inventing one", () => {
-    expect(nodeDragCommands(dragging, ["nobody"], { x: GRID_STEP * 2, y: 0 }, GRID_STEP)).toEqual(
-      [],
-    );
+    expect(
+      nodeDragCommands(dragging, landing({ nobody: { x: GRID_STEP * 2, y: 0 } }), GRID_STEP),
+    ).toEqual([]);
   });
 });

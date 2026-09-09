@@ -70,18 +70,30 @@ export type Gesture =
   | { kind: "idle" }
   | { kind: "pan"; lastScreen: Point }
   /**
-   * Dragging one or more nodes. `lastWorld` rather than `lastScreen`, because
-   * the whole point is that the nodes follow the ground under the cursor —
-   * the same reason `panCamera` is written as a world constraint.
+   * Carrying one or more cards. World rather than screen, because the whole
+   * point is that the cards follow the ground under the cursor — the same
+   * reason `panCamera` is written as a world constraint.
    *
-   * `nodeIds`, not a single id: grabbing a node that is already part of a
-   * multi-selection drags the whole selection, not just the one under the
-   * pointer — every id moves by the same world delta each frame.
+   * `nodeIds`, not a single id: grabbing a card already part of a
+   * multi-selection carries the whole selection rather than the one under the
+   * pointer.
+   *
+   * **Everything here is measured from the GRAB, not from last frame**
+   * _(2026-09-08)_. A per-frame delta snapped each card to its own nearest cell
+   * independently, so two cards at different phases converged — half a card
+   * width at the coarsest step, from a gesture that said "move these together".
+   * `origins` is what makes the selection rigid, and `grabbedWorld` is what the
+   * travel is measured against. `carry-nodes.ts` has the formula and its price.
    */
   | {
       kind: "move";
       nodeIds: readonly string[];
-      lastWorld: Point;
+      /** Where each carried card was at the grab. Rigid needs the start, not the last step. */
+      origins: ReadonlyMap<string, Point>;
+      /** The card under the pointer at the grab; its travel is the one the rest follow. */
+      grabbed: string;
+      /** The ground under the cursor at the grab, which every frame measures from. */
+      grabbedWorld: Point;
       moved: boolean;
       coalesceKey: string;
     }

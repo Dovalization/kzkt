@@ -1,6 +1,8 @@
 import { applyCommand } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
+import { snapPoint } from "@/board/grid";
+import { carriedTo, nudgedTo } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { NUDGE } from "@/board/interaction/keyboard-controls";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -36,8 +38,33 @@ const design = (): Design => ({
   layout: { api: { x: 96, y: 48 }, db: { x: 240, y: 48 } },
 });
 
-const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design()) =>
-  nodeDragCommands(dragTarget(from), nodeIds, { x: step.x * GRID, y: step.y * GRID }, GRID);
+/** A nudge, assembled exactly as `keyboard-controls` assembles one. */
+const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design()) => {
+  const target = dragTarget(from);
+  const settled = new Map(
+    [...target.positions].map(([nodeId, at]) => [nodeId, snapPoint(at, GRID)] as const),
+  );
+
+  return nodeDragCommands(
+    target,
+    nudgedTo(settled, nodeIds, { x: step.x * GRID, y: step.y * GRID }),
+    GRID,
+  );
+};
+
+/** A carry, assembled exactly as `viewport-controls` assembles one. */
+const carry = (nodeIds: string[], travel: { x: number; y: number }, from = design()) => {
+  const target = dragTarget(from);
+  const origins = new Map(
+    nodeIds.flatMap((nodeId) => {
+      const at = target.positions.get(nodeId);
+      return at ? [[nodeId, at] as const] : [];
+    }),
+  );
+  const grabbed = nodeIds[0] ?? "";
+
+  return nodeDragCommands(target, carriedTo({ origins, grabbed }, travel, GRID), GRID);
+};
 
 /** The one command a nudge of one node produces, or a failure that names itself. */
 const onlyCommand = (commands: readonly Command[]): Command => {
@@ -81,9 +108,7 @@ describe("nudging a selection", () => {
     const pushed = applyCommand(design(), onlyCommand(nudge(["api"], { x: 2, y: 3 }))).design;
     const dragged = applyCommand(
       design(),
-      onlyCommand(
-        nodeDragCommands(dragTarget(design()), ["api"], { x: 2 * GRID, y: 3 * GRID }, GRID),
-      ),
+      onlyCommand(carry(["api"], { x: 2 * GRID, y: 3 * GRID })),
     ).design;
 
     expect(pushed.layout?.api).toEqual(dragged.layout?.api);
@@ -149,9 +174,7 @@ describe("waypoints a move invalidates", () => {
   });
 
   const opsOf = (from: Design, nodeIds: string[]) =>
-    nodeDragCommands(dragTarget(from), nodeIds, { x: GRID, y: 0 }, GRID).map(
-      (command) => command.op,
-    );
+    carry(nodeIds, { x: GRID, y: 0 }, from).map((command) => command.op);
 
   it("drops them when an endpoint moves", () => {
     expect(opsOf(routed(), ["api"])).toContain("unsetEdgeRoute");
@@ -193,7 +216,7 @@ describe("waypoints a move invalidates", () => {
     };
 
     // `api` is the FROM end, so its side goes and `db`'s stays.
-    expect(nodeDragCommands(dragTarget(fixed), ["api"], { x: GRID, y: 0 }, GRID)).toContainEqual({
+    expect(carry(["api"], { x: GRID, y: 0 }, fixed)).toContainEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: { to: { side: "left" } },
@@ -209,9 +232,10 @@ describe("waypoints a move invalidates", () => {
       },
     };
 
-    expect(
-      nodeDragCommands(dragTarget(fixed), ["api", "db"], { x: GRID, y: 0 }, GRID),
-    ).toContainEqual({ op: "unsetEdgeRoute", edgeId: "api-db" });
+    expect(carry(["api", "db"], { x: GRID, y: 0 }, fixed)).toContainEqual({
+      op: "unsetEdgeRoute",
+      edgeId: "api-db",
+    });
   });
 
   it("leaves a drag on a board with no routes exactly as it was", () => {
@@ -220,7 +244,7 @@ describe("waypoints a move invalidates", () => {
   });
 
   it("names nothing at all when the move itself is a no-op", () => {
-    const commands = nodeDragCommands(dragTarget(routed()), ["api"], { x: 0, y: 0 }, GRID);
+    const commands = carry(["api"], { x: 0, y: 0 }, routed());
 
     expect(commands).toEqual([]);
   });
@@ -297,9 +321,16 @@ describe("keeping the bends somebody drew", () => {
   });
 
   const opsOf = (keepsRoutes: boolean) =>
-    nodeDragCommands(dragTarget(routed()), ["api"], { x: GRID, y: 0 }, GRID, keepsRoutes).map(
-      (command) => command.op,
-    );
+    nodeDragCommands(
+      dragTarget(routed()),
+      carriedTo(
+        { origins: new Map([["api", { x: 96, y: 48 }]]), grabbed: "api" },
+        { x: GRID, y: 0 },
+        GRID,
+      ),
+      GRID,
+      keepsRoutes,
+    ).map((command) => command.op);
 
   it("drops them by default", () => {
     expect(opsOf(false)).toContain("unsetEdgeRoute");

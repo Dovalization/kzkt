@@ -176,6 +176,21 @@ to crowd a board be the one that may.
 **48.4 and 49.1 want the same field** — a cumulative snapped delta on the gesture rather than
 `lastWorld`. They should be one change, which argues for pulling 48.4 into 49.
 
+**48.4's premise did not survive being measured _(2026-09-08)_.**
+`scope-node-placement.md` §2 blamed the per-frame snapped delta for a selection
+changing shape by half a step. Both rules give the same answer at every snap step: the old
+one normalised on its FIRST emitted frame and was exact afterwards, because once every card
+shares a phase a common delta moves them all identically. The deformation the audit measured
+is that first frame, and the settled decision below accepts it rather than removing it — so
+48.4 was already satisfied and folding it into 49 costs nothing, which is a different reason
+from the one given for folding it.
+
+What measuring from the grab actually buys is a landing that can be ASKED ABOUT before it is
+committed to. A per-frame delta exists only in the instant it is applied; a travel from the
+grab is a pure function of where the pointer is now, so one call answers "where would these
+cards land" for the ghost (item 3), for the clearance test (item 2) and for a refusal that
+keeps the card in hand (item 4). None of those can dispatch to find out.
+
 **Item 1's coordinate question is settled _(2026-09-08)_: normalise once at grab.** Each
 selected node's destination is `snapPoint(origin, step) + snappedDelta`, where `snappedDelta`
 is the grabbed node's snapped travel. The grid is uniform, so a snapped delta preserves every

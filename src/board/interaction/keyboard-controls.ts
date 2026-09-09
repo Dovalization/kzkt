@@ -1,5 +1,7 @@
 import { type DesignStore } from "kzkt/design/store";
 
+import { snapPoint } from "@/board/grid";
+import { nudgedTo } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { groupMemberNodeIds } from "@/board/layout";
 import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from "@/board/store";
@@ -307,10 +309,13 @@ export function attachKeyboardControls({
     const nodeIds = [...selection.nodes];
     if (nodeIds.length === 0) return;
 
+    const target = dragTarget(design.getState().design);
+    const settled = new Map(
+      [...target.positions].map(([nodeId, at]) => [nodeId, snapPoint(at, snapStep)] as const),
+    );
     const moves = nodeDragCommands(
-      dragTarget(design.getState().design),
-      nodeIds,
-      { x: step.x * snapStep, y: step.y * snapStep },
+      target,
+      nudgedTo(settled, nodeIds, { x: step.x * snapStep, y: step.y * snapStep }),
       snapStep,
       keepsRoutesOnMove,
     );

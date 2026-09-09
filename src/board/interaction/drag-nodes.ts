@@ -1,4 +1,4 @@
-import { snapPoint } from "@/board/grid";
+import { type snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
 import { clearEdgeRoute, releaseEdgeEnd } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
@@ -41,16 +41,13 @@ export interface DragTarget {
  */
 export function nodeDragCommands(
   target: DragTarget,
-  nodeIds: readonly string[],
-  delta: Point,
+  landing: ReadonlyMap<string, Point>,
   step: Parameters<typeof snapPoint>[1],
   keepsRoutes = false,
 ): Command[] {
-  const moves = nodeIds.flatMap((nodeId) => {
+  const moves = [...landing].flatMap(([nodeId, to]) => {
     const position = target.positions.get(nodeId);
     if (!position) return [];
-
-    const to = snapPoint({ x: position.x + delta.x, y: position.y + delta.y }, step);
     if (to.x === position.x && to.y === position.y) return [];
 
     return [moveTo(target.design, nodeId, to, step)];
@@ -58,7 +55,7 @@ export function nodeDragCommands(
 
   if (moves.length === 0 || keepsRoutes) return moves;
 
-  return [...moves, ...releasedRoutes(target.design, nodeIds)];
+  return [...moves, ...releasedRoutes(target.design, [...landing.keys()])];
 }
 
 /**
