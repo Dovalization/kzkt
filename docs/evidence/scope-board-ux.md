@@ -130,15 +130,15 @@ matching what the button does to them.
 **Depends on 48**, items 1, 2, 5 and 7: a rule the board's own arrange and grow gesture
 violate cannot be turned on.
 
-| #   | Work                                                                                       | Size           |
-| --- | ------------------------------------------------------------------------------------------ | -------------- |
-| 1   | A carried card: provisional design, move written on landing, gesture outliving the release | M              |
-| 2   | The clearance test                                                                         | S + a decision |
-| 3   | The ghost, above everything                                                                | XS             |
-| 4   | A refusal that keeps the card in hand and says why                                         | S              |
-| 5   | Escape returns the card and writes nothing                                                 | XS             |
-| 6   | The same rule for the palette drop and the grow click                                      | S              |
-| 7   | The splice makes room: its two neighbours move apart                                       | S              |
+| #   | Work                                                           | Size                     |
+| --- | -------------------------------------------------------------- | ------------------------ |
+| 1   | A carried card — landing, ghost, gesture outliving the release | **part done**, see below |
+| 2   | ~~The clearance test~~                                         | **done 2026-09-08**      |
+| 3   | The ghost, above everything                                    | XS                       |
+| 4   | A refusal that keeps the card in hand and says why             | S                        |
+| 5   | Escape returns the card and writes nothing                     | XS                       |
+| 6   | The same rule for the palette drop and the grow click          | S                        |
+| 7   | The splice makes room: its two neighbours move apart           | S                        |
 
 **The mechanism claim in the first draft was wrong.** `designWithPendingEnd` carries an edge
 set and routes, never positions; `renderEdges` takes positions from `byId`, built from
@@ -175,6 +175,12 @@ to crowd a board be the one that may.
 
 **48.4 and 49.1 want the same field** — a cumulative snapped delta on the gesture rather than
 `lastWorld`. They should be one change, which argues for pulling 48.4 into 49.
+
+**Item 1 is in three parts and one of them landed** _(2026-09-08, `4cd09e7`)_. The LANDING is
+built: a carry measures its travel from the grab, so where a selection would go is a pure
+function of where the pointer is now, which is what the ghost, the clearance test and the
+refusal all have to ask before anything is dispatched. What is not built is the provisional
+design pushed to the eight readers, and the gesture that outlives the release.
 
 **48.4's premise did not survive being measured _(2026-09-08)_.**
 `scope-node-placement.md` §2 blamed the per-frame snapped delta for a selection
