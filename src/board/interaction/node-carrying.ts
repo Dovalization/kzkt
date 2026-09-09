@@ -1,0 +1,90 @@
+import { crowdedBy } from "@/board/clearance";
+import { resolvePositions } from "@/board/layout";
+
+import { carriedTo } from "./carry-nodes";
+import { dragTarget, nodeDragCommands } from "./drag-nodes";
+
+import type { Point, Projector } from "@/board/projection";
+import type { CarryGesture, InteractionStore } from "@/board/store";
+import type { DesignStore } from "kzkt/design/store";
+
+/**
+ * Carrying cards the document already has, from the grab to the settle.
+ *
+ * Its own module for the reason `segment-drag.ts` is one: a self-contained
+ * gesture over two steps — what each frame changes, and what a release decides —
+ * and `viewport-controls` is at its line budget. It is the impure half;
+ * `carry-nodes.ts` beside it is the pure landing, and answers the same question
+ * for the renderer without a store to ask.
+ *
+ * A factory over the stores rather than free functions taking them, because both
+ * need the same set and the caller holds them once.
+ */
+export const nodeCarrying = ({
+  design,
+  interaction,
+  projector,
+  onRefused,
+}: {
+  design: DesignStore;
+  interaction: InteractionStore;
+  projector: () => Projector;
+  /** Said where the board can say things — a toast, not a console line. */
+  onRefused: (reason: string) => void;
+}) => {
+  /**
+   * A carry follows the ground under the cursor, and writes nothing.
+   *
+   * The travel is measured from the GRAB, and the anchor never walks forward: by
+   * a world delta rather than snapping each card's centre to the cursor, so a
+   * card grabbed by its corner keeps that grip. `carry-nodes.ts` has the
+   * formula, its price and the zero-delta trap; `settleCarry` is where it lands.
+   */
+  const dragNodes = (gesture: CarryGesture, point: Point) => {
+    const world = projector().unprojectGround(point);
+    if (!world) return;
+
+    const travel = { x: world.x - gesture.grabbedWorld.x, y: world.y - gesture.grabbedWorld.y };
+    if (travel.x === gesture.travel.x && travel.y === gesture.travel.y) return;
+
+    interaction.getState().setGesture({ ...gesture, travel });
+  };
+
+  /**
+   * Putting a carried selection down, or refusing to.
+   *
+   * **N4 asked of the gesture rather than of the document.** Nothing has moved
+   * yet — the board has been drawing the arrangement this drop WOULD leave — so
+   * a refusal is the cheapest thing there is: say why, and leave the cards in
+   * hand. The carry then outlives the pointer that started it, exactly as a
+   * component carried from the palette does, and the next click tries again.
+   *
+   * A carry that never left its own cell lands nothing and simply ends, which is
+   * what a plain click on a card is.
+   */
+  const settleCarry = (gesture: CarryGesture) => {
+    const document = design.getState().design;
+    const step = interaction.getState().snapStep;
+    const landing = carriedTo(gesture, gesture.travel, step);
+
+    if (landing.size > 0 && crowdedBy(resolvePositions(document), landing).length > 0) {
+      onRefused("No room there — that would land on another card. Try a clearer spot.");
+      return;
+    }
+
+    interaction.getState().setGesture({ kind: "idle" });
+
+    const moves = nodeDragCommands(
+      dragTarget(document),
+      landing,
+      step,
+      interaction.getState().keepsRoutesOnMove,
+    );
+    if (moves.length === 0) return;
+
+    const label = moves.length > 1 ? "moved nodes" : "moved node";
+    design.getState().dispatch({ op: "batch", label, commands: moves }, label);
+  };
+
+  return { dragNodes, settleCarry };
+};

@@ -51,7 +51,7 @@ export const toGhost = (
 };
 
 /**
- * How faint a carried component is.
+ * How faint a card in hand is.
  *
  * Enough that the grid and anything under it still read through — the point of
  * positioning by hand is to see what you are about to cover — and not so faint
@@ -63,23 +63,38 @@ export const toGhost = (
  * always had. The mark has to be legible to somebody looking for it, which is a
  * bar this board has already failed twice — see `PLACEMENT.md` E13.
  */
-const GHOST_ALPHA = 0.7;
+const HELD_ALPHA = 0.7;
 
 /**
- * A carried card, dimmed — and red where it cannot go.
+ * A card in hand, dimmed — and red where it cannot go.
  *
  * **Applied to the container rather than through the render path**, because
- * every function that draws part of a card would otherwise need a "this one is a
- * ghost" argument to say the same thing. One container per node, and both alpha
- * and tint composite the whole of it, card and glyphs together.
+ * every function that draws part of a card would otherwise need a "this one is
+ * in hand" argument to say the same thing. One container per node, and both
+ * alpha and tint composite the whole of it, card and glyphs together.
  *
  * **Red BEFORE the click rather than after it.** N4 asks for exactly that — "over
  * free space the ghost reads as placeable; over an occupied spot it reads as not,
  * before I let go rather than after" — and without it the only way to learn a
  * spot is refused is to click and read a toast, which is the finding-out-after
  * the rule exists to remove.
+ *
+ * **Every stage every frame, rather than only the held ones.** The stage pool
+ * keeps a container across gestures, so a card put down has to be told it is no
+ * longer in hand by somebody — and a sweep that always states both values cannot
+ * leave one behind the way a pair of set-it-and-clear-it calls can.
+ *
+ * The palette's ghost and a carried card get the SAME treatment, deliberately:
+ * a drag refused halfway across a board and a component refused out of the
+ * palette are one gesture arrived at from two directions, and Phase 49 is the
+ * phase that makes them one.
  */
-export const markGhost = (container: Container, isRefused: boolean): void => {
-  container.alpha = GHOST_ALPHA;
-  container.tint = isRefused ? PALETTE.error : 0xffffff;
+export const markHeld = (container: Container, held: Held | undefined): void => {
+  container.alpha = held ? HELD_ALPHA : 1;
+  container.tint = held?.isRefused === true ? PALETTE.error : 0xffffff;
 };
+
+/** A card in hand this frame, and whether the board would take it. */
+export interface Held {
+  isRefused: boolean;
+}

@@ -7,10 +7,19 @@ nodes:
   app: { component: compute.app_server, replicas: 1 }
   cache: { component: cache.redis, replicas: 1 }
 edges:
-  lb-app: { from: { node: lb, port: upstream }, to: { node: app, port: requests }, mode: sync, fanout: 1 }
-  app-cache: { from: { node: app, port: calls }, to: { node: cache, port: reads }, mode: sync, fanout: 1 }
-  client-lb: { from: { node: client, port: requests }, to: { node: lb, port: requests }, mode: sync, fanout: 1 }
-  app-sql: { from: { node: app, port: calls }, to: { node: sql, port: queries }, mode: sync, fanout: 1 }
+  lb-app:
+    { from: { node: lb, port: upstream }, to: { node: app, port: requests }, mode: sync, fanout: 1 }
+  app-cache:
+    { from: { node: app, port: calls }, to: { node: cache, port: reads }, mode: sync, fanout: 1 }
+  client-lb:
+    {
+      from: { node: client, port: requests },
+      to: { node: lb, port: requests },
+      mode: sync,
+      fanout: 1,
+    }
+  app-sql:
+    { from: { node: app, port: calls }, to: { node: sql, port: queries }, mode: sync, fanout: 1 }
 layout:
   sql: { x: 720, y: 0 }
   client: { x: -144, y: -120 }

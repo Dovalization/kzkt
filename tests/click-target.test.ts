@@ -22,7 +22,6 @@ const design = (): Design => ({
 });
 
 const WORLD = { x: 10, y: 20 };
-const COALESCE_KEY = "gesture-1";
 /** A board with no room, which is what every case below but the last group is. */
 
 describe("clickOutcome — node target", () => {
@@ -33,7 +32,6 @@ describe("clickOutcome — node target", () => {
       EMPTY_SELECTION,
       false,
       WORLD,
-      COALESCE_KEY,
     );
 
     expect(outcome.selection).toEqual(selectNodes(["left"]));
@@ -48,8 +46,7 @@ describe("clickOutcome — node target", () => {
       origins: new Map([["left", { x: 0, y: 0 }]]),
       grabbed: "left",
       grabbedWorld: WORLD,
-      moved: false,
-      coalesceKey: COALESCE_KEY,
+      travel: { x: 0, y: 0 },
     });
   });
 
@@ -61,7 +58,6 @@ describe("clickOutcome — node target", () => {
       selection,
       false,
       WORLD,
-      COALESCE_KEY,
     );
 
     expect(outcome.selection).toBe(selection);
@@ -78,7 +74,6 @@ describe("clickOutcome — node target", () => {
       selectNodes(["left"]),
       true,
       WORLD,
-      COALESCE_KEY,
     );
 
     expect([...outcome.selection.nodes].sort()).toEqual(["left", "right"]);
@@ -92,7 +87,6 @@ describe("clickOutcome — node target", () => {
       selectNodes(["left"]),
       true,
       WORLD,
-      COALESCE_KEY,
     );
 
     expect(outcome.selection.nodes.has("left")).toBe(false);
@@ -106,7 +100,6 @@ describe("clickOutcome — node target", () => {
       EMPTY_SELECTION,
       false,
       null,
-      COALESCE_KEY,
     );
 
     expect(outcome.gesture).toBeUndefined();
@@ -121,7 +114,6 @@ describe("clickOutcome — group target", () => {
       EMPTY_SELECTION,
       false,
       WORLD,
-      COALESCE_KEY,
     );
 
     expect(outcome.selection).toEqual(selectGroup("zone"));
@@ -138,7 +130,6 @@ describe("clickOutcome — group target", () => {
       EMPTY_SELECTION,
       false,
       null,
-      COALESCE_KEY,
     );
 
     expect(outcome.selection).toEqual(selectGroup("zone"));
@@ -155,7 +146,6 @@ describe("clickOutcome — group target", () => {
       EMPTY_SELECTION,
       false,
       WORLD,
-      COALESCE_KEY,
     );
 
     expect(outcome.selection).toEqual(selectGroup("ghost"));
@@ -172,7 +162,6 @@ describe("clickOutcome — group target", () => {
       EMPTY_SELECTION,
       false,
       WORLD,
-      COALESCE_KEY,
     );
 
     expect(outcome.selection).toEqual(selectGroup("ghost"));

@@ -342,27 +342,27 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 Measured in `docs/evidence/scope-edge-placement.md`, and in `scope-node-placement.md`
 where the row says `node`; the section is in brackets.
 
-| Story                   | Today                                                                                                                      |     |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- | --- |
-| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                                                             | ✗   |
-| E10                     | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4] | ~   |
-| E9                      | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                             | ✓   |
-| E9, E11                 | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                   | ✓   |
-| E11                     | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]        | ~   |
-| E10, N2                 | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]       | ~   |
-| N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                             | ~   |
-| E13                     | a fixed end is drawn exactly like an automatic one — there is no fixed-side mark [§3]                                      | ✗   |
-| E2                      | rewritten 2026-09-08 — the board chooses ONCE and then holds; every edge is born fixed [board-ux §4]                       | ✓   |
-| N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                | ✓   |
-| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                                                   | ✗   |
-| N4                      | every position is legal; the refusal rule is decided (per-pair, against the origin) and not built [board-ux §3]            | ✗   |
-| N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                           | ✓   |
-| N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                              | ✓   |
-| N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                                                | ✓   |
-| E13                     | open at M — a drawn board bends 1 edge in 7 against the corpus's 1 in 30, so the mark has a subject [board-ux §4]          | ✗   |
-| N4a                     | repair decided 2026-09-08 — normalise once at grab, then a snapped delta; not built [board-ux §3]                          | ✗   |
-| N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                        | ~   |
-| E1, E3, E7, E8, E14, N8 |                                                                                                                            | ✓   |
+| Story                   | Today                                                                                                                                       |     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| E5                      | drawing one edge redraws 1.6–2.0 existing ones, worst 5 [§2.3]                                                                              | ✗   |
+| E10                     | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                  | ~   |
+| E9                      | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                              | ✓   |
+| E9, E11                 | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                    | ✓   |
+| E11                     | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]                         | ~   |
+| E10, N2                 | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                        | ~   |
+| N6                      | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                              | ~   |
+| E13                     | a fixed end is drawn exactly like an automatic one — there is no fixed-side mark [§3]                                                       | ✗   |
+| E2                      | rewritten 2026-09-08 — the board chooses ONCE and then holds; every edge is born fixed [board-ux §4]                                        | ✓   |
+| N9                      | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                                 | ✓   |
+| E15                     | a vertical side compresses past four edges until the dots overlap [§2.3]                                                                    | ✗   |
+| N4                      | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3] | ✓   |
+| N2                      | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                                            | ✓   |
+| N4                      | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                                               | ✓   |
+| N9                      | fixed 2026-09-07 (`ead0177`) — both starters re-laid at 240                                                                                 | ✓   |
+| E13                     | open at M — a drawn board bends 1 edge in 7 against the corpus's 1 in 30, so the mark has a subject [board-ux §4]                           | ✗   |
+| N4a                     | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                          | ✓   |
+| N5                      | at most one untouched edge redrawn per nudge [§2.2]                                                                                         | ~   |
+| E1, E3, E7, E8, E14, N8 |                                                                                                                                             | ✓   |
 
 The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
 drop-on-a-dot fixed nothing on 104 of 109 dots (`a40720d`).
@@ -397,6 +397,15 @@ hide one.
    card is dragged, and this needs it written once, when the card lands. The board already
    draws from a provisional design while an edge end is in the air, so the mechanism is
    there.
+
+   **Built 2026-09-08, and the mechanism was not the one named above.**
+   `designWithPendingEnd` carries an edge set and routes, never positions, so it could not
+   carry a carried card's provisional change — which IS a position. What the carry pushes is
+   a whole provisional `Design`, and every reader that takes positions from one follows it
+   without being told a gesture is running: the edges on the carried card, the group panels,
+   the labels, the highlights. Drawing the carry above everything came free with it, because
+   `LayoutHint.layer` is a sidecar field and `placedNodes` already sorts by it for the
+   painter and the picker at once.
 
    **The margin is one grid step and it is measured on the drawn extent**, which is the half
    that ties this to the face redesign. Measuring the CARD would be simpler and would leave the board still looking

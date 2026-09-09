@@ -28,11 +28,10 @@ import {
   selectEdge,
 } from "@/board/store";
 
-import { carriedTo } from "./carry-nodes";
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
-import { dragTarget, nodeDragCommands } from "./drag-nodes";
 import { boardCursor, hoveredAt } from "./hover-target";
+import { nodeCarrying } from "./node-carrying";
 import { segmentDragging } from "./segment-drag";
 import { cameraAfterWheel } from "./wheel-camera";
 
@@ -328,6 +327,21 @@ export function attachViewportControls({
      * position; the ghost is a preview of one.
      */
     const held = interaction.getState().gesture;
+
+    /*
+     * A click while a REFUSED carry is still in hand tries to land it again.
+     *
+     * Ahead of the hit test for the reason a held component is: this click is
+     * about the cards already in hand, not about whatever they are hovering
+     * over. A carry only reaches a pointer-down at all after a release refused
+     * it, since the one that started it holds the button down.
+     */
+    if (held.kind === "move") {
+      event.preventDefault();
+      settleCarry(held);
+      return;
+    }
+
     if (held.kind === "node") {
       event.preventDefault();
 
@@ -515,8 +529,6 @@ export function attachViewportControls({
       selection,
       event.shiftKey,
       projector().unprojectGround(point),
-      // One key per gesture, so the whole drag is one history entry.
-      crypto.randomUUID(),
     );
     setSelection(outcome.selection);
     /*
@@ -541,7 +553,8 @@ export function attachViewportControls({
      * convention every CAD tool has, and a context menu mid-carry has nothing
      * to offer anyway.
      */
-    if (interaction.getState().gesture.kind === "node") {
+    const carrying = interaction.getState().gesture.kind;
+    if (carrying === "node" || carrying === "move") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
       return;
@@ -560,46 +573,6 @@ export function attachViewportControls({
       insideSelectionBracket(currentDesign, selection.nodes, projector().unprojectGround(point)),
     );
     if (next) setSelection(next);
-  };
-
-  const dragNodes = (
-    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "move" }>,
-    point: Point,
-  ) => {
-    const world = projector().unprojectGround(point);
-    if (!world) return;
-
-    /*
-     * The travel is measured from the GRAB, and the anchor never walks forward.
-     *
-     * By a world delta rather than snapping each card's centre to the cursor, so
-     * a card grabbed by its corner keeps that grip. From the grab rather than
-     * from last frame, so the selection stays rigid: a per-frame snapped delta
-     * rounds each card to its own nearest cell and converges them.
-     * `carry-nodes.ts` has the formula, its price, and the zero-delta trap.
-     */
-    const landing = carriedTo(
-      gesture,
-      { x: world.x - gesture.grabbedWorld.x, y: world.y - gesture.grabbedWorld.y },
-      interaction.getState().snapStep,
-    );
-    const moves = nodeDragCommands(
-      dragTarget(design.getState().design),
-      landing,
-      interaction.getState().snapStep,
-      interaction.getState().keepsRoutesOnMove,
-    );
-    // None while the grabbed card is still in its own cell, which is the common
-    // case: the anchor stays at the grab, so a slow drag accumulates rather than
-    // losing each frame's few units to rounding.
-    if (moves.length === 0) return;
-
-    const label = moves.length > 1 ? "moved nodes" : "moved node";
-    design.getState().dispatch({ op: "batch", label, commands: moves }, label, {
-      coalesceKey: gesture.coalesceKey,
-    });
-
-    interaction.getState().setGesture({ ...gesture, moved: true });
   };
 
   /**
@@ -889,6 +862,21 @@ export function attachViewportControls({
      */
     if (gesture.kind === "node") return;
 
+    /*
+     * A carried selection lands here, and a refused one stays in hand.
+     *
+     * The release is where a drag COMMITS, so it is also the first moment N4
+     * can be asked about a landing the reader has settled on. Refusing turns a
+     * button-held drag into a button-free carry — the palette's gesture, arrived
+     * at from the other direction — which is what makes "you cannot drop that
+     * there" a sentence the board can finish rather than an edit it silently
+     * undoes.
+     */
+    if (gesture.kind === "move") {
+      settleCarry(gesture);
+      return;
+    }
+
     if (gesture.kind === "bend") settleSegment(gesture);
 
     setGesture({ kind: "idle" });
@@ -917,6 +905,8 @@ export function attachViewportControls({
       groups: gesture.base.groups,
     });
   };
+
+  const { dragNodes, settleCarry } = nodeCarrying({ design, interaction, projector, onRefused });
 
   const { dragSegment, settleSegment } = segmentDragging({
     design,

@@ -1,7 +1,9 @@
 import { snapPoint } from "@/board/grid";
+import { placedNodes } from "@/board/layout";
 
 import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
+import type { Design, LayoutHint } from "kzkt/design/design";
 
 /**
  * A card in hand, and where it would land.
@@ -100,3 +102,56 @@ export const nudgedTo = (
       return origin ? [[nodeId, { x: origin.x + by.x, y: origin.y + by.y }] as const] : [];
     }),
   );
+
+/**
+ * The document as a carry would leave it, for the renderer to draw.
+ *
+ * **A whole `Design` rather than an overlay**, because a carried card's
+ * provisional change IS a position, and eight readers take positions from the
+ * design they are handed — edges, group panels, edge labels, highlights. Push
+ * the positions and every one of them follows for nothing. An overlay carrying
+ * only the carried ids would leave each edge attached to where its card used to
+ * be while the card itself floated away.
+ *
+ * **The carried cards paint in front, which is free rather than a second
+ * mechanism.** `LayoutHint.layer` already decides paint order and `placedNodes`
+ * already sorts by it for the painter and the picker at once, so lifting the
+ * carry above the highest layer in the design is a sidecar edit like the
+ * position beside it. They keep their own relative order rather than collapsing
+ * onto one layer, which is the same care `bringNodesToFront` takes.
+ *
+ * Nothing here reaches a command: the commit is built against the REAL design,
+ * so the lift lasts exactly as long as the gesture does.
+ */
+export const carriedDesign = (
+  design: Design,
+  landing: ReadonlyMap<string, Point>,
+  step: SnapStep,
+): Design => {
+  // In paint order, so a carry of several cards keeps the order it already had
+  // rather than being re-sorted by whatever the map iterates in.
+  const placed = placedNodes(design);
+  const carried = placed.flatMap(({ node }) => {
+    const at = landing.get(node.id);
+    return at ? [{ nodeId: node.id, at }] : [];
+  });
+  if (carried.length === 0) return design;
+
+  const top = placed.reduce(
+    (highest, { node }) => Math.max(highest, design.layout?.[node.id]?.layer ?? 0),
+    0,
+  );
+
+  return {
+    ...design,
+    layout: carried.reduce<Record<string, LayoutHint>>(
+      (layout, { nodeId, at }, index) => ({
+        ...layout,
+        // Snapped for the reason `moveTo` snaps: this is a preview of what the
+        // commit writes, and a preview off the ladder would jump on the drop.
+        [nodeId]: { ...layout[nodeId], ...snapPoint(at, step), layer: top + 1 + index },
+      }),
+      { ...design.layout },
+    ),
+  };
+};

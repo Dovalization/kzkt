@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
-import { carriedTo } from "@/board/interaction/carry-nodes";
+import { carriedDesign, carriedTo } from "@/board/interaction/carry-nodes";
 
 import type { Point } from "@/board/projection";
+import type { Design } from "kzkt/design/design";
 
 /**
  * Where a carried selection lands.
@@ -95,5 +96,68 @@ describe("what a carry does not do", () => {
     const again = carriedTo(held, { x: GRID_STEP * 2, y: 0 }, GRID_STEP);
 
     expect(once).toEqual(again);
+  });
+});
+
+/**
+ * The document as a carry would leave it — which is what the renderer draws,
+ * since a carry writes nothing until it lands.
+ */
+const design = (): Design => ({
+  schema: "sdc/design@1",
+  title: "Carrying",
+  nodes: [
+    { id: "api", component: "compute.app_server", replicas: 1 },
+    { id: "store", component: "storage.sql", replicas: 1 },
+    { id: "cache", component: "cache.memory", replicas: 1 },
+  ],
+  edges: [],
+  layout: { api: { x: 0, y: 0 }, store: { x: 480, y: 0 }, cache: { x: 0, y: 300, layer: 4 } },
+});
+
+describe("the design a carry provisionally leaves", () => {
+  it("moves the carried cards and leaves every other one alone", () => {
+    const shown = carriedDesign(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
+
+    expect(shown.layout?.api).toMatchObject({ x: 96, y: 48 });
+    expect(shown.layout?.store).toEqual({ x: 480, y: 0 });
+    // The document itself is untouched — nothing is written until it lands.
+    expect(design().layout?.api).toEqual({ x: 0, y: 0 });
+  });
+
+  it("lifts the carried cards above everything, whatever layer the board is on", () => {
+    const shown = carriedDesign(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
+    const lifted = shown.layout?.api?.layer;
+
+    // `cache` is on layer 4, so a carried card has to clear that and not merely
+    // clear zero.
+    expect(lifted).toBeGreaterThan(4);
+  });
+
+  it("keeps a multi-card carry in the paint order it already had", () => {
+    const shown = carriedDesign(
+      design(),
+      new Map([
+        ["cache", { x: 0, y: 600 }],
+        ["api", { x: 96, y: 48 }],
+      ]),
+      GRID_STEP,
+    );
+
+    // `api` is on layer 0 and `cache` on 4, so `cache` stays in front of it.
+    expect(shown.layout?.cache?.layer).toBeGreaterThan(shown.layout?.api?.layer ?? 0);
+  });
+
+  it("puts the landing on the ladder, so nothing jumps when the drop commits", () => {
+    const shown = carriedDesign(design(), new Map([["api", { x: 7, y: 19 }]]), GRID_STEP);
+
+    expect(shown.layout?.api).toMatchObject(snapPoint({ x: 7, y: 19 }, GRID_STEP));
+  });
+
+  it("hands back the design itself when nothing is carried", () => {
+    const document = design();
+
+    expect(carriedDesign(document, new Map(), GRID_STEP)).toBe(document);
+    expect(carriedDesign(document, new Map([["gone", { x: 0, y: 0 }]]), GRID_STEP)).toBe(document);
   });
 });

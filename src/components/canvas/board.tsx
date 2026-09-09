@@ -22,6 +22,7 @@ import {
   previewRoute,
 } from "@/board/edge-preview";
 import { candidateAnchors } from "@/board/edge-slots";
+import { carriedDesign, carriedTo } from "@/board/interaction/carry-nodes";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
@@ -49,6 +50,7 @@ import { ScenarioLog } from "./scenario-log";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
+import type { SnapStep } from "@/board/grid";
 import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Gesture, InteractionStore } from "@/board/store";
@@ -92,6 +94,38 @@ const heldComponent = (
 
 /** The id the ghost is judged under, matching the one the click uses. */
 const GHOST = "__placing__";
+
+/**
+ * What the board SHOWS while a selection is carried, which is not what the
+ * document says.
+ *
+ * A carry writes nothing until it lands, so the arrangement the drop would leave
+ * exists only here: the design is rebuilt with the carried cards at their
+ * landing and lifted above everything, and the eight readers that take positions
+ * from a design — edges, group panels, edge labels, highlights — follow it
+ * without knowing a gesture is running.
+ *
+ * `isRefused` is the same `crowdedBy` the release itself will ask, so the red
+ * the reader sees and the refusal they get cannot disagree.
+ */
+const carriedBoard = (
+  gesture: Gesture,
+  document: Design,
+  step: SnapStep,
+): Pick<BoardViewState, "design" | "carry"> => {
+  if (gesture.kind !== "move") return { design: document, carry: undefined };
+
+  const landing = carriedTo(gesture, gesture.travel, step);
+  if (landing.size === 0) return { design: document, carry: undefined };
+
+  return {
+    design: carriedDesign(document, landing, step),
+    carry: {
+      nodeIds: new Set(landing.keys()),
+      isRefused: crowdedBy(resolvePositions(document), landing).length > 0,
+    },
+  };
+};
 
 /**
  * Whether an END is looking for a side to land on.
@@ -656,6 +690,7 @@ export function Board() {
         mode: interaction.getState().mode,
         candidateNode: interaction.getState().candidateNode,
         placing: heldComponent(gesture, designStore.getState().design),
+        carry: undefined,
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
@@ -670,8 +705,25 @@ export function Board() {
     // see `writeSegmentIdsRef` above — the same path `criticalEdges` and every
     // other pushed value already took, rather than a second resolution this
     // subscription had to keep in step with theirs by hand.
+    /*
+     * The document as the board should draw it, which mid-carry is not the
+     * document.
+     *
+     * Composed on the way out rather than at either end, and that is the one
+     * thing this arrangement has to get right: a carry writes nothing until it
+     * lands, so anything that pushes the raw design while a gesture is running —
+     * an autosave settling, an undo, a solve arriving — would snap the carried
+     * cards back to their origins for a frame.
+     */
+    const showing = () =>
+      carriedBoard(
+        interaction.getState().gesture,
+        designStore.getState().design,
+        interaction.getState().snapStep,
+      );
+
     const unsubscribeDesign = designStore.subscribe((state, previous) => {
-      if (state.design !== previous.design) update({ design: state.design });
+      if (state.design !== previous.design) update(showing());
     });
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {
@@ -713,6 +765,7 @@ export function Board() {
         isHolding: isHolding(state.gesture),
         reconnecting: heldEdge(state.gesture),
         placing: heldComponent(state.gesture, designStore.getState().design),
+        ...showing(),
       });
     });
 

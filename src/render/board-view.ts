@@ -25,7 +25,7 @@ import { createPortFocus } from "./animation/port-focus";
 import { renderBoard } from "./board-layer";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { edgeBadges, renderEdges } from "./edge-layer";
-import { markGhost, toGhost } from "./ghost";
+import { GHOST_ID, type Held, markHeld, toGhost } from "./ghost";
 import {
   type AimedPort,
   type NodeStage,
@@ -216,6 +216,16 @@ export interface BoardViewState {
    * and would say less about the footprint being committed to.
    */
   placing: { component: string; at: Point; isRefused: boolean } | undefined;
+  /**
+   * Cards the document already has, in hand and drawn where they would land.
+   *
+   * The POSITIONS arrive in `design`, not here — a carry is pushed as a
+   * provisional document, so edges, group panels, labels and highlights all
+   * follow it for free. What is left is the pair of things a position cannot
+   * say: which cards are in the air, and whether the spot under them will take
+   * them.
+   */
+  carry: { nodeIds: ReadonlySet<string>; isRefused: boolean } | undefined;
   /**
    * Governs the two render modes. While this returns false the loop runs
    * strictly on demand with the ticker stopped; while it returns true the loop
@@ -411,6 +421,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     reconnecting: undefined,
     mode: "layout",
     placing: undefined,
+    carry: undefined,
     selection: new Set(),
     selectedEdges: new Set(),
     selectedGroups: new Set(),
@@ -708,10 +719,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the same thing. The stage is one container per node and alpha composites
      * the whole of it, card and glyphs together.
      */
-    if (ghost) {
-      const stage = nodeStages.get(ghost.id);
-      if (stage) markGhost(stage.container, loop.placing?.isRefused === true);
-    }
+    /** What this frame holds: the palette's ghost, or a selection off the board. */
+    const heldCard = (nodeId: string): Held | undefined => {
+      if (nodeId === GHOST_ID) return { isRefused: loop.placing?.isRefused === true };
+      return loop.carry?.nodeIds.has(nodeId) ? { isRefused: loop.carry.isRefused } : undefined;
+    };
+
+    for (const [nodeId, stage] of nodeStages) markHeld(stage.container, heldCard(nodeId));
 
     const typeIcon = typeIconResolver("canvas-label-dim");
     renderIcons(nodeStage, iconPool, renderables, (renderable) => {

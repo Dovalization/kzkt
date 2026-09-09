@@ -84,6 +84,13 @@ export type Gesture =
    * width at the coarsest step, from a gesture that said "move these together".
    * `origins` is what makes the selection rigid, and `grabbedWorld` is what the
    * travel is measured against. `carry-nodes.ts` has the formula and its price.
+   *
+   * **Nothing is written until it lands** _(2026-09-08)_, which is the rule the
+   * palette's carry and a held edge end already follow. It used to dispatch a
+   * coalesced batch every frame, and a document that already holds the overlap
+   * cannot refuse it: N4 asks the GESTURE, so the board draws the arrangement
+   * the drop would leave and commits it once. A carry outlives its pointer-up
+   * when the landing is refused — see `viewport-controls`.
    */
   | {
       kind: "move";
@@ -94,8 +101,14 @@ export type Gesture =
       grabbed: string;
       /** The ground under the cursor at the grab, which every frame measures from. */
       grabbedWorld: Point;
-      moved: boolean;
-      coalesceKey: string;
+      /**
+       * How far the ground under the cursor has travelled since the grab.
+       *
+       * The whole of what a frame changes, and what makes the landing a pure
+       * function of where the pointer is now — which the ghost, the clearance
+       * test and the refusal all have to ask before anything is dispatched.
+       */
+      travel: Point;
     }
   /**
    * A new edge in hand, pulled out of an output port. Held until release, which
@@ -222,6 +235,14 @@ export type Gesture =
        */
       base: Selection;
     };
+
+/**
+ * The carry on its own.
+ *
+ * Named because four handlers take one — the drag, the settle, the ghost and
+ * the provisional design — and each was spelling the same `Extract` by hand.
+ */
+export type CarryGesture = Extract<Gesture, { kind: "move" }>;
 
 /**
  * What is selected, split by kind rather than a bare id set.

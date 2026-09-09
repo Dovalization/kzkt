@@ -130,15 +130,18 @@ matching what the button does to them.
 **Depends on 48**, items 1, 2, 5 and 7: a rule the board's own arrange and grow gesture
 violate cannot be turned on.
 
-| #   | Work                                                           | Size                     |
-| --- | -------------------------------------------------------------- | ------------------------ |
-| 1   | A carried card — landing, ghost, gesture outliving the release | **part done**, see below |
-| 2   | ~~The clearance test~~                                         | **done 2026-09-08**      |
-| 3   | The ghost, above everything                                    | XS                       |
-| 4   | A refusal that keeps the card in hand and says why             | S                        |
-| 5   | Escape returns the card and writes nothing                     | XS                       |
-| 6   | The same rule for the palette drop and the grow click          | S                        |
-| 7   | The splice makes room: its two neighbours move apart           | S                        |
+| #   | Work                                                               | Size                |
+| --- | ------------------------------------------------------------------ | ------------------- |
+| 1   | ~~A carried card — landing, ghost, gesture outliving the release~~ | **done 2026-09-08** |
+| 2   | ~~The clearance test~~                                             | **done 2026-09-08** |
+| 3   | ~~The ghost, above everything~~                                    | **done 2026-09-08** |
+| 4   | ~~A refusal that keeps the card in hand and says why~~             | **done 2026-09-08** |
+| 5   | ~~Escape returns the card and writes nothing~~                     | **done 2026-09-08** |
+| 6   | ~~The same rule for the palette drop and the grow click~~          | **done 2026-09-08** |
+| 7   | ~~The splice makes room: its two neighbours move apart~~           | **done 2026-09-08** |
+
+**Phase 49 is closed** _(2026-09-08)_. What it bought, in one sentence: a card cannot be
+dropped on another, and the board says so before you let go rather than after.
 
 **The mechanism claim in the first draft was wrong.** `designWithPendingEnd` carries an edge
 set and routes, never positions; `renderEdges` takes positions from `byId`, built from
@@ -191,6 +194,32 @@ built: a carry measures its travel from the grab, so where a selection would go 
 function of where the pointer is now, which is what the ghost, the clearance test and the
 refusal all have to ask before anything is dispatched. What is not built is the provisional
 design pushed to the eight readers, and the gesture that outlives the release.
+
+**The other two landed the same day, and they cost one change each rather than the four
+branches the M was priced on.**
+
+The provisional design is `carriedDesign` in `carry-nodes.ts` — the document with the
+carried cards at their landing and lifted above the highest layer on the board — composed in
+`board.tsx` on the way out to the renderer. Composing it THERE rather than at either end is
+the part that has to be right: a carry writes nothing until it lands, so anything that
+pushes the raw design mid-gesture (an autosave settling, an undo, a solve arriving) would
+snap the cards back to their origins for a frame. Measured in the app: an edge on the
+carried card, its bend, its status disc, the selection handles and the group bracket all
+follow the ghost with nothing pushed but a design.
+
+The gesture that outlives the pointer-up is `settleCarry`, and it turned out to be ONE
+branch rather than four: the release, the free-carry click, the right-click abandon and
+Escape are each two lines because they all ask the same function. `nodeCarrying` is its own
+module on `segment-drag.ts`'s precedent — `viewport-controls` went 14 lines over its budget
+holding it, which is the budget doing exactly what it is for.
+
+**Two things fell out that were not in the estimate.** The per-frame dispatch is gone with
+it, so a drag no longer writes a coalesced batch every frame — which deletes `coalesceKey`
+and `moved` from the gesture, and means an autosave can no longer catch a design mid-drag.
+And the mark for a refused spot is now ONE function for both carries: the palette's ghost
+and a card off the board are dimmed and tinted by the same sweep, which is the phase's
+stated goal — "moving a card and placing one from the palette are the same act" — arrived
+at from the rendering side.
 
 **48.4's premise did not survive being measured _(2026-09-08)_.**
 `scope-node-placement.md` §2 blamed the per-frame snapped delta for a selection

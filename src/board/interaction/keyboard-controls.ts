@@ -403,6 +403,21 @@ export function attachKeyboardControls({
       }
     }
 
+    /*
+     * A carried selection takes Escape, and putting it back is doing nothing.
+     *
+     * The same rule a held edge end follows above: a carry writes nothing until
+     * it lands, so abandoning one leaves the document saying what it always
+     * said. It reaches a key at all because a refused release keeps the cards in
+     * hand — at which point Escape is the ONLY way out, since the pointer that
+     * would have ended the gesture already came up.
+     */
+    if (held.kind === "move" && event.key === "Escape") {
+      event.preventDefault();
+      interaction.getState().setGesture({ kind: "idle" });
+      return;
+    }
+
     if (held.kind === "node") {
       if (event.key === "Escape") {
         event.preventDefault();

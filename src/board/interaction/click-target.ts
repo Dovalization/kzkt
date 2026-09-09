@@ -108,7 +108,6 @@ const groupClickOutcome = (
   groupId: string,
   design: Design,
   world: Point | null,
-  coalesceKey: string,
 ): ClickOutcome => {
   const group = groupById(design, groupId);
   const members = group ? groupMemberNodeIds(design, group) : [];
@@ -125,8 +124,7 @@ const groupClickOutcome = (
             nodeIds: members,
             ...carried,
             grabbedWorld: world,
-            moved: false,
-            coalesceKey,
+            travel: { x: 0, y: 0 },
           }
         : undefined,
   };
@@ -138,7 +136,6 @@ const nodeClickOutcome = (
   nodeId: string,
   design: Design,
   world: Point | null,
-  coalesceKey: string,
 ): ClickOutcome => {
   // A shift-click that just REMOVED the node has nothing left to drag.
   if (!selection.nodes.has(nodeId)) return { selection, gesture: undefined };
@@ -147,7 +144,7 @@ const nodeClickOutcome = (
   const carried = world ? toCarry(design, nodeIds, world) : undefined;
   const gesture: Gesture | undefined =
     world && carried
-      ? { kind: "move", nodeIds, ...carried, grabbedWorld: world, moved: false, coalesceKey }
+      ? { kind: "move", nodeIds, ...carried, grabbedWorld: world, travel: { x: 0, y: 0 } }
       : undefined;
 
   return { selection, gesture };
@@ -159,11 +156,10 @@ export function clickOutcome(
   selection: Selection,
   shiftKey: boolean,
   world: Point | null,
-  coalesceKey: string,
 ): ClickOutcome {
   const next = selectionAfterClick(target, selection, shiftKey);
 
   return target.kind === "group"
-    ? groupClickOutcome(next, target.groupId, design, world, coalesceKey)
-    : nodeClickOutcome(next, target.nodeId, design, world, coalesceKey);
+    ? groupClickOutcome(next, target.groupId, design, world)
+    : nodeClickOutcome(next, target.nodeId, design, world);
 }
