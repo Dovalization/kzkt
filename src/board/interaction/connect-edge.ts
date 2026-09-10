@@ -1,5 +1,7 @@
+import { routeForNewEdge } from "@/board/release-route";
+
 import type { EdgeSide } from "@/board/picking";
-import type { Edge } from "kzkt/design/design";
+import type { Design, Edge } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -40,17 +42,6 @@ export interface Connection {
 }
 
 /**
- * The sides the router gives the new edge once it exists.
- *
- * A second argument rather than a field on `Connection`, because it is not part
- * of what the gesture asked for — it is what the board answers afterwards.
- */
-export interface SettledSides {
-  from: EdgeSide;
-  to: EdgeSide;
-}
-
-/**
  * The edge a connection adds, before anything is said about its route.
  *
  * Exported because the caller has to put it into a provisional design to find
@@ -66,55 +57,34 @@ export const connectedEdge = ({ edgeId, from, to, target }: Connection): Edge =>
 });
 
 /**
- * The edge default is FIXED, at the sides the router would have given it anyway.
+ * A new edge, and the route it is born with.
  *
- * **The default is inverted, as of 2026-09-08, and draw.io is the precedent.**
- * There a connection dropped on a shape's connection point is FIXED and one
- * dropped on the shape is FLOATING, and most connections end up fixed — which
- * is why they can afford to show the distinction only on a selected edge. Here
- * every edge floated, so a board re-routed itself whenever a neighbour moved,
- * and the reader had no way to ask which lines would hold.
+ * ADR-039's sentence, applied to both ends through `routeAfterRelease`. The end that was
+ * released is the reader's when it landed on a dot and the board's when it landed on a
+ * face. The end the drag started from is the board's — the side it was PULLED from is
+ * not a decision, which 51.2 measured (a top or bottom pull loses its side on 80% of
+ * the drops a hand can make) — and the board chooses it with the far end already
+ * settled, so the two ends agree with each other.
  *
- * Measured on the one hand-built board in the repository, sweeping every node
- * across a full pitch on both axes: all-floating flips a side 16 times and
- * all-fixed flips none, while the worst card cutting during a drag goes DOWN,
- * 576 to 516. Fixed wins on both counts at once. The authored starters say the
- * opposite about cutting — 18% worse — and they are the wrong instrument, which
- * `scope-edge-placement.md` says of itself: "every board a person draws has one
- * on nearly every edge."
- *
- * **This does not reverse 51.2's evidence, it sidesteps it.** What 51.2 removed
- * was a fixed side on the side you PULLED from, chosen before the drop point was known
- * — so a right-hand pull dropped to the left kept a side that disagreed with the
- * geometry, on 80% of the drops a hand could make. These sides are read AFTER
- * the release, off the resolved layout, so they agree with what the board draws
- * by construction. The rule 51.2 established still holds too: a release on a dot
- * is a statement, and it wins over the router's own pick for that end.
- *
- * **What it costs, and the audit already named it.** Nothing ages a fixed side out. A
- * side chosen while the target was to the left is still honoured after the
- * target is dragged to the right, and today the only repairs are a context-menu
- * row and an arrange. That was a footnote while one edge in thirty carried a
- * fixed side; every edge carries one now.
+ * **The board writes its own picks down.** Nothing ages them out except a move of the
+ * card they sit on. Measured on the one hand-built board here, all-floating flips a
+ * side 16 times over a sweep and all-written flips none, while card cutting during a
+ * drag goes DOWN, 576 to 516. `scope-board-ux.md` §4.
  */
-export function connectCommands(connection: Connection, settled: SettledSides): Command[] {
+export function connectCommands(
+  connection: Connection,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): Command[] {
   const { edgeId, to } = connection;
+  const edge = connectedEdge(connection);
+  const route = routeForNewEdge(design, components, edge, {
+    ...(to.side === undefined ? {} : { side: to.side }),
+    ...(to.slot === undefined ? {} : { slot: to.slot }),
+  });
 
   return [
-    { op: "addEdge", edge: connectedEdge(connection) },
-    {
-      op: "setEdgeRoute",
-      edgeId,
-      // A dot the reader let go on beats the router's pick for that end.
-      route: {
-        from: { side: settled.from },
-        to: {
-          side: to.side ?? settled.to,
-          // Only where the release named one. A drop on a card's face means "this side",
-          // and the router picks the port from where the far end sits.
-          ...(to.slot === undefined ? {} : { slot: to.slot }),
-        },
-      },
-    },
+    { op: "addEdge", edge },
+    ...(route ? [{ op: "setEdgeRoute" as const, edgeId, route }] : []),
   ];
 }

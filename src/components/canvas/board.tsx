@@ -212,7 +212,6 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
 const aimedAt = (
   toScreen: Point,
   design: Design,
-  lookup: EndpointLookup,
   projector: Projector,
   pending: Omit<PendingEnd, "onto">,
   candidateNode: string | undefined,
@@ -239,7 +238,7 @@ const aimedAt = (
   if (!anchor)
     return {
       toWorld: world,
-      provisional: designWithPendingEnd(design, pending),
+      provisional: designWithPendingEnd(design, components, pending),
       phantom: world,
     };
 
@@ -253,7 +252,7 @@ const aimedAt = (
       ...(anchor.slot === undefined ? {} : { slot: anchor.slot }),
     },
   };
-  const path = previewRoute(design, lookup, landed);
+  const path = previewRoute(design, components, landed);
 
   return {
     toWorld: anchor.point,
@@ -261,7 +260,7 @@ const aimedAt = (
     ...(path ? { path } : {}),
     // The board draws from this while it exists, so every edge on the two cards
     // either side of the drag moves to the slot the release will give it.
-    ...(path ? { provisional: designWithPendingEnd(design, landed) } : {}),
+    ...(path ? { provisional: designWithPendingEnd(design, components, landed) } : {}),
   };
 };
 
@@ -310,7 +309,6 @@ const aimingState = (
           ...aimedAt(
             gesture.toScreen,
             designDocument,
-            lookup,
             projector,
             {
               edgeId: undefined,
@@ -318,7 +316,6 @@ const aimingState = (
               anchor: {
                 node: gesture.fromNode,
                 port: gesture.fromPort,
-                side: gesture.fromSide,
               },
             },
             candidateNode,
@@ -333,7 +330,6 @@ const aimingState = (
             ...aimedAt(
               gesture.toScreen,
               designDocument,
-              lookup,
               projector,
               {
                 edgeId: gesture.edgeId,
@@ -341,7 +337,6 @@ const aimingState = (
                 anchor: {
                   node: gesture.anchorNode,
                   port: undefined,
-                  side: gesture.anchorSide,
                 },
               },
               candidateNode,
@@ -598,6 +593,7 @@ export function Board() {
                   onwardId: crypto.randomUUID(),
                   edge: split,
                   design: document,
+                  components,
                   at,
                   // The direction the line was travelling where it was dropped
                   // on, so the wire keeps flowing through the new card.

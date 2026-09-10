@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { previewRoute } from "@/board/edge-preview";
+import { designWithPendingEnd, previewRoute } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 
@@ -54,10 +54,10 @@ const lookupIn = (document: Design): EndpointLookup => {
 
 /** A new edge from `b`, offered at the sink's left — the side `a` already uses. */
 const ontoOccupiedSide = (document: Design) =>
-  previewRoute(document, lookupIn(document), {
+  previewRoute(document, REGISTRY, {
     edgeId: undefined,
     end: "to",
-    anchor: { node: "b", port: undefined, side: "right" },
+    anchor: { node: "b", port: undefined },
     onto: { node: "sink", side: "left" },
   });
 
@@ -93,10 +93,10 @@ describe("previewing where a pending edge would land", () => {
     const document = design();
 
     expect(
-      previewRoute(document, lookupIn(document), {
+      previewRoute(document, REGISTRY, {
         edgeId: "a-sink",
         end: "to",
-        anchor: { node: "a", port: undefined, side: "right" },
+        anchor: { node: "a", port: undefined },
         onto: { node: "a", side: "left" },
       }),
     ).toBeUndefined();
@@ -110,5 +110,60 @@ describe("previewing where a pending edge would land", () => {
     ontoOccupiedSide(document);
 
     expect(JSON.stringify(document)).toBe(before);
+  });
+});
+
+/**
+ * The preview and the release are one answer.
+ *
+ * Both came from `designWithPendingEnd` fixing the anchored end at the side the drag
+ * started from, which the release never did. A new edge pulled from a card's TOP dot was
+ * previewed leaving by the top and landed leaving by the facing side; and picking up one
+ * end re-derived the OTHER end's port for the whole drag. P2 and P10 in
+ * `scope-edge-model.md`; the route comes from `routeAfterRelease` now, on both paths.
+ */
+describe("what the preview shows is what the release writes", () => {
+  const sideBySide = (): Design => ({
+    schema: "sdc/design@1",
+    title: "Side by side",
+    nodes: [
+      { id: "a", component: "compute.app_server", replicas: 1 },
+      { id: "b", component: "compute.app_server", replicas: 1 },
+      { id: "c", component: "compute.app_server", replicas: 1 },
+    ],
+    edges: [],
+    layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 400, y: -300 } },
+  });
+
+  it("leaves a new edge by the facing side whichever dot it was pulled from", () => {
+    // The pull came from `a`'s top dot; `b` is to the right, so the line leaves by the right.
+    const document = sideBySide();
+    const provisional = designWithPendingEnd(document, REGISTRY, {
+      edgeId: undefined,
+      end: "to",
+      anchor: { node: "a", port: undefined },
+      onto: { node: "b", side: "left" },
+    });
+
+    expect(provisional.routes?.__kzkt_pending__?.from).toEqual({ side: "right" });
+  });
+
+  it("leaves the far end's pinned port exactly where the document has it", () => {
+    const document: Design = {
+      ...sideBySide(),
+      edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+      routes: { e: { from: { side: "right", slot: 0 }, to: { side: "left" } } },
+    };
+    const provisional = designWithPendingEnd(document, REGISTRY, {
+      edgeId: "e",
+      end: "to",
+      anchor: { node: "a", port: undefined },
+      onto: { node: "c", side: "left" },
+    });
+    const before = resolveEdgeAnchors(document, lookupIn(document)).get("e");
+    const during = resolveEdgeAnchors(provisional, lookupIn(provisional)).get("e");
+
+    expect(provisional.routes?.e?.from).toEqual({ side: "right", slot: 0 });
+    expect(during?.from).toEqual(before?.from);
   });
 });

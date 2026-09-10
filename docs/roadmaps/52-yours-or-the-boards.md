@@ -43,7 +43,7 @@ the source at the centre port, and rule 51.2 measured that out. `facing`, the la
 | 1    | ADR-039, and the docs that state the model                                             | done   |
 | 2    | `reverseEdge` swaps the route (P4)                                                     | done   |
 | 3    | Pins are fixed points, and a pinned dot is not offered (P1, P9)                        | done   |
-| 4    | One function decides what a release writes, and the preview calls it (P2, P3, P6, P10) |        |
+| 4    | One function decides what a release writes, and the preview calls it (P2, P3, P6, P10) | done   |
 | 5    | The move rule: the board's ends move, pins and bends stay (P5). The preference goes.   |        |
 | 6    | The mark and the panel say which end is which                                          |        |
 | 7    | Leftovers: one bend predicate, dead fields, stale docstrings                           |        |

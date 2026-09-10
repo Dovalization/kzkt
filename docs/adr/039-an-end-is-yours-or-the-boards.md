@@ -100,7 +100,7 @@ stub, the drawing hides that waypoint, and the document keeps it.
 
 ## Implementation notes
 
-`src/board/interaction/release-route.ts` is the one function. `connect-edge.ts`,
+`src/board/release-route.ts` is the one function. `connect-edge.ts`,
 `viewport-controls.ts` (`finishEdgeEnd`), `edge-preview.ts` and `place-node.ts` (the splice)
 call it. `drag-nodes.ts` `movedRoutes` is the move rule.
 

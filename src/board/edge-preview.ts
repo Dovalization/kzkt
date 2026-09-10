@@ -1,6 +1,7 @@
-import { type EndpointLookup, resolveEdgeAnchors } from "@/board/edge-anchors";
+import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
 import { pickAt } from "@/board/picking";
+import { routeAfterRelease, routeForNewEdge } from "@/board/release-route";
 
 import type { Point, Projector } from "@/board/projection";
 import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
@@ -49,8 +50,16 @@ export interface PendingEnd {
   edgeId: string | undefined;
   /** Which end is moving. A new edge always moves its `to`. */
   end: "from" | "to";
-  /** The end that stayed put — where a new edge would start. */
-  anchor: { node: string; port: string | undefined; side: EdgeSide };
+  /**
+   * The end that stayed put — where a new edge would start.
+   *
+   * Its node and port, and NOT its side. The preview used to fix the anchored end at
+   * the side the drag started from, and the release did not: a new edge pulled from a
+   * top dot was previewed leaving by the top and landed leaving by the facing side, and
+   * an end being re-pointed had its far end's port re-derived for the whole drag. The
+   * route comes from `routeAfterRelease` now, the same call the release makes.
+   */
+  anchor: { node: string; port: string | undefined };
   /**
    * Where the loose end is being offered, or nothing while it is over open
    * board — see `PENDING_TARGET`.
@@ -71,7 +80,11 @@ export interface PendingEnd {
  * comes back untouched: a preview that could change the document it previews is
  * one nobody can trust.
  */
-export const designWithPendingEnd = (design: Design, pending: PendingEnd): Design => {
+export const designWithPendingEnd = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  pending: PendingEnd,
+): Design => {
   const { edgeId, end, anchor } = pending;
   /*
    * Over open board the loose end lands on `PENDING_TARGET`, which is a place
@@ -79,7 +92,6 @@ export const designWithPendingEnd = (design: Design, pending: PendingEnd): Desig
    * and fixing one would fix an edge at a node that does not exist.
    */
   const onto = pending.onto ?? { node: PENDING_TARGET, side: undefined };
-  const other = end === "from" ? "to" : "from";
 
   const moved: Edge | undefined = edgeId
     ? design.edges.find((edge) => edge.id === edgeId)
@@ -96,39 +108,47 @@ export const designWithPendingEnd = (design: Design, pending: PendingEnd): Desig
       };
 
   /*
-   * Both sides fixed, because both are decided: the anchored end keeps the side
-   * it is already drawn on, and the loose end takes the anchor it is over. A
-   * preview that let the router re-choose either would jump as the pointer
-   * moved, which is the opposite of what a preview is for.
+   * The route the release will write, from the one function that decides it.
+   *
+   * Over a card, that is `routeAfterRelease` with the dot or the face the end is over.
+   * Over open board there is no card to choose a side from, so the held end is simply
+   * left to the router — its entry removed — and everything else on the edge, the far
+   * end's port included, stays exactly as the document has it.
    */
-  const route: EdgeRoute = {
-    ...design.routes?.[edge.id],
-    /*
-     * The PORT as well as the side, where the release named one.
-     *
-     * Without it the preview drew the line into whatever port the router picked for that
-     * side, whichever dot the pointer was over — so the reader could not see which of the
-     * five they were about to get until they let go, on a gesture whose whole new point
-     * is that they choose.
-     */
-    ...(onto.side
-      ? { [end]: { side: onto.side, ...(onto.slot === undefined ? {} : { slot: onto.slot }) } }
-      : {}),
-    [other]: { side: anchor.side },
-  };
+  const current: EdgeRoute = { ...design.routes?.[edge.id] };
+  const floated: EdgeRoute = { ...current };
+  delete floated[end];
+  const landing = pending.onto
+    ? {
+        ...(pending.onto.side === undefined ? {} : { side: pending.onto.side }),
+        ...(pending.onto.slot === undefined ? {} : { slot: pending.onto.slot }),
+      }
+    : undefined;
+  const route: EdgeRoute =
+    landing === undefined
+      ? floated
+      : moved
+        ? (routeAfterRelease(design, components, { edge, end, onto: landing }) ?? current)
+        : (routeForNewEdge(design, components, edge, landing) ?? current);
+  const routes = { ...design.routes };
+  if (route.from === undefined && route.to === undefined && route.via === undefined) {
+    delete routes[edge.id];
+  } else {
+    routes[edge.id] = route;
+  }
 
   return {
     ...design,
     edges: moved
       ? design.edges.map((each) => (each.id === edge.id ? edge : each))
       : [...design.edges, edge],
-    routes: { ...design.routes, [edge.id]: route },
+    ...(Object.keys(routes).length > 0 ? { routes } : {}),
   };
 };
 
 export const previewRoute = (
   design: Design,
-  lookup: EndpointLookup,
+  components: ReadonlyMap<string, ComponentDefinition>,
   pending: PendingEnd,
 ): Point[] | undefined => {
   // A self-loop is not a shape the router draws, and offering one as a preview
@@ -136,9 +156,9 @@ export const previewRoute = (
   // target to compare, and no route to draw either — the elbow takes over.
   if (!pending.onto || pending.onto.node === pending.anchor.node) return undefined;
 
-  const provisional = designWithPendingEnd(design, pending);
+  const provisional = designWithPendingEnd(design, components, pending);
   const id = pending.edgeId ?? PENDING_EDGE;
-  const attachment = resolveEdgeAnchors(provisional, lookup).get(id);
+  const attachment = documentEdgeAnchors(provisional, components).get(id);
 
   return attachment ? edgePath(attachment.from, attachment.to, attachment) : undefined;
 };

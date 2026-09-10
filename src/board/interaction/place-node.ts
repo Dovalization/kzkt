@@ -1,12 +1,15 @@
+import { applyCommands } from "kzkt/design/commands";
+
 import { spliceRoom } from "@/board/clearance";
 import { moveTo } from "@/board/interaction/move-command";
 import { resolvePositions } from "@/board/layout";
+import { routeAfterRelease } from "@/board/release-route";
 
 import type { SnapStep } from "@/board/grid";
 import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
-import type { Design, Edge, EdgeSide as Side } from "kzkt/design/design";
+import type { Design, Edge, EdgeRoute, EdgeSide as Side } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -162,8 +165,10 @@ export interface Splice {
   onwardId: string;
   /** The edge being split, as the document has it. */
   edge: Edge;
-  /** The document, for the route the split edge already carries. */
+  /** The document, for the route the split edge already carries and the board's picks. */
   design: Design | undefined;
+  /** The registry, which the board's picks are routed against. */
+  components: ReadonlyMap<string, ComponentDefinition>;
   /** Where the click was, in world coordinates and already on the grid. */
   at: Point;
   /** The ladder the neighbours are pushed onto when they move apart. */
@@ -183,6 +188,7 @@ export function spliceNodeCommands({
   onwardId,
   edge,
   design,
+  components,
   at,
   step,
   through,
@@ -203,56 +209,80 @@ export function spliceNodeCommands({
     ? spliceRoom(resolvePositions(design), at, [edge.from.node, edge.to.node], step)
     : new Map<string, Point>();
 
+  const added: Command = {
+    op: "addNode",
+    node: { id: nodeId, component: component.id, replicas: 1 },
+    layout: { x: at.x, y: at.y },
+  };
+  const patched: Command = {
+    op: "patchEdge",
+    edgeId,
+    patch: {
+      to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
+      mode: component.inboundEdgeMode ?? "sync",
+    },
+  };
+  const onward: Edge = {
+    id: onwardId,
+    from: { node: nodeId, ...(outbound ? { port: outbound } : {}) },
+    to: edge.to,
+    mode: edge.mode,
+    fanout: 1,
+  };
+
+  /*
+   * The two hops' ends, from the one function every release asks.
+   *
+   * The near hop keeps `A`'s end and its bend goes: the corridor it shaped ended at `B`,
+   * and this hop ends at `N`. The far hop keeps `B`'s end verbatim — a pin there is the
+   * reader's and `B` did not move. The two ends at `N` are the board's, at the sides the
+   * wire was flowing through where it was dropped on, or chosen from the geometry when
+   * the drop point said nothing. N3; ADR-039.
+   */
+  const routes = ((): Command[] => {
+    if (!design) {
+      return through
+        ? [
+            { op: "setEdgeRoute", edgeId, route: { to: { side: through.enters } } },
+            { op: "setEdgeRoute", edgeId: onwardId, route: { from: { side: through.leaves } } },
+          ]
+        : [];
+    }
+
+    const spliced = applyCommands(design, [added, patched, { op: "addEdge", edge: onward }]).design;
+    const nearEdge = spliced.edges.find((each) => each.id === edgeId);
+    if (!nearEdge) return [];
+
+    const nearRoute: EdgeRoute = { ...design.routes?.[edgeId] };
+    delete nearRoute.via;
+    const near = routeAfterRelease(
+      { ...spliced, routes: { ...spliced.routes, [edgeId]: nearRoute } },
+      components,
+      { edge: nearEdge, end: "to", onto: through ? { side: through.enters } : {} },
+    );
+    const far = routeAfterRelease(
+      {
+        ...spliced,
+        routes: {
+          ...spliced.routes,
+          ...(design.routes?.[edgeId]?.to ? { [onwardId]: { to: design.routes[edgeId].to } } : {}),
+        },
+      },
+      components,
+      { edge: onward, end: "from", onto: through ? { side: through.leaves } : {} },
+    );
+
+    return [
+      ...(near ? [{ op: "setEdgeRoute" as const, edgeId, route: near }] : []),
+      ...(far ? [{ op: "setEdgeRoute" as const, edgeId: onwardId, route: far }] : []),
+    ];
+  })();
+
   return [
     ...[...room].map<Command>(([moved, to]) => moveTo({ layout: design?.layout }, moved, to, step)),
-    {
-      op: "addNode",
-      node: { id: nodeId, component: component.id, replicas: 1 },
-      layout: { x: at.x, y: at.y },
-    },
-    {
-      op: "patchEdge",
-      edgeId,
-      patch: {
-        to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-        mode: component.inboundEdgeMode ?? "sync",
-      },
-    },
-    /*
-     * The wire keeps flowing the way it was.
-     *
-     * A node dropped on a downward segment is entered from the top and left from the
-     * bottom, because that is what the gesture looked like. Left to the router
-     * both sides are re-picked from where the neighbours now sit, which is
-     * correct by its own lights and nothing like what was asked for.
-     */
-    ...(through
-      ? [
-          {
-            op: "setEdgeRoute" as const,
-            edgeId,
-            route: { ...design?.routes?.[edgeId], to: { side: through.enters } },
-          },
-        ]
-      : []),
-    {
-      op: "addEdge",
-      edge: {
-        id: onwardId,
-        from: { node: nodeId, ...(outbound ? { port: outbound } : {}) },
-        to: edge.to,
-        mode: edge.mode,
-        fanout: 1,
-      },
-    },
-    ...(through
-      ? [
-          {
-            op: "setEdgeRoute" as const,
-            edgeId: onwardId,
-            route: { from: { side: through.leaves } },
-          },
-        ]
-      : []),
+    added,
+    patched,
+    { op: "addEdge", edge: onward },
+    ...routes,
   ];
 }

@@ -5,7 +5,7 @@ import { GRID_STEP } from "@/board/grid";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 
 import type { PlacementSource } from "@/board/store";
-import type { Edge, EdgeSide } from "kzkt/design/design";
+import type { Design, Edge, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
@@ -213,6 +213,7 @@ describe("splicing a component into an edge", () => {
       onwardId: "onward",
       edge: original,
       design: undefined,
+      components,
       at: { x: 96, y: 48 },
       step: GRID_STEP,
       through: undefined,
@@ -309,6 +310,7 @@ describe("the sides a splice fixes", () => {
       onwardId: "onward",
       edge: original,
       design: undefined,
+      components,
       at: { x: 96, y: 48 },
       step: GRID_STEP,
       through,
@@ -334,5 +336,83 @@ describe("the sides a splice fixes", () => {
     // Absent leaves both sides to the router, which is right when there is no
     // direction to preserve.
     expect(spliceThrough(undefined).some((command) => command.op === "setEdgeRoute")).toBe(false);
+  });
+});
+
+/**
+ * What the two hops keep of the route the split edge carried.
+ *
+ * `A`'s end and `B`'s end stay as they were — a pin on either is the reader's, and
+ * neither card moved. The bend does not: it shaped a corridor that ended at `B`, and the
+ * near hop ends at `N`. The two ends at `N` are the board's. N3; P6 in
+ * `scope-edge-model.md`; ADR-039.
+ */
+describe("the route a splice keeps", () => {
+  const document: Design = {
+    schema: "sdc/design@1",
+    title: "Split",
+    nodes: [
+      { id: "api", component: "compute.app_server", replicas: 1 },
+      { id: "db", component: "storage.sql", replicas: 1 },
+    ],
+    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+    layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
+    routes: {
+      "api-db": {
+        from: { side: "right", slot: 1 },
+        to: { side: "left", slot: 3 },
+        via: [{ x: 300, y: 120 }],
+      },
+    },
+  };
+  const edge = document.edges[0];
+  if (!edge) throw new Error("the fixture lost its edge");
+
+  const routesAfter = (through: { enters: EdgeSide; leaves: EdgeSide } | undefined) => {
+    const commands = spliceNodeCommands({
+      component: componentNamed("cache.redis"),
+      nodeId: "placed",
+      edgeId: "api-db",
+      onwardId: "onward",
+      edge,
+      design: document,
+      components,
+      at: { x: 300, y: 0 },
+      step: GRID_STEP,
+      through,
+    });
+    const route = (edgeId: string) => {
+      const written = commands.find(
+        (command) => command.op === "setEdgeRoute" && command.edgeId === edgeId,
+      );
+      return written?.op === "setEdgeRoute" ? written.route : undefined;
+    };
+
+    return { near: route("api-db"), far: route("onward") };
+  };
+
+  it("keeps A's pin on the near hop and B's pin on the far hop", () => {
+    const { near, far } = routesAfter({ enters: "left", leaves: "right" });
+
+    expect(near?.from).toEqual({ side: "right", slot: 1 });
+    expect(far?.to).toEqual({ side: "left", slot: 3 });
+  });
+
+  it("gives the two ends at the new card to the board, at the sides the wire was flowing", () => {
+    const { near, far } = routesAfter({ enters: "left", leaves: "right" });
+
+    expect(near?.to).toEqual({ side: "left" });
+    expect(far?.from).toEqual({ side: "right" });
+  });
+
+  it("drops the bend, whose corridor ended at the far card", () => {
+    expect(routesAfter({ enters: "left", leaves: "right" }).near?.via).toBeUndefined();
+  });
+
+  it("chooses the sides at the new card from the geometry when the drop point says nothing", () => {
+    const { near, far } = routesAfter(undefined);
+
+    expect(near?.to).toEqual({ side: "left" });
+    expect(far?.from).toEqual({ side: "right" });
   });
 });

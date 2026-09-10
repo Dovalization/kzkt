@@ -9,8 +9,7 @@ import { candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
 import { hoveredNodeId, sameHovered } from "@/board/hovered";
-import { connectCommands, connectedEdge } from "@/board/interaction/connect-edge";
-import { fixEdgeSide } from "@/board/interaction/route-commands";
+import { connectCommands } from "@/board/interaction/connect-edge";
 import { resolvePositions } from "@/board/layout";
 import {
   boardShowing,
@@ -21,6 +20,7 @@ import {
   toScreenRect,
 } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
+import { routeAfterRelease } from "@/board/release-route";
 import {
   EMPTY_SELECTION,
   type InteractionStore,
@@ -255,25 +255,11 @@ export function attachViewportControls({
       target: target ? components.get(target.component) : undefined,
     };
 
-    /*
-     * The sides the router gives the edge once it EXISTS.
-     *
-     * The edge default is fixed, and the sides it is fixed to have to be the ones it
-     * would have taken anyway — otherwise connecting would move the line. So the
-     * edge goes into a provisional document, the router answers, and the answer
-     * is written down. `connect-edge.ts` has why the default is this way round.
-     */
-    const provisional = { ...document, edges: [...document.edges, connectedEdge(connection)] };
-    const attachment = documentEdgeAnchors(provisional, components).get(connection.edgeId);
-
     design.getState().dispatch(
       {
         op: "batch",
         label: "connected",
-        commands: connectCommands(connection, {
-          from: attachment?.fromSide ?? "right",
-          to: attachment?.toSide ?? "left",
-        }),
+        commands: connectCommands(connection, document, components),
       },
       "connected",
     );
@@ -823,12 +809,21 @@ export function attachViewportControls({
     const slot = target.kind === "port" ? target.slot : undefined;
 
     const hasMovedNode = edge[gesture.end].node !== targetNode;
-    const pinned = document.routes?.[gesture.edgeId]?.[gesture.end];
-    // Dropped on the node it already sits on, and on the port it already holds: nothing
-    // was asked for, so nothing is written.
-    if (!hasMovedNode && (!side || (pinned?.side === side && pinned.slot === slot))) return;
-
-    const fixed = side ? fixEdgeSide(document, gesture.edgeId, gesture.end, side, slot) : undefined;
+    /*
+     * What the end carries now, from the one function the preview also asked. A dot is
+     * the reader's port; a face hands the end to the board, which chooses for the card it
+     * landed on — so nothing chosen for the old card survives a re-point. Dropped back
+     * on the port it came from, the answer is nothing, and nothing is written.
+     */
+    const route = routeAfterRelease(document, components, {
+      edge: { ...edge, [gesture.end]: { node: targetNode } },
+      end: gesture.end,
+      onto: {
+        ...(side === undefined ? {} : { side }),
+        ...(slot === undefined ? {} : { slot }),
+      },
+    });
+    if (!hasMovedNode && !route) return;
 
     /*
      * One batch, so a re-point and the side it landed on are one undo — and so
@@ -849,7 +844,7 @@ export function attachViewportControls({
                 },
               ]
             : []),
-          ...(fixed ? [fixed.command] : []),
+          ...(route ? [{ op: "setEdgeRoute" as const, edgeId: gesture.edgeId, route }] : []),
         ],
       },
       label,

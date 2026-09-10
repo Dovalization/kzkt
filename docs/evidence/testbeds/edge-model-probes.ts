@@ -14,7 +14,7 @@ import { edgePath } from "@/board/edge-geometry";
 import { alignedSlots } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeDragCommands, dragTarget } from "@/board/interaction/drag-nodes";
-import { connectCommands, connectedEdge } from "@/board/interaction/connect-edge";
+import { connectCommands } from "@/board/interaction/connect-edge";
 import { spliceNodeCommands } from "@/board/interaction/place-node";
 import { fixEdgeSide } from "@/board/interaction/route-commands";
 import { flowThrough } from "@/board/edge-geometry";
@@ -74,10 +74,10 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
   });
   // Pull from a's TOP dot, drop on b's face.
-  const pending = designWithPendingEnd(d, {
+  const pending = designWithPendingEnd(d, components, {
     edgeId: undefined,
     end: "to",
-    anchor: { node: "a", port: "http", side: "top" },
+    anchor: { node: "a", port: "http" },
     onto: { node: "b", side: "left" },
   });
   const previewed = anchors(pending).get(PENDING_EDGE)!;
@@ -87,13 +87,7 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
     to: { node: "b", port: undefined, side: "left" as const, slot: undefined },
     target: undefined,
   };
-  const provisional = { ...d, edges: [...d.edges, connectedEdge(connection)] };
-  const settled = anchors(provisional).get("n1")!;
-  const landed = applyCommands(
-    d,
-    connectCommands(connection, { from: settled.fromSide, to: settled.toSide }),
-    "x",
-  ).design;
+  const landed = applyCommands(d, connectCommands(connection, d, components), "x").design;
   console.log(
     `preview leaves by ${previewed.fromSide}; release leaves by ${anchors(landed).get("n1")!.fromSide}`,
   );
@@ -175,6 +169,7 @@ console.log("\n== P6. splice keeps the split edge's via and overwrites the far e
     onwardId: "e2",
     edge: d.edges[0]!,
     design: d,
+    components,
     at: { x: 300, y: 0 },
     step: 24,
     through,
@@ -246,10 +241,10 @@ console.log("\n== P10. re-pointing an end: does the PREVIEW move the far end's p
     routes: { e: { from: { side: "right", slot: 0 }, to: { side: "left" } } },
   });
   const doc = anchors(d).get("e")!;
-  const pending = designWithPendingEnd(d, {
+  const pending = designWithPendingEnd(d, components, {
     edgeId: "e",
     end: "to",
-    anchor: { node: "a", port: undefined, side: doc.fromSide },
+    anchor: { node: "a", port: undefined },
     onto: { node: "c", side: "left" },
   });
   const pre = anchors(pending).get("e")!;

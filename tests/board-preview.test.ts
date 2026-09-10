@@ -195,7 +195,7 @@ describe("the dots on the card being aimed at", () => {
   const landed = {
     edgeId: undefined,
     end: "to" as const,
-    anchor: { node: "api", port: "calls", side: "right" as const },
+    anchor: { node: "api", port: "calls" },
     onto: { node: "queue", side: "left" as const },
   };
 
@@ -217,7 +217,7 @@ describe("the dots on the card being aimed at", () => {
      * produced — and it is containment now, because the card offers ports the drop did
      * not happen to take.
      */
-    const provisional = designWithPendingEnd(receiving, landed);
+    const provisional = designWithPendingEnd(receiving, REGISTRY, landed);
     const arriving = [...resolveEdgeAnchors(provisional, lookupIn(provisional)).values()]
       .filter((attachment) => attachment.toSide === "left")
       .map((attachment) => attachment.to.y);
@@ -237,7 +237,7 @@ describe("the dots on the card being aimed at", () => {
      * which is what the witness was there to catch and what now cannot happen.
      */
     expect(leftSlots(receiving)).toHaveLength(5);
-    expect(leftSlots(designWithPendingEnd(receiving, landed))).toHaveLength(5);
+    expect(leftSlots(designWithPendingEnd(receiving, REGISTRY, landed))).toHaveLength(5);
   });
 
   it("routes the preview to every dot the release resolves", () => {
@@ -382,10 +382,10 @@ describe("the card a drag started from", () => {
     layout: { client: { x: 0, y: 0 }, lb: { x: 500, y: 120 }, cdn: { x: 500, y: -120 } },
   };
 
-  const dragging = designWithPendingEnd(pulling, {
+  const dragging = designWithPendingEnd(pulling, REGISTRY, {
     edgeId: undefined,
     end: "to",
-    anchor: { node: "client", port: "calls", side: "right" },
+    anchor: { node: "client", port: "calls" },
   });
 
   /** The lookup the renderer uses, which answers for the loose end's place. */
@@ -435,13 +435,15 @@ describe("the card a drag started from", () => {
     for (const at of landed) expect(dots).toContain(at);
   });
 
-  it("fixes the anchored side and leaves the loose end's to the router", () => {
-    // There is no card at the other end yet, so a fixed side there would pin an edge
-    // at a node that does not exist.
-    const route = dragging.routes?.__kzkt_pending__;
-
-    expect(route?.from?.side).toBe("right");
-    expect(route?.to).toBeUndefined();
+  it("writes no route while the loose end is over open board", () => {
+    /*
+     * There is no card at the other end yet, so there is nothing to choose a side
+     * against: both ends are the router's until the end finds a card, and the release
+     * writes the board's picks for both. The source end used to be fixed here at the
+     * side the drag started from, which the release never wrote — P2 in
+     * `scope-edge-model.md`.
+     */
+    expect(dragging.routes?.__kzkt_pending__).toBeUndefined();
   });
 });
 
