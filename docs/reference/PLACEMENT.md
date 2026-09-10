@@ -89,10 +89,9 @@ where I dropped it.**
 - The line keeps flowing the way it did: the node is entered from the side the line
   arrived by and left from the side it was heading.
 - Neither `A` nor `B` moves.
-- `A`'s end and `B`'s end keep what they had: a port either of them chose stays chosen on the
-  hop that still touches that card. The bend `A → B` carried does not survive, because the
-  corridor it shaped no longer exists — it ended at `B`, and the near hop ends at `N`.
-  _(2026-09-10, ADR-039; P6 in `scope-edge-model.md`.)_
+- `A`'s end and `B`'s end keep what they had. A pin on either card stays on the hop that
+  still touches that card. The bend on `A → B` does not survive. Its corridor ended at `B`,
+  and the near hop now ends at `N`. _(2026-09-10, ADR-039. P6 in `scope-edge-model.md`.)_
 
 **N4. Cards do not end up on top of each other, and the board prevents it rather than
 tidying up afterwards.**
@@ -195,14 +194,16 @@ tidying up afterwards.**
 
 **N8. Moving a card re-attaches its OWN edges, and touches nobody else's.**
 
-- The board's ends on the card I moved are re-picked. A port I chose on it stays where I put
-  it: I chose that, the board did not.
-- The far end of each of those edges keeps everything, side and port. That card did not move.
-- A bend I placed stays where it is (E9). When both cards move together, it moves with them.
+- The board chooses again for its own ends on the card I moved. A pin on that card stays
+  where I put it. I chose that port, and the board did not.
+- The far end of each of those edges keeps its side and its port. That card did not move.
+- A bend I placed stays where it is (E9). When both cards move together, the bend moves
+  with them.
 
-_(Restated 2026-09-10, ADR-039. It read "the ends on the card I moved go back to automatic"
-and "a bend … goes with them" — right while every end was the board's, and wrong the moment a
-dot could name a port: a drag undid the one thing on the board the reader did on purpose.)_
+_(Restated 2026-09-10, ADR-039. The story said "the ends on the card I moved go back to
+automatic" and "a bend goes with them". That was correct while every end was the board's.
+The story became wrong when a dot could name a port. A drag then removed the one thing on the board
+that the reader did on purpose.)_
 
 _(Reversed 2026-09-08. It read "a side I fixed survives the move (P2)", which was right
 while a fixed side meant somebody had chosen it. E2's inversion made fixed the default,
@@ -232,9 +233,10 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 
 **E2. Dropping on a card's FACE means "connect these two, you choose where — once".**
 
-- That end is the board's: it picks the side and the port from where the other card sits,
-  writes the side down, and re-picks only when the card that end sits on moves (N8). Never
-  when the other card moves, never when a neighbour arrives. _(Restated 2026-09-10, ADR-039.)_
+- That end is the board's. The board chooses the side and the port from the position of the
+  other card, and writes the side down. It chooses again when the card under that end moves
+  (N8). It does not choose again when the other card moves, or when a neighbour arrives.
+  _(Restated 2026-09-10, ADR-039.)_
 - _(Reversed 2026-09-08. It used to mean the board went on choosing for ever. Measured on
   the one hand-built board here, all-floating flips a side 16 times over a full sweep and
   all-fixed flips none, while the worst card cutting during a drag goes DOWN. draw.io is
@@ -243,12 +245,12 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 
 **E3. Dropping on a specific DOT means "connect them HERE, not wherever you would have".**
 
-- That end is yours: it attaches at that dot and stays there through every edit — the cards
-  moving, an arrange outside it, a neighbour arriving — until I pick that end up again. A port
-  I chose is never re-picked by the board. _(2026-09-10, ADR-039: it used to be released when
-  its own card moved.)_
-- It beats the port the board would have chosen for that end, and it is the one thing on the
-  board that outranks a move. A neighbour cannot take it either (P1 in `scope-edge-model.md`).
+- That end is yours. It attaches at that dot and stays there through every edit: a card
+  move, an arrange outside it, or a new neighbour. It stays until I pick that end up again.
+  The board never chooses a pin again. _(2026-09-10, ADR-039. Before, a move of its own card
+  released it.)_
+- The pin beats the port that the board prefers for that end. A pin is the one thing on
+  the board that a move does not change. A neighbour cannot take it (P1 in `scope-edge-model.md`).
 - The other end is untouched: dropping precisely at one end is not a statement about the
   other.
 - The dot is a big enough target that I hit the one I am looking at, at the zoom I am
@@ -266,10 +268,11 @@ starters and cannot flip an edge on a card nobody touched, because it never look
   between two cards I did not touch.
 - This is the sharpest instance of P1, because I am looking at the line I just drew and
   not at the ones behind it.
-- What it may do, and does: the stub of an edge already on that side grows by one lane when
-  the new one sorts ahead of it, so its first corner moves by 12 units. The port holds still
-  and the corner does not. That is the nesting's price — a fan without it reads as a comb —
-  and it is the one thing in `scope-edge-model.md` §2 left as it is. _(Stated 2026-09-10; P7.)_
+- One thing it can do, and does. When the new edge sorts before an edge already on that
+  side, the stub of the old edge grows by one lane. Its first corner then moves by 12 units.
+  The port holds still. The corner does not. The corner move is the price of the stub
+  nesting. Without the nesting, a fan of edges reads as a comb. The corner move is the one
+  item in `scope-edge-model.md` §2 that stays as it is. _(Stated 2026-09-10. P7.)_
 
 **E6. I can connect two cards more than once, and tell the two lines apart.**
 
@@ -281,11 +284,10 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 **E7. I pick up an end and put it somewhere else, and only that end moves.**
 
 - The other end stays exactly where it is, on the side it was on.
-- Dropping on a dot makes that end mine (E3). Dropping on a face hands it to the board (E2),
-  which picks afresh for the card it landed on; nothing chosen for the old card survives the
-  move, and neither does a bend shaped for the old pair's corridor unless it still bends.
-- The other end stays where it is in the PREVIEW as well as after the release: the port it
-  holds is not re-derived while the far end is in the air. _(2026-09-10; P10.)_
+- A drop on a dot makes that end mine (E3). A drop on a face gives it to the board (E2). The
+  board then chooses for the card it landed on. No choice made for the old card survives.
+- The other end stays where it is in the preview and after the release. The board does not
+  compute its port again while the far end is in the air. _(2026-09-10. P10.)_
 - Dropping it back where it came from changes nothing at all — an abandoned gesture writes
   nothing.
 
@@ -300,18 +302,19 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 
 - The segment moves along its own axis; the corners either side follow.
 - The rest of the line is unchanged.
-- The shape survives everything, including the two cards moving. Moving one card leaves the
-  bend where it is and the line still passes through it; moving both together carries the
-  bend with them. Only straightening the line from its menu, or an arrange that includes it,
-  takes it away. _(Reversed 2026-09-10, ADR-039. It read "survives everything except the two
-  cards moving", Phase 45's rule, and a bend that vanished on a move the reader did not think
-  was about it was exactly the surprise the model is built to remove. draw.io is the precedent.)_
+- The shape survives everything, and that includes a move of the two cards. When I move one
+  card, the bend stays where it is and the line still goes through it. When I move both
+  cards together, the bend moves with them. Two actions remove it: I straighten the line from
+  its menu, or I arrange a selection that includes it. _(Reversed 2026-09-10, ADR-039. The
+  story said "survives everything except the two cards moving", which was the Phase 45 rule.
+  A bend that disappears on a move is the surprise that the model must remove. draw.io keeps
+  its bends too.)_
 
 **E10. A bend I placed is not affected by anything else on the board.**
 
 - Not by another edge being drawn, not by an edge on the same side, not by a node
-  somewhere else being moved. My bend is where I left it, full stop — a card moving does not
-  take it (E9).
+  somewhere else being moved. My bend is where I left it. A card move does not remove it
+  (E9).
 
 **E11. Every stretch of line long enough to grab, I can grab.**
 
@@ -334,10 +337,10 @@ starters and cannot flip an edge on a card nobody touched, because it never look
   minutes ago (P3).
 - The mark is quiet: this is a thing I look for when I want it, not something that
   decorates every board I open.
-- The mark is on a port I chose — a square handle, against the board's round one — and only
-  those. The board's own picks carry no mark, so it is rare by arithmetic rather than by
-  styling. _(2026-09-10, ADR-039. It keyed on a held SIDE, which after ADR-037 was every end,
-  so it marked everything.)_
+- The mark shows a pin: a square handle, where the board's end has a round one. The board's
+  own ends have no mark. The mark is rare because pins are rare, not because it is faint.
+  _(2026-09-10, ADR-039. Before, the mark showed a fixed side. After ADR-037 that was every
+  end, so the mark showed everything.)_
 
 **E14. Undo takes back exactly one thing I did.**
 
@@ -381,28 +384,28 @@ corpus needs one, and this is the same argument about a warning.
 Measured in `docs/evidence/scope-edge-placement.md`, and in `scope-node-placement.md`
 where the row says `node`; the section is in brackets.
 
-| Story                               | Today                                                                                                                                                                                     |     |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| E1–E3, E5, E7, E9, E10, E13, N3, N8 | audited 2026-09-10 — ten behaviours contradicting these stories, each reproduced (`scope-edge-model.md` §2); Phase 52 builds ADR-039, the one sentence that replaces the rules under them | ~   |
-| E5                                  | fixed 2026-09-09 — a side has five ports that never move, and an edge takes the one nearest its midpoint; 2,466 straight-to-jogged → 4                                                    | ✓   |
-| E10                                 | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                                                                | ~   |
-| E9                                  | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                                                                            | ✓   |
-| E9, E11                             | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                                                                  | ✓   |
-| E11                                 | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]                                                                       | ~   |
-| E10, N2                             | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                                                                      | ~   |
-| N6                                  | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                                                                            | ~   |
-| E13                                 | fixed 2026-09-08 (`b5ad5d0`) — a selected edge's fixed ends are drawn differently from its floating ones                                                                                  | ✓   |
-| E2                                  | rewritten 2026-09-08 — the board chooses ONCE and then holds, and the edge default is fixed [board-ux §4]                                                                                 | ✓   |
-| N9                                  | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                                                                               | ✓   |
-| E15                                 | first clause holds on every board we have — worst side is 4 against a wall at 8; the second is unreached rather than met [Phase 50]                                                       | ~   |
-| N4                                  | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3]                                               | ✓   |
-| N2                                  | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                                                                                          | ✓   |
-| N4                                  | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                                                                                             | ✓   |
-| N9                                  | fixed 2026-09-07 (`ead0177`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                                                                   | ✓   |
-| E13                                 | answered narrower 2026-09-08 — on SELECTED edges only, since with fixed as the default a board-wide mark marks everything [board-ux §4]                                                   | ✓   |
-| N4a                                 | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                                                                        | ✓   |
-| N5                                  | at most one untouched edge redrawn per nudge [§2.2]                                                                                                                                       | ~   |
-| E1, E3, E7, E8, E14, N8             |                                                                                                                                                                                           | ✓   |
+| Story                               | Today                                                                                                                                                                                       |     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| E1–E3, E5, E7, E9, E10, E13, N3, N8 | audited 2026-09-10. Ten behaviours contradict these stories, and `scope-edge-model.md` §2 reproduces each one. Phase 52 builds ADR-039, the one sentence that replaces the rules under them | ~   |
+| E5                                  | fixed 2026-09-09 — a side has five ports that never move, and an edge takes the one nearest its midpoint; 2,466 straight-to-jogged → 4                                                      | ✓   |
+| E10                                 | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                                                                  | ~   |
+| E9                                  | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                                                                              | ✓   |
+| E9, E11                             | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                                                                    | ✓   |
+| E11                                 | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]                                                                         | ~   |
+| E10, N2                             | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                                                                        | ~   |
+| N6                                  | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                                                                              | ~   |
+| E13                                 | fixed 2026-09-08 (`b5ad5d0`) — a selected edge's fixed ends are drawn differently from its floating ones                                                                                    | ✓   |
+| E2                                  | rewritten 2026-09-08 — the board chooses ONCE and then holds, and the edge default is fixed [board-ux §4]                                                                                   | ✓   |
+| N9                                  | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                                                                                 | ✓   |
+| E15                                 | first clause holds on every board we have — worst side is 4 against a wall at 8; the second is unreached rather than met [Phase 50]                                                         | ~   |
+| N4                                  | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3]                                                 | ✓   |
+| N2                                  | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                                                                                            | ✓   |
+| N4                                  | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                                                                                               | ✓   |
+| N9                                  | fixed 2026-09-07 (`ead0177`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                                                                     | ✓   |
+| E13                                 | answered narrower 2026-09-08 — on SELECTED edges only, since with fixed as the default a board-wide mark marks everything [board-ux §4]                                                     | ✓   |
+| N4a                                 | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                                                                          | ✓   |
+| N5                                  | at most one untouched edge redrawn per nudge [§2.2]                                                                                                                                         | ~   |
+| E1, E3, E7, E8, E14, N8             |                                                                                                                                                                                             | ✓   |
 
 The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
 drop-on-a-dot fixed nothing on 104 of 109 dots (`a40720d`).
@@ -508,8 +511,8 @@ hide one.
    became untenable once fixed was the default — but releasing every side that had
    REVERSED, which recovers the same line length by reintroducing three quarters of the
    flips. This one reintroduces none, because it never looks at a card nobody touched.
-   _Superseded 2026-09-10 by ADR-039: the moved card's BOARD'S ends are released; a port the
-   reader chose stays, and so does a bend._
+   _Superseded 2026-09-10 by ADR-039. The board chooses again for its own ends on the moved
+   card. A pin stays, and a bend stays._
 4. **E13 asks for a visible mark on a fixed end.** The alternative was to make fixing so
    rare that it needs no mark. **Measured 2026-09-08 and the alternative loses:** a candidate
    was drawn and pointed at `placement-testbed`, the one board here somebody built by hand,
@@ -534,5 +537,5 @@ hide one.
    flip for flip. What would work is recording WHO chose a side and ageing out only the
    board's own picks, which restores the distinction the inversion destroyed: absence used
    to mean "the board chose". `docs/evidence/scope-board-ux.md` §4b
-   _Superseded 2026-09-10 by ADR-039: the distinction is back at no schema cost, because a
-   dot writes a `slot` and a face never does — `slot` IS who chose._
+   _Superseded 2026-09-10 by ADR-039. The distinction is back at no schema cost. A dot
+   writes a `slot` and a face never does, so `slot` records who chose._

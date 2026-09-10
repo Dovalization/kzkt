@@ -584,10 +584,10 @@ generator, which is every design written before this key existed.
 order — top to bottom on `left` and `right`, left to right on `top` and `bottom`. It is
 OPTIONAL, and absent means the generator chooses, which is what almost every edge has.
 
-**A `slot` is a statement that the reader chose the port**, and a writer MUST NOT emit one
-for a port the generator chose. `{ side }` alone means the board chose, and an editor is free
-to choose again when that end's own node moves; `{ side, slot }` is the reader's, and an editor
-MUST NOT re-choose it on any edit but the reader picking that end up (ADR-039).
+**A `slot` says that the reader chose the port.** A writer MUST NOT emit a `slot` for a port
+that the generator chose. `{ side }` alone means that the board chose. An editor MAY choose
+again when the node under that end moves. `{ side, slot }` is the reader's. An editor MUST NOT
+choose again for that end, unless the reader picks that end up (ADR-039).
 
 A side offers a fixed row of ports that do not move when an edge joins or leaves it, so a
 slot names a place on the card rather than a position in a list of edges. A slot past the
@@ -624,14 +624,13 @@ and a generator quietly moving it back is worse than a board that looks briefly 
 fixed side that produces a questionable shape is a rule's business, not the format's —
 invariant 7.
 
-**`via` survives a move.** An editor SHOULD keep an edge's `via` when one endpoint moves, and
-SHOULD translate the points by the common delta when both endpoints move together. Clearing
-them is the reader's act — straightening the edge, or re-laying it — never a side effect of a
-move. _(Reversed 2026-09-10, ADR-039. This read "SHOULD drop an edge's `via` when either
+**`via` survives a move.** An editor SHOULD keep the `via` of an edge when one endpoint moves.
+When both endpoints move together, an editor SHOULD move the points by the same delta. The
+reader clears the points, with a straighten or an arrange. A move MUST NOT clear them.
+_(Reversed 2026-09-10, ADR-039. The clause said "SHOULD drop an edge's `via` when either
 endpoint moves rather than translating the points, which sounds kinder and produces a route
-nobody chose." A bend that vanished on a move the reader did not think was about it was the
-surprise the edge model is now built to remove; a bend left describing where the cards were is
-the price, and draw.io pays the same one.)_
+nobody chose." A bend that disappears on a move is the surprise that the edge model must
+remove. A bend that shows an old position is the price. draw.io pays the same price.)_
 
 ## 7. `workload`
 

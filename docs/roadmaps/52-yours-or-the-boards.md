@@ -2,8 +2,8 @@
 
 **Status:** open, 2026-09-10. ADR-039.
 
-**Goal:** every writer of `EdgeRoute` says one sentence, and the ten behaviours
-`docs/evidence/scope-edge-model.md` reproduced stop being reachable.
+**Goal:** every function that writes `EdgeRoute` obeys one sentence. The ten behaviours in
+`docs/evidence/scope-edge-model.md` become unreachable.
 
 > Every end of a line is either on a port you chose, or wherever the board thinks best. You
 > choose by dropping on a dot. The board chooses when you drop on a card, and chooses again
@@ -11,36 +11,42 @@
 
 ## Why now
 
-Phase 51 inverted the edge default to fixed and it held a hand-built board together. It also
-left seven writers and five clearers of one three-field sidecar, each written against a
-different default, and no one statement of what an end is. The audit found ten defects, seven
-of them in the board un-choosing something the reader did. The bar set for the repair: a
-mental model that never needs its details explained, with no surprising behaviour.
+Phase 51 made fixed the default for an edge, and a hand-built board then held its shape. It
+also left seven writers and five clearers of one sidecar with three fields. A different phase
+wrote each one, against a different default. No document said what an end is.
+
+The audit found ten defects. In seven of them, the board removed a choice that the reader
+made. The user set the bar for the repair: a mental model that nobody has to explain, with
+no surprises.
 
 ## Decisions taken on the way in
 
-1. **Two states.** `slot` present is yours; `side` alone is the board's. No schema change.
-2. **A bend outlives a move.** draw.io's rule; reverses Phase 45 and `FORMAT.md` §6.1.
-3. **P8 stays hidden.** A waypoint behind a stub after a side change is trimmed from the
-   drawing, not from the document. `keptWaypoints` stays.
-4. **Arrange keeps clearing.** The one gesture that does, because it is asked for.
+1. **Two states.** A `slot` in the route means yours. A `side` alone means the board's. The
+   schema does not change.
+2. **A bend survives a move.** The rule is draw.io's rule. It reverses Phase 45 and
+   `FORMAT.md` §6.1.
+3. **P8 stays hidden.** After a side change, a waypoint can sit behind a stub. The drawing
+   hides it. The document keeps it. `keptWaypoints` stays.
+4. **Arrange continues to clear routes.** Arrange is the one gesture that does, because
+   the reader asked for a new layout.
 
-Out of scope, on purpose: P7 (the nesting's 12-unit corner, stated in E5), a pull naming
-its start port (every pull would pin the source at the centre port — the fixed-pull rule
-51.2 measured out), and any change to `facing`, the lattice, `clearTurns` or the lanes.
+Three things are out of scope. P7 is the 12-unit corner move that the stub nesting causes,
+and E5 now states it. A pull does not name its start port. If it did, every pull would pin
+the source at the centre port, and rule 51.2 measured that out. `facing`, the lattice,
+`clearTurns` and the lanes do not change.
 
 ## The steps
 
-| Step | Subject                                                                                 | Status |
-| ---- | --------------------------------------------------------------------------------------- | ------ |
-| 0    | The picker repair and the audit, committed                                              | done   |
-| 1    | ADR-039, and the docs that state the model                                              |        |
-| 2    | `reverseEdge` swaps the route (P4)                                                      |        |
-| 3    | Pins are fixed points; a chosen dot is not offered (P1, P9)                             |        |
-| 4    | One function decides what a release writes; the preview calls it (P2, P3, P6, P10)      |        |
-| 5    | The move rule: the board's ends re-pick, yours and bends stay (P5); the preference goes |        |
-| 6    | The mark and the panel say which is which                                               |        |
-| 7    | Leftovers: one bend predicate, dead fields, stale docstrings                            |        |
+| Step | Subject                                                                                | Status |
+| ---- | -------------------------------------------------------------------------------------- | ------ |
+| 0    | The picker repair and the audit, committed                                             | done   |
+| 1    | ADR-039, and the docs that state the model                                             | done   |
+| 2    | `reverseEdge` swaps the route (P4)                                                     | done   |
+| 3    | Pins are fixed points, and a pinned dot is not offered (P1, P9)                        |        |
+| 4    | One function decides what a release writes, and the preview calls it (P2, P3, P6, P10) |        |
+| 5    | The move rule: the board's ends move, pins and bends stay (P5). The preference goes.   |        |
+| 6    | The mark and the panel say which end is which                                          |        |
+| 7    | Leftovers: one bend predicate, dead fields, stale docstrings                           |        |
 
 ## What the build found
 

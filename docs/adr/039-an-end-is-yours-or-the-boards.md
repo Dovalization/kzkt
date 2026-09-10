@@ -14,27 +14,36 @@ tags:
 
 ## Context
 
-ADR-037 made every edge start FIXED at both ends, at the sides the router would have given
-it, so that a board somebody arranged by hand survived the next node added to it. It worked
-for that. It also made "fixed" mean every end, so the mark for a fixed end marked everything,
-and it left the sidecar with three states an end could be in — floating, fixed to a side, and
-fixed to a port — with no one place saying what any of them meant under the next edit.
+ADR-037 made every new edge fixed at both ends. The router chose the two sides and the board
+wrote them down. A board that a person arranged by hand then survived the next card. That
+part worked.
 
-`docs/evidence/scope-edge-model.md` audited the result on 2026-09-10. Seven writers and five
-clearers of `EdgeRoute`, each written in a different phase against a different default. Ten
-behaviours that contradict `PLACEMENT.md`, every one reproduced by
-`docs/evidence/testbeds/edge-model-probes.ts`: a pinned port lost to a free neighbour, a
-preview that leaves by one side and a release that writes another, a re-point that keeps the
-old card's port, a reverse that keeps the route the wrong way round, a carried pair that
-loses its bend, a splice that drops the far card's pin. A reader had to hold twelve rules to
-predict a line.
+It also made "fixed" apply to every end. The mark for a fixed end marked every end, so it
+marked nothing. An end could then be in one of three states: floating, fixed to a side, or
+fixed to a port. No document said what each state does under the next edit.
 
-The bar set for the repair: _the mental model has to be simple enough that its details never
-need explaining, with no surprising behaviour._ The user's own diagnosis was that the edges
-"do too much automatically", and the audit sharpened it: the board does two automatic things.
-It CHOOSES where an end nobody aimed should go, and it UN-CHOOSES things the reader did — a
-port, a bend — when a later edit makes it think they are stale. draw.io, read from source,
-does the first and never the second. Seven of the ten defects were in the un-choosing.
+`docs/evidence/scope-edge-model.md` audited the result on 2026-09-10. Seven functions write
+`EdgeRoute` and five clear it. A different phase wrote each one, against a different default.
+Ten behaviours contradict `PLACEMENT.md`, and `docs/evidence/testbeds/edge-model-probes.ts`
+reproduces each one. A reader had to know twelve rules to predict one line.
+
+Six of the ten, as examples:
+
+- A free neighbour takes a pinned port.
+- The preview leaves by one side and the release writes another.
+- A re-point keeps the port of the old card.
+- A reverse keeps the route the wrong way round.
+- A carried pair loses its bend.
+- A splice drops the pin on the far card.
+
+The user set the bar for the repair. The mental model must be simple enough that nobody has
+to explain its details, and it must not surprise the reader. The user's own diagnosis was
+that the edges "do too much automatically".
+
+The audit made that diagnosis precise. The board does two automatic things. It chooses where
+an end goes when nobody aimed it. It also removes choices the reader made, such as a port or a
+bend, when a later edit makes it think they are stale. draw.io does the first and never the
+second. Seven of the ten defects were in the second.
 
 ## Decision
 
@@ -42,60 +51,68 @@ does the first and never the second. Seven of the ten defects were in the un-cho
 > You choose by dropping on a dot. The board chooses when you drop on a card, and chooses
 > again only when you move that card. A bend you dragged stays until you straighten it.
 
-In the sidecar: `{ side, slot }` is **yours** and `{ side }` alone is **the board's**. The
-file already said this — a dot has always written a slot and a face never has — so nothing
-migrates. A board's end is re-picked only when the card it sits on moves; a chosen port is
-never re-picked. `via` survives a move of one card and is translated when both cards move
-together; it is cleared only by the reader straightening the edge, by an arrange that
-includes it, or by a segment settle that flattens it. A waypoint left behind an end's stub by
-a side change is hidden by the existing trim, not deleted.
+In the sidecar, `{ side, slot }` is **yours** and `{ side }` alone is **the board's**. The file
+already made this distinction. A dot always wrote a slot and a face never wrote one. No
+migration is necessary.
+
+The board chooses a board's end again when the card under that end moves. The board never
+chooses a pin again.
+
+A bend survives a move of one card. When both cards move together, the bend moves with them.
+Three actions clear a bend: a straighten by the reader, an arrange that includes the edge,
+or a segment settle that finds no turn at the bend. If a side change puts a waypoint behind the
+stub, the drawing hides that waypoint, and the document keeps it.
 
 ## Consequences
 
-- **A port you chose survives moving the card.** draw.io is the precedent, and the price is
-  the one `scope-slot-control.md` §10 named: a reader who drops on a dot meaning "this side"
-  rather than "this exact port" gets a port stranded on a side the card has turned away
-  from, and the line goes round to reach it. The square handle is what tells them why.
-- **A bend survives a move.** Reverses Phase 45's drop-on-move and `FORMAT.md` §6.1's SHOULD.
-  The price is visible on any draw.io diagram: a line detouring through a point in empty
-  space that meant something last week. The reader straightens it; the board does not.
-- **The end-handle mark becomes rare and meaningful.** It keys on a chosen port rather than a
-  held side: one end in seven on the hand-built board, the number `f3ccdf7` measured.
+- **A pin survives a move of its card.** draw.io does the same. The price is the one that
+  `scope-slot-control.md` §10 named. A reader can drop on a dot and mean "this side". The
+  pin then stays on a side that the card turned away from, and the line goes round to reach
+  it. The square handle tells them why.
+- **A bend survives a move.** The new rule reverses the drop-on-move rule from Phase 45 and
+  the SHOULD in `FORMAT.md` §6.1. draw.io diagrams show the price. A line can go through a point in
+  empty space that meant something last week. The reader straightens it. The board does not.
+- **The end-handle mark becomes rare and useful.** It marks a pin, not a fixed side. On the
+  hand-built board, one end in seven has a pin. `f3ccdf7` measured that number.
 - **The Automatic / Manual routing preference goes.** It existed because the model could not
-  decide what a move did to a route. "Yours stay, the board's follow the card" is the only mode.
-- **One function decides what a release writes, and the preview calls it.** E1 and E8 hold by
-  construction rather than by two implementations agreeing.
-- **`keptWaypoints` stays**, because a bend that is never dropped can sit behind a stub after
-  a side change, and hiding it is the honest answer while the cards are where they are.
-- **Arrange is unchanged**, and is the one gesture that clears: it is the reader asking for a
-  new layout.
-- **P7 is accepted and stated.** A neighbour joining a side moves an untouched edge's first
-  corner by one lane. That is the stub nesting's price and a routing question, not a rule.
+  say what a move does to a route. The model now says it. "Yours stay, the board's follow the
+  card" is the one mode.
+- **One function decides what a release writes, and the preview calls it.** E1 and E8 hold
+  by construction. Two implementations no longer have to agree.
+- **`keptWaypoints` stays.** The board never drops a bend, so a side change can put a
+  waypoint behind a stub. The drawing hides that waypoint until the cards move.
+- **Arrange does not change.** Arrange is the one gesture that clears routes, because the
+  reader asked for a new layout.
+- **P7 stays, and the docs say so.** When a new edge joins a side, the first corner of an
+  edge already on that side can move by one lane. The stub nesting causes the move. The
+  nesting is a routing question, not a rule.
 
 ## Alternatives considered
 
-| Option                                            | Why it lost                                                                                                                                           |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keep the three states and fix the ten defects     | Leaves twelve rules for a reader to hold, and the next writer added against them adds a thirteenth                                                    |
-| Everything is a port, never re-picked             | The all-fixed column in `testbeds/stale-sides.ts`: 5664 units of line after twelve edits against 3492, half of every end pointing at where a card was |
-| draw.io's model whole: floating ends, no lattice  | All-floating flips a side 16 times over one sweep of the hand-built board; the lattice is what holds ports still when a neighbour arrives             |
-| Keep dropping bends on a move                     | The one un-choosing the sentence would have kept, and the one a reader cannot predict from the edit they made                                         |
-| A provenance field, `{ side, by: "reader" }`      | ADR-037 measured it as floating by another name; and `slot` already IS the provenance, at no schema cost                                              |
-| Release a chosen port when its card moves (today) | Undoes the one thing on the board the reader did on purpose, on the gesture least about it                                                            |
+| Option                                           | Why it lost                                                                                                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep the three states and fix the ten defects    | The reader keeps twelve rules. The next writer adds a thirteenth.                                                                               |
+| Every end is a port, never chosen again          | The all-fixed column in `testbeds/stale-sides.ts`: 5664 units of line after twelve edits, against 3492. Half the ends point at an old position. |
+| draw.io's model whole: floating ends, no lattice | All-floating flips a side 16 times in one sweep of the hand-built board. The lattice is what holds ports still when a neighbour arrives.        |
+| Keep the drop-on-move rule for bends             | It is the one automatic removal the sentence would keep. The reader cannot predict it from the edit they made.                                  |
+| A provenance field, `{ side, by: "reader" }`     | ADR-037 measured it as floating with a different name. `slot` already records who chose, at no schema cost.                                     |
+| Release a pin when its card moves (today)        | It removes the one thing the reader did on purpose, on a gesture that is not about it.                                                          |
 
 ## Implementation notes
 
-`src/board/interaction/release-route.ts` is the one function; `connect-edge.ts`,
+`src/board/interaction/release-route.ts` is the one function. `connect-edge.ts`,
 `viewport-controls.ts` (`finishEdgeEnd`), `edge-preview.ts` and `place-node.ts` (the splice)
-call it. `drag-nodes.ts` `movedRoutes` is the move rule. `side-geometry.ts` `alignedSlots`
-places pins as fixed points; `edge-slots.ts` `candidateSlots` withholds a dot another edge has
-chosen. `reverseEdge` in the package swaps the route's ends. `render/edge-layer.ts` keys the
-square handle on `slot`.
+call it. `drag-nodes.ts` `movedRoutes` is the move rule.
+
+`side-geometry.ts` `alignedSlots` places pins as fixed points. `edge-slots.ts`
+`candidateSlots` does not offer a dot that another edge pinned. `reverseEdge` in the package
+swaps the two ends of the route. `render/edge-layer.ts` draws the square handle for a `slot`.
 
 ## References
 
-- `docs/evidence/scope-edge-model.md` — the audit, the probes, and the draw.io read.
+- `docs/evidence/scope-edge-model.md` — the audit, the probes, and the read of draw.io.
 - `docs/roadmaps/52-yours-or-the-boards.md` — the phase record.
-- `docs/reference/PLACEMENT.md` — E2, E3, E7, E9, E10, E13, N3, N8 restated under this.
-- ADR-037, which this supersedes: the inversion that made fixed the default, and the
-  own-ends-release this keeps as "the board chooses again only when you move that card".
+- `docs/reference/PLACEMENT.md` — E2, E3, E7, E9, E10, E13, N3 and N8, restated under this record.
+- ADR-037, which this record supersedes. It made fixed the default. It also released the
+  moved card's own ends, and this record keeps that rule as "the board chooses again when
+  you move that card".
