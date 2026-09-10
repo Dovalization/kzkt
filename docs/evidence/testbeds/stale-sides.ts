@@ -119,6 +119,30 @@ const drawing = (d: Design): { cut: number; length: number } => {
 
 const STRIDE = 144;
 const harm: string[] = [];
+const writes: string[] = [];
+
+/** The side each end is DRAWN on, whatever the sidecar says. */
+const sidesOf = (d: Design) =>
+  new Map(
+    [...resolveEdgeAnchors(d, lookup(d))].map(([id, a]) => [id, `${a.fromSide}|${a.toSide}`]),
+  );
+
+/** Ends whose drawn side changed although their own card did not move — what E2 rules out. */
+const foreignFlips = (
+  d: Design,
+  movedId: string,
+  before: Map<string, string>,
+  after: Map<string, string>,
+) =>
+  d.edges.reduce((count, edge) => {
+    const [wasFrom, wasTo] = (before.get(edge.id) ?? "|").split("|");
+    const [isFrom, isTo] = (after.get(edge.id) ?? "|").split("|");
+    return (
+      count +
+      (edge.from.node !== movedId && wasFrom !== isFrom ? 1 : 0) +
+      (edge.to.node !== movedId && wasTo !== isTo ? 1 : 0)
+    );
+  }, 0);
 const flips: string[] = [];
 console.log(
   "board                 | edges | one move: worst / mean          | stale after a session",
@@ -234,9 +258,38 @@ for (const { id, design } of boards) {
     ),
   });
 
+  /*
+   * ADR-039's sentence taken literally: the board chooses again for its own ends on the
+   * card that moved, and WRITES the choice down. `releaseOwn` is the rule the code has
+   * (`movedRoutes`): it deletes the side, the end floats, and a later move of the OTHER
+   * card chooses it again. Phase 52's browser check, F2.
+   */
+  const writeOwn = (d: Design, nodeId: string): Design => {
+    const loose = releaseOwn(d, nodeId);
+    const anchors = resolveEdgeAnchors(loose, lookup(loose));
+    return {
+      ...loose,
+      routes: Object.fromEntries(
+        d.edges.flatMap((edge) => {
+          const route = loose.routes?.[edge.id];
+          const a = anchors.get(edge.id);
+          if (!route || !a) return [];
+          const next = { ...route };
+          if (edge.from.node === nodeId) next.from = { side: a.fromSide };
+          if (edge.to.node === nodeId) next.to = { side: a.toSide };
+          return [[edge.id, next]] as const;
+        }),
+      ),
+    };
+  };
+
   // Cumulative: a board edited over a session, with no repair in between.
   let layout = { ...base };
   let owned: Design = born;
+  let written: Design = born;
+  let foreignReleased = 0;
+  let foreignWritten = 0;
+  let foreignFree = 0;
   const cumulative: number[] = [];
   let seed = 7;
   const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -251,7 +304,21 @@ for (const { id, design } of boards) {
         [node!.id]: axis === "x" ? { x: at.x + delta, y: at.y } : { x: at.x, y: at.y + delta },
       };
     }
-    if (node) owned = releaseOwn({ ...owned, layout }, node.id);
+    if (node) {
+      const beforeReleased = sidesOf(owned);
+      const beforeWritten = sidesOf(written);
+      const beforeFree = sidesOf({ ...born, layout: owned.layout, routes: undefined });
+      owned = releaseOwn({ ...owned, layout }, node.id);
+      written = writeOwn({ ...written, layout }, node.id);
+      foreignReleased += foreignFlips(born, node.id, beforeReleased, sidesOf(owned));
+      foreignWritten += foreignFlips(born, node.id, beforeWritten, sidesOf(written));
+      foreignFree += foreignFlips(
+        born,
+        node.id,
+        beforeFree,
+        sidesOf({ ...born, layout, routes: undefined }),
+      );
+    }
     const moved: Design = { ...born, layout };
     const natural = naturalSides(moved);
     cumulative.push(
@@ -310,6 +377,11 @@ for (const { id, design } of boards) {
   };
   const narrow = drawing(narrowed);
   const ownDrawing = drawing({ ...owned, layout });
+  const writtenDrawing = drawing(written);
+  writes.push(
+    `${id.padEnd(21)} | ${String(foreignReleased).padStart(3)} vs ${String(foreignWritten).padStart(3)} vs ${String(foreignFree).padStart(3)}` +
+      `     | line ${String(Math.round(ownDrawing.length)).padStart(6)} vs ${String(Math.round(writtenDrawing.length)).padStart(6)} vs free ${String(Math.round(free.length)).padStart(6)}`,
+  );
   harm.push(
     `${id.padEnd(21)} | cut ${String(Math.round(held.cut)).padStart(5)} vs ${String(Math.round(free.cut)).padStart(5)}` +
       ` | line ${String(Math.round(held.length)).padStart(6)} → opp ${String(Math.round(narrow.length)).padStart(6)}` +
@@ -331,5 +403,13 @@ harm.forEach((row: string) => {
 
 console.log("\nDoes the narrow rule bring the flips back?\n");
 flips.forEach((row: string) => {
+  console.log(row);
+});
+
+console.log("\nF2 — release the moved card's own ends (today) or write the re-chosen side?\n");
+console.log(
+  "board                 | foreign flips, 12 edits: released vs written vs free | line: released vs written vs free",
+);
+writes.forEach((row: string) => {
   console.log(row);
 });
