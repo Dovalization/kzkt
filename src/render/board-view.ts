@@ -3,7 +3,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
-import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
+import { candidateAnchors, candidateSlots, pinnedPorts } from "@/board/edge-slots";
 import { type Hovered, hoveredNodeId } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
@@ -576,9 +576,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         return nearest ? [nearest] : [];
       }
 
+      const withheld = pinnedPorts(design, nodeId, loop.pending?.heldEdge);
       return loop.isHolding && position && loop.candidateNode === nodeId
         ? // The pointer, so only the side being aimed at offers its ports.
-          candidateSlots(lookup, nodeId, loop.phantom)
+          candidateSlots(lookup, nodeId, loop.phantom, withheld)
         : loop.isHolding
           ? []
           : candidateAnchors(lookup, nodeId);

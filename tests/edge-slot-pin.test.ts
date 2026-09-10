@@ -10,6 +10,7 @@ import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, pickAt } from "@/board/picking";
 import { setTargetScale, targetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { alignedSlots } from "@/board/side-geometry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
 import type { Design, EdgeRoute } from "kzkt/design/design";
@@ -108,6 +109,69 @@ describe("a port somebody pinned", () => {
       side: "right",
       slot: 1,
     });
+  });
+});
+
+/**
+ * A pin is a fixed point, and the free claims fill the gaps around it.
+ *
+ * Until 2026-09-10 a pin went through the same two passes as a free claim, as a
+ * preference — and the passes assume the asks arrive non-decreasing, which a pin breaks.
+ * A free neighbour whose midpoint rounded to the pin's port took it and shoved the pin up
+ * one, with the document unchanged. That was the mechanism behind "the ports jump up and
+ * down when cards are dragged". P1 in `scope-edge-model.md`; ADR-039.
+ */
+describe("a pin against its free neighbours", () => {
+  // A 120-tall card's side, inset a step each end: five ports at -48, -24, 0, 24, 48.
+  const span = { low: -60, high: 60 };
+  const centre = [undefined, 0, undefined];
+
+  it("keeps its port whatever the neighbours ask for", () => {
+    for (const wanted of [
+      [-30, 0, 30],
+      [-10, 0, 10],
+      [0, 10, 20],
+      [10, 20, 30],
+    ]) {
+      expect(alignedSlots(span, wanted, centre)[1]).toBe(0);
+    }
+  });
+
+  it("changes nothing when nobody has pinned", () => {
+    for (const wanted of [
+      [-30, 0, 30],
+      [-10, 0, 10],
+      [0, 10, 20],
+      [0, 0, 0, 0, 0],
+    ]) {
+      expect(alignedSlots(span, wanted, [])).toEqual(alignedSlots(span, wanted));
+    }
+  });
+
+  it("puts a free claim that asks for the pinned port into the nearest gap on its own side", () => {
+    // The first claim heads a little below the centre, the last a little above it.
+    expect(alignedSlots(span, [-10, 0, 10], centre)).toEqual([-24, 0, 24]);
+  });
+
+  it("keeps a free run inside its gap rather than crossing a pin", () => {
+    // Three claims all wanting the top half, with a pin at the second port: the gap
+    // above the pin holds one, so the run compresses there rather than crossing.
+    const placed = alignedSlots(span, [20, 30, 40, 0], [undefined, undefined, undefined, 1]);
+
+    expect(placed[3]).toBe(24);
+    expect(placed.slice(0, 3).every((at) => at > 24 || at < 24)).toBe(true);
+    expect(placed.slice(0, 3)).not.toContain(24);
+  });
+
+  it("gives two pins on one port to the earlier claim, and steps the later one outward", () => {
+    expect(alignedSlots(span, [0, 0], [1, 1])).toEqual([24, 48]);
+    expect(alignedSlots(span, [0, 0], [-1, -1])).toEqual([-24, -48]);
+  });
+
+  it("falls back to the compressed layout only when every port is pinned and more arrive", () => {
+    const allPinned = alignedSlots(span, [0, 0, 0, 0, 0, 0], [-2, -1, 0, 1, 2, undefined]);
+
+    expect(allPinned).toHaveLength(6);
   });
 });
 

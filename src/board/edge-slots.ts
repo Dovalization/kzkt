@@ -10,7 +10,7 @@ import {
 } from "@/board/side-geometry";
 
 import type { Point, Projector } from "@/board/projection";
-import type { EdgeSide as Side } from "kzkt/design/design";
+import type { Design, EdgeSide as Side } from "kzkt/design/design";
 
 /**
  * The ports a card offers, and where they sit.
@@ -89,6 +89,34 @@ export const sideSlots = (position: Point, side: Side, wanted: readonly number[]
  * tell that this is the simpler answer: a port is a place on a card, and the card knows
  * where its own places are.
  */
+/**
+ * The ports on a card that another edge has already chosen, as `side:slot` keys.
+ *
+ * A pin is the reader's, and a drop on it would put two ends in one place — the file can
+ * say that and the board would have to shove one. So a pinned dot is not offered while an
+ * edge is in the air. A port the board gave some other edge IS offered: that edge is the
+ * board's, and it moves over. `alignedSlots` places the pins first, which is what makes
+ * that true.
+ *
+ * `except` is the edge being re-pointed. Its own pin on this card is the dot it left
+ * from, and dropping it back there has to stay possible — it is how an abandoned drag
+ * writes nothing. ADR-039
+ */
+export const pinnedPorts = (design: Design, nodeId: string, except?: string): ReadonlySet<string> =>
+  new Set(
+    design.edges.flatMap((edge) => {
+      if (edge.id === except) return [];
+      const route = design.routes?.[edge.id];
+
+      return (["from", "to"] as const).flatMap((end) => {
+        const pin = route?.[end];
+        return edge[end].node === nodeId && pin?.slot !== undefined
+          ? [`${pin.side}:${String(pin.slot)}`]
+          : [];
+      });
+    }),
+  );
+
 export const candidateSlots = (
   lookup: EndpointLookup,
   nodeId: string,
@@ -100,6 +128,8 @@ export const candidateSlots = (
    * gives every side, which is what a caller with no pointer to hand should get.
    */
   near?: Point,
+  /** The ports another edge pinned, from `pinnedPorts`. Those dots are not offered. */
+  withheld: ReadonlySet<string> = new Set(),
 ): { side: Side; point: Point; slot: number }[] => {
   const at = lookup(nodeId)?.position;
   if (!at) return [];
@@ -127,7 +157,7 @@ export const candidateSlots = (
       side,
       point: pointAtSlot(at, side, portCoordinate(span, side, slot)),
       slot,
-    }));
+    })).filter(({ slot }) => !withheld.has(`${side}:${String(slot)}`));
   });
 };
 

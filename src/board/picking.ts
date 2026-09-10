@@ -5,7 +5,7 @@ import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { segmentHandles } from "./edge-bends";
 import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
-import { candidateAnchors, candidateSlots } from "./edge-slots";
+import { candidateAnchors, candidateSlots, pinnedPorts } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
@@ -86,6 +86,14 @@ export interface BoardShowing {
    */
   candidateNode?: string;
   /**
+   * The edge whose end is in the air, while one is being re-pointed.
+   *
+   * Its own pin on a card is still a dot it may land on — that is how an abandoned drag
+   * puts the end back. Every other edge's pin on the candidate card is withheld:
+   * `pinnedPorts`.
+   */
+  heldEdge?: string;
+  /**
    * The marks each edge is DRAWING, in the order they are drawn.
    *
    * The order is load-bearing rather than incidental: the row is packed, so a
@@ -130,6 +138,8 @@ export const boardShowing = (
     offersPortDots?: boolean;
     /** The one node offering its ports — see `BoardShowing.candidateNode`. */
     candidateNode?: string;
+    /** The edge being re-pointed — see `BoardShowing.heldEdge`. */
+    heldEdge?: string;
   },
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
@@ -161,6 +171,7 @@ export const boardShowing = (
         ? {}
         : { offersPortDots: selection.offersPortDots }),
       ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
+      ...(selection.heldEdge === undefined ? {} : { heldEdge: selection.heldEdge }),
     };
 
   const addressed = new Set(selection.nodes);
@@ -189,6 +200,7 @@ export const boardShowing = (
      * the side. Reported as "it doesn't land where I hover, they only go straight".
      */
     ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
+    ...(selection.heldEdge === undefined ? {} : { heldEdge: selection.heldEdge }),
   };
 };
 
@@ -515,7 +527,12 @@ export function pickAt(
         showing.offersPortDots === false
           ? []
           : showing.isHolding === true && showing.candidateNode === node.id
-            ? candidateSlots(endpointLookup, node.id, world)
+            ? candidateSlots(
+                endpointLookup,
+                node.id,
+                world,
+                pinnedPorts(design, node.id, showing.heldEdge),
+              )
             : showing.addressed?.has(node.id) === true
               ? candidateAnchors(endpointLookup, node.id)
               : [],

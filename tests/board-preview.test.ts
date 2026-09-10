@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { anchorUnder, designWithPendingEnd, PENDING_TARGET } from "@/board/edge-preview";
-import { candidateAnchors, candidateNodeAt, candidateSlots } from "@/board/edge-slots";
+import { candidateAnchors, candidateNodeAt, candidateSlots, pinnedPorts } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -536,5 +536,75 @@ describe("the card offering its ports while a line is in the air", () => {
 
     expect(held.filter((holding) => holding === undefined).length).toBeGreaterThan(0);
     expect(new Set(held.filter((holding) => holding !== undefined))).toEqual(new Set(["target"]));
+  });
+});
+
+/**
+ * A dot another edge pinned is not offered while a line is in the air.
+ *
+ * A pin is the reader's, and a drop on it would put two ends in one place. A port the
+ * board gave some other edge IS offered — that edge is the board's and moves over. The
+ * edge being re-pointed keeps its own pin as a target, so an abandoned drag can put the
+ * end back where it came from. P9 in `scope-edge-model.md`; ADR-039.
+ */
+describe("a dot another edge pinned", () => {
+  const pinned: Design = {
+    schema: "sdc/design@1",
+    title: "Pinned",
+    nodes: [
+      { id: "a", component: "compute.app_server", replicas: 1 },
+      { id: "b", component: "compute.app_server", replicas: 1 },
+      { id: "c", component: "compute.app_server", replicas: 1 },
+    ],
+    edges: [
+      { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+      { id: "cb", from: { node: "c" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+    ],
+    layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 0, y: -300 } },
+    routes: {
+      ab: { from: { side: "right" }, to: { side: "left", slot: 1 } },
+      cb: { from: { side: "right" }, to: { side: "left" } },
+    },
+  };
+  const lookup: EndpointLookup = (id) => {
+    const position = resolvePositions(pinned).get(id);
+    return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+  };
+  const leftDots = (withheld: ReadonlySet<string>) =>
+    candidateSlots(lookup, "b", undefined, withheld)
+      .filter(({ side }) => side === "left")
+      .map(({ slot }) => slot);
+
+  it("names the pinned port and no other", () => {
+    expect([...pinnedPorts(pinned, "b")]).toEqual(["left:1"]);
+    // The board's own pick for `cb` is not a pin.
+    expect(pinnedPorts(pinned, "b").has("left:2")).toBe(false);
+  });
+
+  it("is left out of the dots the card offers", () => {
+    expect(leftDots(pinnedPorts(pinned, "b"))).toEqual([0, 2, 3, 4]);
+  });
+
+  it("is offered again to the edge that pinned it, so a drag can put its end back", () => {
+    expect(leftDots(pinnedPorts(pinned, "b", "ab"))).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("cannot be hit through the picker, while the port beside it can", () => {
+    const at = (slot: number) =>
+      candidateSlots(lookup, "b").find((dot) => dot.side === "left" && dot.slot === slot)?.point;
+    const hit = (world: { x: number; y: number }, heldEdge?: string) =>
+      pickAt(pinned, REGISTRY, projector, projector.project(world), {
+        isHolding: true,
+        candidateNode: "b",
+        ...(heldEdge === undefined ? {} : { heldEdge }),
+      });
+
+    const taken = at(1);
+    const free = at(2);
+    if (!taken || !free) throw new Error("the fixture lost its dots");
+
+    expect(hit(taken)?.kind).not.toBe("port");
+    expect(hit(free)).toMatchObject({ kind: "port", nodeId: "b", slot: 2 });
+    expect(hit(taken, "ab")).toMatchObject({ kind: "port", nodeId: "b", slot: 1 });
   });
 });

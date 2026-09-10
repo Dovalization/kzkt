@@ -151,8 +151,8 @@ export const alignedSlots = (
   wanted: readonly number[],
   /**
    * The port each claim was PINNED to, in this module's own index, or undefined where the
-   * router chooses. A pin is a place the reader named, so it wins its port outright and
-   * the free claims fill in around it.
+   * router chooses. A pin is a place the reader named. It takes its port first, and the
+   * free claims fill the gaps between the pins.
    */
   pinned: readonly (number | undefined)[] = [],
 ): number[] => {
@@ -175,44 +175,106 @@ export const alignedSlots = (
   // so `slotsAlong`'s compressed layout is what answers.
   if (wanted.length > reach * 2 + 1) return slotsAlong(span, wanted.length);
 
-  /*
-   * A pinned claim asks for its port and nothing else; a free one asks for the port
-   * nearest the midpoint between its two cards.
-   *
-   * Both go through the same passes below, which is what keeps a pin from being a special
-   * case in the geometry: it is a preference the reader wrote down rather than one the
-   * router derived, and the only difference is where the number came from.
-   */
-  const preferred = wanted.map((at, index) => {
-    const pin = pinned[index];
-    const want = pin ?? Math.round((at - middle) / pitch);
+  const clamp = (index: number): number => Math.max(-reach, Math.min(reach, index));
 
-    return Math.max(-reach, Math.min(reach, want));
+  /*
+   * Pins first, as fixed points.
+   *
+   * They went through the same passes as the free claims until 2026-09-10, as
+   * preferences, and a free neighbour whose midpoint rounded to the pin's port took it
+   * and shoved the pin — the passes assume the asks arrive non-decreasing, and a pin
+   * breaks that. Two pins on one port: the earlier claim in reading order keeps it, the
+   * later steps outward, away from the centre, to the next free port.
+   */
+  const taken = new Set<number>();
+  const settled: (number | undefined)[] = wanted.map((_, index) => {
+    const pin = pinned[index];
+    if (pin === undefined) return undefined;
+
+    const want = clamp(pin);
+    const outward = want >= 0 ? 1 : -1;
+    const free = [
+      ...Array.from({ length: reach * 2 + 1 }, (_, offset) => want + outward * offset),
+      ...Array.from({ length: reach * 2 + 1 }, (_, offset) => want - outward * offset),
+    ]
+      .map(clamp)
+      .find((candidate) => !taken.has(candidate));
+    if (free === undefined) return undefined;
+
+    taken.add(free);
+    return free;
   });
 
-  // Up from the bottom: take the preference, or one above the last index taken.
-  const rising = preferred.reduce<number[]>((taken, want) => {
-    const last = taken.at(-1);
-    return [...taken, last === undefined ? want : Math.max(want, last + 1)];
-  }, []);
-
   /*
-   * Down from the top: pull anything that overran the side back inside it.
+   * The free claims fill the gaps between the pins, in the order they arrived.
    *
-   * Per index rather than by sliding the whole run, which is what this did first and
-   * which gave up too easily — four edges wanting `[-3, 0, 3, 3]` on a seven-port side
-   * overran by one, slid to `[-4, -1, 2, 3]`, underran the other end, and fell back to the
-   * centred layout for a side with three ports to spare.
+   * A gap is a run of free ports between two pins, or between a pin and the end of the
+   * side. Each gap runs the two passes the whole side used to run: up from the gap's
+   * floor taking each preference or the next index above the last taken, then down from
+   * the gap's ceiling pulling anything that overran back inside. A gap that cannot hold
+   * its run compresses within the gap, never the whole side — the pins hold still.
+   *
+   * A claim asking for a pinned port goes to the gap nearest its exact ask, so an edge
+   * heading a little below the pin goes below it.
    */
-  const settled = rising.reduceRight<number[]>((taken, index) => {
-    const above = taken[0];
-    return [above === undefined ? Math.min(index, reach) : Math.min(index, above - 1), ...taken];
-  }, []);
+  const gaps = Array.from({ length: reach * 2 + 1 }, (_, offset) => offset - reach)
+    .filter((index) => !taken.has(index))
+    .reduce<{ floor: number; ceiling: number }[]>((runs, index) => {
+      const last = runs.at(-1);
+      return last && last.ceiling === index - 1
+        ? [...runs.slice(0, -1), { floor: last.floor, ceiling: index }]
+        : [...runs, { floor: index, ceiling: index }];
+    }, []);
+  if (gaps.length === 0) return slotsAlong(span, wanted.length);
 
-  // Only now is the side genuinely out of ports, and `slotsAlong` compresses to fit.
-  if ((settled[0] ?? 0) < -reach) return slotsAlong(span, wanted.length);
+  const nearestGap = (want: number, exact: number): { floor: number; ceiling: number } =>
+    gaps.find((gap) => want >= gap.floor && want <= gap.ceiling) ??
+    gaps.reduce((nearest, gap) => {
+      const away = (each: { floor: number; ceiling: number }): number =>
+        Math.min(Math.abs(each.floor - exact), Math.abs(each.ceiling - exact));
+      return away(gap) < away(nearest) ? gap : nearest;
+    });
 
-  return settled.map((index) => middle + index * pitch);
+  const freeClaims = wanted.flatMap((at, index) =>
+    settled[index] === undefined
+      ? [{ index, want: clamp(Math.round((at - middle) / pitch)), exact: (at - middle) / pitch }]
+      : [],
+  );
+  const byGap = freeClaims.reduce<Map<number, { index: number; want: number }[]>>(
+    (grouped, claim) => {
+      const { floor } = nearestGap(claim.want, claim.exact);
+      return grouped.set(floor, [...(grouped.get(floor) ?? []), claim]);
+    },
+    new Map(),
+  );
+
+  byGap.forEach((claims, floor) => {
+    const ceiling = gaps.find((gap) => gap.floor === floor)?.ceiling ?? floor;
+    const wants = claims.map((claim) => Math.max(floor, Math.min(ceiling, claim.want)));
+
+    const rising = wants.reduce<number[]>((run, want) => {
+      const last = run.at(-1);
+      return [...run, last === undefined ? want : Math.max(want, last + 1)];
+    }, []);
+    const lowered = rising.reduceRight<number[]>((run, index) => {
+      const above = run[0];
+      return [above === undefined ? Math.min(index, ceiling) : Math.min(index, above - 1), ...run];
+    }, []);
+
+    // The gap is out of ports: compress the run to fit between its floor and ceiling.
+    const isWithinGap = (lowered[0] ?? floor) >= floor;
+    const placed = isWithinGap
+      ? lowered
+      : claims.map(
+          (_, order) => floor + ((ceiling - floor) * order) / Math.max(1, claims.length - 1),
+        );
+
+    claims.forEach((claim, order) => {
+      settled[claim.index] = placed[order];
+    });
+  });
+
+  return settled.map((index) => middle + (index ?? 0) * pitch);
 };
 
 export const slotsAlong = (span: { low: number; high: number }, count: number): number[] => {

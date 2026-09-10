@@ -60,7 +60,7 @@ chooses a pin again.
 
 A bend survives a move of one card. When both cards move together, the bend moves with them.
 Three actions clear a bend: a straighten by the reader, an arrange that includes the edge,
-or a segment settle that finds no turn at the bend. If a side change puts a waypoint behind the
+or a segment settle that finds no turn there. If a side change puts a waypoint behind the
 stub, the drawing hides that waypoint, and the document keeps it.
 
 ## Consequences

@@ -229,7 +229,7 @@ const aimedAt = (
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
-  const anchor = anchorUnder(world, design, components, projector, candidateNode);
+  const anchor = anchorUnder(world, design, components, projector, candidateNode, pending.edgeId);
   /*
    * Over open board there is no route to preview and no side to arrive by — but
    * the SOURCE still re-spaces, because the edge being pulled is one more edge
@@ -393,6 +393,7 @@ const aimingState = (
       fromWorld: anchor?.point ?? position,
       fromSide: from.side,
       toWorld: from.toWorld,
+      ...(gesture.kind === "edgeEnd" ? { heldEdge: gesture.edgeId } : {}),
       ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
       ...("path" in from && from.path ? { path: from.path } : {}),
     },

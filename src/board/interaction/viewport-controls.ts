@@ -195,6 +195,7 @@ export function attachViewportControls({
         // `board-view` draws them on this exact reading — a dot the eye cannot
         // see must never be a target, and in Edit there is nothing to see.
         offersPortDots: controls,
+        ...(held === undefined ? {} : { heldEdge: held }),
       },
       hoveredNodeId(hovered),
       solution()?.nodes ?? {},
