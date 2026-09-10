@@ -1,6 +1,6 @@
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
-import { pickAt } from "@/board/picking";
+import { hitNodeId, pickAt } from "@/board/picking";
 import { routeAfterRelease, routeForNewEdge } from "@/board/release-route";
 
 import type { Point, Projector } from "@/board/projection";
@@ -62,9 +62,10 @@ export interface PendingEnd {
   anchor: { node: string; port: string | undefined };
   /**
    * Where the loose end is being offered, or nothing while it is over open
-   * board — see `PENDING_TARGET`.
+   * board — see `PENDING_TARGET`. A dot names a side and a port. A card's face
+   * names neither, and the board chooses, as it does on release.
    */
-  onto?: { node: string; side: EdgeSide; slot?: number };
+  onto?: { node: string; side?: EdgeSide; slot?: number };
 }
 
 /**
@@ -164,7 +165,13 @@ export const previewRoute = (
 };
 
 /**
- * The anchor the pointer is on, if it is on one.
+ * What a drop here lands on: a dot, a card's face, or nothing.
+ *
+ * **A face is a landing, because the release says so.** `finishNewEdge` and
+ * `finishEdgeEnd` connect on any hit that names a node, and only a dot names a
+ * side. When this answered nothing over a face, the preview drew the line to the
+ * pointer and the release attached it at the port the board chose, so the line
+ * jumped on let-go (E1).
  *
  * **What the line will ACTUALLY attach to, which is what a preview owes the
  * reader.** Ended at the raw pointer, the pending line runs under the card it is
@@ -188,7 +195,7 @@ export const previewRoute = (
  * keeps one card's ports while the pointer wanders, and the preview would
  * disagree with the release exactly at the margins the hysteresis exists for.
  */
-export const anchorUnder = (
+export const landingUnder = (
   world: Point,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -196,19 +203,21 @@ export const anchorUnder = (
   candidateNode: string | undefined,
   /** The edge being re-pointed, whose own pin stays a target — `BoardShowing.heldEdge`. */
   heldEdge?: string,
-): { node: string; point: Point; side: EdgeSide; slot?: number } | undefined => {
+): { node: string; point?: Point; side?: EdgeSide; slot?: number } | undefined => {
   const hit = pickAt(design, components, projector, projector.project(world), {
     isHolding: true,
     ...(candidateNode === undefined ? {} : { candidateNode }),
     ...(heldEdge === undefined ? {} : { heldEdge }),
   });
 
-  return hit?.kind === "port"
-    ? {
-        node: hit.nodeId,
-        point: hit.at,
-        side: hit.anchorSide,
-        ...(hit.slot === undefined ? {} : { slot: hit.slot }),
-      }
-    : undefined;
+  if (hit?.kind === "port")
+    return {
+      node: hit.nodeId,
+      point: hit.at,
+      side: hit.anchorSide,
+      ...(hit.slot === undefined ? {} : { slot: hit.slot }),
+    };
+
+  const node = hitNodeId(hit);
+  return node === undefined ? undefined : { node };
 };

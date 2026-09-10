@@ -14,8 +14,8 @@ import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, flowThrough } from "@/board/edge-geometry";
 import { edgeMarkList } from "@/board/edge-marks";
 import {
-  anchorUnder,
   designWithPendingEnd,
+  landingUnder,
   PENDING_EDGE,
   PENDING_TARGET,
   type PendingEnd,
@@ -228,14 +228,14 @@ const aimedAt = (
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
-  const anchor = anchorUnder(world, design, components, projector, candidateNode, pending.edgeId);
+  const landing = landingUnder(world, design, components, projector, candidateNode, pending.edgeId);
   /*
    * Over open board there is no route to preview and no side to arrive by — but
    * the SOURCE still re-spaces, because the edge being pulled is one more edge
    * leaving that side whether or not it has found a home yet. `PENDING_TARGET`
    * is what gives it somewhere to be. `edge-preview.ts`.
    */
-  if (!anchor)
+  if (!landing)
     return {
       toWorld: world,
       provisional: designWithPendingEnd(design, components, pending),
@@ -245,18 +245,19 @@ const aimedAt = (
   const landed = {
     ...pending,
     onto: {
-      node: anchor.node,
-      side: anchor.side,
-      // The PORT under the pointer, so the preview draws the line where the release will
-      // put it rather than where the router would pick for that side.
-      ...(anchor.slot === undefined ? {} : { slot: anchor.slot }),
+      node: landing.node,
+      // A dot names the side and the PORT, so the preview draws the line where the release
+      // will put it. A face names neither, and the board chooses, as it does on release.
+      ...(landing.side === undefined ? {} : { side: landing.side }),
+      ...(landing.slot === undefined ? {} : { slot: landing.slot }),
     },
   };
   const path = previewRoute(design, components, landed);
+  const arrival = pending.end === "to" ? path?.at(-1) : path?.[0];
 
   return {
-    toWorld: anchor.point,
-    toSide: anchor.side,
+    toWorld: landing.point ?? arrival ?? world,
+    ...(landing.side === undefined ? {} : { toSide: landing.side }),
     ...(path ? { path } : {}),
     // The board draws from this while it exists, so every edge on the two cards
     // either side of the drag moves to the slot the release will give it.
@@ -365,7 +366,7 @@ const aimingState = (
    * The provisional design already knows: it is the one the source re-spaced
    * IN, and the pending edge is an ordinary claim there. Asking it is what
    * keeps the line, the dots and the re-spaced neighbours one answer — and it
-   * is the same reason `anchorUnder` stopped doing its own walk.
+   * is the same reason `landingUnder` stopped doing its own walk.
    */
   const provisional = "provisional" in from ? (from.provisional as Design | undefined) : undefined;
   const pulled = provisional

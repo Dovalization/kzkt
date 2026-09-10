@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { anchorUnder, designWithPendingEnd, PENDING_TARGET } from "@/board/edge-preview";
+import { designWithPendingEnd, landingUnder, PENDING_TARGET } from "@/board/edge-preview";
 import { candidateAnchors, candidateNodeAt, candidateSlots, pinnedPorts } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
@@ -26,7 +26,7 @@ import type { Design } from "kzkt/design/design";
  * Never on WHICH card, which is the only reason it was survivable rather than
  * obviously broken — the line never pointed at one node and landed on another.
  *
- * `anchorUnder` calls `pickAt` now, so agreement is by construction and this
+ * `landingUnder` calls `pickAt` now, so agreement is by construction and this
  * fixes it there. It is a grid rather than a handful of points because the defect
  * was a difference in REACH: any single position either lands in the gap or
  * does not, and picking one by hand is picking the answer.
@@ -148,7 +148,7 @@ describe("the line's target and the drop's target", () => {
   it("differs from the anchors-only walk it replaced, which is why it replaced it", () => {
     /*
      * The witness for the change. If this ever stops differing, the two sets have
-     * converged and `anchorUnder` doing its own walk would have been harmless —
+     * converged and `landingUnder` doing its own walk would have been harmless —
      * at which point this file is measuring nothing and should say so.
      */
     const disagreements = grid().filter((world) => byAnchorsOnly(world) !== target(world));
@@ -244,7 +244,7 @@ describe("the dots on the card being aimed at", () => {
     /*
      * The preview's own resolver, called rather than reimplemented.
      *
-     * `anchorUnder` passed a showing naming no candidate node, and once one card
+     * `landingUnder` passed a showing naming no candidate node, and once one card
      * decides — `BoardShowing.candidateNode` — a showing that names none offers
      * no dots on ANY card. So it resolved a card's face on every dot the board
      * drew, `previewRoute` never ran, and no drag anywhere showed an attached
@@ -256,19 +256,35 @@ describe("the dots on the card being aimed at", () => {
     candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
       const held = candidateNodeAt(positions, dot.point, projector, undefined);
 
-      expect(anchorUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
+      expect(landingUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
         node: "queue",
         side: dot.side,
       });
     });
   });
 
-  it("resolves nothing at all while no card is offering its ports", () => {
+  it("resolves no dot at all while no card is offering its ports", () => {
     // The witness for the one above, and the state the board was actually in:
-    // the dots are drawn, and not one of them can be resolved.
+    // the dots are drawn, and not one of them resolves to a port.
     candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
-      expect(anchorUnder(dot.point, receiving, REGISTRY, projector, undefined)).toBeUndefined();
+      expect(
+        landingUnder(dot.point, receiving, REGISTRY, projector, undefined)?.side,
+      ).toBeUndefined();
     });
+  });
+
+  it("resolves a card's face to the card, and leaves the side to the board", () => {
+    /*
+     * The release connects on any hit that names a node, and only a dot names a side.
+     * This answered nothing over a face, so the preview drew the line to the pointer and
+     * the release attached it at the port the board chose: the line jumped on let-go.
+     */
+    const positions = resolvePositions(receiving);
+    const centre = positions.get("queue");
+    if (!centre) throw new Error("the fixture has no queue");
+    const held = candidateNodeAt(positions, centre, projector, undefined);
+
+    expect(landingUnder(centre, receiving, REGISTRY, projector, held)).toEqual({ node: "queue" });
   });
 
   it("resolves a drop on every dot it draws to that dot, side and all", () => {

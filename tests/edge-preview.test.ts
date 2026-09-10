@@ -2,9 +2,10 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { designWithPendingEnd, previewRoute } from "@/board/edge-preview";
+import { designWithPendingEnd, PENDING_EDGE, previewRoute } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
+import { routeAfterRelease, routeForNewEdge } from "@/board/release-route";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
 import type { Point } from "@/board/projection";
@@ -146,6 +147,56 @@ describe("what the preview shows is what the release writes", () => {
     });
 
     expect(provisional.routes?.__kzkt_pending__?.from).toEqual({ side: "right" });
+  });
+
+  it("previews a new edge dropped on a face as the route the release writes", () => {
+    // A face names no side, so the board chooses, and the preview asks the same function.
+    const document = sideBySide();
+    const provisional = designWithPendingEnd(document, REGISTRY, {
+      edgeId: undefined,
+      end: "to",
+      anchor: { node: "a", port: undefined },
+      onto: { node: "b" },
+    });
+    const released = routeForNewEdge(
+      document,
+      REGISTRY,
+      { id: PENDING_EDGE, from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+      {},
+    );
+
+    expect(provisional.routes?.[PENDING_EDGE]).toEqual(released);
+  });
+
+  it("previews a re-pointed end dropped on a face as the route the release writes", () => {
+    const edge: Design["edges"][number] = {
+      id: "e",
+      from: { node: "a" },
+      to: { node: "b" },
+      mode: "sync",
+      fanout: 1,
+    };
+    // `c` directly below `a`, so the board's pick for the new card is not the old `left`.
+    const document: Design = {
+      ...sideBySide(),
+      layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 0, y: -400 } },
+      edges: [edge],
+      routes: { e: { from: { side: "right" }, to: { side: "left" } } },
+    };
+    const provisional = designWithPendingEnd(document, REGISTRY, {
+      edgeId: "e",
+      end: "to",
+      anchor: { node: "a", port: undefined },
+      onto: { node: "c" },
+    });
+    const released = routeAfterRelease(document, REGISTRY, {
+      edge: { ...edge, to: { node: "c" } },
+      end: "to",
+      onto: {},
+    });
+
+    expect(released?.to).not.toEqual({ side: "left" });
+    expect(provisional.routes?.e).toEqual(released);
   });
 
   it("leaves the far end's pinned port exactly where the document has it", () => {
