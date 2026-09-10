@@ -7,7 +7,7 @@ import { candidateAnchors, candidateNodeAt, candidateSlots } from "@/board/edge-
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
-import { candidateReach, nearestCandidate, pickAt } from "@/board/picking";
+import { boardShowing, candidateReach, nearestCandidate, pickAt } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -298,6 +298,42 @@ describe("the dots on the card being aimed at", () => {
     });
   });
 
+  it("offers those dots through the showing the board actually assembles", () => {
+    /*
+     * The test above builds a showing by hand and so could not see the defect this one
+     * exists for: `boardShowing` carried `candidateNode` on its `shape` return and
+     * DROPPED it on the return every other tier takes. `hitWithin` offers a card's ports
+     * only to the card named there, so no card anywhere offered one — while the renderer,
+     * which reads the store straight, went on drawing them. The reader let go on a dot,
+     * the release resolved the card's face, and the router chose the side.
+     *
+     * Assembled the way `viewport-controls` assembles it, therefore, rather than written
+     * out: what the pointer is told has to be what the board decided.
+     */
+    const showing = boardShowing(
+      {
+        nodes: new Set<string>(),
+        edges: new Set<string>(),
+        isHolding: true,
+        offersPortDots: true,
+        candidateNode: "queue",
+      },
+      undefined,
+      {},
+      new Map(),
+      new Map(),
+      "detail",
+    );
+
+    expect(showing.candidateNode).toBe("queue");
+
+    candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
+      expect(
+        pickAt(receiving, REGISTRY, projector, projector.project(dot.point), showing),
+      ).toMatchObject({ kind: "port", nodeId: "queue", anchorSide: dot.side, slot: dot.slot });
+    });
+  });
+
   it("offers a dot the anchors-only walk cannot reach", () => {
     const lookup = lookupIn(receiving);
     const missed = candidateSlots(lookup, "queue")
@@ -406,5 +442,99 @@ describe("the card a drag started from", () => {
 
     expect(route?.from?.side).toBe("right");
     expect(route?.to).toBeUndefined();
+  });
+});
+
+/**
+ * Which card holds the ports while the pointer crosses the board.
+ *
+ * **The hold outranked the card under the hand, and that is what made a drop
+ * miss.** `candidateNodeAt` keeps whichever card answered last for as long as the
+ * pointer stays within `RELEASE_REACH`, which is 108 screen pixels past the card's
+ * own box — so a card 220 from its neighbour kept the ports until the pointer was
+ * 204 out, most of the way across the card being aimed at. The reader hovered a
+ * port on the target, saw no dot under the pointer, let go, and `pickAt` resolved a
+ * plain node: no side, no slot, and an edge the midpoint rule then put wherever it
+ * liked. Reported as "it doesn't land where I hover, they only go straight".
+ *
+ * Two things fix it and each covers a case the other does not. The card at the
+ * gesture's other end never offers at all — the release cannot land there, so its
+ * dots were noise wearing the target's clothes — and a card the pointer is ON takes
+ * the ports from one merely holding them, which is what a third card in the way
+ * needs.
+ */
+describe("the card offering its ports while a line is in the air", () => {
+  /** How far apart the sampled positions are, along a straight drag left to right. */
+  const STEP = 4;
+
+  /** The drag, stepped the way `holdCandidateNode` steps it: each answer feeds the next. */
+  const dragAcross = (
+    cards: ReadonlyMap<string, { x: number; y: number }>,
+    gap: number,
+    unreachable?: string,
+    /** Whichever card was already holding when the drag began. */
+    start?: string,
+  ): (string | undefined)[] =>
+    Array.from({ length: gap / STEP + 1 }, (_, step) => step * STEP).reduce(
+      ({ holding, trace }, x) => {
+        const next = candidateNodeAt(cards, { x, y: 0 }, projector, holding, unreachable);
+        return { holding: next, trace: [...trace, next] };
+      },
+      { holding: start, trace: [] as (string | undefined)[] },
+    ).trace;
+
+  // 220 apart is two cards a step of the grid apart, which the corpus starters are full
+  // of — and the closest spacing at which the old hold covered the whole approach.
+  const GAP = 220;
+  const facing = new Map([
+    ["source", { x: 0, y: 0 }],
+    ["target", { x: GAP, y: 0 }],
+  ]);
+
+  it("gives the ports up the moment the pointer reaches the card it is aimed at", () => {
+    const box = nodeBounds({ x: GAP, y: 0 });
+    const onTheCard = dragAcross(facing, GAP, "source").filter(
+      (_, step) => step * STEP >= box.minX,
+    );
+
+    expect(onTheCard.length).toBeGreaterThan(0);
+    for (const holding of onTheCard) expect(holding).toBe("target");
+  });
+
+  it("never offers the card the release cannot land on", () => {
+    expect(dragAcross(facing, GAP, "source")).not.toContain("source");
+  });
+
+  it("hands the ports over to a card the pointer crosses", () => {
+    /*
+     * A drag that passes over a card on its way to another. Nothing excludes the
+     * middle one — it is a legitimate target right up until the pointer leaves it — so
+     * only the second rule can take the ports off it.
+     */
+    const passing = new Map([
+      ["middle", { x: 0, y: 0 }],
+      ["far", { x: GAP, y: 0 }],
+    ]);
+    const box = nodeBounds({ x: GAP, y: 0 });
+
+    const onTheFarCard = dragAcross(passing, GAP, undefined, "middle").filter(
+      (_, step) => step * STEP >= box.minX,
+    );
+
+    expect(onTheFarCard.length).toBeGreaterThan(0);
+    for (const holding of onTheFarCard) expect(holding).toBe("far");
+  });
+
+  it("still holds one card across the gap between two", () => {
+    // The blink the hold exists to stop. Between two cards far enough apart there is a
+    // stretch where neither is near, and the hold is what keeps a card offering there.
+    const apart = new Map([
+      ["source", { x: 0, y: 0 }],
+      ["target", { x: 500, y: 0 }],
+    ]);
+    const held = dragAcross(apart, 500, "source");
+
+    expect(held.filter((holding) => holding === undefined).length).toBeGreaterThan(0);
+    expect(new Set(held.filter((holding) => holding !== undefined))).toEqual(new Set(["target"]));
   });
 });

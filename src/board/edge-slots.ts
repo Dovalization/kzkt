@@ -1,5 +1,5 @@
 import { type EndpointLookup } from "@/board/edge-anchors";
-import { nodeBounds } from "@/board/node-geometry";
+import { containsPoint, nodeBounds } from "@/board/node-geometry";
 import {
   alignedSlots,
   pointAtSlot,
@@ -241,17 +241,41 @@ export const candidateNodeAt = (
   pointer: Point,
   projector: Projector,
   current: string | undefined,
+  /**
+   * The node the held line CANNOT land on — the card a new edge is being pulled
+   * out of, or the far end of an end being re-pointed.
+   *
+   * It is the other card in the gesture, so the pointer starts inside its reach
+   * and stays there for as long as the two are close, and the hold is what makes
+   * that lethal: a card 220 apart from its neighbour keeps the ports until the
+   * pointer is 204 out, which is most of the way across the card being aimed at.
+   * The reader hovers a port, sees no dot under the pointer, lets go, and the
+   * release resolves a plain node — an edge that lands wherever the midpoint rule
+   * puts it rather than where it was pointed.
+   */
+  unreachable?: string,
 ): string | undefined => {
-  const held = current === undefined ? undefined : positions.get(current);
-  if (held && offersPorts(held, pointer, projector, RELEASE_REACH)) return current;
+  const offering = [...positions].filter(([id]) => id !== unreachable);
 
-  return [...positions].reduce<{ id: string; away: number } | undefined>(
-    (nearest, [id, position]) => {
-      if (!offersPorts(position, pointer, projector)) return nearest;
+  /*
+   * A card the pointer is ON takes the ports from one merely holding them.
+   *
+   * The hold exists to stop the ports blinking while the pointer tracks a
+   * boundary, and it is right about that; what it must not do is outrank the card
+   * under the hand. Overlap is refused at the gesture, so at most one card covers
+   * a point and there is no tie to break.
+   */
+  const covering = offering.find(([, position]) => containsPoint(nodeBounds(position), pointer));
+  if (covering) return covering[0];
 
-      const away = Math.hypot(position.x - pointer.x, position.y - pointer.y);
-      return nearest && nearest.away <= away ? nearest : { id, away };
-    },
-    undefined,
-  )?.id;
+  const held = current === unreachable ? undefined : current;
+  const at = held === undefined ? undefined : positions.get(held);
+  if (at && offersPorts(at, pointer, projector, RELEASE_REACH)) return held;
+
+  return offering.reduce<{ id: string; away: number } | undefined>((nearest, [id, position]) => {
+    if (!offersPorts(position, pointer, projector)) return nearest;
+
+    const away = Math.hypot(position.x - pointer.x, position.y - pointer.y);
+    return nearest && nearest.away <= away ? nearest : { id, away };
+  }, undefined)?.id;
 };

@@ -586,7 +586,11 @@ export function attachViewportControls({
    * Written only when the answer CHANGES: this runs at pointer rate, and the
    * guard is the one `sameHovered` exists for.
    */
-  const holdCandidateNode = (point: Point) => {
+  const holdCandidateNode = (
+    point: Point,
+    /** The card at the gesture's OTHER end, which the release cannot land on. */
+    unreachable: string,
+  ) => {
     const world = projector().unprojectGround(point);
     const { candidateNode, setCandidateNode } = interaction.getState();
     const next = world
@@ -595,6 +599,7 @@ export function attachViewportControls({
           world,
           projector(),
           candidateNode,
+          unreachable,
         )
       : undefined;
 
@@ -671,13 +676,13 @@ export function attachViewportControls({
     // Only the two that track a screen point. `placing` tracks a WORLD one and
     // is written where the projector is, and `idle` has nothing to update.
     if (gesture.kind === "newEdge" || gesture.kind === "marquee") {
-      if (gesture.kind === "newEdge") holdCandidateNode(point);
+      if (gesture.kind === "newEdge") holdCandidateNode(point, gesture.fromNode);
       setGesture({ ...gesture, toScreen: point });
       return;
     }
 
     if (gesture.kind === "edgeEnd") {
-      holdCandidateNode(point);
+      holdCandidateNode(point, gesture.anchorNode);
       setGesture({ ...gesture, toScreen: point });
       return;
     }

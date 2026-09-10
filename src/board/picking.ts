@@ -178,6 +178,17 @@ export const boardShowing = (
     edgeMarks,
     isHolding: selection.isHolding === true,
     ...(selection.offersPortDots === undefined ? {} : { offersPortDots: selection.offersPortDots }),
+    /*
+     * The card offering its ports, which this return DROPPED and the one above kept.
+     *
+     * `hitWithin` offers `candidateSlots` on the one card named here and nothing on the
+     * rest, so losing the name meant no card anywhere offered a port to the pointer —
+     * at every tier that draws figures, which is every tier a person works at. The
+     * renderer reads the store straight, so the dots were drawn the whole time: the
+     * reader let go on one, the release resolved the card's FACE, and the router chose
+     * the side. Reported as "it doesn't land where I hover, they only go straight".
+     */
+    ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
   };
 };
 
