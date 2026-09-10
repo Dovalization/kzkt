@@ -417,6 +417,42 @@ describe("removeEdge", () => {
   });
 });
 
+describe("reverseEdge", () => {
+  it("swaps the route's ends with the edge's, and walks the bends the other way", () => {
+    const start: Design = {
+      ...chain(),
+      routes: {
+        "api-db": {
+          from: { side: "right", slot: 0 },
+          to: { side: "left" },
+          via: [
+            { x: 10, y: 20 },
+            { x: 30, y: 40 },
+          ],
+        },
+      },
+    };
+
+    const { design } = apply(start, { op: "reverseEdge", edgeId: "api-db" });
+
+    expect(design.edges.find((each) => each.id === "api-db")?.from.node).toBe("db");
+    expect(design.routes?.["api-db"]).toEqual({
+      from: { side: "left" },
+      to: { side: "right", slot: 0 },
+      via: [
+        { x: 30, y: 40 },
+        { x: 10, y: 20 },
+      ],
+    });
+  });
+
+  it("writes no route for an edge that had none", () => {
+    const { design } = apply(chain(), { op: "reverseEdge", edgeId: "api-db" });
+
+    expect(design.routes).toBeUndefined();
+  });
+});
+
 describe("setTitle", () => {
   /**
    * The header draws the title beside the wordmark with a separator between

@@ -342,6 +342,24 @@ describe("every command's inverse round-trips", () => {
 
   // Its own inverse, which is what makes applying it twice a no-op.
   itRoundTrips("reverseEdge", design(), { op: "reverseEdge", edgeId: "api-db" });
+
+  // The route swaps ends with the edge, and swapping twice is the identity too.
+  itRoundTrips(
+    "reverseEdge with a route",
+    design({
+      routes: {
+        "api-db": {
+          from: { side: "right", slot: 0 },
+          to: { side: "left" },
+          via: [
+            { x: 10, y: 20 },
+            { x: 30, y: 40 },
+          ],
+        },
+      },
+    }),
+    { op: "reverseEdge", edgeId: "api-db" },
+  );
 });
 
 /**

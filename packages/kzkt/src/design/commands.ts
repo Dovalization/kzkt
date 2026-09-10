@@ -2,6 +2,7 @@ import {
   type Design,
   Edge,
   type EdgePatch,
+  type EdgeRoute,
   type Group,
   type LayoutHint,
   type NodeInstance,
@@ -730,9 +731,22 @@ const unsetEdgeRoute = (
  * the old direction, both are optional, and a reversed edge naming a port that
  * does not exist that way round is a rule's business — invariant 7 says
  * questionable topologies get a finding, not a refusal.
+ *
+ * The route's ends swap with the edge's, because each names a place on the
+ * card at that end and the cards have traded places. Left alone, a side chosen
+ * for the source applied to the target and the line left it pointing away. The
+ * bends reverse so they are still walked in path order. ADR-039
  */
 const reverseEdge = (design: Design, command: CommandWithOp<"reverseEdge">): CommandResult => {
   const edge = requireEdge(design, "reverseEdge", command.edgeId);
+  const route = design.routes?.[command.edgeId];
+  const reversedRoute: EdgeRoute | undefined = route
+    ? {
+        ...(route.to ? { from: route.to } : {}),
+        ...(route.from ? { to: route.from } : {}),
+        ...(route.via ? { via: [...route.via].reverse() } : {}),
+      }
+    : undefined;
 
   return {
     design: {
@@ -742,6 +756,7 @@ const reverseEdge = (design: Design, command: CommandWithOp<"reverseEdge">): Com
           ? { ...each, from: { node: edge.to.node }, to: { node: edge.from.node } }
           : each,
       ),
+      ...(reversedRoute ? { routes: { ...design.routes, [command.edgeId]: reversedRoute } } : {}),
     },
     dirty: dirtySet({
       edges: new Set([command.edgeId]),
