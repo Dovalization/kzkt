@@ -6,11 +6,17 @@ import { alignedSlots, pointAtSlot, portAt, SLOT_INSET } from "./side-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
-import type { Design, Edge } from "kzkt/design/design";
+import type { Design, Edge, EdgeRoute } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /** The same lookup `edgeAnchors` takes, so every caller already holds one. */
 export type EndpointLookup = (nodeId: string) => EdgeEndpoint | undefined;
+
+/**
+ * Whether a route carries a bend — one predicate, where there were four spellings, one
+ * of them `isFixed`, the word ADR-037 had given to an END.
+ */
+export const hasBend = (route: EdgeRoute | undefined): boolean => (route?.via?.length ?? 0) > 0;
 
 /**
  * Where each edge meets each card, and which way it leaves.
@@ -187,15 +193,8 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
      */
     const fixed = design.routes?.[edge.id]?.[end]?.side;
 
-    /*
-     * Where this end's line actually heads, which is the far node only for an
-     * edge nobody has routed. An edge carrying waypoints turns onto the first
-     * of them immediately, so a slot aimed at the far node lands a few units
-     * off the corridor and spends the difference on a step nobody wanted.
-     *
-     * The SIDE is still chosen from the two nodes: which face an edge leaves by
-     * is a fact about the two cards, and a corridor is a consequence of it.
-     */
+    // `towards` is the far node, bend or no bend: which face an edge leaves by is a
+    // fact about the two cards, and where along that face is ordered by the same.
     return {
       edgeId: edge.id,
       end,
@@ -225,17 +224,16 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
 /**
  * Which declared waypoints an edge actually walks through, by index.
  *
- * Waypoints that lie PAST the stub they are heading for are dropped.
+ * Waypoints that lie BEHIND the stub they are heading for are dropped from the drawing.
  *
- * A route is written by the layout, which knows where the two cards are and not
- * how far off them this particular edge stands: a side carrying three edges
- * nests them a lane apart, so the third's stub is 72 out where the corridor
- * exit was placed for 24. Walking to the waypoint and then back to the stub
- * draws a reversal — the line goes right, then left, then in, which is the
- * "broken" shape rather than a long way round.
+ * A bend outlives every edit but a straighten (ADR-039), so a waypoint can end up
+ * between a stub's end and its card: the end was re-pointed to another side, or a
+ * card moved so the bend now sits inside the stub. Walking out to it and back draws a
+ * reversal — the line goes right, then left, then in. The document keeps the waypoint;
+ * only the drawing leaves it out, and the next edit that moves the stub brings it back.
  *
- * Trimmed rather than clamped: a waypoint past the stub has nothing left to
- * say, and moving it would put a bend where the layout never asked for one.
+ * Trimmed rather than clamped: a waypoint behind the stub has nothing left to say
+ * about the drawn line, and moving it would put a bend where nobody asked for one.
  *
  * **Indices rather than points, and exported rather than private, because two
  * readers need the same answer.** The router walks the survivors; the board
@@ -398,10 +396,11 @@ export function resolveEdgeAnchors(
        * growing reversal and no crossing the nesting would have prevented.
        * the bend-survival testbed.
        */
-      const isBent = (design.routes?.[entry.edgeId]?.via?.length ?? 0) > 0;
       standoff.set(
         `${entry.edgeId}:${entry.end}`,
-        isBent ? ORTHOGONAL_STUB : ORTHOGONAL_STUB + index * STUB_PITCH,
+        hasBend(design.routes?.[entry.edgeId])
+          ? ORTHOGONAL_STUB
+          : ORTHOGONAL_STUB + index * STUB_PITCH,
       );
     });
 
@@ -538,7 +537,7 @@ export function resolveEdgeAnchors(
     ];
   };
 
-  const isFixed = (edge: Edge): boolean => (design.routes?.[edge.id]?.via ?? []).length > 0;
+  const isBent = (edge: Edge): boolean => hasBend(design.routes?.[edge.id]);
 
   /*
    * The edges with nowhere else to go, FIRST.
@@ -557,8 +556,8 @@ export function resolveEdgeAnchors(
    * nothing about what is returned.
    */
   const inClaimOrder = [
-    ...design.edges.filter(isFixed),
-    ...design.edges.filter((edge) => !isFixed(edge)),
+    ...design.edges.filter(isBent),
+    ...design.edges.filter((edge) => !isBent(edge)),
   ];
 
   return inClaimOrder.reduce<Map<string, EdgeAttachment>>((attachments, edge) => {

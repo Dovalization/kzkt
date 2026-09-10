@@ -195,8 +195,7 @@ const resolve = (
    * an in port falls through to the node, which is the same reading the click
    * handler gives it. `grow-node.ts` has why a dot needs announcing at all.
    */
-  if (hit.kind === "port" && hit.side === "out")
-    return { kind: "port", id: hit.nodeId, side: hit.anchorSide };
+  if (hit.kind === "port") return { kind: "port", id: hit.nodeId, side: hit.anchorSide };
 
   return { kind: "node", id: hit.nodeId };
 };

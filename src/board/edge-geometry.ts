@@ -46,9 +46,9 @@ export const ORTHOGONAL_STUB = 24;
  * of the four were already reducing it to. It is also the shape a ROUTE has, so
  * waypoints later insert points here rather than needing a fifth derivation.
  *
- * Ports decide the elbow: `portAnchors` puts every `in` on a card's left edge
- * and every `out` on its right, so a forward edge is a Z — out, across, in —
- * and only a backward one needs to go around.
+ * The sides decide the elbow: two stubs on one axis meet in a Z, two on different
+ * axes meet at one corner. `resolveEdgeAnchors` chooses the sides and the turns
+ * between them; this only walks what it is handed.
  */
 export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] => {
   // Absent sides is the pre-anchor shape: out of the right, in through the left.

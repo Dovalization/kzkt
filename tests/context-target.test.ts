@@ -80,7 +80,6 @@ describe("selectionAfterRightClick", () => {
         kind: "port",
         nodeId: "api",
         port: "out",
-        side: "out",
         anchorSide: "right",
         at: { x: 0, y: 0 },
       },

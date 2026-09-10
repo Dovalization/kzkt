@@ -1,6 +1,6 @@
 # Phase 52 — yours or the board's
 
-**Status:** open, 2026-09-10. ADR-039.
+**Status:** built 2026-09-10, short of the browser check. ADR-039.
 
 **Goal:** every function that writes `EdgeRoute` obeys one sentence. The ten behaviours in
 `docs/evidence/scope-edge-model.md` become unreachable.
@@ -46,7 +46,7 @@ the source at the centre port, and rule 51.2 measured that out. `facing`, the la
 | 4    | One function decides what a release writes, and the preview calls it (P2, P3, P6, P10) | done   |
 | 5    | The move rule: the board's ends move, pins and bends stay (P5). The preference goes.   | done   |
 | 6    | The mark and the panel say which end is which                                          | done   |
-| 7    | Leftovers: one bend predicate, dead fields, stale docstrings                           |        |
+| 7    | Leftovers: one bend predicate, dead fields, stale docstrings                           | done   |
 
 ## What the build found
 

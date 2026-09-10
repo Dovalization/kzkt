@@ -1,5 +1,7 @@
 import { declaredValues } from "kzkt/simulation/solver";
 
+import { hasBend } from "@/board/edge-anchors";
+
 import type { Edge, EdgeRoute, RetryPolicy } from "kzkt/design/design";
 
 /**
@@ -178,8 +180,8 @@ export const edgeDeclarationRows = (
     },
     {
       label: "bend",
-      value: (route?.via ?? []).length > 0 ? "yes" : "none",
-      isDeclared: (route?.via ?? []).length > 0,
+      value: hasBend(route) ? "yes" : "none",
+      isDeclared: hasBend(route),
     },
   ];
 };

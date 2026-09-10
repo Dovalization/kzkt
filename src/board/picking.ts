@@ -267,7 +267,6 @@ export type Hit =
        * this and checks it.
        */
       port?: string;
-      side: "in" | "out";
       anchorSide: EdgeSide;
       /**
        * WHICH port on that side, where the card was offering more than one.
@@ -419,7 +418,6 @@ const hitWithin = (
       kind: "port",
       nodeId,
       ...(port === undefined ? {} : { port }),
-      side: "out",
       anchorSide: candidate.side,
       ...(candidate.slot === undefined ? {} : { slot: candidate.slot }),
       at: candidate.point,

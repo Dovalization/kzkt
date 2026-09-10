@@ -1,5 +1,6 @@
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
+import { stored } from "@/board/interaction/route-commands";
 
 import type { Point, Projector } from "@/board/projection";
 import type { InteractionStore } from "@/board/store";
@@ -125,15 +126,9 @@ export const segmentDragging = ({
     if (via.length === 0) delete settled.via;
     else settled.via = via;
 
-    design
-      .getState()
-      .dispatch(
-        settled.from === undefined && settled.to === undefined && settled.via === undefined
-          ? { op: "unsetEdgeRoute", edgeId: gesture.edgeId }
-          : { op: "setEdgeRoute", edgeId: gesture.edgeId, route: settled },
-        "moved edge",
-        { coalesceKey: gesture.coalesceKey },
-      );
+    design.getState().dispatch(stored(gesture.edgeId, settled), "moved edge", {
+      coalesceKey: gesture.coalesceKey,
+    });
   };
 
   return { dragSegment, settleSegment };

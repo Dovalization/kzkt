@@ -484,11 +484,10 @@ export function attachViewportControls({
       return;
     }
 
-    // Only an OUTPUT port starts a connection. An input port falls through to
-    // the node case below and selects the node, which is the honest reading of
-    // the gesture: edges are pulled from the side that calls, and grabbing the
-    // receiving end is how you miss a small target, not a second way to wire.
-    if (hit.kind === "port" && hit.side === "out" && arrangesGeometry()) {
+    // A dot starts a connection. Every dot a card draws at rest is a place an edge
+    // can be pulled from; which port the edge records leaving by is the component's
+    // own vocabulary, and a card that declares none still offers its dots.
+    if (hit.kind === "port" && arrangesGeometry()) {
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNode: hit.nodeId,
