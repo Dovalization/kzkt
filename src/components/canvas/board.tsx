@@ -376,8 +376,9 @@ const aimingState = (
       }).get(gesture.kind === "edgeEnd" ? gesture.edgeId : PENDING_EDGE)
     : undefined;
 
+  const stayedPut = gesture.kind === "edgeEnd" && gesture.end === "from" ? "to" : "from";
   const anchor = pulled
-    ? { point: gesture.kind === "edgeEnd" ? pulled.to : pulled.from }
+    ? { point: pulled[stayedPut] }
     : candidateAnchors(() => ({ position, component }), from.node).find(
         (each) => each.side === from.side,
       );
