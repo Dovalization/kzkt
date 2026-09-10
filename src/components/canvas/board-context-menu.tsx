@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeftRight,
   BringToFront,
   Copy,
   Group,
@@ -53,7 +54,7 @@ import type { ReactNode, RefObject } from "react";
  *
  * So the menu varies by TARGET without ever asking what the target was. Nodes
  * get the node items, anything inside a group also gets Ungroup, an edge gets
- * Delete alone, and bare board — which the right-click cleared the selection
+ * Reverse direction and Delete, and bare board — which the right-click cleared the selection
  * over — gets Select all. Every item shown is one that applies, with one
  * deliberate exception: Add node, which is about the board rather than about
  * what was right-clicked.
@@ -106,6 +107,12 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
     if (!cleared) return;
 
     design.getState().dispatch(cleared.command, cleared.label);
+  };
+
+  const reverse = () => {
+    if (!aimedEdge) return;
+
+    design.getState().dispatch({ op: "reverseEdge", edgeId: aimedEdge }, "reversed the edge");
   };
 
   const selectedNodeCount = selection.nodes.size;
@@ -272,12 +279,18 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           (ADR-039), this is also the one way to straighten a line whose cards
           have not moved.
         */}
-        {routedEdge && (
+        {aimedEdge && (
           <>
-            <ContextMenuItem onClick={straighten}>
-              <Spline />
-              Reset route
+            <ContextMenuItem onClick={reverse}>
+              <ArrowLeftRight />
+              Reverse direction
             </ContextMenuItem>
+            {routedEdge && (
+              <ContextMenuItem onClick={straighten}>
+                <Spline />
+                Reset route
+              </ContextMenuItem>
+            )}
             <ContextMenuSeparator />
           </>
         )}

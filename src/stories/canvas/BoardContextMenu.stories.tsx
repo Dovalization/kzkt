@@ -61,10 +61,18 @@ export const OneNode: Story = {
   render: onBoard,
 };
 
-/** An edge, whose only structural action is removing it. */
+/** An edge, which can be reversed or removed. */
 export const AnEdge: Story = {
   decorators: [canvasHarness({ scene: designScene(), edgeId: EDGE.ordersToRecords })],
   render: onBoard,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: canvas.getByText(/right-click anywhere/i),
+    });
+
+    await expect(await screen.findByRole("menuitem", { name: "Reverse direction" })).toBeVisible();
+  },
 };
 
 /**
