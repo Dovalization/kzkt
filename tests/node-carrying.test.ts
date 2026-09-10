@@ -1,4 +1,5 @@
 import { createDesignStore } from "kzkt/design/store";
+import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { nodeCarrying } from "@/board/interaction/node-carrying";
@@ -47,6 +48,7 @@ const carrying = () => {
       interaction,
       projector: () => createProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
       onRefused: (reason) => refusals.push(reason),
+      components: COMPONENT_REGISTRY,
     }),
   };
 };

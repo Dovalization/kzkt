@@ -1,5 +1,6 @@
 import { canonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
+import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
@@ -372,7 +373,14 @@ describe("what one frame of a drag produces", () => {
   it("nothing at all for a card already where it is being put", () => {
     // The common case mid-cell: `carriedTo` returns the same position it read,
     // and a command that moves a node nowhere is an undo entry for nothing.
-    expect(nodeDragCommands(dragging, landing({ second: { x: 0, y: 0 } }), GRID_STEP)).toEqual([]);
+    expect(
+      nodeDragCommands(
+        dragging,
+        landing({ second: { x: 0, y: 0 } }),
+        GRID_STEP,
+        COMPONENT_REGISTRY,
+      ),
+    ).toEqual([]);
   });
 
   it("a move for a card whose landing is somewhere else", () => {
@@ -380,6 +388,7 @@ describe("what one frame of a drag produces", () => {
       dragging,
       landing({ second: { x: GRID_STEP, y: 0 } }),
       GRID_STEP,
+      COMPONENT_REGISTRY,
     );
 
     expect(move).toEqual({ op: "move", nodeId: "second", to: { x: GRID_STEP, y: 0 } });
@@ -397,13 +406,18 @@ describe("what one frame of a drag produces", () => {
       third: { x: GRID_STEP * 5, y: GRID_STEP * 2 },
     };
 
-    expect(nodeDragCommands(both, landing(still), GRID_STEP)).toHaveLength(0);
-    expect(nodeDragCommands(both, landing(over), GRID_STEP)).toHaveLength(2);
+    expect(nodeDragCommands(both, landing(still), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(0);
+    expect(nodeDragCommands(both, landing(over), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(2);
   });
 
   it("skips a node it has no position for rather than inventing one", () => {
     expect(
-      nodeDragCommands(dragging, landing({ nobody: { x: GRID_STEP * 2, y: 0 } }), GRID_STEP),
+      nodeDragCommands(
+        dragging,
+        landing({ nobody: { x: GRID_STEP * 2, y: 0 } }),
+        GRID_STEP,
+        COMPONENT_REGISTRY,
+      ),
     ).toEqual([]);
   });
 });

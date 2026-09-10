@@ -925,7 +925,13 @@ export function attachViewportControls({
     });
   };
 
-  const { dragNodes, settleCarry } = nodeCarrying({ design, interaction, projector, onRefused });
+  const { dragNodes, settleCarry } = nodeCarrying({
+    design,
+    interaction,
+    projector,
+    onRefused,
+    components,
+  });
 
   const { dragSegment, settleSegment } = segmentDragging({
     design,

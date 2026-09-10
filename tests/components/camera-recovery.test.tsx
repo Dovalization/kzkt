@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { createDesignStore } from "kzkt/design/store";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { COMPONENT_REGISTRY, loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
@@ -92,7 +92,7 @@ describe("the Shift+1 shortcut", () => {
       { schema: "sdc/design@1", title: "Empty", nodes: [], edges: [] },
       { rps: 100, segments: [] },
     );
-    const detach = attachKeyboardControls({ interaction, design });
+    const detach = attachKeyboardControls({ interaction, design, components: COMPONENT_REGISTRY });
     return { interaction, detach };
   };
 

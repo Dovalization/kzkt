@@ -9,6 +9,7 @@ import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /** Far enough that a copy reads as a second card, not a misaligned first one. */
 const DUPLICATE_OFFSET = 40;
@@ -37,6 +38,7 @@ const DUPLICATE_OFFSET = 40;
 export interface KeyboardControlsOptions {
   interaction: InteractionStore;
   design: DesignStore;
+  components: ReadonlyMap<string, ComponentDefinition>;
 }
 
 /**
@@ -250,6 +252,7 @@ export const NUDGE: Record<string, { x: number; y: number } | undefined> = {
 export function attachKeyboardControls({
   interaction,
   design,
+  components,
 }: KeyboardControlsOptions): () => void {
   /** Everything selected, removed as ONE history entry. */
   const onDeleteKey = () => {
@@ -317,6 +320,7 @@ export function attachKeyboardControls({
       target,
       nudgedTo(settled, nodeIds, { x: step.x * snapStep, y: step.y * snapStep }),
       snapStep,
+      components,
     );
     if (moves.length === 0) return;
 

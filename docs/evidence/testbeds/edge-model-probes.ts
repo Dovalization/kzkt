@@ -148,7 +148,7 @@ console.log("\n== P5. carrying BOTH cards of an edge drops its bend and sides ==
     ["a", { x: 0, y: 480 }],
     ["b", { x: 400, y: 480 }],
   ]);
-  const cmds = nodeDragCommands(dragTarget(d), landing, 24);
+  const cmds = nodeDragCommands(dragTarget(d), landing, 24, components);
   const moved = applyCommands(d, cmds, "move").design;
   console.log(
     `commands: ${cmds.map((c) => c.op).join(", ")}\nroute after: ${JSON.stringify(moved.routes?.e)}\nbefore ${sides(d, "e")}\nafter  ${sides(moved, "e")}`,

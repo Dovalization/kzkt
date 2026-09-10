@@ -7,6 +7,7 @@ import { dragTarget, nodeDragCommands } from "./drag-nodes";
 import type { Point, Projector } from "@/board/projection";
 import type { CarryGesture, InteractionStore } from "@/board/store";
 import type { DesignStore } from "kzkt/design/store";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Carrying cards the document already has, from the grab to the settle.
@@ -25,12 +26,14 @@ export const nodeCarrying = ({
   interaction,
   projector,
   onRefused,
+  components,
 }: {
   design: DesignStore;
   interaction: InteractionStore;
   projector: () => Projector;
   /** Said where the board can say things — a toast, not a console line. */
   onRefused: (reason: string) => void;
+  components: ReadonlyMap<string, ComponentDefinition>;
 }) => {
   /**
    * A carry follows the ground under the cursor, and writes nothing.
@@ -74,7 +77,7 @@ export const nodeCarrying = ({
 
     interaction.getState().setGesture({ kind: "idle" });
 
-    const moves = nodeDragCommands(dragTarget(document), landing, step);
+    const moves = nodeDragCommands(dragTarget(document), landing, step, components);
     if (moves.length === 0) return;
 
     const label = moves.length > 1 ? "moved nodes" : "moved node";

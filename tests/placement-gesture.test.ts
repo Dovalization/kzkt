@@ -1,4 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
+import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { snapPoint } from "@/board/grid";
@@ -49,6 +50,7 @@ const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design(
     target,
     nudgedTo(settled, nodeIds, { x: step.x * GRID, y: step.y * GRID }),
     GRID,
+    COMPONENT_REGISTRY,
   );
 };
 
@@ -63,7 +65,12 @@ const carry = (nodeIds: string[], travel: { x: number; y: number }, from = desig
   );
   const grabbed = nodeIds[0] ?? "";
 
-  return nodeDragCommands(target, carriedTo({ origins, grabbed }, travel, GRID), GRID);
+  return nodeDragCommands(
+    target,
+    carriedTo({ origins, grabbed }, travel, GRID),
+    GRID,
+    COMPONENT_REGISTRY,
+  );
 };
 
 /** The one command a nudge of one node produces, or a failure that names itself. */
@@ -171,19 +178,33 @@ describe("what a move does to a route", () => {
     routes: { "api-db": route },
   });
   const bend = [{ x: 120, y: 240 }];
+  const applied = (start: Design, commands: readonly Command[]): Design =>
+    commands.reduce((document, command) => applyCommand(document, command).design, start);
+  const routeAfter = (start: Design, commands: readonly Command[]) =>
+    applied(start, commands).routes?.["api-db"];
 
-  it("chooses again for the board's end on the card that moved", () => {
-    const moved = carry(
-      ["api"],
-      { x: GRID, y: 0 },
-      routed({ from: { side: "right" }, to: { side: "left" } }),
-    );
+  it("chooses again for the board's end on the card that moved, and writes it down", () => {
+    // `api` lands directly below `db`, whose end stays on its bottom.
+    const start = routed({ from: { side: "right" }, to: { side: "bottom" } });
 
-    expect(moved).toContainEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { to: { side: "left" } },
+    expect(routeAfter(start, carry(["api"], { x: GRID * 6, y: -GRID * 12 }, start))).toEqual({
+      from: { side: "top" },
+      to: { side: "bottom" },
     });
+  });
+
+  it("holds the side it wrote when the other card moves next", () => {
+    /*
+     * Phase 52's browser check, F2. The move deleted the side, so the end floated, and
+     * the next move of the OTHER card chose it again — which E2 rules out.
+     */
+    const start = routed({ from: { side: "right" }, to: { side: "left" } });
+    const afterApi = applied(start, carry(["api"], { x: 0, y: -GRID * 12 }, start));
+    const written = afterApi.routes?.["api-db"]?.from;
+    const afterDb = applied(afterApi, carry(["db"], { x: -GRID * 20, y: 0 }, afterApi));
+
+    expect(written).toEqual({ side: expect.any(String) });
+    expect(afterDb.routes?.["api-db"]?.from).toEqual(written);
   });
 
   it("keeps a port the reader chose on the card that moved", () => {
@@ -195,31 +216,18 @@ describe("what a move does to a route", () => {
   });
 
   it("keeps the far end whatever it is", () => {
-    const moved = carry(
-      ["db"],
-      { x: GRID, y: 0 },
-      routed({ from: { side: "right", slot: 1 }, to: { side: "left" } }),
-    );
+    const start = routed({ from: { side: "right", slot: 1 }, to: { side: "left" } });
 
-    expect(moved).toContainEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { from: { side: "right", slot: 1 } },
+    expect(routeAfter(start, carry(["db"], { x: GRID, y: GRID * 12 }, start))?.from).toEqual({
+      side: "right",
+      slot: 1,
     });
   });
 
   it("keeps a bend when one card moves", () => {
-    const moved = carry(
-      ["api"],
-      { x: GRID, y: 0 },
-      routed({ from: { side: "right" }, to: { side: "left" }, via: bend }),
-    );
+    const start = routed({ from: { side: "right" }, to: { side: "left" }, via: bend });
 
-    expect(moved).toContainEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { to: { side: "left" }, via: bend },
-    });
+    expect(routeAfter(start, carry(["api"], { x: 0, y: -GRID * 12 }, start))?.via).toEqual(bend);
   });
 
   it("carries a bend with the pair when both cards move together", () => {

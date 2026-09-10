@@ -1,11 +1,13 @@
+import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { type snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
 import { stored } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 
 import type { Point } from "@/board/projection";
-import type { Design, EdgeRoute } from "kzkt/design/design";
+import type { Design, Edge, EdgeRoute } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Moving nodes with the pointer.
@@ -43,6 +45,7 @@ export function nodeDragCommands(
   target: DragTarget,
   landing: ReadonlyMap<string, Point>,
   step: Parameters<typeof snapPoint>[1],
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): Command[] {
   const moves = [...landing].flatMap(([nodeId, to]) => {
     const position = target.positions.get(nodeId);
@@ -54,7 +57,17 @@ export function nodeDragCommands(
 
   if (moves.length === 0) return moves;
 
-  return [...moves, ...movedRoutes(target.design, target.positions, landing)];
+  const landed: Design = {
+    ...target.design,
+    layout: {
+      ...target.design.layout,
+      ...Object.fromEntries(
+        moves.flatMap((move) => (move.op === "move" ? [[move.nodeId, move.to] as const] : [])),
+      ),
+    },
+  };
+
+  return [...moves, ...movedRoutes(target.design, target.positions, landing, landed, components)];
 }
 
 /**
@@ -71,6 +84,11 @@ export function nodeDragCommands(
  * matches or beats a fully floating board on line length on five of six starters, and it
  * flips no side on a card nobody touched. `docs/evidence/testbeds/stale-sides.ts`.
  *
+ * **The board writes its new choice down.** It deleted the side until Phase 52's browser
+ * check, so the end floated, and the next move of the OTHER card chose it again, which
+ * E2 rules out. Writing it costs 7% to 31% more line on five of six boards after twelve
+ * edits and removes every such flip. `docs/evidence/testbeds/stale-sides.ts`, F2.
+ *
  * What went, and why. The whole route used to be cleared when both cards moved, so a
  * carried pair came back straight; a bend went on every move, on the reading that a
  * coordinate describes where the cards were — draw.io keeps its waypoints through a move
@@ -82,8 +100,22 @@ const movedRoutes = (
   design: Design,
   positions: ReadonlyMap<string, Point>,
   landing: ReadonlyMap<string, Point>,
-): Command[] =>
-  design.edges.flatMap<Command>((edge) => {
+  landed: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): Command[] => {
+  const chosenAgain = new Map(
+    design.edges.flatMap((edge) => {
+      const end = movedAlone(edge, landing);
+      const held = end && design.routes?.[edge.id]?.[end];
+      return end && held && held.slot === undefined ? [[edge.id, end] as const] : [];
+    }),
+  );
+  const anchors =
+    chosenAgain.size === 0
+      ? undefined
+      : documentEdgeAnchors(released(landed, chosenAgain), components);
+
+  return design.edges.flatMap<Command>((edge) => {
     const route = design.routes?.[edge.id];
     if (!route) return [];
 
@@ -100,13 +132,40 @@ const movedRoutes = (
         const delta = { x: is.x - was.x, y: is.y - was.y };
         next.via = route.via.map((point) => ({ x: point.x + delta.x, y: point.y + delta.y }));
       }
-    } else {
-      const end = hasFromMoved ? "from" : "to";
-      if (route[end]?.slot === undefined) delete next[end];
+    }
+
+    const end = chosenAgain.get(edge.id);
+    const attachment = anchors?.get(edge.id);
+    if (end && attachment) {
+      next[end] = { side: end === "from" ? attachment.fromSide : attachment.toSide };
     }
 
     return sameRoute(route, next) ? [] : [stored(edge.id, next)];
   });
+};
+
+/** The end of an edge whose card moved while the other card stayed, if exactly one did. */
+const movedAlone = (edge: Edge, landing: ReadonlyMap<string, Point>): "from" | "to" | undefined => {
+  const hasFromMoved = landing.has(edge.from.node);
+  if (hasFromMoved === landing.has(edge.to.node)) return undefined;
+
+  return hasFromMoved ? "from" : "to";
+};
+
+/** The landed design with those ends left to the router, so it can choose them again. */
+const released = (landed: Design, ends: ReadonlyMap<string, "from" | "to">): Design => ({
+  ...landed,
+  routes: Object.fromEntries(
+    Object.entries(landed.routes ?? {}).map(([edgeId, route]) => {
+      const end = ends.get(edgeId);
+      if (!end) return [edgeId, route];
+
+      const rest = { ...route };
+      delete rest[end];
+      return [edgeId, rest];
+    }),
+  ),
+});
 
 const sameRoute = (one: EdgeRoute, other: EdgeRoute): boolean =>
   one.from?.side === other.from?.side &&

@@ -827,7 +827,7 @@ export function Board() {
 
     // Window-scoped, because nothing on the board can hold focus — a listener
     // on the host would never fire.
-    const detachKeys = attachKeyboardControls({ interaction, design: designStore });
+    const detachKeys = attachKeyboardControls({ interaction, design: designStore, components });
 
     /*
      * The HOST, not the window.

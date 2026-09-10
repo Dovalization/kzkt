@@ -1,4 +1,5 @@
 import { createDesignStore } from "kzkt/design/store";
+import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
@@ -31,7 +32,11 @@ const attach = () => {
     { rps: 100, segments: [] },
   );
 
-  return { interaction, design, detach: attachKeyboardControls({ interaction, design }) };
+  return {
+    interaction,
+    design,
+    detach: attachKeyboardControls({ interaction, design, components: COMPONENT_REGISTRY }),
+  };
 };
 
 const escape = () => {
