@@ -404,29 +404,28 @@ const renderSegmentHandles = (
 };
 
 /**
- * The two ends of a selected edge, saying which one the router still decides.
+ * The two ends of a selected edge, saying which one is the reader's.
  *
- * **A FLOATING end is hollow; a FIXED end is solid.** An end with no declared
- * side floats — the router picks which side it leaves by, and will pick again
- * the moment the board changes. An end with one is fixed where it was put. They
- * behave oppositely under every edit and are otherwise drawn identically, which
- * is `PLACEMENT.md`'s P3: nothing invisible decides behaviour.
+ * **The board's end is a circle; a port the reader chose is a square.** ADR-039's two
+ * states. A board's end has a side and no slot: the board chose it, and chooses again
+ * when the card under it moves. A chosen port has a slot: it stays through every edit
+ * until the reader picks that end up. They behave differently under a move and are
+ * otherwise drawn identically, which is `PLACEMENT.md`'s P3: nothing invisible decides
+ * behaviour.
+ *
+ * **Keyed on the slot, not the side.** It marked a held SIDE until 2026-09-10, and after
+ * ADR-037 every end held one, so the mark marked everything. A pin is rare — one end in
+ * seven on the hand-built board — which is what makes a mark for it worth looking for.
  *
  * **Borrowed from draw.io, which draws the same distinction on the same
  * gesture** — their floating end is a circle and their fixed end a cross, both
  * shown while an edge is selected. What is not borrowed is the colour: they use
  * blue against green, and here the port's colour already says IN against OUT,
- * so a recoloured end would collide with the thing beneath it. Fill is free, so
- * fill is the channel.
+ * so a recoloured end would collide with the thing beneath it.
  *
- * **On selection only, and that is a deliberate narrowing of E13**, which asks
- * to see this without clicking anything. The board-wide version was built and
- * removed: at one mark per fixed end it competed with the crest and the badges
- * for a card's edge, and the two ends are not symmetrical enough to draw the
- * same way — a `from` end has a port disc to restate and a `to` end has an
- * arrowhead that must not be touched. What survives is the question a reader
- * asks WHILE editing one edge. The question they ask at rest — which of these
- * did I place? — is still unanswered, and `PLACEMENT.md` records that.
+ * **On selection only**, which E13 now states. The board-wide version was built and
+ * removed while every end was "fixed": one mark per end competed with the crest and the
+ * badges for a card's edge. It may be worth trying again now that the mark is rare.
  */
 const renderEndHandles = (
   graphics: Graphics,
@@ -441,11 +440,11 @@ const renderEndHandles = (
 
     const route = design.routes?.[edgeId];
     const ends = [
-      { isFixed: route?.from?.side !== undefined, at: attachment.from },
-      { isFixed: route?.to?.side !== undefined, at: attachment.to },
+      { isChosen: route?.from?.slot !== undefined, at: attachment.from },
+      { isChosen: route?.to?.slot !== undefined, at: attachment.to },
     ];
 
-    ends.forEach(({ isFixed, at }) => {
+    ends.forEach(({ isChosen, at }) => {
       const screen = projector.project(at);
 
       /*
@@ -463,13 +462,13 @@ const renderEndHandles = (
        * bend handle and means the opposite of held. It also borrows from the
        * card language, where the square corner is the fixed thing.
        */
-      const size = (END_HANDLE_RADIUS + (isFixed ? 1 : 0)) * targetScale();
+      const size = (END_HANDLE_RADIUS + (isChosen ? 1 : 0)) * targetScale();
 
-      if (isFixed) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
+      if (isChosen) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
       else graphics.circle(screen.x, screen.y, size);
 
       graphics
-        .fill({ color: isFixed ? PALETTE.edgeFixed : PALETTE.field })
+        .fill({ color: isChosen ? PALETTE.edgeFixed : PALETTE.field })
         .stroke({ color: PALETTE.field, width: 2 });
     });
   });

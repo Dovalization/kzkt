@@ -164,15 +164,21 @@ export const edgeDeclarationRows = (
      * with anything for a hover, and sits in the panel a reader already opens to
      * ask what an edge is doing.
      *
-     * **A bend is `yours`; sides alone are not.** Since the edge default is fixed,
-     * every edge carries a pair of sides and a row saying so on all of them
-     * would say nothing — the argument `asyncIcon` makes for drawing nothing on
-     * sync. The router never writes a `via`, so a bend is always somebody
-     * stating where the line goes, and `isDeclared` lights only for that.
+     * **Two rows, because two things can be the reader's.** ADR-039: an end with a
+     * chosen port is yours, and a bend is a bend whoever wrote it — the reader by a
+     * segment drag, or an arrange, which writes a corridor for an edge it subdivided.
+     * The row said `yours` for any bend until 2026-09-10, on the claim that the router
+     * never writes one; the layout does, so a re-laid board read as hand-shaped.
      */
     {
-      label: "route",
-      value: (route?.via ?? []).length > 0 ? "yours" : "automatic",
+      label: "ends",
+      value:
+        route?.from?.slot !== undefined || route?.to?.slot !== undefined ? "yours" : "automatic",
+      isDeclared: route?.from?.slot !== undefined || route?.to?.slot !== undefined,
+    },
+    {
+      label: "bend",
+      value: (route?.via ?? []).length > 0 ? "yes" : "none",
       isDeclared: (route?.via ?? []).length > 0,
     },
   ];

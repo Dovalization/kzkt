@@ -73,7 +73,16 @@ describe("edgeDeclarationRows", () => {
   // present — there is no useful "breaker: none" to state.
   it("omits a breaker, fallback and carries that are not declared", () => {
     const bare = edgeDeclarationRows(edge(), undefined).map((row) => row.label);
-    expect(bare).toEqual(["mode", "fan-out", "share", "retry", "network", "timeout", "route"]);
+    expect(bare).toEqual([
+      "mode",
+      "fan-out",
+      "share",
+      "retry",
+      "network",
+      "timeout",
+      "ends",
+      "bend",
+    ]);
 
     const full = edgeDeclarationRows(
       edge({
@@ -125,5 +134,37 @@ describe("the network cost, and the timeout it has to fit inside", () => {
       rowFor("timeout", { networkMs: 40, timeoutMs: { bySegment: { read: 500, write: 30 } } })
         ?.isHazard,
     ).toBe(true);
+  });
+});
+
+/**
+ * Who shaped the line: two rows, because two things can be the reader's.
+ *
+ * An end with a chosen port is yours; a side alone is the board's. A bend is a bend
+ * whoever wrote it — the reader or an arrange — so the row says whether there is one
+ * and not who put it there. ADR-039.
+ */
+describe("who shaped the line", () => {
+  const rowsWith = (route: Parameters<typeof edgeDeclarationRows>[1]) =>
+    Object.fromEntries(edgeDeclarationRows(edge(), route).map((row) => [row.label, row]));
+
+  it("calls the ends automatic when the board chose both", () => {
+    const rows = rowsWith({ from: { side: "right" }, to: { side: "left" } });
+
+    expect(rows["ends"]?.value).toBe("automatic");
+    expect(rows["ends"]?.isDeclared).toBe(false);
+  });
+
+  it("calls the ends yours when either has a chosen port", () => {
+    const rows = rowsWith({ from: { side: "right" }, to: { side: "left", slot: 1 } });
+
+    expect(rows["ends"]?.value).toBe("yours");
+    expect(rows["ends"]?.isDeclared).toBe(true);
+  });
+
+  it("says whether there is a bend, whoever wrote it", () => {
+    expect(rowsWith({ via: [{ x: 1, y: 2 }] })["bend"]?.value).toBe("yes");
+    expect(rowsWith({ from: { side: "right" } })["bend"]?.value).toBe("none");
+    expect(rowsWith(undefined)["bend"]?.isDeclared).toBe(false);
   });
 });

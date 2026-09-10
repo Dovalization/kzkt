@@ -269,17 +269,20 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         {/*
           The one route control that is not a drag, and the reason it is the only
           one: every other decision is made by putting something somewhere —
-          dropping an end on a side fixes that side, sliding a run writes the
-          bend. None of those can say "no opinion", which is an absence rather
-          than a place. So it clears the whole entry rather than offering a row
-          per part; ten radio rows for four sides twice over is what a menu looks
-          like when it is doing a gesture's job.
+          dropping an end on a dot chooses that port, sliding a run writes the
+          bend. Neither can say "no opinion" about the whole line, which is an
+          absence rather than a place. So it clears the whole entry — both ends
+          go back to the board, the bend goes — rather than offering a row per
+          part; ten radio rows for four sides twice over is what a menu looks
+          like when it is doing a gesture's job. Since a bend outlives a move
+          (ADR-039), this is also the one way to straighten a line whose cards
+          have not moved.
         */}
         {routedEdge && (
           <>
             <ContextMenuItem onClick={straighten}>
               <Spline />
-              Automatic route
+              Reset route
             </ContextMenuItem>
             <ContextMenuSeparator />
           </>
