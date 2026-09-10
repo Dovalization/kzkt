@@ -1,6 +1,6 @@
 # Phase 52 — yours or the board's
 
-**Status:** built 2026-09-10, short of the browser check. ADR-039.
+**Status:** closed 2026-09-10. ADR-039.
 
 **Goal:** every function that writes `EdgeRoute` obeys one sentence. The ten behaviours in
 `docs/evidence/scope-edge-model.md` become unreachable.
@@ -47,6 +47,7 @@ the source at the centre port, and rule 51.2 measured that out. `facing`, the la
 | 5    | The move rule: the board's ends move, pins and bends stay (P5). The preference goes.   | done   |
 | 6    | The mark and the panel say which end is which                                          | done   |
 | 7    | Leftovers: one bend predicate, dead fields, stale docstrings                           | done   |
+| 8    | The browser check, and the fixes it asked for                                          | done   |
 
 ## What the build found
 
@@ -64,3 +65,79 @@ the source at the centre port, and rule 51.2 measured that out. `facing`, the la
   chooses when you drop on a card", and a card's face is the one place a reader can say
   "you choose" for one end without the menu. A drop back on the pin's own dot writes
   nothing, which is how an abandoned drag stays an abandoned drag.
+
+## The browser check
+
+The check ran on `placement-testbed?targets=4` on 2026-09-10. Scripted pointer events drove
+each gesture on four new cards, and the design store gave the route after each release.
+Screenshots gave the drawing. Undo returned the testbed to its first state after each pass.
+
+| #   | Gesture                                      | Result                                                                                         |
+| --- | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1   | Pull from a top dot onto a card to the right | The release wrote the board's sides. Over the face, the preview drew to the pointer. F6.       |
+| 2   | Pick up an end and watch the far end         | A held `to` end drew a short line near the pointer, with no connection to the far end. F7.     |
+| 3   | Re-point onto a face                         | The end took the board's side for the new card. Nothing from the old card stayed.              |
+| 4   | Drop on a pinned dot                         | The card did not offer that dot. The drop took the next dot.                                   |
+| 5   | Drag a card away from a chosen port          | Both pins stayed, and the lines went round.                                                    |
+| 6   | Drag one card of a bent edge                 | The bend stayed where it was.                                                                  |
+| 7   | Carry both cards of a bent edge              | The bend moved with the cards.                                                                 |
+| 8   | Reverse an edge from the panel               | No control dispatched `reverseEdge`. F3.                                                       |
+| 9   | Splice a card onto a bent edge               | The bend went, and the pin on the far card stayed.                                             |
+| 10  | Arrange                                      | The cards got a new layout, and the routes cleared. Two cards landed on a card outside it. F5. |
+
+## What the browser check found
+
+- **F1. A deleted edge leaves its route.** `removeEdge` and the cascade in `removeNode` do
+  not remove `routes[edgeId]`, and the format writes each entry. The testbed holds seven such
+  entries. Open.
+- **F2. A move deleted the board's side, so the end floated.** The next move of the other
+  card then chose that end again, which E2 rules out. The user chose to write the side.
+  Fixed, `c40eff5`.
+
+  `stale-sides.ts` measured twelve edits on six boards. A foreign flip is an end that
+  changes side when its own card does not move. Today's rule gave 2 to 5 foreign flips on
+  each board. A written side gave none, at 7% to 31% more line on five boards.
+
+- **F3. No control reversed an edge.** Step 2 fixed `reverseEdge`, but nothing in the app
+  dispatched it. The menu of a selected edge offers Reverse direction. Fixed, `12911f1`.
+- **F4. The lists of bend clearers left out the splice.** N3 says that a splice drops the
+  bend. E9 and ADR-039 name the splice now. Fixed in this record.
+- **F5. Arrange can put a card on a card outside the selection.** `arrangeByFlow` moves the
+  result to the old centre of the selection. Nothing checks the other cards against N4.
+  Open.
+- **F6. The preview treated the face of a card as open board.** It drew the line to the
+  pointer, and the release attached the end at the port that the board chose. The line
+  jumped on release. `landingUnder` returns the card for a face now. Fixed, `0cf5d19`.
+- **F7. A held `to` end drew from the wrong end.** `aimingState` used the `to` point for
+  each held end. For a held `to` end, that point is the loose end. Fixed, `403171d`. The
+  defect came from `df3471b`, before this phase.
+- **F8. An edge with no route entry still floats.** Arrange and Reset route remove the
+  entry, and a starter has none. Such an edge follows the moves of the other card until a
+  drop writes an end. E12 says that a reset edge behaves like an untouched one,
+  but the board writes the sides of an untouched edge. Open.
+
+The grid step moved to a Board settings popover in the top bar, at the request of the user
+(`1f4eb54`). The popover that step 5 removed came back with one setting. That setting is
+not about routes.
+
+## Commits
+
+| Commit    | Subject                                                             |
+| --------- | ------------------------------------------------------------------- |
+| `6d7a246` | Step 0: the picker is told which card offers its ports              |
+| `5914313` | Step 0: the audit, with ten probes                                  |
+| `ba83bde` | Step 1: ADR-039                                                     |
+| `e6f00e8` | Step 2: reversing an edge swaps the ends of its route               |
+| `d5938df` | Step 1: the record and the stories in Simplified Technical English  |
+| `0348658` | Step 3: a pin is a fixed point                                      |
+| `4493580` | Step 4: one function decides what a release writes                  |
+| `b1474ba` | Step 5: a move chooses the board's ends again on the moved card     |
+| `f94d0b1` | Step 5: the walk back onto a stub closes on the other axis          |
+| `3c0780f` | Step 6: the square handle marks a chosen port                       |
+| `3fa7a06` | Step 7: one bend predicate, and the leftovers go                    |
+| `1f4eb54` | The grid step moves to Board settings                               |
+| `403171d` | F7: a held `to` end draws from the end that stayed put              |
+| `0cf5d19` | F6: a line over the face of a card previews what the release writes |
+| `12911f1` | F3: an edge reverses from its menu                                  |
+| `55cd92a` | F2: `stale-sides.ts` measures a written side                        |
+| `c40eff5` | F2: a move writes the new side of the board                         |

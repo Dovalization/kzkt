@@ -138,11 +138,17 @@ decomposition of phases 19 to 43.
 
 ## Next up, not started
 
-- **Phase 52 — yours or the board's.** _(Queued 2026-09-10, ADR-039,
-  `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
-  choice. The board chooses again when the card under that end moves. A bend stays until
-  you straighten it. One sentence replaces seven writers and five clearers of `EdgeRoute`.
-  It repairs the ten defects that `docs/evidence/scope-edge-model.md` reproduced.
+- ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
+  day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
+  choice. The browser check found seven more defects, and the F2 fix found an eighth. Five are fixed.
+
+- **Three findings from the Phase 52 browser check.** _(Queued 2026-09-10.)_ A deleted
+  edge leaves its route in the file (F1). Arrange can put a card on a card outside the
+  selection (F5). An edge with no route entry still floats, so it follows the moves of the
+  other card (F8).
+
+  F1 is a small repair. A loader that removes the old entries is a format decision. F5
+  and F8 each need a decision first.
 
 - ~~**Retune the scenarios, once, against a model that has stopped moving.**~~ _(Queued
   2026-09-03; **landed the same day.**)_

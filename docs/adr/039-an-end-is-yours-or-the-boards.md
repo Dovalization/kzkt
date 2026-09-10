@@ -55,12 +55,18 @@ In the sidecar, `{ side, slot }` is **yours** and `{ side }` alone is **the boar
 already made this distinction. A dot always wrote a slot and a face never wrote one. No
 migration is necessary.
 
-The board chooses a board's end again when the card under that end moves. The board never
-chooses a pin again.
+The board chooses a board's end again when the card under that end moves, and writes the new
+side down. The side then holds when the other card moves. The board never chooses a pin again.
+_(The first build deleted the side, so the end floated. The browser check found this. See F2
+in the Phase 52 record.)_
 
 A bend survives a move of one card. When both cards move together, the bend moves with them.
-Three actions clear a bend: a straighten by the reader, an arrange that includes the edge,
-or a segment settle that finds no turn there. If a side change puts a waypoint behind the
+
+Four actions clear a bend. The reader straightens the edge, arranges a selection that
+includes it, or splices a card onto it. A segment settle that finds no turn there also
+clears the bend. _(The splice was missing from this list until the browser check. N3 said it from the start.)_
+
+If a side change puts a waypoint behind the
 stub, the drawing hides that waypoint, and the document keeps it.
 
 ## Consequences
@@ -106,7 +112,7 @@ call it. `drag-nodes.ts` `movedRoutes` is the move rule.
 
 `side-geometry.ts` `alignedSlots` places pins as fixed points. `edge-slots.ts`
 `candidateSlots` does not offer a dot that another edge pinned. `reverseEdge` in the package
-swaps the two ends of the route. `render/edge-layer.ts` draws the square handle for a `slot`.
+swaps the two ends of the route, and the menu of a selected edge dispatches it. `render/edge-layer.ts` draws the square handle for a `slot`.
 
 ## References
 
@@ -115,4 +121,4 @@ swaps the two ends of the route. `render/edge-layer.ts` draws the square handle 
 - `docs/reference/PLACEMENT.md` — E2, E3, E7, E9, E10, E13, N3 and N8, restated under this record.
 - ADR-037, which this record supersedes. It made fixed the default. It also released the
   moved card's own ends, and this record keeps that rule as "the board chooses again when
-  you move that card".
+  you move that card". The board also writes the new side down.
