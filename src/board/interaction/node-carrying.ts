@@ -74,12 +74,7 @@ export const nodeCarrying = ({
 
     interaction.getState().setGesture({ kind: "idle" });
 
-    const moves = nodeDragCommands(
-      dragTarget(document),
-      landing,
-      step,
-      interaction.getState().keepsRoutesOnMove,
-    );
+    const moves = nodeDragCommands(dragTarget(document), landing, step);
     if (moves.length === 0) return;
 
     const label = moves.length > 1 ? "moved nodes" : "moved node";

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  AUTOMATIC,
-  clearEdgeRoute,
-  dropEdgeWaypoints,
-  fixEdgeSide,
-  releaseEdgeEnd,
-} from "@/board/interaction/route-commands";
+import { clearEdgeRoute, releaseEdgeEnd } from "@/board/interaction/route-commands";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
 
@@ -29,51 +23,6 @@ const design = (route?: EdgeRoute): Design => ({
   ],
   edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
   ...(route ? { routes: { "api-db": route } } : {}),
-});
-
-describe("fixing an edge's side", () => {
-  it("writes the side on the end it was asked about", () => {
-    expect(fixEdgeSide(design(), "api-db", "from", "top")?.command).toEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { from: { side: "top" } },
-    });
-  });
-
-  it("leaves the other end and the bends alone", () => {
-    const before: EdgeRoute = { to: { side: "left" }, via: [{ x: 24, y: 48 }] };
-
-    expect(fixEdgeSide(design(before), "api-db", "from", "right")?.command).toEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { from: { side: "right" }, to: { side: "left" }, via: [{ x: 24, y: 48 }] },
-    });
-  });
-
-  it("clears the key for Automatic rather than writing a fifth side", () => {
-    const command = fixEdgeSide(
-      design({ from: { side: "top" }, to: { side: "left" } }),
-      "api-db",
-      "from",
-      AUTOMATIC,
-    )?.command;
-
-    expect(command).toEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { to: { side: "left" } },
-    });
-  });
-
-  it("removes the route entirely once the last thing in it goes", () => {
-    expect(
-      fixEdgeSide(design({ from: { side: "top" } }), "api-db", "from", AUTOMATIC)?.command,
-    ).toEqual({ op: "unsetEdgeRoute", edgeId: "api-db" });
-  });
-
-  it("names an edge that is not there as nothing to do", () => {
-    expect(fixEdgeSide(design(), "gone", "from", "top")).toBeUndefined();
-  });
 });
 
 describe("clearing an edge's route", () => {
@@ -102,34 +51,6 @@ describe("clearing an edge's route", () => {
   });
 });
 
-describe("dropping the waypoints a move invalidated", () => {
-  it("keeps the sides the edge was fixed to", () => {
-    const aimedAndBent = { from: { side: "right" as const }, via: [{ x: 24, y: 48 }] };
-
-    expect(dropEdgeWaypoints(design(aimedAndBent), "api-db")).toEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { from: { side: "right" } },
-    });
-  });
-
-  it("removes the route entirely when the bend was all it held", () => {
-    expect(dropEdgeWaypoints(design({ via: [{ x: 24, y: 48 }] }), "api-db")).toEqual({
-      op: "unsetEdgeRoute",
-      edgeId: "api-db",
-    });
-  });
-
-  it("has nothing to do on an edge with no bend to invalidate", () => {
-    // A move must not gain a command on the two cases that are the common ones:
-    // an edge nobody fixed, and an edge fixed to a side a move leaves as true.
-    expect(dropEdgeWaypoints(design(), "api-db")).toBeUndefined();
-    expect(dropEdgeWaypoints(design({ to: { side: "left" } }), "api-db")).toBeUndefined();
-    // Empty reads as nothing here for the same reason it does in `clearEdgeRoute`.
-    expect(dropEdgeWaypoints(design({ via: [] }), "api-db")).toBeUndefined();
-  });
-});
-
 describe("releasing one end of an edge", () => {
   const bend = [{ x: 24, y: 48 }];
 
@@ -144,20 +65,10 @@ describe("releasing one end of an edge", () => {
   });
 
   it("is ONE command, so the bend cannot come back with the fixed side", () => {
-    /*
-     * The composition it replaces. `fixEdgeSide` and `dropEdgeWaypoints` each
-     * rebuild the route from the document, so applied one after the other the
-     * second restores what the first removed — and there was no test that would
-     * have said so, because each is right on its own.
-     */
+    // A release that rebuilt the route twice would put back what the first pass took
+    // out; one command from one document cannot.
     const before: EdgeRoute = { from: { side: "top" }, via: bend };
-    const twoSteps = dropEdgeWaypoints(design(before), "api-db");
 
-    expect(twoSteps).toEqual({
-      op: "setEdgeRoute",
-      edgeId: "api-db",
-      route: { from: { side: "top" } },
-    });
     expect(releaseEdgeEnd(design(before), "api-db", "from")).toEqual({
       op: "unsetEdgeRoute",
       edgeId: "api-db",

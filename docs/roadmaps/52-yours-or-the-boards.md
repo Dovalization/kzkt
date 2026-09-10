@@ -44,10 +44,23 @@ the source at the centre port, and rule 51.2 measured that out. `facing`, the la
 | 2    | `reverseEdge` swaps the route (P4)                                                     | done   |
 | 3    | Pins are fixed points, and a pinned dot is not offered (P1, P9)                        | done   |
 | 4    | One function decides what a release writes, and the preview calls it (P2, P3, P6, P10) | done   |
-| 5    | The move rule: the board's ends move, pins and bends stay (P5). The preference goes.   |        |
+| 5    | The move rule: the board's ends move, pins and bends stay (P5). The preference goes.   | done   |
 | 6    | The mark and the panel say which end is which                                          |        |
 | 7    | Leftovers: one bend predicate, dead fields, stale docstrings                           |        |
 
 ## What the build found
 
-_(filled in as the steps land)_
+- **The one release function lives on the pure side.** The plan put `release-route.ts` in
+  `interaction/`. The ESLint fence does not let `edge-preview.ts` import from there, so
+  the file is `src/board/release-route.ts`. The preview and the releases import it from
+  one place.
+- **Over open board the preview writes no route.** There is no card to choose a side
+  against, so both ends of a new edge are the router's until the end finds a card. The
+  release then writes the board's picks for both. Before, the preview fixed the source
+  end at the side of the dot the drag started from, and the release did not (P2).
+- **The board settings popover went whole.** It held one setting, the routing
+  preference. With no setting left, an empty popover is worse than none.
+- **A face drop on the same card hands a pin to the board.** The sentence says "the board
+  chooses when you drop on a card", and a card's face is the one place a reader can say
+  "you choose" for one end without the menu. A drop back on the pin's own dot writes
+  nothing, which is how an abandoned drag stays an abandoned drag.

@@ -15,8 +15,8 @@ import { alignedSlots } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeDragCommands, dragTarget } from "@/board/interaction/drag-nodes";
 import { connectCommands } from "@/board/interaction/connect-edge";
+import { routeAfterRelease } from "@/board/release-route";
 import { spliceNodeCommands } from "@/board/interaction/place-node";
-import { fixEdgeSide } from "@/board/interaction/route-commands";
 import { flowThrough } from "@/board/edge-geometry";
 import { components } from "@/components/canvas/registry";
 import type { Design } from "kzkt/design/design";
@@ -103,12 +103,16 @@ console.log("\n== P3. re-point an end onto another card's FACE: old side/slot/vi
       e: { from: { side: "right" }, to: { side: "left", slot: 0 }, via: [{ x: 200, y: 100 }] },
     },
   });
-  // finishEdgeEnd on a face: patchEdge only, no fixEdgeSide.
-  const after = applyCommand(d, {
+  // finishEdgeEnd on a face: patchEdge, then the route routeAfterRelease decides.
+  const patched = applyCommand(d, {
     op: "patchEdge",
     edgeId: "e",
     patch: { to: { node: "c" } },
   }).design;
+  const route = routeAfterRelease(d, components, { edge: patched.edges[0]!, end: "to", onto: {} });
+  const after = route
+    ? applyCommand(patched, { op: "setEdgeRoute", edgeId: "e", route }).design
+    : patched;
   console.log(`route after re-point to c (below a): ${JSON.stringify(after.routes?.e)}`);
   console.log(`drawn: ${sides(after, "e")}`);
 }
@@ -211,8 +215,12 @@ console.log("\n== P8. fixEdgeSide keeps a stale via when the side changes ==");
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
     routes: { e: { from: { side: "right" }, to: { side: "left" }, via: [{ x: 200, y: 150 }] } },
   });
-  const f = fixEdgeSide(d, "e", "to", "top", 2)!;
-  const after = applyCommand(d, f.command).design;
+  const route = routeAfterRelease(d, components, {
+    edge: d.edges[0]!,
+    end: "to",
+    onto: { side: "top", slot: 2 },
+  })!;
+  const after = applyCommand(d, { op: "setEdgeRoute", edgeId: "e", route }).design;
   console.log(
     `route: ${JSON.stringify(after.routes?.e)}  drawn via: ${JSON.stringify(anchors(after).get("e")!.via)}`,
   );

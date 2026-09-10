@@ -1,6 +1,3 @@
-import { edgeById } from "kzkt/design/lookup";
-
-import type { EdgeSide } from "@/board/picking";
 import type { Design, EdgeRoute } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 
@@ -20,48 +17,11 @@ import type { Command } from "kzkt/design/history";
  * meaningfully changed.
  */
 
-/** The absence of a fixed side, spelled so a caller can pass it. Not a fifth side. */
-export const AUTOMATIC = "automatic";
-
 /** Whatever is left of a route, as the command that stores it — or removes it. */
-const stored = (edgeId: string, route: EdgeRoute): Command =>
+export const stored = (edgeId: string, route: EdgeRoute): Command =>
   route.from === undefined && route.to === undefined && route.via === undefined
     ? { op: "unsetEdgeRoute", edgeId }
     : { op: "setEdgeRoute", edgeId, route };
-
-/**
- * Fix one end of an edge to a side, or hand that end back to the router.
- *
- * `AUTOMATIC` clears the key rather than writing a value, because it is the
- * absence of a fixed side: invariant 5 binds `routes` the way it binds `layout`, and an
- * edge nobody has fixed should carry nothing.
- */
-export const fixEdgeSide = (
-  design: Design,
-  edgeId: string,
-  end: "from" | "to",
-  side: EdgeSide | typeof AUTOMATIC,
-  /**
-   * Which port on that side, where the reader named one.
-   *
-   * Absent leaves the choice to the router, and — this is the part that matters — it also
-   * CLEARS a slot that was there. Dropping an end on a side's face means "this side,
-   * anywhere", and a pin that survived that would be a decision nobody could take back
-   * with the gesture that made it.
-   */
-  slot?: number,
-): { command: Command; label: string } | undefined => {
-  if (!edgeById(design, edgeId)) return undefined;
-
-  const route: EdgeRoute = { ...design.routes?.[edgeId] };
-  if (side === AUTOMATIC) delete route[end];
-  else route[end] = { side, ...(slot === undefined ? {} : { slot }) };
-
-  return {
-    command: stored(edgeId, route),
-    label: `fixed the edge's ${end === "from" ? "start" : "end"}`,
-  };
-};
 
 /**
  * Hand an edge back to the router entirely — sides, bends and all.
@@ -83,25 +43,6 @@ export const clearEdgeRoute = (
   }
 
   return { command: { op: "unsetEdgeRoute", edgeId }, label: "let the edge route itself" };
-};
-
-/**
- * Drop an edge's waypoints and keep the ends it was fixed to.
- *
- * **`via` is the one part of a route that goes stale.** It holds world
- * coordinates, so moving either endpoint leaves a bend describing where the
- * cards were; a fixed SIDE is as true after the move as before it. Unsetting
- * the whole entry — which is what a move did — took the sides with it for a
- * reason that only ever applied to the bend.
- */
-export const dropEdgeWaypoints = (design: Design, edgeId: string): Command | undefined => {
-  const route = design.routes?.[edgeId];
-  if (!route?.via?.length) return undefined;
-
-  const ends: EdgeRoute = { ...route };
-  delete ends.via;
-
-  return stored(edgeId, ends);
 };
 
 /**

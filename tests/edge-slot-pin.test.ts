@@ -4,16 +4,16 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { candidateSlots } from "@/board/edge-slots";
-import { AUTOMATIC, fixEdgeSide } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, pickAt } from "@/board/picking";
 import { setTargetScale, targetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { routeAfterRelease } from "@/board/release-route";
 import { alignedSlots } from "@/board/side-geometry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
-import type { Design, EdgeRoute } from "kzkt/design/design";
+import type { Design } from "kzkt/design/design";
 
 /**
  * A port somebody pinned, and the three things that have to be true about it.
@@ -176,34 +176,27 @@ describe("a pin against its free neighbours", () => {
 });
 
 describe("what a drop writes", () => {
-  const routeAfter = (slot?: number): EdgeRoute | undefined => {
-    const fixed = fixEdgeSide(design(), "api-db", "from", "right", slot);
-    if (!fixed || fixed.command.op !== "setEdgeRoute") throw new Error("expected a route write");
-    return fixed.command.route;
+  const routeAfter = (onto: { side?: "top" | "right" | "bottom" | "left"; slot?: number }) => {
+    const document = design({ "api-db": { from: { side: "right", slot: 2 } } });
+    const edge = document.edges[0];
+    if (!edge) throw new Error("the fixture lost its edge");
+
+    return routeAfterRelease(document, REGISTRY, { edge, end: "from", onto });
   };
 
   it("names the port when the drop landed on one", () => {
-    expect(routeAfter(2)?.from).toEqual({ side: "right", slot: 2 });
+    expect(routeAfter({ side: "top", slot: 3 })?.from).toEqual({ side: "top", slot: 3 });
   });
 
-  it("clears a pin when the drop named no port", () => {
-    /*
-     * Dropping on a side's face means "this side, anywhere". A pin that survived that
-     * would be a decision nobody could take back with the gesture that made it — the card
-     * draws one dot per side at rest, and that dot names no slot.
-     */
-    expect(routeAfter()?.from).toEqual({ side: "right" });
+  it("hands the end to the board when the drop landed on the face", () => {
+    // A face means "you choose". The board chooses the side that faces `db`, which sits
+    // to the right, and the pin goes: a pin that survived a face drop would be a decision
+    // nobody could take back with the gesture that made it.
+    expect(routeAfter({})?.from).toEqual({ side: "right" });
   });
 
-  it("clears the whole end when the reader asks for automatic", () => {
-    const fixed = fixEdgeSide(
-      design({ "api-db": { from: { side: "right", slot: 2 } } }),
-      "api-db",
-      "from",
-      AUTOMATIC,
-    );
-
-    expect(fixed?.command.op).toBe("unsetEdgeRoute");
+  it("writes nothing when the end is dropped back on its own port", () => {
+    expect(routeAfter({ side: "right", slot: 2 })).toBeUndefined();
   });
 });
 

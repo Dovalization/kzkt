@@ -305,7 +305,7 @@ export function attachKeyboardControls({
    * a new one rather than reaching back past it.
    */
   const onNudgeKey = (step: { x: number; y: number }) => {
-    const { selection, snapStep, keepsRoutesOnMove } = interaction.getState();
+    const { selection, snapStep } = interaction.getState();
     const nodeIds = [...selection.nodes];
     if (nodeIds.length === 0) return;
 
@@ -317,7 +317,6 @@ export function attachKeyboardControls({
       target,
       nudgedTo(settled, nodeIds, { x: step.x * snapStep, y: step.y * snapStep }),
       snapStep,
-      keepsRoutesOnMove,
     );
     if (moves.length === 0) return;
 

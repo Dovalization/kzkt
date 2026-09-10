@@ -159,94 +159,114 @@ describe("which way an arrow points", () => {
   });
 });
 
-describe("waypoints a move invalidates", () => {
+describe("what a move does to a route", () => {
   /*
-   * `EdgeRoute.via` states this policy in its own docstring — drop an edge's
-   * waypoints when either of its nodes moves, rather than translating them into
-   * a route nobody chose — and nothing implemented it, because until auto-layout
-   * learned to subdivide a long edge, nothing wrote a `via` for a move to
-   * invalidate.
+   * ADR-039's sentence, for the one edit that triggers it: the board chooses again
+   * for its own ends on the card that moved, and nothing else changes. A pin stays, the
+   * far end stays, a bend stays — and moves with the pair when both cards move.
    */
-  const routed = (): Design => ({
+  const routed = (route: NonNullable<Design["routes"]>[string]): Design => ({
     ...design(),
     edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
-    routes: { "api-db": { via: [{ x: 120, y: 240 }] } },
+    routes: { "api-db": route },
   });
+  const bend = [{ x: 120, y: 240 }];
 
-  const opsOf = (from: Design, nodeIds: string[]) =>
-    carry(nodeIds, { x: GRID, y: 0 }, from).map((command) => command.op);
+  it("chooses again for the board's end on the card that moved", () => {
+    const moved = carry(
+      ["api"],
+      { x: GRID, y: 0 },
+      routed({ from: { side: "right" }, to: { side: "left" } }),
+    );
 
-  it("drops them when an endpoint moves", () => {
-    expect(opsOf(routed(), ["api"])).toContain("unsetEdgeRoute");
-  });
-
-  it("drops them when the other endpoint moves", () => {
-    expect(opsOf(routed(), ["db"])).toContain("unsetEdgeRoute");
-  });
-
-  it("says nothing about an edge neither end of which moved", () => {
-    const third = {
-      ...routed(),
-      nodes: [...routed().nodes, { id: "cache", component: "cache.redis", replicas: 1 }],
-      layout: { ...routed().layout, cache: { x: 400, y: 400 } },
-    };
-
-    expect(opsOf(third, ["cache"])).not.toContain("unsetEdgeRoute");
-  });
-
-  it("gives up the side of the end that MOVED, and keeps the one that did not", () => {
-    /*
-     * Reversed 2026-09-08, and the measurement is the reason. Keeping the side
-     * was right while a fixed side meant somebody chose it; every edge is born
-     * fixed now, so nothing ever aged one out and after a dozen moves half of
-     * every end was held to a side the cards had left. Releasing the MOVED
-     * card's own ends matches a fully floating board's line length on five of
-     * six starters, and cannot flip an edge on a card nobody touched.
-     * `docs/evidence/testbeds/stale-sides.ts`
-     */
-    const fixed = {
-      ...routed(),
-      routes: {
-        "api-db": {
-          from: { side: "right" as const },
-          to: { side: "left" as const },
-          via: [{ x: 120, y: 240 }],
-        },
-      },
-    };
-
-    // `api` is the FROM end, so its side goes and `db`'s stays.
-    expect(carry(["api"], { x: GRID, y: 0 }, fixed)).toContainEqual({
+    expect(moved).toContainEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: { to: { side: "left" } },
     });
   });
 
-  it("clears the whole route when both ends moved together", () => {
-    // Neither side is a decision about a layout that still exists.
-    const fixed = {
-      ...routed(),
-      routes: {
-        "api-db": { from: { side: "right" as const }, to: { side: "left" as const } },
-      },
+  it("keeps a port the reader chose on the card that moved", () => {
+    const pinned = routed({ from: { side: "right", slot: 0 }, to: { side: "left" } });
+
+    expect(carry(["api"], { x: GRID, y: 0 }, pinned).map((command) => command.op)).toEqual([
+      "move",
+    ]);
+  });
+
+  it("keeps the far end whatever it is", () => {
+    const moved = carry(
+      ["db"],
+      { x: GRID, y: 0 },
+      routed({ from: { side: "right", slot: 1 }, to: { side: "left" } }),
+    );
+
+    expect(moved).toContainEqual({
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { from: { side: "right", slot: 1 } },
+    });
+  });
+
+  it("keeps a bend when one card moves", () => {
+    const moved = carry(
+      ["api"],
+      { x: GRID, y: 0 },
+      routed({ from: { side: "right" }, to: { side: "left" }, via: bend }),
+    );
+
+    expect(moved).toContainEqual({
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { to: { side: "left" }, via: bend },
+    });
+  });
+
+  it("carries a bend with the pair when both cards move together", () => {
+    const moved = carry(
+      ["api", "db"],
+      { x: GRID, y: 0 },
+      routed({ from: { side: "right" }, to: { side: "left" }, via: bend }),
+    );
+
+    expect(moved).toContainEqual({
+      op: "setEdgeRoute",
+      edgeId: "api-db",
+      route: { from: { side: "right" }, to: { side: "left" }, via: [{ x: 120 + GRID, y: 240 }] },
+    });
+  });
+
+  it("says nothing about a pair that moves together with no bend", () => {
+    const moved = carry(
+      ["api", "db"],
+      { x: GRID, y: 0 },
+      routed({ from: { side: "right" }, to: { side: "left" } }),
+    );
+
+    expect(moved.map((command) => command.op)).toEqual(["move", "move"]);
+  });
+
+  it("says nothing about an edge neither end of which moved", () => {
+    const third = {
+      ...routed({ via: bend }),
+      nodes: [...design().nodes, { id: "cache", component: "cache.redis", replicas: 1 }],
+      layout: { ...design().layout, cache: { x: 400, y: 400 } },
     };
 
-    expect(carry(["api", "db"], { x: GRID, y: 0 }, fixed)).toContainEqual({
-      op: "unsetEdgeRoute",
-      edgeId: "api-db",
-    });
+    expect(carry(["cache"], { x: GRID, y: 0 }, third).map((command) => command.op)).toEqual([
+      "move",
+    ]);
   });
 
   it("leaves a drag on a board with no routes exactly as it was", () => {
     // The common case by far, and it must not gain a command it never had.
-    expect(opsOf(design(), ["api"])).toEqual(["move"]);
+    expect(carry(["api"], { x: GRID, y: 0 }, design()).map((command) => command.op)).toEqual([
+      "move",
+    ]);
   });
 
   it("names nothing at all when the move itself is a no-op", () => {
-    const commands = carry(["api"], { x: 0, y: 0 }, routed());
-
-    expect(commands).toEqual([]);
+    expect(carry(["api"], { x: 0, y: 0 }, routed({ via: bend }))).toEqual([]);
   });
 });
 
@@ -303,40 +323,5 @@ describe("dismissing the palette", () => {
     store.getState().setPaletteOpen(false);
 
     expect(store.getState().gesture).toEqual({ kind: "idle" });
-  });
-});
-
-describe("keeping the bends somebody drew", () => {
-  /*
-   * The two kinds of route want opposite things. A corridor the LAYOUT wrote
-   * describes where the nodes were, and once they move it describes nothing; a
-   * bend somebody DREW is a decision, and losing it to an unrelated nudge is
-   * what stops people tuning anything. So the drop is a preference, off by
-   * default because the common case is a design nobody has fixed.
-   */
-  const routed = (): Design => ({
-    ...design(),
-    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
-    routes: { "api-db": { via: [{ x: 120, y: 240 }] } },
-  });
-
-  const opsOf = (keepsRoutes: boolean) =>
-    nodeDragCommands(
-      dragTarget(routed()),
-      carriedTo(
-        { origins: new Map([["api", { x: 96, y: 48 }]]), grabbed: "api" },
-        { x: GRID, y: 0 },
-        GRID,
-      ),
-      GRID,
-      keepsRoutes,
-    ).map((command) => command.op);
-
-  it("drops them by default", () => {
-    expect(opsOf(false)).toContain("unsetEdgeRoute");
-  });
-
-  it("keeps them when asked to", () => {
-    expect(opsOf(true)).toEqual(["move"]);
   });
 });

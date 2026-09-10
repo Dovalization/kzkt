@@ -39,7 +39,9 @@ import type { Command } from "kzkt/design/history";
 const sameRoute = (current: EdgeRoute | undefined, next: EdgeRoute): boolean =>
   current !== undefined &&
   current.from?.side === next.from?.side &&
+  current.from?.slot === next.from?.slot &&
   current.to?.side === next.to?.side &&
+  current.to?.slot === next.to?.slot &&
   (current.via?.length ?? 0) === (next.via?.length ?? 0) &&
   (current.via ?? []).every((point, index) => {
     const other = next.via?.[index];
