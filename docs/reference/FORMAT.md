@@ -584,6 +584,11 @@ generator, which is every design written before this key existed.
 order — top to bottom on `left` and `right`, left to right on `top` and `bottom`. It is
 OPTIONAL, and absent means the generator chooses, which is what almost every edge has.
 
+**A `slot` is a statement that the reader chose the port**, and a writer MUST NOT emit one
+for a port the generator chose. `{ side }` alone means the board chose, and an editor is free
+to choose again when that end's own node moves; `{ side, slot }` is the reader's, and an editor
+MUST NOT re-choose it on any edit but the reader picking that end up (ADR-039).
+
 A side offers a fixed row of ports that do not move when an edge joins or leaves it, so a
 slot names a place on the card rather than a position in a list of edges. A slot past the
 end of the row clamps to the last port rather than being refused.
@@ -619,9 +624,14 @@ and a generator quietly moving it back is worse than a board that looks briefly 
 fixed side that produces a questionable shape is a rule's business, not the format's —
 invariant 7.
 
-**`via` goes stale and `from`/`to` do not.** A side survives its nodes moving; a coordinate
-does not. An editor SHOULD drop an edge's `via` when either endpoint moves rather than
-translating the points, which sounds kinder and produces a route nobody chose.
+**`via` survives a move.** An editor SHOULD keep an edge's `via` when one endpoint moves, and
+SHOULD translate the points by the common delta when both endpoints move together. Clearing
+them is the reader's act — straightening the edge, or re-laying it — never a side effect of a
+move. _(Reversed 2026-09-10, ADR-039. This read "SHOULD drop an edge's `via` when either
+endpoint moves rather than translating the points, which sounds kinder and produces a route
+nobody chose." A bend that vanished on a move the reader did not think was about it was the
+surprise the edge model is now built to remove; a bend left describing where the cards were is
+the price, and draw.io pays the same one.)_
 
 ## 7. `workload`
 

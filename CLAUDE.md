@@ -124,6 +124,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/roadmaps/49-a-card-you-cannot-drop-on-another.md`        | Phase 49 in detail — a card you cannot drop on another. Closed.                                                                           |
 | `docs/roadmaps/50-the-face.md`                                 | Phase 50 in detail — the crest, the title strip, and the status in words. Closed; the per-kind figure table split out.                    |
 | `docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md`      | Phase 51 in detail — the edge default is fixed, and a selected edge says which ends are. Closed.                                          |
+| `docs/roadmaps/52-yours-or-the-boards.md`                      | Phase 52 in detail — an end is yours or the board's, and a bend stays until you straighten it. Open.                                      |
 | `docs/reference/MODEL.md`                                      | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver.                 |
 | `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 34, and says what came of each. |
 | `packages/kzkt/registry/`                                      | Real files that parse. Keep them valid — they're the test corpus.                                                                         |

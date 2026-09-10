@@ -138,6 +138,12 @@ decomposition of phases 19 to 43.
 
 ## Next up, not started
 
+- **Phase 52 — yours or the board's.** _(Queued 2026-09-10, ADR-039,
+  `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is either a port you chose or the
+  board's pick; the board re-picks only when that end's own card moves; a bend stays until you
+  straighten it. Replaces seven writers and five clearers of `EdgeRoute` with one sentence and
+  repairs the ten defects `docs/evidence/scope-edge-model.md` reproduced.
+
 - ~~**Retune the scenarios, once, against a model that has stopped moving.**~~ _(Queued
   2026-09-03; **landed the same day.**)_
 

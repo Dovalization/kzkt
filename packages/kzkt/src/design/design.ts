@@ -298,6 +298,7 @@ export type EdgeSide = z.infer<typeof EdgeSide>;
  * would mean something different every time the list changed.
  *
  * Absent means the router chooses, which is the default and what almost every edge has.
+ * Present means the reader chose it, and the board never re-picks it. ADR-039
  */
 const EdgeSlot = z.number().int().min(0);
 
@@ -307,11 +308,10 @@ export const EdgeRoute = z.object({
   /**
    * Points the drawn path must pass through, in world coordinates.
    *
-   * Coordinates and not sides, which is why they are the one part of a route
-   * that goes STALE: move either endpoint and a bend stays where it was put.
-   * The policy is to drop an edge's waypoints when either of its nodes moves —
-   * translating them proportionally sounds kinder and produces a route nobody
-   * chose. Phase 45
+   * Coordinates and not sides: move one endpoint and a bend stays where it was
+   * put, and the line still passes through it. Move both together and the bend
+   * moves with them. Only the reader straightening the edge, or an arrange, takes
+   * it away. ADR-039, reversing Phase 45's drop-on-move.
    */
   via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
 });

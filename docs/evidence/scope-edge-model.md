@@ -258,6 +258,12 @@ was about it.
 
 ## 6. The one-sentence model, and three it beat
 
+**Decided 2026-09-10, walking this note with the user, and recorded as ADR-039.** Two states,
+as §6.1 recommends. A bend OUTLIVES a move — draw.io's rule, the option §6.1's last paragraph
+offers — so the sentence's last clause is _"stays until you straighten it"_ and `keptWaypoints`
+stays for the waypoint a side change leaves behind a stub. Arrange keeps clearing. P7 stays
+and is stated in E5. `docs/roadmaps/52-yours-or-the-boards.md` is the build.
+
 **Two questions asked while this was being written, answered first.** _Is this about the
 simulation?_ No — nothing in this note touches `solve()`, a number, or a finding; `routes` is a
 sidecar the canonical form drops, and every defect above is a line drawn in the wrong place. _Do

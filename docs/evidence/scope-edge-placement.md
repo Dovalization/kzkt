@@ -178,6 +178,9 @@ corridor it wants and the last takes what is left.
 
 ### 2.6 Who writes a route, and who takes one away
 
+_Overtaken: `scope-edge-model.md` §1 has the table as of 2026-09-10, and Phase 52 replaces
+it with one rule (ADR-039). Kept as the record of what was true on 2026-09-07._
+
 | Writer          | Writes                                 | When                                   |
 | --------------- | -------------------------------------- | -------------------------------------- |
 | `connect`       | `from.side` always; `to.side` on a dot | every new edge dragged out             |
