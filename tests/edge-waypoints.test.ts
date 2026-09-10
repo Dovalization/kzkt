@@ -185,3 +185,58 @@ describe("a bend, as neighbours join the side", () => {
     expect(attachment?.fromStub).toBe(ORTHOGONAL_STUB);
   });
 });
+
+/**
+ * The walk back onto the arriving stub does not reverse the segment that reached the
+ * last waypoint.
+ *
+ * A bend outlives a side change now (ADR-039), so a waypoint can sit past the new
+ * stub's line on the axis the line arrives on. The staircase closed on that same axis,
+ * so the line went out to the waypoint and came straight back — a 30-unit spur where
+ * the reader had put a bend. It closes on the other axis first when the free axis would
+ * reverse. P8 in `scope-edge-model.md`.
+ */
+describe("a bend past the stub it now arrives at", () => {
+  const REGISTRY = loadComponentRegistry();
+  const document: Design = {
+    schema: "sdc/design@1",
+    title: "Spur",
+    nodes: [
+      { id: "a", component: "compute.app_server", replicas: 1 },
+      { id: "b", component: "compute.app_server", replicas: 1 },
+    ],
+    edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+    layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
+    // The bend was placed for a left-side arrival; the end was then fixed to the top.
+    routes: {
+      e: { from: { side: "right" }, to: { side: "top", slot: 2 }, via: [{ x: 200, y: 150 }] },
+    },
+  };
+
+  it("draws no segment that doubles back on the one before it", () => {
+    const attachment = documentEdgeAnchors(document, REGISTRY).get("e");
+    if (!attachment) throw new Error("the fixture lost its edge");
+
+    const path = edgePath(attachment.from, attachment.to, attachment);
+    const headings = path.slice(1).map((point, index) => {
+      const previous = path[index];
+      if (!previous) throw new Error("unreachable");
+      return { dx: Math.sign(point.x - previous.x), dy: Math.sign(point.y - previous.y) };
+    });
+
+    headings.slice(1).forEach((heading, index) => {
+      const before = headings[index];
+      if (!before) throw new Error("unreachable");
+      const reverses =
+        (heading.dx !== 0 && heading.dx === -before.dx) ||
+        (heading.dy !== 0 && heading.dy === -before.dy);
+      expect(reverses).toBe(false);
+    });
+  });
+
+  it("still walks through the bend", () => {
+    const attachment = documentEdgeAnchors(document, REGISTRY).get("e");
+
+    expect(attachment?.via).toContainEqual({ x: 200, y: 150 });
+  });
+});

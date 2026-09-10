@@ -513,10 +513,28 @@ export function resolveEdgeAnchors(
       { at: leaving, isHorizontal: !isVertical(fromSide), turns: [] },
     );
 
-    // Back onto the arriving stub's own line, on whichever axis is free.
+    /*
+     * Back onto the arriving stub's own line — on the free axis, unless that would
+     * reverse the segment that just reached the last waypoint.
+     *
+     * The staircase alternates axes, so the closing move continues along the axis the
+     * line arrived on. When the stub's line lies BEHIND the waypoint on that axis, the
+     * line went out to the waypoint and came straight back: a 30-unit spur where a
+     * reader had put a bend near the port. Closing on the other axis first draws the
+     * same corner the reader drew and no spur. A bend outlives a side change now
+     * (ADR-039), so the case is reachable from the board rather than only from a file.
+     */
+    const corner = walked.turns.at(-2);
+    const along = (point: Point): number => (walked.isHorizontal ? point.x : point.y);
+    const isReversing =
+      corner !== undefined &&
+      Math.sign(along(arriving) - along(walked.at)) ===
+        -Math.sign(along(walked.at) - along(corner));
+    const isClosingOnFreeAxis = walked.isHorizontal !== isReversing;
+
     return [
       ...walked.turns,
-      walked.isHorizontal ? { x: arriving.x, y: walked.at.y } : { x: walked.at.x, y: arriving.y },
+      isClosingOnFreeAxis ? { x: arriving.x, y: walked.at.y } : { x: walked.at.x, y: arriving.y },
     ];
   };
 
