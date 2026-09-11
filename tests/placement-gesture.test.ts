@@ -230,6 +230,29 @@ describe("what a move does to a route", () => {
     expect(routeAfter(start, carry(["api"], { x: 0, y: -GRID * 12 }, start))?.via).toEqual(bend);
   });
 
+  const moveEach = (landing: Record<string, { x: number; y: number }>, from: Design) =>
+    nodeDragCommands(dragTarget(from), new Map(Object.entries(landing)), GRID, COMPONENT_REGISTRY);
+
+  it("chooses the board's ends on both cards again when they move by different amounts", () => {
+    // An align, a distribute or the room a splice makes. `api` lands directly below `db`.
+    const start = routed({ from: { side: "right" }, to: { side: "left" } });
+    const moved = moveEach({ api: { x: 240, y: -240 }, db: { x: 240, y: 96 } }, start);
+
+    expect(routeAfter(start, moved)).toEqual({ from: { side: "top" }, to: { side: "bottom" } });
+  });
+
+  it("leaves a bend where it was put when the two cards move by different amounts", () => {
+    const start = routed({ from: { side: "right" }, to: { side: "left" }, via: bend });
+    const moved = moveEach({ api: { x: 96, y: -240 }, db: { x: 240, y: 96 } }, start);
+
+    expect(routeAfter(start, moved)?.via).toEqual(bend);
+  });
+
+  it("writes nothing for a card whose landing snaps back to where it is", () => {
+    // An align asks for positions off the grid, and a few units is no move at all.
+    expect(moveEach({ api: { x: 101, y: 50 } }, design())).toEqual([]);
+  });
+
   it("carries a bend with the pair when both cards move together", () => {
     const moved = carry(
       ["api", "db"],

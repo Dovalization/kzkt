@@ -1,5 +1,5 @@
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { type snapPoint } from "@/board/grid";
+import { snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
 import { stored } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
@@ -38,6 +38,11 @@ export interface DragTarget {
  * units round back to the cell it already occupies while the gesture's anchor
  * walks off under the cursor.
  *
+ * **Every move of cards the document already has comes through here**: a drag, a
+ * nudge, an align or a distribute, and the room a splice makes. Align and distribute
+ * went straight to `movesTo` until Phase 52's browser check, so a card they moved kept
+ * the sides the board chose for where it had been.
+ *
  * Returning nothing is therefore the common case mid-cell, and the caller
  * leaves its anchor where it is — which is what lets a slow drag accumulate
  * until it crosses a boundary, and then move the whole selection together.
@@ -48,16 +53,20 @@ export function nodeDragCommands(
   step: Parameters<typeof snapPoint>[1],
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Command[] {
-  const moves = [...landing].flatMap(([nodeId, to]) => {
-    const position = target.positions.get(nodeId);
-    if (!position) return [];
-    if (to.x === position.x && to.y === position.y) return [];
+  const moving = new Map(
+    [...landing].flatMap(([nodeId, to]) => {
+      const position = target.positions.get(nodeId);
+      if (!position) return [];
 
-    return [moveTo(target.design, nodeId, to, step)];
-  });
+      const snapped = snapPoint(to, step);
+      return snapped.x === position.x && snapped.y === position.y
+        ? []
+        : [[nodeId, snapped] as const];
+    }),
+  );
+  if (moving.size === 0) return [];
 
-  if (moves.length === 0) return moves;
-
+  const moves = [...moving].map(([nodeId, to]) => moveTo(target.design, nodeId, to, step));
   const landed: Design = {
     ...target.design,
     layout: {
@@ -68,7 +77,7 @@ export function nodeDragCommands(
     },
   };
 
-  return [...moves, ...movedRoutes(target.design, target.positions, landing, landed, components)];
+  return [...moves, ...movedRoutes(target.design, target.positions, moving, landed, components)];
 }
 
 /**
@@ -79,6 +88,12 @@ export function nodeDragCommands(
  * chose stays — they chose it, the board did not. The far end keeps its side and its
  * port, because that card did not move. A bend stays where it was put, and when both
  * cards move together it moves with them, so a carried pair keeps its shape.
+ *
+ * **Together means by the same amount.** A carried selection moves every card by one
+ * offset, so the pair keeps its sides and its bend moves with it. An align, a distribute
+ * or the room a splice makes moves two cards by different amounts: the board chooses its
+ * ends on both cards again, and the bend stays where it was put, as it does when one
+ * card moves.
  *
  * The board's ends are the ones with a side and no slot. Releasing only those on the
  * moved card is `dd22b25`'s own-ends release, measured against three candidates: it
@@ -100,15 +115,33 @@ export function nodeDragCommands(
 const movedRoutes = (
   design: Design,
   positions: ReadonlyMap<string, Point>,
-  landing: ReadonlyMap<string, Point>,
+  moving: ReadonlyMap<string, Point>,
   landed: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Command[] => {
+  const travel = (nodeId: string): Point | undefined => {
+    const was = positions.get(nodeId);
+    const is = moving.get(nodeId);
+    return was && is ? { x: is.x - was.x, y: is.y - was.y } : undefined;
+  };
+  const movedAsOne = (edge: Edge): Point | undefined => {
+    const fromTravel = travel(edge.from.node);
+    const toTravel = travel(edge.to.node);
+    return fromTravel && toTravel && fromTravel.x === toTravel.x && fromTravel.y === toTravel.y
+      ? fromTravel
+      : undefined;
+  };
+
   const chosenAgain = new Map(
     design.edges.flatMap((edge) => {
-      const end = movedAlone(edge, landing);
-      const held = end && design.routes?.[edge.id]?.[end];
-      return end && held && held.slot === undefined ? [[edge.id, end] as const] : [];
+      if (movedAsOne(edge)) return [];
+
+      const route = design.routes?.[edge.id];
+      const ends = (["from", "to"] as const).filter((end) => {
+        const held = route?.[end];
+        return moving.has(edge[end].node) && held !== undefined && held.slot === undefined;
+      });
+      return ends.length === 0 ? [] : [[edge.id, ends] as const];
     }),
   );
   const anchors =
@@ -119,50 +152,36 @@ const movedRoutes = (
   return design.edges.flatMap<Command>((edge) => {
     const route = design.routes?.[edge.id];
     if (!route) return [];
-
-    const hasFromMoved = landing.has(edge.from.node);
-    const hasToMoved = landing.has(edge.to.node);
-    if (!hasFromMoved && !hasToMoved) return [];
+    if (!moving.has(edge.from.node) && !moving.has(edge.to.node)) return [];
 
     const next: EdgeRoute = { ...route };
-
-    if (hasFromMoved && hasToMoved) {
-      const was = positions.get(edge.from.node);
-      const is = landing.get(edge.from.node);
-      if (route.via && was && is) {
-        const delta = { x: is.x - was.x, y: is.y - was.y };
-        next.via = route.via.map((point) => ({ x: point.x + delta.x, y: point.y + delta.y }));
-      }
+    const shared = movedAsOne(edge);
+    if (route.via && shared) {
+      next.via = route.via.map((point) => ({ x: point.x + shared.x, y: point.y + shared.y }));
     }
 
-    const end = chosenAgain.get(edge.id);
     const attachment = anchors?.get(edge.id);
-    if (end && attachment) {
-      next[end] = { side: end === "from" ? attachment.fromSide : attachment.toSide };
-    }
+    (chosenAgain.get(edge.id) ?? []).forEach((end) => {
+      if (attachment)
+        next[end] = { side: end === "from" ? attachment.fromSide : attachment.toSide };
+    });
 
     return sameRoute(route, next) ? [] : [stored(edge.id, next)];
   });
 };
 
-/** The end of an edge whose card moved while the other card stayed, if exactly one did. */
-const movedAlone = (edge: Edge, landing: ReadonlyMap<string, Point>): "from" | "to" | undefined => {
-  const hasFromMoved = landing.has(edge.from.node);
-  if (hasFromMoved === landing.has(edge.to.node)) return undefined;
-
-  return hasFromMoved ? "from" : "to";
-};
-
 /** The landed design with those ends left to the router, so it can choose them again. */
-const released = (landed: Design, ends: ReadonlyMap<string, "from" | "to">): Design => ({
+const released = (
+  landed: Design,
+  ends: ReadonlyMap<string, readonly ("from" | "to")[]>,
+): Design => ({
   ...landed,
   routes: Object.fromEntries(
     Object.entries(landed.routes ?? {}).map(([edgeId, route]) => {
-      const end = ends.get(edgeId);
-      if (!end) return [edgeId, route];
-
       const rest = { ...route };
-      delete rest[end];
+      (ends.get(edgeId) ?? []).forEach((end) => {
+        delete rest[end];
+      });
       return [edgeId, rest];
     }),
   ),

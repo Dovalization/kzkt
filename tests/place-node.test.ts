@@ -416,3 +416,40 @@ describe("the route a splice keeps", () => {
     expect(far?.from).toEqual({ side: "right" });
   });
 });
+
+describe("the room a splice makes", () => {
+  it("moves the two cards apart first, the way any card moves, then routes the hops", () => {
+    // Close enough that the new card would sit on both, so both are pushed apart.
+    const tight: Design = {
+      schema: "sdc/design@1",
+      title: "Tight",
+      nodes: [
+        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "db", component: "storage.sql", replicas: 1 },
+      ],
+      edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+      layout: { api: { x: 0, y: 0 }, db: { x: 216, y: 0 } },
+      routes: { "api-db": { from: { side: "right" }, to: { side: "left" } } },
+    };
+    const edge = tight.edges[0];
+    if (!edge) throw new Error("the fixture lost its edge");
+
+    const commands = spliceNodeCommands({
+      component: componentNamed("cache.redis"),
+      nodeId: "placed",
+      edgeId: "api-db",
+      onwardId: "onward",
+      edge,
+      design: tight,
+      components,
+      at: { x: 108, y: 0 },
+      step: GRID_STEP,
+      through: undefined,
+    });
+
+    expect(commands.slice(0, 2).map((command) => command.op)).toEqual(["move", "move"]);
+    expect(
+      commands.some((command) => command.op === "setEdgeRoute" && command.edgeId === "onward"),
+    ).toBe(true);
+  });
+});

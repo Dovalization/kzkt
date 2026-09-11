@@ -1,7 +1,7 @@
 import { applyCommands } from "kzkt/design/commands";
 
 import { spliceRoom } from "@/board/clearance";
-import { moveTo } from "@/board/interaction/move-command";
+import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { routeAfterRelease } from "@/board/release-route";
 
@@ -204,10 +204,14 @@ export function spliceNodeCommands({
    * In the same batch as the splice, so one Cmd+Z takes back the whole gesture
    * — a splice that could be half-undone would leave two cards pushed apart
    * around nothing.
+   *
+   * They move the way any card moves, so the board chooses its ends on them again,
+   * and the two hops below are routed for where the cards land.
    */
   const room = design
     ? spliceRoom(resolvePositions(design), at, [edge.from.node, edge.to.node], step)
     : new Map<string, Point>();
+  const madeRoom = design ? nodeDragCommands(dragTarget(design), room, step, components) : [];
 
   const added: Command = {
     op: "addNode",
@@ -249,7 +253,12 @@ export function spliceNodeCommands({
         : [];
     }
 
-    const spliced = applyCommands(design, [added, patched, { op: "addEdge", edge: onward }]).design;
+    const spliced = applyCommands(design, [
+      ...madeRoom,
+      added,
+      patched,
+      { op: "addEdge", edge: onward },
+    ]).design;
     const nearEdge = spliced.edges.find((each) => each.id === edgeId);
     if (!nearEdge) return [];
 
@@ -278,11 +287,5 @@ export function spliceNodeCommands({
     ];
   })();
 
-  return [
-    ...[...room].map<Command>(([moved, to]) => moveTo({ layout: design?.layout }, moved, to, step)),
-    added,
-    patched,
-    { op: "addEdge", edge: onward },
-    ...routes,
-  ];
+  return [...madeRoom, added, patched, { op: "addEdge", edge: onward }, ...routes];
 }

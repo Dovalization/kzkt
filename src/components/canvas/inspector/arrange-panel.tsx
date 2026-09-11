@@ -14,7 +14,7 @@ import {
 
 import { type AlignEdge, alignNodes, type DistributeAxis, distributeNodes } from "@/board/arrange";
 import { arrangeCommands } from "@/board/interaction/arrange-commands";
-import { movesTo } from "@/board/interaction/move-command";
+import { nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -100,7 +100,12 @@ export function ArrangePanel() {
     const { design } = store.getState();
     const positions = resolvePositions(design);
     const moved = positionsToMoved(design, positions);
-    const commands = movesTo(design, positions, moved, interaction.getState().snapStep);
+    const commands = nodeDragCommands(
+      { design, positions },
+      moved,
+      interaction.getState().snapStep,
+      components,
+    );
 
     if (commands.length === 0) return;
     store.getState().dispatch({ op: "batch", label, commands }, label);
