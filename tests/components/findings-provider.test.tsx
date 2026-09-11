@@ -78,7 +78,7 @@ describe("findings reaching a consumer", () => {
 
   it("withholds the finding that design would otherwise show", () => {
     // Ties the two together. `checkout.fan-out` ships its retry finding IN the
-    // starter, so before the gate it handed the reader the answer before they
+    // starter, so before the gate it handed the user the answer before they
     // had read the brief — the concrete thing being prevented.
     mount({ name: "scenario", scenarioId: SCENARIO_ID, accountId: "test-account" });
 

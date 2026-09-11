@@ -58,7 +58,7 @@ export const Default: Story = {};
  * A document that cannot be edited from here — the badge says so, and the title
  * has no pencil.
  *
- * **No longer a viewer's header.** `readOnly` meant "the reader holds a viewer
+ * **No longer a viewer's header.** `readOnly` meant "the user holds a viewer
  * role" until Phase 27; what sets it now is a repository-backed design whose
  * head could not be resolved, so there is nowhere to put a commit.
  */

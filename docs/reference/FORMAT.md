@@ -373,7 +373,7 @@ checker, not a parse failure.
 them: a key the named component does not declare — or a value of the wrong kind for the one
 it does — parses, and the checker reports it. Both are silently inert at solve time by
 design, since `applyField` drops an override the component has nowhere to put rather than
-fabricating somewhere to put it; the checker is what stops that silence reaching a reader
+fabricating somewhere to put it; the checker is what stops that silence reaching a user
 who thinks they have set something. This is also why `params` cannot be closed by the
 schema: the reader's registry is the only thing that knows what the keys mean, and a
 document written against a richer registry has to survive the trip.
@@ -409,7 +409,7 @@ meant before `@5` existed.
 
 `replicas` becomes the floor and does not change meaning: it is still what the node always
 has, and a fleet never drops below it. `maxReplicas` is required — an autoscaler with no
-ceiling is not a thing anyone deploys, and a reader cannot tell a fleet that is coping from
+ceiling is not a thing anyone deploys, and a user cannot tell a fleet that is coping from
 one that has run out of room without it.
 
 `targetUtilisation` absent takes the engine's own notion of comfortable. A reader MUST NOT
@@ -705,7 +705,7 @@ MUST refuse rather than drop or invent one.
    > `sdc/design@2`. Upgrade `kzkt`.
 
    A mysterious validation failure on an unrecognised field is the failure mode this
-   designs out, because the reader will be someone whose colleague upgraded first.
+   designs out, because the user will be someone whose colleague upgraded first.
 
 3. **A migration is never silent.** A reader that migrated a document MUST report that it
    did, and from which version, so an app can offer to write it back rather than doing so
@@ -767,7 +767,7 @@ the file needs:
 
 This is the only version that will ever be treated this way for a reason that was true
 once: `@1` had no users outside the repository that defined it. A future version that
-changes the file layout again owes its readers a tool, not a message.
+changes the file layout again owes its users a tool, not a message.
 
 ### 8.4 A migrated document loses its positions, and says so
 
@@ -777,7 +777,7 @@ that a finding can point at `write-path.design.yaml:47` rather than at the file.
 A **migration rewrites values, so the positions no longer describe the file**. A reader
 MUST drop them rather than carry them approximately, and MUST annotate a report on a
 migrated file at file level with one note saying so and naming the fix. A line number that
-is sometimes wrong is worse than none: a reader who follows one to the wrong field stops
+is sometimes wrong is worse than none: a user who follows one to the wrong field stops
 trusting all of them and has no way to tell which kind they are looking at.
 
 **A step that moves nothing is not a migration**, and a reader MUST NOT drop positions for
@@ -786,7 +786,7 @@ field — so the ordinary step is identity, and an older file still describes it
 Treating version distance alone as loss would take every annotation away from every file in
 the world on the day an unrelated field shipped, which is the opposite of what this section
 is protecting. It follows that such a file also reports no `migratedFrom`: there is nothing
-to tell the reader about, and under §8.2 the file is right to keep declaring what it
+to tell the user about, and under §8.2 the file is right to keep declaring what it
 declares.
 
 A reader that migrates and then writes the document back MUST record it in `meta` (§5.2):

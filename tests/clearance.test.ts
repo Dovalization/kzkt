@@ -22,7 +22,7 @@ const at = (x: number, y: number): Point => ({ x, y });
 const positions = (entries: Record<string, Point>) => new Map(Object.entries(entries));
 
 describe("the margin", () => {
-  it("is the base rung, not whichever step the reader selected", () => {
+  it("is the base rung, not whichever step the user selected", () => {
     /*
      * Read the other way, the rule turns on the board's own output: the grow
      * gesture reaches 240 down at step 48 and 288 at step 96, leaving 41 and 89
@@ -136,7 +136,7 @@ describe("the room a splice makes", () => {
      * The number N4d rests on. Two cards at the layout's own row pitch have 41
      * units between their drawn extents; a third card needs its own 199 plus a
      * margin on each side. There is never a gap to find, which is why this is
-     * the one gesture allowed to move something the reader did not.
+     * the one gesture allowed to move something the user did not.
      */
     const arranged = clearanceBetween(at(0, 0), at(0, 240));
     const needed = drawnNodeExtent().height + MARGIN * 2;
@@ -150,7 +150,7 @@ describe("the room a splice makes", () => {
   const BETWEEN = at(0, 120);
 
   it("pushes each neighbour away along the axis that already separates them", () => {
-    // A card above moves further UP, not sideways — the direction a reader can
+    // A card above moves further UP, not sideways — the direction a user can
     // predict from the gesture they made.
     const room = spliceRoom(ARRANGED, BETWEEN, NEIGHBOURS, GRID_STEP);
 

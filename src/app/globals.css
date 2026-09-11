@@ -23,7 +23,7 @@
  *
  * Without this it compiles to `@media (prefers-color-scheme: dark)`, and the
  * thirty-one `dark:` utilities the vendored `ui/` components carry would switch
- * on the READER'S operating system rather than on this app -- whose tokens are
+ * on the USER'S operating system rather than on this app -- whose tokens are
  * dark either way. On a machine set to light, inputs lost `dark:bg-input/30`,
  * ghost buttons lost their hover, and `dark:aria-invalid:border-destructive/50`
  * stopped marking invalid fields. A frame that differs by OS in an app with one
@@ -45,7 +45,7 @@
  * A token that is another token's value is written as one.
  *
  * Fourteen of these held a hex that some other token already held, or sat close
- * enough to one that no reader could have told them apart -- five names for
+ * enough to one that no user could have told them apart -- five names for
  * #dde4f0, four for #0c0e1a, two reds a hundredth apart in OKLab that a failing
  * node drew SIMULTANEOUSLY, in its outline and in its own badges. A duplicated
  * value is not a second decision, it is the same decision written twice, and
@@ -199,8 +199,8 @@
   /*
    * The fill on a FIXED edge end.
    *
-   * The node's own selected cyan, because a fixed end is the reader's decision and
-   * that is the colour everything the reader decided already wears — and
+   * The node's own selected cyan, because a fixed end is the user's decision and
+   * that is the colour everything the user decided already wears — and
    * because it has to read against the hollow fill a floating end keeps. It
    * only ever draws on a SELECTED edge, so it costs the board nothing at rest.
    */
@@ -214,7 +214,7 @@
    *
    * Not white either, though that was the first try. `--foreground` is the TEXT
    * register — node names, every figure on a card — and the brightest thing on
-   * the board belongs to what a reader reads. Traffic that is fine must not
+   * the board belongs to what a user reads. Traffic that is fine must not
    * outrank a node's own name.
    *
    * Cyan keeps the flow inside the canvas family, one step brighter than the

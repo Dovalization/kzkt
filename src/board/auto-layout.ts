@@ -25,7 +25,7 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  *
  * **Depth from the sources.** A node's column is the longest path to it from a
  * node nothing calls, which is what makes a request flow left to right and puts
- * the datastores at the right-hand edge where a reader expects them.
+ * the datastores at the right-hand edge where a user expects them.
  *
  * **Properness.** An edge spanning more than one column is subdivided by BENDS,
  * one per column it crosses. A bend is an item in that column like any node: it

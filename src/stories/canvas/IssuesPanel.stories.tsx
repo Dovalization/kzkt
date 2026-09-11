@@ -84,7 +84,7 @@ export const WithoutAFix: Story = {
  * **The two empty states are the point.** A scenario's findings are held back
  * until submit, and the gate hands this panel the same `[]` a clean design
  * produces — so for a while it answered both with "no rule fired against this
- * design", to readers looking at a store above 300%. That reads as evidence the
+ * design", to users looking at a store above 300%. That reads as evidence the
  * ruleset is weak, in the one place the exercise is teaching the opposite.
  *
  * These two stories exist so the panel can never quietly go back to one

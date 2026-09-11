@@ -97,7 +97,7 @@ interface Reached {
  *
  * `undefined` used to be all four outcomes at once. Two of them are genuinely
  * "not there" and still answer 404; the other two are the provider telling us
- * something the reader can act on, and `Unreachable` says it.
+ * something the user can act on, and `Unreachable` says it.
  */
 const reach = async (
   host: string,
@@ -181,7 +181,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
    * and Next's route-level loading UI cannot see which one it is standing in
    * for, so its one fallback would be wrong for two of them. Worse for the design: it would
    * paint a page skeleton, then `RepositoryDesign` mounts and paints a BOARD
-   * skeleton, and the reader watches the layout change twice before any content
+   * skeleton, and the user watches the layout change twice before any content
    * arrives.
    *
    * The address is parsed from the URL with no await, so the depth is known

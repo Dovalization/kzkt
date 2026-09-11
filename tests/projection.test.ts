@@ -69,7 +69,7 @@ describe("projection", () => {
   });
 
   it("keeps world distance proportional to screen distance", () => {
-    // The same claim from the other side, and the one a reader actually cares
+    // The same claim from the other side, and the one a user actually cares
     // about: two nodes 400 units apart look 400 units apart wherever they are.
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     const span = (from: { x: number; y: number }, to: { x: number; y: number }) => {

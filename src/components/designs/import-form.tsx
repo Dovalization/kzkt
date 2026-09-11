@@ -38,7 +38,7 @@ interface SourceConfig {
    * What to say when a settled input read into nothing.
    *
    * Per source because the two shapes fail differently and the useful half of
-   * the sentence is what the reader should have pasted. Neither says "invalid"
+   * the sentence is what the user should have pasted. Neither says "invalid"
    * — the importers cannot tell malformed input from well-formed input with
    * nothing in it, and a message that guessed would be wrong half the time.
    */
@@ -210,7 +210,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
    * Read the input as it settles, and show a preview only once it parses into
    * something.
    *
-   * There was a `Preview` button here. It made the reader ask for a thing the
+   * There was a `Preview` button here. It made the user ask for a thing the
    * form could simply do — nobody pastes a trace export and then wants to NOT
    * see what is in it — and it put the only feedback about whether the input
    * was any good behind a click.

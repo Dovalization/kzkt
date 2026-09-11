@@ -671,7 +671,7 @@ export const queuedServiceRatio = ({
  *
  * At exactly ρ = 1 the real answer is infinity and a chart cannot draw that.
  * It is a rendering bound rather than a claim: past full, a bounded queue's
- * drain time takes over in `walkNode` and is the number a reader should be
+ * drain time takes over in `walkNode` and is the number a user should be
  * looking at.
  */
 const MAX_UTILISATION_FOR_LATENCY = 0.985;

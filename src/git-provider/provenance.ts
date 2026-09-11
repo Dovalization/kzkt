@@ -48,7 +48,7 @@ export const foreignWriter = (writtenBy: string | undefined): string | undefined
 };
 
 /**
- * Whether anything about this file's provenance is worth a reader's attention.
+ * Whether anything about this file's provenance is worth a user's attention.
  *
  * Two different facts, deliberately not collapsed into one flag: a file another
  * tool migrated raises a question about whether that tool agrees with

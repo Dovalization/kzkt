@@ -42,7 +42,7 @@ export const PinnedByAScenario: Story = {
 /**
  * The per-segment editor, which the simple read/write form cannot express.
  *
- * Reached by asking for it, exactly as a reader would — the panel starts simple
+ * Reached by asking for it, exactly as a user would — the panel starts simple
  * because most workloads are, and multi-segment is the case that needs the
  * extra surface rather than the default that pays for it.
  */

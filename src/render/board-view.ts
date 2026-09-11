@@ -554,7 +554,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       /*
        * The SOURCE card draws the one port its line leaves from, and no others.
        *
-       * It drew its whole row, which offered the reader nineteen ports on a choice they
+       * It drew its whole row, which offered the user nineteen ports on a choice they
        * had already made — the drag started at a port, and this gesture cannot move it.
        * What the dot is for is that the line has something to come out of, which one dot
        * does.
@@ -589,7 +589,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * The one dot of the four, and only ever at REST.
      *
      * It picked out the drop's target during a drag too, on the reading that a
-     * hover and an aim mean the same thing to the reader. They do not: at rest
+     * hover and an aim mean the same thing to the user. They do not: at rest
      * the dot is the only thing on the card saying anything, where mid-drag it
      * lands in the middle of a line, an arrowhead and three other dots, and a
      * mark at twice the size reads as a blob rather than an answer.

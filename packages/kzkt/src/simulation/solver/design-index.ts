@@ -336,7 +336,7 @@ export const entryRates = (
  *
  * Dropping them silently is what `entryRates` used to do by accident and now
  * does on purpose, so this is the half that keeps it from being silent — the
- * traffic a reader declared and the board never showed.
+ * traffic a user declared and the board never showed.
  */
 export const unreachedSegmentIds = (
   input: SolveInput,

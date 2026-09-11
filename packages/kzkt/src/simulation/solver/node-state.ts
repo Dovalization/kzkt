@@ -16,7 +16,7 @@ import type { Archetype } from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
 
 /**
- * Where the fixed point left one node, shaped into what a reader sees.
+ * Where the fixed point left one node, shaped into what a user sees.
  *
  * Split from `node.ts` when that file crossed its line budget, and the seam is
  * the one the file had already drawn in a section comment: everything before it
@@ -46,7 +46,7 @@ function utilisationDerivation(
   /*
    * `writeCost` is a PRODUCT once a component declares a write time — replicas
    * that each apply the write, times how much longer it takes than a read — and
-   * a term a reader cannot rebuild from the ones beside it is the failure this
+   * a term a user cannot rebuild from the ones beside it is the failure this
    * derivation exists to avoid. So the slower half is shown separately, and
    * only when it is not 1: a store that says nothing about writes keeps exactly
    * the derivation it had.

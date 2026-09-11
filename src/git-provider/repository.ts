@@ -131,7 +131,7 @@ export const designAddressSegments = (address: DesignAddress): string[] => {
  *
  * **Nothing rather than a guess**, which is the whole point of it being a
  * function with a test. A mis-split produces a plausible repository that is not
- * the one asked for, and the reader has no way to tell — where a refusal
+ * the one asked for, and the user has no way to tell — where a refusal
  * becomes the 404 every unreachable repository already gets.
  *
  * `ProjectPath` and `GitProviderHost` do the validating, so this agrees with

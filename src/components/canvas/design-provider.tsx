@@ -361,7 +361,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     return store.subscribe((state, previous) => {
       const rejection = state.rejection;
       if (!rejection || rejection.occurrence === previous.rejection?.occurrence) return;
-      // Not which edit: the store logged that, and a reader does not need
+      // Not which edit: the store logged that, and a user does not need
       // "scaled to 2" spelled out here — only that editing is unavailable.
       toast.add({
         title: "You don't have permission to edit this design",

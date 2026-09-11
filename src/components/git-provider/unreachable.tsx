@@ -19,7 +19,7 @@ import { cn } from "@/shared/utils/cn";
  * Found by opening a design from the Recent list against an expired credential:
  * `/connections` said "The credential expired or was revoked. Reconnect to use
  * it again", and the design at the same moment said "404: This page could not
- * be found." The app knew, and the page a reader actually clicked did not say.
+ * be found." The app knew, and the page a user actually clicked did not say.
  *
  * A 404 stays right for the two cases it fits — a host nobody connected, and a
  * repository the listing does not contain. `CLAUDE.md` is explicit that
@@ -36,7 +36,7 @@ interface UnreachableProps {
 const EXPLANATION: Record<UnreachableReason, { title: string; lede: string }> = {
   unauthorized: {
     title: "That connection needs reconnecting",
-    // The same sentence `connection-list.tsx` shows, deliberately: a reader who
+    // The same sentence `connection-list.tsx` shows, deliberately: a user who
     // arrives here and then opens Connections should meet one explanation, not
     // two that have to be reconciled.
     lede: "The credential expired or was revoked. Reconnect to use it again — the design is still there, and nothing has been lost.",

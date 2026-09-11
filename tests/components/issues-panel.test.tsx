@@ -60,7 +60,7 @@ describe("the issues panel", () => {
    * The reason it did not survive is the rest of the gate. Withholding was
    * never a blackout — `findings-gate.ts` keeps the objectives grading live and
    * the faces showing utilisation, precisely so "you can see the store is at
-   * 320%". A reader already knows something is wrong. Hiding the gate therefore
+   * 320%". A user already knows something is wrong. Hiding the gate therefore
    * bought no mystery and cost a false sentence: "no rule fired against this
    * design", said to somebody looking at 318% and 0/2 objectives, is read as
    * evidence the ruleset is weak — in the one place the exercise is teaching
@@ -95,7 +95,7 @@ describe("the issues panel", () => {
   it("says which rule made the claim", () => {
     mount(asDraftScene());
 
-    // The provenance is the reason the row carries an id at all: a reader can
+    // The provenance is the reason the row carries an id at all: a user can
     // go and read `registry/rules/retry-without-timeout.yaml`.
     expect(screen.getAllByText("(retry.without-timeout)")).toHaveLength(2);
   });

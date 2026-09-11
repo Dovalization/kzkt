@@ -135,7 +135,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
     designStore.getState().reseed(createScenarioSeedDesign(scenario), scenario.workload);
     setIsRevealed(false);
 
-    // The restored design is one this reader has not seen, and the camera is
+    // The restored design is one this user has not seen, and the camera is
     // wherever their own version left it. `reseed` keeps the camera on purpose
     // — it is the recovery path for a document that mostly has not moved — so
     // the framing is asked for here rather than assumed there.

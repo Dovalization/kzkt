@@ -9,7 +9,7 @@ import type { Design, Edge } from "kzkt/design/design";
  * What a release writes, decided once.
  *
  * Every drop — a new edge, a re-pointed end, a splice — and the preview go through this
- * function, so the line a reader watches while an end is in the air is the line the
+ * function, so the line a user watches while an end is in the air is the line the
  * release leaves. ADR-039's sentence: a dot makes the end yours, a face gives it to the
  * board, the other end is not touched, and a bend stays.
  */
@@ -39,7 +39,7 @@ const edge = (to = "b"): Edge => ({
 });
 
 describe("the end that was released", () => {
-  it("is the reader's when it landed on a dot", () => {
+  it("is the user's when it landed on a dot", () => {
     const route = routeAfterRelease(board(), REGISTRY, {
       edge: edge(),
       end: "to",

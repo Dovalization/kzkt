@@ -18,7 +18,7 @@ interface WorkspaceHeaderProps {
   /**
    * True when this document cannot be edited from here.
    *
-   * **No longer about a role.** It meant "the reader is a viewer" until Phase
+   * **No longer about a role.** It meant "the user is a viewer" until Phase
    * 27 took sharing out; what sets it now is a repository-backed design whose
    * head could not be resolved, so there is nowhere to put a commit.
    * `repositories/design/…/page.tsx`.

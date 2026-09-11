@@ -125,7 +125,7 @@ export const portAt = (
  * The inverse of `portAt`: a coordinate on a side, back to the slot a FILE would name.
  *
  * Used where a dot has to say which port it is — the preview draws points and the release
- * has to write down which one the reader dropped on.
+ * has to write down which one the user dropped on.
  */
 export const slotAt = (
   span: { low: number; high: number },
@@ -151,7 +151,7 @@ export const alignedSlots = (
   wanted: readonly number[],
   /**
    * The port each claim was PINNED to, in this module's own index, or undefined where the
-   * router chooses. A pin is a place the reader named. It takes its port first, and the
+   * router chooses. A pin is a place the user named. It takes its port first, and the
    * free claims fill the gaps between the pins.
    */
   pinned: readonly (number | undefined)[] = [],

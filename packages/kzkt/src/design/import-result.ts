@@ -24,7 +24,7 @@ import type { Design } from "./design";
  *
  * The measured half is now WRITTEN onto the node as well as reported, so this
  * is a record of what the import did rather than an offer. It still earns its
- * place: the assumed half is the only thing that tells a reader whether the
+ * place: the assumed half is the only thing that tells a user whether the
  * registry was close, and `samples` is the only thing that says why a tail was
  * sometimes withheld — a p99 from too few spans is the sample's maximum, and
  * `import-traces.ts` declines to write one.

@@ -367,7 +367,7 @@ describe("what crosses to a client", () => {
 
   it("puts the one you signed in with first, and is otherwise stable", () => {
     // A list that reorders itself between renders reads as a bug, and the one
-    // you signed in with is the one the reader is looking for.
+    // you signed in with is the one the user is looking for.
     const connections = setOf(
       connection({ gitProvider: "gitlab", host: "gitlab.com" }),
       connection({ gitProvider: "gitlab", host: "git.acme.test" }),

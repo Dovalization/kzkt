@@ -27,7 +27,7 @@ const MAX_QUOTED_PERCENT = 999;
  * A healthy system carries a baseline — the registry gives every component a
  * `baseErrorRate` — so a surface that reacts to any nonzero figure glows
  * forever, which is the nagging ADR-033 rules out. One in a hundred
- * requests failing is where a reader should look up.
+ * requests failing is where a user should look up.
  *
  * Here rather than beside any one of them because the traffic bar, the history
  * timeline and the node face all draw the same line, and three copies of a
@@ -84,7 +84,7 @@ const DURATION_UNITS = [
 ] as const;
 
 /**
- * A duration reduced to the unit a reader can hold, and the precision it is
+ * A duration reduced to the unit a user can hold, and the precision it is
  * worth at that unit.
  *
  * One place rather than two because `formatLatency` and `roundedLatencyMs` have
@@ -127,7 +127,7 @@ export const roundedLatencyMs = (ms: number): number => {
 };
 
 /**
- * A latency, in the unit that makes it readable and at the precision the reader
+ * A latency, in the unit that makes it readable and at the precision the user
  * can act on.
  *
  * No space before the unit, matching `formatUtilisation`. `formatRps` is the
@@ -165,7 +165,7 @@ export const formatErrorRate = (errorRate: number): string => {
 };
 
 /**
- * Whether a signed delta actually moved the number a reader sees.
+ * Whether a signed delta actually moved the number a user sees.
  *
  * Not a threshold anybody chose. These deltas print through `toFixed(digits)`,
  * so one too small to shift that string was rendering as `+0 ms` IN RED --
@@ -194,7 +194,7 @@ const AT_CAPACITY = 100;
  * so a node refusing nothing read as one sitting on its threshold — and the
  * tick's whole value is that it stays put while the fill moves past it
  * (`render/graph-layer.ts`). The same at the end of the track: 99.6% is not
- * capacity, and a card that says it is has the reader looking for a shed rate
+ * capacity, and a card that says it is has the user looking for a shed rate
  * that is zero.
  *
  * Both directions rather than a floor, because a floor understates every

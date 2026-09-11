@@ -160,8 +160,8 @@ workload:
 # **140ms, and it is the SLO that does NOT bite, which is the lesson.** The wait
 # at 1x is 83.0ms. At the doubling it is 85.2ms. Two milliseconds, while seven
 # percent of the fleet's events stop arriving. A thirty-six-way store does not
-# warn you by getting slower — it holds flat and then refuses — so a reader
-# watching the clock sees nothing and a reader watching the ceiling sees it
+# warn you by getting slower — it holds flat and then refuses — so a user
+# watching the clock sees nothing and a user watching the ceiling sees it
 # coming. The budget is deliberately loose enough to pass through the failure:
 # an SLO that stays green while the system breaks is doing work.
 #

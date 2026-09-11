@@ -156,7 +156,7 @@ export interface FindingsComparison {
  * finding per rule, so "did this claim stop/start being true" is the
  * question a fix preview actually asks, not "did the exact same subject set
  * survive." A rule whose subjects shrank from three to one still cleared for
- * the one that dropped out and still holds for the reader, correctly, as
+ * the one that dropped out and still holds for the user, correctly, as
  * neither cleared nor newly appeared.
  */
 export const compareFindings = (

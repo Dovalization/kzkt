@@ -404,12 +404,12 @@ const renderSegmentHandles = (
 };
 
 /**
- * The two ends of a selected edge, saying which one is the reader's.
+ * The two ends of a selected edge, saying which one is the user's.
  *
- * **The board's end is a circle; a port the reader chose is a square.** ADR-039's two
+ * **The board's end is a circle; a port the user chose is a square.** ADR-039's two
  * states. A board's end has a side and no slot: the board chose it, and chooses again
  * when the card under it moves. A chosen port has a slot: it stays through every edit
- * until the reader picks that end up. They behave differently under a move and are
+ * until the user picks that end up. They behave differently under a move and are
  * otherwise drawn identically, which is `PLACEMENT.md`'s P3: nothing invisible decides
  * behaviour.
  *
@@ -454,7 +454,7 @@ const renderEndHandles = (
        * same cyan as the handle's own stroke, so a filled handle is a uniform
        * disc sitting on a cyan line, and it was missed by somebody looking for
        * it. That is the second time a mark for this failed the same way — the
-       * bar is legible to a reader who is LOOKING, and quiet is bought by the
+       * bar is legible to a user who is LOOKING, and quiet is bought by the
        * mark being rare rather than by it being faint.
        *
        * Square against round is the widest contrast the edge vocabulary has
@@ -591,7 +591,7 @@ export const renderEdges = (
      * was measured and did not work. The flow train is 1.35× the width, twice
      * the opacity and moving, so it OCCLUDED the line across half its length;
      * in the gaps that were left, the async pattern was 67% ink, so what a
-     * reader had to spot was a dim 7px gap appearing intermittently between
+     * user had to spot was a dim 7px gap appearing intermittently between
      * bright moving dashes — with the two periods, 21 and 23, beating against
      * each other so the coincidences drifted rather than holding still. (Those
      * figures are against the flow weave as it stood then; it is denser now,
@@ -613,7 +613,7 @@ export const renderEdges = (
      * exists: a side is chosen from where the other node sits and a slot from
      * which other edges chose that side, so a card cannot draw its own sockets
      * without knowing about every edge in the design. `portAnchors` still draws
-     * the candidate ports during a drag, when a reader needs to see where an
+     * the candidate ports during a drag, when a user needs to see where an
      * edge COULD go rather than where the existing ones went.
      */
     graphics

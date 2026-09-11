@@ -119,7 +119,7 @@ const readTargetScale = () => {
  * without knowing a gesture is running.
  *
  * `isRefused` is the same `crowdedBy` the release itself will ask, so the red
- * the reader sees and the refusal they get cannot disagree.
+ * the user sees and the refusal they get cannot disagree.
  */
 const carriedBoard = (
   gesture: Gesture,
@@ -197,10 +197,10 @@ const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
  *
  * **The ports either side move, not just the line.** An end leaving a side
  * re-spaces what stays behind and an end arriving re-spaces what is already
- * there — so a preview that redrew only the edge in hand showed the reader a
+ * there — so a preview that redrew only the edge in hand showed the user a
  * card whose other edges were still where they had been, and then moved them
  * on release. Drawing the whole board from the provisional design is what makes
- * the release change nothing the reader had not already seen.
+ * the release change nothing the user had not already seen.
  */
 /**
  * Where the loose end is pointing, and the route it would take to get there.

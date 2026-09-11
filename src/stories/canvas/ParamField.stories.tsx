@@ -140,7 +140,7 @@ export const FromTheCorpus: Story = {
  * The badge that makes the sizing claim per-figure rather than a mode.
  *
  * `ROADMAP.md`: on registry defaults the tool reasons, and on measured figures
- * it sizes. A reader who cannot tell one field from the other has to take the
+ * it sizes. A user who cannot tell one field from the other has to take the
  * whole design on trust, which is the mode this replaced — so the two sources
  * are drawn beside the label, and a field the design has not sourced says
  * nothing HERE — what it says instead is how good the registry's own number is,
@@ -202,7 +202,7 @@ export const HowGoodTheNumberIs: Story = {
     const canvas = within(canvasElement);
 
     // `cache.redis` cites `hitRate` as an estimate, which is the softest thing
-    // the registry says and the one a reader most needs warned about.
+    // the registry says and the one a user most needs warned about.
     await expect(canvas.getByText("estimate")).toBeInTheDocument();
   },
 };

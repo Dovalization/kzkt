@@ -204,7 +204,7 @@ describe("what a file says about where it came from", () => {
   });
 
   it("names another tool, rather than only flagging one", () => {
-    // Which tool is the question a reader actually has: it decides whether to
+    // Which tool is the question a user actually has: it decides whether to
     // trust the file's conformance to FORMAT.
     expect(foreignWriter("some-other-tool@2.0.0")).toBe("some-other-tool@2.0.0");
     expect(isNoteworthy({ writtenBy: "some-other-tool@2.0.0", migratedFrom: undefined })).toBe(

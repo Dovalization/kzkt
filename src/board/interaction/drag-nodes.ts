@@ -84,7 +84,7 @@ export function nodeDragCommands(
  * What a move does to the routes of the cards that moved.
  *
  * ADR-039's sentence, for the one edit that triggers it: **the board chooses again for
- * its own ends on the card that moved, and nothing else changes.** A port the reader
+ * its own ends on the card that moved, and nothing else changes.** A port the user
  * chose stays — they chose it, the board did not. The far end keeps its side and its
  * port, because that card did not move. A bend stays where it was put, and when both
  * cards move together it moves with them, so a carried pair keeps its shape.
@@ -97,7 +97,7 @@ export function nodeDragCommands(
  *
  * **An end with no entry is the board's too.** A starter's edges have none, and an arrange
  * or a reset used to leave none, so they floated. A move writes the side the board picks
- * for such an end, even when the pair moves as one, and the edge settles as the reader
+ * for such an end, even when the pair moves as one, and the edge settles as the user
  * works. F8 in the Phase 52 record.
  *
  * The board's ends are the ones with a side and no slot. Releasing only those on the
@@ -113,8 +113,8 @@ export function nodeDragCommands(
  * What went, and why. The whole route used to be cleared when both cards moved, so a
  * carried pair came back straight; a bend went on every move, on the reading that a
  * coordinate describes where the cards were — draw.io keeps its waypoints through a move
- * and the reader straightens them, and that is the rule now; and a chosen port went
- * with the side, undoing the one thing the reader did on purpose. P5 in
+ * and the user straightens them, and that is the rule now; and a chosen port went
+ * with the side, undoing the one thing the user did on purpose. P5 in
  * `scope-edge-model.md`.
  */
 const movedRoutes = (

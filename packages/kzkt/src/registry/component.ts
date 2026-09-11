@@ -185,7 +185,7 @@ export const Cited = z.object({
    * Required whenever there IS a url, and the check below enforces it. A
    * citation to a page is a claim about what that page said, and a page is not
    * a fixed thing: a price is revised, an instance class is retired, a default
-   * is changed. Without the date the reader cannot tell a figure confirmed this
+   * is changed. Without the date the user cannot tell a figure confirmed this
    * week from one confirmed before the product existed, and a stale citation
    * presented authoritatively is worse than the honest `rule_of_thumb` this
    * type's own docblock says it would be replacing.
@@ -413,7 +413,7 @@ const capacityValuesByArchetype: Record<
  *
  * `undefined` is an answer rather than a gap. The sharding fields are
  * structural, deliberately outside `CITED_CAPACITY_FIELDS`, and carry no tier
- * at all — so a reader asking how good a shard count is gets nothing, which is
+ * at all — so a user asking how good a shard count is gets nothing, which is
  * correct: it is the user's topology, not our estimate of a machine.
  *
  * Exhaustive over `SolverField`, so a tenth field fails to compile here as it
@@ -594,7 +594,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * throughput is unreachable by the component's own arithmetic — and the
    * symptom is not an error but a NODE THAT LOOKS WRONG: `inFlightRatio`
    * crosses one while utilisation is still moderate, so the board reports
-   * `queueing` at half load and the reader believes it.
+   * `queueing` at half load and the user believes it.
    *
    * Found by proposing exactly that. `storage.search` was going to drop from
    * 128 to 25 on the grounds that Elasticsearch sizes its search pool at about

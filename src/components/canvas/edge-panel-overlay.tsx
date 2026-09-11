@@ -47,7 +47,7 @@ const LEVEL_DETAIL: Partial<Record<ReturnType<typeof trackLevel>, (track: FlowTr
  * What an edge is doing, and what it was told to do.
  *
  * The board draws a track only when traffic is moving and colours it by health,
- * which is exactly the sentence a reader cannot get without opening the
+ * which is exactly the sentence a user cannot get without opening the
  * inspector and reading the blended, edge-wide numbers off it —
  * `state.bySegment` has always had this broken out by kind, `flowTracks`
  * already does the per-kind reduction for the render loop, and until now
@@ -56,7 +56,7 @@ const LEVEL_DETAIL: Partial<Record<ReturnType<typeof trackLevel>, (track: FlowTr
  * them and a tooltip is the obvious next reader."
  *
  * Worst track wins the border, the same precedence the node badge row and the
- * headline p99 use — a reader glancing at the border colour should not have to
+ * headline p99 use — a user glancing at the border colour should not have to
  * read every row to learn whether anything here is actually wrong.
  *
  * **It carries the edge's DECLARATION too, once a chip is clicked.** Those
@@ -118,7 +118,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   /*
    * The async explainer is PULL and the finding is PUSH, so they appear on
    * different terms. A finding shows however you reached the edge — it is a
-   * verdict, and a reader pointing anywhere at a failing edge should be told.
+   * verdict, and a user pointing anywhere at a failing edge should be told.
    * Asynchrony shows only when you point at the disc that means it, because the
    * line already draws it broken and `mode async` is a row below; volunteering
    * a paragraph on every async edge is the nagging ADR-033 rules out.
@@ -241,7 +241,7 @@ const worseTrack = (
  * Every field the edge declares, including the ones it does not set.
  *
  * `timeout none` is the line the corpus's headline rules fire on, so absence is
- * a row here where on the chip it is silence — a reader who clicked asked to be
+ * a row here where on the chip it is silence — a user who clicked asked to be
  * told everything.
  */
 /**

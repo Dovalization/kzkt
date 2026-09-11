@@ -79,7 +79,7 @@ const INSPECTOR_KEY = "kzkt.panel.inspectorOpen";
  * **Exactly the carve-out invariant 12 names** — "which panel is open" is its
  * own example — and it earns the storage the same way: somebody who collapsed
  * the issues list to see the board did not mean "until I refresh". A panel that
- * comes back every load is a control the reader has to operate twice.
+ * comes back every load is a control the user has to operate twice.
  */
 const bottomPanelSnapshot = booleanSnapshot(BOTTOM_PANEL_KEY, true);
 

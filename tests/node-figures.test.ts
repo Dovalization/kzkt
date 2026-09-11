@@ -380,7 +380,7 @@ describe("badge groups", () => {
 
   it("puts a finding and a fault of equal level in ONE run", () => {
     // The deliberate half. They are different KINDS of claim — one graded, one
-    // measured — and a reader triaging a node wants everything at a level
+    // measured — and a user triaging a node wants everything at a level
     // together. The glyphs still say which is which inside the run.
     const queueing = state({ status: "queueing", queueDepth: 340, utilisation: 0.95 });
     const groups = statusBadgeGroups(queueing, warnFinding);

@@ -26,14 +26,14 @@ import { useSolution } from "./solution-provider";
  * catalogue entry, and this states what one IS — summary, caveats and the
  * registry's declared figures — before anything has been placed. That branch
  * wins while the palette is open, because the palette is a dialog over
- * everything and the selection behind it is not what the reader is looking at.
+ * everything and the selection behind it is not what the user is looking at.
  * `inspector/component-panel.tsx` has why the palette does not show it itself.
  *
  * **The empty state is a sentence now, and it is nearly unreachable.** It used
  * to hold the traffic sweep, on the argument that "nothing selected" was a dead
  * end and a question about the whole design was what belonged there. The panel
  * opens on a selection and closes without one, so that empty state is no longer
- * somewhere a reader lands — it is what they get for opening an empty panel by
+ * somewhere a user lands — it is what they get for opening an empty panel by
  * hand. The sweep went to the traffic control, where the slider it is about
  * already draws the axis it answers on (`headroom.tsx`).
  */
@@ -69,7 +69,7 @@ export function Inspector() {
 
   /*
    * The palette wins while it is open, and it is a dialog over everything, so
-   * describing the selection behind it would be describing something the reader
+   * describing the selection behind it would be describing something the user
    * cannot see. It clears when the palette closes and the selection is back.
    */
   const previewed = previewedComponent ? components.get(previewedComponent) : undefined;

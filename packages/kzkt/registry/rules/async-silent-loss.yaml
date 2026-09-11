@@ -64,4 +64,4 @@ supersededBy:
 # names an edge, and the other two value sources invert a numeric boundary this
 # rule does not state — it matches on `status`, which is a word. The two other
 # repairs the explain names are trades rather than corrections, and a fix button
-# that silently picked one of them would be choosing for the reader.
+# that silently picked one of them would be choosing for the user.

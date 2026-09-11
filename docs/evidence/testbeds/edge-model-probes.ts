@@ -4,7 +4,7 @@
 //
 // Phase 52 (ADR-039) closed P1 to P6 and P8 to P10; the headings still name the defect each
 // probe was written for, so a reader can see what changed. P7 is the stub nesting's price and
-// stays: E5 in PLACEMENT.md states it. P8 draws the bend the reader placed and no spur; the
+// stays: E5 in PLACEMENT.md states it. P8 draws the bend the user placed and no spur; the
 // waypoint stays in the document, as decided.
 //
 // Pure functions only — the same ones the gestures call — so a probe reproduces a release

@@ -60,7 +60,7 @@ export const connectedEdge = ({ edgeId, from, to, target }: Connection): Edge =>
  * A new edge, and the route it is born with.
  *
  * ADR-039's sentence, applied to both ends through `routeAfterRelease`. The end that was
- * released is the reader's when it landed on a dot and the board's when it landed on a
+ * released is the user's when it landed on a dot and the board's when it landed on a
  * face. The end the drag started from is the board's — the side it was PULLED from is
  * not a decision, which 51.2 measured (a top or bottom pull loses its side on 80% of
  * the drops a hand can make) — and the board chooses it with the far end already

@@ -15,7 +15,7 @@ explain: >-
 
   Nothing here reasons about racks or zones. This reads a tag someone chose
   to write down, so the finding is only as true as the tag is — the same
-  honesty every rule that touches a group owes its reader. The sibling for
+  honesty every rule that touches a group owes its user. The sibling for
   the case that needs no group at all is `spof.single-instance-store`: a
   single replica has nowhere to fail over to regardless of where it sits.
 

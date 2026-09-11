@@ -209,7 +209,7 @@ export const bindRepository = (
        * commit when you do.
        *
        * Sorted, because two sources concatenated puts the local-only ones after
-       * every remote one for no reason a reader could name.
+       * every remote one for no reason a user could name.
        */
       branches: [...new Set([...allBranches, ...theirBranches])].sort(),
       remoteBranches: theirBranches,
@@ -410,7 +410,7 @@ export const bindRepository = (
       /*
        * **Git's own classification, rather than one invented here.** A refusal
        * and a failure to deliver are the two things a push can do wrong, and
-       * they are different states to a reader: one means the remote holds work
+       * they are different states to a user: one means the remote holds work
        * this copy does not, the other means nobody knows. `isomorphic-git`
        * names the first `PushRejectedError`, so there is nothing to guess.
        */

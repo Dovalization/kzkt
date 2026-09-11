@@ -116,7 +116,7 @@ export const mixColour = (from: number, to: number, amount: number): number => {
 /**
  * One colour per status, and the ramp is the point.
  *
- * Green through amber to red is the one encoding a reader does not have to be
+ * Green through amber to red is the one encoding a user does not have to be
  * taught, which matters more here than palette harmony: the whole milestone is
  * whether a database going red is legible at a glance. `down` breaks the ramp
  * deliberately — it is not the far end of "busy", it is a different kind of
@@ -187,7 +187,7 @@ export const CATEGORY_COLOUR = {
 /**
  * How the traffic on a track is FARING — green, amber, red.
  *
- * The board's one encoding a reader does not have to be taught, applied to the
+ * The board's one encoding a user does not have to be taught, applied to the
  * flow rather than to the pipe. That distinction is the whole allocation: a pipe
  * does not have health, the requests going through it succeed or fail. It also
  * puts the signal on the brightest, thickest, moving element instead of the dim

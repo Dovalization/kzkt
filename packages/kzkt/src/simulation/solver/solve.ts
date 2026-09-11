@@ -397,7 +397,7 @@ const divergentNode = ({ flow }: SolveFacts): FindingSubject[] =>
  * doubling every round and the cap is 64. Printing those digits would claim a
  * precision the last pass does not have, in a finding whose own `explain` says
  * the numbers are not a settled answer. "Past 1000×" is the honest amount of
- * detail, and it is the same thing a reader would take from the digits anyway.
+ * detail, and it is the same thing a user would take from the digits anyway.
  */
 const MAX_QUOTED_MULTIPLE = 1000;
 
@@ -486,7 +486,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     // cap the same way and says something sharper about why. Load movement
     // genuinely was small in that case — the LATENCY is what kept climbing —
     // so both are true at once and "close to settled" would be the half a
-    // reader acts on. `supersededBy` is the registry's spelling of this; the
+    // user acts on. `supersededBy` is the registry's spelling of this; the
     // solver's own findings are a hardcoded list, so it is spelled in `when`.
     when: ({ flow }) => flow.outcome === "unfinished" && flow.unsettledCycleNodeIds.length === 0,
     subjects: divergentNode,

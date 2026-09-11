@@ -440,7 +440,7 @@ export interface GitProviderConnectionSnapshot {
  *
  * Sorted with the identity connection first and the rest by key, because a list
  * that reorders itself between renders reads as a bug — and because the one you
- * signed in with is the one the reader is looking for.
+ * signed in with is the one the user is looking for.
  */
 export const summariseConnections = (
   connections: GitProviderConnections,

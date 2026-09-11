@@ -34,7 +34,7 @@ const INSERTIONS_KEY = "kzkt.palette.insertions";
  * `localStorage` throws rather than returning null in three ordinary situations
  * — a private window, a browser set to block site data, and a quota that is
  * full — and none of them is a reason for the palette to stop rendering. The
- * failure mode is the preference not sticking, which the reader can see for
+ * failure mode is the preference not sticking, which the user can see for
  * themselves, rather than a canvas that does not load.
  */
 const read = <T>(key: string, fallback: T): T => {

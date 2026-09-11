@@ -140,7 +140,7 @@ describe("routing around the cards", () => {
   it("does not pay for that when the way is clear", () => {
     /*
      * The cross-axis family is listed SECOND, so a tie goes to the shape a
-     * reader expects. Both families clear this span, and they are told apart by
+     * user expects. Both families clear this span, and they are told apart by
      * which axis the long run sits on: a Z between two horizontal stubs turns
      * twice on one X, and the cross-axis version turns twice on one Y.
      */
@@ -258,7 +258,7 @@ describe("two edges over the same ground", () => {
    * trigger. The trigger was a nine-node board where two edges dropped into the
    * same empty horizontal corridor: card avoidance called both midpoints clear
    * — they ARE clear, of cards — so both took it and drew one line where a
-   * reader needs two.
+   * user needs two.
    *
    * Two long drops with overlapping spans, so both are Z's whose free
    * coordinate is the same `y` and whose middle runs share ground in `x`. That
@@ -690,7 +690,7 @@ describe("declared waypoints", () => {
  *
  * A dot per SIDE was the first answer and it under-reported: a side already
  * carrying two edges was drawn with one dot at its middle, where dropping made
- * three ports and moved all of them — the reader was shown a place no port
+ * three ports and moved all of them — the user was shown a place no port
  * would end up.
  */
 describe("candidateSlots", () => {

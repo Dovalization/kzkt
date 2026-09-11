@@ -40,7 +40,7 @@ const FindingsContext = createContext<Finding[] | null>(null);
  * to tell.** The gate hands every surface `[]`, which is right for the marks —
  * a disc that is not drawn says nothing false. It is wrong for a surface that
  * puts the absence into WORDS: the issues panel read an empty list as "no rule
- * fired against this design", which a reader at 318% utilisation would take as
+ * fired against this design", which a user at 318% utilisation would take as
  * evidence the ruleset is weak. Exactly backwards, in the one place the
  * exercise is trying to teach the opposite.
  *
@@ -72,7 +72,7 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
    *
    * Here rather than inside `collectFindings`, which would be one fewer branch
    * and the wrong layer. That function answers what a ruleset says about a
-   * design, which is a fact about the two of them; whether the reader has
+   * design, which is a fact about the two of them; whether the user has
    * earned it yet is a question about a screen. Pushing it down would also make
    * the evaluator lie to its other callers — `tests/rule-corpus.test.ts` and
    * the checks that validated the scenario starters both evaluate rules against

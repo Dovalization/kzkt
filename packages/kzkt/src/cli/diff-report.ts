@@ -13,7 +13,7 @@ import type { SolveComparison } from "kzkt/simulation/solve-diff";
 
 export type DiffFormat = "human" | "markdown";
 
-/** Signed, so a reader never has to work out which way a number went. */
+/** Signed, so a user never has to work out which way a number went. */
 const signed = (value: number, digits: number, unit: string): string =>
   `${value > 0 ? "+" : ""}${value.toFixed(digits)}${unit}`;
 
@@ -38,7 +38,7 @@ const movements = (comparison: SolveComparison): string[] => [
  * `unchanged` is deliberately not silent. A pull request that only re-pins an
  * edge changes a file a reviewer can see, and `routes` sits outside the
  * canonical form on purpose — so the honest report says the document is the
- * same to a solver, rather than leaving the reader to wonder whether the tool
+ * same to a solver, rather than leaving the user to wonder whether the tool
  * looked.
  */
 const sentence = (entry: DesignComparison): string => {
@@ -63,7 +63,7 @@ const sentence = (entry: DesignComparison): string => {
   }
 };
 
-/** Whether anything here is worth a reader's attention at all. */
+/** Whether anything here is worth a user's attention at all. */
 const isQuietResult = (result: DiffResult): boolean =>
   result.designs.every((entry) => entry.kind === "unchanged");
 

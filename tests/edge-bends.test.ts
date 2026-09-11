@@ -298,7 +298,7 @@ describe("sliding a segment", () => {
  * A route that is opened offers something, unless there is nothing there.
  *
  * Two cards side by side are joined by segments that are all shorter than the
- * clearance, so opening that route offered nothing at all: the reader asks for
+ * clearance, so opening that route offered nothing at all: the user asks for
  * the controls, the board says nothing, and the only available reading is that
  * the feature is broken. It was the first thing anybody hit after the mode
  * shipped.

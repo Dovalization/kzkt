@@ -132,7 +132,7 @@ describe("a document at an older version", () => {
 
 describe("a version this build cannot read", () => {
   it("fails by name, saying what to do about it", () => {
-    // The reader is someone whose colleague upgraded first, and the failure
+    // The user is someone whose colleague upgraded first, and the failure
     // they must not get is a heap of validation issues about fields this build
     // has never heard of.
     expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@6" })).toThrow(

@@ -90,7 +90,7 @@ export function resolvePositions(design: Design): Map<string, Point> {
  * upward and the name sits at `maxY`, so subtracting from `minY` reserved room
  * under the card, where the badges are, and none above, where the label it was
  * named for actually is. It also used `LABEL_HEIGHT` where the label STACK is
- * that plus its gap. Nothing tested it and it fed the one camera the reader
+ * that plus its gap. Nothing tested it and it fed the one camera the user
  * never chose.
  */
 export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {

@@ -436,7 +436,7 @@ export function GitControls() {
  * What is waiting, in the space a tooltip has.
  *
  * **The answer to the one thing moving the working tree onto the bar costs.**
- * The paths are behind a press now, so without this a reader would have to open
+ * The paths are behind a press now, so without this a user would have to open
  * a form to learn what a `*` is about. A few paths and then a count: a hover
  * panel that grows with the working tree has stopped being a summary.
  */
@@ -462,7 +462,7 @@ function GitSummary({
       {/*
         A title, and the state beside it.
 
-        The panel had neither, and both gaps were the same gap: a reader
+        The panel had neither, and both gaps were the same gap: a user
         arriving at it had to infer the subject from the controls, and the one
         fact the controls cannot state — whether anything outside this browser
         has a copy — was a disc wedged between the branch name and the action
@@ -812,7 +812,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
  * printed both.
  *
  * Seven characters, git's own abbreviation. The full forty says nothing more to
- * a reader who is going to compare it by eye.
+ * a user who is going to compare it by eye.
  */
 export function CommitItem() {
   const repository = useRepositoryBinding();

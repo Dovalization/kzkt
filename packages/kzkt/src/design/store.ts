@@ -109,7 +109,7 @@ export interface DesignStoreState {
    * and a discriminant with one value is a check no reader can fail.
    *
    * What was attempted is not carried. The store logs it, and the listener
-   * reports the refusal rather than the edit — a reader needs to know that
+   * reports the refusal rather than the edit — a user needs to know that
    * editing is unavailable, not that "scaled to 2" was the thing refused.
    */
   rejection: { occurrence: number } | null;

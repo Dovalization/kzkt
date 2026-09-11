@@ -34,7 +34,7 @@ export interface ParsedDocument<T> {
    *
    * A migration rewrites values, so the positions describe a file that is no
    * longer what was parsed. A line number that is sometimes wrong is worse than
-   * none: a reader who follows one to the wrong field stops trusting all of
+   * none: a user who follows one to the wrong field stops trusting all of
    * them and has no way to tell which kind they are looking at. The two absences
    * are correlated on purpose — this is missing exactly when `migratedFrom` is
    * present, which is how a report knows to annotate at file level and say so.
@@ -118,7 +118,7 @@ const segmentPath = (segments: readonly PropertyKey[]): string =>
 /**
  * The first problem, with a count of the rest.
  *
- * One `FormatError` carries one path, and the first problem is the one a reader
+ * One `FormatError` carries one path, and the first problem is the one a user
  * acts on. Reporting every issue at once is what `kzkt check` will want, and it
  * can have a type that carries them when there is a consumer for it — inventing
  * one here would be a shape designed against no caller.
@@ -137,7 +137,7 @@ const schemaFailure = (error: z.ZodError): FormatError => {
  *
  * Syntax, then the numbers, then the version, then the shape. The version has
  * to come before Zod (§8.1 rule 2), and the non-finite walk has to come before
- * the version, so that the path it names is a path into the file the reader is
+ * the version, so that the path it names is a path into the file the user is
  * looking at rather than into whatever a migration turned it into.
  *
  * **`parseDesignText` is the API; this is exported so a test can drive the

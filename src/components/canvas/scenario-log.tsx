@@ -135,7 +135,7 @@ export function ScenarioLog() {
       </button>
 
       {/* Clipped to nothing is still PRESENT — so it has to be hidden from a
-          reader who cannot see the clipping, and taken out of the tab order
+          user who cannot see the clipping, and taken out of the tab order
           for one who navigates by keyboard. `aria-hidden` alone did only the
           first, which axe calls `aria-hidden-focus`: content announced as
           hidden that you can still Tab into. `inert` does both and implies
@@ -334,7 +334,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
  * What the last attempt scored, and how it moved.
  *
  * Re-solved from the stored design rather than recalled, so these are the
- * figures the reader saw and will see again. The delta is the sentence this
+ * figures the user saw and will see again. The delta is the sentence this
  * phase exists to be able to write — "p99 340ms, now 180ms" — and it is absent
  * on a first submission because there is nothing yet to move from.
  */

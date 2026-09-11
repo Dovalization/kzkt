@@ -433,7 +433,7 @@ const renderStatusBadges = (
  *
  * The fill is NEUTRAL now, not the status colour. Status was on three channels —
  * outline, fill and now a header icon — and the gauge was the one paying for it:
- * it meant "how full" and "how bad" at once, so a reader had to decide which
+ * it meant "how full" and "how bad" at once, so a user had to decide which
  * question a colour was answering. Length says how full. The icon says how bad.
  *
  * Not drawn at all for a node with no throughput ceiling. A client cannot

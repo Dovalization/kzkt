@@ -81,7 +81,7 @@ capacity:
         rather than a network one.
 
         This is the number the component exists to make visible, so it is also
-        the one exposed as a param: a reader who thinks their mesh costs more
+        the one exposed as a param: a user who thinks their mesh costs more
         should be able to say so and watch the chain grow.
     queueDepth:
       tier: vendor_claim

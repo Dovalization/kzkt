@@ -36,7 +36,7 @@ export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
  * sharing one makes suppression ambiguous rather than merely untidy.
  *
  * Insertion order is file order, which the build sorts. Findings are ranked by
- * severity before anything is shown, so this order is not what a reader sees —
+ * severity before anything is shown, so this order is not what a user sees —
  * but it is deterministic, and a rules list that reordered between runs would
  * break run history the same way an unseeded RNG would.
  */

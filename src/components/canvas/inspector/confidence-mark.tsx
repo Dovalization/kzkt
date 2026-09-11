@@ -14,13 +14,13 @@ import type { Cited, ComponentDefinition, Param } from "kzkt/registry/component"
  * The other half of a claim `param-field.tsx` already makes: `provenance` says
  * where a DESIGN's number came from, and this says what the REGISTRY's rests
  * on. Both exist because the sizing claim is per-FIGURE rather than a mode, and
- * that only means something if a reader can see which figure is which — which
+ * that only means something if a user can see which figure is which — which
  * they could not, because `confidence` was authored on 93 figures, checked by
  * the schema, and rendered nowhere.
  *
  * **Only the soft tiers are marked.** `benchmarked` and `vendor_claim` rest on
  * something outside this project; `rule_of_thumb` and `estimate` rest on
- * somebody's judgement, and that is the line a reader cares about. Marking all
+ * somebody's judgement, and that is the line a user cares about. Marking all
  * four would put a mark on almost every field, where a mark that is always
  * there says nothing — the same reasoning that keeps `writeSlowdown` out of a
  * derivation until it is not 1.
@@ -102,7 +102,7 @@ export const toTermSoftTier = (
 /**
  * Focusable on purpose, for the reason `ProvenanceMark` is: the tooltip is the
  * only place the sentence lives, so a trigger nobody can reach by keyboard
- * would hide it from exactly the readers who cannot hover.
+ * would hide it from exactly the users who cannot hover.
  */
 interface ConfidenceMarkProps {
   label: string;

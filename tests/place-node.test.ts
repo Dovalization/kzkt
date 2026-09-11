@@ -288,7 +288,7 @@ describe("splicing a component into an edge", () => {
  * The wire keeps flowing the way it was.
  *
  * A node dropped on a downward run should be entered from the TOP and left from
- * the BOTTOM, because that is what the gesture looked like — the reader put a
+ * the BOTTOM, because that is what the gesture looked like — the user put a
  * card on a wire. Left to the router both sides are re-picked from where the
  * neighbours now sit, which is correct by its own lights and nothing like what
  * was asked for. It was the first thing anybody noticed after the splice landed.
@@ -342,7 +342,7 @@ describe("the sides a splice fixes", () => {
 /**
  * What the two hops keep of the route the split edge carried.
  *
- * `A`'s end and `B`'s end stay as they were — a pin on either is the reader's, and
+ * `A`'s end and `B`'s end stay as they were — a pin on either is the user's, and
  * neither card moved. The bend does not: it shaped a corridor that ended at `B`, and the
  * near hop ends at `N`. The two ends at `N` are the board's. N3; P6 in
  * `scope-edge-model.md`; ADR-039.

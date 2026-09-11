@@ -19,7 +19,7 @@ requirements:
 #
 # The fan-out is TOPOLOGICAL as well as numeric, and that is the point rather
 # than decoration. `EdgeMarkKind` is `"finding" | "async"`, so a `fanout: 3` on
-# an edge draws nothing: a reader looking at the board cannot see the thing the
+# an edge draws nothing: a user looking at the board cannot see the thing the
 # title is named after. Three branches out of `orders` can be seen, and the
 # async tail is the one other structure the renderer can say out loud.
 #

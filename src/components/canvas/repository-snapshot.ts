@@ -88,7 +88,7 @@ export interface LocalRepositorySnapshot {
    *
    * **The branch HEAD is on, not the one the page was rendered for.** The
    * status bar names both side by side, so a sha about the default branch
-   * sitting beside `sale-prep-2026` is a contradiction a reader can see. The
+   * sitting beside `sale-prep-2026` is a contradiction a user can see. The
    * `openedAt`-scoped value survives as `basedOn()`, which is a different
    * question — whether a refresh brought a head this client has not built on.
    */

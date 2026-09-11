@@ -207,7 +207,7 @@ describe("what a move does to a route", () => {
     expect(afterDb.routes?.["api-db"]?.from).toEqual(written);
   });
 
-  it("keeps a port the reader chose on the card that moved", () => {
+  it("keeps a port the user chose on the card that moved", () => {
     const pinned = routed({ from: { side: "right", slot: 0 }, to: { side: "left" } });
 
     expect(carry(["api"], { x: GRID, y: 0 }, pinned).map((command) => command.op)).toEqual([

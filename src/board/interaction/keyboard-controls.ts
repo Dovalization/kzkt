@@ -491,7 +491,7 @@ export function attachKeyboardControls({
      * to empty space is how a node gets placed somewhere new.
      *
      * Shift+1 is the shortcut Figma and Excalidraw both use for zoom-to-fit, so
-     * a reader who has used either already has it. `"!"` is accepted alongside
+     * a user who has used either already has it. `"!"` is accepted alongside
      * `"1"` because that is what a US layout actually delivers with Shift held,
      * and a shortcut that silently does nothing on the most common keyboard
      * would be worse than not having one.
@@ -507,7 +507,7 @@ export function attachKeyboardControls({
      *
      * Direct selection rather than one key that toggles: it is Blender's own
      * vocabulary for picking a sub-mode, it survives a third mode if one ever
-     * appears, and a toggle has a state the reader has to track where a direct
+     * appears, and a toggle has a state the user has to track where a direct
      * key does not.
      *
      * **Not `Tab`, and that is a constraint rather than a preference.** In a

@@ -239,7 +239,7 @@ export function spliceNodeCommands({
    *
    * The near hop keeps `A`'s end and its bend goes: the corridor it shaped ended at `B`,
    * and this hop ends at `N`. The far hop keeps `B`'s end verbatim — a pin there is the
-   * reader's and `B` did not move. The two ends at `N` are the board's, at the sides the
+   * user's and `B` did not move. The two ends at `N` are the board's, at the sides the
    * wire was flowing through where it was dropped on, or chosen from the geometry when
    * the drop point said nothing. N3; ADR-039.
    */

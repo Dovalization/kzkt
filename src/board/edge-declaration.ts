@@ -81,7 +81,7 @@ const describeShare = (values: readonly number[]): string => {
  * Every field this edge declares, one per row — including the ones it does not
  * set, which is the opposite of what the board does with the same facts.
  *
- * A reader who opened this asked to be told everything. `timeout none` is the
+ * A user who opened this asked to be told everything. `timeout none` is the
  * line the corpus's headline rules fire on, so an absence is a row here where
  * on the board it would be silence.
  */
@@ -163,11 +163,11 @@ export const edgeDeclarationRows = (
      * the middle it lost the hit test to the line beneath it, so pointing at the
      * mark opened the edge's own panel instead of the mark's, and it interrupted
      * the line it was describing. Here it costs no board pixels, cannot compete
-     * with anything for a hover, and sits in the panel a reader already opens to
+     * with anything for a hover, and sits in the panel a user already opens to
      * ask what an edge is doing.
      *
-     * **Two rows, because two things can be the reader's.** ADR-039: an end with a
-     * chosen port is yours, and a bend is a bend whoever wrote it — the reader by a
+     * **Two rows, because two things can be the user's.** ADR-039: an end with a
+     * chosen port is yours, and a bend is a bend whoever wrote it — the user by a
      * segment drag, or an arrange, which writes a corridor for an edge it subdivided.
      * The row said `yours` for any bend until 2026-09-10, on the claim that the router
      * never writes one; the layout does, so a re-laid board read as hand-shaped.

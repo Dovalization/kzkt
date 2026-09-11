@@ -20,7 +20,7 @@ import type { OtelSpan } from "./trace";
  * measured median made it invent a tail. Measured tails run flatter than
  * generic shapes, so the invention was not small: a service whose real ratio is
  * 1.5 got the app server's 3.75. The report survives the writing, because the
- * comparison is what tells a reader whether the registry was close.
+ * comparison is what tells a user whether the registry was close.
  */
 
 /**

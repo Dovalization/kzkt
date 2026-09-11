@@ -78,7 +78,7 @@ import type { KeyboardEvent } from "react";
  * **Summoned, not docked.** It was a panel fixed to the board's corner first,
  * and a catalogue that is always up is a catalogue permanently covering part of
  * the thing it adds to. A node lands at the CAMERA FOCUS — the world point under
- * the middle of the viewport — so it arrives where the reader is already
+ * the middle of the viewport — so it arrives where the user is already
  * looking, and the dialog dismisses on the way.
  *
  * **No `accepts` ranking here, and there cannot be one.** The port drag ranks
@@ -222,7 +222,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * orderings — `accepts` RANKS and never forbids (invariant 7), so everything
    * stays listed and stays selectable. What the second group does is say so out
    * loud: a component outside `accepts` is unusual here, not unavailable, and a
-   * reader who picks one gets a rule finding rather than a refusal.
+   * user who picks one gets a rule finding rather than a refusal.
    */
   const pulledEdge = useInteraction((state) =>
     state.gesture.kind === "newEdge" ? state.gesture : undefined,
@@ -300,7 +300,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    *
    * They named the source component — "Usually after App Server" — and the pair
    * was then long twice over and unbalanced against its other half. The context
-   * belongs in the field, once, where a reader is already looking: two short
+   * belongs in the field, once, where a user is already looking: two short
    * parallel headings sort the list, and the placeholder says what it is being
    * sorted FOR.
    */
@@ -311,7 +311,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
 
   /*
    * Armed from a port, the field names the node the edge came out of — because
-   * the headings no longer do, and a reader mid-gesture should not have to
+   * the headings no longer do, and a user mid-gesture should not have to
    * remember which port they pulled.
    */
   const searchPlaceholder = source
@@ -458,7 +458,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       // three sides stay where the rows want them.
       // A fixed height, so the dialog is the same box whether the brief is
       // open or shut: expanding changes the split between the list and the
-      // strip, never the outline the reader is aiming inside.
+      // strip, never the outline the user is aiming inside.
       className="h-[26rem] pt-2"
     >
       {/* `mx-1` puts this row on the same left and right edges as the rows
@@ -549,7 +549,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                   is legal where a button is not, which is the whole reason this
                   is drawn rather than pressed. It answers "is this one starred"
                   from inside a category, where the ⌥S list is somewhere the
-                  reader is not looking.
+                  user is not looking.
 
                   Outlined and grey rather than the toggle's filled amber:
                   nineteen rows with a bright mark on some of them is a list

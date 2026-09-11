@@ -30,7 +30,7 @@ export const Closed: Story = {};
  * Open, which is where the content is.
  *
  * The trigger holds the panel in local state with no prop to force it, so this
- * clicks it rather than passing `defaultOpen` — the same route a reader takes.
+ * clicks it rather than passing `defaultOpen` — the same route a user takes.
  */
 export const Open: Story = {
   play: async ({ canvas, userEvent }) => {
@@ -62,7 +62,7 @@ export const StatusExplained: Story = {
  *
  * It did not until 2026-09-04: four of the six rows carried a private gloss
  * ("Keeping up", "Waiting", "Refusing new work", "Losing requests") that
- * appeared on no other surface, so a reader who opened the legend to decode an
+ * appeared on no other surface, so a user who opened the legend to decode an
  * amber node was taught a word the node itself never uses.
  *
  * Asserted against `STATUS_LABEL` rather than against six literals, which is

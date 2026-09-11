@@ -156,7 +156,7 @@ export const Scale: Story = {
 
       <Section
         title="Colour"
-        hint="Three tiers, and the gap between the last two is deliberate. --muted-foreground clears 4.5:1 because it carries sentences; --muted-foreground-subtle sits below it and carries figures a reader scans."
+        hint="Three tiers, and the gap between the last two is deliberate. --muted-foreground clears 4.5:1 because it carries sentences; --muted-foreground-subtle sits below it and carries figures a user scans."
         stacked
       >
         <Row className="text-sm text-foreground" note="the thing you came to read">

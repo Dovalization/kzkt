@@ -116,7 +116,7 @@ export function WorkloadPanel() {
   };
 
   const simple = toSimpleWorkload(workload);
-  // The full editor whenever the shape can't be a ratio, or the reader asked
+  // The full editor whenever the shape can't be a ratio, or the user asked
   // for it — never the reverse: a shape that stops being simple mid-edit (a
   // third segment added) does not snap back on its own.
   const useAdvanced = userWantsAdvanced || !simple;
@@ -188,7 +188,7 @@ export function WorkloadPanel() {
           </Button>
 
           {/*
-              Only when the reader asked their way in — a shape that fell out of
+              Only when the user asked their way in — a shape that fell out of
               "simple" on its own (a third segment, a fixed rate) has nowhere to
               go back to without losing what made it not-simple.
             */}

@@ -320,7 +320,7 @@ describe("the dots on the card being aimed at", () => {
      * exists for: `boardShowing` carried `candidateNode` on its `shape` return and
      * DROPPED it on the return every other tier takes. `hitWithin` offers a card's ports
      * only to the card named there, so no card anywhere offered one — while the renderer,
-     * which reads the store straight, went on drawing them. The reader let go on a dot,
+     * which reads the store straight, went on drawing them. The user let go on a dot,
      * the release resolved the card's face, and the router chose the side.
      *
      * Assembled the way `viewport-controls` assembles it, therefore, rather than written
@@ -470,7 +470,7 @@ describe("the card a drag started from", () => {
  * miss.** `candidateNodeAt` keeps whichever card answered last for as long as the
  * pointer stays within `RELEASE_REACH`, which is 108 screen pixels past the card's
  * own box — so a card 220 from its neighbour kept the ports until the pointer was
- * 204 out, most of the way across the card being aimed at. The reader hovered a
+ * 204 out, most of the way across the card being aimed at. The user hovered a
  * port on the target, saw no dot under the pointer, let go, and `pickAt` resolved a
  * plain node: no side, no slot, and an edge the midpoint rule then put wherever it
  * liked. Reported as "it doesn't land where I hover, they only go straight".
@@ -560,7 +560,7 @@ describe("the card offering its ports while a line is in the air", () => {
 /**
  * A dot another edge pinned is not offered while a line is in the air.
  *
- * A pin is the reader's, and a drop on it would put two ends in one place. A port the
+ * A pin is the user's, and a drop on it would put two ends in one place. A port the
  * board gave some other edge IS offered — that edge is the board's and moves over. The
  * edge being re-pointed keeps its own pin as a target, so an abandoned drag can put the
  * end back where it came from. P9 in `scope-edge-model.md`; ADR-039.

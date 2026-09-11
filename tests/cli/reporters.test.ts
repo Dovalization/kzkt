@@ -16,7 +16,7 @@ import type { Finding } from "kzkt/simulation/output";
  * The one that carries the most weight is the anchor: an annotation has to land
  * on the block the finding is ABOUT, and a finding with no subject has to land
  * on the file rather than borrowing a line. Inventing a location for a claim
- * that has none is how line numbers stop being trusted, and once a reader has
+ * that has none is how line numbers stop being trusted, and once a user has
  * followed one to the wrong field they stop following any of them.
  */
 

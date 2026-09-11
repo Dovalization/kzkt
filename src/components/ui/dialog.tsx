@@ -212,7 +212,7 @@ function DestructiveDialog({
 
   const isArmed = confirmPhrase === undefined || typed === confirmPhrase;
   // Marked wrong only once there is something to be wrong ABOUT. An empty
-  // field the reader has not reached yet has not failed at anything, and
+  // field the user has not reached yet has not failed at anything, and
   // colouring it red on open spends the warning colour before it means
   // something.
   const isMistyped = typed !== "" && !isArmed;

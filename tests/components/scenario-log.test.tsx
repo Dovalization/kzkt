@@ -69,7 +69,7 @@ describe("the quest log", () => {
     expect(row.querySelector("svg")).toBeNull();
   });
 
-  it("hides the detail from a reader who cannot see it is clipped", async () => {
+  it("hides the detail from a user who cannot see it is clipped", async () => {
     /*
      * The panel stays in the DOM while collapsed — that is what gives the
      * height something to animate to — so something has to stop a screen

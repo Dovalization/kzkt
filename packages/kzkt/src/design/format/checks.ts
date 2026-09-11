@@ -22,7 +22,7 @@ import { FormatError } from "./errors";
  *
  * The parser runs it BEFORE Zod: YAML spells `.inf` and `.nan`, so a file can
  * carry one, and Zod's own refusal reports "expected number, received number" —
- * a true sentence that tells a reader nothing. One walk in both directions is
+ * a true sentence that tells a user nothing. One walk in both directions is
  * also what makes FORMAT §4.5's "at parse and at write" one mechanism
  * rather than two that can disagree.
  */

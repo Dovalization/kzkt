@@ -58,7 +58,7 @@ export const TrafficSegment = z.object({
    * Named rather than left looking inert, because a declared-and-unread field
    * is the shape `RetryPolicy.budget` had — and that one WAS a gap, wired at
    * the solver audit. This one is not the same shape: it is a fact about the
-   * traffic for a reader and for the language layer to use, which is why
+   * traffic for a user and for the language layer to use, which is why
    * `solveKey` already strips it alongside the other two.
    * scope-simulation-audit P8.
    */
@@ -134,7 +134,7 @@ export interface SegmentEntryRate {
   rps: number;
   /**
    * Whether the traffic slider moves this segment. A share does, an absolute
-   * rate does not — which the breakdown has to show, or a reader watching one
+   * rate does not — which the breakdown has to show, or a user watching one
    * number hold still while the others climb will read it as a bug.
    */
   scalesWithTraffic: boolean;
@@ -188,7 +188,7 @@ export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, Tra
  * a real thing to author, and how you turn one on later — but it is not traffic.
  * A RULE asking what an edge carries is asking about traffic, so
  * `cache.on-write-path` fired on a cache that nothing writes through and
- * promised the reader that "every one of those writes still reaches the
+ * promised the user that "every one of those writes still reaches the
  * datastore behind it" when there were none. An advisory surface nagging about
  * a configuration with no consequence is the failure ADR-033 rules out
  * by name.

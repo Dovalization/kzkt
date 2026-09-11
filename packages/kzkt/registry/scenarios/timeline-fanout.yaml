@@ -24,7 +24,7 @@ requirements:
 # objectives, and that is the whole of it. Every other starter announces itself:
 # `checkout` fails its p99 and its error budget together, `ingest` fails its
 # error budget at 2x. Here the delivery fleet is gone from 2x and both
-# objectives stay green until 3x, so a reader watching the header sees a system
+# objectives stay green until 3x, so a user watching the header sees a system
 # that is fine for a full octave after it stopped being one. The one thing on
 # screen that disagrees is the node itself, which is why this scenario is `hard`
 # rather than `medium`: the exercise is noticing.
@@ -159,7 +159,7 @@ workload:
 # The band from 2x to 2.75x is the scenario. The delivery fleet is over its
 # ceiling and shedding, the p99 has moved by eight milliseconds, the error rate
 # has not moved at all, and both objectives report met. What actually fails at
-# 3x is the API tier, which is a different problem arriving later — a reader who
+# 3x is the API tier, which is a different problem arriving later — a user who
 # only ever looks at the header will diagnose that one and never see this one.
 slos:
   - metric: p99

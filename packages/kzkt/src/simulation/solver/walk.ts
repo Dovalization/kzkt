@@ -74,7 +74,7 @@ interface WalkResult {
    * than by a reconciliation step — every term is one of the two already on the
    * line that computes it.
    *
-   * Emitted because "343ms" alone cannot answer the question a reader actually
+   * Emitted because "343ms" alone cannot answer the question a user actually
    * has, which is whether this node is slow or merely WAITING on something slow.
    * A client with no service time of its own reads 100% downstream, which is the
    * honest reading of a source that only forwards.

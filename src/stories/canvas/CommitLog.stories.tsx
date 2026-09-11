@@ -223,7 +223,7 @@ export const AScenarioHasNoCommits: Story = {
  * oid IS the sha and the column can always be filled.
  *
  * What the column distinguishes instead is whether the remote HAS the commit,
- * which is the fact a reader of this list actually needs: a commit that exists
+ * which is the fact a user of this list actually needs: a commit that exists
  * in one browser is a different thing from one on a server.
  */
 export const ACommitTheRemoteHasNotSeen: Story = {

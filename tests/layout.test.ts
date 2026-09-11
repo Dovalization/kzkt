@@ -190,7 +190,7 @@ describe("selectionBounds", () => {
  * A private `labelledBounds` answered this and had the label on the wrong side:
  * world y grows UP and the name sits at `maxY`, so it reserved room below the
  * card — where the badges are — and none above, where the label is. Nothing
- * tested it, and the only thing it fed was the one camera the reader never
+ * tested it, and the only thing it fed was the one camera the user never
  * chose, so it was invisible in both directions.
  */
 describe("designBounds", () => {

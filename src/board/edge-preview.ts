@@ -13,7 +13,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * **A preview that guesses is a preview that lies, and the two ways it lied were
  * both visible on one board.** Drawn to the side's existing anchor, a second
  * edge arriving at an occupied side came into the same point as the first —
- * where dropping it would separate them into two slots, so the reader was shown
+ * where dropping it would separate them into two slots, so the user was shown
  * one port and given two. And drawn as a straight-ish elbow to that point, the
  * line crossed the card it was aiming at, because avoiding cards is something
  * only the router does.
@@ -174,7 +174,7 @@ export const previewRoute = (
  * jumped on let-go (E1).
  *
  * **What the line will ACTUALLY attach to, which is what a preview owes the
- * reader.** Ended at the raw pointer, the pending line runs under the card it is
+ * user.** Ended at the raw pointer, the pending line runs under the card it is
  * aimed at and vanishes there — every card wearing dots and nothing saying which
  * of them you are about to get. Snapped, the line jumps between anchors as the
  * pointer crosses them, so the choice is drawn before it is made rather than

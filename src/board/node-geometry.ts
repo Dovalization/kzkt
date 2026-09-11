@@ -270,7 +270,7 @@ export const stackedCardBounds = (position: Point, index: number): WorldRect => 
  *
  * The count keeps the rounded PILL it had in the margin. It is the one value on the card
  * you can change, and the pill is what says so — every other row's value is plain text,
- * so a reader can tell at a glance which one is a control without hovering to find out.
+ * so a user can tell at a glance which one is a control without hovering to find out.
  *
  * Both plates sit to the LEFT of it, `−` then `+`, so the reading is at the row's own
  * right edge in line with every other value on the card. That alignment is the reason:

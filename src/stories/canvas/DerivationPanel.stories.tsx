@@ -16,7 +16,7 @@ import type { Derivation } from "kzkt/simulation/output";
  * The solver emits one of these per node from the start rather than only the
  * final figure, because retrofitting a trace means re-running instrumented, by
  * which point the trace and the computation have already drifted apart. This
- * panel is what that buys: a reader can disagree with a number and see exactly
+ * panel is what that buys: a user can disagree with a number and see exactly
  * which term to argue with.
  *
  * Every derivation here is a REAL one, lifted from a solve of the seeded
@@ -70,7 +70,7 @@ export const UnderLoad: Story = {
 
 /**
  * A datastore, whose contributing edges are the interesting half — the
- * per-edge shares are clickable, which is how a reader gets from a number back
+ * per-edge shares are clickable, which is how a user gets from a number back
  * to the thing that caused it.
  */
 export const Datastore: Story = {
@@ -83,7 +83,7 @@ export const Datastore: Story = {
 /**
  * `rpsPerReplica` is the figure every bottleneck turns on and a rule of thumb
  * on fourteen of the sixteen components that state it, so the equation's own
- * inputs are where saying so changes what a reader does with the answer.
+ * inputs are where saying so changes what a user does with the answer.
  */
 export const ATermThatIsAGuess: Story = {
   args: {

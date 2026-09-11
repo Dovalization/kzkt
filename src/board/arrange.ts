@@ -149,7 +149,7 @@ export interface FlowArrangement {
   routes: Map<string, EdgeRoute>;
   /**
    * True when every place within reach would put a card on a card outside the
-   * selection (N4). Nothing moves then, and the reader is told why.
+   * selection (N4). Nothing moves then, and the user is told why.
    */
   refused: boolean;
 }

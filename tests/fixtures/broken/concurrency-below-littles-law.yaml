@@ -4,7 +4,7 @@
 # stated throughput is unreachable by the component's own arithmetic.
 #
 # The symptom is not an error. `inFlightRatio` crosses one while utilisation is
-# still moderate, so the board reports `queueing` at half load and a reader
+# still moderate, so the board reports `queueing` at half load and a user
 # believes it. This is the number an earlier draft nearly shipped, on the
 # reasonable-sounding grounds that Elasticsearch sizes its search thread pool
 # at about 25.

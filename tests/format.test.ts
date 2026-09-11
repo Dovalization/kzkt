@@ -126,7 +126,7 @@ describe("formatLatency", () => {
   /**
    * The case that prompted the ladder. A held connection's p99 IS its session
    * length, so the number is right and `909220ms` is not a way of saying it —
-   * a reader has to divide twice before learning it means a quarter of an hour.
+   * a user has to divide twice before learning it means a quarter of an hour.
    */
   it("climbs out of milliseconds rather than printing six digits of them", () => {
     expect(formatLatency(909_220)).toBe("15min");
@@ -191,7 +191,7 @@ describe("roundedErrorPercent", () => {
     expect(roundedErrorPercent(0.2)).toBe(20);
   });
 
-  it("is exactly what a reader would print, at the printed precision", () => {
+  it("is exactly what a user would print, at the printed precision", () => {
     // The bug this exists to stop: 0.06% and 0.04% print as "0.1%" and "0.0%"
     // — visibly different — while their raw difference, 0.0002, is well under
     // a threshold tuned independently of this rounding. Subtracting the

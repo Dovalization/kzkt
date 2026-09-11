@@ -120,7 +120,7 @@ export interface SolveResult {
  * `latencyMs` attributed to where the time was spent.
  *
  * Three terms rather than the two the card first wanted, because "own work" is
- * two different facts a reader would act on differently: `serviceMs` is what the
+ * two different facts a user would act on differently: `serviceMs` is what the
  * contributor declared this component costs, and `queueingMs` is what congestion
  * and the bounded queue added on top of it. One says "this component is slow",
  * the other says "this component is BUSY", and the fixes do not resemble each
@@ -152,7 +152,7 @@ export interface ErrorBreakdown {
    * Already counted inside `inheritedRate` — this is not a third thing to add
    * on top, it is `inheritedRate` broken open one level further. A struggling
    * dependency and a breaker that has given up on it both raise `inheritedRate`
-   * the same way, and a reader staring at one number cannot tell which is
+   * the same way, and a user staring at one number cannot tell which is
    * happening. `0` on every node with no synchronous call through an edge that
    * declares `circuitBreaker.openFraction` — most designs, so this is a plain
    * number rather than optional, the same reasoning `EdgeState.timeoutRate` uses.
@@ -192,7 +192,7 @@ export interface NodeState {
    * Where `latencyMs` went. Sums to `latencyMs`, and taken from the same
    * segment that produced it rather than collapsed separately.
    *
-   * "343ms" cannot answer the question a reader actually has, which is whether
+   * "343ms" cannot answer the question a user actually has, which is whether
    * this node is slow or WAITING on something slow — and those have different
    * fixes. Splitting own work from queueing separates them again: a slow
    * component and a busy one look identical in the total and do not resemble
@@ -265,7 +265,7 @@ export interface NodeState {
    *
    * Optional on the same precedent as the two fields above: a field present only
    * where the archetype makes it meaningful, rather than a zero everywhere else that
-   * a reader would take for a measurement.
+   * a user would take for a measurement.
    */
   hitRate?: number;
 

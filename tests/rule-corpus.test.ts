@@ -696,7 +696,7 @@ describe("what the rules deliberately do not say", () => {
     /*
      * A traffic class somebody has parked. Declaring a segment at a rate of
      * zero is a real thing to author — it is how you turn one on later — and
-     * the rule promised the reader that "every one of those writes still
+     * the rule promised the user that "every one of those writes still
      * reaches the datastore behind it" when there were none of them.
      *
      * Same topology and the same declared kinds as the tripping case, so what
@@ -737,7 +737,7 @@ describe("what the rules deliberately do not say", () => {
     // topology alone. Same one instance, same position: at 0.3 the origin sees
     // 1.4x its read load if the cache goes, against nearly 7x at the default.
     // Without this the rule would be "you have one of something", which does
-    // not tell a reader whether it matters.
+    // not tell a user whether it matters.
     const marginal = cachedStore(cache(1, { hitRate: 0.3 }));
 
     expect(firedOn(marginal, 1)).not.toContain("cache.single-instance");
@@ -761,7 +761,7 @@ describe("what the rules deliberately do not say", () => {
      * still reaches the datastore behind it", and on a terminal cache the
      * writes reach nothing — the cache is where the data lives.
      * `cache.is-the-store` is that finding, and the two must not both fire on
-     * one edge or the reader gets two repairs for one drawing.
+     * one edge or the user gets two repairs for one drawing.
      */
     const terminal = design([CLIENT, cache(3)], [edge("client-cache", "client", "cache")]);
 

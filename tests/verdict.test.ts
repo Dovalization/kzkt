@@ -78,13 +78,13 @@ describe("comparing two attempts", () => {
     expect(verdict?.latest.met).toBe(2);
   });
 
-  it("states the p99 delta as a number a reader would say", () => {
+  it("states the p99 delta as a number a user would say", () => {
     const verdict = toVerdict(attempts, SCENARIO, COMPONENTS);
     if (!verdict) throw new Error("two attempts should produce a verdict");
 
     // 8x answers in 482ms and 1x in 86.6ms, so the second attempt is faster and
     // the delta is negative. A positive number here would mean the sign
-    // convention had flipped, which is exactly the bug a reader cannot see.
+    // convention had flipped, which is exactly the bug a user cannot see.
     const delta = sloDelta("p99", verdict);
     expect(delta).toBeDefined();
     expect(delta).toBeLessThan(0);

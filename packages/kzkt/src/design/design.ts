@@ -298,7 +298,7 @@ export type EdgeSide = z.infer<typeof EdgeSide>;
  * would mean something different every time the list changed.
  *
  * Absent means the router chooses, which is the default and what almost every edge has.
- * Present means the reader chose it, and the board never re-picks it. ADR-039
+ * Present means the user chose it, and the board never re-picks it. ADR-039
  */
 const EdgeSlot = z.number().int().min(0);
 
@@ -310,7 +310,7 @@ export const EdgeRoute = z.object({
    *
    * Coordinates and not sides: move one endpoint and a bend stays where it was
    * put, and the line still passes through it. Move both together and the bend
-   * moves with them. Only the reader straightening the edge, or an arrange, takes
+   * moves with them. Only the user straightening the edge, or an arrange, takes
    * it away. ADR-039, reversing Phase 45's drop-on-move.
    */
   via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),

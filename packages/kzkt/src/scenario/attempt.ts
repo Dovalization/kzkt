@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { SolveInput } from "kzkt/simulation/output";
 
 /**
- * A reader's answer to a scenario, frozen at the moment they submitted it.
+ * A user's answer to a scenario, frozen at the moment they submitted it.
  *
  * Here beside `slo.ts` and `findings-gate.ts` rather than with the code that
  * stores it: those three are what a scenario MEANS — what it grades, what it
@@ -51,7 +51,7 @@ export type Attempt = z.infer<typeof Attempt>;
  * The solve input an attempt was submitted with.
  *
  * The round trip the storage exists to make possible: hand this to `solve()`
- * and the numbers are the ones the reader saw. `SolveInput` is a plain
+ * and the numbers are the ones the user saw. `SolveInput` is a plain
  * interface rather than a schema — nothing parses solver output — so the stored
  * shape mirrors it here instead of extending it.
  */

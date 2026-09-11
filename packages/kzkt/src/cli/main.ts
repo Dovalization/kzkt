@@ -29,7 +29,7 @@ import type { Severity } from "kzkt/registry/rule";
  *
  * **The exit codes are the interface.** A gate that cannot distinguish "your
  * design is wrong" from "this tool is too old to read your design" tells its
- * reader the wrong thing, and the second is exactly what a colleague upgrading
+ * user the wrong thing, and the second is exactly what a colleague upgrading
  * first produces.
  */
 

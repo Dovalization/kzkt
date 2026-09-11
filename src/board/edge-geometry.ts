@@ -357,7 +357,7 @@ export const EDGE_HIT_DISTANCE = 26;
 /**
  * Which way a path is travelling where it passes a point, as two sides.
  *
- * **For a node dropped ON an edge.** The reader put it on the wire, so the wire
+ * **For a node dropped ON an edge.** The user put it on the wire, so the wire
  * should go on flowing the way it already was: a line running downward through
  * the drop point should arrive at the new card's TOP and leave from its BOTTOM.
  * Without this the router re-picks both sides from where the neighbours now

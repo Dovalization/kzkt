@@ -183,7 +183,7 @@ describe("a malformed component", () => {
   });
 
   it("rejects a citation that links a page without dating it", () => {
-    // A page is not a fixed thing. Without the day it was read, a reader cannot
+    // A page is not a fixed thing. Without the day it was read, a user cannot
     // tell a price confirmed this week from one confirmed before the instance
     // class existed. `Cited.readOn`.
     expect(() => parseBroken("undated-citation.yaml")).toThrow(

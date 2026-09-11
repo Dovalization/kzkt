@@ -56,7 +56,7 @@ describe("the card", () => {
      * this. What the card grew was height, to hold the name the crest displaced.
      *
      * "A chain of these reads left to right" is the half that had to give, and what
-     * replaces it is that the card is not what a reader sees the shape of. A node draws
+     * replaces it is that the card is not what a user sees the shape of. A node draws
      * 192 x 237 — the crest above it and the badge row below — so the thing on screen is
      * portrait whatever the rectangle underneath is, which is what `UI.md` Section 2 meant
      * by the direction being portrait in the first place.

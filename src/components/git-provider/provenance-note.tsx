@@ -4,7 +4,7 @@ import { foreignWriter, isNoteworthy } from "@/git-provider/provenance";
 import type { Provenance } from "@/git-provider/provenance";
 
 /**
- * What this file says about itself, when that is worth a reader's attention.
+ * What this file says about itself, when that is worth a user's attention.
  *
  * Phase 19 put `meta.writtenBy` in the format with nothing that
  * could read one, and this is the first phase holding a file it did not write.

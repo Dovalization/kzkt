@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * **The exit codes are the interface**, and the one that is easy to get wrong is
  * the third. A colleague's newer file arriving in an older CLI must not read as
  * "your design is broken" — it is the TOOL that cannot do its job, and a
- * pipeline that cannot tell those apart tells its reader the wrong thing.
+ * pipeline that cannot tell those apart tells its user the wrong thing.
  *
  * `process.chdir` rather than a root argument: the command resolves paths from
  * the working directory the way every CI step invokes it, and a root parameter
@@ -187,7 +187,7 @@ describe("kzkt check, configured", () => {
     expect(written()).toContain("needs a newer kzkt");
   });
 
-  // A ZodError's own message is a JSON array of issues, and the reader here
+  // A ZodError's own message is a JSON array of issues, and the user here
   // hand-wrote the file that failed.
   it("names the field when a value is wrong, rather than dumping issues", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");

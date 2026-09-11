@@ -216,7 +216,7 @@ export interface StatusBadgeGroup {
  *
  * A finding and a fault CAN share a group, which is the deliberate half of this.
  * They are different kinds of claim — one is graded, one is measured — but a
- * reader triaging a node wants everything at a level together, and the glyphs
+ * user triaging a node wants everything at a level together, and the glyphs
  * still say which is which inside the group.
  *
  * Order within a group is emission order, so the finding still leads its own.
@@ -270,7 +270,7 @@ export interface StatusBadge extends StatusMark {
 }
 
 /**
- * One sentence per status, in the reader's own terms — a component's
+ * One sentence per status, in the user's own terms — a component's
  * `shedAbove`, its concurrency, its replica count — rather than a paraphrase.
  *
  * Exported for `LegendPopover`, which needs the same answer `statusWord`

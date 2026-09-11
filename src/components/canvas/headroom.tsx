@@ -28,7 +28,7 @@ import { useSolveWorker } from "./use-solve-worker";
  * **It lives on the traffic control because it is a fact about the slider.**
  * `TRAFFIC_LADDER` tops out at exactly the slider's own maximum, so a breaking
  * point is not a number to print beside the control — it is a POSITION on it.
- * Rendered as prose in a panel, the reader had to map "gives way at 2x" onto a
+ * Rendered as prose in a panel, the user had to map "gives way at 2x" onto a
  * track showing 4x in their head; rendered as a mark, the gap between here and
  * trouble is a distance, and dragging to it is how the claim gets checked.
  *

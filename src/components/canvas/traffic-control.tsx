@@ -184,7 +184,7 @@ export function TrafficControl() {
  * Percentages when a ratio expresses the workload, rates when it does not.
  *
  * The total sits immediately left, so the rates were that number split in two
- * — arithmetic a reader can do. The shares are the thing it cannot: what the
+ * — arithmetic a user can do. The shares are the thing it cannot: what the
  * load is MADE of, rather than how much of it there is. From the declared split
  * rather than from the rps, so they hold still at 0x where every rate is zero.
  *

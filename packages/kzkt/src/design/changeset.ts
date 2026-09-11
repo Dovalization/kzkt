@@ -40,7 +40,7 @@ import type { LabelledCommand } from "./history";
  * `ruleContext` follow. The default here is the last resort on its own, which
  * a caller with a registry should replace: found by watching a replayed edit
  * reach the commit-message draft as `01e4c4a3-3baf-478e-… ×4 → ×7`, which names
- * nothing a reader can find on the board.
+ * nothing a user can find on the board.
  */
 export type NodeName = (nodeId: string, design: Design) => string;
 
@@ -122,7 +122,7 @@ export const toChangeset = (
           : ({ op: "setNodeLabel", nodeId, label: to } as const),
       // `nodeName` reads `after`, which already holds the new name, so a rename
       // would otherwise read "Mobile → Mobile". The id is what both sides agree
-      // on and what the reader has to reconcile the two halves by.
+      // on and what the user has to reconcile the two halves by.
       label:
         to === undefined
           ? `${nodeId} — name cleared`
@@ -134,7 +134,7 @@ export const toChangeset = (
           ? ({ op: "unsetAutoscale", nodeId } as const)
           : ({ op: "setAutoscale", nodeId, autoscale: to } as const),
       // A fixed fleet is the thing on the other side of this change, so both
-      // directions name it — "fixed" rather than an absence the reader has to
+      // directions name it — "fixed" rather than an absence the user has to
       // infer from a missing number.
       label:
         to === undefined

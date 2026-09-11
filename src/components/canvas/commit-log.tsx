@@ -47,10 +47,10 @@ import type { Design } from "kzkt/design/design";
  * what the pairing table existed to work around. What the column distinguishes
  * now is whether the remote has the commit at all, because a commit that exists
  * in one browser is a different thing from one that is on a server, and that is
- * the distinction a reader of this list actually needs.
+ * the distinction a user of this list actually needs.
  *
  * **Solved as well as diffed.** A commit that says "scaled to 6" has already
- * told you what changed; what a reader wants next is what it DID, and this is
+ * told you what changed; what a user wants next is what it DID, and this is
  * the one surface that can answer both. Solved under TODAY's workload rather
  * than the one in force at the time — the workload is not part of the design
  * (invariant 4) and no commit carries one, so the honest claim is attributable
@@ -75,7 +75,7 @@ type Reading =
   | { kind: "unreadable" };
 
 /**
- * Git's own timestamp is seconds; a reader wants "3 minutes ago".
+ * Git's own timestamp is seconds; a user wants "3 minutes ago".
  *
  * Coarse on purpose. A commit list is scanned for order and recency, and a
  * précis to the second reads as data nobody asked for.

@@ -15,7 +15,7 @@ requirements:
 
 # The first scenario in the corpus that uses GROUPS, and the first whose starter
 # declares `Edge.networkMs`. Both were schema features nothing in the content
-# exercised — Phase 6 authored groups and Phase 46 priced the hop, and a reader
+# exercised — Phase 6 authored groups and Phase 46 priced the hop, and a user
 # could use this product for a year without meeting either.
 #
 # It is also the first starter that does NOT meet its objectives at rest, which

@@ -182,7 +182,7 @@ export const segmentHandles = (
    *
    * The fallback is what stops a selected edge being a dead end. Two cards side
    * by side are joined by segments that are all shorter than the clearance, so
-   * selecting that edge offered nothing at all: the reader clicks the line, the
+   * selecting that edge offered nothing at all: the user clicks the line, the
    * board says nothing, and the only available reading is that the feature is
    * broken. One handle on the longest segment is honest — it is the segment with the
    * most room, even when that is not much — and it is never no answer.
@@ -228,7 +228,7 @@ export const segmentHandles = (
  *
  * Here rather than in `render/` because it is a fact about the route, and the
  * renderer's job is to paint what it is handed. It is also the difference
- * between a bend the reader placed and one the router chose, which is the
+ * between a bend the user placed and one the router chose, which is the
  * distinction the fixed-side mark exists to draw.
  *
  * A waypoint behind a stub is left out: `keptWaypoints` declines to draw it, so

@@ -118,7 +118,7 @@ export const Scenario = SchemaFileBase.extend({
 
   /**
    * A system that already exists. Absent means the board opens on the entry
-   * node alone and the reader builds from nothing.
+   * node alone and the user builds from nothing.
    */
   starter: ScenarioDesignStarter.optional(),
 

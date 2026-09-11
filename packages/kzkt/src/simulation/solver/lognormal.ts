@@ -142,7 +142,7 @@ const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 >
  *
  * **What it buys is continuity, not a gentle curve on the slider.** A five
  * percent band is narrower than the latency change between two rungs of the
- * traffic sweep, so a reader moving the slider sees the rate go from all to
+ * traffic sweep, so a user moving the slider sees the rate go from all to
  * none in one step either way — the honest reading of a service that always
  * takes the same time. What a point mass would add on top of that is a
  * DISCONTINUITY, and `exceedance` feeds a fixed point: a function that jumps

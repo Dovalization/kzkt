@@ -193,7 +193,7 @@ describe("a bend, as neighbours join the side", () => {
  * A bend outlives a side change now (ADR-039), so a waypoint can sit past the new
  * stub's line on the axis the line arrives on. The staircase closed on that same axis,
  * so the line went out to the waypoint and came straight back — a 30-unit spur where
- * the reader had put a bend. It closes on the other axis first when the free axis would
+ * the user had put a bend. It closes on the other axis first when the free axis would
  * reverse. P8 in `scope-edge-model.md`.
  */
 describe("a bend past the stub it now arrives at", () => {

@@ -27,7 +27,7 @@ interface ParamFieldProps {
    * registry defaults the tool reasons, and on measured figures it sizes. That
    * makes the claim per-FIGURE rather than a mode — a design whose store was
    * measured and whose app server was guessed can size the store — and a
-   * per-figure claim only means something if a reader can see which is which.
+   * per-figure claim only means something if a user can see which is which.
    */
   provenance: ProvenanceSource | undefined;
   /**
@@ -97,7 +97,7 @@ export function ParamField({ spec, value, provenance, confidence, onChange }: Pa
  *
  * Focusable on purpose. A tooltip is the only place the sentence lives, so a
  * trigger nobody can reach with a keyboard would hide it from exactly the
- * readers who cannot hover — and `tabIndex` is what makes an inert span
+ * users who cannot hover — and `tabIndex` is what makes an inert span
  * reachable.
  */
 function ProvenanceMark({ source }: { source: ProvenanceSource }) {

@@ -305,7 +305,7 @@ export interface TrafficSweepOptions {
 export interface InteractionState {
   camera: Camera;
   /**
-   * Bumped when something replaces the document with one the reader has not
+   * Bumped when something replaces the document with one the user has not
    * seen, so the board can frame it.
    *
    * A counter rather than a flag, for the same reason `refusal.occurrence`
@@ -362,7 +362,7 @@ export interface InteractionState {
    * The whole options object rather than a boolean, because the transport that
    * appears while this runs has to draw WHERE the ramp is — which needs its
    * bounds, not just the fact that it is going. The slider is disabled
-   * meanwhile: two things driving one value is a fight the reader loses.
+   * meanwhile: two things driving one value is a fight the user loses.
    */
   sweep: TrafficSweepOptions | undefined;
   /**
@@ -545,7 +545,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       sweepTraffic: (options) => {
         if (get().sweep !== undefined) return;
 
-        // Where the reader had it. A sweep is a question, not an edit, so it puts
+        // Where the user had it. A sweep is a question, not an edit, so it puts
         // the slider back where it found it — the same bargain `trafficFactor`
         // itself strikes by staying out of `canonicalDesignForm`.
         running.resumeAt = get().trafficFactor;

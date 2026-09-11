@@ -14,7 +14,7 @@ interface DerivationPanelProps {
   derivation: Derivation;
   /**
    * For the tier beside a term that names a registry figure. The equation's
-   * inputs are where a reader argues with the number, so it is where knowing
+   * inputs are where a user argues with the number, so it is where knowing
    * that `rpsPerReplica` is a rule of thumb actually changes what they do.
    */
   component: ComponentDefinition;
@@ -27,11 +27,11 @@ const round = (value: number) =>
  * A `percent` term stores the same 0–1 fraction every status reading in the
  * inspector does (see `shared/lib/format.ts`'s `formatUtilisation`) — it is
  * not pre-scaled, so the renderer is what turns it into the number and the
- * `%` a reader expects, the same way every other percent in this app is shown.
+ * `%` a user expects, the same way every other percent in this app is shown.
  *
  * An `rps` term goes through `formatRps` so the working quotes the same figure
  * the readings above it do. A derivation exists to be argued with, and one that
- * says `24000` beside a panel saying `24k` invites the reader to wonder whether
+ * says `24000` beside a panel saying `24k` invites the user to wonder whether
  * they are the same number.
  */
 const formatTermValue = (term: Derivation["terms"][number]): string => {
@@ -45,7 +45,7 @@ const formatTermValue = (term: Derivation["terms"][number]): string => {
  *
  * The equation is shown and never evaluated — it is a sentence about how the
  * number was reached, not an expression the tool computes. Showing the terms
- * beside it is what turns a percentage into something arguable: a reader who
+ * beside it is what turns a percentage into something arguable: a user who
  * disagrees can see exactly which input they disagree with.
  */
 export function DerivationPanel({ derivation, component }: DerivationPanelProps) {

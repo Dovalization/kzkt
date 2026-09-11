@@ -70,7 +70,7 @@ export interface Crowding {
  * grow gesture lands at exactly one step, so a strict test refuses the board's
  * own output.
  *
- * **The margin is `GRID_STEP`, the base rung, and not whichever step the reader
+ * **The margin is `GRID_STEP`, the base rung, and not whichever step the user
  * has selected** _(decided 2026-09-08, and the first build got it wrong)_. N4 is
  * about cards not LOOKING overlapped, and the eye does not know what snap step
  * somebody picked — a coarse step is a placement convenience, not a claim that
@@ -104,7 +104,7 @@ export const crowdedBy = (
 /**
  * Where the two cards a spliced line joins have to move, so the new one fits.
  *
- * **The one gesture allowed to move something the reader did not** _(N4d,
+ * **The one gesture allowed to move something the user did not** _(N4d,
  * decided 2026-09-07)_. Fitting a third drawn extent between two arranged cards
  * needs 223 units of vertical room where an arranged board has 24, so a splice
  * can never obey N4 by finding a gap — there is never one. Landing the card
@@ -138,7 +138,7 @@ export const spliceRoom = (
       const shortfall = snapUp(MARGIN - gap, step);
       const [awayX, awayY] = [from.x - at.x, from.y - at.y];
       // The axis that already separates them, so a card above moves further up
-      // rather than sideways — which is the direction the reader can predict.
+      // rather than sideways — which is the direction the user can predict.
       const isVertical = Math.abs(awayY) >= Math.abs(awayX);
       const sign = (value: number) => (value < 0 ? -1 : 1);
 

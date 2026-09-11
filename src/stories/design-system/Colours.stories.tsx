@@ -109,7 +109,7 @@ function PairSwatch({ background, foreground }: { background: string; foreground
 const SEVERITIES: readonly Severity[] = ["error", "warn", "info"];
 const BADGE_LEVELS: readonly BadgeLevel[] = ["down", "lost", "refused", "waiting", "quiet"];
 
-/** What each rung of the ramp is telling the reader — `colours.ts` argues these at length. */
+/** What each rung of the ramp is telling the user — `colours.ts` argues these at length. */
 const STATUS_MEANING: Record<keyof typeof STATUS_COLOUR, string> = {
   idle: "nothing arriving",
   healthy: "keeping up",
@@ -139,7 +139,7 @@ export const Tokens: Story = {
 
       <Section
         title="Text tiers"
-        hint="Three, and the gap between the last two is deliberate — --muted-foreground carries prose that has to clear 4.5:1, --muted-foreground-subtle carries figures a reader scans rather than reads."
+        hint="Three, and the gap between the last two is deliberate — --muted-foreground carries prose that has to clear 4.5:1, --muted-foreground-subtle carries figures a user scans rather than reads."
         stacked
       >
         <p className="text-sm text-foreground">--foreground · the thing you came to read</p>

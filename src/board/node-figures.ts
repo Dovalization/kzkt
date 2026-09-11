@@ -73,7 +73,7 @@ const USAGE: Figure = {
  * lifetime — fifteen minutes, sat one row above `waiting 4.0ms`, in the slot
  * every other card uses for responsiveness. It is not wrong; it is an input
  * read back, labelled as though it were a result, and next to `p99 172ms` on
- * the app server beside it a reader compares two things that are not the same
+ * the app server beside it a user compares two things that are not the same
  * quantity.
  */
 const P99: Figure = {
@@ -87,7 +87,7 @@ const P99: Figure = {
  *
  * The figure `usage` was already the ratio of: by Little's Law
  * `offered / (replicas × derivedRate)` IS `inFlight / limit`, so the card was
- * showing the fraction while hiding both of its terms. This is the one a reader
+ * showing the fraction while hiding both of its terms. This is the one a user
  * can act on, because "36k of 50k" is in units another replica visibly doubles.
  *
  * `formatRps` for a count, which its name resists and its behaviour does not:

@@ -27,7 +27,7 @@ import { WeaveSwatch } from "./weave-swatch";
  *
  * A popover, not a tooltip: this answers "what do these discs mean" in
  * general, read once and referred back to, so it needs to stay open while a
- * reader's eyes move between the key and the board.
+ * user's eyes move between the key and the board.
  *
  * Deliberately thin: no per-icon key (`StatusBadgeTooltip`'s own hover
  * already teaches that, with the actual number attached), and no
@@ -53,7 +53,7 @@ export function LegendPopover() {
           surface on screen beside the second, which is a lot of chrome for one
           sentence — and it was the app's only hover-inside-a-click surface.
           Expanding here is the same disclosure the scenario brief and the
-          segment panel use, and it stays open while a reader looks at the board.
+          segment panel use, and it stays open while a user looks at the board.
         */}
         <LegendSection title="Status">
           {STATUS_KEY.map((level) => (
@@ -118,7 +118,7 @@ export function LegendPopover() {
  * **The words are `STATUS_LABEL`'s, which is the app's.** They were a private
  * set until 2026-09-04 — "Keeping up", "Waiting", "Refusing new work", "Losing
  * requests" — and four of the six disagreed with what every other surface says
- * about the same status. A reader opened the legend to learn what amber meant,
+ * about the same status. A user opened the legend to learn what amber meant,
  * was told "Waiting", selected the node and read "Queueing". The legend is the
  * one place whose whole job is decoding the rest of the interface, so it is the
  * one place that cannot use its own vocabulary.

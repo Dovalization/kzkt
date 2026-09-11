@@ -357,7 +357,7 @@ export function resolveEdgeAnchors(
         : (alongSide(centre) + alongSide(claim.towards)) / 2;
 
     /*
-     * The port each end was PINNED to, where the reader named one.
+     * The port each end was PINNED to, where the user named one.
      *
      * Read off the route sidecar, and only where the pinned SIDE is the side this claim
      * actually took — a slot on a side the edge no longer uses is an index into a list it
@@ -519,8 +519,8 @@ export function resolveEdgeAnchors(
      * The staircase alternates axes, so the closing move continues along the axis the
      * line arrived on. When the stub's line lies BEHIND the waypoint on that axis, the
      * line went out to the waypoint and came straight back: a 30-unit spur where a
-     * reader had put a bend near the port. Closing on the other axis first draws the
-     * same corner the reader drew and no spur. A bend outlives a side change now
+     * user had put a bend near the port. Closing on the other axis first draws the
+     * same corner the user drew and no spur. A bend outlives a side change now
      * (ADR-039), so the case is reachable from the board rather than only from a file.
      */
     const corner = walked.turns.at(-2);
@@ -646,7 +646,7 @@ const CROSS_REACH = 12;
  * its line to itself. Ordering the kinds says what is actually meant, and there
  * is no length at which it stops meaning it.
  *
- * **The order is what a reader LOSES, not how untidy it looks**, and it was
+ * **The order is what a user LOSES, not how untidy it looks**, and it was
  * written the other way round first. `card` is the face: a line through it
  * misreads the topology. `lane` is a segment another edge has already taken, and it
  * is the same kind of harm one step quieter — two edges drawn as one line, where
@@ -677,7 +677,7 @@ const isBetterThan = (candidate: Coverage, winner: Coverage): boolean =>
  * `edge-geometry.ts` kept "lane assignment" as a later step with its own
  * trigger, and this is it: two edges crossing the same empty corridor each
  * picked the midpoint, scored it clear — it IS clear, of cards — and drew one
- * line where a reader needs two.
+ * line where a user needs two.
  *
  * Bucketed by the coordinate a segment sits ON, rounded to `LANE_PITCH`, and split
  * by orientation, because a horizontal segment can only ever collide with another
@@ -822,7 +822,7 @@ const clearTurns = (
    * is free: the legs become short segments out of each stub, and the long one
    * moves to a corridor this can choose.
    *
-   * Listed second, so a tie still goes to the shape a reader expects. Offered
+   * Listed second, so a tie still goes to the shape a user expects. Offered
    * only for a same-axis pair, because the other pair already has the freedom —
    * its two stubs travel on different axes, so its corner is not fixed to
    * either anchor's line.

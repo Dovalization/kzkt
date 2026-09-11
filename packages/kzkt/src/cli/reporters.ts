@@ -64,7 +64,7 @@ const lineNumber = (
 
 /**
  * One annotation per SUBJECT, matching how the Issues panel already files them.
- * A finding naming three nodes is three places a reader has to look.
+ * A finding naming three nodes is three places a user has to look.
  */
 export const annotations = (
   finding: Finding,

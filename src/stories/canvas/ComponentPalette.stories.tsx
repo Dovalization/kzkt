@@ -300,7 +300,7 @@ export const StarredFromTheKeyboard: Story = {
  *
  * **The palette does not show them, and four attempts is why.** A strip at the
  * foot took height from the rows the palette exists to show; a ⌥⏎ to expand it
- * made a reader ask for something they wanted by default; a column inside the
+ * made a user ask for something they wanted by default; a column inside the
  * dialog cost 44rem; and a card floating beside it read as a surface with no
  * home. The panel that already describes things had the room all along, so the
  * palette only says which component it is pointing at.
@@ -405,7 +405,7 @@ export const OutsideClickAbandonsTheEdge: Story = {
  *
  * `accepts` RANKS and never forbids, so everything stays listed and stays
  * selectable — what the second group does is say out loud that a component is
- * unusual here, not unavailable. A reader who picks one gets a rule finding
+ * unusual here, not unavailable. A user who picks one gets a rule finding
  * rather than a refusal, which is invariant 7 showing through to the copy.
  *
  * The headings say WHICH and the field says what FOR. They named the source

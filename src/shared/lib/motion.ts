@@ -1,5 +1,5 @@
 /**
- * The reader's motion preference, as the board and the frame both need it.
+ * The user's motion preference, as the board and the frame both need it.
  *
  * Read at call time rather than during render: a media query resolved while
  * rendering is a value the server does not have, so seeding any rendered state
@@ -15,7 +15,7 @@ export const prefersReducedMotion = (): boolean =>
 /**
  * Calls back whenever the preference turns ON, and once now if it already is.
  *
- * One direction on purpose. Turning the preference on is the reader asking for
+ * One direction on purpose. Turning the preference on is the user asking for
  * stillness and must always be honoured; turning it off is not a request to
  * start moving, so a choice already made at the transport control survives it.
  */

@@ -35,7 +35,7 @@ import type { BoardMode } from "@/board/store";
 /**
  * What a headline figure says when there is nothing to measure.
  *
- * An em dash rather than a zero, and rather than hiding the row: the reader
+ * An em dash rather than a zero, and rather than hiding the row: the user
  * should see that the tool has a p99 to report and has declined to, which is a
  * different statement from a fast system and from a missing feature.
  * `formatCostUnits` already uses it for the same job.
@@ -147,7 +147,7 @@ export function TrafficBar() {
             when it moved to the walked failure rate, and it now includes the
             base error rates a healthy system still carries. Red from 1%: a
             baseline 0.1% glowing red forever is the nagging an advisory must
-            not do, and 1 in 100 requests failing is where a reader should look
+            not do, and 1 in 100 requests failing is where a user should look
             up. */}
         <span
           className={cn(

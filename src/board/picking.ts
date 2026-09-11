@@ -196,7 +196,7 @@ export const boardShowing = (
      * rest, so losing the name meant no card anywhere offered a port to the pointer —
      * at every tier that draws figures, which is every tier a person works at. The
      * renderer reads the store straight, so the dots were drawn the whole time: the
-     * reader let go on one, the release resolved the card's FACE, and the router chose
+     * user let go on one, the release resolved the card's FACE, and the router chose
      * the side. Reported as "it doesn't land where I hover, they only go straight".
      */
     ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
@@ -306,7 +306,7 @@ export type Hit =
    * Checked BEFORE the nodes, which is the one place the pointer deliberately
    * prefers something over a card. A handle sits ON its card's boundary, so a
    * node that won would make it unreachable — and it is only ever drawn for a
-   * selected edge, so what is being preferred is a small target the reader
+   * selected edge, so what is being preferred is a small target the user
    * asked for.
    */
   | { kind: "edgeEnd"; edgeId: string; end: "from" | "to" }

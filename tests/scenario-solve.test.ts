@@ -202,7 +202,7 @@ describe("the scenario that starts from nothing", () => {
   it("states no cost objective, because there is nothing provisioned to grade", () => {
     // `feed.read-path` carried this argument until it gained a starter. It is
     // about a starterless scenario rather than about a particular one: every
-    // provisioned cost unit is whatever the reader builds, so a budget against
+    // provisioned cost unit is whatever the user builds, so a budget against
     // zero passes forever, which is worse than not stating one.
     expect(scenario.slos.length).toBeGreaterThan(0);
     expect(scenario.slos.map((slo) => slo.metric)).not.toContain("costMonthly");
@@ -250,7 +250,7 @@ describe("the ingest scenario's starter", () => {
      * What a wide store actually does is hold flat and then refuse, so at the
      * doubling the brief warns about the wait has moved by TWO MILLISECONDS,
      * 83.0 to 85.2, while seven percent of the fleet's events stop arriving.
-     * A reader watching the clock sees nothing. The 140ms budget staying green
+     * A user watching the clock sees nothing. The 140ms budget staying green
      * through the failure is the point of it rather than a slack threshold —
      * an objective that passes while the system breaks is doing work.
      * scope-simulation-audit
@@ -280,7 +280,7 @@ describe("the ingest scenario's starter", () => {
      * third, and it passes every objective at every rung while dropping every
      * event the store refuses. `tests/rule-corpus.test.ts` owns that case
      * through `async.silent-loss`; what is asserted here is that the SLOs alone
-     * cannot tell the reader which of the two is honest.
+     * cannot tell the user which of the two is honest.
      */
     const scenario = scenarioOrThrow("ingest.write-path");
     const design = createScenarioSeedDesign(scenario);
@@ -330,7 +330,7 @@ describe("the ingest scenario's starter", () => {
 describe("the checkout scenario's starter", () => {
   it("arrives with the retries already declared", () => {
     // The premise: somebody added retries after a bad week and it went quiet.
-    // If the starter did not carry them the reader would have to invent the
+    // If the starter did not carry them the user would have to invent the
     // mistake before they could find it.
     const { design } = solveStarter("checkout.fan-out", 1);
     const toRecords = design.edges.find((edge) => edge.to.node === "records");
@@ -387,11 +387,11 @@ describe("the timeline scenario's starter", () => {
    * Every other starter announces itself — `checkout` fails both objectives
    * together, `ingest` fails its error budget at 2x. Here the delivery fleet is
    * over its ceiling from 2x and both objectives report met until 3x, so a
-   * reader watching the header has a full octave of a system that is fine and
+   * user watching the header has a full octave of a system that is fine and
    * is not. scope-competitor-replication §6.
    */
   it("arrives with the fan-out already declared, and nothing wrong yet", () => {
-    // The premise has to be in the starter: a reader cannot notice a consumer
+    // The premise has to be in the starter: a user cannot notice a consumer
     // falling behind if they had to build the consumer first.
     const { design, result, slos } = solveStarter("timeline.fan-out", 1);
     const toFanout = design.edges.find((edge) => edge.id === "api-fanout");
@@ -427,7 +427,7 @@ describe("the timeline scenario's starter", () => {
   });
 
   it("fails at three, on the tier that is not the problem", () => {
-    // What a header-watching reader eventually sees is the API tier, which is a
+    // What a header-watching user eventually sees is the API tier, which is a
     // second problem arriving later. Diagnosing that one never finds this one.
     const { result, slos } = solveStarter("timeline.fan-out", 3);
 
@@ -457,7 +457,7 @@ describe("the region scenario's starter", () => {
   });
 
   it("is over its budget at rest, and no amount of traffic is why", () => {
-    // A hop is a constant. The p99 is the same at 1x and at 4x, so a reader who
+    // A hop is a constant. The p99 is the same at 1x and at 4x, so a user who
     // reaches for the traffic slider learns that this one is not about load.
     const rest = solveStarter("region.split", 1);
     const busy = solveStarter("region.split", 4);

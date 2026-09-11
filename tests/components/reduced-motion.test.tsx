@@ -96,7 +96,7 @@ function RunningProbe() {
 }
 
 describe("the board's motion under the preference", () => {
-  it("opens frozen when the reader has asked for less motion", () => {
+  it("opens frozen when the user has asked for less motion", () => {
     stubReducedMotion(true);
 
     render(

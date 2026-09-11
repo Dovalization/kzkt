@@ -168,7 +168,7 @@ export function BottomPanel() {
    *
    * **No badge on History, and the absence is the point.** It counted
    * uncommitted files while the panel showed them; the working tree moved onto
-   * the status bar at Phase 38.5, so a count here would send a reader to a
+   * the status bar at Phase 38.5, so a count here would send a user to a
    * panel that has nothing of the sort in it. The number is on the Commit
    * button, beside the thing it is about.
    */

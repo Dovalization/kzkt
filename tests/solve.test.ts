@@ -986,7 +986,7 @@ describe("a fleet that answers the traffic", () => {
      *
      * So the reading is "you can pay 24% more for 24% less latency and fix
      * nothing", which is a decision somebody can act on — where the fixed
-     * fleet reported two saturated tiers and left the reader to guess which
+     * fleet reported two saturated tiers and left the user to guess which
      * one to touch.
      */
     const fixed = solve(at(8), components);
@@ -1514,7 +1514,7 @@ describe("retries and timeouts", () => {
 /**
  * `solve.retry-storm`'s own `explain` ends "the thing that actually bounds it
  * is a retry budget", and until 2026-08-30 `RetryPolicy.budget` was declared,
- * written to disk by the format, and read by nothing — so a reader who took
+ * written to disk by the format, and read by nothing — so a user who took
  * the advice saw no number move.
  *
  * Every figure below was measured on this design, not derived by hand.
@@ -2145,7 +2145,7 @@ describe("writes do not scale with read replicas", () => {
         { label: "reads", value: 8_000, unit: "rps" },
         { label: "writes", value: 2_000, unit: "rps" },
         // Four copies, each taking twice as long — and the slower half shown
-        // on its own, or a reader could not rebuild the 8 from the 4 beside it.
+        // on its own, or a user could not rebuild the 8 from the 4 beside it.
         { label: "writeCost", value: 8, unit: "count" },
         { label: "writeSlowdown", value: 2, unit: "count" },
       ]),
@@ -2326,7 +2326,7 @@ describe("traffic the design cannot carry", () => {
   });
 
   it("says so rather than dropping it quietly", () => {
-    // The half that keeps the filter honest: traffic a reader declared and the
+    // The half that keeps the filter honest: traffic a user declared and the
     // board never showed is exactly the "serene, entirely wrong zero" the
     // scenario suite was written against.
     const withGhost: SolveInput = {

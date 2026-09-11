@@ -103,7 +103,7 @@ capacity:
     queueDepth:
       tier: estimate
       note: >-
-        Deliberately large, so a backlog is what a reader sees before a
+        Deliberately large, so a backlog is what a user sees before a
         rejection is. The default is a choice about teaching, not a measurement.
     concurrency:
       tier: estimate

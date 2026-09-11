@@ -55,7 +55,7 @@ export function InteractionProvider({ children }: InteractionProviderProps) {
   }, [store, shouldExposeStoreOnWindow]);
 
   /*
-   * A reader who has asked for less motion gets a still board.
+   * A user who has asked for less motion gets a still board.
    *
    * Applied from an effect rather than seeded into the store, because the store
    * is built during the server render too and a media query has no answer

@@ -103,9 +103,9 @@ describe("the network cost, and the timeout it has to fit inside", () => {
     edgeDeclarationRows(edge(patch), undefined).find((row) => row.label === label);
 
   it("says same rack when nothing declared one, as a reading rather than a silence", () => {
-    // The panel's own rule: a reader who opened it asked to be told everything,
+    // The panel's own rule: a user who opened it asked to be told everything,
     // so an absence is a row. "same rack" is what the solver is assuming, and
-    // the assumption is worth more to a reader than a blank.
+    // the assumption is worth more to a user than a blank.
     expect(rowFor("network", {})).toEqual({
       label: "network",
       value: "same rack",
@@ -138,10 +138,10 @@ describe("the network cost, and the timeout it has to fit inside", () => {
 });
 
 /**
- * Who shaped the line: two rows, because two things can be the reader's.
+ * Who shaped the line: two rows, because two things can be the user's.
  *
  * An end with a chosen port is yours; a side alone is the board's. A bend is a bend
- * whoever wrote it — the reader or an arrange — so the row says whether there is one
+ * whoever wrote it — the user or an arrange — so the row says whether there is one
  * and not who put it there. ADR-039.
  */
 describe("who shaped the line", () => {

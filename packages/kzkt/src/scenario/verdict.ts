@@ -13,7 +13,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * result — `solve()` is pure, so the figures come back identical, and the
  * alternative would be the first place in this app where a saved number and a
  * computed one could disagree. It also means a verdict improves when the solver
- * does, which is the right direction: the reader's design has not changed, but
+ * does, which is the right direction: the user's design has not changed, but
  * what we can say about it has.
  *
  * Both attempts go through the same path. Grading the latest live and the
@@ -23,7 +23,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 export interface AttemptVerdict {
   attempt: Attempt;
-  /** 1-based, and shown — "attempt 3" is what a reader is counting. */
+  /** 1-based, and shown — "attempt 3" is what a user is counting. */
   ordinal: number;
   readings: SloReading[];
   met: number;
@@ -94,7 +94,7 @@ export function toVerdict(
 }
 
 /**
- * How a metric moved between two attempts, as the number a reader would say.
+ * How a metric moved between two attempts, as the number a user would say.
  *
  * `undefined` when either side could not be graded — a metric the solver does
  * not report has no delta, and rendering one as `0` would read as "no change"

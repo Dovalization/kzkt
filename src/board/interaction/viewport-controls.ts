@@ -810,7 +810,7 @@ export function attachViewportControls({
     const hasMovedNode = edge[gesture.end].node !== targetNode;
     /*
      * What the end carries now, from the one function the preview also asked. A dot is
-     * the reader's port; a face hands the end to the board, which chooses for the card it
+     * the user's port; a face hands the end to the board, which chooses for the card it
      * landed on — so nothing chosen for the old card survives a re-point. Dropped back
      * on the port it came from, the answer is nothing, and nothing is written.
      */
@@ -877,7 +877,7 @@ export function attachViewportControls({
      * unreachable while a click always committed — the commit set `idle` itself
      * on pointer-DOWN, so clearing it again here changed nothing. N4's refusal
      * made it reachable, and reachable meant a refused card was silently taken
-     * out of the reader's hand by the release of the very click that refused it.
+     * out of the user's hand by the release of the very click that refused it.
      */
     if (gesture.kind === "node") return;
 
@@ -885,7 +885,7 @@ export function attachViewportControls({
      * A carried selection lands here, and a refused one stays in hand.
      *
      * The release is where a drag COMMITS, so it is also the first moment N4
-     * can be asked about a landing the reader has settled on. Refusing turns a
+     * can be asked about a landing the user has settled on. Refusing turns a
      * button-held drag into a button-free carry — the palette's gesture, arrived
      * at from the other direction — which is what makes "you cannot drop that
      * there" a sentence the board can finish rather than an edit it silently

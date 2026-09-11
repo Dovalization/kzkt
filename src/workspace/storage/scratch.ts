@@ -69,7 +69,7 @@ export interface CreatedDesign {
  *
  * The file name comes from the title the way `design-path.ts` derives one for a
  * remote design — the same rules, so a design published later lands where a
- * reader would expect.
+ * user would expect.
  */
 export const createScratchDesign = async (
   workspaceId: string,

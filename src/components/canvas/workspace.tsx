@@ -162,7 +162,7 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
   /*
    * Two things give the panel something to say, and the palette is the second.
    * A highlighted catalogue entry is not a selection — nothing is placed — but
-   * it is the one thing the reader is looking at while the palette is open, and
+   * it is the one thing the user is looking at while the palette is open, and
    * a panel that stayed shut through it would put a component's caveats behind
    * a control nobody opens mid-flow.
    */

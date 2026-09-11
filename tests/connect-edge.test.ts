@@ -9,7 +9,7 @@ import type { Design } from "kzkt/design/design";
 /**
  * What a connection gesture writes.
  *
- * Both ends are written down at birth. The end the release landed on is the reader's
+ * Both ends are written down at birth. The end the release landed on is the user's
  * when it landed on a dot and the board's when it landed on a face; the end the drag
  * started from is the board's, chosen with the far end already settled. ADR-039, and
  * `connect-edge.ts` has the measurement behind writing the board's picks down.
@@ -46,7 +46,7 @@ describe("the port a new edge lands on", () => {
   it("keeps the port the release named, not just its side", () => {
     /*
      * **It kept only the side until 2026-09-09.** A card draws its ports while a line is
-     * in the air, so the reader aimed at one of five and the router put the line wherever
+     * in the air, so the user aimed at one of five and the router put the line wherever
      * it liked on that side — the same gap `finishEdgeEnd` had for an end being moved,
      * on the gesture people use most.
      */

@@ -543,7 +543,7 @@ const traceRounded = (graphics: Graphics, points: readonly Point[], radius: numb
  *
  * A real edge takes both sides from `candidateAnchors`, which needs a target —
  * and the whole point of this line is that there is not one yet. The dominant
- * axis is the best available guess and it is the one a reader would make: an end
+ * axis is the best available guess and it is the one a user would make: an end
  * dragged out to the right arrives on a left edge, one dragged upward arrives on
  * a bottom.
  */
@@ -604,7 +604,7 @@ export const renderOverlay = (
    * `EDGE_WIDTH.min` is what an edge carrying nothing is drawn at, which is
    * exactly what this is — nothing flows down a connection that does not exist
    * yet. Matching it is the point: a preview drawn thinner than the thing it
-   * previews reads as a different kind of object, and the reader has to learn
+   * previews reads as a different kind of object, and the user has to learn
    * that it becomes one.
    *
    * The COLOUR is what says it is not real. Grey rather than the canvas blue,

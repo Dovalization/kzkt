@@ -387,7 +387,7 @@ function RuleReference({ finding }: { finding: Finding }) {
         {/*
           `tabIndex` because it scrolls: axe's `scrollable-region-focusable`
           caught the version without it, and the catch is the point of this
-          whole surface — a reader who opened the panel from the keyboard could
+          whole surface — a user who opened the panel from the keyboard could
           not have reached past the fold of the one thing it exists to show.
         */}
         <span

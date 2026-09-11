@@ -13,7 +13,7 @@ import { FormatError, UnsupportedVersionError } from "./errors";
  * Everything in here runs on the RAW parsed value, before Zod. That is rule 2
  * made structural: an unknown newer version must fail by name rather than as a
  * heap of validation issues about fields this build has never heard of, and the
- * reader will be someone whose colleague upgraded first.
+ * user will be someone whose colleague upgraded first.
  *
  * There is one kind, because there is one file. The layout and the workload
  * versioned independently while they were sidecars (§8.3); merged into the

@@ -76,13 +76,13 @@ export const sideSlots = (position: Point, side: Side, wanted: readonly number[]
  *
  * **A dot per SIDE was the first answer and it under-reported.** A side already carrying
  * two edges was drawn with one dot at its middle, where dropping made three ports and
- * moved all of them: the reader was shown a place no port would end up. Counting the side
+ * moved all of them: the user was shown a place no port would end up. Counting the side
  * and asking for `n + 1` replaced it, and showed the arrangement the release produced.
  *
  * **Both are gone, because a drop now names a PORT** _(2026-09-09)_. A side has a fixed
- * row of five that hold still, and the release writes down which one the reader landed
+ * row of five that hold still, and the release writes down which one the user landed
  * on. So the arrangement a drop produces depends on where it lands, and a preview showing
- * only the ports currently in use offers no way to reach the rest — the reader drags an
+ * only the ports currently in use offers no way to reach the rest — the user drags an
  * end along the side, finds no dot where they are aiming, and the release writes nothing.
  *
  * It needs neither the design nor where the held line comes from any more, which is the
@@ -92,7 +92,7 @@ export const sideSlots = (position: Point, side: Side, wanted: readonly number[]
 /**
  * The ports on a card that another edge has already chosen, as `side:slot` keys.
  *
- * A pin is the reader's, and a drop on it would put two ends in one place — the file can
+ * A pin is the user's, and a drop on it would put two ends in one place — the file can
  * say that and the board would have to shove one. So a pinned dot is not offered while an
  * edge is in the air. A port the board gave some other edge IS offered: that edge is the
  * board's, and it moves over. `alignedSlots` places the pins first, which is what makes
@@ -124,7 +124,7 @@ export const candidateSlots = (
    * Where the pointer is, so only the side it is near offers its ports.
    *
    * A card has four sides of five, and drawing all twenty made a card being aimed at read
-   * as a card covered in dots — nineteen of which the reader was not considering. Absent
+   * as a card covered in dots — nineteen of which the user was not considering. Absent
    * gives every side, which is what a caller with no pointer to hand should get.
    */
   near?: Point,
@@ -144,7 +144,7 @@ export const candidateSlots = (
      * because that is the arrangement the drop produces" — and that stopped being true
      * when a drop learned to name a port. The arrangement a drop produces now depends on
      * WHICH port it lands on, so a preview showing only the ports currently in use offers
-     * no way to reach the others: the reader drags an end along the side, finds no dot
+     * no way to reach the others: the user drags an end along the side, finds no dot
      * where they are aiming, and the release writes nothing.
      *
      * A side offers five and a card four sides, so a card being aimed at draws twenty
@@ -198,10 +198,10 @@ export const candidateAnchors = (
  * How near the pointer must be before a card shows its ports, in screen pixels.
  *
  * Screen rather than world, because "close to the cursor" is a judgement about
- * what the reader can see, and a world margin would mean half a card at one zoom
+ * what the user can see, and a world margin would mean half a card at one zoom
  * and six at another. Measured from the card's own box, so a big card is
  * approachable from further out in world terms and the same distance in the
- * terms the reader is actually using.
+ * terms the user is actually using.
  */
 const REVEAL_REACH = 72;
 
@@ -279,7 +279,7 @@ export const candidateNodeAt = (
    * and stays there for as long as the two are close, and the hold is what makes
    * that lethal: a card 220 apart from its neighbour keeps the ports until the
    * pointer is 204 out, which is most of the way across the card being aimed at.
-   * The reader hovers a port, sees no dot under the pointer, lets go, and the
+   * The user hovers a port, sees no dot under the pointer, lets go, and the
    * release resolves a plain node — an edge that lands wherever the midpoint rule
    * puts it rather than where it was pointed.
    */

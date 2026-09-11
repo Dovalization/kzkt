@@ -49,7 +49,7 @@ interface AutoscaleFieldProps {
  * Turning it on has to write a number, because `maxReplicas` is required —
  * "an autoscaler with no ceiling is not a thing anyone deploys". Four times the
  * floor is as arbitrary as the insertion default of `replicas: 1` and is
- * defended the same way: it is a starting point the reader can see and change,
+ * defended the same way: it is a starting point the user can see and change,
  * not a claim. `+ 1` so a fleet of zero still gets a ceiling above its floor.
  */
 const openingCeiling = (replicas: number): number => Math.max(replicas * 4, replicas + 1);
@@ -247,7 +247,7 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
  *
  * **The field the solver has read since Phase 46 and nothing could write.**
  * Eleven nodes across three starter scenarios declare a policy, `costUnits`
- * moves because of it, and until this existed a reader could see the bill
+ * moves because of it, and until this existed a user could see the bill
  * change and had no way to find out why or turn it off.
  *
  * Sparse the way `label` and `params` are: unticking removes the key rather

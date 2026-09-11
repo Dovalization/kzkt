@@ -411,8 +411,8 @@ function ApplyButton({ preview, onApply }: { preview: Preview; onApply: () => vo
 /**
  * The sentence the deltas could not say.
  *
- * A reader who sees "+29% errors" beside a cleared finding reads a trade. The
- * same reader seeing that the system ends up serving nothing does not — and the
+ * A user who sees "+29% errors" beside a cleared finding reads a trade. The
+ * same user seeing that the system ends up serving nothing does not — and the
  * numbers alone were never going to carry that, because `served → 0` is the
  * only row where the destination is the whole story.
  */

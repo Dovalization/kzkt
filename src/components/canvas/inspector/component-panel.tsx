@@ -19,13 +19,13 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  *
  * **The palette does not show them itself, and four attempts is why.** A strip
  * at the foot of the dialog took height from the nineteen rows the palette
- * exists to show; a `⌥⏎` to expand it made a reader ask for something they
+ * exists to show; a `⌥⏎` to expand it made a user ask for something they
  * wanted by default; a column inside the dialog cost 44rem, which is a document
  * window for a control whose job is to place a node in two seconds; and a card
  * floating beside it read as a second surface with no home. The common factor
  * was a paragraph of prose next to a picker.
  *
- * The inspector already has the room, already has the reader's attention when
+ * The inspector already has the room, already has the user's attention when
  * they care, and already states a figure the one way `Reading` states figures.
  * The palette only says which component it is pointing at.
  *

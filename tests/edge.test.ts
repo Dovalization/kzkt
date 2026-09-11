@@ -143,7 +143,7 @@ describe("residual failure", () => {
 
 /**
  * `RetryPolicy.budget` — declared at Phase 0, read by nothing until 2026-08-30,
- * while `solve.retry-storm` told the reader it was "the thing that actually
+ * while `solve.retry-storm` told the user it was "the thing that actually
  * bounds it". scope-solver-opportunities.
  *
  * The property that matters most is the last one: a budget must bound

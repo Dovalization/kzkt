@@ -18,7 +18,7 @@ import type { CSSProperties } from "react";
  *
  * **Because the board is the readout.** Playing the ladder closes the traffic
  * popover on purpose — a panel over the thing you are watching makes watching
- * it pointless — and that left the reader with no way to stop, repeat or even
+ * it pointless — and that left the user with no way to stop, repeat or even
  * see how far along it was. A floating HUD would have reintroduced the same
  * problem one layer up; the bar already spans the top and already owns every
  * other fact about load.

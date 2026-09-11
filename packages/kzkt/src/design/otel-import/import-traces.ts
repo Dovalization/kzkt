@@ -169,7 +169,7 @@ export const TAIL_SAMPLE_FLOOR = 100;
  * per-figure rather than a mode: a design where the store was measured and the
  * app server was guessed can size the store and say so. The field has been in
  * the schema since `@1` and written by both importers; this is the first thing
- * that writes it beside a number a reader would act on.
+ * that writes it beside a number a user would act on.
  */
 const withMeasuredServiceTimes = (
   design: Design,

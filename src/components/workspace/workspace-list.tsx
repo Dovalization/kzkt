@@ -174,7 +174,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
  * One repository: what it is called, where it goes, and what is only here.
  *
  * The marks are the status bar's, deliberately — `main*` and `↑2` mean the same
- * things in both places, and a reader who has learned them once should not have
+ * things in both places, and a user who has learned them once should not have
  * to learn a second vocabulary for the same facts.
  */
 export function RepositoryRow({ repository, onForget, workspaceId, href }: RepositoryRowProps) {
