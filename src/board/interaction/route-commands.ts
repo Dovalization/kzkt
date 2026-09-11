@@ -1,5 +1,9 @@
+import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { sameRoute } from "@/board/release-route";
+
 import type { Design, EdgeRoute } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Changing how an edge is DRAWN, as commands.
@@ -24,51 +28,33 @@ export const stored = (edgeId: string, route: EdgeRoute): Command =>
     : { op: "setEdgeRoute", edgeId, route };
 
 /**
- * Hand an edge back to the router entirely — sides, bends and all.
+ * Hand an edge back to the board, whole. The board chooses both sides for where the cards
+ * are now and writes them down, as it does for a new edge. The pins and the bend go.
  *
  * **The one thing dragging cannot say.** Every other route decision is made by
- * putting something somewhere: dropping an end on a side fixes that side,
- * sliding a segment writes the bend. None of those can express "no opinion", which
- * is an absence rather than a place, so it is the only route control left with
- * a menu row — and it clears the whole entry rather than one part of it,
- * because a menu of parts is the thing that got too big.
+ * putting something somewhere: dropping an end on a dot chooses that port,
+ * sliding a segment writes the bend. None of those can say "your choice" about the
+ * whole line, so it is the only route control left with a menu row.
+ *
+ * It writes the sides rather than removing the entry. An edge with no entry floats, so
+ * a later move of either card chose its sides again, which E2 rules out. F8 in the
+ * Phase 52 record.
  */
-export const clearEdgeRoute = (
+export const resetEdgeRoute = (
   design: Design,
   edgeId: string,
+  components: ReadonlyMap<string, ComponentDefinition>,
 ): { command: Command; label: string } | undefined => {
-  const route = design.routes?.[edgeId];
-  if (!route || (route.from === undefined && route.to === undefined && !route.via?.length)) {
-    return undefined;
-  }
+  const free: Design = {
+    ...design,
+    routes: Object.fromEntries(Object.entries(design.routes ?? {}).filter(([id]) => id !== edgeId)),
+  };
+  const attachment = documentEdgeAnchors(free, components).get(edgeId);
+  if (!attachment) return undefined;
 
-  return { command: { op: "unsetEdgeRoute", edgeId }, label: "let the edge route itself" };
-};
+  const route: EdgeRoute = { from: { side: attachment.fromSide }, to: { side: attachment.toSide } };
+  const current = design.routes?.[edgeId];
+  if (current && sameRoute(current, route)) return undefined;
 
-/**
- * Hand ONE end back to the router, and drop the bend with it.
- *
- * What an edge loses when the card on that end is re-laid under it and the card
- * on the other end is not: the fixed side on the moved end was a decision about a
- * layout that no longer exists, and `via` holds world coordinates for where
- * that card was. The other end keeps its fixed side — that card did not move, and
- * the fixed side is a decision about it.
- *
- * One command rather than `fixEdgeSide(…, AUTOMATIC)` followed by
- * `dropEdgeWaypoints`, because each of those rebuilds the route from the
- * document: the second would put back what the first took out.
- */
-export const releaseEdgeEnd = (
-  design: Design,
-  edgeId: string,
-  end: "from" | "to",
-): Command | undefined => {
-  const route = design.routes?.[edgeId];
-  if (!route || (route[end] === undefined && !route.via?.length)) return undefined;
-
-  const kept: EdgeRoute = { ...route };
-  delete kept[end];
-  delete kept.via;
-
-  return stored(edgeId, kept);
+  return { command: { op: "setEdgeRoute", edgeId, route }, label: "reset the route" };
 };

@@ -20,7 +20,7 @@ import {
   ungroupSelection,
 } from "@/board/interaction/keyboard-controls";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
-import { clearEdgeRoute } from "@/board/interaction/route-commands";
+import { resetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { selectGroup, selectNodes } from "@/board/store";
 import {
@@ -33,6 +33,7 @@ import {
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { components } from "./registry";
 
 import type { Command } from "kzkt/design/history";
 import type { ReactNode, RefObject } from "react";
@@ -97,16 +98,16 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   // Subscribed, not read through `getState`, because the item appears and
   // disappears with the route.
   const routedEdge = useDesign((state) =>
-    aimedEdge && clearEdgeRoute(state.design, aimedEdge) ? aimedEdge : undefined,
+    aimedEdge && state.design.routes?.[aimedEdge] ? aimedEdge : undefined,
   );
 
-  const straighten = () => {
+  const resetRoute = () => {
     if (!routedEdge) return;
 
-    const cleared = clearEdgeRoute(design.getState().design, routedEdge);
-    if (!cleared) return;
+    const reset = resetEdgeRoute(design.getState().design, routedEdge, components);
+    if (!reset) return;
 
-    design.getState().dispatch(cleared.command, cleared.label);
+    design.getState().dispatch(reset.command, reset.label);
   };
 
   const reverse = () => {
@@ -272,8 +273,8 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           one: every other decision is made by putting something somewhere —
           dropping an end on a dot chooses that port, sliding a run writes the
           bend. Neither can say "no opinion" about the whole line, which is an
-          absence rather than a place. So it clears the whole entry — both ends
-          go back to the board, the bend goes — rather than offering a row per
+          absence rather than a place. So it resets the whole entry — the board
+          chooses both ends again and writes them down, and the pins and the bend go — rather than offering a row per
           part; ten radio rows for four sides twice over is what a menu looks
           like when it is doing a gesture's job. Since a bend outlives a move
           (ADR-039), this is also the one way to straighten a line whose cards
@@ -286,7 +287,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
               Reverse direction
             </ContextMenuItem>
             {routedEdge && (
-              <ContextMenuItem onClick={straighten}>
+              <ContextMenuItem onClick={resetRoute}>
                 <Spline />
                 Reset route
               </ContextMenuItem>

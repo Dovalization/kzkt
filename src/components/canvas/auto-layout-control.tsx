@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteractionStore } from "./interaction-provider";
+import { components } from "./registry";
 
 /**
  * The whole design, laid out by the calls between its nodes.
@@ -24,7 +25,8 @@ import { useInteractionStore } from "./interaction-provider";
  * centre the nodes started from precisely so the camera survives, and a frame
  * on top would spend that. The frame button is the next one along.
  *
- * **It drops every fixed side, in the same batch.** A fixed side is a decision
+ * **It chooses every side again, in the same batch, and writes the new sides down.**
+ * A side is a decision
  * about a layout, and this replaces the layout: an edge pulled from a node's
  * left because its target was on the left keeps leaving on the left after the
  * target moves to the right, and then runs backwards under its own card. Asking
@@ -52,6 +54,7 @@ export function AutoLayoutControl() {
       resolvePositions(design),
       design.nodes.map((node) => node.id),
       interaction.getState().snapStep,
+      components,
     );
 
     if (commands.length === 0) return;

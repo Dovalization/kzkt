@@ -21,6 +21,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 import { useDesignStore } from "../design-provider";
 import { useInteraction, useInteractionStore } from "../interaction-provider";
+import { components } from "../registry";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -113,6 +114,7 @@ export function ArrangePanel() {
       resolvePositions(design),
       nodeIds,
       interaction.getState().snapStep,
+      components,
     );
 
     if (commands.length === 0) return;
