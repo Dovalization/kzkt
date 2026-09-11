@@ -572,8 +572,9 @@ positioned by the reader however it likes.
 A mapping of **edge** id → route. Absent entirely when every edge is drawn by the generator, which is
 every design written before this key existed.
 
-**An editor that deletes an edge SHOULD delete its route.** An entry whose id names no edge says
-nothing about the design.
+**An editor that deletes an edge SHOULD delete its route.** An entry whose id names no edge says nothing about the design.
+A reader SHOULD keep such an entry and write it back unchanged, so that a save does not change
+what nobody changed. A formatter SHOULD remove it, and `kzkt fmt` does.
 
 | Key    | Type                    | Req | Meaning                                  |
 | ------ | ----------------------- | --- | ---------------------------------------- |

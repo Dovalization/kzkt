@@ -140,9 +140,10 @@ decomposition of phases 19 to 43.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
-  choice. The browser check and the work after it found nine defects. Six are fixed, two in part.
+  choice. The browser check and the work after it found nine defects. All nine are fixed.
 
-- **What is left of the Phase 52 browser check.** _(Queued 2026-09-10.)_ A file can still hold the route of an
+- ~~**What is left of the Phase 52 browser check.**~~ _(Queued 2026-09-10. **Closed the same
+  day**: the rest of F1 in `f90bf4e`, F5 in `5870959`, the rest of F8 in `ff96e3c`.)_ A file can still hold the route of an
   edge deleted before `0de5afe` (the rest of F1). Arrange can put a card on a card outside the
   selection (F5). A starter or an older file can have edges with no route entry, and they float
   (the rest of F8).

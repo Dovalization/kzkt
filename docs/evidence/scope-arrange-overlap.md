@@ -6,8 +6,7 @@
 ## The question
 
 Arrange by flow computes a new layout for the selected cards. Then it moves the result to the old
-centre of the selection. Nothing checks the result against the cards outside the selection. N4 says
-that cards do not end up on top of each other. Both browser checks found an arrange that put a
+centre of the selection. Nothing checks the result against the cards outside the selection. N4 says that one card must not sit on top of another card. Both browser checks found an arrange that put a
 card against a card outside the selection.
 
 This note measures the rate of that failure, and the cost of three repairs.
@@ -54,6 +53,8 @@ centre, and 16 at most. A card is 8 grid steps wide, so the median is less than 
 Shift. Search the grid offsets in order of distance, and take the first offset at which no
 arranged card crowds a card outside the selection. The search found a spot within 16 steps on
 each board, so a limit of 30 steps is safe. If the limit gives no spot, refuse and say why.
+
+Built the same day, `5870959`. The user chose the shift.
 
 ## What would make this wrong
 

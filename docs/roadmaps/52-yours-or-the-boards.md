@@ -91,8 +91,9 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   not remove `routes[edgeId]`, and the format writes each entry. The testbed holds seven such
   entries.
 
-  Fixed in the commands, `0de5afe`. Undo puts the route back with the edge. Entries already
-  in a file stay until a reader or `kzkt fmt` removes them, and that choice is a format decision.
+  Fixed in the commands, `0de5afe`. Undo puts the route back with the edge. A file that
+  already holds such an entry keeps it when the app opens and saves the file. Then a save
+  changes nothing that nobody changed. `kzkt fmt` removes it, `f90bf4e`.
 
 - **F2. A move deleted the board's side, so the end floated.** The next move of the other
   card then chose that end again, which E2 rules out. The user chose to write the side.
@@ -106,9 +107,13 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   dispatched it. The menu of a selected edge offers Reverse direction. Fixed, `12911f1`.
 - **F4. The lists of bend clearers left out the splice.** N3 says that a splice drops the
   bend. E9 and ADR-039 name the splice now. Fixed in this record.
-- **F5. Arrange can put a card on a card outside the selection.** `arrangeByFlow` moves the
-  result to the old centre of the selection. Nothing checks the other cards against N4.
-  Open.
+- **F5. Arrange put a card on a card outside the selection.** `arrangeByFlow` moved the
+  result to the old centre of the selection. Nothing checked the other cards against N4.
+
+  Fixed, `5870959`. The arrange moves the laid-out block to the nearest clear place, and moves
+  no card outside the selection. If no place within thirty grid steps is clear, it refuses and
+  says why. `scope-arrange-overlap.md` priced the three repairs.
+
 - **F6. The preview treated the face of a card as open board.** It drew the line to the
   pointer, and the release attached the end at the port that the board chose. The line
   jumped on release. `landingUnder` returns the card for a face now. Fixed, `0cf5d19`.
@@ -120,8 +125,8 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   end. E12 says that a reset edge behaves like an untouched one, but the board writes the sides
   of an untouched edge.
 
-  Fixed for Reset route and arrange, `2c1b2af`. Both write the board's sides now. A starter or
-  an older file can still have edges with no entry, and they float until something writes them.
+  Fixed for Reset route and arrange, `2c1b2af`, and for a move, `ff96e3c`. A move writes the
+  board's side for an end with no entry. Opening a design writes nothing, so the edges of a starter settle when the reader moves their cards.
 
 - **F9. Align, distribute and the room a splice makes skipped the move rule.** They moved
   cards with `movesTo` and `moveTo`, so a card kept the sides that the board chose for its old
@@ -181,3 +186,8 @@ The check found no new defect. The arrange put Card B against the Cache card, wh
 | `0de5afe` | F1: deleting an edge deletes its route                              |
 | `6de7ddc` | F9: align, distribute and a splice move cards the way a drag does   |
 | `c4f48b5` | F1 and F9: the docs                                                 |
+| `03188a9` | The second browser check                                            |
+| `adfa848` | F5: `arrange-overlap.ts` prices three repairs                       |
+| `ff96e3c` | F8: a move writes the side for an end with no entry                 |
+| `5870959` | F5: an arrange moves the block to the nearest clear place           |
+| `f90bf4e` | F1: `kzkt fmt` removes a route that names no edge                   |
