@@ -134,6 +134,25 @@ The grid step moved to a Board settings popover in the top bar, at the request o
 (`1f4eb54`). The popover that step 5 removed came back with one setting. That setting is
 not about routes.
 
+## The second browser check
+
+The second check ran on 2026-09-10, after the fixes for F1, F8 and F9. It used the same
+testbed, four new cards and the same tools. Undo returned the testbed to its first state
+after the pass.
+
+| Check                                         | Result                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Align left edges, with D right of A and below | The board chose the end on D again (top). The end on A kept its side (right).              |
+| Reset route on an edge with a pin and a bend  | The board wrote its own sides (bottom and top). The pin and the bend went.                 |
+| Even gaps, left to right                      | D moved, and the board chose its ends on D again. The sides stayed the same.               |
+| Arrange by flow on four cards                 | The board wrote the sides of each edge for the new layout.                                 |
+| Drag one card after the arrange               | The board chose the end on the moved card again. The end on the other card held (E2).      |
+| Splice a card between two arranged cards      | The splice moved the two cards away from each other. The end on a moved card changed (F9). |
+| Delete an edge, then undo                     | The route went with the edge, and undo returned both (F1).                                 |
+| Delete a card, then undo                      | The routes of its edges went with it, and undo returned them (F1).                         |
+
+The check found no new defect. The arrange put Card B against the Cache card, which is F5. F5 is still open.
+
 ## Commits
 
 | Commit    | Subject                                                             |
@@ -161,3 +180,4 @@ not about routes.
 | `8100acd` | F8: the docs                                                        |
 | `0de5afe` | F1: deleting an edge deletes its route                              |
 | `6de7ddc` | F9: align, distribute and a splice move cards the way a drag does   |
+| `c4f48b5` | F1 and F9: the docs                                                 |
