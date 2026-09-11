@@ -49,7 +49,7 @@ export function AutoLayoutControl() {
 
   const layOut = () => {
     const { design, dispatch } = store.getState();
-    const commands = arrangeCommands(
+    const { commands } = arrangeCommands(
       design,
       resolvePositions(design),
       design.nodes.map((node) => node.id),

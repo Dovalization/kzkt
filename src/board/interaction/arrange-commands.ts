@@ -27,6 +27,10 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * a card the arrange did not touch, so it keeps its side and its port. The bend goes,
  * because it names where the moved card was.
  *
+ * **The block moves to the nearest clear place.** It lands on its old centre when nothing
+ * sits there, and otherwise on the nearest place where no card outside the selection is
+ * crowded (N4). If no place within reach is clear, the arrange is refused. F5.
+ *
  * **An arranged board arranged again dispatches nothing.** The layout lands on the
  * ladder, so the second pass computes the positions and the sides the first applied,
  * and `movesTo` and `sameRoute` skip what is already there.
@@ -37,9 +41,9 @@ export const arrangeCommands = (
   nodeIds: readonly string[],
   step: SnapStep,
   components: ReadonlyMap<string, ComponentDefinition>,
-): Command[] => {
-  const { moved, routes: corridors } = arrangeByFlow(design, positions, nodeIds, step);
-  if (moved.size === 0) return [];
+): { commands: Command[]; refused: boolean } => {
+  const { moved, routes: corridors, refused } = arrangeByFlow(design, positions, nodeIds, step);
+  if (moved.size === 0) return { commands: [], refused };
 
   const within = new Set(nodeIds);
   const inside = (nodeId: string): boolean => within.has(nodeId);
@@ -77,22 +81,21 @@ export const arrangeCommands = (
   };
   const anchors = documentEdgeAnchors(arranged, components);
 
-  return [
-    ...moves,
-    ...design.edges.flatMap<Command>((edge) => {
-      const route = kept.get(edge.id);
-      const attachment = anchors.get(edge.id);
-      if (!route || !attachment) return [];
+  const routeCommands = design.edges.flatMap<Command>((edge) => {
+    const route = kept.get(edge.id);
+    const attachment = anchors.get(edge.id);
+    if (!route || !attachment) return [];
 
-      const next: EdgeRoute = {
-        ...route,
-        ...(inside(edge.from.node) ? { from: { side: attachment.fromSide } } : {}),
-        ...(inside(edge.to.node) ? { to: { side: attachment.toSide } } : {}),
-      };
-      const current = design.routes?.[edge.id];
-      return current && sameRoute(current, next)
-        ? []
-        : [{ op: "setEdgeRoute", edgeId: edge.id, route: next }];
-    }),
-  ];
+    const next: EdgeRoute = {
+      ...route,
+      ...(inside(edge.from.node) ? { from: { side: attachment.fromSide } } : {}),
+      ...(inside(edge.to.node) ? { to: { side: attachment.toSide } } : {}),
+    };
+    const current = design.routes?.[edge.id];
+    return current && sameRoute(current, next)
+      ? []
+      : [{ op: "setEdgeRoute", edgeId: edge.id, route: next }];
+  });
+
+  return { commands: [...moves, ...routeCommands], refused: false };
 };

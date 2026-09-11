@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { alignNodes, arrangeByFlow, distributeNodes } from "@/board/arrange";
+import { crowdedBy } from "@/board/clearance";
 import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo } from "@/board/grid";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 
@@ -141,5 +142,76 @@ describe("arrangeByFlow", () => {
         expect(snapTo(point.y, step)).toBe(point.y);
       });
     });
+  });
+});
+
+/**
+ * Where the laid-out block lands when a card outside the selection sits there.
+ *
+ * F5 in the Phase 52 record: the block used to land on its old centre whatever was in the
+ * way. It moves to the nearest clear place now, and refuses when none is within reach.
+ */
+describe("arrangeByFlow beside cards it does not arrange", () => {
+  const pair: Design = {
+    schema: "sdc/design@1",
+    title: "Pair",
+    nodes: [
+      { id: "a", component: "compute.app_server", replicas: 1 },
+      { id: "b", component: "compute.app_server", replicas: 1 },
+    ],
+    edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+  };
+  const withOutsiders = (at: [string, Point][]): Design => ({
+    ...pair,
+    nodes: [...pair.nodes, ...at.map(([id]) => ({ id, component: "storage.sql", replicas: 1 }))],
+  });
+
+  it("moves the whole block to the nearest place where nothing is crowded", () => {
+    const pairAt = new Map<string, Point>([
+      ["a", { x: 0, y: 0 }],
+      ["b", { x: 0, y: 240 }],
+    ]);
+    const free = arrangeByFlow(pair, pairAt, ["a", "b"], GRID_STEP).moved;
+    const landing = free.get("b");
+    const aFree = free.get("a");
+    if (!landing || !aFree) throw new Error("the pair did not lay out");
+
+    const blockedAt = new Map<string, Point>([...pairAt, ["o", landing]]);
+    const { moved, refused } = arrangeByFlow(
+      withOutsiders([["o", landing]]),
+      blockedAt,
+      ["a", "b"],
+      GRID_STEP,
+    );
+    const aMoved = moved.get("a");
+    const bMoved = moved.get("b");
+    if (!aMoved || !bMoved) throw new Error("the pair did not move");
+
+    expect(refused).toBe(false);
+    expect(crowdedBy(blockedAt, moved)).toEqual([]);
+    // As a block: both cards moved by one offset from where they would have landed.
+    expect({ x: aMoved.x - aFree.x, y: aMoved.y - aFree.y }).toEqual({
+      x: bMoved.x - landing.x,
+      y: bMoved.y - landing.y,
+    });
+  });
+
+  it("refuses when every place within reach is crowded", () => {
+    // The pair starts far apart, so its old centre lies in a field of cards with no gap
+    // a card fits in, and no crowding it had before can excuse a new one.
+    const ladder = Array.from({ length: 15 }, (_, index) => (index - 7) * 216);
+    const field = ladder.flatMap((x) =>
+      ladder.map((y): [string, Point] => [`o${String(x)}_${String(y)}`, { x, y }]),
+    );
+    const at = new Map<string, Point>([
+      ["a", { x: -4000, y: 0 }],
+      ["b", { x: 4000, y: 0 }],
+      ...field,
+    ]);
+
+    const { moved, refused } = arrangeByFlow(withOutsiders(field), at, ["a", "b"], GRID_STEP);
+
+    expect(refused).toBe(true);
+    expect(moved.size).toBe(0);
   });
 });

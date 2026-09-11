@@ -1,5 +1,6 @@
 import { layeredLayout } from "./auto-layout";
-import { snapPoint } from "./grid";
+import { crowdedBy } from "./clearance";
+import { GRID_STEP, snapPoint } from "./grid";
 import { NODE_FOOTPRINT } from "./node-geometry";
 
 import type { SnapStep } from "./grid";
@@ -146,7 +147,38 @@ export interface FlowArrangement {
    * would be routed through where its nodes used to be.
    */
   routes: Map<string, EdgeRoute>;
+  /**
+   * True when every place within reach would put a card on a card outside the
+   * selection (N4). Nothing moves then, and the reader is told why.
+   */
+  refused: boolean;
 }
+
+/**
+ * How far an arrange may move the laid-out block to find a clear place: thirty grid
+ * steps. `testbeds/arrange-overlap.ts` found a clear place within sixteen on every
+ * board it tried.
+ */
+const SHIFT_REACH = 30 * GRID_STEP;
+
+/**
+ * The nearest offset on the step's ladder at which the laid-out block crowds no card
+ * outside the selection, or nothing when no place within reach is clear. F5 in the
+ * Phase 52 record: the block used to land on its old centre whatever sat there.
+ */
+const nearestClearOffset = (
+  positions: ReadonlyMap<string, Point>,
+  landedAt: (offset: Point) => Map<string, Point>,
+  step: SnapStep,
+): Point | undefined => {
+  const reach = Math.floor(SHIFT_REACH / step);
+  const ladder = Array.from({ length: reach * 2 + 1 }, (_, index) => (index - reach) * step);
+  const offsets = ladder
+    .flatMap((x) => ladder.map((y) => ({ x, y })))
+    .sort((one, other) => Math.hypot(one.x, one.y) - Math.hypot(other.x, other.y));
+
+  return offsets.find((offset) => crowdedBy(positions, landedAt(offset)).length === 0);
+};
 
 export function arrangeByFlow(
   design: Design,
@@ -159,7 +191,7 @@ export function arrangeByFlow(
     const at = positions.get(id);
     return at ? [{ id, at }] : [];
   });
-  if (placed.length < 2) return { moved: new Map(), routes: new Map() };
+  if (placed.length < 2) return { moved: new Map(), routes: new Map(), refused: false };
 
   const subgraph: Design = {
     ...design,
@@ -176,9 +208,23 @@ export function arrangeByFlow(
   const before = toCentre(placed.map(({ at }) => at));
   const after = toCentre(Object.values(laid.layout));
   const delta = snapPoint({ x: before.x - after.x, y: before.y - after.y }, step);
-  const shift = (point: Point): Point => ({ x: point.x + delta.x, y: point.y + delta.y });
+  const landedAt = (offset: Point) =>
+    new Map(
+      Object.entries(laid.layout).map(([id, hint]) => [
+        id,
+        { x: hint.x + delta.x + offset.x, y: hint.y + delta.y + offset.y },
+      ]),
+    );
+  const clear = nearestClearOffset(positions, landedAt, step);
+  if (!clear) return { moved: new Map(), routes: new Map(), refused: true };
+
+  const shift = (point: Point): Point => ({
+    x: point.x + delta.x + clear.x,
+    y: point.y + delta.y + clear.y,
+  });
 
   return {
+    refused: false,
     moved: new Map(Object.entries(laid.layout).map(([id, hint]) => [id, shift(hint)])),
     routes: new Map(
       Object.entries(laid.routes).map(([id, route]) => [

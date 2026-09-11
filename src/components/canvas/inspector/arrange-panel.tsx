@@ -17,6 +17,7 @@ import { arrangeCommands } from "@/board/interaction/arrange-commands";
 import { nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useDesignStore } from "../design-provider";
@@ -66,6 +67,9 @@ const ALIGNMENTS: { edge: AlignEdge; label: string; icon: ReactNode }[] = [
   { edge: "bottom", label: "Align bottom edges", icon: <AlignEndHorizontal aria-hidden /> },
 ];
 
+const ARRANGE_REFUSED =
+  "No clear place near these cards — the layout would land on another card. Move them somewhere roomier first.";
+
 const DISTRIBUTIONS: { axis: DistributeAxis; label: string; icon: ReactNode }[] = [
   {
     axis: "horizontal",
@@ -114,7 +118,7 @@ export function ArrangePanel() {
   const arrange = (): void => {
     const { design } = store.getState();
     const label = "arranged by flow";
-    const commands = arrangeCommands(
+    const { commands, refused } = arrangeCommands(
       design,
       resolvePositions(design),
       nodeIds,
@@ -122,6 +126,10 @@ export function ArrangePanel() {
       components,
     );
 
+    if (refused) {
+      toast.add({ description: ARRANGE_REFUSED });
+      return;
+    }
     if (commands.length === 0) return;
     store.getState().dispatch({ op: "batch", label, commands }, label);
   };

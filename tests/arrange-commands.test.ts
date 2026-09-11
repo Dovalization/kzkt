@@ -49,14 +49,14 @@ const design = (routes: Record<string, EdgeRoute>): Design => ({
 });
 
 const routeCommands = (of: Design, nodeIds: readonly string[]): Command[] =>
-  arrangeCommands(of, positions, nodeIds, GRID_STEP, COMPONENT_REGISTRY).filter(
+  arrangeCommands(of, positions, nodeIds, GRID_STEP, COMPONENT_REGISTRY).commands.filter(
     (command) => command.op === "setEdgeRoute" || command.op === "unsetEdgeRoute",
   );
 
 /** The route an arrange leaves on one edge, once its commands are applied. */
 const routeAfter = (of: Design, nodeIds: readonly string[], edgeId: string) =>
-  applyCommands(of, arrangeCommands(of, positions, nodeIds, GRID_STEP, COMPONENT_REGISTRY)).design
-    .routes?.[edgeId];
+  applyCommands(of, arrangeCommands(of, positions, nodeIds, GRID_STEP, COMPONENT_REGISTRY).commands)
+    .design.routes?.[edgeId];
 
 const bend = [{ x: 24, y: 48 }];
 const boardsSide = { side: expect.any(String) };
@@ -130,7 +130,9 @@ describe("a selection the arrange cannot lay out", () => {
       bc: { from: { side: "top" }, via: bend },
     });
 
-    expect(arrangeCommands(fixed, positions, ["b"], GRID_STEP, COMPONENT_REGISTRY)).toEqual([]);
+    expect(
+      arrangeCommands(fixed, positions, ["b"], GRID_STEP, COMPONENT_REGISTRY).commands,
+    ).toEqual([]);
   });
 });
 
@@ -148,9 +150,13 @@ describe("what an arrange applies", () => {
   it("moves each node exactly where the layout put it, at every step", () => {
     SNAP_STEPS.forEach((step) => {
       const { moved } = arrangeByFlow(design({}), positions, all, step);
-      const moves = arrangeCommands(design({}), positions, all, step, COMPONENT_REGISTRY).filter(
-        (command) => command.op === "move",
-      );
+      const moves = arrangeCommands(
+        design({}),
+        positions,
+        all,
+        step,
+        COMPONENT_REGISTRY,
+      ).commands.filter((command) => command.op === "move");
 
       expect(moves.length).toBeGreaterThan(0);
       moves.forEach((command) => {
@@ -161,11 +167,17 @@ describe("what an arrange applies", () => {
   });
 
   it("has nothing to dispatch for a board it has already arranged", () => {
-    const first = arrangeCommands(design({}), positions, all, GRID_STEP, COMPONENT_REGISTRY);
+    const { commands: first } = arrangeCommands(
+      design({}),
+      positions,
+      all,
+      GRID_STEP,
+      COMPONENT_REGISTRY,
+    );
     expect(first.some((command) => command.op === "setEdgeRoute")).toBe(true);
 
     const arranged = applyCommands(design({}), first).design;
-    const again = arrangeCommands(
+    const { commands: again } = arrangeCommands(
       arranged,
       resolvePositions(arranged),
       all,
