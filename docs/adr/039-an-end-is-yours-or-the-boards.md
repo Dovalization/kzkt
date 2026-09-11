@@ -60,7 +60,8 @@ side down. The side then holds when the other card moves. The board never choose
 _(The first build deleted the side, so the end floated. The browser check found this. See F2
 in the Phase 52 record.)_
 
-A bend survives a move of one card. When both cards move together, the bend moves with them.
+A bend survives a move of one card. When both cards move together by the same amount, the bend
+moves with them. When they move by different amounts, the bend stays where it is.
 
 Four actions clear a bend. The reader straightens the edge, arranges a selection that
 includes it, or splices a card onto it. A segment settle that finds no turn there also
@@ -110,7 +111,8 @@ stub, the drawing hides that waypoint, and the document keeps it.
 
 `src/board/release-route.ts` is the one function. `connect-edge.ts`,
 `viewport-controls.ts` (`finishEdgeEnd`), `edge-preview.ts` and `place-node.ts` (the splice)
-call it. `drag-nodes.ts` `movedRoutes` is the move rule.
+call it. `drag-nodes.ts` `movedRoutes` is the move rule. A drag, a nudge, an align, a distribute and the
+room a splice makes all call it.
 
 `side-geometry.ts` `alignedSlots` places pins as fixed points. `edge-slots.ts`
 `candidateSlots` does not offer a dot that another edge pinned. `reverseEdge` in the package

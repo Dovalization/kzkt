@@ -569,8 +569,11 @@ positioned by the reader however it likes.
 
 ### 6.1 `routes`
 
-A mapping of **edge** id → route. Absent entirely when every edge is drawn by the
-generator, which is every design written before this key existed.
+A mapping of **edge** id → route. Absent entirely when every edge is drawn by the generator, which is
+every design written before this key existed.
+
+**An editor that deletes an edge SHOULD delete its route.** An entry whose id names no edge says
+nothing about the design.
 
 | Key    | Type                    | Req | Meaning                                  |
 | ------ | ----------------------- | --- | ---------------------------------------- |
@@ -625,7 +628,8 @@ fixed side that produces a questionable shape is a rule's business, not the form
 invariant 7.
 
 **`via` survives a move.** An editor SHOULD keep the `via` of an edge when one endpoint moves.
-When both endpoints move together, an editor SHOULD move the points by the same delta. The
+When both endpoints move together by the same delta, an editor SHOULD move the points by that
+delta. When they move by different amounts, an editor SHOULD keep the points. The
 reader clears the points, with a straighten or an arrange. A move MUST NOT clear them.
 _(Reversed 2026-09-10, ADR-039. The clause said "SHOULD drop an edge's `via` when either
 endpoint moves rather than translating the points, which sounds kinder and produces a route

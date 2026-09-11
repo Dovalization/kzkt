@@ -87,9 +87,13 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
 
 ## What the browser check found
 
-- **F1. A deleted edge leaves its route.** `removeEdge` and the cascade in `removeNode` do
+- **F1. A deleted edge left its route.** `removeEdge` and the cascade in `removeNode` did
   not remove `routes[edgeId]`, and the format writes each entry. The testbed holds seven such
-  entries. Open.
+  entries.
+
+  Fixed in the commands, `0de5afe`. Undo puts the route back with the edge. Entries already
+  in a file stay until a reader or `kzkt fmt` removes them, and that choice is a format decision.
+
 - **F2. A move deleted the board's side, so the end floated.** The next move of the other
   card then chose that end again, which E2 rules out. The user chose to write the side.
   Fixed, `c40eff5`.
@@ -119,6 +123,13 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   Fixed for Reset route and arrange, `2c1b2af`. Both write the board's sides now. A starter or
   an older file can still have edges with no entry, and they float until something writes them.
 
+- **F9. Align, distribute and the room a splice makes skipped the move rule.** They moved
+  cards with `movesTo` and `moveTo`, so a card kept the sides that the board chose for its old
+  position. The line then went the long way round.
+
+  Fixed, `6de7ddc`. All three call `nodeDragCommands` now. When two cards move by different
+  amounts, the board chooses its ends on both cards again, and the bend stays where it is.
+
 The grid step moved to a Board settings popover in the top bar, at the request of the user
 (`1f4eb54`). The popover that step 5 removed came back with one setting. That setting is
 not about routes.
@@ -147,3 +158,6 @@ not about routes.
 | `57461e3` | The close-out: the browser check, and F1 to F8                      |
 | `5d103cf` | One comparison says whether two routes say the same thing           |
 | `2c1b2af` | F8: reset and arrange write the board's sides                       |
+| `8100acd` | F8: the docs                                                        |
+| `0de5afe` | F1: deleting an edge deletes its route                              |
+| `6de7ddc` | F9: align, distribute and a splice move cards the way a drag does   |
