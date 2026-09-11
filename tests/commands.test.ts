@@ -136,6 +136,16 @@ describe("removeNode", () => {
     expect("layout" in design).toBe(false);
   });
 
+  it("takes the routes of the edges it takes", () => {
+    const routed: Design = {
+      ...chain(),
+      routes: { "client-api": { to: { side: "left" } }, "api-db": { from: { side: "right" } } },
+    };
+    const { design } = apply(routed, { op: "removeNode", nodeId: "api" });
+
+    expect("routes" in design).toBe(false);
+  });
+
   it("refuses a node that is not there", () => {
     expect(() => apply(chain(), { op: "removeNode", nodeId: "ghost" })).toThrow(/no node `ghost`/);
   });
@@ -410,6 +420,24 @@ describe("removeEdge", () => {
 
     expect(design.edges.map((each) => each.id)).toEqual(["client-api"]);
     expect([...dirty.nodes].sort()).toEqual(["api", "db"]);
+  });
+
+  it("takes the edge's route with it, and leaves no empty routes behind", () => {
+    // F1 in the Phase 52 record: a route left behind names an edge the design does not have.
+    const routed: Design = { ...chain(), routes: { "api-db": { from: { side: "right" } } } };
+    const { design } = apply(routed, { op: "removeEdge", edgeId: "api-db" });
+
+    expect("routes" in design).toBe(false);
+  });
+
+  it("keeps the routes of the other edges", () => {
+    const routed: Design = {
+      ...chain(),
+      routes: { "client-api": { to: { side: "left" } }, "api-db": { from: { side: "right" } } },
+    };
+    const { design } = apply(routed, { op: "removeEdge", edgeId: "api-db" });
+
+    expect(design.routes).toEqual({ "client-api": { to: { side: "left" } } });
   });
 
   it("refuses an edge that is not there", () => {

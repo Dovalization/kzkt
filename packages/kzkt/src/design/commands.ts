@@ -137,6 +137,22 @@ const eraseLayout = (design: Design, nodeId: string): Design =>
     Object.fromEntries(Object.entries(design.layout ?? {}).filter(([key]) => key !== nodeId)),
   );
 
+/**
+ * The design without these edges' routes, and with no `routes` key once none is left:
+ * an empty `routes: {}` is a section that says nothing, and the format writes no key
+ * for no routes.
+ */
+const eraseRoutes = (design: Design, edgeIds: ReadonlySet<string>): Design => {
+  const routes = Object.fromEntries(
+    Object.entries(design.routes ?? {}).filter(([edgeId]) => !edgeIds.has(edgeId)),
+  );
+  if (Object.keys(routes).length > 0) return { ...design, routes };
+
+  const withoutRoutes = { ...design };
+  delete withoutRoutes.routes;
+  return withoutRoutes;
+};
+
 const addNode = (design: Design, command: CommandWithOp<"addNode">): CommandResult => {
   if (design.nodes.some((node) => node.id === command.node.id)) {
     throw new CommandError("addNode", `node \`${command.node.id}\` is already in this design`);
@@ -155,12 +171,12 @@ const addNode = (design: Design, command: CommandWithOp<"addNode">): CommandResu
 };
 
 /**
- * Deleting a node deletes its edges with it — an edge whose endpoint is gone
+ * Deleting a node deletes its edges and their routes with it — an edge whose endpoint is gone
  * makes an invalid design, so the alternative to cascading is refusing the
  * delete rather than keeping the edges.
  *
  * The inverse therefore carries everything that fell: the node with its layout
- * hint, then the edges, then each group it was evicted from — whole
+ * hint, then the edges and their routes, then each group it was evicted from — whole
  * `setGroup`s, which is what preserves child ORDER and makes the round trip
  * deep-equal. The order inside the batch is load-bearing, since `addEdge` and
  * `setGroup` both refuse to name a node that is not there yet.
@@ -198,11 +214,15 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
       edge,
       index: design.edges.findIndex((candidate) => candidate.id === edge.id),
     })),
+    ...orphaned.flatMap((edge): Command[] => {
+      const route = design.routes?.[edge.id];
+      return route ? [{ op: "setEdgeRoute", edgeId: edge.id, route }] : [];
+    }),
     ...evicted.map((group): Command => ({ op: "setGroup", group })),
   ];
 
   return {
-    design: eraseLayout(withoutNode, command.nodeId),
+    design: eraseLayout(eraseRoutes(withoutNode, orphanedIds), command.nodeId),
     inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
     dirty: dirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
@@ -426,20 +446,32 @@ const addEdge = (design: Design, command: CommandWithOp<"addEdge">): CommandResu
   };
 };
 
+/**
+ * Deleting an edge deletes its route with it, and the inverse puts both back. A route
+ * left behind names an edge the design does not have. F1 in the Phase 52 record.
+ */
 const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">): CommandResult => {
   const edge = requireEdge(design, "removeEdge", command.edgeId);
+  const route = design.routes?.[command.edgeId];
+  const restored: Command = {
+    op: "addEdge",
+    edge,
+    index: design.edges.findIndex((candidate) => candidate.id === command.edgeId),
+  };
 
   return {
-    design: {
-      ...design,
-      edges: design.edges.filter((candidate) => candidate.id !== command.edgeId),
-    },
+    design: eraseRoutes(
+      { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
+      new Set([command.edgeId]),
+    ),
     dirty: edgeDirty(edge),
-    inverse: {
-      op: "addEdge",
-      edge,
-      index: design.edges.findIndex((candidate) => candidate.id === command.edgeId),
-    },
+    inverse: route
+      ? {
+          op: "batch",
+          label: `restored ${command.edgeId}`,
+          commands: [restored, { op: "setEdgeRoute", edgeId: command.edgeId, route }],
+        }
+      : restored,
   };
 };
 
@@ -703,17 +735,8 @@ const unsetEdgeRoute = (
   requireEdge(design, "unsetEdgeRoute", command.edgeId);
   const previous = design.routes?.[command.edgeId];
 
-  const routes = Object.fromEntries(
-    Object.entries(design.routes ?? {}).filter(([id]) => id !== command.edgeId),
-  );
-
   return {
-    // The key goes entirely when it was the last one: an empty `routes: {}` is a
-    // section that says nothing, and the format writes no key for no routes.
-    design:
-      Object.keys(routes).length > 0
-        ? { ...design, routes }
-        : (({ routes: _dropped, ...rest }) => rest)(design),
+    design: eraseRoutes(design, new Set([command.edgeId])),
     dirty: dirtySet({ edges: new Set([command.edgeId]) }),
     inverse: previous
       ? { op: "setEdgeRoute", edgeId: command.edgeId, route: previous }

@@ -141,6 +141,19 @@ describe("every command's inverse round-trips", () => {
   );
 
   itRoundTrips(
+    "removeNode whose edges have routes",
+    design({
+      nodes: [node("client"), node("api"), node("db")],
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+      routes: {
+        "client-api": { to: { side: "left", slot: 2 } },
+        "api-db": { from: { side: "right" } },
+      },
+    }),
+    { op: "removeNode", nodeId: "api" },
+  );
+
+  itRoundTrips(
     "setParam over a value that was already there",
     design({ nodes: [node("api", { params: { concurrency: 64 } }), node("db")] }),
     {
@@ -235,6 +248,15 @@ describe("every command's inverse round-trips", () => {
   itRoundTrips("addEdge", design(), { op: "addEdge", edge: edge("db-api", "db", "api") });
 
   itRoundTrips("removeEdge", design(), { op: "removeEdge", edgeId: "api-db" });
+
+  // The route comes back with the edge, in the same batch.
+  itRoundTrips(
+    "removeEdge with a route",
+    design({
+      routes: { "api-db": { from: { side: "right", slot: 0 }, via: [{ x: 10, y: 20 }] } },
+    }),
+    { op: "removeEdge", edgeId: "api-db" },
+  );
 
   itRoundTrips("patchEdge changing a field that was set", design(), {
     op: "patchEdge",
