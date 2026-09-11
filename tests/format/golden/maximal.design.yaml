@@ -127,12 +127,12 @@ layout:
     collapsed: true
     gridCell: b2
 routes:
-  alpha-zeta:
+  e1:
     from:
       side: bottom
+      slot: 1
     to:
       side: top
-  zeta-alpha:
     via:
       - x: 48
         "y": -24

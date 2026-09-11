@@ -75,11 +75,11 @@ export const MAXIMAL: Design = {
     zeta: { x: 10, y: 20, layer: 2, collapsed: true, gridCell: "b2" },
     alpha: { x: 0, y: 0 },
   },
-  // Both halves of a route and neither: an edge with sides fixed, one with a
-  // waypoint, and one the generator still owns entirely.
+  // Every part of a route at once, on the one edge there is: a chosen port, the
+  // board's side and a bend. The two entries here named edges this design never had,
+  // which `kzkt fmt` now removes (F1 in the Phase 52 record).
   routes: {
-    "alpha-zeta": { from: { side: "bottom" }, to: { side: "top" } },
-    "zeta-alpha": { via: [{ x: 48, y: -24 }] },
+    e1: { from: { side: "bottom", slot: 1 }, to: { side: "top" }, via: [{ x: 48, y: -24 }] },
   },
 };
 

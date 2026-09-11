@@ -14,6 +14,7 @@ import { type DiffFormat, formatDiff } from "./diff-report";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
 
 import type { DesignSource } from "./check";
+import type { Design } from "kzkt/design/design";
 import type { PositionMap } from "kzkt/design/format/positions";
 import type { Severity } from "kzkt/registry/rule";
 
@@ -318,6 +319,22 @@ const runDiff = (root: string, args: Args, write: (text: string) => void): numbe
   return OK;
 };
 
+/**
+ * The design without routes that name no edge. Only the formatter removes them: a reader
+ * keeps them, so a save never carries a change nobody made. FORMAT §6.1.
+ */
+const withoutStrayRoutes = (design: Design): Design => {
+  const edgeIds = new Set(design.edges.map((edge) => edge.id));
+  const routes = Object.fromEntries(
+    Object.entries(design.routes ?? {}).filter(([edgeId]) => edgeIds.has(edgeId)),
+  );
+  if (Object.keys(routes).length > 0) return { ...design, routes };
+
+  const withoutRoutes = { ...design };
+  delete withoutRoutes.routes;
+  return withoutRoutes;
+};
+
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
   const sources = designSources(root, args.paths);
@@ -328,7 +345,7 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
     // The workload is carried back through explicitly. `fromDesignDocument`
     // leaves it behind by design — invariant 4 — so a rewrite that forgot to
     // pass it would silently delete somebody's traffic and call it formatting.
-    const design = fromDesignDocument(parsed.document);
+    const design = withoutStrayRoutes(fromDesignDocument(parsed.document));
     const formatted = toDesignText(toDesignDocument(design, toWorkload(parsed.document)));
 
     if (formatted === source.designText) return;

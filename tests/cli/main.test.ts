@@ -268,6 +268,25 @@ describe("kzkt fmt", () => {
     expect(rewritten).toContain("layout:");
   });
 
+  it("removes a route that names no edge, which only the formatter does", () => {
+    // F1 in the Phase 52 record: an edge deleted before `0de5afe` left its route behind.
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    const design = planted("checkout.fan-out", "infra/checkout/kzkt");
+    const text = readFileSync(design, "utf8");
+    const stray = "  gone-edge:\n    from:\n      side: right\n";
+    const withStray = text.includes("\nroutes:\n")
+      ? text.replace("\nroutes:\n", `\nroutes:\n${stray}`)
+      : `${text.endsWith("\n") ? text : `${text}\n`}routes:\n${stray}`;
+    writeFileSync(design, withStray, "utf8");
+
+    expect(run(["fmt", "--check"], write)).toBe(FOUND);
+    expect(run(["fmt"], write)).toBe(OK);
+    expect(readFileSync(design, "utf8")).not.toContain("gone-edge");
+
+    output.length = 0;
+    expect(run(["fmt", "--check"], write)).toBe(OK);
+  });
+
   it("exits 1 under --check when something would change, and writes nothing", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     const design = planted("checkout.fan-out", "infra/checkout/kzkt");
