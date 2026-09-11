@@ -46,7 +46,7 @@ is still evidence and should say so plainly rather than read as a plan.
 | Note                              | Dated      | What it measured                                                      | What came of it                                                               |
 | --------------------------------- | ---------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `scope-arrange-overlap.md`        | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced  | The shift built the same day, `5870959`. `testbeds/arrange-overlap.ts`        |
-| `scope-edge-model.md`             | 2026-09-10 | The rules over the router, audited against the stories; draw.io read  | Phase 52 built it the same day, ADR-039. Its browser check found eight more   |
+| `scope-edge-model.md`             | 2026-09-10 | The rules over the router, audited against the stories; draw.io read  | Phase 52 built it the same day, ADR-039. Nine more found, all fixed           |
 | `scope-node-placement.md`         | 2026-09-07 | Three couplings in how a card is placed and picked                    | Nothing built. Reproduced by `testbeds/node-stability.ts`                     |
 | `scope-edge-placement.md`         | 2026-09-07 | The five decisions that place an edge, and what each costs            | Nothing built. Reproduced by `testbeds/route-stability.ts`                    |
 | `scope-board-ux.md`               | 2026-09-07 | The board's placement work, decomposed into one seam and three builds | Phases 48 and 51, closed; §4b is open                                         |
