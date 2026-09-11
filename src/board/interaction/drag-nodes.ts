@@ -95,6 +95,11 @@ export function nodeDragCommands(
  * ends on both cards again, and the bend stays where it was put, as it does when one
  * card moves.
  *
+ * **An end with no entry is the board's too.** A starter's edges have none, and an arrange
+ * or a reset used to leave none, so they floated. A move writes the side the board picks
+ * for such an end, even when the pair moves as one, and the edge settles as the reader
+ * works. F8 in the Phase 52 record.
+ *
  * The board's ends are the ones with a side and no slot. Releasing only those on the
  * moved card is `dd22b25`'s own-ends release, measured against three candidates: it
  * matches or beats a fully floating board on line length on five of six starters, and it
@@ -134,12 +139,12 @@ const movedRoutes = (
 
   const chosenAgain = new Map(
     design.edges.flatMap((edge) => {
-      if (movedAsOne(edge)) return [];
-
+      const isAsOne = movedAsOne(edge) !== undefined;
       const route = design.routes?.[edge.id];
       const ends = (["from", "to"] as const).filter((end) => {
+        if (!moving.has(edge[end].node)) return false;
         const held = route?.[end];
-        return moving.has(edge[end].node) && held !== undefined && held.slot === undefined;
+        return isAsOne ? held === undefined : held === undefined || held.slot === undefined;
       });
       return ends.length === 0 ? [] : [[edge.id, ends] as const];
     }),
@@ -150,9 +155,9 @@ const movedRoutes = (
       : documentEdgeAnchors(released(landed, chosenAgain), components);
 
   return design.edges.flatMap<Command>((edge) => {
-    const route = design.routes?.[edge.id];
-    if (!route) return [];
     if (!moving.has(edge.from.node) && !moving.has(edge.to.node)) return [];
+
+    const route: EdgeRoute = design.routes?.[edge.id] ?? {};
 
     const next: EdgeRoute = { ...route };
     const shared = movedAsOne(edge);

@@ -253,6 +253,25 @@ describe("what a move does to a route", () => {
     expect(moveEach({ api: { x: 101, y: 50 } }, design())).toEqual([]);
   });
 
+  const unrouted: Design = {
+    ...design(),
+    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+  };
+
+  it("writes the board's side for an end with no entry on the card that moved", () => {
+    // A starter's edges have no entry. F8: they floated until something wrote them.
+    expect(routeAfter(unrouted, carry(["api"], { x: 0, y: -GRID * 12 }, unrouted))).toEqual({
+      from: { side: expect.any(String) },
+    });
+  });
+
+  it("writes both sides of a pair moved as one when it had no entry", () => {
+    expect(routeAfter(unrouted, carry(["api", "db"], { x: GRID, y: 0 }, unrouted))).toEqual({
+      from: { side: "right" },
+      to: { side: "left" },
+    });
+  });
+
   it("carries a bend with the pair when both cards move together", () => {
     const moved = carry(
       ["api", "db"],
@@ -289,8 +308,8 @@ describe("what a move does to a route", () => {
     ]);
   });
 
-  it("leaves a drag on a board with no routes exactly as it was", () => {
-    // The common case by far, and it must not gain a command it never had.
+  it("leaves a drag on a board with no edges exactly as it was", () => {
+    // No line touches the card, so there is nothing to write.
     expect(carry(["api"], { x: GRID, y: 0 }, design()).map((command) => command.op)).toEqual([
       "move",
     ]);
