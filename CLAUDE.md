@@ -67,6 +67,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/evidence/design-doc.md`                                  | **Superseded.** The original design doc, 30 July. Its decisions are ADRs; its landscape is `reference/positioning.md`.                    |
 | `docs/reference/UI.md`                                         | **Canonical for the visual language.** Art direction, surfaces, colour, motion, and the references behind them.                           |
 | `docs/reference/PLACEMENT.md`                                  | **Canonical for what the board should DO when you place things.** User stories for node and edge layout; §9 is where today differs.       |
+| `docs/reference/JOURNEYS.md`                                   | **Canonical for what a user must be able to do.** Three personas and their journeys, as numbered stories; §6 is where today differs.      |
 | `ROADMAP.md`                                                   | **Sequencing and status.** Phases, and what is locked.                                                                                    |
 | `docs/roadmaps/`                                               | One record per phase — what shipped, what was decided, what the build found. `interludes.md` holds the work between them.                 |
 | `docs/roadmaps/01-the-thing-runs.md`                           | Phase 1 in detail — tasks and acceptance criteria. Closed.                                                                                |
@@ -126,7 +127,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md`      | Phase 51 in detail — the edge default is fixed, and a selected edge says which ends are. Closed.                                          |
 | `docs/roadmaps/52-yours-or-the-boards.md`                      | Phase 52 in detail — an end is yours or the board's, and a bend stays until you straighten it. Closed.                                    |
 | `docs/reference/MODEL.md`                                      | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver.                 |
-| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 32, and says what came of each. |
+| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 33, and says what came of each. |
 | `packages/kzkt/registry/`                                      | Real files that parse. Keep them valid — they're the test corpus.                                                                         |
 | `code-style.md`                                                | TypeScript, React and Next conventions. Binding, not aspirational.                                                                        |
 | `docs/reference/pixi-notes.md`                                 | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                          |
