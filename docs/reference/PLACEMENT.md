@@ -218,10 +218,12 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 
 **N9. When I arrange a selection, I get a clean layout and no leftovers.**
 
-- Nodes are re-laid; the edges between them go back to automatic, because the sides I fixed
-  were about the layout that was just replaced.
-- An edge with one end outside the selection also gives up the fixed side on the end that moved.
-  Nothing keeps pointing at where a card used to be.
+- The board lays out the nodes again. For each edge between them, it chooses the sides for the
+  new layout and writes them down. My pins and bends on those edges go, because they were about
+  the layout that the arrange replaced. _(2026-09-10, F8. Before, the arrange removed the route,
+  and the edge then floated.)_
+- An edge with one end outside the selection keeps that end, port and all. The board chooses
+  the side on the end that moved, and the bend goes. No end keeps a side that the old layout chose.
 
 ## 4. Drawing an edge
 
@@ -331,6 +333,9 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 **E12. I can hand any edge back to the board, whole, in one action.**
 
 - Sides and bends together. After it, the edge behaves exactly like one I never touched.
+- The board chooses both sides for where the cards are now, and writes them down, as it does
+  for a new edge. My pins and the bend go. _(2026-09-10, F8 in the Phase 52 record. Before,
+  the reset removed the route, and the edge then floated.)_
 
 **E13. I can see which edges I have fixed and which I have not.**
 
@@ -385,30 +390,30 @@ corpus needs one, and this is the same argument about a warning.
 Measured in `docs/evidence/scope-edge-placement.md`, and in `scope-node-placement.md`
 where the row says `node`; the section is in brackets.
 
-| Story                               | Today                                                                                                                                                |     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| E1–E3, E5, E7, E9, E10, E13, N3, N8 | built 2026-09-10 (Phase 52, ADR-039). The browser check found eight more, and five are fixed. `docs/roadmaps/52-yours-or-the-boards.md` has each one | ✓   |
-| E2, E12                             | open 2026-09-10. An edge with no route entry still floats: after arrange, after Reset route, and on a starter (F8)                                   | ~   |
-| N4, N9                              | open 2026-09-10. Arrange can put a card on a card outside the selection (F5)                                                                         | ~   |
-| E5                                  | fixed 2026-09-09 — a side has five ports that never move, and an edge takes the one nearest its midpoint; 2,466 straight-to-jogged → 4               | ✓   |
-| E10                                 | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                           | ~   |
-| E9                                  | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                                       | ✓   |
-| E9, E11                             | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                             | ✓   |
-| E11                                 | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]                                  | ~   |
-| E10, N2                             | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                                 | ~   |
-| N6                                  | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                                       | ~   |
-| E13                                 | fixed 2026-09-08 (`b5ad5d0`) — a selected edge's fixed ends are drawn differently from its floating ones                                             | ✓   |
-| E2                                  | rewritten 2026-09-08 — the board chooses ONCE and then holds, and the edge default is fixed [board-ux §4]                                            | ✓   |
-| N9                                  | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                                          | ✓   |
-| E15                                 | first clause holds on every board we have — worst side is 4 against a wall at 8; the second is unreached rather than met [Phase 50]                  | ~   |
-| N4                                  | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3]          | ✓   |
-| N2                                  | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                                                     | ✓   |
-| N4                                  | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                                                        | ✓   |
-| N9                                  | fixed 2026-09-07 (`ead0177`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                              | ✓   |
-| E13                                 | answered narrower 2026-09-08 — on SELECTED edges only, since with fixed as the default a board-wide mark marks everything [board-ux §4]              | ✓   |
-| N4a                                 | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                                   | ✓   |
-| N5                                  | at most one untouched edge redrawn per nudge [§2.2]                                                                                                  | ~   |
-| E1, E3, E7, E8, E14, N8             |                                                                                                                                                      | ✓   |
+| Story                               | Today                                                                                                                                                                                           |     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| E1–E3, E5, E7, E9, E10, E13, N3, N8 | built 2026-09-10 (Phase 52, ADR-039). The browser check found eight more, and six are fixed. `docs/roadmaps/52-yours-or-the-boards.md` has each one                                             | ✓   |
+| E2, E12, N9                         | fixed 2026-09-10 for Reset route and arrange, which write the board's sides now (F8). A starter or an older file can still have edges with no entry, and they float until something writes them | ~   |
+| N4, N9                              | open 2026-09-10. Arrange can put a card on a card outside the selection (F5)                                                                                                                    | ~   |
+| E5                                  | fixed 2026-09-09 — a side has five ports that never move, and an edge takes the one nearest its midpoint; 2,466 straight-to-jogged → 4                                                          | ✓   |
+| E10                                 | the bend survives now (`f4aa8ab`); a 12-unit jog per neighbour remains where the slot moves and the corner does not [§2.4]                                                                      | ~   |
+| E9                                  | fixed 2026-09-07 (`78ff3c0`) — a bend off a top or bottom port was trimmed, never drawn [§2.4]                                                                                                  | ✓   |
+| E9, E11                             | fixed 2026-09-08 (`f435744`) — a stub is never a handle, and a straight run is one segment [board-ux §4]                                                                                        | ✓   |
+| E11                                 | narrowed with it: the floor stops where the two stubs MEET, and an edge that short now offers nothing [board-ux §4]                                                                             | ~   |
+| E10, N2                             | decided 2026-09-08 — a DECLARED route is an occupant, a generated one is not; costs 1.1% of grow spots [board-ux §4]                                                                            | ~   |
+| N6                                  | flips are one-way and legitimate; 0 of 112 reverse [§2.1] — the wobble is open                                                                                                                  | ~   |
+| E13                                 | fixed 2026-09-08 (`b5ad5d0`) — a selected edge's fixed ends are drawn differently from its floating ones                                                                                        | ✓   |
+| E2                                  | rewritten 2026-09-08 — the board chooses ONCE and then holds, and the edge default is fixed [board-ux §4]                                                                                       | ✓   |
+| N9                                  | fixed 2026-09-07 (`b607b49`) — the inside end gives up its fixed side, the outside keeps it                                                                                                     | ✓   |
+| E15                                 | first clause holds on every board we have — worst side is 4 against a wall at 8; the second is unreached rather than met [Phase 50]                                                             | ~   |
+| N4                                  | fixed 2026-09-08 — a card carried off the board is refused at the gesture and stays in hand, the same as one from the palette [board-ux §3]                                                     | ✓   |
+| N2                                  | fixed 2026-09-07 (`109a389`) — the reach and the layout's pitch are one `snapUp`                                                                                                                | ✓   |
+| N4                                  | fixed 2026-09-07 (`27767c3`) — grown extents clear each other                                                                                                                                   | ✓   |
+| N9                                  | fixed 2026-09-07 (`ead0177`) — two starters re-laid at 240; all five at 264 for the 192 card [Phase 50]                                                                                         | ✓   |
+| E13                                 | answered narrower 2026-09-08 — on SELECTED edges only, since with fixed as the default a board-wide mark marks everything [board-ux §4]                                                         | ✓   |
+| N4a                                 | fixed 2026-09-08 — normalise once at grab, then a snapped delta; a refusal takes the whole selection [board-ux §3]                                                                              | ✓   |
+| N5                                  | at most one untouched edge redrawn per nudge [§2.2]                                                                                                                                             | ~   |
+| E1, E3, E7, E8, E14, N8             |                                                                                                                                                                                                 | ✓   |
 
 The two marked ✓ this week were not: E1 was broken for seven commits (`9ddad1d`), and E7's
 drop-on-a-dot fixed nothing on 104 of 109 dots (`a40720d`).

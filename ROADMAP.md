@@ -140,15 +140,15 @@ decomposition of phases 19 to 43.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
-  choice. The browser check found seven more defects, and the F2 fix found an eighth. Five are fixed.
+  choice. The browser check found seven more defects, and the F2 fix found an eighth. Six are fixed.
 
-- **Three findings from the Phase 52 browser check.** _(Queued 2026-09-10.)_ A deleted
-  edge leaves its route in the file (F1). Arrange can put a card on a card outside the
-  selection (F5). An edge with no route entry still floats, so it follows the moves of the
-  other card (F8).
+- **What is left of the Phase 52 browser check.** _(Queued 2026-09-10.)_ A deleted edge
+  leaves its route in the file (F1). Arrange can put a card on a card outside the selection
+  (F5). A starter or an older file can have edges with no route entry, and they float (the
+  rest of F8).
 
-  F1 is a small repair. A loader that removes the old entries is a format decision. F5
-  and F8 each need a decision first.
+  F1 is a small repair. A loader that removes the old entries is a format decision. F5 needs
+  a decision first, and so does a write of the sides for a starter.
 
 - ~~**Retune the scenarios, once, against a model that has stopped moving.**~~ _(Queued
   2026-09-03; **landed the same day.**)_

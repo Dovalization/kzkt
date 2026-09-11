@@ -87,8 +87,10 @@ stub, the drawing hides that waypoint, and the document keeps it.
   by construction. Two implementations no longer have to agree.
 - **`keptWaypoints` stays.** The board never drops a bend, so a side change can put a
   waypoint behind a stub. The drawing hides that waypoint until the cards move.
-- **Arrange does not change.** Arrange is the one gesture that clears routes, because the
-  reader asked for a new layout.
+- **Arrange clears pins and bends, and writes the board's sides.** It clears them because the
+  reader asked for a new layout. It writes the sides that the board chooses for that layout.
+  _(It removed the route until 2026-09-10, and the edge then floated. F8 in the Phase 52
+  record.)_
 - **P7 stays, and the docs say so.** When a new edge joins a side, the first corner of an
   edge already on that side can move by one lane. The stub nesting causes the move. The
   nesting is a routing question, not a rule.

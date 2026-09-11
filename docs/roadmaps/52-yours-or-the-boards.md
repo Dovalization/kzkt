@@ -111,10 +111,13 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
 - **F7. A held `to` end drew from the wrong end.** `aimingState` used the `to` point for
   each held end. For a held `to` end, that point is the loose end. Fixed, `403171d`. The
   defect came from `df3471b`, before this phase.
-- **F8. An edge with no route entry still floats.** Arrange and Reset route remove the
-  entry, and a starter has none. Such an edge follows the moves of the other card until a
-  drop writes an end. E12 says that a reset edge behaves like an untouched one,
-  but the board writes the sides of an untouched edge. Open.
+- **F8. An edge with no route entry floated.** Arrange and Reset route removed the entry, and a
+  starter has none. Such an edge followed the moves of the other card until a drop wrote an
+  end. E12 says that a reset edge behaves like an untouched one, but the board writes the sides
+  of an untouched edge.
+
+  Fixed for Reset route and arrange, `2c1b2af`. Both write the board's sides now. A starter or
+  an older file can still have edges with no entry, and they float until something writes them.
 
 The grid step moved to a Board settings popover in the top bar, at the request of the user
 (`1f4eb54`). The popover that step 5 removed came back with one setting. That setting is
@@ -141,3 +144,6 @@ not about routes.
 | `12911f1` | F3: an edge reverses from its menu                                  |
 | `55cd92a` | F2: `stale-sides.ts` measures a written side                        |
 | `c40eff5` | F2: a move writes the new side of the board                         |
+| `57461e3` | The close-out: the browser check, and F1 to F8                      |
+| `5d103cf` | One comparison says whether two routes say the same thing           |
+| `2c1b2af` | F8: reset and arrange write the board's sides                       |
