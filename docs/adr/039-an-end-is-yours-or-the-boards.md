@@ -25,7 +25,7 @@ fixed to a port. No document said what each state does under the next edit.
 `docs/evidence/scope-edge-model.md` audited the result on 2026-09-10. Seven functions write
 `EdgeRoute` and five clear it. A different phase wrote each one, against a different default.
 Ten behaviours contradict `PLACEMENT.md`, and `docs/evidence/testbeds/edge-model-probes.ts`
-reproduces each one. A reader had to know twelve rules to predict one line.
+reproduces each one. A user had to know twelve rules to predict one line.
 
 Six of the ten, as examples:
 
@@ -36,12 +36,12 @@ Six of the ten, as examples:
 - A carried pair loses its bend.
 - A splice drops the pin on the far card.
 
-The user set the bar for the repair. The mental model must be simple enough that nobody has
-to explain its details, and it must not surprise the reader. The user's own diagnosis was
-that the edges "do too much automatically".
+The product owner set the bar for the repair. The mental model must be simple enough that
+nobody has to explain its details, and it must not surprise the user. The product owner's own
+diagnosis was that the edges "do too much automatically".
 
 The audit made that diagnosis precise. The board does two automatic things. It chooses where
-an end goes when nobody aimed it. It also removes choices the reader made, such as a port or a
+an end goes when nobody aimed it. It also removes choices the user made, such as a port or a
 bend, when a later edit makes it think they are stale. draw.io does the first and never the
 second. Seven of the ten defects were in the second.
 
@@ -63,7 +63,7 @@ in the Phase 52 record.)_
 A bend survives a move of one card. When both cards move together by the same amount, the bend
 moves with them. When they move by different amounts, the bend stays where it is.
 
-Four actions clear a bend. The reader straightens the edge, arranges a selection that
+Four actions clear a bend. The user straightens the edge, arranges a selection that
 includes it, or splices a card onto it. A segment settle that finds no turn there also
 clears the bend. _(The splice was missing from this list until the browser check. N3 said it from the start.)_
 
@@ -73,12 +73,12 @@ stub, the drawing hides that waypoint, and the document keeps it.
 ## Consequences
 
 - **A pin survives a move of its card.** draw.io does the same. The price is the one that
-  `scope-slot-control.md` §10 named. A reader can drop on a dot and mean "this side". The
+  `scope-slot-control.md` §10 named. A user can drop on a dot and mean "this side". The
   pin then stays on a side that the card turned away from, and the line goes round to reach
   it. The square handle tells them why.
 - **A bend survives a move.** The new rule reverses the drop-on-move rule from Phase 45 and
   the SHOULD in `FORMAT.md` §6.1. draw.io diagrams show the price. A line can go through a point in
-  empty space that meant something last week. The reader straightens it. The board does not.
+  empty space that meant something last week. The user straightens it. The board does not.
 - **The end-handle mark becomes rare and useful.** It marks a pin, not a fixed side. On the
   hand-built board, one end in seven has a pin. `f3ccdf7` measured that number.
 - **The Automatic / Manual routing preference goes.** It existed because the model could not
@@ -89,7 +89,7 @@ stub, the drawing hides that waypoint, and the document keeps it.
 - **`keptWaypoints` stays.** The board never drops a bend, so a side change can put a
   waypoint behind a stub. The drawing hides that waypoint until the cards move.
 - **Arrange clears pins and bends, and writes the board's sides.** It clears them because the
-  reader asked for a new layout. It writes the sides that the board chooses for that layout.
+  user asked for a new layout. It writes the sides that the board chooses for that layout.
   _(It removed the route until 2026-09-10, and the edge then floated. F8 in the Phase 52
   record.)_
 - **P7 stays, and the docs say so.** When a new edge joins a side, the first corner of an
@@ -100,12 +100,12 @@ stub, the drawing hides that waypoint, and the document keeps it.
 
 | Option                                           | Why it lost                                                                                                                                     |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keep the three states and fix the ten defects    | The reader keeps twelve rules. The next writer adds a thirteenth.                                                                               |
+| Keep the three states and fix the ten defects    | The user keeps twelve rules. The next writer adds a thirteenth.                                                                                 |
 | Every end is a port, never chosen again          | The all-fixed column in `testbeds/stale-sides.ts`: 5664 units of line after twelve edits, against 3492. Half the ends point at an old position. |
 | draw.io's model whole: floating ends, no lattice | All-floating flips a side 16 times in one sweep of the hand-built board. The lattice is what holds ports still when a neighbour arrives.        |
-| Keep the drop-on-move rule for bends             | It is the one automatic removal the sentence would keep. The reader cannot predict it from the edit they made.                                  |
-| A provenance field, `{ side, by: "reader" }`     | ADR-037 measured it as floating with a different name. `slot` already records who chose, at no schema cost.                                     |
-| Release a pin when its card moves (today)        | It removes the one thing the reader did on purpose, on a gesture that is not about it.                                                          |
+| Keep the drop-on-move rule for bends             | It is the one automatic removal the sentence would keep. The user cannot predict it from the edit they made.                                    |
+| A provenance field, `{ side, by: "user" }`       | ADR-037 measured it as floating with a different name. `slot` already records who chose, at no schema cost.                                     |
+| Release a pin when its card moves (today)        | It removes the one thing the user did on purpose, on a gesture that is not about it.                                                            |
 
 ## Implementation notes
 

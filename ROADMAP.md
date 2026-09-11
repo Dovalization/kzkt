@@ -294,7 +294,7 @@ are not mistaken for oversights.
 
   `compute.realtime` ships: `service` archetype, an `async` inbound default, connection and
   lifetime params in the ranges a session actually occupies, and the framing note above in
-  its summary and caveats where a reader meets it. `realtime.held-connection-sync` argues
+  its summary and caveats where a user meets it. `realtime.held-connection-sync` argues
   with a `sync` edge into one and offers the flip as a one-click fix — the first rule that
   argues with a DEFAULT rather than with a mistake, since tripping it takes setting the edge
   back by hand.

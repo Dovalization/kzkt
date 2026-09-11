@@ -38,9 +38,9 @@ arranges. The hand-built board fails none, because its cards have wide gaps.
 
 ## What the numbers say
 
-Refuse fails more than one arrange in three. The reader asks for a layout and gets a sentence.
+Refuse fails more than one arrange in three. The user asks for a layout and gets a sentence.
 
-Push moves cards that the reader did not select. N4 says that nothing else moves to make space.
+Push moves cards that the user did not select. N4 says that nothing else moves to make space.
 The splice is the one exception to that rule (N4d), and a second exception makes the rule harder
 to state.
 
@@ -54,10 +54,10 @@ Shift. Search the grid offsets in order of distance, and take the first offset a
 arranged card crowds a card outside the selection. The search found a spot within 16 steps on
 each board, so a limit of 30 steps is safe. If the limit gives no spot, refuse and say why.
 
-Built the same day, `5870959`. The user chose the shift.
+Built the same day, `5870959`. The product owner chose the shift.
 
 ## What would make this wrong
 
 The corpus is small: five starters and one hand-built board. On a dense real board, the nearest
-clear spot can be far from the selection. The block then lands where the reader did not look.
+clear spot can be far from the selection. The block then lands where the user did not look.
 The testbed does not measure that case.

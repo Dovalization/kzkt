@@ -629,6 +629,11 @@ matches nothing enforces nothing, silently.
   `provider` variable is the ambiguity this spelling exists to remove. "Forge" was the word
   until 2026-08-20 and is retired; milestone docs written before then keep it, deliberately,
   because they are the record. `docs/evidence/git-native.md`
+- **The person at the board is the user, never the reader.** In `FORMAT.md` a reader is a
+  program that parses a design file, and the two senses met in §6.1, where "the reader chose
+  the port" meant a person. The person who decides what the product does is the product owner,
+  not "the user". Both words changed on 2026-09-11. Records written before then keep the old
+  words, because they are the record.
 - Hit-testing in world space, not through Pixi's event tree
 - Before touching the renderer, read `docs/reference/pixi-notes.md` — v8 traps that cost real time
   here and are in no documentation. Use `context7` for Pixi API questions; that file

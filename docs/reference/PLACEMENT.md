@@ -7,7 +7,7 @@ what moves when you move something. Nothing here is about the simulation — not
 not a status, not a finding. A story that needs the solver to be right is in the wrong
 file.
 
-**The reader these are written for** runs the system they are drawing. They arrive with a
+**The user these are written for** runs the system they are drawing. They arrive with a
 picture already in their head and are trying to get it onto the board; they are not
 exploring, and they are not being taught. The board's job is to hold the picture with as
 little argument as possible.
@@ -206,7 +206,7 @@ tidying up afterwards.**
 _(Restated 2026-09-10, ADR-039. The story said "the ends on the card I moved go back to
 automatic" and "a bend goes with them". That was correct while every end was the board's.
 The story became wrong when a dot could name a port. A drag then removed the one thing on the board
-that the reader did on purpose.)_
+that the user did on purpose.)_
 
 _(Reversed 2026-09-08. It read "a side I fixed survives the move (P2)", which was right
 while a fixed side meant somebody had chosen it. E2's inversion made fixed the default,
@@ -472,7 +472,7 @@ hide one.
    close enough to share one, and it makes the crest's overhang a thing the rule already
    accounts for rather than a new case.
 
-   **One GRID step, not whichever step the reader selected** _(clarified 2026-09-08, after
+   **One GRID step, not whichever step the user selected** _(clarified 2026-09-08, after
    the first build read it the other way)_. Under the selected step the rule turns on the
    board's own output: the grow gesture reaches 240 down at step 48 and 288 at step 96,
    leaving 41 and 89 of clearance against margins of 48 and 96, so growing UPWARD refuses at

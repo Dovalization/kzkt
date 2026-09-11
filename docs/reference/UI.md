@@ -311,7 +311,7 @@ board you point at:
 and Edit Mode, and the header says which you are in. Sub-modes inside a mode — vertex, edge,
 face — rather than a flat list of tools.
 
-**Do not take: the assumption that the reader will train.** Blender is a tool people spend
+**Do not take: the assumption that the user will train.** Blender is a tool people spend
 months in, and it can afford bindings nobody would guess. KZKT is opened by an engineer who
 has a question about a system and wants it answered today, so the rule here is stricter than
 Blender's: **every shortcut must also be reachable by pointing at something visible.** The
@@ -461,7 +461,7 @@ which is Excalidraw's line editor exactly. draw.io, Lucidchart and Visio all put
 every segment and let selection alone keep them away; Excalidraw is the outlier, and following
 the outlier was the mistake. The argument for it was noise, and the argument was better than
 the thing it bought: a dozen bars on one line does read as a control panel, but the entry
-gesture was undiscoverable, and a reader who clicks an edge and sees two discs has no way to
+gesture was undiscoverable, and a user who clicks an edge and sees two discs has no way to
 learn that a second click means more. A control nobody finds is worth less than a busy line.
 
 **The noise is accepted rather than solved.** A long route shows a bar per segment once selected.
@@ -481,7 +481,7 @@ why it is a radio group rather than a toggle group.
 
 **`1` selects Layout and `2` selects Edit.** Direct selection rather than one key that
 toggles: it is Blender's own vocabulary for picking a sub-mode, it survives a third mode if
-one ever appears, and a toggle has a state the reader has to track where a direct key does
+one ever appears, and a toggle has a state the user has to track where a direct key does
 not. The digits are printed on the segments, which is the half that makes a key learnable —
 Blender's dropdown does the same job.
 
@@ -540,5 +540,5 @@ arranging and a replica count is a value rather than a position.
   does not: every field the inspector shows is editable in both, and only geometry is gated.
   The asymmetry may be right — a number is a smaller commitment than a position — but it has
   not been argued.
-- Whether a mode belongs to the reader or the document. It is per-browser today, like the
+- Whether a mode belongs to the user or the document. It is per-browser today, like the
   panel states, on the reading that it is a way of working rather than a property of a design.

@@ -518,7 +518,7 @@ The audit had it right at E2, "medium, unsafe below T = p99".
 **Fixed as a very tight log-normal rather than as a point mass.** The pair is read as stating a
 p99/p50 of 1.05, which is the transition band by construction: the rate is flat at 1 below
 `p50 / 1.05`, flat at 0 above `p50 × 1.05`, and 1% at the ratio itself. That band is narrower
-than the latency change between two rungs of the traffic sweep, so a reader sees the step a
+than the latency change between two rungs of the traffic sweep, so a user sees the step a
 deterministic service actually has — what the distribution buys over a point mass is not a
 gentler curve but CONTINUITY, and `exceedance` feeds a fixed point that a jump could straddle
 without settling. It moves nothing in the registry corpus: `realtime.socket_server` is the only

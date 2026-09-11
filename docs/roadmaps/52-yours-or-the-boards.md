@@ -15,8 +15,8 @@ Phase 51 made fixed the default for an edge, and a hand-built board then held it
 also left seven writers and five clearers of one sidecar with three fields. A different phase
 wrote each one, against a different default. No document said what an end is.
 
-The audit found ten defects. In seven of them, the board removed a choice that the reader
-made. The user set the bar for the repair: a mental model that nobody has to explain, with
+The audit found ten defects. In seven of them, the board removed a choice that the user
+made. The product owner set the bar for the repair: a mental model that nobody has to explain, with
 no surprises.
 
 ## Decisions taken on the way in
@@ -28,7 +28,7 @@ no surprises.
 3. **P8 stays hidden.** After a side change, a waypoint can sit behind a stub. The drawing
    hides it. The document keeps it. `keptWaypoints` stays.
 4. **Arrange continues to clear routes.** Arrange is the one gesture that does, because
-   the reader asked for a new layout.
+   the user asked for a new layout.
 
 Three things are out of scope. P7 is the 12-unit corner move that the stub nesting causes,
 and E5 now states it. A pull does not name its start port. If it did, every pull would pin
@@ -62,7 +62,7 @@ the source at the centre port, and rule 51.2 measured that out. `facing`, the la
 - **The board settings popover went whole.** It held one setting, the routing
   preference. With no setting left, an empty popover is worse than none.
 - **A face drop on the same card hands a pin to the board.** The sentence says "the board
-  chooses when you drop on a card", and a card's face is the one place a reader can say
+  chooses when you drop on a card", and a card's face is the one place a user can say
   "you choose" for one end without the menu. A drop back on the pin's own dot writes
   nothing, which is how an abandoned drag stays an abandoned drag.
 
@@ -96,7 +96,7 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   changes nothing that nobody changed. `kzkt fmt` removes it, `f90bf4e`.
 
 - **F2. A move deleted the board's side, so the end floated.** The next move of the other
-  card then chose that end again, which E2 rules out. The user chose to write the side.
+  card then chose that end again, which E2 rules out. The product owner chose to write the side.
   Fixed, `c40eff5`.
 
   `stale-sides.ts` measured twelve edits on six boards. A foreign flip is an end that
@@ -126,7 +126,7 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   of an untouched edge.
 
   Fixed for Reset route and arrange, `2c1b2af`, and for a move, `ff96e3c`. A move writes the
-  board's side for an end with no entry. Opening a design writes nothing, so the edges of a starter settle when the reader moves their cards.
+  board's side for an end with no entry. Opening a design writes nothing, so the edges of a starter settle when the user moves their cards.
 
 - **F9. Align, distribute and the room a splice makes skipped the move rule.** They moved
   cards with `movesTo` and `moveTo`, so a card kept the sides that the board chose for its old
@@ -135,7 +135,7 @@ Screenshots gave the drawing. Undo returned the testbed to its first state after
   Fixed, `6de7ddc`. All three call `nodeDragCommands` now. When two cards move by different
   amounts, the board chooses its ends on both cards again, and the bend stays where it is.
 
-The grid step moved to a Board settings popover in the top bar, at the request of the user
+The grid step moved to a Board settings popover in the top bar, at the request of the product owner
 (`1f4eb54`). The popover that step 5 removed came back with one setting. That setting is
 not about routes.
 

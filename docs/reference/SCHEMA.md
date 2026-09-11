@@ -199,7 +199,7 @@ declined the same widening for group nesting, on the same reasoning: untested ma
 answering a question nobody has asked.
 
 It exists because one rule could not be said without it. `cache.on-write-path` promised
-every reader that "every one of those writes still reaches the datastore behind it", and
+every user that "every one of those writes still reaches the datastore behind it", and
 on a cache with nothing behind it that is false — the writes reach nothing, because the
 cache is where the data lives. That is `cache.is-the-store`, a different finding with a
 different repair, and `Rule.message` is a plain string on purpose, so one rule cannot say

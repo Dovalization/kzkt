@@ -588,10 +588,10 @@ what nobody changed. A formatter SHOULD remove it, and `kzkt fmt` does.
 order — top to bottom on `left` and `right`, left to right on `top` and `bottom`. It is
 OPTIONAL, and absent means the generator chooses, which is what almost every edge has.
 
-**A `slot` says that the reader chose the port.** A writer MUST NOT emit a `slot` for a port
+**A `slot` says that the user chose the port.** A writer MUST NOT emit a `slot` for a port
 that the generator chose. `{ side }` alone means that the board chose. An editor MAY choose
-again when the node under that end moves. `{ side, slot }` is the reader's. An editor MUST NOT
-choose again for that end, unless the reader picks that end up (ADR-039).
+again when the node under that end moves. `{ side, slot }` is the user's. An editor MUST NOT
+choose again for that end, unless the user picks that end up (ADR-039).
 
 A side offers a fixed row of ports that do not move when an edge joins or leaves it, so a
 slot names a place on the card rather than a position in a list of edges. A slot past the
@@ -631,7 +631,7 @@ invariant 7.
 **`via` survives a move.** An editor SHOULD keep the `via` of an edge when one endpoint moves.
 When both endpoints move together by the same delta, an editor SHOULD move the points by that
 delta. When they move by different amounts, an editor SHOULD keep the points. The
-reader clears the points, with a straighten or an arrange. A move MUST NOT clear them.
+user clears the points, with a straighten or an arrange. A move MUST NOT clear them.
 _(Reversed 2026-09-10, ADR-039. The clause said "SHOULD drop an edge's `via` when either
 endpoint moves rather than translating the points, which sounds kinder and produces a route
 nobody chose." A bend that disappears on a move is the surprise that the edge model must
