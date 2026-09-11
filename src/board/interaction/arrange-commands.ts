@@ -1,10 +1,11 @@
 import { arrangeByFlow } from "@/board/arrange";
 import { movesTo } from "@/board/interaction/move-command";
 import { releaseEdgeEnd } from "@/board/interaction/route-commands";
+import { sameRoute } from "@/board/release-route";
 
 import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
-import type { Design, EdgeRoute } from "kzkt/design/design";
+import type { Design } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 
 /**
@@ -35,19 +36,6 @@ import type { Command } from "kzkt/design/history";
  * moves never matched — and the arrange button was a history entry every time.
  */
 
-/** Whether an edge already runs exactly this way. */
-const sameRoute = (current: EdgeRoute | undefined, next: EdgeRoute): boolean =>
-  current !== undefined &&
-  current.from?.side === next.from?.side &&
-  current.from?.slot === next.from?.slot &&
-  current.to?.side === next.to?.side &&
-  current.to?.slot === next.to?.slot &&
-  (current.via?.length ?? 0) === (next.via?.length ?? 0) &&
-  (current.via ?? []).every((point, index) => {
-    const other = next.via?.[index];
-    return other !== undefined && point.x === other.x && point.y === other.y;
-  });
-
 export const arrangeCommands = (
   design: Design,
   positions: ReadonlyMap<string, Point>,
@@ -68,7 +56,8 @@ export const arrangeCommands = (
     ...interior.flatMap<Command>((edge) => {
       const route = routes.get(edge.id);
       if (route) {
-        return sameRoute(design.routes?.[edge.id], route)
+        const current = design.routes?.[edge.id];
+        return current && sameRoute(current, route)
           ? []
           : [{ op: "setEdgeRoute", edgeId: edge.id, route }];
       }

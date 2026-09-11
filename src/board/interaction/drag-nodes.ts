@@ -3,6 +3,7 @@ import { type snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
 import { stored } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
+import { sameRoute } from "@/board/release-route";
 
 import type { Point } from "@/board/projection";
 import type { Design, Edge, EdgeRoute } from "kzkt/design/design";
@@ -166,17 +167,6 @@ const released = (landed: Design, ends: ReadonlyMap<string, "from" | "to">): Des
     }),
   ),
 });
-
-const sameRoute = (one: EdgeRoute, other: EdgeRoute): boolean =>
-  one.from?.side === other.from?.side &&
-  one.from?.slot === other.from?.slot &&
-  one.to?.side === other.to?.side &&
-  one.to?.slot === other.to?.slot &&
-  (one.via?.length ?? 0) === (other.via?.length ?? 0) &&
-  (one.via ?? []).every((point, index) => {
-    const other_ = other.via?.[index];
-    return other_ !== undefined && point.x === other_.x && point.y === other_.y;
-  });
 
 /** Every node's position for a design, in the shape a drag needs. */
 export const dragTarget = (design: Design): DragTarget => ({

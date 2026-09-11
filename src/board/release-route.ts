@@ -41,7 +41,8 @@ const samePoints = (
   one.length === other.length &&
   one.every((point, index) => point.x === other[index]?.x && point.y === other[index]?.y);
 
-const sameRoute = (one: EdgeRoute, other: EdgeRoute): boolean =>
+/** Whether two routes say the same thing: the same sides, the same ports, the same bends. */
+export const sameRoute = (one: EdgeRoute, other: EdgeRoute): boolean =>
   sameEnd(one.from, other.from) &&
   sameEnd(one.to, other.to) &&
   samePoints(one.via ?? [], other.via ?? []);
