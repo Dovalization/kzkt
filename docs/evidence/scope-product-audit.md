@@ -18,6 +18,10 @@ Step 4 ended on 2026-09-12, on release 3.0.0 of the OpenTelemetry demo. Each of 
 the operator has a result but O6.1, which step 7 measures. Of the other 25, 1 holds, 12 are partial
 and 12 fail. Step 4 gave thirteen observations, A50 to A62.
 
+Step 5 ended on 2026-09-12. Each of the 18 stories of the reviewer has a result: 1 holds, 10 are
+partial and 7 fail. Step 5 gave six observations, A63 to A68. After the tests, the audit closed the
+pull request, deleted its branch and reverted the commit on `main`.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 `Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
@@ -1814,6 +1818,182 @@ ends.**
 - Why it matters: the incident of O8 takes 5 seconds, and the board can state at most 2 seconds for
   it.
 
+## Step 5: the reviewer, on the checkout design
+
+The reviewer works on `checkout-sync` in `Dovalization/kzkt-audit`. On 2026-09-12 the product owner
+approved two pushes to that repository. The first is a branch and one pull request for R3, and the
+second is one commit to `main` for R4. The GitHub connection of the app expired during the step,
+and the product owner connected it again. The code and the CLI settle most stories, and the board
+settles R3.2, R4.1 and R4.2.
+
+### What the code and the CLI settle
+
+**The CI gate, run as a pull request runs it.** The audit changed a copy of `checkout-sync`: the
+call from payments to the provider keeps its 2 attempts and loses its timeout. `kzkt check`, run
+from the copy, fails with one finding and exit code 1.
+
+```
+error  kzkt/checkout.design.yaml:65  This edge retries, and has no timeout — … (retry.without-timeout)
+```
+
+`kzkt diff`, run the way `.github/workflows/design.yml` runs it, gives the comment that a reviewer
+reads. Pull request #1 of `Dovalization/kzkt` carries the same kind of comment, for a design
+that did not change.
+
+```
+### What this changes
+
+- kzkt/checkout.design.yaml — p99 +3.7ms, errors +0.00%
+```
+
+### What the board settles
+
+**R3, a change sent as a pull request.** On `checkout-sync`, the audit made the branch
+`payments-on-4-replicas` in the git panel. The branch dialog gave "update-design" as the name. The
+audit set Payments to 4 replicas. The commit form gave the message "Scaled to 4", and "Commit on
+payments-on-4-replicas" committed and pushed. A toast then asked "Open a pull request into main?",
+with the button "Open".
+
+The button opens the form of GitHub, at the address that `propose.ts` makes. The form had the
+title "Scaled to 4" and no description (A68). Pull request #1 of `kzkt-audit` got no check and no
+comment, because the repository has no workflow (`screens/review-pull-request.jpg`).
+
+**R4, two changes to one figure.** The audit set Payments from 2 replicas to 4 on `main`, and did
+not commit. From a clone, it pushed `333c182` to `main`, which sets Payments to 3, as a teammate
+does. "Check main against the repository" then opened the dialog "main moved under your work"
+(`screens/review-conflict-dialog.jpg`).
+
+The dialog names each change, "You Payments ×2 → ×4" and "The repository Payments ×2 → ×3".
+Below them, it gives the change in p99 and in errors from the board to theirs, +0 ms and +0.0%.
+The dialog gives no figure for one version alone, and no control opens theirs on the board.
+
+While the copy holds uncommitted work, the dialog disables "Take theirs" and "Replay mine onto
+theirs", and it does not close (A65). The toast of the check names commits that do not exist
+(A66). The only enabled answer pushes a new branch, and the product owner did not approve that
+push. So the audit opened another design of the repository, at the address of the branch
+`fan-out-on-read`.
+
+A copy with uncommitted work stays on its branch, so the check did not run, and the git panel was
+available. The audit committed on `main`, and `main` on GitHub stayed at `333c182`. Back
+on `checkout-sync`, the dialog opened again, with all three answers enabled. "Take theirs" moved
+`main` to `333c182` with no push. After that, no branch holds the commit of the audit (A67).
+
+After the tests, the audit closed pull request #1, deleted its branch, and pushed `d0f11a8` to
+`main` to revert `333c182`.
+
+### Results
+
+Each of the 18 stories of the reviewer has a result: 1 holds, 10 are partial and 7 fail.
+
+| Story | Result  | Why                                                                                                                                                                                                                                                                                                 |
+| ----- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1.1  | partial | The GitHub App is installed on the repositories that the user chooses. The design goes through the proxy of the KZKT server on its way to GitHub, which ADR-030 decided (A64)                                                                                                                       |
+| R1.2  | partial | The repository page lists each design by its title and its name. The page shows the full path only for a file that it cannot read, and nothing searches the list                                                                                                                                    |
+| R1.3  | partial | The address names the repository, the branch and the design, and the bottom bar shows the branch and the commit. No address names a commit (A48)                                                                                                                                                    |
+| R2.1  | partial | The CI job posts one line for each design: the change in p99 and in errors. It gives no values before and after, no request types, no nodes, no owners and no targets (A45). A change that rounds to zero prints as "+0.00%"                                                                        |
+| R2.2  | fails   | Nothing on the board compares a branch with its base, or marks what a branch changed                                                                                                                                                                                                                |
+| R2.3  | fails   | Nothing puts one service of the design before and after a change                                                                                                                                                                                                                                    |
+| R2.4  | fails   | The board has no copy of a figure, and a link opens the head of a branch (A47, A48)                                                                                                                                                                                                                 |
+| R3.1  | holds   | The working copy lives in this browser, and it keeps edits after the tab closes. The bar marks work that is not committed with `*`, and a commit that only this browser has as "Only on this device"                                                                                                |
+| R3.2  | partial | One action commits and pushes. A toast then offers a pull request, in the word of the provider, and opens the form of GitHub. The form has the commit message as its title, and no description (A68). Phase 40 decided not to open a pull request through the API                                   |
+| R4.1  | partial | The dialog names the change of each side, and gives the change in p99 and in errors from the board to theirs. The dialog gives no figure for one version alone, and no control opens theirs on the board                                                                                            |
+| R4.2  | fails   | Each answer is a whole version: take theirs, replay mine onto theirs, or keep mine. No answer takes one side for each part. Replay commits at once, with no solve to see first (`conflict-resolution.ts`). While the copy holds uncommitted work, the only enabled answer pushes a new branch (A65) |
+| R4.3  | fails   | A change on the remote opens the conflict dialog whenever this copy has work of its own, even a change to layout alone. The dialog then says that the two sides are independent, and still asks (`repository-binding.ts`, `conflict-dialog.tsx`). The audit did not push a change to layout alone   |
+| R5.1  | fails   | No file holds a target (A45). `kzkt.config.yaml` holds `failOn`, `ignore` and `gateProfiles`                                                                                                                                                                                                        |
+| R5.2  | partial | In the KZKT repository, `design.yml` runs `kzkt check` on each pull request, with no account and no network. `kzkt-audit` has no workflow, so its pull request got no check. A team cannot get the gate, because the starter template does not exist and `kzkt` is not on npm (A63)                 |
+| R5.3  | partial | The failure names the rule, the file, the line and the reason. It names no target, no figure and no limit, and it does not say how to see the failure on the board                                                                                                                                  |
+| R5.4  | partial | `ignore` stops the gate from failing on a rule, and a rule name with a mistake fails the check. The acceptance covers the whole repository, and it has no reason (A46)                                                                                                                              |
+| R6.1  | fails   | `owners` is a field of a node, in the file only. No control shows it, sets it or filters by it                                                                                                                                                                                                      |
+| R6.2  | partial | The History panel solves a past commit with today's solver, and shows its figures beside its parent. It does not open that commit on the board, or compare it with today (A48)                                                                                                                      |
+
+## Observations from step 5
+
+| Identifier | Kind     | Severity | Story      | Observation                                                                                                   |
+| ---------- | -------- | -------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
+| A63        | defect   | 2        | D1.1, R5.2 | The starter template does not exist, and its gate calls a package that is not on npm                          |
+| A64        | declined | 3        | R1.1       | The design passes through the proxy of the KZKT server on its way to GitHub                                   |
+| A65        | defect   | 2        | R4.2       | While the copy holds uncommitted work, the conflict dialog does not close, and its only enabled answer pushes |
+| A66        | defect   | 3        | R4.2       | The check says that this copy has commits of its own, when it holds only uncommitted work                     |
+| A67        | defect   | 3        | R4.2       | "Take theirs" deletes a commit that only this browser has, and the dialog does not say so                     |
+| A68        | friction | 3        | R3.2       | The pull request from the board has no description, and its title does not name the node                      |
+
+**A63. The starter template does not exist, and its gate calls a package that is not on npm.**
+
+- Reproduction: `/designs`, "Create a designs repository". The button opens `github.com/new` with
+  `template_owner=Dovalization` and `template_name=designs-starter` (`starter.ts`). Then look
+  up `Dovalization/designs-starter` with the `gh` CLI, and `kzkt` in the npm registry.
+- Expected: a user with no repository makes one from the template, with a `kzkt check` workflow in
+  it.
+- Saw: `gh`, signed in as Dovalization, says "Could not resolve to a Repository". The comment on
+  `STARTER_TEMPLATE` says that the template "has to EXIST for any of it to work". The npm registry
+  answers 404 for `kzkt`, and the gate of the starter runs `npx kzkt check` (`starter.ts`).
+- Why it matters: the page offers this button to each user who has no repository. The repository
+  cannot come from the template, and the gate that it promises cannot run.
+
+**A64. The design passes through the proxy of the KZKT server on its way to GitHub.**
+
+- Reproduction: `src/app/api/git/[...path]/route.ts`, and any push or fetch from the board.
+- Expected: R1.1 says that the design goes to no server other than the Git provider. The team can
+  tell its security review so.
+- Saw: a browser cannot speak the git protocol to GitHub, so the app sends each git request
+  through a route on its own server. The route reads the GitHub token of the user from the
+  encrypted session cookie, buffers the body of a push, and sends both to GitHub. Nothing on the
+  server stores the design or the token.
+- Declined: ADR-030 chose the proxy, and calls it "a security surface" with its guards in scope.
+  The story asks for more than that decision gives, so this is a record, not a gap.
+
+**A65. While the copy holds uncommitted work, the conflict dialog does not close, and its only
+enabled answer pushes.**
+
+- Reproduction: `checkout-sync` on `main` in `kzkt-audit`. Set Payments to 4 replicas, and do not
+  commit. From a clone, push a commit to `main` that sets Payments to 3. Then press "Check main
+  against the repository" in the git panel. `screens/review-conflict-dialog.jpg`.
+- Expected: R4.2 says that the reviewer chooses a version. The dialog says "Commit your changes to
+  take theirs", so the reviewer needs to reach the commit form.
+- Saw: the dialog disables "Take theirs" and "Replay mine onto theirs". The × and Escape do
+  nothing, because the dialog has `open` and no `onOpenChange` (`conflict-dialog.tsx`). The dialog
+  covers the git panel, so the reviewer cannot reach the commit form. A reload opens the dialog
+  again, because the check runs when the design opens and counts uncommitted files.
+  The only enabled answer, "Keep mine", pushes a new branch `main-local` (`conflict-resolution.ts`).
+- Why it matters: the reviewer cannot take the teammate's version, or replay onto it. The only exit
+  on the screen pushes a branch that the reviewer did not want. The audit left through the address
+  of another branch, and the app tells nobody about that route.
+
+**A66. The check says that this copy has commits of its own, when it holds only uncommitted work.**
+
+- Reproduction: the steps of A65. The toast is at the top of `screens/review-conflict-dialog.jpg`.
+- Expected: the toast names the uncommitted work, because that work stops the update.
+- Saw: "This copy has commits of its own. Push them first." The copy had no commit of its own, only
+  an uncommitted change. `SYNC_SAID.refused` in `git-controls.tsx` gives the same words
+  for each refusal of the check.
+- Why it matters: the toast sends the reviewer to commits that do not exist. A commit and a push do
+  not help either, because the remote is ahead.
+
+**A67. "Take theirs" deletes a commit that only this browser has, and the dialog does not say so.**
+
+- Reproduction: the steps of A65. Then open another design of the repository at the address of a
+  branch that the remote has, and commit on `main` in the git panel. Open `checkout-sync` on `main`
+  again, and click "Take theirs".
+- Expected: the dialog said "Commit your changes to take theirs — that overwrites these files, the
+  way git checkout does". A checkout keeps each commit on its branch.
+- Saw: "Take theirs" writes the commit of the remote into `main` with force, and does a checkout
+  with force (`resetToRemoteBranch`, `refs.ts`). After that, no branch holds the commit of the
+  reviewer. The dialog said nothing about that commit. The audit has no screenshot, because a
+  second run needs a push that the product owner did not approve.
+- Why it matters: a reviewer who does what the dialog says loses the commit that the dialog told
+  them to make, with no warning.
+
+**A68. The pull request from the board has no description, and its title does not name the node.**
+
+- Reproduction: on `checkout-sync`, make a branch in the git panel. Set Payments to 4 replicas,
+  commit, and click "Open" in the toast. `screens/review-pull-request.jpg`.
+- Expected: the goal of R3 is a pull request with a description that a reviewer can use.
+- Saw: the branch dialog gave the name "update-design". The commit form gave the message "Scaled to
+  4", and the form of GitHub used it as the title, with no description. The pull request gives no
+  figure and names no node.
+- Why it matters: the reviewer writes the description by hand, and gets the figures from the
+  board. A repository with no workflow gets no comment from the gate either.
+
 ## Steps
 
 1. **Personas and journeys.** Write them, then the product owner reviews them.
@@ -1825,7 +2005,8 @@ ends.**
 4. **The operator's journeys**, on the OpenTelemetry demo, which runs on this machine. Done on
    2026-09-12, except O6.1, which step 7 measures.
 5. **The reviewer's journeys**, on a checkout design in a repository. A push to GitHub needs the
-   product owner's approval first.
+   product owner's approval first. The product owner approved two pushes to `kzkt-audit`. Done on
+   2026-09-12.
 6. **The pass with no knowledge of the code**, on D1 to D3.
 7. **Performance**, on the stress designs and on the demo.
 8. **Triage.** Give each observation a candidate phase. Add the section on where today's app
