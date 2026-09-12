@@ -1,0 +1,414 @@
+schema: sdc/design@5
+title: "Media and search platform (audit filler)"
+nodes:
+  archive:
+    component: storage.archive
+    label: Cold archive
+    replicas: 1
+  cdn:
+    component: cache.cdn
+    label: CDN
+    replicas: 1
+    params:
+      hitRate: 0.9
+  client:
+    component: traffic.client
+    label: Browsers and apps
+    replicas: 1
+  embeddings:
+    component: storage.vector
+    label: Embeddings
+    replicas: 2
+  gateway:
+    component: net.api_gateway
+    label: API gateway
+    replicas: 2
+  indexer:
+    component: compute.worker
+    label: Indexer
+    replicas: 2
+  media:
+    component: storage.object
+    label: Media bucket
+    replicas: 2
+  media-api:
+    component: compute.app_server
+    label: Media API
+    replicas: 2
+    params:
+      serviceTimeP50Ms: 30
+      serviceTimeP99Ms: 120
+    provenance:
+      serviceTimeP50Ms:
+        source: measured
+      serviceTimeP99Ms:
+        source: measured
+    owners:
+      - media
+  media-cache:
+    component: cache.redis
+    label: Media metadata cache
+    replicas: 2
+    params:
+      hitRate: 0.8
+  notifications:
+    component: compute.realtime
+    label: Notifications
+    replicas: 2
+    autoscale:
+      maxReplicas: 6
+  presence:
+    component: cache.redis
+    label: Presence
+    replicas: 1
+  restorer:
+    component: compute.worker
+    label: Restore job
+    replicas: 1
+  search-api:
+    component: compute.app_server
+    label: Search API
+    replicas: 2
+    params:
+      serviceTimeP99Ms: 80
+    provenance:
+      serviceTimeP99Ms:
+        source: derived
+    owners:
+      - search
+  search-index:
+    component: storage.search
+    label: Search index
+    replicas: 3
+    params:
+      shardCount: 6
+  thumbnailer:
+    component: compute.worker
+    label: Thumbnailer
+    replicas: 2
+  uploads:
+    component: stream.topic
+    label: Upload events
+    replicas: 1
+  web:
+    component: compute.app_server
+    label: Web
+    replicas: 2
+    autoscale:
+      maxReplicas: 8
+      targetUtilisation: 0.6
+    owners:
+      - platform
+  web-mesh:
+    component: net.sidecar
+    label: Web sidecar
+    replicas: 2
+    params:
+      serviceTimeP50Ms: 1.5
+edges:
+  cache-media:
+    from:
+      node: media-cache
+    to:
+      node: media
+    mode: sync
+    fanout: 1
+    timeoutMs: 2000
+    retry:
+      attempts: 3
+      backoff: fixed
+  cdn-gateway:
+    from:
+      node: cdn
+    to:
+      node: gateway
+    mode: sync
+    fanout: 1
+  client-cdn:
+    from:
+      node: client
+    to:
+      node: cdn
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  client-gateway:
+    from:
+      node: client
+    to:
+      node: gateway
+    mode: sync
+    carries:
+      - search
+      - upload
+    fanout: 1
+  client-notifications:
+    from:
+      node: client
+    to:
+      node: notifications
+    mode: sync
+    carries:
+      - presence
+    fanout: 1
+  gateway-web:
+    from:
+      node: gateway
+    to:
+      node: web
+    mode: sync
+    fanout: 1
+    networkMs: 1
+    timeoutMs: 3000
+  indexer-search:
+    from:
+      node: indexer
+    to:
+      node: search-index
+    mode: sync
+    fanout: 1
+  media-cache:
+    from:
+      node: media-api
+    to:
+      node: media-cache
+    mode: sync
+    carries:
+      - browse
+      - upload
+    fanout: 1
+  media-uploads:
+    from:
+      node: media-api
+    to:
+      node: uploads
+    mode: async
+    carries:
+      - upload
+    fanout: 1
+  mesh-search:
+    from:
+      node: web-mesh
+    to:
+      node: search-api
+    mode: sync
+    fanout: 1
+    timeoutMs: 500
+    retry:
+      attempts: 2
+      backoff: exponential
+      jitter: true
+      budget: 0.1
+    circuitBreaker:
+      errorThreshold: 0.5
+      openMs: 30000
+      halfOpenProbes: 3
+      openFraction: 0.05
+    fallback: stale_cache
+  notifications-presence:
+    from:
+      node: notifications
+    to:
+      node: presence
+    mode: sync
+    fanout: 1
+  restorer-archive:
+    from:
+      node: restorer
+    to:
+      node: archive
+    mode: sync
+    fanout: 1
+  search-embeddings:
+    from:
+      node: search-api
+    to:
+      node: embeddings
+    mode: sync
+    fanout: 1
+    share: 0.3
+    networkMs: 70
+    timeoutMs: 60
+    fallback: default_value
+    label: "Semantic search, other region"
+  search-index:
+    from:
+      node: search-api
+    to:
+      node: search-index
+    mode: sync
+    fanout: 2
+    timeoutMs: 400
+  thumbnailer-media:
+    from:
+      node: thumbnailer
+    to:
+      node: media
+    mode: sync
+    fanout: 3
+    timeoutMs: 2000
+    retry:
+      attempts: 3
+      backoff: exponential
+      jitter: true
+      budget: 0.2
+  uploads-indexer:
+    from:
+      node: uploads
+    to:
+      node: indexer
+    mode: sync
+    fanout: 1
+  uploads-thumbnailer:
+    from:
+      node: uploads
+    to:
+      node: thumbnailer
+    mode: sync
+    fanout: 1
+  web-media:
+    from:
+      node: web
+    to:
+      node: media
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+    share: 0.1
+    label: Avatar lookups
+  web-media-api:
+    from:
+      node: web
+    to:
+      node: media-api
+    mode: sync
+    carries:
+      - browse
+      - upload
+    fanout: 1
+    fallback: shed
+  web-mesh:
+    from:
+      node: web
+    to:
+      node: web-mesh
+    mode: sync
+    carries:
+      - search
+    fanout: 1
+groups:
+  edge:
+    label: Edge
+    tags:
+      - trust_zone
+    children:
+      - cdn
+      - gateway
+  internal:
+    label: Internal network
+    tags:
+      - trust_zone
+    children:
+      - web
+      - web-mesh
+      - search-api
+      - search-index
+      - embeddings
+      - media-api
+      - media-cache
+      - media
+      - uploads
+      - thumbnailer
+      - indexer
+      - restorer
+      - archive
+      - notifications
+      - presence
+  media-team:
+    label: Media team
+    tags:
+      - ownership
+    children:
+      - media-api
+      - media-cache
+      - media
+      - uploads
+      - thumbnailer
+      - restorer
+      - archive
+  platform-team:
+    label: Platform team
+    tags:
+      - ownership
+    children:
+      - web
+      - web-mesh
+      - notifications
+      - presence
+  search-team:
+    label: Search team
+    tags:
+      - ownership
+    children:
+      - search-api
+      - search-index
+      - embeddings
+      - indexer
+  upload-pipeline:
+    label: Upload pipeline
+    tags:
+      - logical
+    children:
+      - uploads
+      - thumbnailer
+      - indexer
+  zone-a:
+    label: Zone a
+    tags:
+      - deployment
+    children:
+      - search-index
+workload:
+  rps: 5000
+  segments:
+    browse:
+      label: Browse
+      source: client
+      rate:
+        share: 0.68
+      kind: read
+    presence:
+      label: Presence
+      source: client
+      rate:
+        share: 0.005
+      kind: write
+    restore:
+      label: Restore
+      source: restorer
+      rate:
+        rps: 0.05
+      kind: read
+    search:
+      label: Search
+      source: client
+      rate:
+        share: 0.28
+      kind: read
+    upload:
+      label: Upload
+      source: client
+      rate:
+        share: 0.035
+      kind: write
+      payloadBytes: 2000000
+  profiles:
+    launch:
+      label: Launch day
+      rps: 15000
+      segments:
+        upload:
+          rate:
+            share: 0.06
