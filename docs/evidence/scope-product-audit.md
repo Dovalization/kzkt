@@ -9,10 +9,10 @@ The product owner decided the scope on 2026-09-11, and reviewed this plan and th
 `docs/reference/JOURNEYS.md` the same day. Step 2 ended on 2026-09-11. It gave the settings
 tables, the rule table, the coverage matrix, the filler design and 25 observations, A1 to A25.
 
-Step 3 is running. Option W of the feed pair is on the board, and its figures match the
-prediction. Option R is on the board too, and the board answers the pair the way the prediction did.
-The checkout pair is on the board too, and one figure of the prediction was wrong. Step 3 has 15
-observations so far, A26 to A40.
+Step 3 ended on 2026-09-11. Both decision pairs are on the board, and the board answered each
+pair the way the prediction did. One figure of the checkout prediction was wrong, and the board
+was right. Each of the 32 stories of the decision maker has a result: 1 holds, 22 are partial
+and 9 fail. Step 3 gave 24 observations, A26 to A49.
 
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
@@ -1008,25 +1008,98 @@ threads of the Checkout API at the latency of a healthy store. The board exists 
 Option Q answers a checkout ten times faster, at 20% more cost. Option Q gives way one rung earlier, on the orders store, because each payment writes its status back. The decision maker learns what
 to size next in each option: the payments threads in S, and the orders store in Q.
 
+### The decision maker's 32 stories: one result for each
+
+Each story in `JOURNEYS.md` §3 gets one result. The build and the solve of the two pairs tested
+most of D1 to D4. The audit tested the other stories on `checkout-sync` and in the code, on
+2026-09-11. A result cites the observations that decide it.
+
+| Result   | Count | Stories                                                                                                  |
+| -------- | ----- | -------------------------------------------------------------------------------------------------------- |
+| holds    | 1     | D5.2                                                                                                     |
+| partial  | 22    | D1.1, D1.2, D1.4, D1.5, D2.1 to D2.4, D3.1 to D3.5, D3.7, D4.1, D4.2, D4.4, D4.6, D5.1, D5.4, D6.2, D6.3 |
+| fails    | 9     | D1.3, D1.6, D2.5, D3.6, D4.3, D4.5, D4.7, D5.3, D6.1                                                     |
+| declined | 0     | —                                                                                                        |
+
+| Story | Result  | What decides the result                                                                                                                                                     |
+| ----- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1.1  | partial | A design starts in this browser with only a name, before the user connects a repository. No control on the board opens the palette (A44). Step 6 times the first session    |
+| D1.2  | partial | The first component that the user places shows its figures. The new-design dialog offers no starter (A30, A32)                                                              |
+| D1.3  | fails   | No product name finds a component. The palette says so when nothing matches (A41)                                                                                           |
+| D1.4  | partial | A pull from a port opens the palette. The edge inspector holds the mode, the timeout and the retries. Only a file makes an awaited edge (A13, A31)                          |
+| D1.5  | partial | The inspector marks each figure that rests on a rule of thumb, and each component has caveats (A9, A21, A33)                                                                |
+| D1.6  | fails   | No setting gives a rate limit or an error rate. The checkout pair used an App Server as a stand-in (A1)                                                                     |
+| D2.1  | partial | The header takes the rate and the split, and the board follows in the same step. The panel rounds a share (A23)                                                             |
+| D2.2  | partial | Each request type has a name, a share, a kind and a path of its own (A23, A29)                                                                                              |
+| D2.3  | partial | The traffic multiplier does not scale a fixed rate (`workload.ts`). The header puts the "fixed" label on the wrong request type (A25)                                       |
+| D2.4  | partial | The fan-out and the share of an edge work. The user gives the hit rate, and it does not change with the size of the data (a known limit, `cache.yaml`)                      |
+| D2.5  | fails   | `payloadBytes` reaches no number (`MODEL.md` §6)                                                                                                                            |
+| D3.1  | partial | "What breaks first?" names the first nodes to give way, and their rungs. Its summary names the wrong rung (A26)                                                             |
+| D3.2  | partial | Each node says its state in words (A3, A5, A8, A12, A40)                                                                                                                    |
+| D3.3  | partial | Each edge shows the p50 and the p99 that its caller waits. The header shows one p99 (A17, A28, A40)                                                                         |
+| D3.4  | partial | The WHY panel shows the equation and its terms, and marks the soft terms (A29)                                                                                              |
+| D3.5  | partial | Replicas and the autoscaler move the capacity and the cost in one step (A1, A2, A15, A36)                                                                                   |
+| D3.6  | fails   | Only a scenario has objectives (A45)                                                                                                                                        |
+| D3.7  | partial | An edge takes a network time, shows "same rack" when it has none, and spends it inside the timeout. No setting puts a node in a zone or a region (A11, A19)                 |
+| D4.1  | partial | A branch is the only copy of an option (A37)                                                                                                                                |
+| D4.2  | partial | Each option opens at 1×. Each branch holds its own workload, and nothing compares them (A37)                                                                                |
+| D4.3  | fails   | Nothing puts two options side by side (A37)                                                                                                                                 |
+| D4.4  | partial | The History panel lists the changes of one commit against its parent, and leaves out the layout. It names a changed edge setting without its values (`describe-changes.ts`) |
+| D4.5  | fails   | The board gives no total cost (A27). The cost rate is a field of a scenario only                                                                                            |
+| D4.6  | partial | "What breaks?" stops all the replicas of a node, not one. Only stores and caches get a warning at one replica (A10, A20, A43)                                               |
+| D4.7  | fails   | Nothing says which default the answer depends on most (A49)                                                                                                                 |
+| D5.1  | partial | Each warning names its node or edge, and its explanation says why. Some fire with no risk, and one stays silent on a risk (A4, A10, A11, A34, A42)                          |
+| D5.2  | holds   | The fix preview shows the change and three figures before and after. One undo reverts the fix                                                                               |
+| D5.3  | fails   | The board cannot accept a risk (A46)                                                                                                                                        |
+| D5.4  | partial | A retry with no timeout gets a warning, with one gap (A42). Each edge shows the load that its retries add. A fallback and a breaker are in the file only (A13)              |
+| D6.1  | fails   | The board has no way to copy its figures (A47)                                                                                                                              |
+| D6.2  | partial | The reviewer rebuilds nothing. The link opens the last version on the branch, at 1× (A48)                                                                                   |
+| D6.3  | partial | The inspector marks the soft figures, and the edge inspector says what the model leaves out. No evidence collects them (A47)                                                |
+
+**D5.2 holds, and the audit tested it on the board.** On `checkout-sync`, the audit cleared both
+timeouts of Payments → Payment provider, an edge with 2 attempts. `retry.without-timeout` fired.
+The Fix button on its row opened the fix preview (`screens/fix-preview-retry-timeout.jpg`).
+
+The preview said that the fix sets the timeout to 2,400 ms, twice the p99 of the provider. The
+preview showed the p99, the errors and the served requests before and after, and none of them
+moved. The fix set 2,400 ms on both request types, and the warning cleared. One undo gave back
+the two empty timeouts and the warning. Two more undos gave back the committed file, with no
+change on the branch.
+
+**D4.6 on the board.** "What breaks?" on Payments stops both of its replicas
+(`screens/what-breaks-payments.jpg`). The checkout requests then fail: the Checkout API, the
+gateway and the shoppers each show +30.0% errors. The story asks for one lost replica, and no
+control asks that question. The − control on the card removes one replica, and the board solves
+again in the same step.
+
 ## Observations from step 3
 
-| Identifier | Kind       | Severity | Story      | Observation                                                                            |
-| ---------- | ---------- | -------- | ---------- | -------------------------------------------------------------------------------------- |
-| A26        | misleads   | 1        | D3.1       | "Holds to 6×" names the rung where the design gives way                                |
-| A27        | friction   | 2        | D4.5       | The board shows no cost for the whole design                                           |
-| A28        | friction   | 2        | D3.3       | The header shows one p99, and no p50 or latency for a request type                     |
-| A29        | vocabulary | 3        | D2.2, D3.4 | The derivation names a request type by its identifier                                  |
-| A30        | vocabulary | 3        | D1.2       | The new-design dialog describes the file format from before `@2`                       |
-| A31        | friction   | 3        | D1.4       | A pull from a port does not put the card where the pull ends                           |
-| A32        | friction   | 3        | D1.2       | The inspector keeps its scroll position when the selection changes                     |
-| A33        | vocabulary | 3        | D1.5       | Caveats refer to figures "below" them, and the inspector shows none below them         |
-| A34        | misleads   | 1        | D5.1       | `cache.on-write-path` fires on an edge that no write reaches                           |
-| A35        | defect     | 2        | R3.2       | The draft commit message lists changes that the parent commit already has              |
-| A36        | friction   | 3        | D3.5       | The card changes replicas one at a time                                                |
-| A37        | friction   | 2        | D4.1, D4.3 | The app has no copy of a design, and no comparison of two options                      |
-| A38        | defect     | 2        | R1.3       | The client of a new design has no saved position, so a reload can move it under a card |
-| A39        | friction   | 2        | R1.3       | A design that another person pushed is not in the app until a design opens and syncs   |
-| A40        | misleads   | 1        | D3.2, D3.3 | A queue or a stream shows the latency of its consumer as its own p99                   |
+| Identifier | Kind       | Severity | Story      | Observation                                                                             |
+| ---------- | ---------- | -------- | ---------- | --------------------------------------------------------------------------------------- |
+| A26        | misleads   | 1        | D3.1       | "Holds to 6×" names the rung where the design gives way                                 |
+| A27        | friction   | 2        | D4.5       | The board shows no cost for the whole design                                            |
+| A28        | friction   | 2        | D3.3       | The header shows one p99, and no p50 or latency for a request type                      |
+| A29        | vocabulary | 3        | D2.2, D3.4 | The derivation names a request type by its identifier                                   |
+| A30        | vocabulary | 3        | D1.2       | The new-design dialog describes the file format from before `@2`                        |
+| A31        | friction   | 3        | D1.4       | A pull from a port does not put the card where the pull ends                            |
+| A32        | friction   | 3        | D1.2       | The inspector keeps its scroll position when the selection changes                      |
+| A33        | vocabulary | 3        | D1.5       | Caveats refer to figures "below" them, and the inspector shows none below them          |
+| A34        | misleads   | 1        | D5.1       | `cache.on-write-path` fires on an edge that no write reaches                            |
+| A35        | defect     | 2        | R3.2       | The draft commit message lists changes that the parent commit already has               |
+| A36        | friction   | 3        | D3.5       | The card changes replicas one at a time                                                 |
+| A37        | friction   | 2        | D4.1, D4.3 | The app has no copy of a design, and no comparison of two options                       |
+| A38        | defect     | 2        | R1.3       | The client of a new design has no saved position, so a reload can move it under a card  |
+| A39        | friction   | 2        | R1.3       | A design that another person pushed is not in the app until a design opens and syncs    |
+| A40        | misleads   | 1        | D3.2, D3.3 | A queue or a stream shows the latency of its consumer as its own p99                    |
+| A41        | vocabulary | 2        | D1.3       | The palette finds no component by the name of a product                                 |
+| A42        | misleads   | 1        | D5.1, D5.4 | A timeout on a request type that never reaches an edge silences `retry.without-timeout` |
+| A43        | defect     | 3        | D4.6       | "Takes with it" cuts the name of a node to one letter                                   |
+| A44        | friction   | 2        | D1.1       | No control on the board opens the palette, and the legend omits its shortcut            |
+| A45        | cannot say | 2        | D3.6, R5   | A user cannot give an objective to their own design                                     |
+| A46        | cannot say | 2        | D5.3       | The board cannot accept a risk                                                          |
+| A47        | friction   | 2        | D6.1, R2   | The board has no way to copy its figures                                                |
+| A48        | friction   | 2        | D6.2, R2   | A link opens the last version on a branch, at 1×                                        |
+| A49        | cannot say | 2        | D4.7       | The board does not say which default the answer depends on most                         |
 
 **A26. "Holds to 6×" names the rung where the design gives way.**
 
@@ -1177,6 +1250,101 @@ to size next in each option: the payments threads in S, and the orders store in 
   declares no inbound mode. So the solver adds the consumer to the latency of the queue.
 - Why it matters: an operator who reads 1.4 s on a queue looks for a backlog that is not there.
 
+**A41. The palette finds no component by the name of a product.**
+
+- Reproduction: `checkout-sync`. Press Cmd+Shift+P, and type each name that D1.3 lists.
+  `screens/palette-no-product-names.jpg`.
+- Expected: "Postgres" offers the SQL Store, and "Kafka" offers the Event Stream.
+- Saw: "No component matches." for Postgres, Redis, Kafka, SQS, Nginx, S3 and Elasticsearch.
+  "SQL" offers the SQL Store and the NoSQL Store. The palette searches the name and the category
+  of each component (`rowValue` in `component-palette.tsx`).
+- The registry names six of the seven products, in the confidence notes of 12 components. The
+  confidence mark shows the tier and one fixed sentence, and not the note (`confidence-mark.tsx`).
+  So no surface shows a product name. No note names SQS.
+- The palette also keeps its last search when it opens again. So the user must select the old
+  text before each new search.
+
+**A42. A timeout on a request type that never reaches an edge silences `retry.without-timeout`.**
+
+- Reproduction: `checkout-sync`. Select Payments → Payment provider, which makes 2 attempts.
+  Clear "Timeout (ms) · Checkout", then clear "Timeout (ms) · Order status".
+- Expected: a warning after the first step. Only checkout requests reach the edge, 300 a second,
+  and they now retry with no timeout.
+- Saw: after the first step, the Issues panel says "Nothing to report". After the second step,
+  the rule fires. The rule asks if the edge declares a timeout for any request type (`declares`
+  in `predicates.ts`). The edge declares no `carries`, so its inspector gives a field to each
+  request type in the workload. No order status request reaches Payments.
+- A solve of the committed file with the same two changes gives the same results.
+- A34 has the same cause, in the other direction. A rule reads the settings of an edge, and not
+  the traffic that the solve puts on the edge.
+
+**A43. "Takes with it" cuts the name of a node to one letter.**
+
+- Reproduction: `checkout-sync`. Select Payments, and press "What breaks?".
+  `screens/what-breaks-payments.jpg`.
+- Saw: the last row reads "P… Healthy → Idle · -0.0% errors", for the Payment provider. The
+  status change takes the width of the row, and the name gets the rest. The row also shows a
+  negative zero.
+
+**A44. No control on the board opens the palette, and the legend omits its shortcut.**
+
+- Reproduction: the toolbar of any design, and the legend behind the help button.
+  `screens/legend-shortcuts.jpg`.
+- Expected: D1.1 needs no documentation, so a first user finds how to add a component.
+- Saw: the toolbar controls the flow animation, the layout, the board settings, the frame, the
+  traffic, the inspector and git. None of them opens the palette. Three gestures open it:
+  Cmd+Shift+P, a right-click on the board, and a pull from a port. The legend lists four
+  shortcuts, and Cmd+Shift+P is not one of them.
+- Step 6, the pass with no knowledge of the code, tests if a first user finds one of the three.
+
+**A45. A user cannot give an objective to their own design.**
+
+- Reproduction: any design in a repository. The code: `scenario-log.tsx` and
+  `packages/kzkt/src/cli/config.ts`.
+- Expected: D3.6 gives a p99 for a request type, or an availability for the design. The board
+  then says the highest multiplier that meets each one.
+- Saw: only a scenario has objectives, and its log grades them against the solve. A design in a
+  repository has no place for one. `kzkt.config.yaml` holds `failOn`, `ignore` and
+  `gateProfiles`, and no objective. So the CI gate of R5 has no objective to check.
+
+**A46. The board cannot accept a risk.**
+
+- Reproduction: any finding in the Issues panel. The code: `packages/kzkt/src/cli/config.ts`.
+- Expected: D5.3 accepts a risk on one node or one edge, with a reason that stays with the
+  design.
+- Saw: the Issues panel has no control that accepts a finding. `kzkt.config.yaml` has `ignore`,
+  a list of rules that `kzkt check` does not fail on. The list is for the whole repository, and
+  it has no reason. The app does not read the file, so a rule that the gate ignores stays on the
+  board.
+
+**A47. The board has no way to copy its figures.**
+
+- Reproduction: the step-3 tables of this note.
+- Expected: D6.1 copies the main figures of each option as a table.
+- Saw: no surface copies a figure or a table, and no code in `src/` uses the clipboard. The
+  audit typed each figure of the step-3 tables by hand.
+
+**A48. A link opens the last version on a branch, at 1×.**
+
+- Reproduction: the link to `checkout-sync`. The code: `src/app/scenes.ts` and
+  `src/board/store.ts`.
+- Expected: D6.2 opens the exact version that the decision maker measured, at the same
+  multiplier.
+- Saw: the address names a repository, a design and a branch, and no commit. The traffic
+  multiplier is state of the board, not of the design. So the file does not hold it, and the
+  address does not carry it. After a new commit, the link opens the new version. The History
+  panel shows the changes and the figures of a past commit. It has no control that opens that
+  commit on the board.
+
+**A49. The board does not say which default the answer depends on most.**
+
+- Reproduction: the feed pair and the checkout pair.
+- Expected: D4.7 names the defaults that move the result most. It also says if a realistic
+  change to one of them reverses the decision.
+- Saw: no surface changes a default and reports the effect. The inspector marks each figure that
+  rests on a rule of thumb. The throughput of 14 of the 16 components that state one is a rule
+  of thumb (`confidence-mark.tsx`). The mark does not say which of them the answer depends on.
+
 ## Steps
 
 1. **Personas and journeys.** Write them, then the product owner reviews them.
@@ -1184,7 +1352,7 @@ to size next in each option: the payments threads in S, and the orders store in 
    components and the 19 rules from the registry, then check each one on the board. Done on
    2026-09-11.
 3. **The decision maker's journeys**, on the two decision pairs. Write the prediction for each
-   pair before the board opens.
+   pair before the board opens. Done on 2026-09-11.
 4. **The operator's journeys**, on the OpenTelemetry demo, which runs on this machine.
 5. **The reviewer's journeys**, on a checkout design in a repository. A push to GitHub needs the
    product owner's approval first.
