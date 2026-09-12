@@ -14,6 +14,10 @@ pair the way the prediction did. One figure of the checkout prediction was wrong
 was right. Each of the 32 stories of the decision maker has a result: 1 holds, 22 are partial
 and 9 fail. Step 3 gave 24 observations, A26 to A49.
 
+Step 4 ended on 2026-09-12, on release 3.0.0 of the OpenTelemetry demo. Each of the 26 stories of
+the operator has a result but O6.1, which step 7 measures. Of the other 25, 1 holds, 12 are partial
+and 12 fail. Step 4 gave thirteen observations, A50 to A62.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 `Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
@@ -1345,6 +1349,471 @@ again in the same step.
   rests on a rule of thumb. The throughput of 14 of the 16 components that state one is a rule
   of thumb (`confidence-mark.tsx`). The mark does not say which of them the answer depends on.
 
+## Step 4: the operator, on the OpenTelemetry demo
+
+### The demo, and how the audit runs it
+
+The audit runs release 3.0.0 of `open-telemetry/opentelemetry-demo` on this machine. The run
+uses three of its compose layers: the core services, the Kafka group and the observability stack.
+`.env.override` pins the image tag to `3.0.0`, because `.env` gives `latest`. One change adds a
+`file` exporter to the collector of the demo, so each trace also goes to a file as OTLP JSON
+(`compose.extras.yaml` and `otelcol-config-extras.yml`). That file is the input of O1.2.
+
+The OpenSearch image stalled three times through the proxy of Docker Desktop. So the audit starts
+the demo without OpenSearch. `compose.extras.yaml` puts it in a profile that the audit never
+selects, and the collector then waits for Jaeger and the OpAMP server only. OpenSearch only stores
+the logs of the demo, and the audit reads no log.
+
+The manifests of O1.1 come from the Helm chart of the same release, `opentelemetry-demo-0.41.1`.
+Helm is not on this machine, so the audit used the rendered example that the chart repository
+ships, `examples/default/rendered/`. Its files, joined, make one manifest set of 92 objects, in
+the shape of `helm template` output.
+
+The load generator is k6, with 5 users in a loop and 1 browser user. Each user does one task, then
+waits 1 to 10 seconds. Of 29 draws, 10 browse a product, 3 get recommendations, 3 get ads, 3 view
+the cart and 2 add to the cart. One loads the home page, one checks out one item, one checks out
+several, and 5 go to `floodHome` (`src/load-generator/script.js`).
+
+### O1.1: the prediction, written before the board opened
+
+The audit read the importer in `kubernetes-import/` and the manifest set. Then it wrote this table,
+before it pasted the set into the import form. The second column is what the configuration of the
+demo says.
+
+| Question                | What the operator expects                                                                                                | What the code predicts                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nodes                   | One for each of the 30 workloads, and a client                                                                           | 29 and a client. The collector runs as a DaemonSet, and the parser reads only Deployments, StatefulSets, Services and Ingresses                       |
+| `astronomy-db`          | A SQL Store: the image is PostgreSQL                                                                                     | A SQL Store                                                                                                                                           |
+| `kafka`                 | An Event Stream                                                                                                          | An Event Stream                                                                                                                                       |
+| `valkey-cart`           | A cache or a key-value store: Valkey is a Redis fork                                                                     | An App Server. No image hint names Valkey                                                                                                             |
+| `opensearch`            | A Search Index                                                                                                           | A Search Index                                                                                                                                        |
+| The other 25            | Services                                                                                                                 | App Servers                                                                                                                                           |
+| Replicas                | 1 each, as the chart says                                                                                                | 1 each                                                                                                                                                |
+| An autoscaler range     | None. The chart has no `HorizontalPodAutoscaler`                                                                         | None. The parser does not read one                                                                                                                    |
+| Edges                   | The calls in the compose files: the frontend to 7 services, checkout to 7, and flagd from each service that reads a flag | One edge for each env value that contains the name of a Service. A short name, for example `ad`, can match a longer value, so some edges can be false |
+| Kafka and its consumers | Checkout publishes to Kafka, and Kafka delivers to accounting and to fraud detection                                     | Accounting and fraud detection each name Kafka, so each gets an edge to Kafka. Those two edges point from the consumer to the broker                  |
+| What the import skipped | The DaemonSet, and the 34 objects that are neither workloads nor Services, each with a reason                            | Nothing. The parser drops any other kind with no record (`parseManifests`), and each workload that it reads maps to a component                       |
+
+### O1.1 on the board: the importer did what its code says
+
+The audit pasted the set into the import form, then pressed "Save and open". The design opened in
+a scratch repository in this browser, with no remote. `testbeds/product-audit/import-manifest-file.ts`
+imports the same file with no board. It also solves the design on the workload that the form
+attaches.
+
+| Figure          | The code predicted                                                             | On the board                                                                 | The same file, with no board       |
+| --------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------- |
+| Nodes           | 29 and a client                                                                | The preview reads "29 nodes, 53 edges". It does not count the client         | 30, with the client                |
+| Kinds           | A SQL Store, an Event Stream, a Search Index, and App Servers for the other 26 | The same. `valkey-cart` reads "Compute" (A53)                                | The same                           |
+| Replicas        | 1 each                                                                         | 1 each                                                                       | 1 each                             |
+| Skipped         | Nothing                                                                        | Nothing (A51)                                                                | 0 skipped                          |
+| False edges     | Some, from short Service names                                                 | `grafana → ad` and `opensearch → ad` (A52)                                   | The same two                       |
+| Kafka consumers | Two edges from the consumer to the broker                                      | The same (A52)                                                               | The same                           |
+| Edge mode       | Not predicted                                                                  | Each edge is synchronous (A52)                                               | 53 of 53                           |
+| The client      | Not predicted                                                                  | Connects to accounting, fraud-detection, load-generator and opensearch (A50) | 2,000 rps on each of the four      |
+| At 1×           | Not predicted                                                                  | 2.0k rps, a p99 of 1.0 s and 100% errors (A50)                               | A p99 of 1,033.3 ms, 100.0% errors |
+
+**The board shows what the code predicted, and the operator expects something else in four
+places.** In each, the board shows the guess of the importer and marks none of them (A50 to A53).
+The operator also cannot correct the worst one on the board, because no gesture changes the
+component of a node (A54).
+
+### O1.2: the prediction, written before the traces reached the board
+
+The demo does not run yet, so the audit wrote this from the code of the trace importer, in
+`otel-import/`. The traces come later, from the file exporter.
+
+| Question                  | What the operator expects                                                | What the code predicts                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Nodes                     | One for each service, one for each store and one for Kafka               | One App Server for each `service.name` in the export. A service with no span in the export has no node                      |
+| Valkey                    | A cache                                                                  | A Cache, if the spans of the cart say `db.system: redis`. The node takes its name from `server.address`                     |
+| PostgreSQL                | One SQL Store                                                            | A SQL Store for each pair of system and `server.address`. Two clients that name the host differently make two nodes         |
+| Kafka                     | One Event Stream                                                         | An Event Stream for each topic, from `messaging.destination.name`                                                           |
+| Kafka and its consumers   | Checkout publishes, and Kafka delivers to accounting and fraud detection | Each span that names Kafka gives an edge from its service to the topic. So the consumers point at the broker again          |
+| Edge mode                 | A publish to Kafka is asynchronous                                       | Each edge is synchronous (`measuredEdge`)                                                                                   |
+| Fan-out                   | Measured                                                                 | Measured and marked as measured: one ratio for each pair, across the whole export                                           |
+| Service time of a service | Measured, the p50 and the p99                                            | Measured and marked. The p50 comes from the own work of each span. The p99 comes only from a service with 100 spans or more |
+| Service time of a store   | Measured                                                                 | The registry default. The importer discards the time that a client span measured (`timing.ts`)                              |
+| Rate                      | The rate that the spans show, for each node                              | None. The form attaches the default workload of 2,000 rps of reads                                                          |
+| The client                | At the entry of the traffic                                              | At the service with the most spans that have no parent in the export. The load generator starts each trace                  |
+| Replicas                  | A trace does not say                                                     | 1 each                                                                                                                      |
+| What the import skipped   | Each span and each service that it did not place                         | Only each unknown value of `db.system` or `messaging.system`                                                                |
+
+### O1.2 on the board: the importer did what its code says, and two services carry no service time
+
+The traffic ran for about 13 minutes. Then the audit froze the export at 12:40:17, when each of the
+four quietest services passed 100 spans of own work. The snapshot, `otel-demo-traces-window.jsonl`,
+has 4,824 lines and 58.5 MB. The audit pasted it into the import form, and
+`testbeds/product-audit/import-trace-file.ts` read the same file.
+
+| Figure          | The code predicted                               | On the board                                                                            | The same file, with no board                   |
+| --------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Nodes           | One App Server for each service                  | The preview reads "22 nodes, 33 edges", with no client counted                          | 23 nodes with the client, 0 skipped            |
+| Valkey          | A Cache, if the spans say `db.system: redis`     | `valkey-cart`, a Cache                                                                  | The same                                       |
+| PostgreSQL      | One node for each host name                      | One SQL Store, `astronomy-db`. Both clients name that host                              | The same                                       |
+| Kafka           | One Event Stream for each topic                  | One, `orders`                                                                           | The same                                       |
+| Kafka consumers | An edge from each consumer to the topic          | `accounting → orders` and `fraud-detection → orders` (A57)                              | The same                                       |
+| Edge mode       | Each edge synchronous                            | Each edge synchronous (A57)                                                             | 33 of 33                                       |
+| Service times   | Measured, with a p99 only from 100 spans or more | 18 services have measured times. The preview lists each one beside the registry default | The same. flagd and accounting are wrong (A56) |
+| The client      | At the service with the most root spans          | At frontend-proxy                                                                       | The same                                       |
+| At 1×           | Not predicted                                    | 2.0k rps, a p99 of 3.3 s and 0.1% errors. frontend-proxy and frontend queue             | A p99 of 3,255.2 ms and 0.1% errors            |
+
+**The board and the script agree on each figure, and the code predicted each one but two.** The
+importer chose frontend-proxy as the entry, where the prediction guessed the load generator. And the
+prediction did not see A56: two services emit spans that are not work, and the importer takes them
+as service time. The dashboard of the demo gives the frontend a p99 of 81 ms over five minutes of the
+same run (`testbeds/product-audit/demo-figures.ts`).
+
+**The paste costs memory.** The Chrome renderer of the tab rose from 861 MB to 2,393 MB, at more
+than 100% CPU for about 5 seconds. Then the renderer held 2 GB for a minute. A first paste into a tab that held
+the manifest design left the tab out of reach of the audit, and a new renderer appeared. A second
+paste into a new tab worked. So the audit records the cost and no crash, and step 7 measures the
+limit.
+
+### O2: the board and the dashboard at today's traffic
+
+The audit set the headline rps of the trace design to 8.34, the rate of frontend-proxy on the
+dashboard over 10 minutes. `demo-figures.ts` read the dashboard at 12:51:44, from the server spans
+in Prometheus. The board and `import-trace-file.ts` agree on the design: a p99 of 3.2 s, and 0.1%
+errors. `screens/demo-trace-today-header.png` and `screens/demo-trace-frontend-today.jpg`.
+
+| Service         | Dashboard rate | Dashboard p99 | Board p99  | Waits on flagd | Board against dashboard |
+| --------------- | -------------- | ------------- | ---------- | -------------- | ----------------------- |
+| frontend        | 8.75 /s        | 95.9 ms       | 3,240.9 ms | yes            | ×34                     |
+| checkout        | 0.065 /s       | 1,260.0 ms    | 3,228.2 ms | yes            | ×2.6                    |
+| payment         | 0.063 /s       | 166.0 ms      | 2,337.5 ms | yes            | ×14                     |
+| ad              | 0.246 /s       | 42.4 ms       | 2,355.4 ms | yes            | ×56                     |
+| recommendation  | 0.431 /s       | 49.5 ms       | 2,334.6 ms | yes            | ×47                     |
+| cart            | 1.050 /s       | 14.4 ms       | 2,334.5 ms | yes            | ×162                    |
+| product-catalog | 3.122 /s       | 48.9 ms       | 66.2 ms    | no             | +35%                    |
+| email           | 0.065 /s       | 43.0 ms       | 18.1 ms    | no             | −58%                    |
+| shipping        | 0.193 /s       | 48.4 ms       | 8.3 ms     | no             | −83%                    |
+| quote           | 0.131 /s       | 4.6 ms        | 2.3 ms     | no             | −50%                    |
+| currency        | 0.537 /s       | 2.0 ms        | 0.5 ms     | no             | −75%                    |
+
+**No service that waits on flagd comes within a factor of 2 of the dashboard (A56).** Each one
+inherits the stream time of flagd, because the board adds a synchronous wait on flagd to its own
+work. The frontend does 12.7 ms of own work at p99, and it reads 3.2 s.
+
+**The other services miss the dashboard too, in both directions.** Only product-catalog is near,
+at +35%. The bucket bounds of the dashboard jump from 10 ms to 50 ms, so a dashboard p99 between the
+two is an interpolation. Even so, O2.2 fails on its own terms: no service comes within 10%.
+
+**One correction brings the design near the dashboard, and still not within 10%.** The audit typed
+6 ms over the measured p99 of flagd, the time of its longest evaluation. The p99 of the design fell
+from 3.2 s to 237 ms (`screens/demo-trace-corrected-header.png`). The table gives four nodes after
+the correction.
+
+| Node           | Dashboard p99 | Board p99, after the correction | Board against dashboard |
+| -------------- | ------------- | ------------------------------- | ----------------------- |
+| frontend       | 95.9 ms       | 237 ms                          | ×2.5                    |
+| checkout       | 1,260.0 ms    | 224 ms                          | −82%                    |
+| recommendation | 49.5 ms       | 68.5 ms                         | +38%                    |
+| cart           | 14.4 ms       | 8.2 ms                          | −43%                    |
+
+| Story | Result  | Why                                                                                                                                                           |
+| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O2.1  | partial | The import marks each service time that it measured. The rate goes into the headline rps. No field takes an error rate (A1), and no figure shows its age      |
+| O2.2  | fails   | The board has no place for a figure of the dashboard (A59). By hand, no service comes within 10%, and the callers of flagd miss by a factor of 2 to 162 (A56) |
+| O2.3  | partial | The WHY panel marks the terms that rest on a default. Nothing names the node that adds the most to a difference                                               |
+
+### O3 and O4 on the corrected design
+
+On the trace design at 8.34 rps, with the p99 of flagd set to 6 ms, the audit set 500 ms on the
+recommendation service (O4.1). `screens/demo-trace-recommendation-500.png` and
+`screens/demo-trace-frontend-with-slow-recommendation.png`.
+
+| At 8.34 rps         | Before  | With recommendation at 500 ms |
+| ------------------- | ------- | ----------------------------- |
+| recommendation, p99 | 68.5 ms | 566 ms                        |
+| frontend, p99       | 237 ms  | 579 ms                        |
+| Header, p99         | 237 ms  | 580 ms                        |
+
+**The slow dependency reaches the frontend, as the measured traffic says it must.** The frontend
+calls recommendation for 7% of its requests, which is more than the 1% that a p99 leaves out. So its
+p99 takes the 500 ms of recommendation and the calls behind it.
+
+| Story | Result  | Why                                                                                                                                                                       |
+| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O3.2  | partial | The WHY panel of a node lists where its load came from, row by row, with the identifier of each request type (A29). "What breaks first?" names no request type            |
+| O4.1  | partial | The latency moves the p99 of each caller in the same step. The import gives one request type and no timeouts or retries, so this design cannot show the rest of the story |
+| O4.2  | fails   | No setting gives a node or an edge an error rate (A1). A fallback and a breaker are in the file only (A13)                                                                |
+| O4.3  | partial | The − control removes one replica, and the board solves again (D4.6). No setting puts a node in a zone (D3.7)                                                             |
+
+### O8: a real incident, a slow shipping service
+
+At 15:34:24 the audit set `intlShippingSlowdown` to 5 seconds, in the flag file that flagd reads.
+The shipping service then waits 5 seconds before it answers an order that goes outside the United
+States. One of the 9 people of the load generator lives in Canada, so the delay hits about 11% of
+checkouts. At 15:43:14 the audit set the flag back to off.
+
+| Dashboard, p99 | Before: 5 minutes to 15:33:51 | During: 5 minutes to 15:42:32 |
+| -------------- | ----------------------------- | ----------------------------- |
+| shipping       | 5.8 ms                        | 7,850 ms                      |
+| checkout       | 192 ms                        | 9,250 ms                      |
+| frontend       | 92.3 ms                       | 95.7 ms                       |
+
+No service reported an error. The buckets of the dashboard run from 5,000 ms to 10,000 ms, so both
+p99 figures of the incident are interpolations. The true delay is 5 seconds and the normal work.
+
+**On the board, the audit gave shipping the cause of the incident.** The field clamped 5,000 ms to
+2,000 ms (A62). With that, checkout read a p99 of 3.5 s, and 224 ms again when shipping returned
+to 6 ms (`screens/demo-trace-checkout-incident.png`, `screens/demo-trace-checkout-after-fix.png`).
+The board slows the right node for the right reason, and it cannot state the full delay.
+
+| Story | Result  | Why                                                                                                                                                           |
+| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O8.1  | partial | The board slows checkout through shipping, as production did. The board cannot take the cause at its real size (A62), and nothing saturated in either system  |
+| O8.2  | fails   | The board clamps the cause and does not say so (A62). It has one request type, so it cannot say that the delay hits only the orders outside the United States |
+| O8.3  | holds   | With the cause removed, checkout reads 224 ms again, its value before the incident                                                                            |
+
+### Stories that the code settles before the demo runs
+
+Ten stories need no running demo. The code of the app answers each one.
+
+| Story | Result  | Why                                                                                                                                                                                                                                                                     |
+| ----- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1.3  | fails   | No importer reads Terraform or any other infrastructure code. Phase 8 left Terraform for later                                                                                                                                                                          |
+| O1.5  | fails   | The import form takes one source at a time, and each import makes a new design. Nothing puts a manifest import and a trace import into one design                                                                                                                       |
+| O3.1  | fails   | One slider scales each request type that has a share. No request type has a factor of its own. A share or a fixed rate changes the mix, not the multiplier                                                                                                              |
+| O4.4  | partial | The edge inspector says what the model leaves out on that edge, for example the tripping of a breaker, or the depth and lag of a queue. A node says nothing, and a queue shows a backlog beside no wait (A3)                                                            |
+| O5.1  | partial | Some rules propose a fix with its effect, for example a timeout or a second replica of a store. The rule on the first nodes to saturate, `scale.fixed-fleet-saturated`, has no fix on purpose. Its comment says that a fix would write a ceiling that the tool invented |
+| O5.2  | fails   | No surface lists the nodes with the most capacity that the traffic does not use                                                                                                                                                                                         |
+| O6.2  | fails   | Nothing on the board finds a node by its name. The palette searches the components, not the nodes                                                                                                                                                                       |
+| O6.4  | fails   | Nothing dims the rest of the board around a group, a team or the path of one request type. A group draws a panel, and the rest of the board stays at full strength                                                                                                      |
+| O7.1  | fails   | Each import makes a new scratch design (`createScratchDesignFrom`). No import updates a design, so no import can list what changed                                                                                                                                      |
+| O7.2  | fails   | For the same reason, a new import keeps no figure and no correction of the old design                                                                                                                                                                                   |
+
+### The operator's 26 stories: one result for each
+
+Each story in `JOURNEYS.md` §4 gets one result, except O6.1, which step 7 measures on the stress
+designs. A result cites the section or the observations that decide it.
+
+| Result   | Count | Stories                                                                |
+| -------- | ----- | ---------------------------------------------------------------------- |
+| holds    | 1     | O8.3                                                                   |
+| partial  | 12    | O1.1, O1.2, O1.6, O2.1, O2.3, O3.2, O4.1, O4.3, O4.4, O5.1, O6.3, O8.1 |
+| fails    | 12    | O1.3, O1.4, O1.5, O2.2, O3.1, O4.2, O5.2, O6.2, O6.4, O7.1, O7.2, O8.2 |
+| declined | 0     | —                                                                      |
+| open     | 1     | O6.1, for step 7                                                       |
+
+| Story | Result  | What decides the result                                                                                                                                                                                          |
+| ----- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1.1  | partial | One rendered file becomes a design, with each workload a node and its replicas. The entry, the workload, a store and three edges are wrong, and 35 objects drop with no record (A50 to A53)                      |
+| O1.2  | partial | Each call becomes an edge with a measured fan-out, and each service gets a measured p50 and p99. The import gives no rate and makes each edge synchronous. Two services carry spans that are not work (A56, A57) |
+| O1.3  | fails   | No importer reads infrastructure code                                                                                                                                                                            |
+| O1.4  | fails   | The manifest import lists nothing that it drops (A51). The trace import lists only unknown systems, and a service with no span has no node                                                                       |
+| O1.5  | fails   | Nothing puts two imports into one design                                                                                                                                                                         |
+| O1.6  | partial | The name of a node changes, and an edge can reverse, as on a drawn design. The component cannot change (A54), an emptied field changes nothing (A60), and a typed figure stays "measured" (A61)                  |
+| O2.1  | partial | O2                                                                                                                                                                                                               |
+| O2.2  | fails   | O2 (A56, A59)                                                                                                                                                                                                    |
+| O2.3  | partial | O2                                                                                                                                                                                                               |
+| O3.1  | fails   | One multiplier for each request type that has a share                                                                                                                                                            |
+| O3.2  | partial | O3 and O4                                                                                                                                                                                                        |
+| O4.1  | partial | O3 and O4                                                                                                                                                                                                        |
+| O4.2  | fails   | No error rate on a node or an edge (A1)                                                                                                                                                                          |
+| O4.3  | partial | The − control removes one replica, and no setting names a zone                                                                                                                                                   |
+| O4.4  | partial | An edge says what the model leaves out, and a node does not                                                                                                                                                      |
+| O5.1  | partial | Some rules propose a fix, and the rule on the first nodes to saturate has none                                                                                                                                   |
+| O5.2  | fails   | No surface lists the capacity that the traffic does not use                                                                                                                                                      |
+| O6.1  | open    | Step 7 measures it                                                                                                                                                                                               |
+| O6.2  | fails   | No search finds a node                                                                                                                                                                                           |
+| O6.3  | partial | At the zoom of the frame, the border of a card still shows which nodes saturate. The frame crops at 30 nodes (A55)                                                                                               |
+| O6.4  | fails   | Nothing dims the rest of the board                                                                                                                                                                               |
+| O7.1  | fails   | Each import makes a new design                                                                                                                                                                                   |
+| O7.2  | fails   | Each import makes a new design, so nothing keeps the old figures or corrections                                                                                                                                  |
+| O8.1  | partial | O8                                                                                                                                                                                                               |
+| O8.2  | fails   | O8 (A62)                                                                                                                                                                                                         |
+| O8.3  | holds   | O8                                                                                                                                                                                                               |
+
+## Observations from step 4
+
+| Identifier | Kind       | Severity | Story      | Observation                                                                                              |
+| ---------- | ---------- | -------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| A50        | misleads   | 1        | O1.1, O2.2 | An imported design fails every request at 1×, on a workload that nobody gave                             |
+| A51        | misleads   | 1        | O1.4       | The manifest import drops the collector and 34 other objects, and says nothing                           |
+| A52        | misleads   | 1        | O1.1       | The manifest import makes false edges, points consumers at their broker, and makes each edge synchronous |
+| A53        | misleads   | 1        | O1.1       | The manifest import makes Valkey an App Server                                                           |
+| A54        | cannot say | 2        | O1.6       | The board cannot change the component of a node                                                          |
+| A55        | scale      | 2        | O6.3       | Framing crops the imported demo at 30 nodes                                                              |
+| A56        | misleads   | 1        | O1.2, O2.2 | The trace import takes stream spans and a lag span as service time                                       |
+| A57        | misleads   | 1        | O1.2       | The trace import makes each edge synchronous, and points consumers at their topic                        |
+| A58        | defect     | 3        | O2.1       | A measured figure shows float noise, for example 0.027957999999999997 ms                                 |
+| A59        | cannot say | 2        | O2.2       | The board has no place for a figure of the dashboard, so it cannot show a difference                     |
+| A60        | defect     | 2        | O1.6, O2.1 | An emptied number field keeps its old figure in the design, and nothing returns a figure to its default  |
+| A61        | misleads   | 1        | O2.1       | A figure that the user types over keeps the mark of a measured figure                                    |
+| A62        | cannot say | 2        | O4.1, O8.1 | A service time field accepts 1 to 2,000 ms, and the import and the solver go past both ends              |
+
+**A50. An imported design fails every request at 1×, on a workload that nobody gave.**
+
+- Reproduction: paste the joined manifest set into the import form, and press "Save and open".
+  `screens/demo-import-board.jpg`. `import-manifest-file.ts` gives the same numbers with no board.
+- Expected: at today's traffic, the demo serves its requests. Its load generator sends
+  approximately one task a second.
+- Saw: the header reads 2.0k rps, a p99 of 1.0 s and 100% errors. The form attaches the default
+  workload, 2,000 rps of reads at the client (`createDefaultWorkload`). The client connects to each
+  workload that no other workload names: accounting, fraud-detection, load-generator and
+  opensearch. Each of the four edges carries the full 2,000 rps, so 8,000 rps enter the system. Of
+  the 30 nodes, 12 queue and 9 saturate.
+- Why it matters: O2 starts from this board. The first figure that the operator reads says that
+  their system fails each request, and the system runs.
+
+**A51. The manifest import drops the collector and 34 other objects, and says nothing.**
+
+- Reproduction: the same import. Read the preview before "Save and open".
+- Expected: O1.4 lists each object that the import skipped, with the reason. The Phase 8 record
+  decided the same for an unmapped kind: skip it, and tell the user what the import skipped.
+- Saw: the preview reads "29 nodes, 53 edges." and lists nothing. Of the 92 objects, 35 become
+  neither a node nor an edge. The 35 are the DaemonSet of the collector, 21 ConfigMaps, 5
+  ServiceAccounts, 3 ClusterRoles, 3 ClusterRoleBindings, a Secret and a PodDisruptionBudget.
+- `parseManifests` drops each kind outside Deployments, StatefulSets, Services and Ingresses. Its
+  comment calls the result "silently absent". Only a workload that maps to no component reaches
+  the skip list.
+- The collector is a real service, and each service of the demo sends its telemetry to it. None
+  of those calls reaches the board.
+- Why it matters: `JOURNEYS.md` §4 names this as a reason to stop, an import that "loses services
+  or connections and does not say so".
+
+**A52. The manifest import makes false edges, points consumers at their broker, and makes each
+edge synchronous.**
+
+- Reproduction: the same import, and `import-manifest-file.ts`.
+- Expected: the calls that the compose files of the demo declare, with each publish to Kafka
+  asynchronous.
+- Saw: `grafana → ad` and `opensearch → ad` are false. `inferEdges` makes an edge when any env
+  value of a workload contains the name of a Service. An env value of each of the two contains the
+  letters `ad`. Accounting and fraud detection each name Kafka, so each gets an edge to Kafka,
+  against the direction of the messages. All 53 edges are synchronous, so checkout waits for its
+  publish to Kafka.
+- Why it matters: Kafka on the board has no consumer, so nothing reads what checkout publishes.
+  The publish also adds the time of the broker to the checkout path.
+
+**A53. The manifest import makes Valkey an App Server.**
+
+- Reproduction: the same import. Select `valkey-cart`. `screens/demo-import-valkey-inspector.jpg`.
+- Expected: a Cache or a Key-value store. Valkey is the Redis fork that holds the carts of the
+  demo.
+- Saw: the inspector reads "Compute", with the settings of an App Server. The image hints in
+  `component-mapping.ts` name `redis` and `memcached`, and not `valkey`. Nothing on the node says
+  that the importer guessed.
+- Why it matters: the registry gives a Key-value store and an App Server a different capacity and
+  latency. So the cart path gets the numbers of the wrong component.
+
+**A54. The board cannot change the component of a node.**
+
+- Reproduction: select `valkey-cart`, and open its context menu.
+  `screens/demo-import-context-menu.jpg`.
+- Expected: O1.6 changes the kind of a node with the gestures of a drawn design.
+- Saw: the inspector has no control for the component. The context menu offers Duplicate, Bring
+  to Front, Send to Back, Group, Delete and Add node. `Command` has no op that changes a component.
+  The workaround deletes the node with its name, its edges and its figures. Then the user adds a
+  new component and connects each edge again.
+
+**A55. Framing crops the imported demo at 30 nodes.**
+
+- Reproduction: the imported design. Press "Frame the whole design" or Shift+1, then pan up and
+  down. `screens/demo-import-shift1-cropped.jpg`, `screens/demo-import-above-frame.jpg` and
+  `screens/demo-import-below-frame.jpg`.
+- Expected: O6.3 reads the whole platform at one zoom. The frame shows each node.
+- Saw: after the frame, accounting, fraud-detection, astronomy-db and kafka are above the view,
+  and opensearch is below it. `fitCamera` clamps the zoom to the floor of 0.3 (`camera.ts`). The
+  comment on the floor says that it frames "anything the corpus builds". The largest starter in
+  the corpus has 9 nodes, and the demo has 30.
+- At the zoom of the frame, each card shows only its name. The border of a card still shows which
+  nodes saturate.
+- Why it matters: U5 promises 250 nodes. At 30 nodes, the one control that shows the whole design
+  crops it, and nothing says so.
+
+**A56. The trace import takes stream spans and a lag span as service time.**
+
+- Reproduction: import `otel-demo-traces-window.jsonl`, then select flagd.
+  `screens/demo-trace-flagd-inspector.jpg`. `import-trace-file.ts` prints the same figures.
+- Expected: the service time of flagd is the time of a flag evaluation. The spans of the demo put
+  that under 6 ms, for 1,807 `ResolveBoolean` calls.
+- Saw: flagd carries a measured p99 of 2,161.7 ms from 9,081 spans. Of its spans, 75 are
+  `flagd.evaluation.v1.Service/EventStream`, with a p50 of 2.2 s, and 4 are v2 streams of 600 s
+  each. A server span that holds a stream open is not work, and the importer counts each one
+  (`isOwnWork` in `timing.ts`).
+- Saw: accounting carries a measured p99 of 53,739 ms and a p50 of 510 ms, from 104 spans. Its root
+  span `order-consumed` lasts 13.2 s at p50 and 64.8 s at most. The consumer span that receives an
+  order takes 62 ms at p50, and the work on the database takes under 2 ms at p50.
+- Why it matters: the board reads a p99 of 3.3 s for the design, and flagd reads 2.3 s at 3% of its
+  capacity. The first figure of O2 differs from the dashboard by a factor of 40.
+- The error spreads. Each service that waits on flagd inherits its stream time. At today's traffic,
+  cart reads 2,334.5 ms on the board, where the dashboard reads 14.4 ms (O2).
+
+**A57. The trace import makes each edge synchronous, and points consumers at their topic.**
+
+- Reproduction: the same import, and `import-trace-file.ts`.
+- Expected: O1.2 tells a synchronous request from a message through a broker. The spans say which
+  is which, because each consumer of the demo emits a consumer span.
+- Saw: all 33 edges are synchronous, because `measuredEdge` writes `mode: "sync"` for each. A
+  dependency edge runs from the service of the span to the topic. So `accounting → orders` and
+  `fraud-detection → orders` point from the consumer to the broker, and checkout waits for its
+  publish.
+- A52 is the same result from the manifest import, through a different code path.
+
+**A58. A measured figure shows float noise, for example 0.027957999999999997 ms.**
+
+- Reproduction: the same import. Select flagd. `screens/demo-trace-flagd-inspector.jpg`.
+- Saw: the p50 field of flagd reads `0,027957999999999997`, and the p99 field reads
+  `2161,680834`. The importer divides a duration in nanoseconds to milliseconds (`trace.ts`), then
+  subtracts the time of the children (`timing.ts`), and nothing rounds the result. The inspector
+  shows the value that the importer wrote.
+- Why it matters: 18 significant digits claim a precision that no trace has.
+
+**A59. The board has no place for a figure of the dashboard, so it cannot show a difference.**
+
+- Reproduction: the trace design at 8.34 rps. The traffic panel and the inspector of a node.
+  `screens/demo-trace-today-header.png`.
+- Expected: O2.2 puts the figure of the board next to the figure of the operator, with the
+  difference in percent.
+- Saw: the traffic panel takes the headline rps, the entry and the request types. A node takes a
+  service time. No surface takes a measured p99 of a node or of a request type, or shows a
+  difference. The audit made the O2 table by hand, from `demo-figures.ts` and
+  `import-trace-file.ts`.
+
+**A60. An emptied number field keeps its old figure in the design, and nothing returns a figure to
+its default.**
+
+- Reproduction: the trace design. Select flagd, empty "Service time (p99)", and press Tab.
+  `screens/demo-trace-flagd-p99-emptied.jpg`. Reload the page.
+  `screens/demo-trace-flagd-p99-after-reload.jpg`.
+- Expected: an empty field returns the figure to its default. The help text of the field says that
+  the tail, left alone, tracks the median.
+- Saw: the field shows nothing, and the reading of flagd stays at a p99 of 2.3 s, with 171 ms in
+  queue. After a reload, the field reads `2161,680834` again. `NumberField` returns early on an
+  empty input (`param-field.tsx`), so the design never changes. `unsetParam` exists as a command,
+  and no control in `src/` calls it.
+- The workaround is to type a number, which keeps the mark of a measured figure (A61).
+
+**A61. A figure that the user types over keeps the mark of a measured figure.**
+
+- Reproduction: the trace design. Select flagd, and type 6 in "Service time (p99)".
+  `screens/demo-trace-flagd-typed-measured.png`.
+- Expected: U2 and O2.1 say that each figure states what it rests on. A figure that the user typed
+  rests on the user, not on a trace.
+- Saw: the field reads 6, and its mark still says "measured". `setParam` replaces the value and
+  keeps the `provenance` of the node as it was (`commands.ts`). `unsetParam` keeps it too. Only the
+  two importers set a provenance.
+- Why it matters: after a correction, the board says that a typed figure came from a trace. O2 then
+  compares the dashboard with figures that the board calls measured and that nobody measured.
+
+**A62. A service time field accepts 1 to 2,000 ms, and the import and the solver go past both
+ends.**
+
+- Reproduction: the trace design. Select shipping, and type 5000 in "Service time (p99)".
+  `screens/demo-trace-shipping-p99-clamped.png`.
+- Expected: O8.1 gives the board the cause of an incident, here a delay of 5 seconds on shipping.
+- Saw: after Tab, the field reads 2000, and nothing says why. The App Server declares `min: 1` and
+  `max: 2000` for both service times (`app-server.yaml`), and `NumberField` clamps a typed value to
+  that range.
+- The import does not use the range. It wrote a p50 of 0.028 ms and a p99 of 2,161.7 ms on flagd.
+  The solver accepts any service time from 0 upwards (`SOLVER_FIELD_DOMAIN`). So an imported figure
+  can run in the solve, and the user cannot type the same figure back.
+- Why it matters: the incident of O8 takes 5 seconds, and the board can state at most 2 seconds for
+  it.
+
 ## Steps
 
 1. **Personas and journeys.** Write them, then the product owner reviews them.
@@ -1353,7 +1822,8 @@ again in the same step.
    2026-09-11.
 3. **The decision maker's journeys**, on the two decision pairs. Write the prediction for each
    pair before the board opens. Done on 2026-09-11.
-4. **The operator's journeys**, on the OpenTelemetry demo, which runs on this machine.
+4. **The operator's journeys**, on the OpenTelemetry demo, which runs on this machine. Done on
+   2026-09-12, except O6.1, which step 7 measures.
 5. **The reviewer's journeys**, on a checkout design in a repository. A push to GitHub needs the
    product owner's approval first.
 6. **The pass with no knowledge of the code**, on D1 to D3.
