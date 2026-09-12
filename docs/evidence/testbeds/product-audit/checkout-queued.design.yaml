@@ -1,0 +1,130 @@
+schema: sdc/design@5
+title: "Checkout, payment through a queue"
+nodes:
+  checkout:
+    component: compute.app_server
+    label: Checkout API
+    replicas: 4
+    autoscale:
+      maxReplicas: 16
+  client:
+    component: traffic.client
+    label: Shoppers
+    replicas: 1
+  gateway:
+    component: net.api_gateway
+    label: API gateway
+    replicas: 2
+  orders:
+    component: storage.sql
+    label: Orders
+    replicas: 2
+  provider:
+    component: compute.app_server
+    label: Payment provider
+    replicas: 10
+    params:
+      serviceTimeP50Ms: 300
+      serviceTimeP99Ms: 1200
+  requests:
+    component: queue.broker
+    label: Payment requests
+    replicas: 2
+  worker:
+    component: compute.worker
+    label: Payment worker
+    replicas: 4
+    autoscale:
+      maxReplicas: 20
+edges:
+  checkout-orders:
+    from:
+      node: checkout
+    to:
+      node: orders
+    mode: sync
+    fanout: 1
+  checkout-requests:
+    from:
+      node: checkout
+    to:
+      node: requests
+    mode: async
+    carries:
+      - checkout
+    fanout: 1
+  client-gateway:
+    from:
+      node: client
+    to:
+      node: gateway
+    mode: sync
+    fanout: 1
+  gateway-checkout:
+    from:
+      node: gateway
+    to:
+      node: checkout
+    mode: sync
+    fanout: 1
+  requests-worker:
+    from:
+      node: requests
+    to:
+      node: worker
+    mode: sync
+    fanout: 1
+  worker-orders:
+    from:
+      node: worker
+    to:
+      node: orders
+    mode: sync
+    fanout: 1
+  worker-provider:
+    from:
+      node: worker
+    to:
+      node: provider
+    mode: sync
+    fanout: 1
+    timeoutMs: 2500
+    retry:
+      attempts: 2
+workload:
+  rps: 1000
+  segments:
+    checkout:
+      label: Checkout
+      source: client
+      rate:
+        share: 0.3
+      kind: write
+    status:
+      label: Order status
+      source: client
+      rate:
+        share: 0.7
+      kind: read
+layout:
+  checkout:
+    x: 0
+    "y": 0
+  client:
+    x: -576
+    "y": 0
+  gateway:
+    x: -288
+    "y": 0
+  orders:
+    x: 288
+    "y": 264
+  provider:
+    x: 864
+    "y": -264
+  requests:
+    x: 288
+    "y": -264
+  worker:
+    x: 576
+    "y": -264

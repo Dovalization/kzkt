@@ -7,12 +7,17 @@ audit runs._
 
 The product owner decided the scope on 2026-09-11, and reviewed this plan and the stories in
 `docs/reference/JOURNEYS.md` the same day. Step 2 ended on 2026-09-11. It gave the settings
-tables, the rule table, the coverage matrix, the filler design and 21 observations, A1 to A21.
-Step 3 is next.
+tables, the rule table, the coverage matrix, the filler design and 25 observations, A1 to A25.
 
-The filler design is not on the board yet. A design file enters the app only through a
-repository with a remote, so the repository choice moves from step 5 to step 3. "Still open"
-at the end of this note has the detail.
+Step 3 is running. Option W of the feed pair is on the board, and its figures match the
+prediction. Option R is on the board too, and the board answers the pair the way the prediction did.
+The checkout pair is on the board too, and one figure of the prediction was wrong. Step 3 has 15
+observations so far, A26 to A40.
+
+The product owner chose the repository at step 2, not at step 5. A design file enters the app
+only through a repository with a remote, so the audit needed one early. The repository is
+`Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
+from there.
 
 ## Why now
 
@@ -532,31 +537,45 @@ exists for. The headline errors are 0.0%, and the cost is 40.5 units.
 `breaker.would-be-tripping` does not fire on the filler, because its breaker edge times out
 less than 20% of the time. The checkout pair and probe R cover that rule.
 
+**On the board, the filler agrees with the CLI.** It opens from `Dovalization/kzkt-audit`, and
+its Issues panel shows the same 13 findings from the same 9 rules as `kzkt check`. So for one
+design, the check and the board give the same result, which R5.2 asks for. The board check also
+found four observations:
+
+- The file has no layout, so it opens as one row (A24).
+- After an arrange, the group panels draw around nodes that are not their members (A22).
+- The traffic panel rounds two shares (A23).
+- The header puts a label beside the wrong request type (A25).
+
 ## Observations from step 2
 
-| Id  | Kind       | Severity | Story                  | Observation                                                                       |
-| --- | ---------- | -------- | ---------------------- | --------------------------------------------------------------------------------- |
-| A1  | cannot say | 1        | D1.6, D3.5, O2.1, O4.2 | No setting states a throughput, an error rate, an instance size or a hard limit   |
-| A2  | misleads   | 1        | D3.1, O2.2             | A stated service time does not move the throughput ceiling                        |
-| A3  | misleads   | 1        | D3.2, O4.1             | A full thread pool or connection pool changes only the status                     |
-| A4  | misleads   | 1        | D5.1                   | The advice of `service.blocked-not-busy` is wrong where its finding fires         |
-| A5  | misleads   | 1        | D3.2                   | Stream partitions do not limit consumers, and their help says they do             |
-| A6  | misleads   | 1        | D3.1                   | The Object Store charges a write at the read limit, and more prefixes do not help |
-| A7  | misleads   | 1        | D3.1                   | Cold Storage charges an archive write as a restore, and replicas grow its quota   |
-| A8  | misleads   | 1        | D3.2                   | The maximum depth of a queue changes no loss, and its help says it does           |
-| A9  | misleads   | 1        | D1.5                   | The partitioning strategy of the NoSQL Store reaches no number                    |
-| A10 | misleads   | 1        | D5.1                   | Two single-instance rules fire on managed services                                |
-| A11 | misleads   | 1        | D5.1                   | `network.cross-zone-sync-call` fires inside one trust zone                        |
-| A12 | misleads   | 1        | D3.2                   | A queue with no consumer reads healthy                                            |
-| A13 | cannot say | 2        | D1.4, D5.4             | The edge inspector cannot set `awaited`, a breaker, a fallback, backoff or jitter |
-| A14 | cannot say | 2        | O2.1                   | A user cannot mark a figure as measured                                           |
-| A15 | cannot say | 2        | D3.5                   | A mesh sidecar cannot follow the replicas of its service                          |
-| A16 | defect     | 2        | R5.2                   | `kzkt fmt --check <path>` rewrites the file and exits 0                           |
-| A17 | defect     | 2        | D3.3                   | The Cold Storage card shows neither its latency nor its ceiling                   |
-| A18 | defect     | 3        | D1.1                   | The client inspector shows a backlog and an autoscaler                            |
-| A19 | friction   | 3        | D5.1                   | `network.cross-zone-sync-call` still fires after the user prices the hop          |
-| A20 | friction   | 3        | D5.1                   | Four cases where a developer expects a warning have no rule                       |
-| A21 | vocabulary | 3        | D1.5                   | "Replicas" means five different things, with one control                          |
+| Identifier | Kind       | Severity | Story                  | Observation                                                                       |
+| ---------- | ---------- | -------- | ---------------------- | --------------------------------------------------------------------------------- |
+| A1         | cannot say | 1        | D1.6, D3.5, O2.1, O4.2 | No setting states a throughput, an error rate, an instance size or a hard limit   |
+| A2         | misleads   | 1        | D3.1, O2.2             | A stated service time does not move the throughput ceiling                        |
+| A3         | misleads   | 1        | D3.2, O4.1             | A full thread pool or connection pool changes only the status                     |
+| A4         | misleads   | 1        | D5.1                   | The advice of `service.blocked-not-busy` is wrong where its finding fires         |
+| A5         | misleads   | 1        | D3.2                   | Stream partitions do not limit consumers, and their help says they do             |
+| A6         | misleads   | 1        | D3.1                   | The Object Store charges a write at the read limit, and more prefixes do not help |
+| A7         | misleads   | 1        | D3.1                   | Cold Storage charges an archive write as a restore, and replicas grow its quota   |
+| A8         | misleads   | 1        | D3.2                   | The maximum depth of a queue changes no loss, and its help says it does           |
+| A9         | misleads   | 1        | D1.5                   | The partitioning strategy of the NoSQL Store reaches no number                    |
+| A10        | misleads   | 1        | D5.1                   | Two single-instance rules fire on managed services                                |
+| A11        | misleads   | 1        | D5.1                   | `network.cross-zone-sync-call` fires inside one trust zone                        |
+| A12        | misleads   | 1        | D3.2                   | A queue with no consumer reads healthy                                            |
+| A13        | cannot say | 2        | D1.4, D5.4             | The edge inspector cannot set `awaited`, a breaker, a fallback, backoff or jitter |
+| A14        | cannot say | 2        | O2.1                   | A user cannot mark a figure as measured                                           |
+| A15        | cannot say | 2        | D3.5                   | A mesh sidecar cannot follow the replicas of its service                          |
+| A16        | defect     | 2        | R5.2                   | `kzkt fmt --check <path>` rewrites the file and exits 0                           |
+| A17        | defect     | 2        | D3.3                   | The Cold Storage card shows neither its latency nor its ceiling                   |
+| A18        | defect     | 3        | D1.1                   | The client inspector shows a backlog and an autoscaler                            |
+| A19        | friction   | 3        | D5.1                   | `network.cross-zone-sync-call` still fires after the user prices the hop          |
+| A20        | friction   | 3        | D5.1                   | Four cases where a developer expects a warning have no rule                       |
+| A21        | vocabulary | 3        | D1.5                   | "Replicas" means five different things, with one control                          |
+| A22        | defect     | 2        | O6.4, R6.1             | A group panel draws around nodes that are not its members                         |
+| A23        | misleads   | 1        | D2.1, D2.2             | The workload panel rounds a share to a whole percent                              |
+| A24        | friction   | 3        | R1.3                   | A design file with no layout opens as one row                                     |
+| A25        | friction   | 3        | D2.3                   | The header's "fixed" label sits beside the wrong request type                     |
 
 **A1. No setting states a throughput, an error rate, an instance size or a hard limit.**
 
@@ -722,8 +741,7 @@ less than 20% of the time. The checkout pair and probe R cover that rule.
 - Saw: the card has no p99 row. `node-figures.ts` hides the p99 of a component whose ceiling
   comes from its slots, and the datastore list has no "held" row to replace it. At 2,000 rps
   the card reads "Saturated >999%", and the 17 minutes show only on the client. The WHY panel
-  reads "rpsPerReplica 0 rps", because the formatter rounds 0.36 to 0. Two caveats refer to "the
-  figure below" and "the concurrency below", and the inspector shows neither.
+  reads "rpsPerReplica 0 rps", because the formatter rounds 0.36 to 0. A33 has the two caveats that refer to figures below them.
 
 **A18. The client inspector shows a backlog and an autoscaler.**
 
@@ -760,6 +778,43 @@ less than 20% of the time. The checkout pair and probe R cover that rule.
   - a share of a quota, for Cold Storage
 - A6, A7 and A10 come from the same mismatch.
 
+**A22. A group panel draws around nodes that are not its members.**
+
+- Reproduction: open `filler` from `Dovalization/kzkt-audit`, arrange it, and fit the board.
+  `screens/filler-arranged.jpg`.
+- Expected: the acceptance of Phase 6 says that the members of a group read as belonging to it.
+- Saw: a panel is the box around its members, and arrange places cards by flow, not by group.
+  So "Internal network" draws around the client, the CDN and the API gateway, and none of them
+  is a member. "Edge" draws around Notifications. A node in two groups sits under two panels
+  that cross. At the zoom that fits the board, no panel shows its name. The group inspector
+  lists the members correctly.
+- Why it matters: `network.cross-zone-sync-call` fires between the client and the CDN, and the
+  board draws both of them inside one trust zone.
+
+**A23. The workload panel rounds a share to a whole percent.**
+
+- Reproduction: open the traffic panel on the filler.
+- Expected: Presence is 0.5% and Upload is 3.5%, as the file says.
+- Saw: Presence reads "1" and Upload reads "4", so the shares on screen add to 101%. The header
+  reads 25 and 175 requests a second, which are the true 0.5% and 3.5% of 5,000.
+  `workload-panel.tsx` rounds the share with `Math.round`. `edge-panel.tsx` names the same loss
+  for a three-way split, and it rounds its own shares to two places.
+
+**A24. A design file with no layout opens as one row.**
+
+- Reproduction: open `filler` from the repository before any arrange. `screens/filler-one-row.png`.
+- Expected: a board that a user can read. `FORMAT.md` §6 lets a reader place a node with no
+  layout "however it likes". Both importers run the layered layout before they open a design.
+- Saw: 18 cards in one row, seven group panels over each other, and edges that cross the whole
+  width. One arrange makes the board readable.
+
+**A25. The header's "fixed" label sits beside the wrong request type.**
+
+- Reproduction: the header of the filler. `screens/header-fixed-label.png`.
+- Saw: the header reads "0 fixed 1.4k 175". The label "fixed" belongs to Restore, which is the 0.
+  It sits next to Search, which is the 1.4k. The fixed rate of Restore, 0.05 a second, reads
+  "0". A17 has the same rounding on the ceiling of Cold Storage.
+
 **Known limits that step 2 saw and did not report again:**
 
 - No clock. A breaker cannot trip, and a backlog cannot drain (`MODEL.md` §7).
@@ -770,6 +825,357 @@ less than 20% of the time. The checkout pair and probe R cover that rule.
 - The hit rate is a figure that the user gives (`cache.yaml`).
 - The loss of an unawaited publish stays out of the headline. `async.silent-loss` says it
   instead (§7).
+
+## Step 3: the decision maker, on the two decision pairs
+
+### The feed pair: the prediction, written before the board opened
+
+**The question** is the one in `JOURNEYS.md` §3: "Fan-out on write or on read for the home feed?"
+Both options run one workload. At peak, 10,000 requests a second arrive: 98% are timeline reads
+and 2% are posts. A post reaches 150 followers on average, and a reader follows 150 accounts on
+average.
+
+**Option W, fan-out on write.** A post goes to the post store and to an event stream. Workers read
+the followers of the author, and write the post into the timeline of each follower. A timeline
+read is one read from the key-value store that holds the timelines.
+
+| Node            | Component       | Replicas | Settings                                                   |
+| --------------- | --------------- | -------- | ---------------------------------------------------------- |
+| Load balancer   | Load Balancer   | 2        | —                                                          |
+| Timeline API    | App Server      | 4        | Autoscaler, ceiling 16. Timeout of 100 ms to the timelines |
+| Timelines       | Key-value store | 6        | 3 partitions                                               |
+| Post API        | App Server      | 2        | Timeout of 200 ms to the posts. Asynchronous to the log    |
+| Posts           | SQL Store       | 2        | —                                                          |
+| Post log        | Event Stream    | 3        | —                                                          |
+| Fan-out workers | Worker          | 4        | Autoscaler, ceiling 20. Fan-out of 150 to the timelines    |
+| Follows         | NoSQL Store     | 3        | —                                                          |
+
+**Option R, fan-out on read.** A post goes to one store, with a shard for each group of authors. A
+timeline read gets the list of followed accounts. Then it reads the recent posts of each one
+through a cache.
+
+| Node            | Component     | Replicas | Settings                                            |
+| --------------- | ------------- | -------- | --------------------------------------------------- |
+| Load balancer   | Load Balancer | 2        | —                                                   |
+| Timeline API    | App Server    | 4        | Autoscaler, ceiling 16. Fan-out of 150 to the cache |
+| Follows         | NoSQL Store   | 3        | —                                                   |
+| Recent posts    | Cache         | 3        | Hit rate 0.9. The misses go to the posts by author  |
+| Posts by author | NoSQL Store   | 6        | 6 shards                                            |
+| Post API        | App Server    | 2        | —                                                   |
+
+**The prediction, 2026-09-11.** The audit did this arithmetic on the registry defaults before the
+board opened on either option.
+
+|                      | Option W                                                                                   | Option R, as drawn                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Holds 10,000 rps     | Yes                                                                                        | No. Almost every timeline read fails                                |
+| First to give way    | Timelines, at 6×. The Timeline API reaches its ceiling of 16 replicas on the same rung     | Recent posts, at 1×                                                 |
+| Why                  | At 6×, 1,200 posts a second make 180,000 timeline writes, and each write lands on 2 copies | Each read makes 150 cache reads: 1.47 million a second, for 150,000 |
+| Findings at 1×       | None                                                                                       | `fanout.into-loaded-dependency`, `sync.no-timeout-into-saturated`   |
+| Findings at 4×       | `fanout.into-loaded-dependency`, with the timelines at 93%                                 | —                                                                   |
+| Headline p50 and p99 | 26 ms and 117 ms, from the posts                                                           | —                                                                   |
+| Cost at 1×           | 33 units                                                                                   | 35 units                                                            |
+
+The headline figures of option W come from the posts, because the headline takes the largest
+value of the request types.
+
+**To hold the peak, option R needs at least 31 cache replicas and 14 post-store replicas.** With
+32 and 14, it costs 103 units at 1×, three times as much as option W at the same traffic. Option
+R then gives way at 1.5×, and option W holds to 4×. So the audit predicts that option W is the
+answer, and that the board says so.
+
+### The feed pair: option W on the board matches the prediction
+
+The audit built option W by hand, in `Dovalization/kzkt-audit` as
+`home-feed-fan-out-on-write.design.yaml`. It used the palette, the pull from a port and the
+inspector, and it typed no file. The app committed and pushed the design as `0654f43`.
+`testbeds/product-audit/solve-design-file.ts` solves the same file with no board.
+
+| Figure             | Predicted                                                | On the board                                                                    | The same file, with no board |
+| ------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------- |
+| Timeline API at 1× | 5 replicas, 65%                                          | 5 replicas, 65%                                                                 | 5 replicas, 65.3%            |
+| Timelines at 1×    | 23%                                                      | 23%                                                                             | 23.3%                        |
+| Headline p99 at 1× | 117 ms                                                   | 117 ms                                                                          | 117.0 ms                     |
+| Headline p50 at 1× | 26 ms                                                    | Not on the board (A28)                                                          | 26.0 ms                      |
+| Cost at 1×         | 33 units                                                 | Not on the board as a total (A27)                                               | 33.20 units                  |
+| Findings at 1×     | None                                                     | None                                                                            | None                         |
+| At 4×              | Timelines at 93%, and `fanout.into-loaded-dependency`    | Timelines at 93%, the Timeline API at 16 replicas and 82%, and the same finding | —                            |
+| First to give way  | Timelines at 6×, 135%. The Timeline API on the same rung | Timelines at 6×, 135%. The Timeline API at 6×, 123%                             | —                            |
+| Next               | The load balancer and the posts at 12×                   | The Load Balancer saturates at 12×. The posts start to shed at 12×              | —                            |
+
+**Each figure matches the prediction.** On option W, the board reasons correctly on the registry
+defaults, which is the claim that the decision maker tests. The board does not show two of the
+predicted figures: the headline p50 and the cost of the design. The solve of the same file gives
+both, and both match.
+
+The headline takes its p50 and its p99 from the posts, as predicted. The timeline reads have a
+p50 of 15.0 ms and a p99 of 57.1 ms. The posts have 26.0 ms and 117.0 ms. The board shows only
+the 117 ms.
+
+### The feed pair: option R, and the answer to the question
+
+There is no copy of a design in the app, so the audit made option R on a branch of option W,
+`fan-out-on-read` (A37). It changed the title, deleted the four nodes of the write path, and
+added the cache and the posts by author by hand. The app committed it as `8a9fee2`, as drawn.
+Then the audit gave the cache 32 replicas and the posts by author 14, and the app committed that
+as `85f040e`.
+
+| Figure                    | Predicted                             | On the board                                        | The same file, with no board |
+| ------------------------- | ------------------------------------- | --------------------------------------------------- | ---------------------------- |
+| As drawn: recent posts    | 980%, and the first to give way at 1× | 980%, 1.5M of 150k rps, the first to give way at 1× | 980.0%                       |
+| As drawn: headline errors | Almost every timeline read fails      | 98%                                                 | 98.0%                        |
+| As drawn: findings        | The two predicted                     | The two predicted, and `cache.on-write-path` (A34)  | The same three               |
+| As drawn: cost            | 35 units                              | Not on the board (A27)                              | 35.05 units                  |
+| Sized: recent posts       | 32 replicas, 92%                      | 32 replicas, 92%                                    | 91.9%                        |
+| Sized: posts by author    | 14 replicas, 87.5%                    | 14 replicas, 88%                                    | 87.8%                        |
+| Sized: first to give way  | Recent posts, at 1.5×                 | Recent posts at 1.5×, 138%. Posts by author at 1.5× | —                            |
+| Sized: cost               | 103 units                             | Not on the board (A27)                              | 102.90 units                 |
+
+**The board answers the question the way the prediction did.** Option W holds to 4× at 33 units.
+Option R needs 32 cache replicas and 14 store replicas to hold 1×. It then costs 103 units, three
+times as much, and it gives way at 1.5×. Each figure that the board shows matches the
+prediction. The only surprise is a false finding, A34.
+
+What the board does not do is compare the two. The audit read each option on its own branch, and
+added up the costs with the solve of each file (A27, A37).
+
+### The checkout pair: the prediction, written before the board opened
+
+**The question** is the last one in `JOURNEYS.md` §3: "Call the payment provider synchronously,
+or through a queue?" Both options run one workload. At peak, 1,000 requests a second arrive:
+30% are checkouts, which write, and 70% are order status reads.
+
+**No component models a payment provider**, which A1 records. Both options use the same stand-in
+instead. The stand-in is an App Server with a service time of 300 ms at p50 and 1,200 ms at
+p99. The stand-in has 10 replicas, so its threads are not the limit. Its 10 units of cost are not a real price.
+
+| Node             | Option S, synchronous                                        | Option Q, through a queue                                  |
+| ---------------- | ------------------------------------------------------------ | ---------------------------------------------------------- |
+| API gateway      | API Gateway, 2 replicas                                      | The same                                                   |
+| Checkout API     | App Server, 4 replicas, autoscaler ceiling 16                | The same                                                   |
+| Orders           | SQL Store, 2 replicas. The checkout writes, the status reads | The same, and the payment worker writes the payment status |
+| Payments         | App Server, 2 replicas, called with a timeout of 3,000 ms    | —                                                          |
+| Payment requests | —                                                            | Message Queue, 2 replicas, asynchronous from the checkout  |
+| Payment worker   | —                                                            | Worker, 4 replicas, autoscaler ceiling 20                  |
+| Provider         | The stand-in. Timeout 2,500 ms, 2 attempts                   | The same, called by the worker                             |
+
+**The prediction, 2026-09-11.** The audit did this arithmetic on the registry defaults before the
+board opened on either option. A real system and the model differ on one point, which A3 records:
+a full thread pool. The table gives both where they differ.
+
+|                       | Option S                                                                                                                            | Option Q                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Holds 1,000 rps       | Yes                                                                                                                                 | Yes                                                                                                            |
+| Checkout p50 and p99  | 330 ms and 1,310 ms. The provider is on the path                                                                                    | 30 ms and 129 ms. The provider is off the path                                                                 |
+| Order status p50, p99 | 24 ms and 97 ms                                                                                                                     | The same                                                                                                       |
+| Orders at 1×          | 24%                                                                                                                                 | 39%, because each payment writes its status back                                                               |
+| First to give way     | Payments. Its 256 threads wait 372 ms each, so they fill at 2.3×. A real system then times out, and the board shows "Waiting" at 3× | Orders, at 3×, 116%. The payment worker also fills its 256 threads at 2.0×, and the board shows it at 2× or 3× |
+| Next                  | Orders at 4×, 95%, shedding. The Checkout API fills its threads at 3.9×, and the board shows it at 4×                               | —                                                                                                              |
+| Findings at 1×        | None                                                                                                                                | None                                                                                                           |
+| Findings at 3×        | `service.blocked-not-busy` on Payments                                                                                              | `service.blocked-not-busy` on the worker. `sync.no-timeout-into-saturated` on both edges into orders           |
+| Cost at 1×            | 20.7 units, 10 of them for the stand-in                                                                                             | 24.7 units, 10 of them for the stand-in                                                                        |
+
+So the audit predicts that both options hold the peak, and that option Q answers a checkout ten
+times faster. Option Q moves load onto the orders store, which gives way one rung earlier.
+
+The two options are files, `checkout-sync.design.yaml` and `checkout-queued.design.yaml`. They are
+in `Dovalization/kzkt-audit` and in `docs/evidence/testbeds/product-audit/`.
+
+### The checkout pair: on the board, and the one figure the prediction got wrong
+
+The audit wrote both options as files, pushed them as `d088f7f`, and opened each one on the board.
+
+| Figure                   | Predicted                                  | On the board                                              | The same file, with no board     |
+| ------------------------ | ------------------------------------------ | --------------------------------------------------------- | -------------------------------- |
+| S: checkout p50 and p99  | 330 ms and 1,310 ms                        | p99 1.3 s. No p50 (A28)                                   | 330.4 ms and 1,307.3 ms          |
+| S: orders at 1×          | 24%                                        | 24%                                                       | —                                |
+| S: first to give way     | Payments at 3×, "Waiting"                  | Payments starts queueing at 3×, 15%                       | `service.blocked-not-busy` at 3× |
+| S: next                  | Orders at 4×, 95%. The Checkout API at 4×  | Orders starts shedding at 4×, 95%. The Checkout API at 4× | 5.4% errors at 4×                |
+| S: the provider stand-in | Its threads fill at 12×                    | Starts queueing at 12×                                    | —                                |
+| Q: checkout p50 and p99  | 30 ms and 129 ms                           | p99 129 ms. No p50 (A28)                                  | 30.0 ms and 129.0 ms             |
+| Q: orders at 1×          | 39%                                        | 39%                                                       | —                                |
+| Q: first to give way     | Orders at 3×, 116%. The worker at 2× or 3× | Orders saturates at 3×, 116%. The worker at 3×            | 22.6% errors at 3×               |
+| Q: the Checkout API      | Its threads never fill below 16×           | Starts queueing at 3×, 25%                                | —                                |
+| Cost at 1×               | S 20.7 units, Q 24.7 units                 | Not on the board (A27)                                    | 20.70 and 24.70 units            |
+| Findings at 1×           | None on either                             | None on either                                            | None on either                   |
+
+**The prediction was wrong on one figure, and the board was right.** At 3× in option Q, the
+orders store saturates and its latency rises to its full queue. The Checkout API waits on orders,
+so its threads hold each request longer and fill at 3×. The arithmetic on paper counted the
+threads of the Checkout API at the latency of a healthy store. The board exists to show that cascade, and the audit missed it.
+
+**The board answers the question the way the prediction did.** Both options hold 1,000 rps.
+Option Q answers a checkout ten times faster, at 20% more cost. Option Q gives way one rung earlier, on the orders store, because each payment writes its status back. The decision maker learns what
+to size next in each option: the payments threads in S, and the orders store in Q.
+
+## Observations from step 3
+
+| Identifier | Kind       | Severity | Story      | Observation                                                                            |
+| ---------- | ---------- | -------- | ---------- | -------------------------------------------------------------------------------------- |
+| A26        | misleads   | 1        | D3.1       | "Holds to 6×" names the rung where the design gives way                                |
+| A27        | friction   | 2        | D4.5       | The board shows no cost for the whole design                                           |
+| A28        | friction   | 2        | D3.3       | The header shows one p99, and no p50 or latency for a request type                     |
+| A29        | vocabulary | 3        | D2.2, D3.4 | The derivation names a request type by its identifier                                  |
+| A30        | vocabulary | 3        | D1.2       | The new-design dialog describes the file format from before `@2`                       |
+| A31        | friction   | 3        | D1.4       | A pull from a port does not put the card where the pull ends                           |
+| A32        | friction   | 3        | D1.2       | The inspector keeps its scroll position when the selection changes                     |
+| A33        | vocabulary | 3        | D1.5       | Caveats refer to figures "below" them, and the inspector shows none below them         |
+| A34        | misleads   | 1        | D5.1       | `cache.on-write-path` fires on an edge that no write reaches                           |
+| A35        | defect     | 2        | R3.2       | The draft commit message lists changes that the parent commit already has              |
+| A36        | friction   | 3        | D3.5       | The card changes replicas one at a time                                                |
+| A37        | friction   | 2        | D4.1, D4.3 | The app has no copy of a design, and no comparison of two options                      |
+| A38        | defect     | 2        | R1.3       | The client of a new design has no saved position, so a reload can move it under a card |
+| A39        | friction   | 2        | R1.3       | A design that another person pushed is not in the app until a design opens and syncs   |
+| A40        | misleads   | 1        | D3.2, D3.3 | A queue or a stream shows the latency of its consumer as its own p99                   |
+
+**A26. "Holds to 6×" names the rung where the design gives way.**
+
+- Reproduction: option W. Open the traffic panel and press "What breaks first?".
+  `screens/feed-w-breaking-points.png`.
+- Expected: the design holds at 4× and gives way at 6×. So the summary says 4×, or it says that
+  the design gives way at 6×.
+- Saw: the summary reads "Holds to 6×". The rows under it say that Timelines saturates at 6×, at
+  135%, and that the Timeline API saturates at 123%. `headroom.tsx` writes "Holds to" before the
+  first rung where a node gives way.
+- Why it matters: a decision maker copies "holds to 6×" into a design document. It claims one
+  rung more than the model says.
+- Option R shows the same wording at its worst. As drawn, it reads "Holds to 1×" with 98% of
+  the requests failing at 1× (`screens/feed-r-breaking-points.png`).
+
+**A27. The board shows no cost for the whole design.**
+
+- Reproduction: option W. The header, the inspector and the traffic panel.
+  `screens/header-p99-only.png`.
+- Expected: D4.5 asks for the cost of each option at the same traffic.
+- Saw: each node shows its own cost in the inspector. No surface shows the sum, so the user adds
+  nine figures by hand. The solver gives the sum in `SolveResult.system.costUnits`, and only the
+  scenario log shows it.
+
+**A28. The header shows one p99, and no p50 or latency for a request type.**
+
+- Reproduction: option W. `screens/header-p99-only.png`. The solve of the same file.
+- Expected: D3.3 asks for the p50 and the p99 of each request type.
+- Saw: the header shows one p99, the largest of the request types. On option W that is the p99
+  of the posts, which are 2% of the traffic. The timeline reads have a p99 of 57.1 ms, and nothing
+  on the board says so. No surface shows a p50 for the design or for a request type. An edge
+  shows the p50 and the p99 that its caller waits, which is the workaround.
+
+**A29. The derivation names a request type by its identifier.**
+
+- Reproduction: option W. The WHY panels of Timelines and Follows.
+  `screens/segment-identifier-in-derivation.png`.
+- Saw: "Where it came from" lists "segment-1" and "default". The user named the two request types
+  "Posts" and "Timeline reads", and the traffic panel made the two identifiers. `derivation-panel.tsx`
+  prints `segmentId` and does not look up the label.
+
+**A30. The new-design dialog describes the file format from before `@2`.**
+
+- Reproduction: "New design" in `Dovalization/kzkt-audit`. `screens/new-design-dialog.png`.
+- Saw: "Committed to main as home-feed-fan-out-on-write.design.yaml, beside its layout and
+  workload." From `@2`, the layout and the workload are inside that one file (`FORMAT.md` §1).
+
+**A31. A pull from a port does not put the card where the pull ends.**
+
+- Reproduction: select a card, pull from a port to an empty place, and choose a component.
+  `screens/palette-carry.jpg`.
+- Expected: PLACEMENT N2 says that the board "puts it where I let go".
+- Saw: the palette opens at the end of the pull. Then the chosen card follows the pointer, and
+  the next click puts it down. ADR-038 made each placement from the palette a carry. PLACEMENT
+  §9 lists N2 as fixed, and it does not name this difference.
+
+**A32. The inspector keeps its scroll position when the selection changes.**
+
+- Reproduction: scroll the inspector of Timelines down to its derivation, then click Posts.
+  `screens/inspector-keeps-scroll.jpg`.
+- Saw: the inspector of Posts opens at the same scroll, so its name, its fleet and its readings
+  are above the view. During the build, the audit typed a name into a field that was not on
+  screen, and the name went nowhere.
+
+**A33. Caveats refer to figures "below" them, and the inspector shows none below them.**
+
+- Reproduction: the inspectors of Cold Storage and the SQL Store.
+  `screens/inspector-keeps-scroll.jpg` shows the SQL Store.
+- Saw: the caveats are the last section of the inspector. The SQL Store says that "the extra
+  latency below" pays for joins. Cold Storage says "the figure below is MINUTES" and "the
+  concurrency below is a quota". The figures that they refer to are above them, or not in the
+  inspector at all. A contributor wrote each caveat for the YAML file, where the capacity block comes
+  after it.
+
+**A34. `cache.on-write-path` fires on an edge that no write reaches.**
+
+- Reproduction: option R, as drawn and as sized. The Issues panel, and the solve of the same file.
+  `screens/feed-r-issues.jpg`.
+- Expected: no warning. Only timeline reads reach the Timeline API, so the edge into the cache
+  carries no write. Its inspector says that it carries 1.5M rps of timeline reads.
+- Saw: the rule says "This edge carries write traffic into a cache". `carriesKind` in
+  `predicates.ts` reads an edge with no `carries` as one that carries each request type in the
+  workload. So the posts count, although none of them reach it.
+- ADR-033: "A rule that fires on a configuration with no consequence is a defect." Its own example
+  is this rule, on a write at a share of 0.
+
+**A35. The draft commit message lists changes that the parent commit already has.**
+
+- Reproduction: commit option W on `main`, make a branch, change it, and open the commit form.
+  `screens/commit-draft-96-changes.png`.
+- Expected: the message describes the change in the commit, which R3 asks a reviewer to read.
+- Saw: the first commit on the branch, `8a9fee2`, is "59 changes". Its body starts with "added Load
+  Balancer" and the other 40 changes that `main` already has as `0654f43`. The next commit,
+  `85f040e`, is "96 changes" with 98 lines of body, and its diff changes two numbers. Each click
+  on "+" is a change of its own. The subject is `${lines.length} changes` whenever there is more
+  than one line (`commit-message.ts`).
+
+**A36. The card changes replicas one at a time.**
+
+- Reproduction: size option R. The cache goes from 3 to 32 replicas, and the store from 6 to 14.
+- Saw: 37 clicks on "+". The inspector has no replica field, and the card has no field to type
+  into.
+
+**A37. The app has no copy of a design, and no comparison of two options.**
+
+- Reproduction: the feed pair.
+- Expected: D4.1 copies an option under its own name. D4.3 puts the figures of two options side by
+  side.
+- Saw: the app offers a branch, which copies the whole repository. The file keeps its path, so
+  the two options are one design on two branches. No surface shows the figures of two branches
+  together. Each branch holds its own copy of the workload, so D4.2 has no check either. The
+  audit switched branches and wrote the figures down.
+
+**A38. The client of a new design has no saved position, so a reload can move it under a card.**
+
+- Reproduction: create a design, build on it, commit, and open it again. Here the audit switched
+  from the branch back to `main`. `screens/client-under-load-balancer.png`.
+- Expected: each card stays where the user left it (PLACEMENT N1).
+- Saw: the client sits under the Load Balancer. `createSeedDesign` writes no `layout` entry for the
+  client, so the board places it with `fallbackPosition(index)`. The index is the place of the
+  client in the node list, and the file sorts that list by identifier. So the client moves from
+  the first place to the second, 240 units to the right, where the Load Balancer is.
+- ADR-038 refuses an overlap at the gesture. This overlap arrives with no gesture.
+
+**A39. A design that another person pushed is not in the app until a design opens and syncs.**
+
+- Reproduction: push a design to `Dovalization/kzkt-audit` from outside the app, here `d088f7f`
+  with the two checkout files. Open the repository in the app, and open the link to one of them.
+  `screens/sync-took-newer-version.jpg`.
+- Expected: R1.3 says that a link to a design opens it for each member of the team who can read
+  the repository.
+- Saw: the repository page lists only the two older designs. The link to `checkout-sync` says
+  "Dovalization/kzkt-audit has no design called checkout-sync on this branch". It suggests that the design is on another branch, or that the link is old. The repository page has no control
+  to fetch. The audit opened another design and pressed "Check main against the repository",
+  which said "Took the repository's newer version". After that, the link worked.
+
+**A40. A queue or a stream shows the latency of its consumer as its own p99.**
+
+- Reproduction: option Q of the checkout pair, and option W of the feed pair.
+  `screens/checkout-q-board.jpg`.
+- Expected: a broker accepts a message and does not wait for its consumer. So the p99 of a
+  queue is the time to accept a message, or the time that a message waits. The registry gives
+  15 ms to accept one.
+- Saw: the Payment requests card reads a p99 of 1.4 seconds. The figure is the work of the
+  payment worker and the provider. The worker card shows the same wait in its Waiting row, at
+  1.2 seconds. The Post log of option W reads 256 ms, although an append takes 18 ms to finish.
+  The edge from a queue or a stream to its consumer starts synchronous, because the consumer
+  declares no inbound mode. So the solver adds the consumer to the latency of the queue.
+- Why it matters: an operator who reads 1.4 s on a queue looks for a backlog that is not there.
 
 ## Steps
 
@@ -804,10 +1210,10 @@ less than 20% of the time. The checkout pair and probe R cover that rule.
   `development`, on purpose. A production build needs a GitHub OAuth app whose callback URL
   matches the port that the build runs on. Another option is a signed-in session that Playwright
   can reuse. Decide at step 7.
-- **A GitHub repository for the reviewer, now needed at step 3.** Step 5 pushes to a real
-  remote, so the product owner chooses the repository. Step 2 found that the choice cannot wait
-  for step 5. The plan builds every design after the first one "as files", and the filler design
-  is a file too.
+- **Two copies of each audit design.** `Dovalization/kzkt-audit` holds the designs that the
+  app opens, and `docs/evidence/testbeds/product-audit/` holds their source. A change to one
+  copy goes to the other in the same step. The GitHub App `kzkt-dev` has access to the
+  repository from 2026-09-11.
 - **A design file enters the app only through a repository with a remote.** The import form
   reads manifests and traces. Nothing reads a `.design.yaml` from the disk. On 2026-09-11 the
   new-design dialog listed no repository, and its message asked for a new sign-in to GitHub.
