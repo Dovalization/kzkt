@@ -22,6 +22,10 @@ Step 5 ended on 2026-09-12. Each of the 18 stories of the reviewer has a result:
 partial and 7 fail. Step 5 gave six observations, A63 to A68. After the tests, the audit closed the
 pull request, deleted its branch and reverted the commit on `main`.
 
+Step 6 ended on 2026-09-12. A subagent with no knowledge of the code built option W of the feed
+pair in 22 minutes, and found its limit in 7 more. No result of step 3 changed. Step 6 gave twelve
+observations, A69 to A80.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 `Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
@@ -1029,40 +1033,40 @@ most of D1 to D4. The audit tested the other stories on `checkout-sync` and in t
 | fails    | 9     | D1.3, D1.6, D2.5, D3.6, D4.3, D4.5, D4.7, D5.3, D6.1                                                     |
 | declined | 0     | —                                                                                                        |
 
-| Story | Result  | What decides the result                                                                                                                                                     |
-| ----- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1.1  | partial | A design starts in this browser with only a name, before the user connects a repository. No control on the board opens the palette (A44). Step 6 times the first session    |
-| D1.2  | partial | The first component that the user places shows its figures. The new-design dialog offers no starter (A30, A32)                                                              |
-| D1.3  | fails   | No product name finds a component. The palette says so when nothing matches (A41)                                                                                           |
-| D1.4  | partial | A pull from a port opens the palette. The edge inspector holds the mode, the timeout and the retries. Only a file makes an awaited edge (A13, A31)                          |
-| D1.5  | partial | The inspector marks each figure that rests on a rule of thumb, and each component has caveats (A9, A21, A33)                                                                |
-| D1.6  | fails   | No setting gives a rate limit or an error rate. The checkout pair used an App Server as a stand-in (A1)                                                                     |
-| D2.1  | partial | The header takes the rate and the split, and the board follows in the same step. The panel rounds a share (A23)                                                             |
-| D2.2  | partial | Each request type has a name, a share, a kind and a path of its own (A23, A29)                                                                                              |
-| D2.3  | partial | The traffic multiplier does not scale a fixed rate (`workload.ts`). The header puts the "fixed" label on the wrong request type (A25)                                       |
-| D2.4  | partial | The fan-out and the share of an edge work. The user gives the hit rate, and it does not change with the size of the data (a known limit, `cache.yaml`)                      |
-| D2.5  | fails   | `payloadBytes` reaches no number (`MODEL.md` §6)                                                                                                                            |
-| D3.1  | partial | "What breaks first?" names the first nodes to give way, and their rungs. Its summary names the wrong rung (A26)                                                             |
-| D3.2  | partial | Each node says its state in words (A3, A5, A8, A12, A40)                                                                                                                    |
-| D3.3  | partial | Each edge shows the p50 and the p99 that its caller waits. The header shows one p99 (A17, A28, A40)                                                                         |
-| D3.4  | partial | The WHY panel shows the equation and its terms, and marks the soft terms (A29)                                                                                              |
-| D3.5  | partial | Replicas and the autoscaler move the capacity and the cost in one step (A1, A2, A15, A36)                                                                                   |
-| D3.6  | fails   | Only a scenario has objectives (A45)                                                                                                                                        |
-| D3.7  | partial | An edge takes a network time, shows "same rack" when it has none, and spends it inside the timeout. No setting puts a node in a zone or a region (A11, A19)                 |
-| D4.1  | partial | A branch is the only copy of an option (A37)                                                                                                                                |
-| D4.2  | partial | Each option opens at 1×. Each branch holds its own workload, and nothing compares them (A37)                                                                                |
-| D4.3  | fails   | Nothing puts two options side by side (A37)                                                                                                                                 |
-| D4.4  | partial | The History panel lists the changes of one commit against its parent, and leaves out the layout. It names a changed edge setting without its values (`describe-changes.ts`) |
-| D4.5  | fails   | The board gives no total cost (A27). The cost rate is a field of a scenario only                                                                                            |
-| D4.6  | partial | "What breaks?" stops all the replicas of a node, not one. Only stores and caches get a warning at one replica (A10, A20, A43)                                               |
-| D4.7  | fails   | Nothing says which default the answer depends on most (A49)                                                                                                                 |
-| D5.1  | partial | Each warning names its node or edge, and its explanation says why. Some fire with no risk, and one stays silent on a risk (A4, A10, A11, A34, A42)                          |
-| D5.2  | holds   | The fix preview shows the change and three figures before and after. One undo reverts the fix                                                                               |
-| D5.3  | fails   | The board cannot accept a risk (A46)                                                                                                                                        |
-| D5.4  | partial | A retry with no timeout gets a warning, with one gap (A42). Each edge shows the load that its retries add. A fallback and a breaker are in the file only (A13)              |
-| D6.1  | fails   | The board has no way to copy its figures (A47)                                                                                                                              |
-| D6.2  | partial | The reviewer rebuilds nothing. The link opens the last version on the branch, at 1× (A48)                                                                                   |
-| D6.3  | partial | The inspector marks the soft figures, and the edge inspector says what the model leaves out. No evidence collects them (A47)                                                |
+| Story | Result  | What decides the result                                                                                                                                                                                                  |
+| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1.1  | partial | A design starts in this browser with only a name, before the user connects a repository. No control on the board opens the palette (A44). Step 6 timed the first session: 69 seconds to a figure, 22 minutes to a design |
+| D1.2  | partial | The first component that the user places shows its figures. The new-design dialog offers no starter (A30, A32)                                                                                                           |
+| D1.3  | fails   | No product name finds a component. The palette says so when nothing matches (A41)                                                                                                                                        |
+| D1.4  | partial | A pull from a port opens the palette. The edge inspector holds the mode, the timeout and the retries. Only a file makes an awaited edge (A13, A31)                                                                       |
+| D1.5  | partial | The inspector marks each figure that rests on a rule of thumb, and each component has caveats (A9, A21, A33)                                                                                                             |
+| D1.6  | fails   | No setting gives a rate limit or an error rate. The checkout pair used an App Server as a stand-in (A1)                                                                                                                  |
+| D2.1  | partial | The header takes the rate and the split, and the board follows in the same step. The panel rounds a share (A23)                                                                                                          |
+| D2.2  | partial | Each request type has a name, a share, a kind and a path of its own (A23, A29)                                                                                                                                           |
+| D2.3  | partial | The traffic multiplier does not scale a fixed rate (`workload.ts`). The header puts the "fixed" label on the wrong request type (A25)                                                                                    |
+| D2.4  | partial | The fan-out and the share of an edge work. The user gives the hit rate, and it does not change with the size of the data (a known limit, `cache.yaml`)                                                                   |
+| D2.5  | fails   | `payloadBytes` reaches no number (`MODEL.md` §6)                                                                                                                                                                         |
+| D3.1  | partial | "What breaks first?" names the first nodes to give way, and their rungs. Its summary names the wrong rung (A26)                                                                                                          |
+| D3.2  | partial | Each node says its state in words (A3, A5, A8, A12, A40)                                                                                                                                                                 |
+| D3.3  | partial | Each edge shows the p50 and the p99 that its caller waits. The header shows one p99 (A17, A28, A40)                                                                                                                      |
+| D3.4  | partial | The WHY panel shows the equation and its terms, and marks the soft terms (A29)                                                                                                                                           |
+| D3.5  | partial | Replicas and the autoscaler move the capacity and the cost in one step (A1, A2, A15, A36)                                                                                                                                |
+| D3.6  | fails   | Only a scenario has objectives (A45)                                                                                                                                                                                     |
+| D3.7  | partial | An edge takes a network time, shows "same rack" when it has none, and spends it inside the timeout. No setting puts a node in a zone or a region (A11, A19)                                                              |
+| D4.1  | partial | A branch is the only copy of an option (A37)                                                                                                                                                                             |
+| D4.2  | partial | Each option opens at 1×. Each branch holds its own workload, and nothing compares them (A37)                                                                                                                             |
+| D4.3  | fails   | Nothing puts two options side by side (A37)                                                                                                                                                                              |
+| D4.4  | partial | The History panel lists the changes of one commit against its parent, and leaves out the layout. It names a changed edge setting without its values (`describe-changes.ts`)                                              |
+| D4.5  | fails   | The board gives no total cost (A27). The cost rate is a field of a scenario only                                                                                                                                         |
+| D4.6  | partial | "What breaks?" stops all the replicas of a node, not one. Only stores and caches get a warning at one replica (A10, A20, A43)                                                                                            |
+| D4.7  | fails   | Nothing says which default the answer depends on most (A49)                                                                                                                                                              |
+| D5.1  | partial | Each warning names its node or edge, and its explanation says why. Some fire with no risk, and one stays silent on a risk (A4, A10, A11, A34, A42)                                                                       |
+| D5.2  | holds   | The fix preview shows the change and three figures before and after. One undo reverts the fix                                                                                                                            |
+| D5.3  | fails   | The board cannot accept a risk (A46)                                                                                                                                                                                     |
+| D5.4  | partial | A retry with no timeout gets a warning, with one gap (A42). Each edge shows the load that its retries add. A fallback and a breaker are in the file only (A13)                                                           |
+| D6.1  | fails   | The board has no way to copy its figures (A47)                                                                                                                                                                           |
+| D6.2  | partial | The reviewer rebuilds nothing. The link opens the last version on the branch, at 1× (A48)                                                                                                                                |
+| D6.3  | partial | The inspector marks the soft figures, and the edge inspector says what the model leaves out. No evidence collects them (A47)                                                                                             |
 
 **D5.2 holds, and the audit tested it on the board.** On `checkout-sync`, the audit cleared both
 timeouts of Payments → Payment provider, an edge with 2 attempts. `retry.without-timeout` fired.
@@ -1994,6 +1998,244 @@ enabled answer pushes.**
 - Why it matters: the reviewer writes the description by hand, and gets the figures from the
   board. A repository with no workflow gets no comment from the gate either.
 
+## Step 6: the pass with no knowledge of the code
+
+On 2026-09-12, a subagent tested D1 to D3 on option W of the feed pair, in the browser. The
+subagent got the brief of the decision maker and a goal, and nothing more. The subagent read no code
+and no document, and its design stayed in this browser. The goal gave the workload of step 3 and the
+shape of option W, but not the sizes. The subagent chose each component and each size.
+
+### What the pass did
+
+| Point                                                         | Time from the start |
+| ------------------------------------------------------------- | ------------------- |
+| The first figure, on the client that a new design starts with | 69 seconds          |
+| The design built and sized                                    | 19 minutes          |
+| The workload given                                            | 22 minutes          |
+| The limit found                                               | 29 minutes          |
+
+**The build.** The pass found the control that adds a node at the fourth try: a right-click, then
+"Add node" (A44). A double-click, `/`, Cmd+K and `-` did nothing. The pull from a port came later,
+by chance. No product name found a component, so the pass read the descriptions to choose each
+kind (A41). The description of the Key-value store decided between it and the Cache.
+
+The pass sized each part for approximately 65% of its capacity at the peak, on the defaults. The
+Timeline API got 5 replicas and no autoscaler, where step 3 gave it an autoscaler with a
+ceiling of 16. The fan-out workers got 2 replicas, where step 3 gave them 4.
+
+**The workload.** The pass gave 10,000 rps as the rate, and a split of 98% reads. The split did not
+send the reads to the Timeline API and the writes to the Post API (A71). A second request type did,
+but it also added 5,000 rps of reads, and it gave the new type a fan-out of 1 (A70).
+
+**The answer of the pass.** The Timeline API gives way first, at 1.5×, because its 5 replicas serve
+15,000 rps for 9,800 reads. The fan-out workers reach 100% at 5× by the arithmetic of the pass, and
+the list says 6× (A73). At 1×, the posts had 26 ms at the median and 117 ms at the tail. The
+reads had 57 ms at the tail, and step 3 got the same three figures. The pass did not trust the
+multiples, because each capacity rests on a default.
+
+**What the pass did not find.** The pass found no lag on the stream, which `MODEL.md` §7 lists as a
+limit. The pass also found no median for each request type (A28), and no exact multiple for a limit
+(A73).
+
+**Reports that the audit did not check.** The pass said that a card follows the pointer only after
+a second move, and that a drag did not move the slider back. The badge of the Next.js development
+build covers the ISSUES tab, and a production build has no such badge.
+
+### D1 to D3: the pass against step 3
+
+No result of step 3 changes. The pass confirms A26, A28, A29, A36, A41 and A44, and it adds twelve
+observations, A69 to A80. The pass did not test D1.6, D2.3, D2.5, D3.6 or D3.7.
+
+| Story | Step 3  | What the pass saw                                                                                                                                                        |
+| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1.1  | partial | A figure at 69 seconds, and a design worth a comparison at 22 minutes. The control that adds a node at the fourth try (A44). A red warning in the first dialog (A80)     |
+| D1.2  | partial | The client of a new design shows figures at once. The dialog asks for a name and a place                                                                                 |
+| D1.3  | fails   | No product name finds a component. The pass chose each kind from its description (A41)                                                                                   |
+| D1.4  | partial | The pull from a port, found late. An edge from the stream to its consumer starts synchronous (A69). Two edges from the load balancer each carry all of its traffic (A71) |
+| D1.5  | partial | Each figure says "rule of thumb" or "estimate". The description of the Key-value store decided the choice                                                                |
+| D2.1  | partial | The header takes the rate and the split in one step. The split alone does not send reads and writes to different nodes (A71)                                             |
+| D2.2  | partial | A second request type shows the "Carries" boxes on each edge, adds 50% more reads, and gets default values on each edge (A70, A71)                                       |
+| D2.4  | partial | The fan-out is a field of the edge, for each request type                                                                                                                |
+| D3.1  | partial | "Holds to 1.5×" names the rung where the Timeline API gives way (A26). The rungs show a limit at 5× as 6× (A73). The ticks of the slider have no labels (A78)            |
+| D3.2  | partial | Each state is in words, beside a figure of load (A79). The workers show "Failing" at 20% of their capacity (A72). The stream shows no lag, a known limit (`MODEL.md` §7) |
+| D3.3  | partial | The header p99 is the one of the posts, and no request type has its own median (A28)                                                                                     |
+| D3.4  | partial | The WHY panel gave the equation of the usage of the timelines. `writeCost` and `segment-1` are identifiers (A29)                                                         |
+| D3.5  | partial | The − and + buttons change the replicas, and the list follows. Ten replicas on the Timeline API moved "Holds to" from 1.5× to 3× (A36)                                   |
+
+## Observations from step 6
+
+| Identifier | Kind       | Severity | Story      | Observation                                                                                                                         |
+| ---------- | ---------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A69        | defect     | 2        | D1.4       | An edge from a stream or a queue to its consumer starts synchronous, so the stream waits on its consumer                            |
+| A70        | defect     | 2        | D2.2       | A second request type adds half the traffic again as reads, and the edges keep their values for the first type only                 |
+| A71        | friction   | 2        | D2.1, D2.2 | With one request type, no edge can send reads and writes to different nodes, and the control for it appears only with a second type |
+| A72        | cannot say | 2        | D3.2       | A fan-out cannot say that its calls are independent, so one failed call fails the whole request                                     |
+| A73        | friction   | 2        | D3.1       | The list of limits samples nine rungs, so a limit at 5× reads as 6×                                                                 |
+| A74        | defect     | 2        | D1.4       | The frame of the board scrolls sideways or up, and hides part of the toolbar and the inspector                                      |
+| A75        | defect     | 3        | D1.4       | "Lay the design out by flow" can do nothing, and then says nothing                                                                  |
+| A76        | friction   | 3        | D1.1       | No input that a mouse user tries zooms the board, and nothing on screen says how                                                    |
+| A77        | friction   | 3        | D1.4       | A placement opens the inspector, and the inspector covers the right fifth of the board                                              |
+| A78        | friction   | 3        | D3.1       | The ticks of the traffic slider have no labels, and a row of the list does not move the slider                                      |
+| A79        | vocabulary | 3        | D3.2       | A state word sits beside a figure of load, and nothing says where each state starts                                                 |
+| A80        | friction   | 3        | D1.1, D1.2 | The new-design dialog marks the chosen place with a tint only, and warns in red that the browser may clear the design               |
+
+**A69. An edge from a stream or a queue to its consumer starts synchronous, so the stream waits on
+its consumer.**
+
+- Reproduction: add an Event Stream and a Worker, and pull an edge from the stream to the worker.
+  `screens/fresh-page-shift-sideways.jpg` shows the result in the Issues panel.
+- Expected: a stream does not wait on its consumer. The Event Stream declares
+  `inboundEdgeMode: async`, so an edge into a stream starts asynchronous.
+- Saw: the edge started as "Synchronous — the caller waits", and its inspector said that the
+  stream waits on this call. With the workers saturated, `sync.no-timeout-into-saturated` fired on
+  that edge. A new edge takes its mode from the target only, `target?.inboundEdgeMode ?? "sync"`
+  (`connect-edge.ts`). The Worker declares no mode, so each edge into a worker starts synchronous,
+  from a stream too.
+- Why it matters: if the user does not change the mode, the stream waits, and a warning names a
+  wait that does not exist. The pass changed the mode because it knows Kafka.
+
+**A70. A second request type adds half the traffic again as reads, and the edges keep their values
+for the first type only.**
+
+- Reproduction: set a fan-out of 150 on an edge while the workload has one request type. Then add
+  a request type in "Customize traffic segments". `screens/fresh-second-request-type.jpg`.
+- Expected: a new request type takes a share of the same traffic, and each edge keeps the values
+  that the user gave.
+- Saw: the new type starts as "New segment", with "Share of rps" 50 and the kind "Read — a cache
+  can absorb it" (`workload-panel.tsx`). Nothing scales the shares to a total of 100%, so the
+  traffic went from 10,000 rps to 15,000, with 3.8% errors. Each edge keeps its values for each
+  request type, so the fan-out of 150 stayed with the first type. The new type got a fan-out of 1
+  and a share of 100% (`by-segment.ts`, `walk.ts`). Nothing said so.
+- Why it matters: the answer changed with no notice. The pass saw it only because the timelines
+  showed 10,000 rps where it expected approximately 40,000, and it typed the fan-out again.
+
+**A71. With one request type, no edge can send reads and writes to different nodes, and the
+control for it appears only with a second type.**
+
+- Reproduction: a workload with one request type and a split of 98% reads. Connect a load balancer
+  to two App Servers, one for reads and one for writes.
+- Expected: D2.2 says that one request type can take a path that another does not. The reads go
+  to one service, and the writes go to the other.
+- Saw: each edge carried all the traffic of the load balancer, because a share starts at 100%. The
+  split of reads and writes divides one request type, and an edge cannot route a part of a type.
+  The "Carries" boxes, which route a type around an edge, appear only when the workload has two
+  types (`edge-panel.tsx`). The pass found them after it added a second type for another reason.
+  `screens/fresh-second-request-type.jpg` shows the boxes.
+- Why it matters: the control that the persona needs stays hidden until the persona does
+  something else first.
+
+**A72. A fan-out cannot say that its calls are independent, so one failed call fails the whole
+request.**
+
+- Reproduction: a Worker with a fan-out of 150 to a Key-value store, at 1× of the feed workload.
+  `screens/fresh-failing-at-20-percent.png`.
+- Expected: a fan-out worker that writes 150 timelines retries or skips one failed write. The post
+  does not fail.
+- Saw: the workers showed "Failing" at 20% of their capacity: "0.0% from this node, 1.5% inherited
+  from what it calls, amplified by fan-out". The Key-value store has an error rate of 0.01% by
+  default, and 1 − 0.9999¹⁵⁰ is 1.5% (`edge.ts`). `MODEL.md` §3 records the choice: "a request
+  needing N responses fails if any one does". No field of an edge says that the calls are
+  independent. The only near control is a fallback, and a fallback removes all the errors of the
+  edge.
+- Why it matters: a node at 20% of its capacity shows the word for a failure, and at 6× the same
+  badge said 100%. The persona did not trust the error figures.
+
+**A73. The list of limits samples nine rungs, so a limit at 5× reads as 6×.**
+
+- Reproduction: "What breaks first?" on the design of the pass.
+  `screens/fresh-what-breaks-first.jpg`.
+- Expected: D3.1 asks for the multiplier as a number, with no steps.
+- Saw: the list solves the design at 1, 1.5, 2, 3, 4, 6, 8, 12 and 16× (`traffic-sweep.ts`). Each
+  row gives the first rung where its node is no longer healthy. The workers reach 100% at 5×, and
+  their row says "saturates · 120% — 6×". The pass found 5× by arithmetic.
+- Why it matters: "6×" looks exact, and it means "above 4×, and at 6× or below". The persona said
+  that it would not write "6×" in the design document.
+
+**A74. The frame of the board scrolls sideways or up, and hides part of the toolbar and the
+inspector.**
+
+- Reproduction: not certain. The pass saw it two times, once when it placed cards and once when it
+  opened the Issues tab. `screens/fresh-page-shift-sideways.jpg`,
+  `screens/fresh-page-shift-issues.jpg`.
+- Expected: the frame stays still, and only the camera moves.
+- Saw: the first time, the toolbar, the Issues panel and the inspector moved left. Part of
+  "Layout" and of the inspector went out of view. The second time, the board almost went out of
+  view, the inspector sat at the top, and half the screen was empty. `.workspace` has
+  `overflow: hidden`, which still lets the browser scroll it, and the closed inspector sits past
+  its right edge (`globals.css`, `ui/sidebar.tsx`). The audit found no call that scrolls it.
+- Why it matters: the persona lost the toolbar and the inspector in the middle of a task.
+
+**A75. "Lay the design out by flow" can do nothing, and then says nothing.**
+
+- Reproduction: the design of the pass, with its cards placed by hand. Click "Lay the design out
+  by flow".
+- Expected: the cards move into the order of the calls, or the board says why not.
+- Saw: nothing changed. The control does nothing with fewer than 2 nodes, on a board that is
+  already in order, or when no clear place is near. In the last case the arrange returns
+  `refused`, and the control drops it with no message (`auto-layout-control.tsx`). The pass saved
+  no screenshot, because nothing changed on the screen.
+- Why it matters: the persona cannot tell a refusal from a board that is already in order.
+
+**A76. No input that a mouse user tries zooms the board, and nothing on screen says how.**
+
+- Reproduction: on any design, turn the mouse wheel, or press `-` or `+`.
+- Expected: the wheel zooms, as on a map, or the legend says how to zoom.
+- Saw: the wheel pans. Ctrl or Cmd with the wheel zooms, and so does a pinch
+  (`viewport-controls.ts`). No key zooms, and the only camera control on screen is "Frame the
+  whole design ⇧1". The pass could not zoom out, and placed cards in a crowded view. The pass
+  saved no screenshot of it.
+- Why it matters: a first-time user with a mouse does not find the zoom.
+
+**A77. A placement opens the inspector, and the inspector covers the right fifth of the board.**
+
+- Reproduction: close the inspector, then place a card from the palette near the right edge of the
+  board.
+- Expected: the card goes where the pointer is.
+- Saw: the pass said that the right fifth of the screen never took a card, even with the inspector
+  closed. No code refuses that region. A placement opens the inspector (`workspace.tsx`), and the
+  inspector is 360 px wide, over the right edge of the board (`globals.css`). A click there lands
+  on the inspector. The pass saved no screenshot of it.
+- Why it matters: the persona closed the inspector to get room, and the placement opened it again
+  under the pointer.
+
+**A78. The ticks of the traffic slider have no labels, and a row of the list does not move the
+slider.**
+
+- Reproduction: click "What breaks first?", then find the slider above the list.
+  `screens/fresh-slider-ticks.jpg`.
+- Expected: each tick says its multiple and its node, and a click on a row sets the traffic to
+  that multiple.
+- Saw: the slider runs from 0× to 16× on a straight scale, so 1× and 1.5× sit close together at its
+  left end. A tick appears for each node that gives way, with its label only in `title` and
+  `aria-label` (`headroom.tsx`). A click on a tick moves the slider, and a click on a row does not.
+  The pass aimed at the first tick and got 5.75×, with 74% errors.
+- Why it matters: the persona cannot go to the traffic where a node gives way and see the board
+  there.
+
+**A79. A state word sits beside a figure of load, and nothing says where each state starts.**
+
+- Reproduction: select any node, and read the first row of the inspector. Then open "What breaks
+  first?". `screens/fresh-what-breaks-first.jpg`.
+- Expected: a state word, and a figure that belongs with it.
+- Saw: the inspector prints the state and the usage in one row, for example "Healthy 65%", where
+  65% is how busy the node is (`node-panel.tsx`). The list says "starts shedding · 98%" for one
+  node and "saturates · 120%" for another. A node sheds above its own limit, 95% for the Worker,
+  and saturates at 100% (`node-state.ts`). Neither place says so.
+- Why it matters: "Healthy 65%" reads as 65% healthy. The persona read "starts shedding" and
+  "saturates" as two thresholds with no explanation.
+
+**A80. The new-design dialog marks the chosen place with a tint only, and warns in red that the
+browser may clear the design.**
+
+- Reproduction: `/designs`, "New design". `screens/fresh-new-design-dialog.jpg`.
+- Expected: the chosen place is clear at a glance, and a warning says what the user can do.
+- Saw: the chosen place has a light tint, with no border and no check (`new-design.tsx`). The pass
+  zoomed in to be sure. Under "This browser", red text says "This browser refused the storage
+  permission, so it may clear this design when it needs the space." The browser refuses
+  `persist()` for this page, and the dialog offers no step that changes that.
+- Why it matters: the first dialog of a new user shows a red warning about lost work, and nothing
+  to do about it. Invariant 12 asks the app to say so, and the words give the user no next step.
+
 ## Steps
 
 1. **Personas and journeys.** Write them, then the product owner reviews them.
@@ -2007,7 +2249,7 @@ enabled answer pushes.**
 5. **The reviewer's journeys**, on a checkout design in a repository. A push to GitHub needs the
    product owner's approval first. The product owner approved two pushes to `kzkt-audit`. Done on
    2026-09-12.
-6. **The pass with no knowledge of the code**, on D1 to D3.
+6. **The pass with no knowledge of the code**, on D1 to D3. Done on 2026-09-12.
 7. **Performance**, on the stress designs and on the demo.
 8. **Triage.** Give each observation a candidate phase. Add the section on where today's app
    differs to `JOURNEYS.md`.
