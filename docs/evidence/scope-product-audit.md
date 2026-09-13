@@ -26,6 +26,12 @@ Step 6 ended on 2026-09-12. A subagent with no knowledge of the code built optio
 pair in 22 minutes, and found its limit in 7 more. No result of step 3 changed. Step 6 gave twelve
 observations, A69 to A80.
 
+On 2026-09-13, the product owner parked the audit at step 7. The journeys of steps 3 to 6 become
+Playwright tests first, so that each result can run again. The measurements of step 7 become a
+Playwright project on a production build. Two product changes come before them: the import form
+reads a design file, and a user can save a design as a file. Step 7 gave one observation, A81,
+before it parked. Step 8 waits for step 7.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 `Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
@@ -2236,6 +2242,45 @@ browser may clear the design.**
 - Why it matters: the first dialog of a new user shows a red warning about lost work, and nothing
   to do about it. Invariant 12 asks the app to say so, and the words give the user no next step.
 
+## Step 7, parked: what it found before it stopped
+
+**The stress designs exist.** `testbeds/product-audit/generate-stress-designs.ts` writes nine
+designs to `testbeds/product-audit/stress/`. They are a tree of 25, 100, 250, 500 and 1,000 nodes,
+a chain of 20 calls, and one service that calls 50 stores. The last two are a loop of 5 services
+that retry, and a tree of 25 nodes with 20 request types. The tree is the one that `pnpm bench`
+times, with 216 units between rows, because a card is 192 units high. The product owner approved
+a push of the nine designs to the branch `perf-stress` of `kzkt-audit`, and `8f9f236` holds them.
+
+**The demo stopped.** The 27 containers of the demo used approximately 28% of the CPU, so the audit
+stopped them before any measurement. `docker compose -p opentelemetry-demo start` starts them again.
+
+**A production build, and a session for it.** `pnpm build` and `pnpm start -p 3001` ran, with
+`AUTH_URL` set to the port of the build. Google refused a sign-in in a browser that Playwright
+launched. So the product owner signed in with GitHub in an ordinary Chrome window, and
+`perf-sign-in.ts` then saved the session. The production build accepts that session, because a
+cookie belongs to the host and both servers read the same `AUTH_SECRET`. The designs page there
+shows no GitHub connection (A81).
+
+## Observations from step 7
+
+| Identifier | Kind   | Severity | Story | Observation                                                                     |
+| ---------- | ------ | -------- | ----- | ------------------------------------------------------------------------------- |
+| A81        | defect | 3        | R1.1  | On a production build over plain HTTP, the app reads no Git provider connection |
+
+**A81. On a production build over plain HTTP, the app reads no Git provider connection.**
+
+- Reproduction: `pnpm build`, then `AUTH_URL=http://localhost:3001 pnpm start -p 3001`. Open
+  `/designs` with a session from a GitHub sign-in.
+- Expected: the page lists the connected GitHub repositories, as the dev server does for the same
+  session.
+- Saw: "Nothing connected. Connect a Git provider to read designs out of a repository."
+  `connections.ts` reads the cookie `__Secure-authjs.session-token` whenever `NODE_ENV` is
+  `production`. Auth.js adds the `__Secure-` prefix only for an HTTPS address, so over HTTP it
+  writes `authjs.session-token`. The comment says that both use the same condition, and they do
+  not. The audit saved the text of the page, not a screenshot.
+- Why it matters: a production build on HTTP, for example on a laptop, signs a user in and shows no
+  repository. An HTTPS deployment does not have the problem.
+
 ## Steps
 
 1. **Personas and journeys.** Write them, then the product owner reviews them.
@@ -2250,9 +2295,10 @@ browser may clear the design.**
    product owner's approval first. The product owner approved two pushes to `kzkt-audit`. Done on
    2026-09-12.
 6. **The pass with no knowledge of the code**, on D1 to D3. Done on 2026-09-12.
-7. **Performance**, on the stress designs and on the demo.
+7. **Performance**, on the stress designs and on the demo. Parked on 2026-09-13, until the
+   Playwright project exists.
 8. **Triage.** Give each observation a candidate phase. Add the section on where today's app
-   differs to `JOURNEYS.md`.
+   differs to `JOURNEYS.md`. Waits for step 7.
 
 ## Done when
 
@@ -2268,16 +2314,17 @@ browser may clear the design.**
 ## Still open
 
 - **Sign-in on the production build.** The developer sign-in works only when `NODE_ENV` is
-  `development`, on purpose. A production build needs a GitHub OAuth app whose callback URL
-  matches the port that the build runs on. Another option is a signed-in session that Playwright
-  can reuse. Decide at step 7.
+  `development`, on purpose. Google refuses a sign-in in a browser that automation launches. A
+  session from an ordinary Chrome window works on the production build, but the build then reads
+  no GitHub connection (A81). Decide which session the performance project uses.
 - **Two copies of each audit design.** `Dovalization/kzkt-audit` holds the designs that the
   app opens, and `docs/evidence/testbeds/product-audit/` holds their source. A change to one
   copy goes to the other in the same step. The GitHub App `kzkt-dev` has access to the
   repository from 2026-09-11.
 - **A design file enters the app only through a repository with a remote.** The import form
-  reads manifests and traces. Nothing reads a `.design.yaml` from the disk. On 2026-09-11 the
-  new-design dialog listed no repository, and its message asked for a new sign-in to GitHub.
+  reads manifests and traces, and nothing reads a `.design.yaml` from the disk. On 2026-09-13 the
+  product owner asked for both directions: the import form reads a design file, and the designs
+  list and the board save one.
 - **A2 and A3 are solver number moves.** A repair of either one changes numbers in the corpus, so
   it needs the product owner's sign-off. Triage at step 8 gives them a candidate phase, and the
   audit does not repair them.

@@ -1,0 +1,1326 @@
+schema: sdc/design@2
+title: "Stress: a tree of 100 nodes"
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+  n0:
+    component: storage.nosql
+    replicas: 4
+  n1:
+    component: compute.app_server
+    replicas: 4
+  n10:
+    component: compute.app_server
+    replicas: 4
+  n11:
+    component: compute.app_server
+    replicas: 4
+  n12:
+    component: storage.nosql
+    replicas: 4
+  n13:
+    component: compute.app_server
+    replicas: 4
+  n14:
+    component: compute.app_server
+    replicas: 4
+  n15:
+    component: storage.nosql
+    replicas: 4
+  n16:
+    component: compute.app_server
+    replicas: 4
+  n17:
+    component: compute.app_server
+    replicas: 4
+  n18:
+    component: storage.nosql
+    replicas: 4
+  n19:
+    component: compute.app_server
+    replicas: 4
+  n2:
+    component: compute.app_server
+    replicas: 4
+  n20:
+    component: compute.app_server
+    replicas: 4
+  n21:
+    component: storage.nosql
+    replicas: 4
+  n22:
+    component: compute.app_server
+    replicas: 4
+  n23:
+    component: compute.app_server
+    replicas: 4
+  n24:
+    component: storage.nosql
+    replicas: 4
+  n25:
+    component: compute.app_server
+    replicas: 4
+  n26:
+    component: compute.app_server
+    replicas: 4
+  n27:
+    component: storage.nosql
+    replicas: 4
+  n28:
+    component: compute.app_server
+    replicas: 4
+  n29:
+    component: compute.app_server
+    replicas: 4
+  n3:
+    component: storage.nosql
+    replicas: 4
+  n30:
+    component: storage.nosql
+    replicas: 4
+  n31:
+    component: compute.app_server
+    replicas: 4
+  n32:
+    component: compute.app_server
+    replicas: 4
+  n33:
+    component: storage.nosql
+    replicas: 4
+  n34:
+    component: compute.app_server
+    replicas: 4
+  n35:
+    component: compute.app_server
+    replicas: 4
+  n36:
+    component: storage.nosql
+    replicas: 4
+  n37:
+    component: compute.app_server
+    replicas: 4
+  n38:
+    component: compute.app_server
+    replicas: 4
+  n39:
+    component: storage.nosql
+    replicas: 4
+  n4:
+    component: compute.app_server
+    replicas: 4
+  n40:
+    component: compute.app_server
+    replicas: 4
+  n41:
+    component: compute.app_server
+    replicas: 4
+  n42:
+    component: storage.nosql
+    replicas: 4
+  n43:
+    component: compute.app_server
+    replicas: 4
+  n44:
+    component: compute.app_server
+    replicas: 4
+  n45:
+    component: storage.nosql
+    replicas: 4
+  n46:
+    component: compute.app_server
+    replicas: 4
+  n47:
+    component: compute.app_server
+    replicas: 4
+  n48:
+    component: storage.nosql
+    replicas: 4
+  n49:
+    component: compute.app_server
+    replicas: 4
+  n5:
+    component: compute.app_server
+    replicas: 4
+  n50:
+    component: compute.app_server
+    replicas: 4
+  n51:
+    component: storage.nosql
+    replicas: 4
+  n52:
+    component: compute.app_server
+    replicas: 4
+  n53:
+    component: compute.app_server
+    replicas: 4
+  n54:
+    component: storage.nosql
+    replicas: 4
+  n55:
+    component: compute.app_server
+    replicas: 4
+  n56:
+    component: compute.app_server
+    replicas: 4
+  n57:
+    component: storage.nosql
+    replicas: 4
+  n58:
+    component: compute.app_server
+    replicas: 4
+  n59:
+    component: compute.app_server
+    replicas: 4
+  n6:
+    component: storage.nosql
+    replicas: 4
+  n60:
+    component: storage.nosql
+    replicas: 4
+  n61:
+    component: compute.app_server
+    replicas: 4
+  n62:
+    component: compute.app_server
+    replicas: 4
+  n63:
+    component: storage.nosql
+    replicas: 4
+  n64:
+    component: compute.app_server
+    replicas: 4
+  n65:
+    component: compute.app_server
+    replicas: 4
+  n66:
+    component: storage.nosql
+    replicas: 4
+  n67:
+    component: compute.app_server
+    replicas: 4
+  n68:
+    component: compute.app_server
+    replicas: 4
+  n69:
+    component: storage.nosql
+    replicas: 4
+  n7:
+    component: compute.app_server
+    replicas: 4
+  n70:
+    component: compute.app_server
+    replicas: 4
+  n71:
+    component: compute.app_server
+    replicas: 4
+  n72:
+    component: storage.nosql
+    replicas: 4
+  n73:
+    component: compute.app_server
+    replicas: 4
+  n74:
+    component: compute.app_server
+    replicas: 4
+  n75:
+    component: storage.nosql
+    replicas: 4
+  n76:
+    component: compute.app_server
+    replicas: 4
+  n77:
+    component: compute.app_server
+    replicas: 4
+  n78:
+    component: storage.nosql
+    replicas: 4
+  n79:
+    component: compute.app_server
+    replicas: 4
+  n8:
+    component: compute.app_server
+    replicas: 4
+  n80:
+    component: compute.app_server
+    replicas: 4
+  n81:
+    component: storage.nosql
+    replicas: 4
+  n82:
+    component: compute.app_server
+    replicas: 4
+  n83:
+    component: compute.app_server
+    replicas: 4
+  n84:
+    component: storage.nosql
+    replicas: 4
+  n85:
+    component: compute.app_server
+    replicas: 4
+  n86:
+    component: compute.app_server
+    replicas: 4
+  n87:
+    component: storage.nosql
+    replicas: 4
+  n88:
+    component: compute.app_server
+    replicas: 4
+  n89:
+    component: compute.app_server
+    replicas: 4
+  n9:
+    component: storage.nosql
+    replicas: 4
+  n90:
+    component: storage.nosql
+    replicas: 4
+  n91:
+    component: compute.app_server
+    replicas: 4
+  n92:
+    component: compute.app_server
+    replicas: 4
+  n93:
+    component: storage.nosql
+    replicas: 4
+  n94:
+    component: compute.app_server
+    replicas: 4
+  n95:
+    component: compute.app_server
+    replicas: 4
+  n96:
+    component: storage.nosql
+    replicas: 4
+  n97:
+    component: compute.app_server
+    replicas: 4
+  n98:
+    component: compute.app_server
+    replicas: 4
+  n99:
+    component: storage.nosql
+    replicas: 4
+edges:
+  e0:
+    from:
+      node: client
+    to:
+      node: n0
+    mode: sync
+    fanout: 1
+  e1:
+    from:
+      node: n0
+    to:
+      node: n1
+    mode: sync
+    fanout: 1
+  e10:
+    from:
+      node: n3
+    to:
+      node: n10
+    mode: sync
+    fanout: 1
+  e11:
+    from:
+      node: n3
+    to:
+      node: n11
+    mode: sync
+    fanout: 1
+  e12:
+    from:
+      node: n3
+    to:
+      node: n12
+    mode: sync
+    fanout: 1
+  e13:
+    from:
+      node: n4
+    to:
+      node: n13
+    mode: sync
+    fanout: 1
+  e14:
+    from:
+      node: n4
+    to:
+      node: n14
+    mode: sync
+    fanout: 1
+  e15:
+    from:
+      node: n4
+    to:
+      node: n15
+    mode: sync
+    fanout: 1
+  e16:
+    from:
+      node: n5
+    to:
+      node: n16
+    mode: sync
+    fanout: 1
+  e17:
+    from:
+      node: n5
+    to:
+      node: n17
+    mode: sync
+    fanout: 1
+  e18:
+    from:
+      node: n5
+    to:
+      node: n18
+    mode: sync
+    fanout: 1
+  e19:
+    from:
+      node: n6
+    to:
+      node: n19
+    mode: sync
+    fanout: 1
+  e2:
+    from:
+      node: n0
+    to:
+      node: n2
+    mode: sync
+    fanout: 1
+  e20:
+    from:
+      node: n6
+    to:
+      node: n20
+    mode: sync
+    fanout: 1
+  e21:
+    from:
+      node: n6
+    to:
+      node: n21
+    mode: sync
+    fanout: 1
+  e22:
+    from:
+      node: n7
+    to:
+      node: n22
+    mode: sync
+    fanout: 1
+  e23:
+    from:
+      node: n7
+    to:
+      node: n23
+    mode: sync
+    fanout: 1
+  e24:
+    from:
+      node: n7
+    to:
+      node: n24
+    mode: sync
+    fanout: 1
+  e25:
+    from:
+      node: n8
+    to:
+      node: n25
+    mode: sync
+    fanout: 1
+  e26:
+    from:
+      node: n8
+    to:
+      node: n26
+    mode: sync
+    fanout: 1
+  e27:
+    from:
+      node: n8
+    to:
+      node: n27
+    mode: sync
+    fanout: 1
+  e28:
+    from:
+      node: n9
+    to:
+      node: n28
+    mode: sync
+    fanout: 1
+  e29:
+    from:
+      node: n9
+    to:
+      node: n29
+    mode: sync
+    fanout: 1
+  e3:
+    from:
+      node: n0
+    to:
+      node: n3
+    mode: sync
+    fanout: 1
+  e30:
+    from:
+      node: n9
+    to:
+      node: n30
+    mode: sync
+    fanout: 1
+  e31:
+    from:
+      node: n10
+    to:
+      node: n31
+    mode: sync
+    fanout: 1
+  e32:
+    from:
+      node: n10
+    to:
+      node: n32
+    mode: sync
+    fanout: 1
+  e33:
+    from:
+      node: n10
+    to:
+      node: n33
+    mode: sync
+    fanout: 1
+  e34:
+    from:
+      node: n11
+    to:
+      node: n34
+    mode: sync
+    fanout: 1
+  e35:
+    from:
+      node: n11
+    to:
+      node: n35
+    mode: sync
+    fanout: 1
+  e36:
+    from:
+      node: n11
+    to:
+      node: n36
+    mode: sync
+    fanout: 1
+  e37:
+    from:
+      node: n12
+    to:
+      node: n37
+    mode: sync
+    fanout: 1
+  e38:
+    from:
+      node: n12
+    to:
+      node: n38
+    mode: sync
+    fanout: 1
+  e39:
+    from:
+      node: n12
+    to:
+      node: n39
+    mode: sync
+    fanout: 1
+  e4:
+    from:
+      node: n1
+    to:
+      node: n4
+    mode: sync
+    fanout: 1
+  e40:
+    from:
+      node: n13
+    to:
+      node: n40
+    mode: sync
+    fanout: 1
+  e41:
+    from:
+      node: n13
+    to:
+      node: n41
+    mode: sync
+    fanout: 1
+  e42:
+    from:
+      node: n13
+    to:
+      node: n42
+    mode: sync
+    fanout: 1
+  e43:
+    from:
+      node: n14
+    to:
+      node: n43
+    mode: sync
+    fanout: 1
+  e44:
+    from:
+      node: n14
+    to:
+      node: n44
+    mode: sync
+    fanout: 1
+  e45:
+    from:
+      node: n14
+    to:
+      node: n45
+    mode: sync
+    fanout: 1
+  e46:
+    from:
+      node: n15
+    to:
+      node: n46
+    mode: sync
+    fanout: 1
+  e47:
+    from:
+      node: n15
+    to:
+      node: n47
+    mode: sync
+    fanout: 1
+  e48:
+    from:
+      node: n15
+    to:
+      node: n48
+    mode: sync
+    fanout: 1
+  e49:
+    from:
+      node: n16
+    to:
+      node: n49
+    mode: sync
+    fanout: 1
+  e5:
+    from:
+      node: n1
+    to:
+      node: n5
+    mode: sync
+    fanout: 1
+  e50:
+    from:
+      node: n16
+    to:
+      node: n50
+    mode: sync
+    fanout: 1
+  e51:
+    from:
+      node: n16
+    to:
+      node: n51
+    mode: sync
+    fanout: 1
+  e52:
+    from:
+      node: n17
+    to:
+      node: n52
+    mode: sync
+    fanout: 1
+  e53:
+    from:
+      node: n17
+    to:
+      node: n53
+    mode: sync
+    fanout: 1
+  e54:
+    from:
+      node: n17
+    to:
+      node: n54
+    mode: sync
+    fanout: 1
+  e55:
+    from:
+      node: n18
+    to:
+      node: n55
+    mode: sync
+    fanout: 1
+  e56:
+    from:
+      node: n18
+    to:
+      node: n56
+    mode: sync
+    fanout: 1
+  e57:
+    from:
+      node: n18
+    to:
+      node: n57
+    mode: sync
+    fanout: 1
+  e58:
+    from:
+      node: n19
+    to:
+      node: n58
+    mode: sync
+    fanout: 1
+  e59:
+    from:
+      node: n19
+    to:
+      node: n59
+    mode: sync
+    fanout: 1
+  e6:
+    from:
+      node: n1
+    to:
+      node: n6
+    mode: sync
+    fanout: 1
+  e60:
+    from:
+      node: n19
+    to:
+      node: n60
+    mode: sync
+    fanout: 1
+  e61:
+    from:
+      node: n20
+    to:
+      node: n61
+    mode: sync
+    fanout: 1
+  e62:
+    from:
+      node: n20
+    to:
+      node: n62
+    mode: sync
+    fanout: 1
+  e63:
+    from:
+      node: n20
+    to:
+      node: n63
+    mode: sync
+    fanout: 1
+  e64:
+    from:
+      node: n21
+    to:
+      node: n64
+    mode: sync
+    fanout: 1
+  e65:
+    from:
+      node: n21
+    to:
+      node: n65
+    mode: sync
+    fanout: 1
+  e66:
+    from:
+      node: n21
+    to:
+      node: n66
+    mode: sync
+    fanout: 1
+  e67:
+    from:
+      node: n22
+    to:
+      node: n67
+    mode: sync
+    fanout: 1
+  e68:
+    from:
+      node: n22
+    to:
+      node: n68
+    mode: sync
+    fanout: 1
+  e69:
+    from:
+      node: n22
+    to:
+      node: n69
+    mode: sync
+    fanout: 1
+  e7:
+    from:
+      node: n2
+    to:
+      node: n7
+    mode: sync
+    fanout: 1
+  e70:
+    from:
+      node: n23
+    to:
+      node: n70
+    mode: sync
+    fanout: 1
+  e71:
+    from:
+      node: n23
+    to:
+      node: n71
+    mode: sync
+    fanout: 1
+  e72:
+    from:
+      node: n23
+    to:
+      node: n72
+    mode: sync
+    fanout: 1
+  e73:
+    from:
+      node: n24
+    to:
+      node: n73
+    mode: sync
+    fanout: 1
+  e74:
+    from:
+      node: n24
+    to:
+      node: n74
+    mode: sync
+    fanout: 1
+  e75:
+    from:
+      node: n24
+    to:
+      node: n75
+    mode: sync
+    fanout: 1
+  e76:
+    from:
+      node: n25
+    to:
+      node: n76
+    mode: sync
+    fanout: 1
+  e77:
+    from:
+      node: n25
+    to:
+      node: n77
+    mode: sync
+    fanout: 1
+  e78:
+    from:
+      node: n25
+    to:
+      node: n78
+    mode: sync
+    fanout: 1
+  e79:
+    from:
+      node: n26
+    to:
+      node: n79
+    mode: sync
+    fanout: 1
+  e8:
+    from:
+      node: n2
+    to:
+      node: n8
+    mode: sync
+    fanout: 1
+  e80:
+    from:
+      node: n26
+    to:
+      node: n80
+    mode: sync
+    fanout: 1
+  e81:
+    from:
+      node: n26
+    to:
+      node: n81
+    mode: sync
+    fanout: 1
+  e82:
+    from:
+      node: n27
+    to:
+      node: n82
+    mode: sync
+    fanout: 1
+  e83:
+    from:
+      node: n27
+    to:
+      node: n83
+    mode: sync
+    fanout: 1
+  e84:
+    from:
+      node: n27
+    to:
+      node: n84
+    mode: sync
+    fanout: 1
+  e85:
+    from:
+      node: n28
+    to:
+      node: n85
+    mode: sync
+    fanout: 1
+  e86:
+    from:
+      node: n28
+    to:
+      node: n86
+    mode: sync
+    fanout: 1
+  e87:
+    from:
+      node: n28
+    to:
+      node: n87
+    mode: sync
+    fanout: 1
+  e88:
+    from:
+      node: n29
+    to:
+      node: n88
+    mode: sync
+    fanout: 1
+  e89:
+    from:
+      node: n29
+    to:
+      node: n89
+    mode: sync
+    fanout: 1
+  e9:
+    from:
+      node: n2
+    to:
+      node: n9
+    mode: sync
+    fanout: 1
+  e90:
+    from:
+      node: n29
+    to:
+      node: n90
+    mode: sync
+    fanout: 1
+  e91:
+    from:
+      node: n30
+    to:
+      node: n91
+    mode: sync
+    fanout: 1
+  e92:
+    from:
+      node: n30
+    to:
+      node: n92
+    mode: sync
+    fanout: 1
+  e93:
+    from:
+      node: n30
+    to:
+      node: n93
+    mode: sync
+    fanout: 1
+  e94:
+    from:
+      node: n31
+    to:
+      node: n94
+    mode: sync
+    fanout: 1
+  e95:
+    from:
+      node: n31
+    to:
+      node: n95
+    mode: sync
+    fanout: 1
+  e96:
+    from:
+      node: n31
+    to:
+      node: n96
+    mode: sync
+    fanout: 1
+  e97:
+    from:
+      node: n32
+    to:
+      node: n97
+    mode: sync
+    fanout: 1
+  e98:
+    from:
+      node: n32
+    to:
+      node: n98
+    mode: sync
+    fanout: 1
+  e99:
+    from:
+      node: n32
+    to:
+      node: n99
+    mode: sync
+    fanout: 1
+workload:
+  rps: 5000
+  segments:
+    reads:
+      label: Reads
+      source: client
+      rate:
+        share: 0.7
+      kind: read
+    writes:
+      label: Writes
+      source: client
+      rate:
+        share: 0.3
+      kind: write
+layout:
+  client:
+    x: 0
+    "y": 0
+  n0:
+    x: 0
+    "y": 432
+  n1:
+    x: 240
+    "y": 432
+  n10:
+    x: 1680
+    "y": 648
+  n11:
+    x: 1920
+    "y": 648
+  n12:
+    x: 0
+    "y": 864
+  n13:
+    x: 240
+    "y": 864
+  n14:
+    x: 480
+    "y": 864
+  n15:
+    x: 720
+    "y": 864
+  n16:
+    x: 960
+    "y": 864
+  n17:
+    x: 1200
+    "y": 864
+  n18:
+    x: 1440
+    "y": 864
+  n19:
+    x: 1680
+    "y": 864
+  n2:
+    x: 480
+    "y": 432
+  n20:
+    x: 1920
+    "y": 864
+  n21:
+    x: 2160
+    "y": 864
+  n22:
+    x: 2400
+    "y": 864
+  n23:
+    x: 2640
+    "y": 864
+  n24:
+    x: 2880
+    "y": 864
+  n25:
+    x: 3120
+    "y": 864
+  n26:
+    x: 3360
+    "y": 864
+  n27:
+    x: 3600
+    "y": 864
+  n28:
+    x: 3840
+    "y": 864
+  n29:
+    x: 4080
+    "y": 864
+  n3:
+    x: 0
+    "y": 648
+  n30:
+    x: 4320
+    "y": 864
+  n31:
+    x: 4560
+    "y": 864
+  n32:
+    x: 4800
+    "y": 864
+  n33:
+    x: 5040
+    "y": 864
+  n34:
+    x: 5280
+    "y": 864
+  n35:
+    x: 5520
+    "y": 864
+  n36:
+    x: 5760
+    "y": 864
+  n37:
+    x: 6000
+    "y": 864
+  n38:
+    x: 6240
+    "y": 864
+  n39:
+    x: 0
+    "y": 1080
+  n4:
+    x: 240
+    "y": 648
+  n40:
+    x: 240
+    "y": 1080
+  n41:
+    x: 480
+    "y": 1080
+  n42:
+    x: 720
+    "y": 1080
+  n43:
+    x: 960
+    "y": 1080
+  n44:
+    x: 1200
+    "y": 1080
+  n45:
+    x: 1440
+    "y": 1080
+  n46:
+    x: 1680
+    "y": 1080
+  n47:
+    x: 1920
+    "y": 1080
+  n48:
+    x: 2160
+    "y": 1080
+  n49:
+    x: 2400
+    "y": 1080
+  n5:
+    x: 480
+    "y": 648
+  n50:
+    x: 2640
+    "y": 1080
+  n51:
+    x: 2880
+    "y": 1080
+  n52:
+    x: 3120
+    "y": 1080
+  n53:
+    x: 3360
+    "y": 1080
+  n54:
+    x: 3600
+    "y": 1080
+  n55:
+    x: 3840
+    "y": 1080
+  n56:
+    x: 4080
+    "y": 1080
+  n57:
+    x: 4320
+    "y": 1080
+  n58:
+    x: 4560
+    "y": 1080
+  n59:
+    x: 4800
+    "y": 1080
+  n6:
+    x: 720
+    "y": 648
+  n60:
+    x: 5040
+    "y": 1080
+  n61:
+    x: 5280
+    "y": 1080
+  n62:
+    x: 5520
+    "y": 1080
+  n63:
+    x: 5760
+    "y": 1080
+  n64:
+    x: 6000
+    "y": 1080
+  n65:
+    x: 6240
+    "y": 1080
+  n66:
+    x: 6480
+    "y": 1080
+  n67:
+    x: 6720
+    "y": 1080
+  n68:
+    x: 6960
+    "y": 1080
+  n69:
+    x: 7200
+    "y": 1080
+  n7:
+    x: 960
+    "y": 648
+  n70:
+    x: 7440
+    "y": 1080
+  n71:
+    x: 7680
+    "y": 1080
+  n72:
+    x: 7920
+    "y": 1080
+  n73:
+    x: 8160
+    "y": 1080
+  n74:
+    x: 8400
+    "y": 1080
+  n75:
+    x: 8640
+    "y": 1080
+  n76:
+    x: 8880
+    "y": 1080
+  n77:
+    x: 9120
+    "y": 1080
+  n78:
+    x: 9360
+    "y": 1080
+  n79:
+    x: 9600
+    "y": 1080
+  n8:
+    x: 1200
+    "y": 648
+  n80:
+    x: 9840
+    "y": 1080
+  n81:
+    x: 10080
+    "y": 1080
+  n82:
+    x: 10320
+    "y": 1080
+  n83:
+    x: 10560
+    "y": 1080
+  n84:
+    x: 10800
+    "y": 1080
+  n85:
+    x: 11040
+    "y": 1080
+  n86:
+    x: 11280
+    "y": 1080
+  n87:
+    x: 11520
+    "y": 1080
+  n88:
+    x: 11760
+    "y": 1080
+  n89:
+    x: 12000
+    "y": 1080
+  n9:
+    x: 1440
+    "y": 648
+  n90:
+    x: 12240
+    "y": 1080
+  n91:
+    x: 12480
+    "y": 1080
+  n92:
+    x: 12720
+    "y": 1080
+  n93:
+    x: 12960
+    "y": 1080
+  n94:
+    x: 13200
+    "y": 1080
+  n95:
+    x: 13440
+    "y": 1080
+  n96:
+    x: 13680
+    "y": 1080
+  n97:
+    x: 13920
+    "y": 1080
+  n98:
+    x: 14160
+    "y": 1080
+  n99:
+    x: 14400
+    "y": 1080

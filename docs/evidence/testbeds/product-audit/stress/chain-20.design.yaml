@@ -1,0 +1,286 @@
+schema: sdc/design@2
+title: "Stress: a chain of 20 calls"
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+  n0:
+    component: compute.app_server
+    replicas: 4
+  n1:
+    component: compute.app_server
+    replicas: 4
+  n10:
+    component: compute.app_server
+    replicas: 4
+  n11:
+    component: compute.app_server
+    replicas: 4
+  n12:
+    component: compute.app_server
+    replicas: 4
+  n13:
+    component: compute.app_server
+    replicas: 4
+  n14:
+    component: compute.app_server
+    replicas: 4
+  n15:
+    component: compute.app_server
+    replicas: 4
+  n16:
+    component: compute.app_server
+    replicas: 4
+  n17:
+    component: compute.app_server
+    replicas: 4
+  n18:
+    component: compute.app_server
+    replicas: 4
+  n19:
+    component: storage.nosql
+    replicas: 4
+  n2:
+    component: compute.app_server
+    replicas: 4
+  n3:
+    component: compute.app_server
+    replicas: 4
+  n4:
+    component: compute.app_server
+    replicas: 4
+  n5:
+    component: compute.app_server
+    replicas: 4
+  n6:
+    component: compute.app_server
+    replicas: 4
+  n7:
+    component: compute.app_server
+    replicas: 4
+  n8:
+    component: compute.app_server
+    replicas: 4
+  n9:
+    component: compute.app_server
+    replicas: 4
+edges:
+  e0:
+    from:
+      node: client
+    to:
+      node: n0
+    mode: sync
+    fanout: 1
+  e1:
+    from:
+      node: n0
+    to:
+      node: n1
+    mode: sync
+    fanout: 1
+  e10:
+    from:
+      node: n9
+    to:
+      node: n10
+    mode: sync
+    fanout: 1
+  e11:
+    from:
+      node: n10
+    to:
+      node: n11
+    mode: sync
+    fanout: 1
+  e12:
+    from:
+      node: n11
+    to:
+      node: n12
+    mode: sync
+    fanout: 1
+  e13:
+    from:
+      node: n12
+    to:
+      node: n13
+    mode: sync
+    fanout: 1
+  e14:
+    from:
+      node: n13
+    to:
+      node: n14
+    mode: sync
+    fanout: 1
+  e15:
+    from:
+      node: n14
+    to:
+      node: n15
+    mode: sync
+    fanout: 1
+  e16:
+    from:
+      node: n15
+    to:
+      node: n16
+    mode: sync
+    fanout: 1
+  e17:
+    from:
+      node: n16
+    to:
+      node: n17
+    mode: sync
+    fanout: 1
+  e18:
+    from:
+      node: n17
+    to:
+      node: n18
+    mode: sync
+    fanout: 1
+  e19:
+    from:
+      node: n18
+    to:
+      node: n19
+    mode: sync
+    fanout: 1
+  e2:
+    from:
+      node: n1
+    to:
+      node: n2
+    mode: sync
+    fanout: 1
+  e3:
+    from:
+      node: n2
+    to:
+      node: n3
+    mode: sync
+    fanout: 1
+  e4:
+    from:
+      node: n3
+    to:
+      node: n4
+    mode: sync
+    fanout: 1
+  e5:
+    from:
+      node: n4
+    to:
+      node: n5
+    mode: sync
+    fanout: 1
+  e6:
+    from:
+      node: n5
+    to:
+      node: n6
+    mode: sync
+    fanout: 1
+  e7:
+    from:
+      node: n6
+    to:
+      node: n7
+    mode: sync
+    fanout: 1
+  e8:
+    from:
+      node: n7
+    to:
+      node: n8
+    mode: sync
+    fanout: 1
+  e9:
+    from:
+      node: n8
+    to:
+      node: n9
+    mode: sync
+    fanout: 1
+workload:
+  rps: 5000
+  segments:
+    reads:
+      label: Reads
+      source: client
+      rate:
+        share: 0.7
+      kind: read
+    writes:
+      label: Writes
+      source: client
+      rate:
+        share: 0.3
+      kind: write
+layout:
+  client:
+    x: 0
+    "y": 0
+  n0:
+    x: 240
+    "y": 0
+  n1:
+    x: 480
+    "y": 0
+  n10:
+    x: 2640
+    "y": 0
+  n11:
+    x: 2880
+    "y": 0
+  n12:
+    x: 3120
+    "y": 0
+  n13:
+    x: 3360
+    "y": 0
+  n14:
+    x: 3600
+    "y": 0
+  n15:
+    x: 3840
+    "y": 0
+  n16:
+    x: 4080
+    "y": 0
+  n17:
+    x: 4320
+    "y": 0
+  n18:
+    x: 4560
+    "y": 0
+  n19:
+    x: 4800
+    "y": 0
+  n2:
+    x: 720
+    "y": 0
+  n3:
+    x: 960
+    "y": 0
+  n4:
+    x: 1200
+    "y": 0
+  n5:
+    x: 1440
+    "y": 0
+  n6:
+    x: 1680
+    "y": 0
+  n7:
+    x: 1920
+    "y": 0
+  n8:
+    x: 2160
+    "y": 0
+  n9:
+    x: 2400
+    "y": 0

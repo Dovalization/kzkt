@@ -1,0 +1,689 @@
+schema: sdc/design@2
+title: "Stress: one service calling 50 stores"
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+  hub:
+    component: compute.app_server
+    replicas: 8
+  leaf0:
+    component: storage.nosql
+    replicas: 3
+  leaf1:
+    component: storage.nosql
+    replicas: 3
+  leaf10:
+    component: storage.nosql
+    replicas: 3
+  leaf11:
+    component: storage.nosql
+    replicas: 3
+  leaf12:
+    component: storage.nosql
+    replicas: 3
+  leaf13:
+    component: storage.nosql
+    replicas: 3
+  leaf14:
+    component: storage.nosql
+    replicas: 3
+  leaf15:
+    component: storage.nosql
+    replicas: 3
+  leaf16:
+    component: storage.nosql
+    replicas: 3
+  leaf17:
+    component: storage.nosql
+    replicas: 3
+  leaf18:
+    component: storage.nosql
+    replicas: 3
+  leaf19:
+    component: storage.nosql
+    replicas: 3
+  leaf2:
+    component: storage.nosql
+    replicas: 3
+  leaf20:
+    component: storage.nosql
+    replicas: 3
+  leaf21:
+    component: storage.nosql
+    replicas: 3
+  leaf22:
+    component: storage.nosql
+    replicas: 3
+  leaf23:
+    component: storage.nosql
+    replicas: 3
+  leaf24:
+    component: storage.nosql
+    replicas: 3
+  leaf25:
+    component: storage.nosql
+    replicas: 3
+  leaf26:
+    component: storage.nosql
+    replicas: 3
+  leaf27:
+    component: storage.nosql
+    replicas: 3
+  leaf28:
+    component: storage.nosql
+    replicas: 3
+  leaf29:
+    component: storage.nosql
+    replicas: 3
+  leaf3:
+    component: storage.nosql
+    replicas: 3
+  leaf30:
+    component: storage.nosql
+    replicas: 3
+  leaf31:
+    component: storage.nosql
+    replicas: 3
+  leaf32:
+    component: storage.nosql
+    replicas: 3
+  leaf33:
+    component: storage.nosql
+    replicas: 3
+  leaf34:
+    component: storage.nosql
+    replicas: 3
+  leaf35:
+    component: storage.nosql
+    replicas: 3
+  leaf36:
+    component: storage.nosql
+    replicas: 3
+  leaf37:
+    component: storage.nosql
+    replicas: 3
+  leaf38:
+    component: storage.nosql
+    replicas: 3
+  leaf39:
+    component: storage.nosql
+    replicas: 3
+  leaf4:
+    component: storage.nosql
+    replicas: 3
+  leaf40:
+    component: storage.nosql
+    replicas: 3
+  leaf41:
+    component: storage.nosql
+    replicas: 3
+  leaf42:
+    component: storage.nosql
+    replicas: 3
+  leaf43:
+    component: storage.nosql
+    replicas: 3
+  leaf44:
+    component: storage.nosql
+    replicas: 3
+  leaf45:
+    component: storage.nosql
+    replicas: 3
+  leaf46:
+    component: storage.nosql
+    replicas: 3
+  leaf47:
+    component: storage.nosql
+    replicas: 3
+  leaf48:
+    component: storage.nosql
+    replicas: 3
+  leaf49:
+    component: storage.nosql
+    replicas: 3
+  leaf5:
+    component: storage.nosql
+    replicas: 3
+  leaf6:
+    component: storage.nosql
+    replicas: 3
+  leaf7:
+    component: storage.nosql
+    replicas: 3
+  leaf8:
+    component: storage.nosql
+    replicas: 3
+  leaf9:
+    component: storage.nosql
+    replicas: 3
+edges:
+  e-hub:
+    from:
+      node: client
+    to:
+      node: hub
+    mode: sync
+    fanout: 1
+  e0:
+    from:
+      node: hub
+    to:
+      node: leaf0
+    mode: sync
+    fanout: 1
+  e1:
+    from:
+      node: hub
+    to:
+      node: leaf1
+    mode: sync
+    fanout: 1
+  e10:
+    from:
+      node: hub
+    to:
+      node: leaf10
+    mode: sync
+    fanout: 1
+  e11:
+    from:
+      node: hub
+    to:
+      node: leaf11
+    mode: sync
+    fanout: 1
+  e12:
+    from:
+      node: hub
+    to:
+      node: leaf12
+    mode: sync
+    fanout: 1
+  e13:
+    from:
+      node: hub
+    to:
+      node: leaf13
+    mode: sync
+    fanout: 1
+  e14:
+    from:
+      node: hub
+    to:
+      node: leaf14
+    mode: sync
+    fanout: 1
+  e15:
+    from:
+      node: hub
+    to:
+      node: leaf15
+    mode: sync
+    fanout: 1
+  e16:
+    from:
+      node: hub
+    to:
+      node: leaf16
+    mode: sync
+    fanout: 1
+  e17:
+    from:
+      node: hub
+    to:
+      node: leaf17
+    mode: sync
+    fanout: 1
+  e18:
+    from:
+      node: hub
+    to:
+      node: leaf18
+    mode: sync
+    fanout: 1
+  e19:
+    from:
+      node: hub
+    to:
+      node: leaf19
+    mode: sync
+    fanout: 1
+  e2:
+    from:
+      node: hub
+    to:
+      node: leaf2
+    mode: sync
+    fanout: 1
+  e20:
+    from:
+      node: hub
+    to:
+      node: leaf20
+    mode: sync
+    fanout: 1
+  e21:
+    from:
+      node: hub
+    to:
+      node: leaf21
+    mode: sync
+    fanout: 1
+  e22:
+    from:
+      node: hub
+    to:
+      node: leaf22
+    mode: sync
+    fanout: 1
+  e23:
+    from:
+      node: hub
+    to:
+      node: leaf23
+    mode: sync
+    fanout: 1
+  e24:
+    from:
+      node: hub
+    to:
+      node: leaf24
+    mode: sync
+    fanout: 1
+  e25:
+    from:
+      node: hub
+    to:
+      node: leaf25
+    mode: sync
+    fanout: 1
+  e26:
+    from:
+      node: hub
+    to:
+      node: leaf26
+    mode: sync
+    fanout: 1
+  e27:
+    from:
+      node: hub
+    to:
+      node: leaf27
+    mode: sync
+    fanout: 1
+  e28:
+    from:
+      node: hub
+    to:
+      node: leaf28
+    mode: sync
+    fanout: 1
+  e29:
+    from:
+      node: hub
+    to:
+      node: leaf29
+    mode: sync
+    fanout: 1
+  e3:
+    from:
+      node: hub
+    to:
+      node: leaf3
+    mode: sync
+    fanout: 1
+  e30:
+    from:
+      node: hub
+    to:
+      node: leaf30
+    mode: sync
+    fanout: 1
+  e31:
+    from:
+      node: hub
+    to:
+      node: leaf31
+    mode: sync
+    fanout: 1
+  e32:
+    from:
+      node: hub
+    to:
+      node: leaf32
+    mode: sync
+    fanout: 1
+  e33:
+    from:
+      node: hub
+    to:
+      node: leaf33
+    mode: sync
+    fanout: 1
+  e34:
+    from:
+      node: hub
+    to:
+      node: leaf34
+    mode: sync
+    fanout: 1
+  e35:
+    from:
+      node: hub
+    to:
+      node: leaf35
+    mode: sync
+    fanout: 1
+  e36:
+    from:
+      node: hub
+    to:
+      node: leaf36
+    mode: sync
+    fanout: 1
+  e37:
+    from:
+      node: hub
+    to:
+      node: leaf37
+    mode: sync
+    fanout: 1
+  e38:
+    from:
+      node: hub
+    to:
+      node: leaf38
+    mode: sync
+    fanout: 1
+  e39:
+    from:
+      node: hub
+    to:
+      node: leaf39
+    mode: sync
+    fanout: 1
+  e4:
+    from:
+      node: hub
+    to:
+      node: leaf4
+    mode: sync
+    fanout: 1
+  e40:
+    from:
+      node: hub
+    to:
+      node: leaf40
+    mode: sync
+    fanout: 1
+  e41:
+    from:
+      node: hub
+    to:
+      node: leaf41
+    mode: sync
+    fanout: 1
+  e42:
+    from:
+      node: hub
+    to:
+      node: leaf42
+    mode: sync
+    fanout: 1
+  e43:
+    from:
+      node: hub
+    to:
+      node: leaf43
+    mode: sync
+    fanout: 1
+  e44:
+    from:
+      node: hub
+    to:
+      node: leaf44
+    mode: sync
+    fanout: 1
+  e45:
+    from:
+      node: hub
+    to:
+      node: leaf45
+    mode: sync
+    fanout: 1
+  e46:
+    from:
+      node: hub
+    to:
+      node: leaf46
+    mode: sync
+    fanout: 1
+  e47:
+    from:
+      node: hub
+    to:
+      node: leaf47
+    mode: sync
+    fanout: 1
+  e48:
+    from:
+      node: hub
+    to:
+      node: leaf48
+    mode: sync
+    fanout: 1
+  e49:
+    from:
+      node: hub
+    to:
+      node: leaf49
+    mode: sync
+    fanout: 1
+  e5:
+    from:
+      node: hub
+    to:
+      node: leaf5
+    mode: sync
+    fanout: 1
+  e6:
+    from:
+      node: hub
+    to:
+      node: leaf6
+    mode: sync
+    fanout: 1
+  e7:
+    from:
+      node: hub
+    to:
+      node: leaf7
+    mode: sync
+    fanout: 1
+  e8:
+    from:
+      node: hub
+    to:
+      node: leaf8
+    mode: sync
+    fanout: 1
+  e9:
+    from:
+      node: hub
+    to:
+      node: leaf9
+    mode: sync
+    fanout: 1
+workload:
+  rps: 5000
+  segments:
+    reads:
+      label: Reads
+      source: client
+      rate:
+        share: 0.7
+      kind: read
+    writes:
+      label: Writes
+      source: client
+      rate:
+        share: 0.3
+      kind: write
+layout:
+  client:
+    x: 0
+    "y": 0
+  hub:
+    x: 0
+    "y": 216
+  leaf0:
+    x: 0
+    "y": 432
+  leaf1:
+    x: 240
+    "y": 432
+  leaf10:
+    x: 0
+    "y": 648
+  leaf11:
+    x: 240
+    "y": 648
+  leaf12:
+    x: 480
+    "y": 648
+  leaf13:
+    x: 720
+    "y": 648
+  leaf14:
+    x: 960
+    "y": 648
+  leaf15:
+    x: 1200
+    "y": 648
+  leaf16:
+    x: 1440
+    "y": 648
+  leaf17:
+    x: 1680
+    "y": 648
+  leaf18:
+    x: 1920
+    "y": 648
+  leaf19:
+    x: 2160
+    "y": 648
+  leaf2:
+    x: 480
+    "y": 432
+  leaf20:
+    x: 0
+    "y": 864
+  leaf21:
+    x: 240
+    "y": 864
+  leaf22:
+    x: 480
+    "y": 864
+  leaf23:
+    x: 720
+    "y": 864
+  leaf24:
+    x: 960
+    "y": 864
+  leaf25:
+    x: 1200
+    "y": 864
+  leaf26:
+    x: 1440
+    "y": 864
+  leaf27:
+    x: 1680
+    "y": 864
+  leaf28:
+    x: 1920
+    "y": 864
+  leaf29:
+    x: 2160
+    "y": 864
+  leaf3:
+    x: 720
+    "y": 432
+  leaf30:
+    x: 0
+    "y": 1080
+  leaf31:
+    x: 240
+    "y": 1080
+  leaf32:
+    x: 480
+    "y": 1080
+  leaf33:
+    x: 720
+    "y": 1080
+  leaf34:
+    x: 960
+    "y": 1080
+  leaf35:
+    x: 1200
+    "y": 1080
+  leaf36:
+    x: 1440
+    "y": 1080
+  leaf37:
+    x: 1680
+    "y": 1080
+  leaf38:
+    x: 1920
+    "y": 1080
+  leaf39:
+    x: 2160
+    "y": 1080
+  leaf4:
+    x: 960
+    "y": 432
+  leaf40:
+    x: 0
+    "y": 1296
+  leaf41:
+    x: 240
+    "y": 1296
+  leaf42:
+    x: 480
+    "y": 1296
+  leaf43:
+    x: 720
+    "y": 1296
+  leaf44:
+    x: 960
+    "y": 1296
+  leaf45:
+    x: 1200
+    "y": 1296
+  leaf46:
+    x: 1440
+    "y": 1296
+  leaf47:
+    x: 1680
+    "y": 1296
+  leaf48:
+    x: 1920
+    "y": 1296
+  leaf49:
+    x: 2160
+    "y": 1296
+  leaf5:
+    x: 1200
+    "y": 432
+  leaf6:
+    x: 1440
+    "y": 432
+  leaf7:
+    x: 1680
+    "y": 432
+  leaf8:
+    x: 1920
+    "y": 432
+  leaf9:
+    x: 2160
+    "y": 432
