@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+
+import { openTrafficPanel, selectEdge } from "./board";
+import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
+
+import type { Page } from "@playwright/test";
+
+/**
+ * D2 of `docs/reference/JOURNEYS.md`: the traffic that the option must serve, on the synchronous
+ * checkout of the product audit. Its workload is 1,000 rps: 30% checkout writes and 70% order status
+ * reads, and only the checkout writes call the payments service.
+ *
+ * Each test seeds its own copy, because each one changes the workload, and the workspace is emptied
+ * after each test. A story that the audit found failing is marked with `test.fail` and its
+ * observation.
+ */
+test.beforeEach(async ({ page }) => {
+  await expectEmptyWorkspace(page);
+  await seedDesign(page, DESIGN_FILES.checkoutSync);
+});
+
+test.afterEach(async ({ page }) => {
+  await emptyWorkspace(page);
+});
+
+interface WorkloadShares {
+  rps: number;
+  shares: { kind: string; share: number | undefined }[];
+}
+
+const workloadShares = (page: Page): Promise<WorkloadShares | undefined> =>
+  page.evaluate(() => {
+    const workload = window.designStore?.getState().workload;
+    if (!workload) return undefined;
+    return {
+      rps: workload.rps,
+      shares: workload.segments.map((segment) => ({
+        kind: segment.kind ?? "read",
+        share: "share" in segment.rate ? segment.rate.share : undefined,
+      })),
+    };
+  });
+
+const headlineP99 = (page: Page): Promise<string> =>
+  page.locator("header.traffic-bar").getByText(/^p99 /).innerText();
+
+test("D2.1: the peak rate and the share of writes, and the board follows in the same step", async ({
+  page,
+}) => {
+  const p99Before = await headlineP99(page);
+  await openTrafficPanel(page);
+
+  await page.getByLabel("Headline rps").fill("10000");
+  await page.getByRole("slider", { name: /Read \/ write/ }).fill("2");
+
+  await expect.poll(async () => (await workloadShares(page))?.rps).toBe(10000);
+  const { shares = [] } = (await workloadShares(page)) ?? {};
+  expect(shares.find(({ kind }) => kind === "write")?.share).toBeCloseTo(0.02);
+  expect(shares.find(({ kind }) => kind === "read")?.share).toBeCloseTo(0.98);
+  await expect.poll(() => headlineP99(page)).not.toBe(p99Before);
+});
+
+test("D2.2: one request type takes a path that another does not", async ({ page }) => {
+  await selectEdge(page, "checkout-payments");
+  const carries = page.getByRole("group", { name: "Carries" });
+
+  await expect(carries.getByRole("checkbox", { name: "Checkout" })).toBeChecked();
+  await expect(carries.getByRole("checkbox", { name: "Order status" })).not.toBeChecked();
+});
+
+test("D2.2: a new request type takes a share of the same traffic", async ({ page }) => {
+  test.fail(true, "A70: a new request type adds half the traffic again as reads");
+  await openTrafficPanel(page);
+  await page.getByRole("button", { name: "Customize traffic segments" }).click();
+  await page.getByRole("button", { name: "Add a segment" }).click();
+
+  await expect.poll(async () => (await workloadShares(page))?.shares.length).toBe(3);
+  const { shares = [] } = (await workloadShares(page)) ?? {};
+  const totalShare = shares.reduce((total, { share }) => total + (share ?? 0), 0);
+  expect(totalShare).toBeCloseTo(1);
+});

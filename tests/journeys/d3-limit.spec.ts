@@ -1,0 +1,111 @@
+import { expect, test } from "@playwright/test";
+
+import { openTrafficPanel, selectNode } from "./board";
+import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, seedDesign } from "./workspace";
+
+import type { Page } from "@playwright/test";
+
+/**
+ * D3 of `docs/reference/JOURNEYS.md`: where the option saturates first, and why, on the synchronous
+ * checkout of the product audit.
+ *
+ * Each test seeds its own copy, because D3.5 changes the design, and the workspace is emptied after
+ * each test. A story that the audit found failing is marked with `test.fail` and its observation.
+ */
+test.beforeEach(async ({ page }) => {
+  await expectEmptyWorkspace(page);
+  await seedDesign(page, DESIGN_FILES.checkoutSync);
+});
+
+test.afterEach(async ({ page }) => {
+  await emptyWorkspace(page);
+});
+
+/** The multiple of the traffic in a tick of "What breaks first?", from its name. */
+const breakingPointNames = (page: Page): Promise<string[]> =>
+  page
+    .getByRole("button", { name: /^[\d.]+×, where / })
+    .evaluateAll((ticks) =>
+      ticks.map((tick) => tick.getAttribute("aria-label") ?? tick.getAttribute("title") ?? ""),
+    );
+
+const askWhatBreaksFirst = async (page: Page): Promise<void> => {
+  await openTrafficPanel(page);
+  await page.getByRole("button", { name: "What breaks first?" }).click();
+  await expect(page.getByRole("button", { name: /^[\d.]+×, where / }).first()).toBeVisible();
+};
+
+/** A figure of the node inspector, read from its row: `Cost 4 units`, `Healthy 3%`. */
+const inspectorFigure = async (page: Page, row: RegExp): Promise<number> => {
+  const inspectorText = await page.evaluate(() => document.body.innerText);
+  const match = row.exec(inspectorText);
+  if (!match?.[1]) throw new Error(`The inspector shows no row that matches ${row.source}`);
+  return Number.parseFloat(match[1]);
+};
+
+const COST_ROW = /Cost\s+([\d.]+)\s*units/;
+const USAGE_ROW = /(?:Idle|Healthy|Queueing|Saturated|Shedding|Down)\s+([\d.]+)%/;
+
+test("D3.1: the board names the nodes that give way, and the multiple of the traffic", async ({
+  page,
+}) => {
+  await askWhatBreaksFirst(page);
+
+  const names = await breakingPointNames(page);
+  const panelText = await page.getByRole("dialog", { name: "WorkloadInput" }).innerText();
+
+  expect(names[0]).toMatch(/^[\d.]+×, where \S/);
+  ["Checkout API", "Payments", "Orders"].forEach((label) => {
+    expect(panelText).toContain(label);
+  });
+});
+
+test("D3.1: the traffic that the design holds is below the traffic where it gives way", async ({
+  page,
+}) => {
+  test.fail(true, 'A26: "Holds to N×" names the rung where the design gives way');
+  await askWhatBreaksFirst(page);
+
+  const [firstBreak = ""] = await breakingPointNames(page);
+  const summary = (await page.getByText(/^Holds to [\d.]+×$/).textContent()) ?? "";
+  const holdsTo = Number.parseFloat(summary.replace("Holds to ", ""));
+
+  expect(holdsTo).toBeLessThan(Number.parseFloat(firstBreak));
+});
+
+test("D3.3: the header gives the median as well as the tail", async ({ page }) => {
+  test.fail(true, "A28: the header shows one p99, and no p50 or latency for a request type");
+  const header = page.locator("header.traffic-bar");
+
+  await expect(header.getByText(/^p99 /)).toBeVisible();
+  await expect(header.getByText(/^p50 /)).toBeVisible({ timeout: 3_000 });
+});
+
+test("D3.4: a node shows the calculation behind its figures", async ({ page }) => {
+  await selectNode(page, "Payments");
+
+  await expect(page.getByRole("heading", { name: "Why", exact: true })).toBeVisible();
+  await expect(page.locator("dl dt").first()).toBeVisible();
+});
+
+test("D3.5: more replicas change the capacity and the cost in the same step", async ({ page }) => {
+  await selectNode(page, "Payments");
+  await expect(page.getByRole("heading", { name: "Why", exact: true })).toBeVisible();
+  const costBefore = await inspectorFigure(page, COST_ROW);
+  const usageBefore = await inspectorFigure(page, USAGE_ROW);
+
+  await page.evaluate(() => {
+    const store = window.designStore;
+    const payments = store?.getState().design.nodes.find((node) => node.label === "Payments");
+    if (!store || !payments) throw new Error("No node is labelled Payments");
+    store
+      .getState()
+      .dispatch(
+        { op: "setReplicas", nodeId: payments.id, replicas: payments.replicas + 2 },
+        "scale",
+      );
+  });
+
+  await expect.poll(() => inspectorFigure(page, COST_ROW)).toBeGreaterThan(costBefore);
+  await expect.poll(() => inspectorFigure(page, USAGE_ROW)).toBeLessThan(usageBefore);
+});
