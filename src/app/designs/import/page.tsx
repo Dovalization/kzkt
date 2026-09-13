@@ -48,7 +48,7 @@ export default async function ImportPage() {
       <PageHeading
         back={{ href: sceneHref.designs(), label: "All designs" }}
         title="Import"
-        lede="Start from a Kubernetes manifest set or an OpenTelemetry trace export instead of an empty canvas."
+        lede="Start from a Kubernetes manifest set, an OpenTelemetry trace export or a design file instead of an empty canvas."
       />
 
       <div className="max-w-2xl">

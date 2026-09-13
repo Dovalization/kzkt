@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { ArrowUp, GitBranch, HardDrive, Trash2 } from "lucide-react";
+import { toDesignPath } from "kzkt/design/format/discover";
+import { ArrowUp, FileDown, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
+import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
@@ -16,6 +18,7 @@ import { toast } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { forgetRecent } from "@/workspace/storage/recent";
+import { readFile } from "@/workspace/storage/working-tree";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -246,12 +249,10 @@ export function RepositoryRow({ repository, onForget, workspaceId, href }: Repos
           // are the most useful thing on this page.
           <span className="flex flex-wrap gap-x-4 gap-y-1">
             {designs.map((design) => (
-              <DesignLink
-                key={design}
-                repository={repository}
-                design={design}
-                workspaceId={workspaceId}
-              />
+              <span key={design} className="flex items-center gap-0.5">
+                <DesignLink repository={repository} design={design} workspaceId={workspaceId} />
+                <DesignExport repository={repository} design={design} workspaceId={workspaceId} />
+              </span>
             ))}
           </span>
         )
@@ -302,6 +303,25 @@ export function DesignLink({ repository, design, workspaceId }: DesignLinkProps)
       {design}
     </Link>
   );
+}
+
+/**
+ * A design's file, to copy or to download, without opening the design.
+ *
+ * Read from this browser's working copy when the dialog opens, so it hands over the file as it
+ * sits here, with any work not yet committed.
+ */
+function DesignExport({ repository, design, workspaceId }: DesignLinkProps) {
+  const designPath = toDesignPath(design);
+  const fileName = designPath.split("/").pop() ?? designPath;
+  const readText = () => readFile(workspaceId, repository.repository.id, designPath);
+  const trigger = (
+    <Button variant="ghost" size="icon-xs" aria-label={`Export ${design}`}>
+      <FileDown aria-hidden />
+    </Button>
+  );
+
+  return <ExportDesignDialog fileName={fileName} readText={readText} trigger={trigger} />;
 }
 
 /**

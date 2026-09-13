@@ -1,8 +1,23 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
+import { describe, expect, it, vi } from "vitest";
 
 import { ImportForm } from "@/components/designs/import-form";
+
+import type { Design } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
+
+const { createScratchDesignFrom } = vi.hoisted(() => ({
+  createScratchDesignFrom: vi
+    .fn<
+      (workspaceId: string, scratch: unknown) => Promise<{ repositoryId: string; design: string }>
+    >()
+    .mockResolvedValue({ repositoryId: "local-test", design: "checkout" }),
+}));
+
+vi.mock("@/workspace/storage/scratch", () => ({ createScratchDesignFrom }));
 
 /** Whose commit the created repository carries — this form makes one now. */
 const AUTHOR = { name: "Ada", email: "ada@example.test" };
@@ -129,6 +144,68 @@ describe("ImportForm", () => {
 
     await waitFor(() => {
       expect(screen.queryByText(/nothing in here mapped/i)).toBeNull();
+    });
+  });
+
+  describe("a design file", () => {
+    const checkout: Design = {
+      schema: "sdc/design@1",
+      title: "Checkout",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 2 },
+      ],
+      edges: [
+        { id: "call", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
+      ],
+      layout: { client: { x: 0, y: 0 }, api: { x: 240, y: 0 } },
+    };
+    const peak: WorkloadInput = {
+      rps: 1234,
+      segments: [
+        { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } },
+      ],
+    };
+    const checkoutText = toDesignText(toDesignDocument(checkout, peak));
+
+    const pasteDesignFile = async (text: string) => {
+      const user = userEvent.setup();
+      render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+      await user.click(screen.getByRole("radio", { name: "Design file" }));
+      await user.click(screen.getByRole("textbox", { name: /design file/i }));
+      await user.paste(text);
+      return user;
+    };
+
+    it("previews the services in it", async () => {
+      await pasteDesignFile(checkoutText);
+
+      await waitFor(() => {
+        expect(screen.getByText("1 node, 1 edge.")).toBeInTheDocument();
+      });
+    });
+
+    it("says why a file that is not a design cannot be read", async () => {
+      await pasteDesignFile("title: Checkout\nnodes: {}\n");
+
+      await waitFor(() => {
+        expect(screen.getByText(/schema — missing/)).toBeInTheDocument();
+      });
+      expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
+    });
+
+    it("keeps the workload that the file carries", async () => {
+      const user = await pasteDesignFile(checkoutText);
+
+      await user.click(await screen.findByRole("button", { name: /save and open/i }));
+
+      await waitFor(() => {
+        expect(createScratchDesignFrom).toHaveBeenCalledTimes(1);
+      });
+      expect(createScratchDesignFrom).toHaveBeenCalledWith(
+        "test-workspace",
+        expect.objectContaining({ workload: expect.objectContaining({ rps: 1234 }) }),
+      );
     });
   });
 });

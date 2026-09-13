@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
 import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/import-traces";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
@@ -16,16 +17,26 @@ import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
 import type { ImportResult } from "kzkt/design/import-result";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 import type { KeyboardEvent } from "react";
 
 /**
- * The two things this form can turn into a `Design` — `importManifests`
- * (`kubernetes-import/`) and `importTraces` (`otel-import/`) — both return
- * `ImportResult`, so everything past the parse call is source-agnostic:
- * preview, confirm, save. Only the parse call itself and the label around the
- * text box need to know which source is selected.
+ * The three things this form can turn into a `Design` — `importManifests`
+ * (`kubernetes-import/`), `importTraces` (`otel-import/`) and a design file
+ * somebody exported — all read into an `ImportResult`, so everything past the
+ * parse call is source-agnostic: preview, confirm, save. Only the parse call
+ * itself and the label around the text box need to know which source is
+ * selected.
  */
-type ImportSource = "kubernetes" | "otel";
+type ImportSource = "kubernetes" | "otel" | "design";
+
+/**
+ * A read, and the workload when the source carried one. A design file does and
+ * keeps it; neither importer does, so those get the default workload.
+ */
+interface ImportedDesign extends ImportResult {
+  workload?: WorkloadInput;
+}
 
 interface SourceConfig {
   /** What the source is called in the picker, as opposed to what its field is called. */
@@ -33,7 +44,13 @@ interface SourceConfig {
   label: string;
   fileAccept: string;
   placeholder: string;
-  parse: (manifestText: string) => Promise<ImportResult>;
+  parse: (sourceText: string) => Promise<ImportedDesign>;
+  /**
+   * Whether a read found anything. Both importers seed a client whatever they
+   * are handed (`isWorthShowing`); a design file seeds nothing, so any node is
+   * something it said.
+   */
+  hasContent: (result: ImportResult) => boolean;
   /**
    * What to say when a settled input read into nothing.
    *
@@ -70,6 +87,24 @@ const laidOut = (result: ImportResult): ImportResult => {
   };
 };
 
+/**
+ * Whether an importer's read found anything, as against having only been handed a canvas.
+ *
+ * **Both importers seed one `traffic.client` and nothing else**, so a result is
+ * never empty and `nodes.length > 0` is always true — which is what an earlier
+ * version of this checked, and why unparseable JSON produced a preview offering
+ * to open a design with one client in it. The question is whether anything was
+ * MAPPED, and one node is the answer "no".
+ *
+ * Not `edges.length`, which looks equivalent and is not: two unrelated
+ * Deployments in a manifest set are two real nodes with nothing between them,
+ * and that is an import worth opening.
+ *
+ * `tests/components/import-form.test.tsx` fixes the seeding both importers do, so
+ * this reads a fact rather than assuming one.
+ */
+const isWorthShowing = (result: ImportResult): boolean => result.design.nodes.length > 1;
+
 const SOURCES: Record<ImportSource, SourceConfig> = {
   kubernetes: {
     name: "Kubernetes",
@@ -78,6 +113,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     placeholder: "apiVersion: apps/v1\nkind: Deployment\n...",
     nothingRead:
       "Nothing in here mapped to a component. A manifest set is one or more YAML documents — Deployments and StatefulSets, and the Services in front of them.",
+    hasContent: isWorthShowing,
     parse: async (manifestText) => {
       // Dynamic: the ~40KB YAML parser this pulls in has no reason to ship to
       // every page load, only to whoever actually opens this form with this
@@ -93,12 +129,36 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     placeholder: '{ "resourceSpans": [ ... ] }',
     nothingRead:
       "Nothing in here mapped to a component. A trace export is the JSON an OTLP exporter writes: a resourceSpans array, each entry naming a service and carrying spans.",
+    hasContent: isWorthShowing,
     parse: async (traceJsonText) => {
       const { importTraces } = await import("kzkt/design/otel-import/import-traces");
       // With the registry, so the preview can put what the trace MEASURED
       // beside what the component assumed. Without it the import still works
       // and simply says nothing about timing.
       return laidOut(importTraces(() => crypto.randomUUID(), traceJsonText, components));
+    },
+  },
+  design: {
+    name: "Design file",
+    label: "Design file (YAML)",
+    fileAccept: ".yaml,.yml",
+    placeholder: `schema: sdc/design@${DESIGN_SCHEMA.latest.toString()}\ntitle: Checkout\nnodes:\n  ...`,
+    nothingRead: "This design file has no nodes.",
+    hasContent: (result) => result.design.nodes.length > 0,
+    parse: async (designText) => {
+      const [{ parseDesignText }, { fromDesignDocument, toWorkload }] = await Promise.all([
+        import("kzkt/design/format/text"),
+        import("kzkt/design/format/document"),
+      ]);
+      const { document } = parseDesignText(designText);
+      const design = fromDesignDocument(document);
+      const workload = toWorkload(document);
+      const imported: ImportResult = { design, skipped: [], observed: [] };
+      // A file that says where its cards sit keeps that; one that does not is
+      // laid out the way an import is, rather than opening as one row.
+      const placed = Object.keys(design.layout ?? {}).length > 0 ? imported : laidOut(imported);
+
+      return workload === undefined ? placed : { ...placed, workload };
     },
   },
 };
@@ -123,7 +183,7 @@ interface SourceButtonProps {
  * know what comes next, and an order written twice is an order that stops
  * agreeing with itself the first time a third source is added.
  */
-const SOURCE_ORDER: readonly ImportSource[] = ["kubernetes", "otel"];
+const SOURCE_ORDER: readonly ImportSource[] = ["kubernetes", "otel", "design"];
 
 /** Both axes, because a radio group does not know which way it is laid out. */
 const ARROW_STEP: Record<string, number> = {
@@ -134,8 +194,8 @@ const ARROW_STEP: Record<string, number> = {
 };
 
 /**
- * Paste a manifest set or a trace export, preview what it becomes, then
- * commit.
+ * Paste a manifest set, a trace export or a design file, preview what it
+ * becomes, then commit.
  *
  * Two steps rather than one, still: confirming a preview that turned out
  * wrong is one extra click, cheaper than fixing an import already saved.
@@ -161,24 +221,6 @@ interface ImportFormProps {
  */
 const PREVIEW_DEBOUNCE_MS = 300;
 
-/**
- * Whether a read found anything, as against having only been handed a canvas.
- *
- * **Both importers seed one `traffic.client` and nothing else**, so a result is
- * never empty and `nodes.length > 0` is always true — which is what an earlier
- * version of this checked, and why unparseable JSON produced a preview offering
- * to open a design with one client in it. The question is whether anything was
- * MAPPED, and one node is the answer "no".
- *
- * Not `edges.length`, which looks equivalent and is not: two unrelated
- * Deployments in a manifest set are two real nodes with nothing between them,
- * and that is an import worth opening.
- *
- * `tests/components/import-form.test.tsx` fixes the seeding both importers do, so
- * this reads a fact rather than assuming one.
- */
-const isWorthShowing = (result: ImportResult): boolean => result.design.nodes.length > 1;
-
 export function ImportForm({ workspaceId, author }: ImportFormProps) {
   const router = useRouter();
   const [source, setSource] = useState<ImportSource>("kubernetes");
@@ -193,9 +235,14 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
    *
    * A `null` result is a read that happened and found nothing, which is a
    * different state from not having read yet: the first is worth saying out
-   * loud, the second is somebody still pasting.
+   * loud, the second is somebody still pasting. `failure` is why, when the
+   * source can say: a design file that does not parse names what is wrong.
    */
-  const [read, setRead] = useState<{ text: string; result: ImportResult | null } | null>(null);
+  const [read, setRead] = useState<{
+    text: string;
+    result: ImportedDesign | null;
+    failure?: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   /**
@@ -230,10 +277,17 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
 
     const generation = ++readGeneration.current;
     const timer = setTimeout(() => {
-      void config.parse(manifestText).then((result) => {
-        if (readGeneration.current !== generation) return;
-        setRead({ text: manifestText, result: isWorthShowing(result) ? result : null });
-      });
+      void config.parse(manifestText).then(
+        (result) => {
+          if (readGeneration.current !== generation) return;
+          setRead({ text: manifestText, result: config.hasContent(result) ? result : null });
+        },
+        (cause: unknown) => {
+          if (readGeneration.current !== generation) return;
+          const failure = cause instanceof Error ? cause.message : String(cause);
+          setRead({ text: manifestText, result: null, failure });
+        },
+      );
     }, PREVIEW_DEBOUNCE_MS);
 
     return () => {
@@ -280,6 +334,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
   const current = read?.text === manifestText ? read : null;
   const preview = current?.result ?? null;
   const isEmptyRead = current !== null && current.result === null;
+  const emptyReadMessage = current?.failure ?? config.nothingRead;
 
   const onConfirm = () => {
     if (!preview) return;
@@ -287,7 +342,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
 
     startTransition(async () => {
       const entryNodeId = preview.design.nodes[0]?.id ?? "";
-      const workload = createDefaultWorkload(entryNodeId);
+      const workload = preview.workload ?? createDefaultWorkload(entryNodeId);
 
       try {
         const created = await createScratchDesignFrom(workspaceId, {
@@ -350,7 +405,7 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
 
       {preview && <ImportPreview preview={preview} isPending={isPending} onConfirm={onConfirm} />}
 
-      {isEmptyRead && <p className="text-sm text-destructive">{config.nothingRead}</p>}
+      {isEmptyRead && <p className="text-sm text-destructive">{emptyReadMessage}</p>}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
@@ -385,10 +440,11 @@ function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
 }
 
 function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
-  // The synthesized client node is never itself something the source
-  // described — placed rather than counted, the same node.label ?? component
-  // convention the inspector already reads it by.
-  const placedNodeCount = preview.design.nodes.length - 1;
+  // Clients are counted out: an importer seeds one that the source never
+  // described, and a design file's clients are its traffic, not its services.
+  const placedNodeCount = preview.design.nodes.filter(
+    (node) => node.component !== "traffic.client",
+  ).length;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">

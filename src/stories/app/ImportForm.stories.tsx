@@ -114,16 +114,23 @@ export const KeyboardPicker: Story = {
   play: async ({ canvas, userEvent }) => {
     const kubernetes = canvas.getByRole("radio", { name: /kubernetes/i });
     const otel = canvas.getByRole("radio", { name: /opentelemetry/i });
+    const designFile = canvas.getByRole("radio", { name: /design file/i });
 
-    // Only the selected one is in the tab order; the other is reachable by arrow.
+    // Only the selected one is in the tab order; the others are reachable by arrow.
     await expect(kubernetes).toHaveAttribute("tabindex", "0");
     await expect(otel).toHaveAttribute("tabindex", "-1");
+    await expect(designFile).toHaveAttribute("tabindex", "-1");
 
     kubernetes.focus();
     await userEvent.keyboard("{ArrowRight}");
 
     await expect(otel).toHaveFocus();
     await expect(otel).toBeChecked();
+
+    await userEvent.keyboard("{ArrowRight}");
+
+    await expect(designFile).toHaveFocus();
+    await expect(designFile).toBeChecked();
 
     // And it wraps, which is what stops the last option being a dead end.
     await userEvent.keyboard("{ArrowRight}");

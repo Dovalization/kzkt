@@ -1,8 +1,8 @@
 # Interludes — work between the phases
 
-Twelve units of work that never got a phase number: three interludes, two audits, a
-substrate re-ask, a quality pass, a coherence pass, and the four number moves that made
-Phase 46's claim possible.
+Thirteen units of work that never got a phase number: three interludes, two audits, a
+substrate re-ask, a quality pass, a coherence pass, the four number moves that made
+Phase 46's claim possible, and a design file that goes in and out of the app.
 
 They are here because they are the same shape as a phase record — something was
 investigated or built, and findings came out of it — and because inventing numbers for them
@@ -1066,6 +1066,29 @@ p99 went from 89ms to 117ms, which is the one figure a user would notice.
 ---
 
 ---
+
+## A design file goes in and out of the app
+
+**2026-09-13.** A design file entered the app only through a repository with a remote. The import
+form read Kubernetes manifests and trace exports, and nothing read a `.design.yaml` from the disk.
+The product audit found the gap when it parked at step 7. Its Playwright tests need a way to put a
+design into a browser, and a production build has no test hook. The product owner asked for both
+directions.
+
+**The import form reads a design file.** "Design file" is the third source, beside Kubernetes and
+OpenTelemetry. The user pastes the text or uploads the file, as with the other two sources. The
+file keeps its own workload, where the design of an importer gets the default workload. A file keeps
+its layout, or gets the layout of an import when it has none, so it does not open as one row (A24). A file that does not parse shows the reason from the parser, for example "schema —
+missing, so there is no way to know how to read this".
+
+**The board and the designs list export a design file.** "Export design file" in the git panel,
+and an icon beside each design in the list, open one dialog. The dialog shows the text, with Copy
+and Download. The board exports the design as the board holds it, uncommitted edits included. The
+list reads the file from the working copy in this browser when the dialog opens. `saveAsFile` does
+the download for the bundle and for the design file.
+
+The tests are `tests/components/import-form.test.tsx`, with three cases for a design file, and
+`tests/components/export-design-dialog.test.tsx`, with four.
 
 ## The git-native arc — discovered 2026-08-19
 

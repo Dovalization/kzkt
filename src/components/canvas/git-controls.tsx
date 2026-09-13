@@ -3,10 +3,13 @@
 import { useState } from "react";
 
 import { toDesignName } from "kzkt/design/format/discover";
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
 import {
   ArrowDown,
   ChevronDown,
   CloudUpload,
+  FileCode,
   GitBranch,
   GitBranchPlus,
   GitPullRequestArrow,
@@ -24,7 +27,10 @@ import { BranchDialog } from "@/components/canvas/branch-dialog";
 import { BranchList } from "@/components/canvas/branch-list";
 import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
 import { CommitForm } from "@/components/canvas/commit-form";
+import { useDesignStore } from "@/components/canvas/design-provider";
 import { StatusItem } from "@/components/canvas/status-bar";
+import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
+import { saveAsFile } from "@/components/designs/save-as-file";
 import { Badge } from "@/components/ui/badge";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import {
@@ -712,8 +718,10 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
  * and the bundle takes a package, which says "a file you keep".
  */
 function RemoteActions({ repository }: { repository: BoundRepository }) {
+  const designStore = useDesignStore();
   const { branch, hasRemote, remoteBranches, unpushed } = repository.snapshot;
-  const { remote } = repository.home;
+  const { remote, designPath } = repository.home;
+  const designFileName = designPath.split("/").pop() ?? designPath;
 
   /*
    * The provider's own form — never a pull request opened through the API.
@@ -743,16 +751,6 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
     window.open(proposal.url, "_blank", "noopener,noreferrer");
   };
 
-  /**
-   * Hand the bundle over as a file.
-   *
-   * A blob URL and a synthetic click, because there is no server to fetch it
-   * from — the bytes were assembled in this tab and never left it, which is the
-   * whole point of an escape hatch that works when nothing else does. Revoked
-   * immediately: the download has already started by the time the click
-   * returns, and an unrevoked blob URL fixes its bytes for the life of the
-   * document.
-   */
   const onDownloadBundle = () => {
     void repository.bundle().then((bytes) => {
       if (bytes === undefined) {
@@ -760,13 +758,14 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
         return;
       }
 
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${branch}.bundle`;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveAsFile(bytes as BlobPart, `${branch}.bundle`);
     });
+  };
+
+  // The design as the board holds it now, with the edits not yet committed.
+  const readDesignText = () => {
+    const { design, workload } = designStore.getState();
+    return Promise.resolve(toDesignText(toDesignDocument(design, workload)));
   };
 
   return (
@@ -792,6 +791,12 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
           onClick={onPropose}
         />
       )}
+
+      <ExportDesignDialog
+        fileName={designFileName}
+        readText={readDesignText}
+        trigger={<ActionRow icon={<FileCode className="size-3.5" />} label="Export design file" />}
+      />
 
       <ActionRow
         icon={<Package className="size-3.5" />}
