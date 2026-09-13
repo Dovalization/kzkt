@@ -540,6 +540,25 @@ so a violation fails the suite — it started at `"todo"` and was tightened once
 backlog it found was cleared (`ROADMAP.md`). `.github/workflows/check.yml` runs
 `pnpm check` plus the story suite.
 
+**Every journey also runs as a test.** `pnpm test:journeys` runs Playwright
+(`playwright.config.ts`) against the dev server, signed in with the developer
+sign-in, so it needs `DEV_SIGN_IN=1` and is in neither `pnpm test` nor CI.
+`tests/journeys/` holds a spec per journey of `docs/reference/JOURNEYS.md` and a
+test per story that a browser can check. A story the audit found failing is
+`test.fail` with its observation id, so the suite passes today and flags itself
+the day the story holds — and each one was checked to fail at the step it names,
+because `test.fail` hides a broken test as readily as a real gap.
+
+**Every suite owns its data.** Designs live only in the browser, so a spec seeds
+what it needs in `beforeAll` or `beforeEach`, from a committed design file
+through the real import form or from New design, and empties the workspace in
+`afterAll` or `afterEach`. `emptyWorkspace` deletes every database and stored
+preference and then checks; `expectEmptyWorkspace` fails a test that finds data
+it did not make. Tests that share a seeded design share one page and run in order
+in one worker. The saved sign-in is cookies only. The board is Pixi, so a test
+selects a node or an edge through the dev build's stores on `window`
+(`tests/journeys/board.ts`), never by pixels.
+
 **Performance is measured two ways, and the split is the point.** `pnpm bench`
 (`vitest bench --project bench`, which is tinybench and ships with vitest, so the
 standard costs no dependency) times `tests/bench/**/*.bench.ts` and **reports** —
