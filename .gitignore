@@ -12,3 +12,7 @@ public/storybook/
 .vercel
 .env*
 packages/kzkt/dist/
+test-results/
+playwright-report/
+blob-report/
+tests/journeys/.auth/
