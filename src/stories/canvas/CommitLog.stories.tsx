@@ -177,12 +177,21 @@ export const ACommitSaysWhatItDid: Story = {
      * The commit lands locally even though the push fails — Storybook has no
      * provider behind the Server Action — which is exactly the state this tab
      * exists to make visible.
+     *
+     * Its subject is the diff's line, not the dispatch's label: the draft comes
+     * from the diff against HEAD since Phase 53 (A35), so the row and the
+     * change under it say the same thing.
      */
-    const made = await canvas.findByRole("button", { name: /scaled it to 9/i }, { timeout: 10000 });
+    const made = await canvas.findByRole("button", { name: /×1 → ×9/i }, { timeout: 10000 });
     await userEvent.click(made);
 
     await waitFor(() => {
-      expect(canvas.getByText(/×1 → ×9|replicas/i)).toBeVisible();
+      // The subject and the diff line both say it, so more than one match.
+      const lines = canvas.getAllByText(/×1 → ×9|replicas/i);
+      expect(lines.length).toBeGreaterThanOrEqual(2);
+      lines.forEach((line) => {
+        expect(line).toBeVisible();
+      });
     });
   },
 };
