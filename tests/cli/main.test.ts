@@ -297,6 +297,24 @@ describe("kzkt fmt", () => {
     expect(run(["fmt", "--check"], write)).toBe(FOUND);
     expect(readFileSync(design, "utf8")).toBe(handEdited);
   });
+
+  /**
+   * A16: `--check <path>` read the path as the flag's value, so the tree was
+   * formatted in place and the command exited 0. `prettier --check <path>` is
+   * the shape everybody types.
+   */
+  it("takes --check before the path as readily as after it, and writes nothing", () => {
+    plant("checkout.fan-out", "infra/checkout/kzkt");
+    const design = planted("checkout.fan-out", "infra/checkout/kzkt");
+    const before = readFileSync(design, "utf8");
+    writeFileSync(design, before.replace("fanout: 3", '"fanout": 3'), "utf8");
+    const handEdited = readFileSync(design, "utf8");
+
+    expect(run(["fmt", "--check", design], write)).toBe(FOUND);
+    expect(readFileSync(design, "utf8")).toBe(handEdited);
+    expect(run(["fmt", design, "--check"], write)).toBe(FOUND);
+    expect(readFileSync(design, "utf8")).toBe(handEdited);
+  });
 });
 
 describe("kzkt version", () => {

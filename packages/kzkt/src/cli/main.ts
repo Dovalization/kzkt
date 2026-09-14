@@ -66,6 +66,20 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
+/**
+ * The flags that take a value, so the token after any other flag is a path.
+ * `--check <path>` used to swallow the path as its value and format the tree
+ * in place (A16).
+ */
+const FLAGS_WITH_VALUES = new Set(["format", "fail-on"]);
+
+/** Whether a token is a flag whose value is the token after it. */
+const takesNextToken = (token: string | undefined): boolean =>
+  token !== undefined &&
+  token.startsWith("--") &&
+  !token.includes("=") &&
+  FLAGS_WITH_VALUES.has(token.slice(2));
+
 const parseArgs = (argv: readonly string[]): Args => {
   const [command, ...rest] = argv;
   const paths: string[] = [];
@@ -74,20 +88,17 @@ const parseArgs = (argv: readonly string[]): Args => {
   rest.forEach((token, index) => {
     if (!token.startsWith("--")) {
       // A value already consumed by the flag before it.
-      const previous = rest[index - 1];
-      if (
-        previous?.startsWith("--") &&
-        previous.includes("=") === false &&
-        previous !== "--check"
-      ) {
-        return;
-      }
+      if (takesNextToken(rest[index - 1])) return;
       paths.push(token);
       return;
     }
     const [name, inline] = token.slice(2).split("=", 2);
     if (name === undefined) return;
-    flags.set(name, inline ?? rest[index + 1] ?? true);
+    if (inline !== undefined) {
+      flags.set(name, inline);
+      return;
+    }
+    flags.set(name, takesNextToken(token) ? (rest[index + 1] ?? true) : true);
   });
 
   return { command, paths, flags };
