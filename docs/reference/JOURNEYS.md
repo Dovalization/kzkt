@@ -710,8 +710,103 @@ Goal: who owns each part of the design, and how a past version compares with tod
 
 ## 6. Where today's app differs
 
-This section is empty until the audit runs. Each story gets one row: its result (holds, partial,
-fails or declined) and the observations behind it.
+The product audit filled this section on 2026-09-14 (`docs/evidence/scope-product-audit.md`). Each
+story gets one row: its result (holds, partial, fails or declined), the observations behind it,
+and its candidate phase from the triage. A dash means that no observation or phase applies.
+"Known limit" points to a limit that `MODEL.md` already lists. "Not scheduled" means that no
+decision of the review covers the story yet. `ROADMAP.md` lists the phases under "Next up, not
+started".
+
+### The decision maker (§3)
+
+| Story | Result  | Observations                   | Candidate phase |
+| ----- | ------- | ------------------------------ | --------------- |
+| D1.1  | partial | A44, A80                       | 59              |
+| D1.2  | partial | A30, A32                       | 59              |
+| D1.3  | fails   | A41                            | 59              |
+| D1.4  | partial | A13, A31, A69, A71             | 54, 56, 59      |
+| D1.5  | partial | A9, A21, A33                   | 56, 59          |
+| D1.6  | fails   | A1                             | 56              |
+| D2.1  | partial | A23, A71                       | 54, 59          |
+| D2.2  | partial | A23, A29, A70, A71             | 54, 59          |
+| D2.3  | partial | A25                            | 54              |
+| D2.4  | partial | —                              | known limit     |
+| D2.5  | fails   | —                              | known limit     |
+| D3.1  | partial | A26, A73, A78                  | 54, 59          |
+| D3.2  | partial | A3, A5, A8, A12, A40, A72, A79 | 54, 56, later   |
+| D3.3  | partial | A17, A28, A40                  | 54              |
+| D3.4  | partial | A29                            | 59              |
+| D3.5  | partial | A1, A2, A15, A36               | 56, 59, later   |
+| D3.6  | fails   | A45                            | 58              |
+| D3.7  | partial | A11, A19                       | 54              |
+| D4.1  | partial | A37                            | 58              |
+| D4.2  | partial | A37                            | 58              |
+| D4.3  | fails   | A37                            | 58              |
+| D4.4  | partial | —                              | 58              |
+| D4.5  | fails   | A27                            | 58              |
+| D4.6  | partial | A10, A20, A43                  | 54, 56, 60      |
+| D4.7  | fails   | A49                            | parked until 58 |
+| D5.1  | partial | A4, A10, A11, A34, A42         | 54, 56          |
+| D5.2  | holds   | —                              | —               |
+| D5.3  | fails   | A46                            | 58              |
+| D5.4  | partial | A13, A42                       | 54, 56          |
+| D6.1  | fails   | A47                            | 58              |
+| D6.2  | partial | A48                            | 58              |
+| D6.3  | partial | A47                            | 58              |
+
+### The operator (§4)
+
+| Story | Result  | Observations  | Candidate phase |
+| ----- | ------- | ------------- | --------------- |
+| O1.1  | partial | A50, A53      | 57              |
+| O1.2  | partial | A56, A57      | 57              |
+| O1.3  | fails   | —             | not scheduled   |
+| O1.4  | fails   | A51           | 57              |
+| O1.5  | fails   | —             | not scheduled   |
+| O1.6  | partial | A54, A60, A61 | 57              |
+| O2.1  | partial | A1            | 56              |
+| O2.2  | fails   | A56, A59      | 57              |
+| O2.3  | partial | —             | 57              |
+| O3.1  | fails   | —             | not scheduled   |
+| O3.2  | partial | A29           | 59              |
+| O4.1  | partial | —             | not scheduled   |
+| O4.2  | fails   | A1, A13       | 56              |
+| O4.3  | partial | —             | not scheduled   |
+| O4.4  | partial | A3            | 56              |
+| O5.1  | partial | —             | not scheduled   |
+| O5.2  | fails   | —             | not scheduled   |
+| O6.1  | fails   | A82           | 55              |
+| O6.2  | fails   | —             | not scheduled   |
+| O6.3  | partial | A55           | 55              |
+| O6.4  | fails   | —             | not scheduled   |
+| O7.1  | fails   | —             | after 57        |
+| O7.2  | fails   | —             | after 57        |
+| O8.1  | partial | A62           | 56              |
+| O8.2  | fails   | A62           | 56              |
+| O8.3  | holds   | —             | —               |
+
+### The reviewer (§5)
+
+| Story | Result  | Observations | Candidate phase         |
+| ----- | ------- | ------------ | ----------------------- |
+| R1.1  | partial | A64          | declined                |
+| R1.2  | partial | —            | not scheduled           |
+| R1.3  | partial | A48          | 58                      |
+| R2.1  | partial | A45          | 58                      |
+| R2.2  | fails   | —            | 58                      |
+| R2.3  | fails   | —            | 58                      |
+| R2.4  | fails   | A47, A48     | 58                      |
+| R3.1  | holds   | —            | —                       |
+| R3.2  | partial | A68          | 58                      |
+| R4.1  | partial | —            | 58                      |
+| R4.2  | fails   | A65          | 53                      |
+| R4.3  | fails   | —            | 53                      |
+| R5.1  | fails   | A45          | 58                      |
+| R5.2  | partial | A63          | parked with open source |
+| R5.3  | partial | —            | 58                      |
+| R5.4  | partial | A46          | 58                      |
+| R6.1  | fails   | —            | not scheduled           |
+| R6.2  | partial | A48          | 58                      |
 
 ## 7. What these stories do not say
 
