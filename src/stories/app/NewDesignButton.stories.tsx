@@ -73,7 +73,9 @@ export const Ready: Story = {
  * show anything.
  */
 export const Creates: Story = {
-  args: { workspaceId: "story-new-design-creates" },
+  // Its own workspace: `NewDesign`'s "Creates" runs beside this one, and two
+  // stories creating into one store each found the other's design.
+  args: { workspaceId: "story-new-design-button-creates" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
     await userEvent.type(await screen.findByLabelText(/name/i), "Checkout write path");
@@ -81,7 +83,7 @@ export const Creates: Story = {
 
     await waitFor(
       async () => {
-        const [found] = await readRepositories("story-new-design-creates");
+        const [found] = await readRepositories("story-new-design-button-creates");
         expect(found?.designs).toEqual(["checkout-write-path"]);
         // Absent is a real state, and this is a surface that produces it.
         expect(found?.repository.remote).toBeUndefined();

@@ -157,6 +157,13 @@ the reset stays and the dialog stays open.
   `createActionURL` in `@auth/core` reads `AUTH_URL`, then the forwarded protocol, and
   assumes HTTPS when neither says. `hasSecureSessionCookie` is that rule, with a test for
   each branch. A production build on plain HTTP reads its connections again.
+- **The flush made a story collision visible.** Two "Creates" stories, in `NewDesign` and
+  `NewDesignButton`, used one workspace id and each expected its own design to be the only
+  one there. They passed because two LightningFS instances over one store are two caches
+  of one disk, and neither saw the other's write inside the test. With the index on disk
+  after each write, they see each other, and one fails. The stories get their own
+  workspaces. The hazard is the one `filesystem.ts` names, and the flush made it a test
+  failure instead of a bug that reproduces once a week.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
   conflict needs a remote. The binding tests cover the three answers, and the browser
   check of step 9 walks the dialog by hand against `kzkt-audit`.
