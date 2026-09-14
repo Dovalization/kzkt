@@ -41,6 +41,9 @@ drag, the headroom ladder and the slow run at 250 nodes. A84 got a reproduction,
 more observations, A85 and A86. A profile the same day named the work in each long frame: the route
 choice for each edge and the Graphics geometry of Pixi.
 
+Later on 2026-09-14, the product owner went through the results in nine themes and took 30
+decisions. "Decisions from the review" holds them, and step 8 starts from them.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 `Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
@@ -2540,6 +2543,231 @@ at 250 nodes.**
 - Why it matters: "Turn traffic up and watch what saturates" is the core use of the product. From
   100 nodes, the board shows a load that the slider does not hold now.
 
+## Decisions from the review, on 2026-09-14
+
+Before step 8, the product owner went through the results in nine themes, and took the decisions
+below. Step 8 uses them to give each observation a candidate phase. A decision says what the
+product must do. The solver and the format change only when the phase of a decision lands. A
+solver number move still needs the product owner's sign-off on its numbers.
+
+### The importers (A14, A50 to A61)
+
+- **An import derives what the input shows, and marks each guess.** The board still opens and runs
+  immediately (invariant 6).
+  - The trace import takes the rates from the spans.
+  - The client of a manifest import enters at the front door, not at each workload that nothing
+    calls (A50).
+  - An assumed rate shows as assumed, and a guessed component or edge carries a mark (A52, A53).
+  - The preview lists what the import skipped, as Phase 8 decided (A51).
+- **A figure that the user types belongs to the user.** An edit removes the figure's `provenance`
+  entry, so the figure becomes stated (A61). The user can mark any figure as measured (A14). Each
+  figure shows its source, and one control returns it to its default through `unsetParam` (A60).
+  The format does not change.
+- **Re-import with a diff stays in scope, after the importers are correct** (O7.1, O7.2).
+
+### Comparison (A27, A37, A45 to A49)
+
+- **An option is a file, and a change is a commit.** "Duplicate design" gives an option its own
+  file on the same branch (A37). One view compares any two versions: two files, or one file at two
+  commits (D4.3, R2.2, R2.3, R4.1).
+- **Objectives and accepted risks go in the design file.** An objective is a p99 for a request
+  type, or an availability (A45). An accepted risk names a rule, a node or an edge, and a reason
+  (A46). The board, `kzkt check` and the CI gate read them. The format gets a new section, so a
+  design that does not use it keeps its lower version (FORMAT §8).
+- **A shared link pins the commit and the traffic multiplier** (A48). The multiplier is a search
+  parameter beside `?branch=`, and the design file does not hold it (invariant 4).
+- Parked until comparison exists: the default that the answer depends on most (A49). In scope, with
+  no decision: the total cost of a design (A27), and a copy of its figures (A47).
+
+### Settings that say more than the model does (A1 to A3, A5 to A9, A13, A15, A21, A62, A72)
+
+These give six solver changes. Each one lands only after the product owner sees its numbers before
+and after, across the corpus.
+
+- **A full thread pool limits throughput, in the model, now** (A2, A3). Concurrency over latency
+  becomes a ceiling for each component, as the Realtime Server already has (`MODEL.md` §1.1).
+  Throughput and error rate become settings on each component (A1), and that part moves no number.
+  The ceiling ties the capacity of a node to the latency of its dependencies through the fixed
+  point, so the solve must still converge.
+- **The model gets the three behaviours that the help text promises** (A5, A8, A9).
+  - Stream partitions limit the consumers, and the consumer of the hot partition gets the key skew
+    (A5). For the first time, the capacity of a node depends on a setting of another node.
+  - A full queue refuses the overflow and adds a wait of its depth over the drain rate (A8). The
+    model has no clock, so the time to fill stays out of reach.
+  - The partitioning strategy sets the key skew, as a rule-of-thumb figure with its confidence mark
+    (A9).
+- **Each component names its own unit for a replica** (A21): a prefix, a point of presence, a
+  partition or a share of a quota. Object Store writes scale with prefixes (A6), and replicas do not
+  grow a Cold Storage quota (A7).
+- **The edge inspector offers `awaited`, the breaker and the fallback** (A13). Backoff and jitter
+  stay in the file only, because they add no delay (`MODEL.md` §7).
+- With no decision: the service-time field accepts the range of the solver (A62). Later: a sidecar
+  that follows the replicas of its service (A15), and a fan-out that accepts a failed call (A72).
+
+### Rules (A4, A10 to A12, A19, A20, A34, A42)
+
+- **A rule reads only the request types that reach the edge in the solve** (A34, A42). One change to
+  the shared predicates in `predicates.ts` gives this to each rule.
+- **A single-instance rule follows the unit of a replica**, and it fires only where a replica is a
+  machine (A10, ADR-033).
+- **Three new rules:** a queue with no consumer (A12), an autoscaler at its ceiling that still
+  saturates, and outbound shares above 100% (A20). A single load balancer and retries on writes get
+  no rule.
+- **A priced hop clears the cross-zone warning** (A19), and a nested group counts as membership
+  (A11).
+- After the thread-pool ceiling lands, the advice of `service.blocked-not-busy` changes (A4).
+
+### Summaries (A17, A23, A25, A26, A28, A40, A73, A79)
+
+- **"What breaks first?" gives the exact multiplier** (A26, A73). A search between the rungs finds
+  where each node crosses its limit. That adds solves to the headroom feature and changes nothing in
+  the solver.
+- **The header gives the p50 and the p99 of each request type** (A28), and names the request type
+  of its headline figure.
+- **A new edge out of a queue or a stream starts asynchronous** (A40, A69). An edge that a design
+  already holds keeps its mode.
+- With no decision:
+  - shares to one decimal (A23)
+  - small rates at their true precision (A25)
+  - the latency and the ceiling of Cold Storage on its card (A17)
+  - a state word with the limit where the state starts (A79)
+
+### Git, CI and storage (A16, A35, A39, A63 to A68, A81, A84)
+
+- **A conflict keeps the user's work and never forces** (A65 to A67, R4.3). The dialog can always
+  close. With uncommitted work, it offers to commit first. "Take theirs" keeps the local commit on a
+  backup branch and says so. A change to layout alone opens no dialog.
+- **A84 gets an investigation before a fix.** It finds the cause, and whether the loop loses a
+  design. The probable cause is the save of the LightningFS index 500 ms after the last write, with
+  no `flush()`.
+- **Commit messages and pull requests describe the change** (A35, A68). A draft lists only the
+  changes since the parent commit, and merges repeated clicks. A pull request gets the figures
+  before and after.
+- **Open source is the direction, and it waits** (A63). The repository opens after the audit points,
+  a readiness pass and a licence review. `ROADMAP.md` holds it under "Not scheduled". The CLI then
+  comes from a release of this repository, not from npm.
+- With no decision: `kzkt fmt --check <path>` (A16), a fetch control on the repository page (A39),
+  and the cookie name over plain HTTP (A81). A64 stays declined (ADR-030).
+
+### Performance (A55, A82, A83, A85, A86)
+
+- **The promise holds at 250 nodes on a typical laptop** (U5, O6.1). The targets hold at 250 nodes
+  with the CPU slowed 4×, and the slow run of `pnpm test:perf` is the check. The first two changes
+  are in the renderer. One routes an edge again only after a move or an edit. The other draws the
+  dashes with no new geometry.
+- **Above the size that the board supports, it draws a lighter board and says why** (A83). The
+  solve and each figure stay, and the tab does not crash.
+- **The traffic animation pauses itself when frames become long** (A82). A note on the traffic bar
+  says so, and one click starts it again.
+- With no decision: a zoom floor that fits the design (A55). The performance project reports and
+  asserts nothing, as `CLAUDE.md` asks, and it runs for each phase that changes the board.
+
+### The first hour (A29 to A33, A36, A41, A44, A69 to A71, A76 to A78, A80)
+
+- **A button on the toolbar and a double-click on the board open the palette** (A44). The legend
+  gives Cmd+Shift+P.
+- **Zoom gets buttons and keys** (A76). The wheel still pans, and the legend says how to zoom.
+- **A new request type takes its share from the traffic that exists, and copies the settings of
+  each edge** (A70). Before that, the audit checks A71 again, because the model already holds a
+  split of reads and writes as two types.
+- **After a pull from a port, the card lands where the pull ends, when that place is clear** (A31,
+  PLACEMENT N2). When it is not clear, the card stays in hand, as ADR-038 decides. PLACEMENT §9 and
+  ADR-038 get a note.
+- With no decision:
+  - the names of request types in the derivation (A29), and the `@2` format in the new-design
+    dialog (A30)
+  - no "below" in the caveats (A33)
+  - the inspector at the top for each new selection (A32), and no inspector over a placement (A77)
+  - a replica field that takes typing (A36), and product names in the palette (A41)
+  - labels on the ticks, and rows that move the slider (A78)
+  - a storage warning that offers a next step (A80)
+
+### Board drawing (A18, A22, A24, A38, A43, A74, A75)
+
+- **Arrange keeps the members of each group together** (A22), as the acceptance of Phase 6 asks. A
+  node in two groups needs its own rule, and `PLACEMENT.md` needs a story for groups.
+- **A design with no positions gets a layout when it opens, and the board writes nothing** (A24,
+  A38). The positions go into the file with the first change of the user. The starting design saves
+  the position of its client.
+- With no decision:
+  - arrange says why it moved nothing (A75)
+  - the frame cannot scroll (A74)
+  - the client inspector drops the backlog and the autoscaler (A18)
+  - a name keeps its space (A43)
+
+### Open after the review
+
+- A84 and A71 need a check before their fix.
+- Eight decisions can become ADRs:
+  - the importer principle
+  - objectives and accepted risks in the design file
+  - the thread-pool ceiling
+  - rules that read the solved traffic
+  - a conflict that never forces
+  - the promise of 250 nodes on a typical laptop, which changes U5
+  - the pull that lands where it ends, in a new ADR that supersedes ADR-038 for that case
+  - a layout on open, with no write
+
+## Triage, on 2026-09-14
+
+Step 8 gave each observation a candidate phase, from the decisions of the review. The product
+owner went through the phases one by one on 2026-09-14 and agreed each one. `ROADMAP.md` lists
+them under "Next up, not started". `JOURNEYS.md` §6 gives each story its result, its observations
+and its phase.
+
+The order puts trust first. Work that can lose data comes first. The three phases for numbers that
+are wrong or say too much come next. Performance, comparison, the first hour and groups follow
+them.
+
+| Order | Phase                                            | Observations                                                              | Size |
+| ----- | ------------------------------------------------ | ------------------------------------------------------------------------- | ---- |
+| 1     | 53, nothing is lost                              | A16, A35, A39, A65 to A67, A81, A84                                       | M    |
+| 2     | 54, the numbers say what they mean               | A11, A12, A17, A19, A20, A23, A25, A26, A28, A34, A40, A42, A69, A73, A79 | M    |
+| 3     | 57, the operator's first picture                 | A14, A50 to A54, A56 to A61                                               | L    |
+| 4     | 56, components behave like the product they name | A1 to A10, A13, A21, A62                                                  | L    |
+| 5     | 55, the board keeps up                           | A55, A82, A83, A85, A86                                                   | L    |
+| 6     | 58, two options side by side                     | A27, A37, A45 to A48, A68                                                 | L    |
+| 7     | 59, the first hour                               | A29 to A33, A36, A41, A44, A70, A71, A76 to A78, A80                      | M    |
+| 8     | 60, groups hold their members                    | A18, A22, A24, A38, A43, A74, A75                                         | M    |
+
+Five observations have no phase. A49 waits for phase 58, and A63 waits with open source
+(`ROADMAP.md`, "Not scheduled"). A15 and A72 come later, and ADR-030 declined A64.
+
+Eleven stories that do not hold have no phase yet, because no decision of the review covers them.
+They are O1.3, O1.5, O3.1, O4.1, O4.3, O5.1, O5.2, O6.2, O6.4, R1.2 and R6.1. O7.1 and O7.2 follow
+phase 57, because the review kept re-import in scope. D2.4 and D2.5 rest on limits that `MODEL.md` already lists.
+
+### What each phase agreed
+
+- **53, nothing is lost.** "Take theirs" keeps the local commit on a local backup branch, named
+  like `main-mine-3f2a1c9`, and does not push it. The dialog names the branch and offers to push
+  it or delete it. If A84 loses designs, recovery is part of this phase. The phase is done when
+  the 2-second wait after the seed in `tests/perf/measure.ts` can go.
+- **54, the numbers say what they mean.** The three new rules report findings for one release
+  before they can fail a build. "What breaks first?" gives its multiplier to the step of the
+  slider, 0.25×, so a row moves the slider exactly there. The D3.1 and D3.3 journeys stop being
+  `test.fail`.
+- **57, the operator's first picture.** A manifest import assumes a rate that the design holds,
+  and the header marks the rate as assumed. The trace import records the observed p50 and p99 of
+  each service, and the board shows them beside its own figures. The observed figures are a
+  format addition. The O1.1 Redis, O1.4 and O1.2 broker journeys stop being `test.fail`.
+- **56, components behave like the product they name.** The six solver changes land in two
+  passes. The thread-pool ceiling lands alone first, and the other five follow together. Each pass
+  shows the product owner its numbers before and after, and lands after sign-off, not before. Each move
+  goes into the header of `tests/solver-parity.test.ts`.
+- **55, the board keeps up.** The board draws in world coordinates, so a pan moves the world
+  instead of a full redraw. The lighter drawing starts when frames become slow, on a design of any
+  size. A large design starts light for its first draw, because the crash at 1,000 nodes came
+  during the first draw.
+- **58, two options side by side.** The comparison view starts as a table: the figures of the two
+  versions side by side, with the difference. A button opens either version on the board. An
+  objective can state the multiplier that it must hold to, and it means 1× when it states none.
+- **59, the first hour.** The D1.3 and D2.2 journeys stop being `test.fail`, and step 6's fresh pass
+  runs again at the end. The target for that pass is option W in under 10 minutes, against 22
+  minutes in the audit. A new ADR supersedes ADR-038 for a pull from a port.
+- **60, groups hold their members.** A node in two groups sits where the two groups meet, and the
+  two panels overlap around it. PLACEMENT gets stories for groups before the build starts.
+
 ## Steps
 
 1. **Personas and journeys.** Write them, then the product owner reviews them.
@@ -2558,8 +2786,10 @@ at 250 nodes.**
    project measured open time, frame time and the heap the same day. On 2026-09-14 it measured the
    interactive measures and the slow run, and a profile named the work in each long frame. Git,
    import, client JavaScript, `kzkt check` and memory during edits wait.
-8. **Triage.** Give each observation a candidate phase. Add the section on where today's app
-   differs to `JOURNEYS.md`. Waits for step 7.
+8. **Triage.** Give each observation a candidate phase, from the decisions of the review. Add the
+   section on where today's app differs to `JOURNEYS.md`. Done on 2026-09-14: eight candidate
+   phases, 53 to 60, in `ROADMAP.md`, and a phase for each story in `JOURNEYS.md` §6. The
+   measures that step 7 did not take are part of phase 55.
 
 ## Done when
 
@@ -2579,5 +2809,5 @@ at 250 nodes.**
   copy goes to the other in the same step. The GitHub App `kzkt-dev` has access to the
   repository from 2026-09-11.
 - **A2 and A3 are solver number moves.** A repair of either one changes numbers in the corpus, so
-  it needs the product owner's sign-off. Triage at step 8 gives them a candidate phase, and the
-  audit does not repair them.
+  it needs the product owner's sign-off. Phase 56 holds them in its first pass, and they land after
+  that sign-off, not before. The audit does not repair them.
