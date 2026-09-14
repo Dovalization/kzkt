@@ -509,3 +509,36 @@ are not mistaken for oversights.
   starting point everywhere it appears. Even that needs the positioning re-argued on the
   record first — the same way the pitched camera and local-only mode were — because it is a
   change to what the tool claims, not a feature added to what it claims today.
+
+- **Make the repository public, after the audit points** (raised 2026-09-14, in the review of
+  the product audit) — **parked.** ADR-016 decided to open everything under a split licence,
+  and the repository is still private. On 2026-09-14 the product owner decided to open it fully,
+  with no separate package for the CLI. The audit points come first. Then come a readiness pass
+  and a licence review. After both, the product owner changes the visibility.
+
+  **The readiness pass.** Each item is true on 2026-09-14.
+
+  - Nobody ran a secret scan on the 1,145 commits. Only `.env.example` and
+    `.env.test.example` ever went into git as env files.
+  - `SECURITY.md` does not exist, and the git proxy is "a security surface" (ADR-030).
+  - Each commit names the author's personal email, and that email becomes public with the
+    history.
+  - If any code came from `another project`, the permission to use it must be in
+    writing first.
+  - The screenshots in `docs/evidence/` must hold nothing private.
+  - No workflow uses `pull_request_target`, so no secret reaches a pull request from a fork.
+
+  **The CLI without npm.** npm and `npx` cannot install a package from a subfolder, and
+  `packages/kzkt/dist/` is not in git. So a release workflow builds the package on a version tag
+  and attaches the `npm pack` output to a GitHub Release. The starter's gate installs from that
+  file (A63). The template `Dovalization/designs-starter` must exist too.
+
+  **The licence review.** ADR-016 gives Apache-2.0 to `packages/kzkt/` and AGPL-3.0 to the app,
+  and the product owner asked about MIT. The question that decides it: must the licence stop a
+  competitor that hosts a closed, changed copy of the app? If yes, the split stays. If no,
+  Apache-2.0 for everything supersedes ADR-016.
+
+  No production dependency is copyleft, so each option stays open. One author holds every
+  commit, so a change of licence is free today. After the first outside contribution, it needs
+  each contributor's consent or a contributor licence agreement. So the licence comes before the
+  repository opens.
