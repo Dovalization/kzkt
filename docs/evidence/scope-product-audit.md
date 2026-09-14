@@ -38,7 +38,8 @@ observations, A82 to A84. Step 8 waits for step 7.
 
 On 2026-09-14, the second measurements covered pan and zoom, edit to answer, arrange, the traffic
 drag, the headroom ladder and the slow run at 250 nodes. A84 got a reproduction, and step 7 gave two
-more observations, A85 and A86.
+more observations, A85 and A86. A profile the same day named the work in each long frame: the route
+choice for each edge and the Graphics geometry of Pixi.
 
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
@@ -2324,7 +2325,8 @@ each reply, and the time of the second frame after each reply. At that frame the
 answer. The wrapper does not change a message.
 
 - **Pan and zoom.** For 5 seconds, the mouse wheel pans and zooms the board, and the sampler records
-  each frame. A plain wheel pans, and a wheel with Control zooms.
+  each frame. A plain wheel pans, and a wheel with Control zooms. The board draws only after a step,
+  so most frames in the sample draw nothing.
 - **Edit to answer.** The test types a new p50 service time for one App Server in the inspector.
   The time goes from the edit to the frame that shows the answer. The note also gives the round trip
   of that solve.
@@ -2361,12 +2363,14 @@ raw figures are in `testbeds/product-audit/perf-2026-09-14/`.
 | Headroom ladder round trip, median     | 11.8 ms  | 88.2 ms   | 434.1 ms   | 1,663.2 ms | 1,688.0 ms        | —       |
 | Headroom ladder round trip, worst      | 16.7 ms  | 115.3 ms  | 454.7 ms   | 1,733.2 ms | 1,784.8 ms        | —       |
 
-**A pan keeps 60 frames each second at each size.** With the animation paused, the median frame of
-a pan and zoom is 16.7 ms from 25 to 500 nodes. With the CPU slowed 4× at 250 nodes, it is 16.9 ms,
-near the target. So the camera is not the cost that A82 found.
+**A pan costs a full redraw, and the median frame hides it.** The board draws only when something
+changes, so between two wheel steps each frame is empty and takes 16.7 ms. The median counts those
+empty frames. The worst frame is the redraw after one step: 467 ms at 250 nodes. The pan profile
+below shows the same cost for a pan as for a zoom. An earlier version of this note said that a pan
+keeps 60 frames each second, and that was wrong.
 
-**A85: an edit, a zoom and a headroom ladder each cost one long frame, and that frame grows with
-the design.** At each size, the three figures are near each other. They are approximately 90 to 120
+**A85: a pan, a zoom, an edit and a headroom ladder each cost one long frame, and that frame grows
+with the design.** At each size, their figures are near each other. They are approximately 90 to 120
 ms at 100 nodes, 430 to 470 ms at 250 nodes and 1.6 to 1.9 seconds at 500 nodes. They are in the
 same range as the frame of the traffic animation in the first measurements: 83 ms, 400 ms and 1.4
 seconds. At 250 nodes, an edit shows its answer after 460 ms, more than four times the target.
@@ -2375,7 +2379,7 @@ seconds. At 250 nodes, an edit shows its answer after 460 ms, more than four tim
 91 ms, and two took 6 to 7 ms each. All five edits took approximately 90 ms to show the answer. So
 the main thread was busy for approximately 80 ms, and a reply that came during that work waited for
 it. At 251 nodes, `scope-solver-performance.md` gives 11 to 25 ms for a solve, and 445 ms is the
-round trip in this run. The A82 profile must find the work on the main thread.
+round trip in this run. The A82 profile below finds that work.
 
 **Arrange costs less than an edit.** Arrange moves each card, but at 250 nodes it takes 111 ms, a
 quarter of the time of an edit. At 500 nodes it takes 315 ms, a fifth of an edit. The plan sets no
@@ -2397,6 +2401,46 @@ than the M3, 250 nodes give approximately the figures of 500 nodes.
 **Not measured yet.** The project does not measure memory during 10 minutes of edits, client
 JavaScript, git, import, `kzkt check` or the solver alone. The slow run does not measure memory.
 
+### The A82 profile, on 2026-09-14
+
+`tests/perf/profile.spec.ts` profiles the tree of 250 nodes on the production build. First it
+samples the live heap while the design opens, because a sample covers only what the page allocates
+while it runs. Then it takes four CPU profiles of the main thread: 2 seconds of the traffic
+animation, four pan steps, four zoom steps and two edits. The summaries are in
+`testbeds/product-audit/perf-2026-09-14/`, as `profile-*.txt`.
+
+The production build minifies its code, so the note matches each hot function to its source by its
+code. The score of `covered` over cards, bands and lanes is `clearTurns` in `edge-anchors.ts`. The
+loop that strokes each dash is `strokeFlowDashes` in `flow-dashes.ts`.
+
+| Profile                      | Main thread busy | Route choice | Pixi geometry | Garbage collection |
+| ---------------------------- | ---------------- | ------------ | ------------- | ------------------ |
+| Traffic animation, 2 seconds | 2,137 ms         | 48%          | 32%           | 8%                 |
+| Four pan steps               | 1,681 ms         | 49%          | 32%           | 7%                 |
+| Four zoom steps              | 1,781 ms         | 45%          | 33%           | 7%                 |
+| Two edits                    | 2,152 ms         | 46%          | 31%           | 7%                 |
+
+**Each long frame is one redraw of the whole board.** The board draws only when something changes,
+and each draw is a full one: cards, labels, edges and edge labels. So a pan, a zoom, an answer and
+each frame of the animation cost the same redraw. In each profile, the route choice takes
+approximately half of the busy time, and Pixi's rebuild of Graphics geometry takes a third.
+
+**The route choice runs for each edge on each redraw.** `edge-layer.ts` calls `resolveEdgeAnchors`
+on each redraw, and `edge-labels.ts` calls it again when the zoom shows figures. Each call scores up
+to 35 candidate routes for each edge against the cards near them. `documentEdgeAnchors` keeps its
+result for each design, but the renderer does not use it, because a dragged node has a live
+position. The code says that the filter keeps few cards when connected nodes sit near each other,
+and half of them when they do not.
+
+**Pixi builds the geometry of each edge again on each redraw.** The board draws its edges into
+Graphics in screen coordinates, so each redraw gives new geometry. The animation adds one stroke for
+each dash of each edge. The sample of the live heap holds 210 MB, and 94% of it is geometry that
+Pixi keeps for Graphics.
+
+**Leads for step 8.** Two changes can make each redraw shorter. The first routes an edge again only
+when a node moves or the design changes. The second draws the dashes of the animation without new
+geometry on each frame. The audit does not try either one.
+
 ## Observations from step 7
 
 | Identifier | Kind   | Severity | Story | Observation                                                                                             |
@@ -2405,7 +2449,7 @@ JavaScript, git, import, `kzkt check` or the solver alone. The slow run does not
 | A82        | scale  | 2        | O6.1  | Frame time and the heap grow faster than the number of nodes, and 250 nodes draw 2.5 frames each second |
 | A83        | scale  | 2        | O6.1  | A tree of 1,000 nodes crashes the tab while the board draws it                                          |
 | A84        | defect | 2        | O6.1  | A reload soon after a write opens a local design as "No branch main", in a loop                         |
-| A85        | scale  | 2        | O6.1  | An edit, a zoom and a headroom ladder each hold the board for one long frame, 450 ms at 250 nodes       |
+| A85        | scale  | 2        | O6.1  | A pan, a zoom, an edit and a ladder each hold the board for one long frame, 450 ms at 250 nodes         |
 | A86        | scale  | 2        | O6.1  | During a traffic drag, each answer shows late: 160 ms at 100 nodes and 830 ms at 250 nodes              |
 
 **A81. On a production build over plain HTTP, the app reads no Git provider connection.**
@@ -2432,8 +2476,11 @@ each second.**
   animation takes 400 ms, and the heap holds 497 MB after a collection. From 100 to 250 nodes, the
   frame time grows 4.8 times and the heap 4.6 times, for 2.5 times the nodes.
 - Why it matters: the traffic animation runs whenever a design is open, so a pan or an edit waits
-  behind frames that take 400 ms each. With the animation paused, a pan keeps frames of 16.7 ms, but
-  an edit and a zoom do not, as A85 says.
+  behind frames that take 400 ms each. With the animation paused, each pan, zoom or edit still costs
+  one redraw of the same length (A85).
+- Profile: at 250 nodes, approximately half of each long frame is the route choice for each edge, and
+  a third is the Graphics geometry of Pixi. That geometry is also 94% of the sampled live heap. The
+  A82 profile in step 7 has the method.
 
 **A83. A tree of 1,000 nodes crashes the tab while the board draws it.**
 
@@ -2464,20 +2511,21 @@ each second.**
 - Why it matters: a reload soon after an import or an edit looks like a bad link, and the board does
   not open. A later open of the same design worked in the first measurements.
 
-**A85. An edit, a zoom and a headroom ladder each hold the board for one long frame, 450 ms at 250
-nodes.**
+**A85. A pan, a zoom, an edit and a headroom ladder each hold the board for one long frame, 450 ms
+at 250 nodes.**
 
-- Reproduction: `pnpm test:perf`, the trees of 25 to 500 nodes in `tests/perf/interaction.spec.ts`.
+- Reproduction: `pnpm test:perf`, the trees of 25 to 500 nodes in `tests/perf/interaction.spec.ts`,
+  and the pan profile in `tests/perf/profile.spec.ts`.
   `testbeds/product-audit/perf-2026-09-14/results.jsonl`.
-- Expected: O6.1 and U5. At 250 nodes, an edit shows its answer in 100 ms or less, and a zoom keeps
-  each frame at 16.7 ms or less.
-- Saw: the table in step 7. At 250 nodes, an edit shows its answer after 460 ms, and a ladder comes
-  back after 434 ms. The worst frame of a zoom is 467 ms long. At 100 nodes, a solve round trip with
-  no wait takes 6 to 7 ms, and each edit takes 90 ms to show the answer. So the long frame is work on the
-  main thread, and the solve is a small part of it.
+- Expected: O6.1 and U5. At 250 nodes, an edit shows its answer in 100 ms or less, and a pan or a
+  zoom keeps each frame at 16.7 ms or less.
+- Saw: at 250 nodes, an edit shows its answer after 460 ms, and a ladder comes back after 434 ms in
+  the same run. The worst frame of a pan or a zoom is 467 ms long, as the table in step 7 shows. At
+  100 nodes, a solve round trip with no wait takes 6 to 7 ms, and each edit takes 90 ms to show the
+  answer. So the long frame is work on the main thread, and the solve is a small part of it.
 - Why it matters: at 250 nodes, each edit stops the board for half a second. On a laptop four times
-  slower, it stops the board for 1.6 seconds. The figures fit one piece of work that an edit, a zoom
-  and a frame of the animation share. The A82 profile must name it.
+  slower, it stops the board for 1.6 seconds. The A82 profile in step 7 names the work: the route
+  choice for each edge and the Graphics geometry of Pixi, on each redraw.
 
 **A86. During a traffic drag, each answer shows late: 160 ms at 100 nodes and 830 ms at 250 nodes.**
 
@@ -2508,8 +2556,8 @@ nodes.**
 6. **The pass with no knowledge of the code**, on D1 to D3. Done on 2026-09-12.
 7. **Performance**, on the stress designs and on the demo. Parked on 2026-09-13. The Playwright
    project measured open time, frame time and the heap the same day. On 2026-09-14 it measured the
-   interactive measures and the slow run. A small profile for A82 comes next, and git, import, client
-   JavaScript, `kzkt check` and memory during edits wait.
+   interactive measures and the slow run, and a profile named the work in each long frame. Git,
+   import, client JavaScript, `kzkt check` and memory during edits wait.
 8. **Triage.** Give each observation a candidate phase. Add the section on where today's app
    differs to `JOURNEYS.md`. Waits for step 7.
 

@@ -1,0 +1,63 @@
+Sampled 209.5 MB of live heap.
+
+By function, self:
+     81.2 MB  38.7%  r 293pwkhaqh_k3.js:1:10856
+                    ← (anonymous) 293pwkhaqh_k3.js:1:11425 ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197
+     42.2 MB  20.2%  (anonymous) 293pwkhaqh_k3.js:1:27659
+                    ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947 ← collectRenderables 3n3jle2vg2z_v.js:2:35175
+     27.8 MB  13.3%  (anonymous) 293pwkhaqh_k3.js:1:11425
+                    ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+     10.0 MB   4.8%  moveTo 293pwkhaqh_k3.js:1:34172
+                    ← buildPath 293pwkhaqh_k3.js:1:41219 ← get shapePath 293pwkhaqh_k3.js:1:41810 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197
+      8.6 MB   4.1%  stroke 293pwkhaqh_k3.js:1:56437
+                    ← (anonymous) 2vw3vpyskgh7s.js:7:59180 ← (anonymous) 2vw3vpyskgh7s.js:7:58799 ← (anonymous) 3zow2upg5ddit.js:1:61836 ← forEach
+      5.5 MB   2.6%  m 293pwkhaqh_k3.js:1:54011
+                    ← stroke 293pwkhaqh_k3.js:1:56437 ← (anonymous) 2vw3vpyskgh7s.js:7:59180 ← (anonymous) 2vw3vpyskgh7s.js:7:58799 ← (anonymous) 3zow2upg5ddit.js:1:61836
+      5.3 MB   2.5%  lineTo 293pwkhaqh_k3.js:1:58029
+                    ← (anonymous) 2vw3vpyskgh7s.js:7:59180 ← (anonymous) 2vw3vpyskgh7s.js:7:58799 ← (anonymous) 3zow2upg5ddit.js:1:61836 ← forEach
+      4.4 MB   2.1%  get shapePath 293pwkhaqh_k3.js:1:41810
+                    ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947 ← collectRenderables 3n3jle2vg2z_v.js:2:35175
+      4.1 MB   2.0%  buildPath 293pwkhaqh_k3.js:1:41219
+                    ← get shapePath 293pwkhaqh_k3.js:1:41810 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      2.9 MB   1.4%  r 3n3jle2vg2z_v.js:2:12236
+                    ← get shapePath 293pwkhaqh_k3.js:1:41810 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      1.6 MB   0.7%  k 3n3jle2vg2z_v.js:2:52928
+                    ← a 3n3jle2vg2z_v.js:2:62596 ← eB 3zow2upg5ddit.js:1:11150 ← tI 3zow2upg5ddit.js:1:45588 ← tX 3zow2upg5ddit.js:1:47801
+      1.5 MB   0.7%  moveTo 293pwkhaqh_k3.js:1:58147
+                    ← (anonymous) 2vw3vpyskgh7s.js:7:59180 ← (anonymous) 2vw3vpyskgh7s.js:7:58799 ← (anonymous) 3zow2upg5ddit.js:1:61836 ← forEach
+      1.4 MB   0.6%  triangulate 293pwkhaqh_k3.js:1:10183
+                    ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      1.3 MB   0.6%  (anonymous) 293pwkhaqh_k3.js:1:30028
+                    ← forEach ← reset 293pwkhaqh_k3.js:1:29990 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      1.1 MB   0.5%  R 293pwkhaqh_k3.js:1:34038
+                    ← get shapePath 293pwkhaqh_k3.js:1:41810 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      0.6 MB   0.3%  break 3u6qzbpz7zyop.js:1:18240
+                    ← _initContextRenderData 293pwkhaqh_k3.js:1:31617 ← getContextRenderData 293pwkhaqh_k3.js:1:31094 ← execute 3yojb1wp-zqw1.js:1:785 ← execute 293pwkhaqh_k3.js:1:66283
+      0.5 MB   0.2%  h 3n3jle2vg2z_v.js:1:6563
+                    ← k 3n3jle2vg2z_v.js:2:52928 ← a 3n3jle2vg2z_v.js:2:62596 ← eB 3zow2upg5ddit.js:1:11150 ← tI 3zow2upg5ddit.js:1:45588
+      0.4 MB   0.2%  _initContextRenderData 293pwkhaqh_k3.js:1:31617
+                    ← getContextRenderData 293pwkhaqh_k3.js:1:31094 ← execute 3yojb1wp-zqw1.js:1:785 ← execute 293pwkhaqh_k3.js:1:66283 ← a 0ctk_43jsn5pp.js:1:641
+      0.4 MB   0.2%  create
+                    ← a 3n3jle2vg2z_v.js:2:62596 ← eB 3zow2upg5ddit.js:1:11150 ← tI 3zow2upg5ddit.js:1:45588 ← tX 3zow2upg5ddit.js:1:47801
+      0.4 MB   0.2%  fill 293pwkhaqh_k3.js:1:55773
+                    ← fill 293pwkhaqh_k3.js:1:69038 ← (anonymous) 3zow2upg5ddit.js:1:59991 ← forEach ← (anonymous) 3zow2upg5ddit.js:1:59876
+      0.3 MB   0.2%  t.s.h 293pwkhaqh_k3.js:1:7503
+                    ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      0.3 MB   0.2%  lineTo 293pwkhaqh_k3.js:1:34216
+                    ← buildPath 293pwkhaqh_k3.js:1:41219 ← get shapePath 293pwkhaqh_k3.js:1:41810 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197
+      0.3 MB   0.1%  get 3n3jle2vg2z_v.js:2:31279
+                    ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      0.3 MB   0.1%  e 3zow2upg5ddit.js:1:33604
+                    ← set style 3zow2upg5ddit.js:1:11989 ← eB 3zow2upg5ddit.js:1:11150 ← tI 3zow2upg5ddit.js:1:45588 ← tX 3zow2upg5ddit.js:1:47801
+      0.3 MB   0.1%  eB 3zow2upg5ddit.js:1:11150
+                    ← tI 3zow2upg5ddit.js:1:45588 ← tX 3zow2upg5ddit.js:1:47801 ← (anonymous) 3zow2upg5ddit.js:1:70234 ← from
+
+By script, self:
+    197.5 MB  94.2%  293pwkhaqh_k3.js
+      6.3 MB   3.0%  3n3jle2vg2z_v.js
+      1.3 MB   0.6%  (no script)
+      1.2 MB   0.6%  3zow2upg5ddit.js
+      0.8 MB   0.4%  0a475u_q5i_dd.js
+      0.7 MB   0.3%  3u6qzbpz7zyop.js
+      0.3 MB   0.2%  35x6zvs36m6lb.js
+      0.3 MB   0.1%  2vw3vpyskgh7s.js

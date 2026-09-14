@@ -1,0 +1,63 @@
+Sampled 2137 ms of the main thread.
+
+By function, self:
+    468.5 ms  21.9%  (anonymous) 2vw3vpyskgh7s.js:7:30195
+                    ← (anonymous) 2vw3vpyskgh7s.js:7:30185 ← f 2vw3vpyskgh7s.js:7:30167 ← covered.reduce.card 2vw3vpyskgh7s.js:7:30983 ← (anonymous) 2vw3vpyskgh7s.js:7:30944
+    229.3 ms  10.7%  r 293pwkhaqh_k3.js:1:10856
+                    ← (anonymous) 293pwkhaqh_k3.js:1:11425 ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← P 293pwkhaqh_k3.js:1:27587 ← (anonymous) 293pwkhaqh_k3.js:1:28616
+    202.9 ms   9.5%  (anonymous) 2vw3vpyskgh7s.js:7:30185
+                    ← f 2vw3vpyskgh7s.js:7:30167 ← covered.reduce.card 2vw3vpyskgh7s.js:7:30983 ← (anonymous) 2vw3vpyskgh7s.js:7:30944 ← $ 2vw3vpyskgh7s.js:7:30089
+    167.4 ms   7.8%  (garbage collector)
+                    ← (root)
+    120.9 ms   5.7%  f 2vw3vpyskgh7s.js:7:30167
+                    ← covered.reduce.card 2vw3vpyskgh7s.js:7:30983 ← (anonymous) 2vw3vpyskgh7s.js:7:30944 ← $ 2vw3vpyskgh7s.js:7:30089 ← (anonymous) 2vw3vpyskgh7s.js:7:28845
+    120.8 ms   5.7%  m 293pwkhaqh_k3.js:1:54011
+                    ← stroke 293pwkhaqh_k3.js:1:56437 ← _callContextMethod 293pwkhaqh_k3.js:1:68854 ← stroke 293pwkhaqh_k3.js:1:69092 ← (anonymous) 2vw3vpyskgh7s.js:7:59180
+    102.5 ms   4.8%  covered.reduce.card 2vw3vpyskgh7s.js:7:30983
+                    ← $ 2vw3vpyskgh7s.js:7:30089 ← (anonymous) 2vw3vpyskgh7s.js:7:28845 ← C 2vw3vpyskgh7s.js:7:26951 ← (anonymous) 3zow2upg5ddit.js:1:60156
+     99.8 ms   4.7%  (anonymous) 293pwkhaqh_k3.js:1:11425
+                    ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← P 293pwkhaqh_k3.js:1:27587 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197
+     83.1 ms   3.9%  $ 2vw3vpyskgh7s.js:7:30089
+                    ← (anonymous) 2vw3vpyskgh7s.js:7:28845 ← C 2vw3vpyskgh7s.js:7:26951 ← tB 3zow2upg5ddit.js:1:46686 ← (anonymous) 3zow2upg5ddit.js:1:60156
+     78.6 ms   3.7%  break 3u6qzbpz7zyop.js:1:18240
+                    ← _initContextRenderData 293pwkhaqh_k3.js:1:31617 ← getContextRenderData 293pwkhaqh_k3.js:1:31094 ← execute 3yojb1wp-zqw1.js:1:785 ← execute 293pwkhaqh_k3.js:1:66283
+     59.2 ms   2.8%  t.s.h 293pwkhaqh_k3.js:1:7503
+                    ← (anonymous) 293pwkhaqh_k3.js:1:27659 ← P 293pwkhaqh_k3.js:1:27587 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197
+     46.5 ms   2.2%  (anonymous) 2vw3vpyskgh7s.js:7:30944
+                    ← $ 2vw3vpyskgh7s.js:7:30089 ← (anonymous) 2vw3vpyskgh7s.js:7:28845 ← C 2vw3vpyskgh7s.js:7:26951 ← tB 3zow2upg5ddit.js:1:46686
+     41.9 ms   2.0%  bufferSubData
+                    ← updateBuffer 3yojb1wp-zqw1.js:1:5201 ← updateBuffers 3yojb1wp-zqw1.js:1:15148 ← bind 3yojb1wp-zqw1.js:1:14959 ← execute 3yojb1wp-zqw1.js:1:785
+     28.3 ms   1.3%  stroke 293pwkhaqh_k3.js:1:56437
+                    ← _callContextMethod 293pwkhaqh_k3.js:1:68854 ← stroke 293pwkhaqh_k3.js:1:69092 ← (anonymous) 2vw3vpyskgh7s.js:7:59180 ← (anonymous) 2vw3vpyskgh7s.js:7:58799
+     25.0 ms   1.2%  updateGpuContext 293pwkhaqh_k3.js:1:31197
+                    ← addRenderable 293pwkhaqh_k3.js:1:65947 ← collectRenderables 3n3jle2vg2z_v.js:2:35175 ← collectRenderablesSimple 3n3jle2vg2z_v.js:2:35526 ← collectRenderablesWithEffects 3n3jle2vg2z_v.js:2:35646
+     21.7 ms   1.0%  (anonymous) 2vw3vpyskgh7s.js:7:58799
+                    ← (anonymous) 3zow2upg5ddit.js:1:61836 ← (anonymous) 3zow2upg5ddit.js:1:60328 ← (anonymous) 3zow2upg5ddit.js:1:60156 ← P 3zow2upg5ddit.js:1:56306
+     21.6 ms   1.0%  (anonymous) 2vw3vpyskgh7s.js:7:28845
+                    ← C 2vw3vpyskgh7s.js:7:26951 ← tB 3zow2upg5ddit.js:1:46686 ← (anonymous) 3zow2upg5ddit.js:1:60156 ← P 3zow2upg5ddit.js:1:56306
+     20.8 ms   1.0%  get shapePath 293pwkhaqh_k3.js:1:41810
+                    ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947 ← collectRenderables 3n3jle2vg2z_v.js:2:35175
+     16.7 ms   0.8%  (anonymous) 293pwkhaqh_k3.js:1:27659
+                    ← P 293pwkhaqh_k3.js:1:27587 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+     15.2 ms   0.7%  (program)
+                    ← (root)
+     13.5 ms   0.6%  R 293pwkhaqh_k3.js:1:34038
+                    ← get shapePath 293pwkhaqh_k3.js:1:41810 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      9.6 ms   0.4%  P 293pwkhaqh_k3.js:1:27587
+                    ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947 ← collectRenderables 3n3jle2vg2z_v.js:2:35175
+      9.3 ms   0.4%  buildPath 293pwkhaqh_k3.js:1:41219
+                    ← get shapePath 293pwkhaqh_k3.js:1:41810 ← (anonymous) 293pwkhaqh_k3.js:1:28616 ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947
+      9.0 ms   0.4%  addRenderable 293pwkhaqh_k3.js:1:65947
+                    ← collectRenderables 3n3jle2vg2z_v.js:2:35175 ← collectRenderablesSimple 3n3jle2vg2z_v.js:2:35526 ← collectRenderables 3n3jle2vg2z_v.js:2:35175 ← collectRenderablesSimple 3n3jle2vg2z_v.js:2:35526
+      7.4 ms   0.3%  reset 293pwkhaqh_k3.js:1:29990
+                    ← updateGpuContext 293pwkhaqh_k3.js:1:31197 ← addRenderable 293pwkhaqh_k3.js:1:65947 ← collectRenderables 3n3jle2vg2z_v.js:2:35175 ← collectRenderablesSimple 3n3jle2vg2z_v.js:2:35526
+
+By script, self:
+   1102.2 ms  51.6%  2vw3vpyskgh7s.js
+    693.1 ms  32.4%  293pwkhaqh_k3.js
+    225.0 ms  10.5%  (no script)
+     78.8 ms   3.7%  3u6qzbpz7zyop.js
+     19.3 ms   0.9%  3n3jle2vg2z_v.js
+     16.4 ms   0.8%  3zow2upg5ddit.js
+      0.7 ms   0.0%  0ctk_43jsn5pp.js
+      0.6 ms   0.0%  3yojb1wp-zqw1.js
