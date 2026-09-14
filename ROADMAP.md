@@ -138,6 +138,31 @@ decomposition of phases 19 to 43.
 
 ## Next up, not started
 
+- **The candidate phases from the product audit** (queued 2026-09-14, in the order agreed).
+  Step 8 of `docs/evidence/scope-product-audit.md` gave each of the 86 observations a candidate
+  phase, and the product owner agreed each phase on 2026-09-14. The audit note holds the scope
+  and the checks of each one. Trust comes first: work that can lose data, then the three phases
+  for numbers that are wrong or say too much. Performance, comparison, the first hour and groups
+  follow them.
+
+  1. **Phase 53 — nothing is lost** (M). Conflicts keep the user's work and never force. A84 gets
+     an investigation, then a fix. Commit messages describe the change.
+  2. **Phase 54 — the numbers say what they mean** (M). Rules read the traffic that reaches an
+     edge, three new rules report first and fail later, and the summaries state exact figures.
+  3. **Phase 57 — the operator's first picture** (L). An import derives what its input shows and
+     marks each guess, and observed figures sit beside the board's.
+  4. **Phase 56 — components behave like the product they name** (L). Six solver changes in two
+     passes, each with the product owner's sign-off on its numbers. The thread-pool ceiling goes
+     first.
+  5. **Phase 55 — the board keeps up** (L). Cached routes, dashes with no new geometry, and a pan
+     that moves the world. The target is 250 nodes on a typical laptop.
+  6. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
+     objectives and accepted risks in the design file.
+  7. **Phase 59 — the first hour** (M). The palette, the zoom and the request types that a first
+     user finds with no help.
+  8. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design with
+     no layout opens readable.
+
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
   choice. The browser check and the work after it found nine defects. All nine are fixed.
