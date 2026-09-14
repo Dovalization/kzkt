@@ -399,13 +399,19 @@ export const bindRepository = (
    * failure modes are git's, so the only thing left to write down is what to
    * tell somebody when it does not land.
    */
-  /** Send what the remote has not seen. `true` when the branch is up there. */
-  const sendUnpushed = async (): Promise<boolean> => {
+  /**
+   * Send what the remote has not seen. `true` when the branch is up there.
+   *
+   * The branch the board is on unless named, and the one that is named is the
+   * backup a reset left behind — the count of unpushed commits is HEAD's, so
+   * it says nothing about another branch.
+   */
+  const sendUnpushed = async (name = at.branch): Promise<boolean> => {
     if (remote === undefined) return false;
-    if (at.unpushed === 0) return true; // Already up there, which is not a failure.
+    if (name === at.branch && at.unpushed === 0) return true; // Already up there, which is not a failure.
 
     try {
-      await pushBranch(workspaceId, repositoryId, at.branch);
+      await pushBranch(workspaceId, repositoryId, name);
     } catch (error) {
       /*
        * **Git's own classification, rather than one invented here.** A refusal
@@ -422,9 +428,7 @@ export const bindRepository = (
       publish({
         lastPush: isRefusal ? "rejected" : "unreachable",
         failure:
-          error instanceof Error
-            ? error.message
-            : `${at.branch} could not be pushed to the remote.`,
+          error instanceof Error ? error.message : `${name} could not be pushed to the remote.`,
       });
       return false;
     }
@@ -737,6 +741,11 @@ export const bindRepository = (
     async push() {
       await ready;
       return sendUnpushed();
+    },
+
+    async sendBranch(name: string) {
+      await ready;
+      return sendUnpushed(name);
     },
 
     hasReplayable: hasReplayableWork,

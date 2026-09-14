@@ -127,6 +127,13 @@ export function ConflictDialog() {
   const input = useSolveInput();
   const solution = useSolution();
   const [isWorking, setIsWorking] = useState(false);
+  /*
+   * The branch a reset left the local commit on, while the dialog offers to
+   * push it or delete it. Set after taking theirs or replaying, cleared by
+   * either offer or by closing. `undefined` is the common case: the remote
+   * already held every local commit, so nothing needed keeping.
+   */
+  const [kept, setKept] = useState<string | undefined>(undefined);
 
   const diverged = repository?.snapshot.diverged;
 
@@ -135,15 +142,55 @@ export function ConflictDialog() {
     void repository
       ?.takeTheirs()
       .then((taken) => {
+        if (taken === undefined) {
+          toast.add({
+            title: "Commit first",
+            description: "This overwrites the files here.",
+            type: "error",
+          });
+          return;
+        }
+        setKept(taken.kept);
+        if (taken.kept === undefined) toast.add({ title: "Took the repository's version" });
+      })
+      .finally(() => {
+        setIsWorking(false);
+      });
+  };
+
+  const onPushKept = (name: string) => {
+    setIsWorking(true);
+    void repository
+      ?.sendBranch(name)
+      .then((sent) => {
         toast.add(
-          taken
-            ? { title: "Took the repository's version" }
-            : {
-                title: "Commit first",
-                description: "This overwrites the files here.",
-                type: "error",
-              },
+          sent
+            ? { title: `Pushed ${name}`, description: "Your commit exists somewhere else too." }
+            : { title: `Could not push ${name}`, description: "It stays in this browser." },
         );
+        if (sent) setKept(undefined);
+      })
+      .finally(() => {
+        setIsWorking(false);
+      });
+  };
+
+  /** Closing keeps the branch: it is local, and it stays until pushed or deleted. */
+  const onKeptDialogChange = (isOpen: boolean) => {
+    if (!isOpen) setKept(undefined);
+  };
+
+  const onDeleteKept = (name: string) => {
+    setIsWorking(true);
+    void repository
+      ?.dropBranch(name)
+      .then((isGone) => {
+        toast.add(
+          isGone
+            ? { title: `Deleted ${name}`, description: "The commit only it had is gone with it." }
+            : { title: `Could not delete ${name}`, type: "error" },
+        );
+        if (isGone) setKept(undefined);
       })
       .finally(() => {
         setIsWorking(false);
@@ -176,6 +223,7 @@ export function ConflictDialog() {
           return;
         }
 
+        setKept(outcome.kept);
         // The dropped ones are the point. An edit that silently did not apply
         // is the destructive failure `rebasedPatch`'s own comment names.
         toast.add({
@@ -193,7 +241,54 @@ export function ConflictDialog() {
       });
   };
 
-  if (!repository || diverged === undefined) return null;
+  if (!repository) return null;
+
+  /*
+   * **The commit survived, and this is where somebody hears it.** A toast would
+   * time out with the offer in it, and the git panel lists the branch without
+   * saying why it exists. Closing keeps the branch: it is local, and it stays
+   * until somebody pushes it or deletes it. A67
+   */
+  if (kept !== undefined) {
+    return (
+      <Dialog open onOpenChange={onKeptDialogChange}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Your commit is on <span className="font-mono">{kept}</span>
+            </DialogTitle>
+            <DialogDescription>
+              <span className="font-mono">{repository.snapshot.branch}</span> is now the
+              repository&rsquo;s version. The commit that only this browser had is on a branch of
+              its own, in this browser only, until you push it. Delete it if it is not worth
+              keeping.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isWorking}
+              onClick={() => {
+                onDeleteKept(kept);
+              }}
+            >
+              Delete it
+            </Button>
+            <Button
+              disabled={isWorking}
+              onClick={() => {
+                onPushKept(kept);
+              }}
+            >
+              Push it
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (diverged === undefined) return null;
 
   const { branch, changes } = repository.snapshot;
   const theirs = readTheirs(diverged.text, input);
@@ -244,6 +339,9 @@ export function ConflictDialog() {
     !isVisibleChange(difference.errorRate * 100, 1);
 
   const isDirty = changes.length > 0;
+  // A version this build cannot read is not one to take or replay onto. The
+  // sentence about it says so, and the buttons agree with it.
+  const cannotTakeTheirs = isWorking || isDirty || theirs === undefined;
 
   /*
    * **A clause per non-zero count**, which is a copy fix the merge base made
@@ -396,11 +494,11 @@ export function ConflictDialog() {
         )}
 
         <DialogFooter>
-          <Button variant="outline" disabled={isWorking || isDirty} onClick={onTakeTheirs}>
+          <Button variant="outline" disabled={cannotTakeTheirs} onClick={onTakeTheirs}>
             Take theirs
           </Button>
           {canReplay && (
-            <Button variant="outline" disabled={isWorking || isDirty} onClick={onReplay}>
+            <Button variant="outline" disabled={cannotTakeTheirs} onClick={onReplay}>
               Replay mine onto theirs
             </Button>
           )}

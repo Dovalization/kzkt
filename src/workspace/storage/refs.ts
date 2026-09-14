@@ -107,6 +107,33 @@ export const createBranch = async (
 };
 
 /**
+ * Hold a commit on a branch of its own, and stay where you are.
+ *
+ * The one branch this product makes without moving onto it: a backup, made a
+ * moment before a reset would drop the commit. HEAD and the files stay as they
+ * are. A branch that already exists is a success, because the caller puts the
+ * commit's sha in the name, so the same name holds the same commit.
+ */
+export const keepBranchAt = async (
+  workspaceId: string,
+  id: RepositoryId,
+  name: string,
+  oid: string,
+): Promise<void> => {
+  const { branch } = await git();
+  await branch({
+    fs: workspaceFilesystem(workspaceId),
+    dir: repositoryRoot(id),
+    ref: name,
+    object: oid,
+    checkout: false,
+  }).catch((error: unknown) => {
+    if ((error as { code?: string }).code !== "AlreadyExistsError") throw error;
+  });
+  await flushWorkspace(workspaceId);
+};
+
+/**
  * Move to a branch, rewriting the working tree to match it.
  *
  * **This overwrites uncommitted work, exactly as `git checkout` does.** The
@@ -312,7 +339,8 @@ export const resetToRemoteBranch = async (
 
   await writeRef({ ...at, ref: `refs/heads/${branch}`, value: theirs, force: true });
   // `force`, because the point is to overwrite the working tree. The caller has
-  // established there is nothing here worth keeping.
+  // kept what is worth keeping: `conflict-resolution.ts` puts a commit only
+  // this browser has on a backup branch first.
   await checkout({ ...at, ref: branch, force: true });
   await flushWorkspace(workspaceId);
 

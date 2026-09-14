@@ -386,12 +386,13 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   const boundRepository: BoundRepository | null = home
     ? {
         snapshot: repositoryAt,
-        // `?? false` the way `sync` and `takeTheirs` already do it: no binding
-        // means the work did not reach the remote, which is the honest answer.
+        // `?? false` the way `sync` already does it: no binding means the work
+        // did not reach the remote, which is the honest answer.
         commit: async (message) => (await binding.current?.commit(message)) ?? false,
         push: async () => (await binding.current?.push()) ?? false,
+        sendBranch: async (name) => (await binding.current?.sendBranch(name)) ?? false,
         sync: async () => (await binding.current?.sync()) ?? "unreachable",
-        takeTheirs: async () => (await binding.current?.takeTheirs()) ?? false,
+        takeTheirs: async () => await binding.current?.takeTheirs(),
         keepMine: async () => await binding.current?.keepMine(),
         replayOntoTheirs: async () => await binding.current?.replayOntoTheirs(),
         hasReplayable: () => binding.current?.hasReplayable() ?? false,

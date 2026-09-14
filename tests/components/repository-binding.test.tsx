@@ -101,6 +101,13 @@ const HOME = {
 /** The branch the last push was told to send. */
 const pushedBranch = () => pushBranch.mock.calls.at(-1)?.[2] as string | undefined;
 
+/** The commit a branch points at. */
+const tipOf = async (workspaceId: string, id: string, branch: string): Promise<string> => {
+  const { resolveRef } = await import("isomorphic-git");
+  const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
+  return await resolveRef({ fs: workspaceFilesystem(workspaceId), dir: `/${id}`, ref: branch });
+};
+
 /**
  * A push that lands, which means the tracking ref moves.
  *
@@ -471,6 +478,7 @@ describe("when the remote has moved", () => {
 
     expect(binding.hasReplayable()).toBe(true);
 
+    const mine = await head(home.workspaceId, home.repositoryId);
     const outcome = await binding.replayOntoTheirs();
 
     expect(outcome?.dropped).toEqual([]);
@@ -480,6 +488,40 @@ describe("when the remote has moved", () => {
     // count are different elements, so replaying keeps each.
     expect(store.getState().design.title).toBe("Theirs");
     expect(store.getState().design.nodes.find((node) => node.id === nodeId)?.replicas).toBe(8);
+    // And the commit the replay reset away is still a commit, on its backup.
+    expect(outcome?.kept).toBe(`main-mine-${mine?.slice(0, 7) ?? ""}`);
+  });
+
+  /**
+   * A67: "Take theirs" is a hard reset, and a hard reset drops the commits the
+   * branch had. The commit that only this browser has goes to a branch of its
+   * own first, and the answer names it, so the dialog can offer to push it.
+   */
+  it("keeps the commit only this browser had on a backup branch when taking theirs", async () => {
+    pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
+
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await binding.commit("scale the app tier");
+    const mine = await head(home.workspaceId, home.repositoryId);
+
+    const sha = await remoteMoved(binding, home, remote);
+    const taken = await binding.takeTheirs();
+
+    const backup = `main-mine-${mine?.slice(0, 7) ?? ""}`;
+    expect(taken?.kept).toBe(backup);
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(await head(home.workspaceId, home.repositoryId)).toBe(sha);
+    expect(await listBranches(home.workspaceId, home.repositoryId)).toContain(backup);
+    expect(await tipOf(home.workspaceId, home.repositoryId, backup)).toBe(mine);
+
+    // The backup is local until asked, and asking pushes that branch, not HEAD's.
+    expect(pushedBranch()).toBe("main");
+    pushBranch.mockImplementation(landsPush);
+    expect(await binding.sendBranch(backup)).toBe(true);
+    expect(pushedBranch()).toBe(backup);
   });
 
   it("leaves the tree alone when a commit has not been pushed", async () => {

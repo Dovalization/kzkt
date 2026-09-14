@@ -2,12 +2,14 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it } from "vitest";
 
-import { commit, commits } from "@/workspace/storage/history";
+import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { commit, commits, head } from "@/workspace/storage/history";
 import {
   checkoutBranch,
   createBranch,
   deleteBranch,
   ensureOnBranch,
+  keepBranchAt,
   listBranches,
   readCurrentBranch,
   revertCommit,
@@ -244,3 +246,33 @@ describe("creating a branch from somewhere else", () => {
     expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 42\n");
   });
 });
+
+describe("keeping a commit on a branch without moving onto it", () => {
+  it("holds the commit, and leaves HEAD and the files where they were", async () => {
+    const { workspace, repo } = await freshRepository();
+    await writeFile(workspace, repo, DESIGN, "replicas: 3\n");
+    const oid = (await commit(workspace, repo, "second", AUTHOR)) ?? "";
+    await writeFile(workspace, repo, DESIGN, "replicas: 4\n");
+
+    await keepBranchAt(workspace, repo, "main-mine-backup", oid);
+
+    expect(await readCurrentBranch(workspace, repo)).toBe("main");
+    expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 4\n");
+    expect(await listBranches(workspace, repo)).toContain("main-mine-backup");
+    expect(await branchTip(workspace, repo, "main-mine-backup")).toBe(oid);
+  });
+
+  it("is content with a branch that already holds it", async () => {
+    const { workspace, repo } = await freshRepository();
+    const oid = (await head(workspace, repo)) ?? "";
+
+    await keepBranchAt(workspace, repo, "main-mine-backup", oid);
+    await expect(keepBranchAt(workspace, repo, "main-mine-backup", oid)).resolves.toBeUndefined();
+  });
+});
+
+/** The commit a branch points at. */
+const branchTip = async (workspace: string, repo: string, name: string): Promise<string> => {
+  const { resolveRef } = await import("isomorphic-git");
+  return await resolveRef({ fs: workspaceFilesystem(workspace), dir: `/${repo}`, ref: name });
+};

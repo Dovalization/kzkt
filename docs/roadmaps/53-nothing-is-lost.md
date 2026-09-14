@@ -70,7 +70,7 @@ the reset stays and the dialog stays open.
 | ---- | ------------------------------------------------------------------------------------------ | ------ |
 | 0    | The record, and the roadmap row                                                            | done   |
 | 1    | A84: a test that leaves at once, the flush, and a failed open that says what failed        | done   |
-| 2    | A67: "Take theirs" and replay keep the local commit on a backup branch, and say so         | open   |
+| 2    | A67: "Take theirs" and replay keep the local commit on a backup branch, and say so         | done   |
 | 3    | A65, A66: the dialog closes, offers to commit first, and the refusal names the right thing | open   |
 | 4    | A layout-only change opens no dialog                                                       | open   |
 | 5    | A35: the draft lists the changes since the parent commit                                   | open   |
@@ -107,6 +107,17 @@ the reset stays and the dialog stays open.
   a lock until it deactivates, and deactivation saves the index.
 - **The attempt store has the same debounce**, so `writeAttempt` and `clearAttempt` flush
   too.
+- **The backup is a second dialog, not a toast.** A toast times out with the offer in it,
+  and the git panel lists a branch without the reason for it. After "Take theirs" or a
+  replay, the dialog names `<branch>-mine-<sha>` and offers "Push it" or "Delete it". Closing
+  it keeps the branch. The backup has no name collision to handle, because the sha is in
+  the name, and `keepBranchAt` accepts a branch that already holds the commit.
+- **A version this build cannot read is not one to take.** The dialog said that keeping
+  yours loses nothing, and still enabled the other two answers. Now it disables them. When the parse fails after the reset, the replay answer finishes as
+  take-theirs. The dialog then does not stay over a tree it no longer describes.
+- **No journey can reach the conflict dialog.** The journeys run on local designs, and a
+  conflict needs a remote. The binding tests cover the three answers, and the browser
+  check of step 9 walks the dialog by hand against `kzkt-audit`.
 - **The 2-second wait in `tests/perf/measure.ts` is gone.** The open measures at 25 and
   100 nodes ran on the production build with no wait. They opened the design after the
   seed 7 times of 7. Before the flush, the same reload failed 3 times of 3 in the audit.

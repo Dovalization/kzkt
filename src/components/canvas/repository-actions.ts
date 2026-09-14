@@ -1,3 +1,4 @@
+import type { ReplayedOntoTheirs, TakenTheirs } from "./conflict-resolution";
 import type { DraftMessage } from "@/git-provider/commit-message";
 
 /**
@@ -64,15 +65,21 @@ export interface RepositoryActions {
   /**
    * Take the remote's version of this design, on a branch that diverged.
    *
-   * **Destroys more than it used to, and is refused in the same place.** While
-   * a push was a replay this could commit the remote's files on top of HEAD, so
-   * local commits survived as ancestors. Taking theirs is `git reset --hard
-   * origin/<branch>` now, which is what it always meant and what git calls it —
-   * local commits on this branch go with the uncommitted work. That is why
-   * `keepMine` exists beside it, and why a dirty tree is refused outright.
-   * Phase 39
+   * **A reset, and a commit only this browser has survives it.** Taking theirs
+   * is `git reset --hard origin/<branch>`, which is what it always meant and
+   * what git calls it. Before the reset, the commit that only this browser
+   * has goes to a local branch named `<branch>-mine-<sha>`, and the answer
+   * names it. It is refused over a dirty tree, because the reset overwrites
+   * the files. `undefined` is that refusal. Phase 39, Phase 53
    */
-  takeTheirs(): Promise<boolean>;
+  takeTheirs(): Promise<TakenTheirs | undefined>;
+  /**
+   * Push a branch that HEAD is not on, for the backup a reset left behind.
+   *
+   * `push()` sends the branch the board is on. The backup is the one branch
+   * somebody pushes without moving onto it.
+   */
+  sendBranch(name: string): Promise<boolean>;
   /**
    * Keep this copy's version on a branch of its own, and push it there.
    *
@@ -97,7 +104,7 @@ export interface RepositoryActions {
    * version somebody chose to keep. `hasReplayable` is what the caller checks
    * first. Phase 39
    */
-  replayOntoTheirs(): Promise<{ replayed: string[]; dropped: string[] } | undefined>;
+  replayOntoTheirs(): Promise<ReplayedOntoTheirs | undefined>;
   /** Whether there is anything for `replayOntoTheirs` to carry across. */
   hasReplayable(): boolean;
   /** The message a commit dialog opens with, drafted from what was done. */

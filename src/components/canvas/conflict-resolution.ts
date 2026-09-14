@@ -1,5 +1,11 @@
-import { commit, mergeBase } from "@/workspace/storage/history";
-import { createBranch, listBranches, resetToRemoteBranch } from "@/workspace/storage/refs";
+import { commit, head, mergeBase } from "@/workspace/storage/history";
+import {
+  createBranch,
+  keepBranchAt,
+  listBranches,
+  remoteHeldOids,
+  resetToRemoteBranch,
+} from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
 import type { RepositoryId } from "@/workspace/repository";
@@ -112,10 +118,26 @@ export interface ConflictContext {
   sendUnpushed: () => Promise<boolean>;
 }
 
+/**
+ * What taking theirs left behind.
+ *
+ * `kept` names the branch that holds the commit only this browser had, and is
+ * absent when the remote already held every local commit, so nothing needed
+ * keeping. The branch is local until somebody pushes it (A67).
+ */
+export interface TakenTheirs {
+  kept: string | undefined;
+}
+
+export interface ReplayedOntoTheirs extends TakenTheirs {
+  replayed: string[];
+  dropped: string[];
+}
+
 export interface ConflictAnswers {
-  takeTheirs: () => Promise<boolean>;
+  takeTheirs: () => Promise<TakenTheirs | undefined>;
   keepMine: () => Promise<string | undefined>;
-  replayOntoTheirs: () => Promise<{ replayed: string[]; dropped: string[] } | undefined>;
+  replayOntoTheirs: () => Promise<ReplayedOntoTheirs | undefined>;
 }
 
 export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
@@ -135,15 +157,35 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     sendUnpushed,
   } = context;
 
+  /**
+   * Put the commit only this browser has on a branch of its own, before a
+   * reset drops it.
+   *
+   * Named `<branch>-mine-<sha>`, so the name says which commit it holds and a
+   * second reset over the same commit finds the branch already there. Nothing
+   * to keep when the remote holds HEAD: the reset then drops no commit.
+   */
+  const keepMineAside = async (): Promise<string | undefined> => {
+    const mine = await head(workspaceId, repositoryId);
+    if (mine === undefined) return undefined;
+    if ((await remoteHeldOids(workspaceId, repositoryId)).has(mine)) return undefined;
+
+    const name = `${branch()}-mine-${mine.slice(0, 7)}`;
+    await keepBranchAt(workspaceId, repositoryId, name, mine);
+    return name;
+  };
+
   return {
     async takeTheirs() {
       const taken = diverged();
-      if (!hasRemote || taken === undefined) return false;
+      if (!hasRemote || taken === undefined) return undefined;
       // The one thing it would destroy. Refused rather than confirmed — see
       // the module note.
-      if (isDirty()) return false;
+      if (isDirty()) return undefined;
 
+      const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
+        held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
         clearDivergence();
         await refresh();
@@ -153,7 +195,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
       // version that was just replaced.
       await reloadFromDisk();
 
-      return true;
+      return { kept: held.kept };
     },
 
     async keepMine() {
@@ -193,12 +235,24 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
 
       // Theirs FIRST, at the git level, so the tracking base moves and the
       // commit below builds on the remote's line rather than the old one.
+      const held: { kept: string | undefined } = { kept: undefined };
       await enqueue(async () => {
+        held.kept = await keepMineAside();
         await resetToRemoteBranch(workspaceId, repositoryId, branch());
       });
 
       const outcome = replayOnto(taken.text, taken.base?.text);
-      if (!outcome) return undefined;
+      if (!outcome) {
+        // Theirs is on disk already and the commit is on its backup, so the
+        // state is take-theirs. Say so, rather than leave the dialog over a
+        // tree it no longer describes.
+        await enqueue(async () => {
+          clearDivergence();
+          await refresh();
+        });
+        await reloadFromDisk();
+        return undefined;
+      }
 
       /*
        * The store's subscription writes the file, and it is enqueued — so this
@@ -211,7 +265,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         await refresh();
       });
 
-      return { replayed: outcome.replayed, dropped: outcome.dropped };
+      return { replayed: outcome.replayed, dropped: outcome.dropped, kept: held.kept };
     },
   };
 };
