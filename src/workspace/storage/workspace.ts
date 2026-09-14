@@ -8,9 +8,21 @@ import {
   repositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { commits } from "@/workspace/storage/history";
-import { countUnpushed, readCurrentBranch } from "@/workspace/storage/refs";
-import { cloneRepository, pushBranch, readOrigin, recordOrigin } from "@/workspace/storage/remote";
+import { commits, head } from "@/workspace/storage/history";
+import {
+  countUnpushed,
+  readCurrentBranch,
+  readRemoteBase,
+  remoteHeldOids,
+  resetToRemoteBranch,
+} from "@/workspace/storage/refs";
+import {
+  cloneRepository,
+  fetchRemote,
+  pushBranch,
+  readOrigin,
+  recordOrigin,
+} from "@/workspace/storage/remote";
 import { changes, workingPaths } from "@/workspace/storage/working-tree";
 import {
   EMPTY_WORKSPACE,
@@ -214,6 +226,46 @@ export const openWorkingCopy = async (
 
   await cloneRepository(workspaceId, id, origin, branch);
   return { created: true };
+};
+
+/**
+ * What an update from the remote did to the branch HEAD is on.
+ *
+ * `kept` is the answer that matters: this copy holds work of its own, so the
+ * branch stayed where it was, and the board is where somebody chooses.
+ */
+export type RemoteUpdate = "updated" | "current" | "kept";
+
+/**
+ * Fetch, and move the current branch onto the remote's when nothing here
+ * would be lost.
+ *
+ * **The pull that `reconcile` makes for a design on the board, for a clone
+ * with no board** (A39). The repository page lists the working tree, and a
+ * clone that nobody fetched lists what it held the day it was made. The
+ * guard is the binding's: uncommitted work or a commit the remote does not
+ * hold keeps the branch where it is, because a reset would drop it.
+ */
+export const updateFromRemote = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<RemoteUpdate> => {
+  await fetchRemote(workspaceId, id);
+
+  const branch = await readCurrentBranch(workspaceId, id);
+  if (branch === undefined) return "current";
+
+  const [theirs, mine, pending, held] = await Promise.all([
+    readRemoteBase(workspaceId, id, branch),
+    head(workspaceId, id),
+    changes(workspaceId, id),
+    remoteHeldOids(workspaceId, id),
+  ]);
+  if (theirs === undefined || theirs === mine) return "current";
+  if (pending.length > 0 || (mine !== undefined && !held.has(mine))) return "kept";
+
+  await resetToRemoteBranch(workspaceId, id, branch);
+  return "updated";
 };
 
 export interface Published {

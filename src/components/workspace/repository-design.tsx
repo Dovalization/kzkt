@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { rememberOpen } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteBase } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy } from "@/workspace/storage/workspace";
+import { openWorkingCopy, updateFromRemote } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { RepositoryOrigin } from "@/workspace/repository";
@@ -119,10 +119,22 @@ export function RepositoryDesign({
       }
 
       const on = arrival === "missing" ? defaultBranch : branch;
-      const [text, headSha] = await Promise.all([
-        readFile(workspaceId, repositoryId, designPath),
-        readRemoteBase(workspaceId, repositoryId, on),
-      ]);
+      const read = () =>
+        Promise.all([
+          readFile(workspaceId, repositoryId, designPath),
+          readRemoteBase(workspaceId, repositoryId, on),
+        ]);
+
+      /*
+       * A link to a design this clone has not seen yet: somebody pushed it
+       * from elsewhere. One fetch, then look again, before saying it is not
+       * here (A39).
+       */
+      const first = await read();
+      const [text, headSha] =
+        first[0] === undefined && (await updateFromRemote(workspaceId, repositoryId)) === "updated"
+          ? await read()
+          : first;
       if (!mounted.isCurrent) return;
 
       if (text === undefined) {

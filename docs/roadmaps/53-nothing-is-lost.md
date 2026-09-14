@@ -74,7 +74,7 @@ the reset stays and the dialog stays open.
 | 3    | A65, A66: the dialog closes, offers to commit first, and the refusal names the right thing | done   |
 | 4    | A layout-only change opens no dialog                                                       | done   |
 | 5    | A35: the draft lists the changes since the parent commit                                   | done   |
-| 6    | A39: a fetch control on the repository page                                                | open   |
+| 6    | A39: a fetch control on the repository page                                                | done   |
 | 7    | A16: `kzkt fmt --check <path>` reports and writes nothing                                  | open   |
 | 8    | A81: the cookie name follows the address, not `NODE_ENV`                                   | open   |
 | 9    | The browser check, and the R4.2 and R4.3 journeys                                          | open   |
@@ -141,8 +141,14 @@ the reset stays and the dialog stays open.
   two faults that one change removes. Nothing on the git path advanced the persisted
   marker, so a commit on a branch listed the parent's changes again. And a run of clicks
   was a line per click. A diff against the design at HEAD lists the net change, in the
-  words of the commit log: "Payments ×2 → ×4", and it reads right after a reload. The
+  words of the commit log: "Payments ×2 → ×4". It reads right after a reload too. The
   workload is not in the design, so one line, "changed the traffic", says when it moved.
+- **A pull for a clone with no board.** `reconcile` in the binding is the only pull the app
+  had, and it needs a design on the board. `updateFromRemote` in `workspace.ts` is the
+  same guard with no board: fetch, then move the branch onto the remote's when the tree is
+  clean and the remote holds every local commit. The repository page gets a "Fetch" button
+  that calls it and lists again. A design page calls it once when the file is not there,
+  before it says so, which is the link case the audit hit.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
   conflict needs a remote. The binding tests cover the three answers, and the browser
   check of step 9 walks the dialog by hand against `kzkt-audit`.
