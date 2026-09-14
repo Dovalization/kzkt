@@ -1,0 +1,15 @@
+{"measure":"Open time","design":"tree-25","unit":"ms","values":[248,164.2000000178814,182.40000000596046,183.5,182.19999998807907]}
+{"measure":"Frame time, traffic animation (median frame)","design":"tree-25","unit":"ms","values":[16.699999999999818,16.69999999999891,16.69999999999891,16.69999999999709,16.69999999999709]}
+{"measure":"Frame time, traffic animation (worst frame)","design":"tree-25","unit":"ms","values":[17.700000000000273,17.699999999999818,17.600000000000364,17.69999999999709,17.700000000000728]}
+{"measure":"Heap after collection","design":"tree-25","unit":"MB","values":[25.389976501464844,27.090389251708984,25.249893188476562,26.647098541259766,25.23941421508789]}
+{"measure":"Frame time, traffic animation (median frame)","design":"tree-100","unit":"ms","values":[83.19999999999982,83.19999999999982,83.10000000000036,83.29999999999927,83.29999999999927]}
+{"measure":"Frame time, traffic animation (worst frame)","design":"tree-100","unit":"ms","values":[100,100,83.79999999999927,83.79999999999927,84]}
+{"measure":"Heap after collection","design":"tree-100","unit":"MB","values":[100.53178787231445,109.80601501464844,100.58314895629883,108.39023971557617,109.79998779296875]}
+{"measure":"Open time","design":"tree-250","unit":"ms","values":[2875.800000011921,3354.5999999940395,3333.9000000059605,2893.5,3344.7000000178814]}
+{"measure":"Frame time, traffic animation (median frame)","design":"tree-250","unit":"ms","values":[416.59999999999945,399.90000000000146,399.90000000000146,399.90000000000146,400]}
+{"measure":"Frame time, traffic animation (worst frame)","design":"tree-250","unit":"ms","values":[433.3000000000002,416.6999999999989,417.59999999999854,416.6999999999971,416.7000000000007]}
+{"measure":"Heap after collection","design":"tree-250","unit":"MB","values":[496.5114059448242,501.89992904663086,650.146240234375,319.20174407958984,277.436710357666]}
+{"measure":"Open time","design":"tree-500","unit":"ms","values":[12253.799999982119,11552.5,11676.800000011921,11490.199999988079,11670.90000000596]}
+{"measure":"Frame time, traffic animation (median frame)","design":"tree-500","unit":"ms","values":[1416.7000000000007,1408.3500000000004,1425,1433.300000000003,1408.3499999999985]}
+{"measure":"Frame time, traffic animation (worst frame)","design":"tree-500","unit":"ms","values":[1500.800000000001,1466.7000000000007,1450.0999999999985,1483.3999999999942,1433.300000000003]}
+{"measure":"Heap after collection","design":"tree-500","unit":"MB","values":[2165.8394355773926,2161.948944091797,2164.467887878418,2162.7930755615234,2161.7170219421387]}

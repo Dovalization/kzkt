@@ -30,7 +30,11 @@ On 2026-09-13, the product owner parked the audit at step 7. The journeys of ste
 Playwright tests first, so that each result can run again. The measurements of step 7 become a
 Playwright project on a production build. Two product changes come before them: the import form
 reads a design file, and a user can save a design as a file. Step 7 gave one observation, A81,
-before it parked. Step 8 waits for step 7.
+before it parked.
+
+The same day, both product changes shipped, the journeys became 20 Playwright tests, and the
+performance project gave its first measurements. O6.1 fails, and step 7 gave three more
+observations, A82 to A84. Step 8 waits for step 7.
 
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
@@ -1601,15 +1605,16 @@ Ten stories need no running demo. The code of the app answers each one.
 ### The operator's 26 stories: one result for each
 
 Each story in `JOURNEYS.md` §4 gets one result, except O6.1, which step 7 measures on the stress
-designs. A result cites the section or the observations that decide it.
+designs. Step 7 measured it on 2026-09-13, and O6.1 fails (A82). A result cites the section or the
+observations that decide it.
 
-| Result   | Count | Stories                                                                |
-| -------- | ----- | ---------------------------------------------------------------------- |
-| holds    | 1     | O8.3                                                                   |
-| partial  | 12    | O1.1, O1.2, O1.6, O2.1, O2.3, O3.2, O4.1, O4.3, O4.4, O5.1, O6.3, O8.1 |
-| fails    | 12    | O1.3, O1.4, O1.5, O2.2, O3.1, O4.2, O5.2, O6.2, O6.4, O7.1, O7.2, O8.2 |
-| declined | 0     | —                                                                      |
-| open     | 1     | O6.1, for step 7                                                       |
+| Result   | Count | Stories                                                                      |
+| -------- | ----- | ---------------------------------------------------------------------------- |
+| holds    | 1     | O8.3                                                                         |
+| partial  | 12    | O1.1, O1.2, O1.6, O2.1, O2.3, O3.2, O4.1, O4.3, O4.4, O5.1, O6.3, O8.1       |
+| fails    | 13    | O1.3, O1.4, O1.5, O2.2, O3.1, O4.2, O5.2, O6.1, O6.2, O6.4, O7.1, O7.2, O8.2 |
+| declined | 0     | —                                                                            |
+| open     | 0     | —                                                                            |
 
 | Story | Result  | What decides the result                                                                                                                                                                                          |
 | ----- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1630,7 +1635,7 @@ designs. A result cites the section or the observations that decide it.
 | O4.4  | partial | An edge says what the model leaves out, and a node does not                                                                                                                                                      |
 | O5.1  | partial | Some rules propose a fix, and the rule on the first nodes to saturate has none                                                                                                                                   |
 | O5.2  | fails   | No surface lists the capacity that the traffic does not use                                                                                                                                                      |
-| O6.1  | open    | Step 7 measures it                                                                                                                                                                                               |
+| O6.1  | fails   | At 250 nodes, a design opens in 3.3 s, and a frame of its traffic animation takes 400 ms. At 25 nodes, the figures are 0.18 s and 16.7 ms (A82)                                                                  |
 | O6.2  | fails   | No search finds a node                                                                                                                                                                                           |
 | O6.3  | partial | At the zoom of the frame, the border of a card still shows which nodes saturate. The frame crops at 30 nodes (A55)                                                                                               |
 | O6.4  | fails   | Nothing dims the rest of the board                                                                                                                                                                               |
@@ -2242,7 +2247,9 @@ browser may clear the design.**
 - Why it matters: the first dialog of a new user shows a red warning about lost work, and nothing
   to do about it. Invariant 12 asks the app to say so, and the words give the user no next step.
 
-## Step 7, parked: what it found before it stopped
+## Step 7: performance
+
+### Before it parked
 
 **The stress designs exist.** `testbeds/product-audit/generate-stress-designs.ts` writes nine
 designs to `testbeds/product-audit/stress/`. They are a tree of 25, 100, 250, 500 and 1,000 nodes,
@@ -2261,11 +2268,54 @@ launched. So the product owner signed in with GitHub in an ordinary Chrome windo
 cookie belongs to the host and both servers read the same `AUTH_SECRET`. The designs page there
 shows no GitHub connection (A81).
 
+### The Playwright project
+
+`pnpm test:perf` builds the app, then runs `playwright.perf.config.ts` with one worker, so that no
+measurement shares the CPU with another. The production build runs on port 3001. The dev server on
+port 3000 makes the session: its developer sign-in sets a cookie that the production server reads.
+Headless Chromium draws WebGL in software unless it gets the flags for the GPU, so the project
+starts Chromium with the flags for Metal. Each run writes its WebGL renderer above its table, and
+the tests assert no figure.
+
+Each tree seeds once, through the design-file import, and the workspace empties after it. Each
+measure runs five times. Open time goes from the navigation to a drawn board: the canvas exists and
+two frames passed. Frame time samples 5 seconds of frames while the traffic animation runs, with no
+input. The test reads the heap after a forced garbage collection. The first run drew WebGL in
+software, with SwiftShader, and this note does not use its frame times.
+
+### The first measurements, on 2026-09-13
+
+Chromium 151.0.7922.34 on an Apple M3 with 24 GB, and WebGL on "ANGLE Metal Renderer: Apple M3".
+The raw figures are in `testbeds/product-audit/perf-2026-09-13/`.
+
+| Measure                       | 25 nodes | 100 nodes    | 250 nodes | 500 nodes  | 1,000 nodes | Target   |
+| ----------------------------- | -------- | ------------ | --------- | ---------- | ----------- | -------- |
+| Open time, median             | 182 ms   | failed (A84) | 3,334 ms  | 11,671 ms  | crash (A83) | 2,500 ms |
+| Open time, worst              | 248 ms   | —            | 3,355 ms  | 12,254 ms  | —           | 2,500 ms |
+| Frame time, median frame      | 16.7 ms  | 83.2 ms      | 399.9 ms  | 1,416.7 ms | —           | 16.7 ms  |
+| Frame time, worst frame       | 17.7 ms  | 100.0 ms     | 433.3 ms  | 1,500.8 ms | —           | 16.7 ms  |
+| Heap after collection, median | 25.4 MB  | 108.4 MB     | 496.5 MB  | 2,162.8 MB | —           | —        |
+| Heap after collection, worst  | 27.1 MB  | 109.8 MB     | 650.1 MB  | 2,165.8 MB | —           | —        |
+
+**Up to 25 nodes, the board meets its targets.** It opens in 0.18 seconds, and each frame takes the
+16.7 ms of the target.
+
+**From 100 nodes, frame time and the heap grow faster than the number of nodes (A82).** From 100 to
+250 nodes, the number of nodes grows 2.5 times, the frame time 4.8 times, and the heap 4.6 times. At
+250 nodes, the size that U5 promises, a frame takes 400 ms and a design opens in 3.3 seconds. So
+O6.1 fails. A tree of 1,000 nodes crashes the tab (A83).
+
+**Not measured yet.** The project does not measure pan and zoom, edit to answer, the lag of a
+traffic drag or arrange yet. It has no slow run at 250 nodes, and no git or import measure.
+
 ## Observations from step 7
 
-| Identifier | Kind   | Severity | Story | Observation                                                                     |
-| ---------- | ------ | -------- | ----- | ------------------------------------------------------------------------------- |
-| A81        | defect | 3        | R1.1  | On a production build over plain HTTP, the app reads no Git provider connection |
+| Identifier | Kind   | Severity | Story | Observation                                                                                             |
+| ---------- | ------ | -------- | ----- | ------------------------------------------------------------------------------------------------------- |
+| A81        | defect | 3        | R1.1  | On a production build over plain HTTP, the app reads no Git provider connection                         |
+| A82        | scale  | 2        | O6.1  | Frame time and the heap grow faster than the number of nodes, and 250 nodes draw 2.5 frames each second |
+| A83        | scale  | 2        | O6.1  | A tree of 1,000 nodes crashes the tab while the board draws it                                          |
+| A84        | defect | 2        | O6.1  | A local design sometimes does not open, and says "No branch main" eight times                           |
 
 **A81. On a production build over plain HTTP, the app reads no Git provider connection.**
 
@@ -2281,6 +2331,44 @@ shows no GitHub connection (A81).
 - Why it matters: a production build on HTTP, for example on a laptop, signs a user in and shows no
   repository. An HTTPS deployment does not have the problem.
 
+**A82. Frame time and the heap grow faster than the number of nodes, and 250 nodes draw 2.5 frames
+each second.**
+
+- Reproduction: `pnpm test:perf`, the trees of 25 to 500 nodes.
+  `testbeds/product-audit/perf-2026-09-13/results.jsonl`.
+- Expected: O6.1 and U5. A design of 250 nodes is as fast to use as a design of 10.
+- Saw: the table in step 7. At 250 nodes, a design opens in 3.3 seconds, a frame of the traffic
+  animation takes 400 ms, and the heap holds 497 MB after a collection. From 100 to 250 nodes, the
+  frame time grows 4.8 times and the heap 4.6 times, for 2.5 times the nodes.
+- Why it matters: the traffic animation runs whenever a design is open, so a pan or an edit waits
+  behind frames that take 400 ms each. No measurement covers a pan yet.
+
+**A83. A tree of 1,000 nodes crashes the tab while the board draws it.**
+
+- Reproduction: `pnpm test:perf`, the tree of 1,000 nodes.
+  `testbeds/product-audit/perf-2026-09-13/tree-1000-crash.md`.
+- Expected: the board opens the design, slowly if it must. No journey promises 1,000 nodes, and the
+  stress designs go that far to find where the promise stops.
+- Saw: "Page crashed" while the test waited for the canvas, in both runs: once with WebGL in
+  software and once on the GPU. At 500 nodes the heap held 2.2 GB, so memory is the probable cause.
+  The audit did not confirm the cause.
+- Why it matters: between 500 and 1,000 nodes the tab stops, and it gives no message.
+
+**A84. A local design sometimes does not open, and says "No branch main" eight times.**
+
+- Reproduction: not certain. `pnpm test:perf` opens each tree five times in a row, and one open of
+  the tree of 100 nodes failed, in one run of two.
+  `testbeds/product-audit/perf-2026-09-13/tree-100-open-failure.md`.
+- Expected: the design opens, or the board says what went wrong.
+- Saw: after 120 seconds there was no board, and eight toasts said "No branch main" and "Opened the
+  default branch instead". `local-design.tsx` turns any error of `ensureOnBranch` into "missing",
+  so a failed read shows as a missing branch. For an address with no branch, the fallback replaces
+  the address with itself, so it cannot go to another branch. The effect runs again when its
+  dependencies change, and eight toasts in one page fit a loop. The audit did not find the first
+  error.
+- Why it matters: a failure to read looks like a bad link, and the board does not open. A later open
+  of the same design worked.
+
 ## Steps
 
 1. **Personas and journeys.** Write them, then the product owner reviews them.
@@ -2295,8 +2383,8 @@ shows no GitHub connection (A81).
    product owner's approval first. The product owner approved two pushes to `kzkt-audit`. Done on
    2026-09-12.
 6. **The pass with no knowledge of the code**, on D1 to D3. Done on 2026-09-12.
-7. **Performance**, on the stress designs and on the demo. Parked on 2026-09-13, until the
-   Playwright project exists.
+7. **Performance**, on the stress designs and on the demo. Parked on 2026-09-13. The Playwright
+   project measured open time, frame time and the heap the same day, and the other measures wait.
 8. **Triage.** Give each observation a candidate phase. Add the section on where today's app
    differs to `JOURNEYS.md`. Waits for step 7.
 
@@ -2313,18 +2401,10 @@ shows no GitHub connection (A81).
 
 ## Still open
 
-- **Sign-in on the production build.** The developer sign-in works only when `NODE_ENV` is
-  `development`, on purpose. Google refuses a sign-in in a browser that automation launches. A
-  session from an ordinary Chrome window works on the production build, but the build then reads
-  no GitHub connection (A81). Decide which session the performance project uses.
 - **Two copies of each audit design.** `Dovalization/kzkt-audit` holds the designs that the
   app opens, and `docs/evidence/testbeds/product-audit/` holds their source. A change to one
   copy goes to the other in the same step. The GitHub App `kzkt-dev` has access to the
   repository from 2026-09-11.
-- **A design file enters the app only through a repository with a remote.** The import form
-  reads manifests and traces, and nothing reads a `.design.yaml` from the disk. On 2026-09-13 the
-  product owner asked for both directions: the import form reads a design file, and the designs
-  list and the board save one.
 - **A2 and A3 are solver number moves.** A repair of either one changes numbers in the corpus, so
   it needs the product owner's sign-off. Triage at step 8 gives them a candidate phase, and the
   audit does not repair them.
