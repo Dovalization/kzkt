@@ -1,0 +1,1 @@
+Chromium 151.0.7922.34 on Apple M3, 24 GB. WebGL: ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)

@@ -1,0 +1,43 @@
+{"measure": "Frame time, pan and zoom (median frame)", "design": "tree-25", "unit": "ms", "values": [16.699999999999818, 16.69999999999891, 16.699999999998, 16.69999999999709, 16.69999999999709]}
+{"measure": "Frame time, pan and zoom (worst frame)", "design": "tree-25", "unit": "ms", "values": [17.700000000000728, 17.700000000000728, 17.700000000000728, 17.700000000000728, 17.799999999999272]}
+{"measure": "Edit to answer", "design": "tree-25", "unit": "ms", "values": [40.099999988080526, 30.8999999880798, 32.49999996423867, 31.69999995231774, 31.49999996423867]}
+{"measure": "Solve round trip", "design": "tree-25", "unit": "ms", "values": [13.599999964237213, 5.099999964237213, 3.099999964237213, 4.099999964237213, 2.199999988079071]}
+{"measure": "Arrange", "design": "tree-25", "unit": "ms", "values": [20.599999988080526, 24.09999997615887, 28.199999964235758, 26.69999998807907, 27.8999999880798]}
+{"measure": "Headroom ladder round trip", "design": "tree-25", "unit": "ms", "values": [15.899999976158142, 16.69999998807907, 8.199999988079071, 11.800000011920929, 7.899999976158142]}
+{"measure": "Frame time, pan and zoom (median frame)", "design": "tree-100", "unit": "ms", "values": [16.700000000000728, 16.700000000000728, 16.700000000000728, 16.700000000000728, 16.700000000000728]}
+{"measure": "Frame time, pan and zoom (worst frame)", "design": "tree-100", "unit": "ms", "values": [117.29999999999927, 116.70000000000073, 100, 99.90000000000146, 100]}
+{"measure": "Edit to answer", "design": "tree-100", "unit": "ms", "values": [94.30000001192093, 85.99999996423867, 96.40000000000146, 84.09999999999854, 89.79999996423794]}
+{"measure": "Solve round trip", "design": "tree-100", "unit": "ms", "values": [91.09999996423721, 84.5, 81, 6.699999988079071, 5.600000023841858]}
+{"measure": "Arrange", "design": "tree-100", "unit": "ms", "values": [30.599999964237213, 17.50000001191802, 30.30000000000291, 15.499999976156687, 20.899999976158142]}
+{"measure": "Headroom ladder round trip", "design": "tree-100", "unit": "ms", "values": [87.89999997615814, 88.39999997615814, 88.19999998807907, 115.30000001192093, 84.80000001192093]}
+{"measure": "Frame time, pan and zoom (median frame)", "design": "tree-250", "unit": "ms", "values": [16.700000000000728, 16.700000000000728, 16.700000000000728, 16.700000000004366, 17.30000000000291]}
+{"measure": "Frame time, pan and zoom (worst frame)", "design": "tree-250", "unit": "ms", "values": [451, 467.2000000000007, 450, 449.09999999999854, 450]}
+{"measure": "Edit to answer", "design": "tree-250", "unit": "ms", "values": [465.40000002384477, 440.4000000357628, 460.30000004768226, 449.3000000000029, 462.5000000476866]}
+{"measure": "Solve round trip", "design": "tree-250", "unit": "ms", "values": [449.5999999642372, 431.0999999642372, 445.10000002384186, 441.39999997615814, 454.5999999642372]}
+{"measure": "Arrange", "design": "tree-250", "unit": "ms", "values": [118.2000000238404, 111.30000004768226, 110.10000001192384, 108.09999999999854, 135.10000004768517]}
+{"measure": "Headroom ladder round trip", "design": "tree-250", "unit": "ms", "values": [421.10000002384186, 422.5999999642372, 440.89999997615814, 434.10000002384186, 454.69999998807907]}
+{"measure": "Frame time, pan and zoom (median frame)", "design": "tree-500", "unit": "ms", "values": [16.69999999999709, 16.70000000001164, 17.5, 16.700000000004366, 17.5]}
+{"measure": "Frame time, pan and zoom (worst frame)", "design": "tree-500", "unit": "ms", "values": [1583.300000000003, 1616.5999999999913, 1882.3999999999942, 1800, 1584.199999999997]}
+{"measure": "Edit to answer", "design": "tree-500", "unit": "ms", "values": [1704.800000035757, 1646.1000000000058, 1652.6000000000058, 1511.3000000476895, 1609.6000000357599]}
+{"measure": "Solve round trip", "design": "tree-500", "unit": "ms", "values": [1708.699999988079, 1643.800000011921, 1645, 1502.1000000238419, 1609.5]}
+{"measure": "Arrange", "design": "tree-500", "unit": "ms", "values": [325.6000000357599, 314.7000000476837, 305.0000000357686, 309.90000001192675, 316.6000000357599]}
+{"measure": "Headroom ladder round trip", "design": "tree-500", "unit": "ms", "values": [1596.2999999523163, 1733.2000000476837, 1713.1000000238419, 1609.800000011921, 1663.199999988079]}
+{"measure": "Open time", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [12482.5, 12324.099999964237, 12504.699999988079, 12375.600000023842, 12343.800000011921]}
+{"measure": "Frame time, traffic animation (median frame)", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [1600.3999999999996, 1583.2999999999993, 1608.300000000003, 1567.0499999999993, 1583.6499999999978]}
+{"measure": "Frame time, traffic animation (worst frame)", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [1665.7999999999993, 1634.2999999999993, 1650.5999999999985, 1616.199999999997, 1616.6000000000058]}
+{"measure": "Frame time, pan and zoom (median frame)", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [17.10000000000582, 16.89999999999418, 16.89999999999418, 16.80000000000291, 16.70000000001164]}
+{"measure": "Frame time, pan and zoom (worst frame)", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [1633.800000000003, 1583.8999999999942, 1600.800000000003, 1566.699999999997, 1633.199999999997]}
+{"measure": "Edit to answer", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [1692.7000000238477, 1591.000000011918, 1647.300000035757, 1617.7000000357657, 1565]}
+{"measure": "Solve round trip", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [1687.1000000238419, 1590.1000000238419, 1644.2999999523163, 1617, 1550.9000000357628]}
+{"measure": "Arrange", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [423.4000000357628, 458.80000003575697, 408.40000001192675, 437.4000000238302, 394.50000001193257]}
+{"measure": "Headroom ladder round trip", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [1717.2999999523163, 1688, 1682, 1672.5, 1784.7999999523163]}
+{"measure": "Answer lag, traffic drag (median)", "design": "tree-25", "unit": "ms", "values": [32.80000000000018, 32.89999997615814, 32.89999998211897, 32.799999988077616, 32.7999999761596]}
+{"measure": "Answer lag, traffic drag (worst)", "design": "tree-25", "unit": "ms", "values": [34, 33.99999998807834, 33.99999998807834, 33.99999998807834, 33.99999998808198]}
+{"measure": "Answer lag, traffic drag (median)", "design": "tree-100", "unit": "ms", "values": [164.19999998807907, 161.60000003576351, 159.40000001191947, 155.79999999999927, 89.50000001191802]}
+{"measure": "Answer lag, traffic drag (worst)", "design": "tree-100", "unit": "ms", "values": [197.30000003576242, 244.10000003576351, 188.2000000238404, 238.59999998808053, 264.30000002383895]}
+{"measure": "Answer lag, traffic drag (median)", "design": "tree-250", "unit": "ms", "values": [856.8500000000004, 825.1500000238411, 666.0000000238433, 850.9000000119195, 807.3500000357635]}
+{"measure": "Answer lag, traffic drag (worst)", "design": "tree-250", "unit": "ms", "values": [1266.1000000357635, 1250.5000000357613, 1255.0000000357613, 1283.5000000476866, 1199]}
+{"measure": "Answer lag, traffic drag (median)", "design": "tree-500", "unit": "ms", "values": [2256.0499999940366, 2982.750000005959, 2243.1500000000015, 2986.2500000178843, 2949.1500000178858]}
+{"measure": "Answer lag, traffic drag (worst)", "design": "tree-500", "unit": "ms", "values": [4463.999999976164, 4444.999999976164, 4532.199999976161, 4679.199999988079, 4497.600000000006]}
+{"measure": "Answer lag, traffic drag (median)", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [4903.199999999997, 3247.60000001192, 4066.7000000059597, 3228.5, 4861.199999976161]}
+{"measure": "Answer lag, traffic drag (worst)", "design": "tree-250, CPU slowed 4\u00d7", "unit": "ms", "values": [4947.4000000119195, 3290.4000000238448, 4890.199999976161, 3339.9999999761567, 4939.800000011921]}

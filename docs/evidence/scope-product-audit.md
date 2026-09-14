@@ -36,6 +36,10 @@ The same day, both product changes shipped, the journeys became 20 Playwright te
 performance project gave its first measurements. O6.1 fails, and step 7 gave three more
 observations, A82 to A84. Step 8 waits for step 7.
 
+On 2026-09-14, the second measurements covered pan and zoom, edit to answer, arrange, the traffic
+drag, the headroom ladder and the slow run at 250 nodes. A84 got a reproduction, and step 7 gave two
+more observations, A85 and A86.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 `Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
@@ -2305,8 +2309,93 @@ The raw figures are in `testbeds/product-audit/perf-2026-09-13/`.
 250 nodes, the size that U5 promises, a frame takes 400 ms and a design opens in 3.3 seconds. So
 O6.1 fails. A tree of 1,000 nodes crashes the tab (A83).
 
-**Not measured yet.** The project does not measure pan and zoom, edit to answer, the lag of a
-traffic drag or arrange yet. It has no slow run at 250 nodes, and no git or import measure.
+### The second measurements, on 2026-09-14
+
+`tests/perf/interaction.spec.ts` measures what a user does on the board. Before each measure, the
+test pauses the traffic animation with the button on the traffic bar. So each figure is the time of
+the board and not the time of the animation, which the first measurements have. Each tree seeds
+one time, and each measure runs five times, as in the first measurements.
+
+The measures run in order on the page that the seed opened, with no reload between them. A reload
+soon after a write can open the design as "No branch main" (A84).
+
+A wrapper on the solve worker starts before the app loads. It records the time of each request and
+each reply, and the time of the second frame after each reply. At that frame the board shows the
+answer. The wrapper does not change a message.
+
+- **Pan and zoom.** For 5 seconds, the mouse wheel pans and zooms the board, and the sampler records
+  each frame. A plain wheel pans, and a wheel with Control zooms.
+- **Edit to answer.** The test types a new p50 service time for one App Server in the inspector.
+  The time goes from the edit to the frame that shows the answer. The note also gives the round trip
+  of that solve.
+- **Arrange.** The test presses the arrange button. The time goes from the click to the frame that
+  shows the new layout. An undo then puts back the old layout for the next run.
+- **Answer lag, traffic drag.** For 5 seconds, the slider moves one step of 0.25 on each frame, from
+  1× to 4× and back. The lag of a value goes from the frame that shows the value to the frame that
+  shows its answer. The worker skips a value when a newer value waits, so that value has no lag.
+- **Headroom ladder.** The test opens the traffic panel and asks what breaks first. After that, each
+  edit starts a new ladder of nine solves, and the note gives the round trip of each ladder. This
+  measure runs last, because after the ask each edit also solves a ladder.
+- **The slow run.** The same measures run again at 250 nodes, with the CPU slowed 4× through the
+  protocol. The slow run also measures open time and the frame time of the animation.
+
+The run allows one retry of each test, because A84 can stop a design from opening. Playwright marks
+a test that passed on its retry as flaky, and this note counts them.
+
+Chromium 151.0.7922.34 on the same M3, and WebGL on "ANGLE Metal Renderer: Apple M3". All 29 tests
+of the main run passed on the first try, and the five drag tests passed on the first try too. The
+raw figures are in `testbeds/product-audit/perf-2026-09-14/`.
+
+| Measure                                | 25 nodes | 100 nodes | 250 nodes  | 500 nodes  | 250 nodes, CPU 4× | Target  |
+| -------------------------------------- | -------- | --------- | ---------- | ---------- | ----------------- | ------- |
+| Frame time, pan and zoom, median frame | 16.7 ms  | 16.7 ms   | 16.7 ms    | 16.7 ms    | 16.9 ms           | 16.7 ms |
+| Frame time, pan and zoom, worst frame  | 17.8 ms  | 117.3 ms  | 467.2 ms   | 1,882.4 ms | 1,633.8 ms        | 16.7 ms |
+| Edit to answer, median                 | 31.7 ms  | 89.8 ms   | 460.3 ms   | 1,646.1 ms | 1,617.7 ms        | 100 ms  |
+| Edit to answer, worst                  | 40.1 ms  | 96.4 ms   | 465.4 ms   | 1,704.8 ms | 1,692.7 ms        | 100 ms  |
+| Solve round trip, median               | 4.1 ms   | 81.0 ms   | 445.1 ms   | 1,643.8 ms | 1,617.0 ms        | —       |
+| Solve round trip, worst                | 13.6 ms  | 91.1 ms   | 454.6 ms   | 1,708.7 ms | 1,687.1 ms        | —       |
+| Arrange, median                        | 26.7 ms  | 20.9 ms   | 111.3 ms   | 314.7 ms   | 423.4 ms          | —       |
+| Arrange, worst                         | 28.2 ms  | 30.6 ms   | 135.1 ms   | 325.6 ms   | 458.8 ms          | —       |
+| Answer lag, traffic drag, median       | 32.8 ms  | 159.4 ms  | 825.2 ms   | 2,949.2 ms | 4,066.7 ms        | 100 ms  |
+| Answer lag, traffic drag, worst        | 34.0 ms  | 264.3 ms  | 1,283.5 ms | 4,679.2 ms | 4,947.4 ms        | 100 ms  |
+| Headroom ladder round trip, median     | 11.8 ms  | 88.2 ms   | 434.1 ms   | 1,663.2 ms | 1,688.0 ms        | —       |
+| Headroom ladder round trip, worst      | 16.7 ms  | 115.3 ms  | 454.7 ms   | 1,733.2 ms | 1,784.8 ms        | —       |
+
+**A pan keeps 60 frames each second at each size.** With the animation paused, the median frame of
+a pan and zoom is 16.7 ms from 25 to 500 nodes. With the CPU slowed 4× at 250 nodes, it is 16.9 ms,
+near the target. So the camera is not the cost that A82 found.
+
+**A85: an edit, a zoom and a headroom ladder each cost one long frame, and that frame grows with
+the design.** At each size, the three figures are near each other. They are approximately 90 to 120
+ms at 100 nodes, 430 to 470 ms at 250 nodes and 1.6 to 1.9 seconds at 500 nodes. They are in the
+same range as the frame of the traffic animation in the first measurements: 83 ms, 400 ms and 1.4
+seconds. At 250 nodes, an edit shows its answer after 460 ms, more than four times the target.
+
+**The solver is not the long part.** At 100 nodes, three of the five solve round trips took 81 to
+91 ms, and two took 6 to 7 ms each. All five edits took approximately 90 ms to show the answer. So
+the main thread was busy for approximately 80 ms, and a reply that came during that work waited for
+it. At 251 nodes, `scope-solver-performance.md` gives 11 to 25 ms for a solve, and 445 ms is the
+round trip in this run. The A82 profile must find the work on the main thread.
+
+**Arrange costs less than an edit.** Arrange moves each card, but at 250 nodes it takes 111 ms, a
+quarter of the time of an edit. At 500 nodes it takes 315 ms, a fifth of an edit. The plan sets no
+target for arrange.
+
+**A86: the board falls behind a traffic drag from 100 nodes.** At 25 nodes, each answer shows 33 ms
+after its value, two frames after the reply. The median lag grows to 160 ms at 100 nodes and to
+830 ms at 250 nodes. At 250 nodes the worst lag is 1.3 seconds, so the board answers a position that
+the slider left a second before. At 500 nodes the median lag is 2.9 seconds, and the worst is 4.7
+seconds. The slider is the main control of the product, so this is the lag of the one thing each
+user does.
+
+**The slow run is 3.5 to 4 times slower than full speed.** At 250 nodes with the CPU slowed 4×, a
+design opens in 12.4 seconds, and at full speed it opens in 3.3 seconds. A frame of the traffic
+animation takes 1.6 seconds, and an edit shows its answer after 1.6 seconds. Arrange takes 423 ms at
+that speed. During a traffic drag, the median lag is 4.1 seconds. So on a laptop four times slower
+than the M3, 250 nodes give approximately the figures of 500 nodes.
+
+**Not measured yet.** The project does not measure memory during 10 minutes of edits, client
+JavaScript, git, import, `kzkt check` or the solver alone. The slow run does not measure memory.
 
 ## Observations from step 7
 
@@ -2315,7 +2404,9 @@ traffic drag or arrange yet. It has no slow run at 250 nodes, and no git or impo
 | A81        | defect | 3        | R1.1  | On a production build over plain HTTP, the app reads no Git provider connection                         |
 | A82        | scale  | 2        | O6.1  | Frame time and the heap grow faster than the number of nodes, and 250 nodes draw 2.5 frames each second |
 | A83        | scale  | 2        | O6.1  | A tree of 1,000 nodes crashes the tab while the board draws it                                          |
-| A84        | defect | 2        | O6.1  | A local design sometimes does not open, and says "No branch main" eight times                           |
+| A84        | defect | 2        | O6.1  | A reload soon after a write opens a local design as "No branch main", in a loop                         |
+| A85        | scale  | 2        | O6.1  | An edit, a zoom and a headroom ladder each hold the board for one long frame, 450 ms at 250 nodes       |
+| A86        | scale  | 2        | O6.1  | During a traffic drag, each answer shows late: 160 ms at 100 nodes and 830 ms at 250 nodes              |
 
 **A81. On a production build over plain HTTP, the app reads no Git provider connection.**
 
@@ -2341,7 +2432,8 @@ each second.**
   animation takes 400 ms, and the heap holds 497 MB after a collection. From 100 to 250 nodes, the
   frame time grows 4.8 times and the heap 4.6 times, for 2.5 times the nodes.
 - Why it matters: the traffic animation runs whenever a design is open, so a pan or an edit waits
-  behind frames that take 400 ms each. No measurement covers a pan yet.
+  behind frames that take 400 ms each. With the animation paused, a pan keeps frames of 16.7 ms, but
+  an edit and a zoom do not, as A85 says.
 
 **A83. A tree of 1,000 nodes crashes the tab while the board draws it.**
 
@@ -2354,20 +2446,51 @@ each second.**
   The audit did not confirm the cause.
 - Why it matters: between 500 and 1,000 nodes the tab stops, and it gives no message.
 
-**A84. A local design sometimes does not open, and says "No branch main" eight times.**
+**A84. A reload soon after a write opens a local design as "No branch main", in a loop.**
 
-- Reproduction: not certain. `pnpm test:perf` opens each tree five times in a row, and one open of
-  the tree of 100 nodes failed, in one run of two.
+- Reproduction: import a design file. Then reload the page of the design less than half a second
+  after the board shows. On 2026-09-14 the design did not open six times in six, with the worker
+  wrapper of step 7 and without it. After a wait of 2 seconds, the reload opened the design six
+  times in six. The first measurements got the same failure one time, at 100 nodes.
   `testbeds/product-audit/perf-2026-09-13/tree-100-open-failure.md`.
 - Expected: the design opens, or the board says what went wrong.
-- Saw: after 120 seconds there was no board, and eight toasts said "No branch main" and "Opened the
-  default branch instead". `local-design.tsx` turns any error of `ensureOnBranch` into "missing",
-  so a failed read shows as a missing branch. For an address with no branch, the fallback replaces
-  the address with itself, so it cannot go to another branch. The effect runs again when its
-  dependencies change, and eight toasts in one page fit a loop. The audit did not find the first
-  error.
-- Why it matters: a failure to read looks like a bad link, and the board does not open. A later open
-  of the same design worked.
+- Saw: no board, and a column of toasts that said "No branch main" and "Opened the default branch
+  instead". `local-design.tsx` turns any error of `ensureOnBranch` into "missing", so a failed read
+  shows as a missing branch. For an address with no branch, the fallback replaces the address with
+  itself. The effect then runs again, and the toasts fit a loop.
+- Probable cause: LightningFS saves its index of files to IndexedDB 500 ms after the last write, and
+  the app never calls `flush()`. So a reload inside that time loses the index of the newest files.
+  The timing fits, but the audit did not confirm the cause with a flush.
+- Why it matters: a reload soon after an import or an edit looks like a bad link, and the board does
+  not open. A later open of the same design worked in the first measurements.
+
+**A85. An edit, a zoom and a headroom ladder each hold the board for one long frame, 450 ms at 250
+nodes.**
+
+- Reproduction: `pnpm test:perf`, the trees of 25 to 500 nodes in `tests/perf/interaction.spec.ts`.
+  `testbeds/product-audit/perf-2026-09-14/results.jsonl`.
+- Expected: O6.1 and U5. At 250 nodes, an edit shows its answer in 100 ms or less, and a zoom keeps
+  each frame at 16.7 ms or less.
+- Saw: the table in step 7. At 250 nodes, an edit shows its answer after 460 ms, and a ladder comes
+  back after 434 ms. The worst frame of a zoom is 467 ms long. At 100 nodes, a solve round trip with
+  no wait takes 6 to 7 ms, and each edit takes 90 ms to show the answer. So the long frame is work on the
+  main thread, and the solve is a small part of it.
+- Why it matters: at 250 nodes, each edit stops the board for half a second. On a laptop four times
+  slower, it stops the board for 1.6 seconds. The figures fit one piece of work that an edit, a zoom
+  and a frame of the animation share. The A82 profile must name it.
+
+**A86. During a traffic drag, each answer shows late: 160 ms at 100 nodes and 830 ms at 250 nodes.**
+
+- Reproduction: `pnpm test:perf`, the drag tests in `tests/perf/interaction.spec.ts`.
+  `testbeds/product-audit/perf-2026-09-14/results.jsonl` and `drag-rerun.md`.
+- Expected: the answer follows the slider within 100 ms, the target in the method table.
+- Saw: at 25 nodes, each answer shows 33 ms after its value, two frames after the reply. The median
+  lag is 160 ms at 100 nodes and 830 ms at 250 nodes. The worst lag is 264 ms at 100 nodes and 1.3
+  seconds at 250 nodes. At 500 nodes the median is 2.9 seconds, and with the CPU slowed 4× at 250
+  nodes it is 4.1 seconds. Each answer waits for the long frame of A85, and a new value waits for the
+  answer before it.
+- Why it matters: "Turn traffic up and watch what saturates" is the core use of the product. From
+  100 nodes, the board shows a load that the slider does not hold now.
 
 ## Steps
 
@@ -2384,7 +2507,9 @@ each second.**
    2026-09-12.
 6. **The pass with no knowledge of the code**, on D1 to D3. Done on 2026-09-12.
 7. **Performance**, on the stress designs and on the demo. Parked on 2026-09-13. The Playwright
-   project measured open time, frame time and the heap the same day, and the other measures wait.
+   project measured open time, frame time and the heap the same day. On 2026-09-14 it measured the
+   interactive measures and the slow run. A small profile for A82 comes next, and git, import, client
+   JavaScript, `kzkt check` and memory during edits wait.
 8. **Triage.** Give each observation a candidate phase. Add the section on where today's app
    differs to `JOURNEYS.md`. Waits for step 7.
 
