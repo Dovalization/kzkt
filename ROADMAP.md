@@ -123,6 +123,8 @@ time still resolves.
 | 51   | an edge that stays where you put it                                       | closed 2026-09-08 | [`51-an-edge-that-stays-where-you-put-it.md`](./docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md)           |
 | 49   | a card you cannot drop on another                                         | closed 2026-09-08 | [`49-a-card-you-cannot-drop-on-another.md`](./docs/roadmaps/49-a-card-you-cannot-drop-on-another.md)               |
 | 50   | the face                                                                  | closed 2026-09-09 | [`50-the-face.md`](./docs/roadmaps/50-the-face.md)                                                                 |
+| 52   | yours or the board's                                                      | closed 2026-09-10 | [`52-yours-or-the-boards.md`](./docs/roadmaps/52-yours-or-the-boards.md)                                           |
+| 53   | nothing is lost                                                           | open 2026-09-14   | [`53-nothing-is-lost.md`](./docs/roadmaps/53-nothing-is-lost.md)                                                   |
 
 **48, 51, 49, 50 are one arc and ran in that order**, which is why the numbers are out of
 sequence in the table above: the rows are in the order the phases were BUILT, and the phase
