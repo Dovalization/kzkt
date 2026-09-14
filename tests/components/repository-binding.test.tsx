@@ -242,6 +242,35 @@ describe("binding a design to its repository", () => {
     expect(seen.at(-1)?.failure).toBe("network");
   });
 
+  /**
+   * A35: the draft came from the command log, which nothing on the git path
+   * advanced, so a commit on a branch listed its parent's changes again, and
+   * eight clicks were eight lines. A diff against HEAD reads right after a
+   * reload, after a commit, and across a run of clicks.
+   */
+  it("drafts the message from the diff against HEAD, not from the log", async () => {
+    const { store, binding, seen, nodeId } = await bound();
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 3 }, "scaled to 3");
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 4 }, "scaled to 4");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    expect(binding.draftMessage().subject).toMatch(/ ×\d+ → ×4$/);
+
+    // A reload, without one: `load` empties the log, and the draft is the same.
+    const { design, workload } = store.getState();
+    store.getState().load(design, workload);
+    expect(binding.draftMessage().subject).toMatch(/ ×\d+ → ×4$/);
+
+    await binding.commit("scale the app tier");
+    expect(binding.draftMessage()).toEqual({ subject: "Update design", body: "" });
+
+    // On a branch, only the work since the branch's own HEAD.
+    await binding.startBranch("sale-prep");
+    store.getState().setWorkload({ ...workload, rps: workload.rps * 2 });
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    expect(binding.draftMessage()).toEqual({ subject: "Changed the traffic", body: "" });
+  });
+
   it("makes no push when there is nothing to commit", async () => {
     const { binding } = await bound();
 

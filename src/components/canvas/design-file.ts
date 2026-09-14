@@ -42,7 +42,7 @@ export const readDesignFile = (
 export const writeDesignFile = (design: Design, workload: WorkloadInput): string =>
   toDesignText(toDesignDocument(design, workload));
 
-type DesignFile = ReturnType<typeof readDesignFile>;
+export type DesignFile = ReturnType<typeof readDesignFile>;
 
 /**
  * Whether two files differ in their sidecars and nowhere else.

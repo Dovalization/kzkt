@@ -8,8 +8,6 @@ import { describe, expect, it } from "vitest";
 import { commitMessage, draftCommitMessage } from "@/git-provider/commit-message";
 import { designPathForTitle, toFileName } from "@/git-provider/design-path";
 
-import type { HistoryEntry } from "kzkt/design/history";
-
 /**
  * The write half, everywhere it can be decided without a network.
  *
@@ -17,13 +15,6 @@ import type { HistoryEntry } from "kzkt/design/history";
  * it speaks HTTP, and a test against a mocked `fetch` proves the mock matches
  * the code rather than the code matching GitHub.
  */
-
-const entry = (label: string, logPosition: number): HistoryEntry => ({
-  logPosition,
-  createdAt: "2026-08-20T00:00:00.000Z",
-  command: { op: "setReplicas", nodeId: "n1", replicas: 2 },
-  label,
-});
 
 describe("what a design becomes on the way into a commit", () => {
   const workload = createDefaultWorkload("any");
@@ -94,15 +85,13 @@ describe("what a design becomes on the way into a commit", () => {
     });
   });
 
-  it("collapses a run of the same label, because a drag is a command per frame", () => {
-    // Forty "moved node" lines is a message nobody reads past, and a drag
-    // produces exactly that.
-    const drag = [1, 2, 3, 4].map((position) => entry("moved node", position));
-
-    expect(draftCommitMessage([...drag, entry("added cache", 5)])).toEqual({
-      subject: "2 changes",
-      body: ["- moved node (4)", "- added cache"].join("\n"),
+  it("makes one change the subject, and starts it as a sentence", () => {
+    // The lines are the commit log's, which are lower-case after a name.
+    expect(draftCommitMessage(["Payments ×2 → ×4"])).toEqual({
+      subject: "Payments ×2 → ×4",
+      body: "",
     });
+    expect(draftCommitMessage(["added cache"]).subject).toBe("Added cache");
   });
 
   it("keeps the two parts apart, so no control has to encode a blank line", () => {
@@ -110,7 +99,7 @@ describe("what a design becomes on the way into a commit", () => {
     // baked in, and put it in one input — where the blank line was invisible
     // and one keystroke from gone. Two fields edit two parts; `commitMessage`
     // is the only thing that knows how git joins them.
-    const draft = draftCommitMessage([entry("added cache", 1), entry("scaled DB to 9", 2)]);
+    const draft = draftCommitMessage(["added cache", "DB ×3 → ×9"]);
 
     expect(draft.subject).toBe("2 changes");
     expect(draft.body).toContain("- added cache");
@@ -128,9 +117,8 @@ describe("what a design becomes on the way into a commit", () => {
     expect(commitMessage({ subject: "   ", body: "" })).toBe("Update design");
   });
 
-  it("says something rather than nothing when there is no log", () => {
-    // Reachable: the workload is the one change with no command behind it
-    // (invariant 4), so a commit can carry a change and an empty log.
+  it("says something rather than nothing when the diff has no words for the change", () => {
+    // Reachable: a repository with no commit yet has no HEAD to diff against.
     expect(draftCommitMessage([])).toEqual({ subject: "Update design", body: "" });
   });
 });

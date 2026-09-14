@@ -73,7 +73,7 @@ the reset stays and the dialog stays open.
 | 2    | A67: "Take theirs" and replay keep the local commit on a backup branch, and say so         | done   |
 | 3    | A65, A66: the dialog closes, offers to commit first, and the refusal names the right thing | done   |
 | 4    | A layout-only change opens no dialog                                                       | done   |
-| 5    | A35: the draft lists the changes since the parent commit                                   | open   |
+| 5    | A35: the draft lists the changes since the parent commit                                   | done   |
 | 6    | A39: a fetch control on the repository page                                                | open   |
 | 7    | A16: `kzkt fmt --check <path>` reports and writes nothing                                  | open   |
 | 8    | A81: the cookie name follows the address, not `NODE_ENV`                                   | open   |
@@ -137,6 +137,12 @@ the reset stays and the dialog stays open.
   `routes`, and through the workload. When they agree, the copy takes the remote's version
   and loads it under its own sidecars, so the move stays as uncommitted work. The whole
   sidecar comes across, so a move on each side keeps this copy's positions.
+- **The draft comes from the diff against HEAD, not from the command log.** The log had
+  two faults that one change removes. Nothing on the git path advanced the persisted
+  marker, so a commit on a branch listed the parent's changes again. And a run of clicks
+  was a line per click. A diff against the design at HEAD lists the net change, in the
+  words of the commit log: "Payments ×2 → ×4", and it reads right after a reload. The
+  workload is not in the design, so one line, "changed the traffic", says when it moved.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
   conflict needs a remote. The binding tests cover the three answers, and the browser
   check of step 9 walks the dialog by hand against `kzkt-audit`.

@@ -1,34 +1,18 @@
-import type { HistoryEntry } from "kzkt/design/history";
-
 /**
- * A commit message, drafted from what was actually done.
+ * A commit message, drafted from what the commit will change.
  *
- * **Possible only because commands are semantic.** Phase 15 made every mutation
- * a serialisable `Command` with a human label — "added cache", "scaled DB to
- * 9" — and Phase 16 persisted them. A tool whose undo stack was a set of
- * before-and-after snapshots would have nothing to write here but a timestamp.
+ * **From the diff against HEAD, not from the command log.** The log drafted it
+ * from Phase 16 to Phase 53, and the audit found the two ways that goes wrong
+ * (A35): nothing on the git path advanced the persisted marker, so a commit on
+ * a branch listed every change its parent already had, and eight clicks on "+"
+ * were eight lines where a diff says "Payments ×2 → ×4". The lines arrive from
+ * `describeChanges`, the same vocabulary the commit log prints, so what a
+ * commit says it did and what the log says it did are one sentence.
  *
- * Two kinds, because they are read by different people at different times. A
- * WIP message is read by nobody and exists so the log is not blank; a
- * checkpoint message is a git commit somebody will meet in a `git log`, in a
- * blame, in a pull request — so it is a DRAFT rather than a message, and the
- * person editing gets the last word.
+ * A git commit is something somebody will meet in a `git log`, in a blame, in
+ * a pull request — so it is a DRAFT rather than a message, and the person
+ * editing gets the last word.
  */
-
-/** Labels, in order, with runs of the same label collapsed to a count. */
-const summarise = (entries: readonly HistoryEntry[]): string[] =>
-  entries.reduce<string[]>((lines, entry) => {
-    const previous = lines.at(-1);
-    // A drag is a command per frame and every one of them carries the same
-    // label. Listing "moved node" forty times is a message nobody reads past.
-    if (previous?.startsWith(entry.label)) {
-      const already = previous.match(/ \((\d+)\)$/)?.[1];
-      lines[lines.length - 1] =
-        `${entry.label} (${already === undefined ? 2 : Number(already) + 1})`;
-      return lines;
-    }
-    return [...lines, entry.label];
-  }, []);
 
 /**
  * A commit message as its two parts, never as one string with a convention in
@@ -54,8 +38,7 @@ export interface DraftMessage {
  * a long run of edits goes, because a subject line that has to be truncated has
  * lost the information it was truncated for.
  */
-export const draftCommitMessage = (entries: readonly HistoryEntry[]): DraftMessage => {
-  const lines = summarise(entries);
+export const draftCommitMessage = (lines: readonly string[]): DraftMessage => {
   const first = lines[0];
 
   if (first === undefined) return { subject: "Update design", body: "" };

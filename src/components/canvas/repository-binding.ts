@@ -1,4 +1,7 @@
+import { canonicalJson } from "kzkt/design/canonical-form";
 import { toChangeset } from "kzkt/design/changeset";
+import { diffDesigns } from "kzkt/design/diff";
+import { pendingHistory } from "kzkt/design/store";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
 import { draftCommitMessage } from "@/git-provider/commit-message";
@@ -38,7 +41,9 @@ import {
 import { openWorkingCopy } from "@/workspace/storage/workspace";
 import { forgetRepository } from "@/workspace/storage/workspace";
 
+import { describeChanges } from "./describe-changes";
 import {
+  type DesignFile,
   isSidecarOnlyDifference,
   readDesignFile,
   withSidecars,
@@ -142,6 +147,44 @@ export const bindRepository = (
     return writeDesignFile(design, workload);
   };
 
+  /*
+   * The design at HEAD, parsed once per commit rather than once per refresh:
+   * a refresh follows every edit, and HEAD moves only when somebody commits or
+   * switches. It is what a draft commit message diffs against (A35).
+   */
+  const parsedHead: { oid: string | undefined; file: DesignFile } = {
+    oid: undefined,
+    file: undefined,
+  };
+
+  const rememberHead = async (oid: string | undefined) => {
+    if (oid === parsedHead.oid) return;
+    parsedHead.file =
+      oid === undefined
+        ? undefined
+        : readDesignFile(await readFileAt(workspaceId, repositoryId, oid, designPath));
+    parsedHead.oid = oid;
+  };
+
+  /**
+   * What the next commit changes, in the commit log's own words.
+   *
+   * The workload is in the file and not in the design (invariant 4), so the
+   * diff cannot see it, and one line says when it moved.
+   */
+  const draftLines = (): string[] => {
+    const before = parsedHead.file;
+    if (before === undefined) return [];
+
+    const { design, workload } = store.getState();
+    return [
+      ...describeChanges(diffDesigns(before.design, design), before.design, design, components),
+      ...(canonicalJson(before.workload) === canonicalJson(workload)
+        ? []
+        : ["changed the traffic"]),
+    ];
+  };
+
   const publish = (over: Partial<typeof at> = {}) => {
     Object.assign(at, over);
     report({
@@ -191,6 +234,8 @@ export const bindRepository = (
       remote === undefined ? Promise.resolve([]) : remoteBranches(workspaceId, repositoryId),
       readFile(workspaceId, repositoryId, designPath),
     ]);
+
+    await rememberHead(localHead);
 
     // Undefined on either side means there is nothing to compare — a
     // repository with no commits has nothing unpushed.
@@ -681,7 +726,7 @@ export const bindRepository = (
    */
   const hasReplayableWork = (): boolean => {
     const base = readDesignFile(at.diverged?.base?.text);
-    if (base === undefined) return pendingEntries(store).length > 0;
+    if (base === undefined) return pendingHistory(store.getState()).length > 0;
 
     return toChangeset(base.design, store.getState().design, name).length > 0;
   };
@@ -902,7 +947,7 @@ export const bindRepository = (
       return outcome.isGone;
     },
 
-    draftMessage: () => draftCommitMessage(pendingEntries(store)),
+    draftMessage: () => draftCommitMessage(draftLines()),
 
     basedOn: () => at.basedOn,
 
@@ -927,10 +972,4 @@ export const bindRepository = (
       });
     },
   };
-};
-
-/** The entries no push has carried yet, which is what drafts a message. */
-const pendingEntries = (store: DesignStore) => {
-  const state = store.getState();
-  return state.history.filter((entry) => entry.logPosition > state.persistedThrough);
 };
