@@ -98,24 +98,33 @@ const LABEL: Record<LocalRepositoryState, string> = {
 /**
  * What a sync did, in the words somebody needs.
  *
- * `refused` is the one that matters and the one a bare "nothing happened" would
- * hide: the remote HAS moved and this copy has work of its own, so the two have
- * to be reconciled by pushing rather than by taking. The panel carries the
- * longer reason `reconcile` publishes.
+ * A refusal is the one that matters and the one a bare "nothing happened" would
+ * hide: the remote HAS moved and this copy has work of its own. `refusedBecause`
+ * says which work, since the two kinds need different next steps.
  */
-const SYNC_SAID: Record<
-  "current" | "updated" | "refused" | "unreachable",
-  Parameters<typeof toast.add>[0]
-> = {
+const SYNC_SAID: Record<"current" | "updated" | "unreachable", Parameters<typeof toast.add>[0]> = {
   current: { title: "Already up to date" },
   updated: { title: "Took the repository's newer version" },
-  refused: {
-    title: "Cannot take it without losing work",
-    description: "This copy has commits of its own. Push them first.",
-    type: "error",
-  },
   unreachable: { title: "Could not reach the repository", type: "error" },
 };
+
+/**
+ * Why the sync refused, from what the copy holds.
+ *
+ * One sentence used to cover both, and it named commits that did not exist
+ * when the work was uncommitted (A66). Neither kind is fixed by a push: the
+ * remote is ahead, so the conflict dialog is where both go next.
+ */
+const refusedBecause = (
+  snapshot: BoundRepository["snapshot"],
+): Parameters<typeof toast.add>[0] => ({
+  title: "Cannot take it without losing work",
+  description:
+    snapshot.changes.length > 0
+      ? "Uncommitted work here would be overwritten. Commit first, then choose a version."
+      : "This copy has commits of its own. Choose which version to keep.",
+  type: "error",
+});
 
 const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   saved: "status-idle",
@@ -861,7 +870,11 @@ export function SyncItem() {
         // A refusal is not a reason to try the other direction: it means the
         // branch moved under work that is still here, which is what a push
         // would be rejected for as well.
-        if (taken === "refused" || taken === "unreachable") {
+        if (taken === "refused") {
+          toast.add(refusedBecause(repository.snapshot));
+          return;
+        }
+        if (taken === "unreachable") {
           toast.add(SYNC_SAID[taken]);
           return;
         }

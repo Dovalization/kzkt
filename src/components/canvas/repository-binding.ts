@@ -716,7 +716,6 @@ export const bindRepository = (
       publish({ diverged: undefined, lastPush: undefined, failure: undefined });
     },
     refresh,
-    sendUnpushed,
   });
 
   return {

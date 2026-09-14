@@ -8,7 +8,7 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { head } from "@/workspace/storage/history";
-import { listBranches } from "@/workspace/storage/refs";
+import { listBranches, readCurrentBranch } from "@/workspace/storage/refs";
 
 import type * as RemoteModule from "@/workspace/storage/remote";
 
@@ -490,6 +490,30 @@ describe("when the remote has moved", () => {
     expect(store.getState().design.nodes.find((node) => node.id === nodeId)?.replicas).toBe(8);
     // And the commit the replay reset away is still a commit, on its backup.
     expect(outcome?.kept).toBe(`main-mine-${mine?.slice(0, 7) ?? ""}`);
+  });
+
+  /**
+   * A65: the one enabled answer over uncommitted work pushed a branch nobody
+   * asked for. Keeping mine now makes the branch and stops there; the git
+   * button offers the push.
+   */
+  it("keeps mine on a branch of its own, and pushes nothing", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await remoteMoved(binding, home, remote);
+    const pushesBefore = pushBranch.mock.calls.length;
+
+    const name = await binding.keepMine();
+
+    expect(name).toBe("main-local");
+    expect(await readCurrentBranch(home.workspaceId, home.repositoryId)).toBe("main-local");
+    // The uncommitted work came along, and nothing went anywhere.
+    expect(store.getState().design.nodes.find((node) => node.id === nodeId)?.replicas).toBe(8);
+    expect(seen.at(-1)?.state).toBe("uncommitted");
+    expect(seen.at(-1)?.diverged).toBeUndefined();
+    expect(pushBranch.mock.calls.length).toBe(pushesBefore);
   });
 
   /**

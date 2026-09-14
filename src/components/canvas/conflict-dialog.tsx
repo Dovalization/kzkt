@@ -21,6 +21,7 @@ import {
 import { toast } from "@/components/ui/toast";
 import { isVisibleChange, plural, signedFixed } from "@/shared/lib/format";
 
+import { CommitForm } from "./commit-form";
 import { describeChanges } from "./describe-changes";
 import { useRepositoryBinding } from "./design-provider";
 import { Reading } from "./inspector/reading";
@@ -134,8 +135,23 @@ export function ConflictDialog() {
    * already held every local commit, so nothing needed keeping.
    */
   const [kept, setKept] = useState<string | undefined>(undefined);
+  /*
+   * The divergence somebody closed the dialog over, by identity: `reconcile`
+   * publishes a new object each time it runs, so pressing the sync control
+   * reopens the dialog, and a re-render does not. The state is still "behind"
+   * on the git button, which is where the way back in is. A65
+   */
+  const [dismissed, setDismissed] = useState<object | undefined>(undefined);
 
   const diverged = repository?.snapshot.diverged;
+
+  const onDialogChange = (isOpen: boolean) => {
+    if (!isOpen) setDismissed(diverged);
+  };
+
+  const onCommittedInDialog = () => {
+    toast.add({ title: "Committed", description: "Now choose a version." });
+  };
 
   const onTakeTheirs = () => {
     setIsWorking(true);
@@ -205,7 +221,7 @@ export function ConflictDialog() {
         toast.add(
           name === undefined
             ? { title: "Could not keep this version", type: "error" }
-            : { title: `Kept on ${name}`, description: "Pushed, so it exists somewhere else too." },
+            : { title: `Kept on ${name}`, description: "In this browser only, until you push it." },
         );
       })
       .finally(() => {
@@ -288,7 +304,7 @@ export function ConflictDialog() {
     );
   }
 
-  if (diverged === undefined) return null;
+  if (diverged === undefined || dismissed === diverged) return null;
 
   const { branch, changes } = repository.snapshot;
   const theirs = readTheirs(diverged.text, input);
@@ -399,7 +415,7 @@ export function ConflictDialog() {
     );
 
   return (
-    <Dialog open>
+    <Dialog open onOpenChange={onDialogChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           {/*
@@ -486,11 +502,20 @@ export function ConflictDialog() {
           </div>
         )}
 
+        {/*
+          The commit form, here, because the dialog covers the panel that holds
+          it. Taking theirs or replaying overwrites the files, so the uncommitted
+          work has to become a commit first — and then the backup branch keeps
+          it. Keeping yours works either way. A65
+        */}
         {isDirty && (
-          <p className="text-sm text-muted-foreground-subtle">
-            Commit your changes to take theirs — that overwrites these files, the way{" "}
-            <span className="font-mono">git checkout</span> does. Keeping yours works either way.
-          </p>
+          <div className="-mx-3 flex flex-col gap-2">
+            <p className="px-3 text-sm text-muted-foreground-subtle">
+              Commit your changes first to take theirs or replay them. Keeping yours works either
+              way.
+            </p>
+            <CommitForm repository={repository} onCommitted={onCommittedInDialog} />
+          </div>
         )}
 
         <DialogFooter>

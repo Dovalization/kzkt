@@ -114,8 +114,6 @@ export interface ConflictContext {
   enqueue: (work: () => Promise<void>) => Promise<void>;
   clearDivergence: () => void;
   refresh: () => Promise<void>;
-  /** Whether the branch reached the remote. Ignored here — see `replay`. */
-  sendUnpushed: () => Promise<boolean>;
 }
 
 /**
@@ -154,7 +152,6 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     enqueue,
     clearDivergence,
     refresh,
-    sendUnpushed,
   } = context;
 
   /**
@@ -219,13 +216,11 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
         await refresh();
       });
 
-      // The point of keeping is that the work survives somewhere, and a
-      // local-only branch survives in one browser. Phase 39
-      // `sendUnpushed` refreshes, and a refresh now reads the remote's branch
-      // list off the refs — so publishing the branch and noticing it is on the
-      // remote are one act rather than two that have to be ordered.
-      await sendUnpushed();
-
+      // No push. Phase 39 pushed here so that the work survived somewhere
+      // other than one browser, and the audit found the push was the one exit
+      // of a dialog that could not close: a branch nobody asked for, on the
+      // remote. The git button offers the push, and says the branch is local
+      // until then. A65
       return name;
     },
 

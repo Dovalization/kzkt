@@ -71,7 +71,7 @@ the reset stays and the dialog stays open.
 | 0    | The record, and the roadmap row                                                            | done   |
 | 1    | A84: a test that leaves at once, the flush, and a failed open that says what failed        | done   |
 | 2    | A67: "Take theirs" and replay keep the local commit on a backup branch, and say so         | done   |
-| 3    | A65, A66: the dialog closes, offers to commit first, and the refusal names the right thing | open   |
+| 3    | A65, A66: the dialog closes, offers to commit first, and the refusal names the right thing | done   |
 | 4    | A layout-only change opens no dialog                                                       | open   |
 | 5    | A35: the draft lists the changes since the parent commit                                   | open   |
 | 6    | A39: a fetch control on the repository page                                                | open   |
@@ -115,6 +115,23 @@ the reset stays and the dialog stays open.
 - **A version this build cannot read is not one to take.** The dialog said that keeping
   yours loses nothing, and still enabled the other two answers. Now it disables them. When the parse fails after the reset, the replay answer finishes as
   take-theirs. The dialog then does not stay over a tree it no longer describes.
+- **The commit form sits inside the dialog.** The dialog covers the git panel, which holds
+  the only commit form, so "commit first" needed a form the dialog does not cover. The same
+  `CommitForm` renders in the dialog over uncommitted work. After the commit, the two
+  answers that overwrite files become available, and the backup branch then keeps the
+  commit. The commit still tries a push, which the remote refuses, and the refusal is
+  harmless: the dialog is already open on the same divergence.
+- **A closed dialog stays closed by identity.** `reconcile` publishes a new `diverged`
+  object each time it runs, so the dialog remembers which object it closed over. A
+  re-render keeps it closed, and the sync control, which reconciles again, opens it again.
+  The git button says "Branch moved" in the meantime.
+- **"Keep mine" pushes nothing now.** Phase 39 pushed the new branch so that the work
+  survived outside one browser. The audit found that push was the one exit of a dialog that
+  could not close (A65). The branch is local until the git button pushes it, and the toast
+  says so.
+- **The refusal reads the snapshot.** One sentence covered uncommitted work and commits of
+  its own, and named commits that did not exist (A66). `refusedBecause` picks the sentence
+  from `changes`.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
   conflict needs a remote. The binding tests cover the three answers, and the browser
   check of step 9 walks the dialog by hand against `kzkt-audit`.
