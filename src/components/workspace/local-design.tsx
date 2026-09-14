@@ -49,8 +49,12 @@ interface LocalDesignProps {
   account: ReactNode;
 }
 
-/** What the read produced, or that it has not finished, or that there is none. */
-type Opened = { kind: "reading" } | { kind: "opened"; scene: CanvasScene } | { kind: "missing" };
+/** What the read produced, or that it has not finished, or that there is none, or that it failed. */
+type Opened =
+  | { kind: "reading" }
+  | { kind: "opened"; scene: CanvasScene }
+  | { kind: "missing" }
+  | { kind: "failed"; reason: string };
 
 export function LocalDesign({
   workspaceId,
@@ -92,68 +96,84 @@ export function LocalDesign({
      */
     const branch = wanted ?? "main";
 
-    void ensureOnBranch(workspaceId, repositoryId, branch)
-      .catch(() => "missing" as const)
-      .then(async (arrival) => {
-        if (!mounted.isCurrent) return undefined;
+    const open = async (): Promise<void> => {
+      const arrival = await ensureOnBranch(workspaceId, repositoryId, branch).catch(
+        (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+      );
+      if (!mounted.isCurrent) return;
 
-        /*
-         * A branch this repository does not have is a bad address — a link
-         * that outlived the branch it named, or one somebody typed. Sending it
-         * back to the default is the only place it can go, and saying so is
-         * what stops the design silently being a different one than the URL
-         * asked for.
-         */
-        if (arrival === "missing") {
-          toast.add({
-            title: `No branch ${branch}`,
-            description: "Opened the default branch instead.",
-          });
-          router.replace(pathname, { scroll: false });
-        }
+      // A read that threw is a repository this browser cannot read, which is
+      // not a bad address, and used to look like one (A84).
+      if (arrival instanceof Error) {
+        setOpened({ kind: "failed", reason: arrival.message });
+        return;
+      }
 
-        if (arrival === "dirty") {
-          toast.add({
-            title: "Staying on this branch",
-            description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
-          });
-        }
-
-        return await readFile(workspaceId, repositoryId, designPath);
-      })
-      .then((text) => {
-        // Absent answers as `undefined` rather than a throw since Phase 37, so
-        // the two ways there is nothing to draw are one branch again — the
-        // catch below still covers a file that will not parse.
-        if (text === undefined) {
-          if (mounted.isCurrent) setOpened({ kind: "missing" });
+      /*
+       * A branch this repository does not have is a bad address — a link
+       * that outlived the branch it named, or one somebody typed. Sending it
+       * back to the default is the only place it can go, and saying so is
+       * what stops the design silently being a different one than the URL
+       * asked for.
+       *
+       * Only an address that named the branch has somewhere to go back to.
+       * With no query the address already means `main`, and replacing it with
+       * itself ran this effect again, without end (A84).
+       */
+      if (arrival === "missing") {
+        if (wanted === null) {
+          setOpened({ kind: "failed", reason: `This browser's copy has no branch ${branch}.` });
           return;
         }
+        toast.add({
+          title: `No branch ${branch}`,
+          description: "Opened the default branch instead.",
+        });
+        router.replace(pathname, { scroll: false });
+      }
 
-        const parsed = parseDesignText(text);
-        const scene: CanvasScene = {
-          name: "design",
-          design: {
-            // The design's ADDRESS rather than a row id, the same way a
-            // remote-backed one carries where it lives.
-            id: `${repositoryId}:${designPath}`,
-            design: fromDesignDocument(parsed.document),
-            workload: toWorkload(parsed.document),
-            // No `remote`, which is the whole difference. Absent is a real
-            // state: a repository with zero destinations.
-            repository: { repositoryId, workspaceId, designPath, author },
-          },
-        };
-        if (!mounted.isCurrent) return;
-        rememberOpen(workspaceId, repositoryId, design, Date.now());
-        setOpened({ kind: "opened", scene });
-      })
-      .catch(() => {
-        // A file this browser does not have, or one that does not parse. Either
-        // way there is nothing to draw, and inventing an empty design would put
-        // a canvas in front of somebody that saves over nothing.
-        if (mounted.isCurrent) setOpened({ kind: "missing" });
-      });
+      if (arrival === "dirty") {
+        toast.add({
+          title: "Staying on this branch",
+          description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,
+        });
+      }
+
+      const text = await readFile(workspaceId, repositoryId, designPath);
+      if (!mounted.isCurrent) return;
+
+      // Absent answers as `undefined` rather than a throw since Phase 37, so
+      // the two ways there is nothing to draw are one branch again — the
+      // catch below still covers a file that will not parse.
+      if (text === undefined) {
+        setOpened({ kind: "missing" });
+        return;
+      }
+
+      const parsed = parseDesignText(text);
+      const scene: CanvasScene = {
+        name: "design",
+        design: {
+          // The design's ADDRESS rather than a row id, the same way a
+          // remote-backed one carries where it lives.
+          id: `${repositoryId}:${designPath}`,
+          design: fromDesignDocument(parsed.document),
+          workload: toWorkload(parsed.document),
+          // No `remote`, which is the whole difference. Absent is a real
+          // state: a repository with zero destinations.
+          repository: { repositoryId, workspaceId, designPath, author },
+        },
+      };
+      rememberOpen(workspaceId, repositoryId, design, Date.now());
+      setOpened({ kind: "opened", scene });
+    };
+
+    void open().catch(() => {
+      // A file this browser does not have, or one that does not parse. Either
+      // way there is nothing to draw, and inventing an empty design would put
+      // a canvas in front of somebody that saves over nothing.
+      if (mounted.isCurrent) setOpened({ kind: "missing" });
+    });
 
     return () => {
       mounted.isCurrent = false;
@@ -169,6 +189,17 @@ export function LocalDesign({
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
           A local design lives in one browser. If you cleared this browser&rsquo;s storage, or
           opened this link somewhere else, there is nothing here to show.
+        </p>
+      </div>
+    );
+  }
+
+  if (opened.kind === "failed") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+        <p className="text-base">Could not open {design}.</p>
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {opened.reason} Reload to try again.
         </p>
       </div>
     );

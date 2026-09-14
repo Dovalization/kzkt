@@ -107,7 +107,9 @@ export function RepositoryDesign({
           title: `No branch ${branch}`,
           description: "Opened the default branch instead.",
         });
-        router.replace(pathname, { scroll: false });
+        // Only an address that named the branch has somewhere to go back to.
+        // Replacing an address with itself ran this effect again (A84).
+        if (wanted !== null) router.replace(pathname, { scroll: false });
       }
       if (arrival === "dirty") {
         toast.add({
