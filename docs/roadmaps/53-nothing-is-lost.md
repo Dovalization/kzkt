@@ -75,8 +75,8 @@ the reset stays and the dialog stays open.
 | 4    | A layout-only change opens no dialog                                                       | done   |
 | 5    | A35: the draft lists the changes since the parent commit                                   | done   |
 | 6    | A39: a fetch control on the repository page                                                | done   |
-| 7    | A16: `kzkt fmt --check <path>` reports and writes nothing                                  | open   |
-| 8    | A81: the cookie name follows the address, not `NODE_ENV`                                   | open   |
+| 7    | A16: `kzkt fmt --check <path>` reports and writes nothing                                  | done   |
+| 8    | A81: the cookie name follows the address, not `NODE_ENV`                                   | done   |
 | 9    | The browser check, and the R4.2 and R4.3 journeys                                          | open   |
 
 ## Done when
@@ -138,17 +138,25 @@ the reset stays and the dialog stays open.
   and loads it under its own sidecars, so the move stays as uncommitted work. The whole
   sidecar comes across, so a move on each side keeps this copy's positions.
 - **The draft comes from the diff against HEAD, not from the command log.** The log had
-  two faults that one change removes. Nothing on the git path advanced the persisted
-  marker, so a commit on a branch listed the parent's changes again. And a run of clicks
-  was a line per click. A diff against the design at HEAD lists the net change, in the
-  words of the commit log: "Payments ×2 → ×4". It reads right after a reload too. The
+  two faults, and one change removes both. Nothing on the git path advanced the persisted
+  marker, so a commit on a branch listed the parent's changes again. A run of clicks was a
+  line per click. A diff against the design at HEAD lists the net change, in the
+  words of the commit log: "Payments ×2 → ×4". The
   workload is not in the design, so one line, "changed the traffic", says when it moved.
 - **A pull for a clone with no board.** `reconcile` in the binding is the only pull the app
   had, and it needs a design on the board. `updateFromRemote` in `workspace.ts` is the
-  same guard with no board: fetch, then move the branch onto the remote's when the tree is
-  clean and the remote holds every local commit. The repository page gets a "Fetch" button
+  same guard with no board. It fetches, then moves the branch onto the remote's when the
+  tree is clean and the remote holds every local commit. The repository page gets a "Fetch" button
   that calls it and lists again. A design page calls it once when the file is not there,
   before it says so, which is the link case the audit hit.
+- **The argument parser knew which flag takes no value, on one side only.** The parser read a
+  path after any flag as the flag's value, except after `--check`. But every flag took the
+  next token as its value, `--check` included. One set now names the two flags that
+  take a value, and both sides read it.
+- **Auth.js names the cookie from the address, and the app named it from the build.**
+  `createActionURL` in `@auth/core` reads `AUTH_URL`, then the forwarded protocol, and
+  assumes HTTPS when neither says. `hasSecureSessionCookie` is that rule, with a test for
+  each branch. A production build on plain HTTP reads its connections again.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
   conflict needs a remote. The binding tests cover the three answers, and the browser
   check of step 9 walks the dialog by hand against `kzkt-audit`.

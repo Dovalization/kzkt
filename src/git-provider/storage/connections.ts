@@ -31,23 +31,37 @@ import type { GitProviderConnection, GitProviderConnections } from "@/git-provid
  */
 
 /**
- * Auth.js prefixes the cookie with `__Secure-` when it believes the deployment
- * is HTTPS, and derives the encryption key from that name. Same condition it
- * uses, because a name computed differently decrypts nothing.
+ * Whether Auth.js wrote the session cookie with the `__Secure-` prefix.
+ *
+ * It decides from the address the app answers at, not from the build:
+ * `AUTH_URL` when it is set, and the request's forwarded protocol otherwise,
+ * with HTTPS assumed when neither says (`createActionURL` in `@auth/core`).
+ * The same rule, because a name computed differently decrypts nothing. The
+ * condition was `NODE_ENV === "production"` until phase 53, and a production
+ * build on plain HTTP then read no connection at all (A81).
  */
-const hasSecurePrefix = env.NODE_ENV === "production";
+export const hasSecureSessionCookie = (
+  requestHeaders: Headers,
+  authUrl: string | undefined = env.AUTH_URL,
+): boolean =>
+  authUrl === undefined
+    ? (requestHeaders.get("x-forwarded-proto") ?? "https") === "https"
+    : new URL(authUrl).protocol === "https:";
 
-const COOKIE_NAME = hasSecurePrefix ? "__Secure-authjs.session-token" : "authjs.session-token";
+const cookieName = (isSecure: boolean): string =>
+  isSecure ? "__Secure-authjs.session-token" : "authjs.session-token";
 
 export async function currentConnections(): Promise<GitProviderConnections> {
+  const requestHeaders = await headers();
+  const isSecure = hasSecureSessionCookie(requestHeaders);
   const token = await getToken({
-    req: { headers: await headers() },
+    req: { headers: requestHeaders },
     // Non-null through a fallback: `auth.config.ts` throws at import when it is
     // missing, and every server path that reaches here has imported it.
     secret: env.AUTH_SECRET ?? "",
-    salt: COOKIE_NAME,
-    cookieName: COOKIE_NAME,
-    secureCookie: hasSecurePrefix,
+    salt: cookieName(isSecure),
+    cookieName: cookieName(isSecure),
+    secureCookie: isSecure,
   });
 
   return readConnections(token?.["gitProviders"]);
