@@ -1,3 +1,4 @@
+import { canonicalDesignForm, canonicalJson } from "kzkt/design/canonical-form";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
@@ -40,3 +41,26 @@ export const readDesignFile = (
 /** The bytes a working tree should hold for this document. */
 export const writeDesignFile = (design: Design, workload: WorkloadInput): string =>
   toDesignText(toDesignDocument(design, workload));
+
+type DesignFile = ReturnType<typeof readDesignFile>;
+
+/**
+ * Whether two files differ in their sidecars and nowhere else.
+ *
+ * `layout` and `routes` are what `canonicalDesignForm` leaves out (invariant
+ * 5), so a move or a redrawn edge is the whole of the difference when the
+ * forms agree. The workload is in the file too, so it has to agree as well.
+ * A file that is absent or does not parse differs in more than a sidecar.
+ */
+export const isSidecarOnlyDifference = (before: DesignFile, after: DesignFile): boolean =>
+  before !== undefined &&
+  after !== undefined &&
+  canonicalDesignForm(before.design) === canonicalDesignForm(after.design) &&
+  canonicalJson(before.workload) === canonicalJson(after.workload);
+
+/** A design under another design's sidecars, so a move survives taking a version. */
+export const withSidecars = (design: Design, sidecars: Design): Design => ({
+  ...design,
+  ...(sidecars.layout === undefined ? {} : { layout: sidecars.layout }),
+  ...(sidecars.routes === undefined ? {} : { routes: sidecars.routes }),
+});

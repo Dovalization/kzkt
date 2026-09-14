@@ -72,7 +72,7 @@ the reset stays and the dialog stays open.
 | 1    | A84: a test that leaves at once, the flush, and a failed open that says what failed        | done   |
 | 2    | A67: "Take theirs" and replay keep the local commit on a backup branch, and say so         | done   |
 | 3    | A65, A66: the dialog closes, offers to commit first, and the refusal names the right thing | done   |
-| 4    | A layout-only change opens no dialog                                                       | open   |
+| 4    | A layout-only change opens no dialog                                                       | done   |
 | 5    | A35: the draft lists the changes since the parent commit                                   | open   |
 | 6    | A39: a fetch control on the repository page                                                | open   |
 | 7    | A16: `kzkt fmt --check <path>` reports and writes nothing                                  | open   |
@@ -132,6 +132,11 @@ the reset stays and the dialog stays open.
 - **The refusal reads the snapshot.** One sentence covered uncommitted work and commits of
   its own, and named commits that did not exist (A66). `refusedBecause` picks the sentence
   from `changes`.
+- **A move is a sidecar difference, and `reconcile` reads it as one.** The two files, at
+  HEAD and on disk, compare through `canonicalDesignForm`, which leaves out `layout` and
+  `routes`, and through the workload. When they agree, the copy takes the remote's version
+  and loads it under its own sidecars, so the move stays as uncommitted work. The whole
+  sidecar comes across, so a move on each side keeps this copy's positions.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
   conflict needs a remote. The binding tests cover the three answers, and the browser
   check of step 9 walks the dialog by hand against `kzkt-audit`.

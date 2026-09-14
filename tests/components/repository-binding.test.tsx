@@ -413,6 +413,28 @@ describe("when the remote has moved", () => {
     );
   });
 
+  /**
+   * A65: a move is not work the remote's version would lose. Layout is a
+   * sidecar, so the copy takes theirs and keeps the move, with no dialog.
+   */
+  it("takes theirs and keeps a move, when a move is the only uncommitted work", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+    store.getState().dispatch({ op: "move", nodeId, to: { x: 30, y: 40 } }, "moved it");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    await remoteMoved(binding, home, remote);
+
+    expect(seen.at(-1)?.diverged).toBeUndefined();
+    expect(store.getState().design.title).toBe("Theirs");
+    expect(store.getState().design.layout?.[nodeId]).toEqual({ x: 30, y: 40 });
+    // The move is still uncommitted work, on top of the remote's version.
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    expect(await readFile(home.workspaceId, home.repositoryId, home.designPath)).toContain(
+      "Theirs",
+    );
+  });
+
   it("leaves the tree alone when there are uncommitted edits, and says why", async () => {
     const { store, binding, seen, home, nodeId } = await bound();
     const remote = theirs(store);

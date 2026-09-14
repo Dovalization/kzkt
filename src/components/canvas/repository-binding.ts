@@ -38,7 +38,12 @@ import {
 import { openWorkingCopy } from "@/workspace/storage/workspace";
 import { forgetRepository } from "@/workspace/storage/workspace";
 
-import { readDesignFile, writeDesignFile } from "./design-file";
+import {
+  isSidecarOnlyDifference,
+  readDesignFile,
+  withSidecars,
+  writeDesignFile,
+} from "./design-file";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { initialSnapshot } from "./repository-snapshot";
@@ -548,7 +553,21 @@ export const bindRepository = (
     const localHead = mine.at(0)?.oid;
     const isAhead = localHead !== undefined && !held.has(localHead);
 
-    if (pending.length > 0 || isAhead) {
+    /*
+     * A move alone is not work that taking theirs would lose. Layout and
+     * routes are sidecars (invariant 5), and the reset below keeps them by
+     * loading the remote's design under this copy's sidecars. A65
+     */
+    const isSidecarOnly =
+      !isAhead &&
+      localHead !== undefined &&
+      pending.every((change) => change.path === designPath) &&
+      isSidecarOnlyDifference(
+        readDesignFile(await readFileAt(workspaceId, repositoryId, localHead, designPath)),
+        readDesignFile(await readFile(workspaceId, repositoryId, designPath)),
+      );
+
+    if ((pending.length > 0 && !isSidecarOnly) || isAhead) {
       /*
        * The remote moved to a commit this branch does not contain, and there is
        * work here that would be lost by taking it. **The bytes travel with the
@@ -584,10 +603,18 @@ export const bindRepository = (
     // Behind, with nothing to lose. This is what `git pull` does on a clean
     // tree, and it is now the same operation rather than a snapshot commit
     // wearing its name.
+    const sidecars = store.getState().design;
     await resetToRemoteBranch(workspaceId, repositoryId, openedAt);
 
     const adopted = readDesignFile(await readFile(workspaceId, repositoryId, designPath));
-    if (adopted) store.getState().load(adopted.design, adopted.workload);
+    if (adopted) {
+      store
+        .getState()
+        .load(
+          isSidecarOnly ? withSidecars(adopted.design, sidecars) : adopted.design,
+          adopted.workload,
+        );
+    }
 
     publish({ basedOn: theirs, lastPush: undefined, failure: undefined });
     await refresh();
