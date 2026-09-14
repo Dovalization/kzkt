@@ -93,3 +93,61 @@ test.describe("a design file", () => {
     expect(exported.workload).toEqual(source.workload);
   });
 });
+
+/** The replica count of the Payments node, as the board holds it. */
+const paymentsReplicas = (page: Page): Promise<number | undefined> =>
+  page.evaluate(
+    () =>
+      window.designStore?.getState().design.nodes.find((node) => node.label === "Payments")
+        ?.replicas,
+  );
+
+/**
+ * A84: LightningFS saves its file index 500 ms after the last write. A page that went before then
+ * lost the index, and every file written since the last save with it. A file that already existed
+ * keeps its place in the index, so an edit survives. A commit writes new files, its objects, and
+ * those are the ones that go: the branch then points at a commit the repository does not hold.
+ *
+ * The page leaves for a blank page, not through a reload. A reload keeps the old page alive until
+ * the new one arrives, and the dev server takes longer than 500 ms to answer, so a reload here
+ * never hit the window. A blank page ends the old one at once, the way a closed tab does.
+ */
+test.describe("a page that leaves at once after a commit", () => {
+  test("opens the design with the commit next time", async ({ browser }, testInfo) => {
+    const page = await openSharedPage(browser, testInfo);
+    try {
+      const seeded = await seedDesign(page, DESIGN_FILES.checkoutSync);
+      const before = await paymentsReplicas(page);
+      await page.evaluate(() => {
+        const store = window.designStore;
+        const payments = store?.getState().design.nodes.find((node) => node.label === "Payments");
+        if (!store || !payments) throw new Error("No node is labelled Payments");
+        store
+          .getState()
+          .dispatch(
+            { op: "setReplicas", nodeId: payments.id, replicas: payments.replicas + 2 },
+            "scale",
+          );
+      });
+      await page.getByRole("button", { name: /^Uncommitted — main$/ }).click();
+      await page.getByRole("textbox", { name: "Commit message" }).fill("Two more Payments");
+      await page.getByRole("button", { name: "Commit on main" }).click();
+      await expect(
+        page.getByRole("button", { name: /^Only on this device — main$/ }),
+      ).toBeVisible();
+      await page.goto("about:blank");
+      await page.goto(seeded.address);
+      await waitForBoard(page);
+
+      expect(new URL(page.url()).pathname).toBe(seeded.address);
+      await expect(page.getByText("No branch main")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: /^Only on this device — main$/ }),
+      ).toBeVisible();
+      expect(await paymentsReplicas(page)).toBe((before ?? 0) + 2);
+    } finally {
+      await emptyWorkspace(page);
+      await page.context().close();
+    }
+  });
+});

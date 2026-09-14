@@ -2,7 +2,12 @@ import "fake-indexeddb/auto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requestPersistentStorage, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import {
+  flushWorkspace,
+  requestPersistentStorage,
+  workspaceFilesystem,
+  workspaceStoreName,
+} from "@/workspace/storage/filesystem";
 
 /**
  * The disk under a workspace, and what the browser promises about keeping it.
@@ -33,7 +38,46 @@ describe("the workspace filesystem", () => {
     );
     expect(await fs.readdir("/designs")).toEqual(["checkout.design.yaml"]);
   });
+
+  it("puts the file index on disk when asked, not 500 ms later", async () => {
+    const fs = workspaceFilesystem("flushed").promises;
+    await fs.writeFile("/checkout.design.yaml", "schema: sdc/design@2\n", "utf8");
+    // The write is in memory: the index that names it is still on its way to the disk.
+    expect(namesIn(await savedIndex("flushed"))).not.toContain("checkout.design.yaml");
+
+    await flushWorkspace("flushed");
+
+    expect(namesIn(await savedIndex("flushed"))).toContain("checkout.design.yaml");
+  });
 });
+
+/** The file index that LightningFS last saved for a workspace, read straight from IndexedDB. */
+const savedIndex = (workspaceId: string): Promise<unknown> =>
+  new Promise((resolve, reject) => {
+    const name = workspaceStoreName(workspaceId);
+    const opening = indexedDB.open(name);
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const database = opening.result;
+      const reading = database
+        .transaction(`${name}_files`)
+        .objectStore(`${name}_files`)
+        .get("!root");
+      reading.onerror = () => reject(reading.error);
+      reading.onsuccess = () => {
+        database.close();
+        resolve(reading.result);
+      };
+    };
+  });
+
+/** Every file and directory name in a saved index, which is a tree of maps keyed by name. */
+const namesIn = (index: unknown): string[] =>
+  index instanceof Map
+    ? [...index].flatMap(([key, value]) =>
+        typeof key === "string" ? [key, ...namesIn(value)] : [],
+      )
+    : [];
 
 describe("asking the browser to keep it", () => {
   const persisted = vi.fn();

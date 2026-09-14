@@ -1,5 +1,5 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit as makeCommit } from "@/workspace/storage/history";
 import { git, writeFile } from "@/workspace/storage/working-tree";
 
@@ -103,6 +103,7 @@ export const createBranch = async (
   });
 
   if (!isFromHead) await checkoutBranch(workspaceId, id, name);
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -141,6 +142,7 @@ export const checkoutBranch = async (
   }
 
   await checkout({ ...at, ref: name, force: true });
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -215,13 +217,15 @@ export const deleteBranch = async (
   if (current === name) return false;
 
   const { deleteBranch: remove } = await git();
-  return await remove({
+  const removed = await remove({
     fs: workspaceFilesystem(workspaceId),
     dir: repositoryRoot(id),
     ref: name,
   })
     .then(() => true)
     .catch(() => false);
+  await flushWorkspace(workspaceId);
+  return removed;
 };
 
 /**
@@ -310,6 +314,7 @@ export const resetToRemoteBranch = async (
   // `force`, because the point is to overwrite the working tree. The caller has
   // established there is nothing here worth keeping.
   await checkout({ ...at, ref: branch, force: true });
+  await flushWorkspace(workspaceId);
 
   return theirs;
 };

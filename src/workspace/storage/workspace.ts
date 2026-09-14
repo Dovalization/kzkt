@@ -7,7 +7,7 @@ import {
   type RepositoryOrigin,
   repositoryRoot,
 } from "@/workspace/repository";
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commits } from "@/workspace/storage/history";
 import { countUnpushed, readCurrentBranch } from "@/workspace/storage/refs";
 import { cloneRepository, pushBranch, readOrigin, recordOrigin } from "@/workspace/storage/remote";
@@ -154,6 +154,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
 export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const path = repositoryRoot(id);
   await removeTree(workspaceId, path);
+  await flushWorkspace(workspaceId);
 
   return await workspaceFilesystem(workspaceId)
     .promises.readdir(path)

@@ -34,16 +34,28 @@ import FS from "@isomorphic-git/lightning-fs";
 const filesystems = new Map<string, FS>();
 
 /** Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. */
-const storeName = (workspaceId: string): string => `kzkt-workspace-${workspaceId}`;
+export const workspaceStoreName = (workspaceId: string): string => `kzkt-workspace-${workspaceId}`;
 
 export const workspaceFilesystem = (workspaceId: string): FS => {
   const existing = filesystems.get(workspaceId);
   if (existing !== undefined) return existing;
 
-  const filesystem = new FS(storeName(workspaceId));
+  const filesystem = new FS(workspaceStoreName(workspaceId));
   filesystems.set(workspaceId, filesystem);
   return filesystem;
 };
+
+/**
+ * Put the file index on disk now.
+ *
+ * LightningFS keeps the index in memory and saves it 500 ms after the last
+ * write. A page that goes before then keeps the file data and loses the index,
+ * so every file written since the last save is gone: a commit's objects, a new
+ * repository's refs (A84). Every function in this folder that writes ends with
+ * this call.
+ */
+export const flushWorkspace = (workspaceId: string): Promise<void> =>
+  workspaceFilesystem(workspaceId).promises.flush();
 
 /**
  * Whether this origin has the `persistent-storage` permission.

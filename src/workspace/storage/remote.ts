@@ -6,7 +6,7 @@ import {
   type RepositoryOrigin,
   repositoryRoot,
 } from "@/workspace/repository";
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { git } from "@/workspace/storage/working-tree";
 
 /**
@@ -80,6 +80,7 @@ export const cloneRepository = async (
     ref: branch,
     singleBranch: false,
   });
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -101,6 +102,7 @@ export const fetchRemote = async (workspaceId: string, id: RepositoryId): Promis
     singleBranch: false,
     prune: true,
   });
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -169,6 +171,7 @@ export const pushBranch = async (
     ref: branch,
     remoteRef: `refs/heads/${branch}`,
   });
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -195,6 +198,7 @@ export const deleteRemoteBranch = async (
     remoteRef: `refs/heads/${branch}`,
     delete: true,
   });
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -222,6 +226,7 @@ export const fastForwardBranch = async (
     ref: branch,
     singleBranch: false,
   });
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -260,6 +265,7 @@ export const recordOrigin = async (
 
   await setConfig({ ...at, path: "remote.origin.url", value: originUrl(origin) });
   await setConfig({ ...at, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
+  await flushWorkspace(workspaceId);
 };
 
 /**

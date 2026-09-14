@@ -101,12 +101,15 @@ export const writeAttempt = async (
   attempt: Attempt,
 ): Promise<void> => {
   const text = toDesignText(toDesignDocument(attempt.design, attempt.workload));
-  await attemptFilesystem(accountId).promises.writeFile(attemptPath(scenarioId), text, "utf8");
+  const fs = attemptFilesystem(accountId).promises;
+  await fs.writeFile(attemptPath(scenarioId), text, "utf8");
+  // The index goes to disk 500 ms after a write unless asked; `flushWorkspace` says why.
+  await fs.flush();
 };
 
 /** Forget it, for somebody starting the problem again from its own starter. */
 export const clearAttempt = async (accountId: string, scenarioId: string): Promise<void> => {
-  await attemptFilesystem(accountId)
-    .promises.unlink(attemptPath(scenarioId))
-    .catch(() => undefined);
+  const fs = attemptFilesystem(accountId).promises;
+  await fs.unlink(attemptPath(scenarioId)).catch(() => undefined);
+  await fs.flush();
 };

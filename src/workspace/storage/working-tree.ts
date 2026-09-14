@@ -1,6 +1,6 @@
 import { pathIn, type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { type FileChange, type FileVersions, toChanges } from "@/workspace/status";
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 
 /**
  * The files of a repository: the ones on disk, and what changed.
@@ -42,6 +42,7 @@ export const initRepository = async (workspaceId: string, id: RepositoryId): Pro
     dir: repositoryRoot(id),
     defaultBranch: "main",
   });
+  await flushWorkspace(workspaceId);
 };
 
 /**
@@ -72,6 +73,7 @@ export const writeFile = async (
   }, Promise.resolve(""));
 
   await fs.writeFile(full, text, "utf8");
+  await flushWorkspace(workspaceId);
 };
 
 /**

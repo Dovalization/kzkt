@@ -70,9 +70,6 @@ export const seedStressDesign = async (page: Page, designFile: string): Promise<
   await page.getByRole("button", { name: "Save and open" }).click();
   await page.waitForURL(/\/designs\/local\//);
   await waitForDrawnBoard(page);
-  // LightningFS saves its file index 500 ms after the last write, and the app never flushes it. A
-  // reload before then opens the design as "No branch main" (A84).
-  await page.waitForTimeout(2_000);
   return new URL(page.url()).pathname;
 };
 

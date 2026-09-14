@@ -1,5 +1,5 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { changes, git } from "@/workspace/storage/working-tree";
 
 /**
@@ -67,7 +67,9 @@ export const commit = async (
       : await add({ fs, dir, filepath: change.path });
   }, Promise.resolve());
 
-  return await writeCommit({ fs, dir, message, author });
+  const oid = await writeCommit({ fs, dir, message, author });
+  await flushWorkspace(workspaceId);
+  return oid;
 };
 
 /**
