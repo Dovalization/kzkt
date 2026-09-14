@@ -13,6 +13,11 @@ const TARGETS: Readonly<Record<string, string>> = {
   "Open time": "2,500 ms",
   "Frame time, traffic animation (median frame)": "16.7 ms",
   "Frame time, traffic animation (worst frame)": "16.7 ms",
+  "Frame time, pan and zoom (median frame)": "16.7 ms",
+  "Frame time, pan and zoom (worst frame)": "16.7 ms",
+  "Edit to answer": "100 ms",
+  "Answer lag, traffic drag (median)": "100 ms",
+  "Answer lag, traffic drag (worst)": "100 ms",
 };
 
 const format = (value: number): string => value.toFixed(value < 10 ? 2 : 1);
