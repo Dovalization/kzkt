@@ -1,6 +1,6 @@
 # Phase 53 — nothing is lost
 
-**Status:** open 2026-09-14.
+**Status:** closed 2026-09-15.
 
 **Goal:** the work in this browser survives a reload, a conflict and every answer in the
 conflict dialog. Where the app cannot keep something, it says so before the click, not
@@ -77,7 +77,7 @@ the reset stays and the dialog stays open.
 | 6    | A39: a fetch control on the repository page                                                | done   |
 | 7    | A16: `kzkt fmt --check <path>` reports and writes nothing                                  | done   |
 | 8    | A81: the cookie name follows the address, not `NODE_ENV`                                   | done   |
-| 9    | The browser check, and the R4.2 and R4.3 journeys                                          | open   |
+| 9    | The browser check, and the R4.2 and R4.3 journeys                                          | done   |
 
 ## Done when
 
@@ -165,8 +165,19 @@ the reset stays and the dialog stays open.
   workspaces. The hazard is the one `filesystem.ts` names, and the flush made it a test
   failure instead of a bug that reproduces once a week.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
-  conflict needs a remote. The binding tests cover the three answers, and the browser
-  check of step 9 walks the dialog by hand against `kzkt-audit`.
+  conflict needs a remote. The binding tests cover the three answers. The browser
+  check of step 9 walked the dialog by hand against `kzkt-audit`, with three pushes from a
+  clone. R4.2 and R4.3 hold on that walk, and `JOURNEYS.md` §6 says so.
+- **The browser check found two more defects.** A second press of the sync control said
+  "Already up to date" while the dialog reopened, because `sync` answered "refused" only
+  when the failure text changed. It answers "diverged" from the state now, and the git
+  button shows no toast over a dialog that says the same thing. And a JSX line break took
+  the space after the branch name in the backup dialog.
+- **The copy changed after the walk.** The product owner read the dialog on the board and
+  asked for a pass. The lead sentence names the repository's branch before the sha, and
+  the figures say "Taking theirs, at this traffic". The uncommitted sentence says why a
+  commit comes first. The backup dialog offers "Keep it here" beside push and delete. The
+  side names stay "theirs" and "mine", which are git's.
 - **The 2-second wait in `tests/perf/measure.ts` is gone.** The open measures at 25 and
   100 nodes ran on the production build with no wait. They opened the design after the
   seed 7 times of 7. Before the flush, the same reload failed 3 times of 3 in the audit.

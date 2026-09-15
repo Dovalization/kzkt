@@ -714,8 +714,8 @@ The product audit filled this section on 2026-09-14 (`docs/evidence/scope-produc
 story gets one row: its result (holds, partial, fails or declined), the observations behind it,
 and its candidate phase from the triage. A dash means that no observation or phase applies.
 "Known limit" points to a limit that `MODEL.md` already lists. "Not scheduled" means that no
-decision of the review covers the story yet. `ROADMAP.md` lists the phases under "Next up, not
-started".
+decision of the review covers the story yet. When a phase lands, its rows change to the result
+that the phase's browser check saw.
 
 ### The decision maker (§3)
 
@@ -799,8 +799,8 @@ started".
 | R3.1  | holds   | —            | —                       |
 | R3.2  | partial | A68          | 58                      |
 | R4.1  | partial | —            | 58                      |
-| R4.2  | fails   | A65          | 53                      |
-| R4.3  | fails   | —            | 53                      |
+| R4.2  | holds   | A65          | 53, landed              |
+| R4.3  | holds   | —            | 53, landed              |
 | R5.1  | fails   | A45          | 58                      |
 | R5.2  | partial | A63          | parked with open source |
 | R5.3  | partial | —            | 58                      |

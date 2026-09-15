@@ -124,7 +124,7 @@ time still resolves.
 | 49   | a card you cannot drop on another                                         | closed 2026-09-08 | [`49-a-card-you-cannot-drop-on-another.md`](./docs/roadmaps/49-a-card-you-cannot-drop-on-another.md)               |
 | 50   | the face                                                                  | closed 2026-09-09 | [`50-the-face.md`](./docs/roadmaps/50-the-face.md)                                                                 |
 | 52   | yours or the board's                                                      | closed 2026-09-10 | [`52-yours-or-the-boards.md`](./docs/roadmaps/52-yours-or-the-boards.md)                                           |
-| 53   | nothing is lost                                                           | open 2026-09-14   | [`53-nothing-is-lost.md`](./docs/roadmaps/53-nothing-is-lost.md)                                                   |
+| 53   | nothing is lost                                                           | closed 2026-09-15 | [`53-nothing-is-lost.md`](./docs/roadmaps/53-nothing-is-lost.md)                                                   |
 
 **48, 51, 49, 50 are one arc and ran in that order**, which is why the numbers are out of
 sequence in the table above: the rows are in the order the phases were BUILT, and the phase
@@ -147,8 +147,9 @@ decomposition of phases 19 to 43.
   for numbers that are wrong or say too much. Performance, comparison, the first hour and groups
   follow them.
 
-  1. **Phase 53 — nothing is lost** (M). Conflicts keep the user's work and never force. A84 gets
-     an investigation, then a fix. Commit messages describe the change.
+  1. ~~**Phase 53 — nothing is lost** (M).~~ _(**Closed 2026-09-15**,
+     `docs/roadmaps/53-nothing-is-lost.md`.)_ Conflicts keep the user's work and never force.
+     A84 gets an investigation, then a fix. Commit messages describe the change.
   2. **Phase 54 — the numbers say what they mean** (M). Rules read the traffic that reaches an
      edge, three new rules report first and fail later, and the summaries state exact figures.
   3. **Phase 57 — the operator's first picture** (L). An import derives what its input shows and
