@@ -145,7 +145,7 @@ The triage agreed the first three. The investigation gave the others.
 | Step | Subject                                                                                  | Status |
 | ---- | ---------------------------------------------------------------------------------------- | ------ |
 | 0    | The record, and the roadmap row                                                          | done   |
-| 1    | Probes R and G become tests, with each gap marked as a failure that the suite expects    | to do  |
+| 1    | Probes R and G become tests, with each gap marked as a failure that the suite expects    | done   |
 | 2    | A34, A42: a rule reads only the request types that reach an edge                         | to do  |
 | 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | to do  |
 | 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | to do  |
@@ -164,3 +164,14 @@ The triage agreed the first three. The investigation gave the others.
 - The D3.1 journey (A26) and the D3.3 journey (A28) stop being `test.fail`.
 - `kzkt check` and the board agree on the corpus (`tests/cli/check.test.ts`).
 - kzkt is 0.2.0, and its record of changes names each rule that fires differently.
+
+## What the build found
+
+- **Probes R and G are tests in `tests/rule-probes.test.ts`.** All 19 R probes fire, and all
+  19 stay silent in their near miss. The five G cases of this phase fail today. Each one is
+  `it.fails` with its observation, so the suite tells when a repair lands.
+- **The G cases name the three new rules before the rules exist:** `queue.no-consumer`,
+  `scale.autoscaler-at-ceiling` and `traffic.shares-over-100`.
+- **Three G cases are not tests.** The review gave no rule to a lone load balancer or to
+  retries on writes. A test that nothing fires on them would go stale. The managed products
+  at one replica are A10, and phase 56 holds them.
