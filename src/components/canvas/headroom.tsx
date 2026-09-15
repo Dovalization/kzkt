@@ -15,7 +15,7 @@ import { formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
 
-import { STATUS_VERB } from "./inspector/status";
+import { formatBusy, STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
@@ -288,19 +288,26 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
       </div>
 
       <div className="flex flex-col gap-1.5">
-        {points.map((point) => (
-          <HeadroomBar
-            key={point.nodeId}
-            label={nodeLabel(point.nodeId, design, components)}
-            detail={`${STATUS_VERB[point.status]} · ${formatUtilisation(
-              point.utilisation,
-              toShedThreshold(point.nodeId),
-            )}`}
-            fraction={point.atTrafficFactor / ceiling}
-            tone={STATUS_COLOUR[point.status]}
-            value={formatFactor(point.atTrafficFactor)}
-          />
-        ))}
+        {points.map((point) => {
+          const shedAbove = toShedThreshold(point.nodeId);
+          const busy = formatBusy(point.utilisation, shedAbove);
+          // A shed names its limit, because the limit is the component's own (A79).
+          const detail =
+            point.status === "shedding" && shedAbove !== undefined
+              ? `starts shedding above ${formatUtilisation(shedAbove)} · ${busy}`
+              : `${STATUS_VERB[point.status]} · ${busy}`;
+
+          return (
+            <HeadroomBar
+              key={point.nodeId}
+              label={nodeLabel(point.nodeId, design, components)}
+              detail={detail}
+              fraction={point.atTrafficFactor / ceiling}
+              tone={STATUS_COLOUR[point.status]}
+              value={formatFactor(point.atTrafficFactor)}
+            />
+          );
+        })}
 
         {holding.map((node) => (
           <HeadroomBar

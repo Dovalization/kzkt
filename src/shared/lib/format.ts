@@ -231,6 +231,14 @@ export const formatUtilisation = (utilisation: number, shedAbove?: number): stri
 };
 
 /**
+ * A share of the traffic as the percent a user types into a share field, to one decimal.
+ *
+ * Whole percents turned 0.5% and 3.5% into 1 and 4, so the shares on screen added up to
+ * 101% while the solve used the true ones (A23).
+ */
+export const sharePercent = (share: number): number => Math.round(share * 1000) / 10;
+
+/**
  * A dimensionless cost weight, at the precision it is authored with.
  *
  * Two decimals at most and trailing zeros dropped, because the registry states
@@ -266,6 +274,8 @@ export const formatRps = (rps: number): string => {
   if (!Number.isFinite(rps) || Math.abs(rps) >= MAX_QUOTED_RPS) return ">999M";
 
   const unit = RATE_UNITS.find(({ scale }) => Math.abs(rps) >= scale);
+  // Below one a second, rounding prints a zero that is not one (A17, A25).
+  if (!unit && Math.abs(rps) > 0 && Math.abs(rps) < 1) return String(Number(rps.toPrecision(2)));
   if (!unit) return Math.round(rps).toString();
 
   const scaled = rps / unit.scale;

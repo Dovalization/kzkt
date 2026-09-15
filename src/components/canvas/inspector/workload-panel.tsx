@@ -7,6 +7,7 @@ import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { sharePercent } from "@/shared/lib/format";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -317,7 +318,7 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
   };
 
   const rateAmount = (): number => {
-    if ("share" in trafficSegment.rate) return Math.round(trafficSegment.rate.share * 100);
+    if ("share" in trafficSegment.rate) return sharePercent(trafficSegment.rate.share);
     return typeof trafficSegment.rate.rps === "number" ? trafficSegment.rate.rps : 0;
   };
 

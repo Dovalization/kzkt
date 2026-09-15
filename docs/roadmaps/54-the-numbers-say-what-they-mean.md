@@ -152,7 +152,7 @@ The triage agreed the first three. The investigation gave the others.
 | 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | done   |
 | 6    | A26, A73: the exact multiplier, to the step of the slider                                | done   |
 | 7    | A28: the p50 and the p99 of each request type                                            | done   |
-| 8    | A17, A23, A25, A79: small figures at their true precision, and each state with its limit | to do  |
+| 8    | A17, A23, A25, A79: small figures at their true precision, and each state with its limit | done   |
 | 9    | The browser check, and the D3.1 and D3.3 journeys                                        | to do  |
 
 ## Done when
@@ -266,3 +266,16 @@ The triage agreed the first three. The investigation gave the others.
   `MODEL.md` §5 lists the field in its table of the headline.
 - **The D3.3 journey holds.** It finds a p50 and a p99 in the header, and the name of the
   type, on `checkout-sync`.
+- **One formatter was behind two of the four.** `formatRps` rounded each rate below 1,000 to
+  a whole number, so 0.36 and 0.05 printed 0. A rate below 1 now keeps two significant
+  figures. The WHY panel of Cold Storage and the fixed rate in the header both read it.
+- **A store keeps its p99 beside `held`.** The service case hides the p99 where `held`
+  speaks, because there the figure is the lifetime of a connection. The p99 of a store is a
+  wait that its caller pays, so Cold Storage now shows both.
+- **A share shows one decimal**, through `sharePercent`. So 0.5% and 3.5% read as themselves.
+- **"fixed" sits before its own figure**, and the title of the entry names its request type.
+  The browser check verifies the order, because no unit test renders the entries of the
+  header.
+- **The state row says "65% busy", with the limits of the component under it.** `formatBusy`
+  and `stateLimits` in `inspector/status.ts` hold the words. The rows of "What breaks first?"
+  use `formatBusy` too, and a shed names its own limit there: "starts shedding above 95%".

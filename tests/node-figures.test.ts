@@ -97,6 +97,14 @@ describe("the figures a card shows", () => {
       expect(rows).toContain("p99");
       expect(rows).not.toContain("held");
     });
+
+    it("keeps a store's p99 beside what it holds, because its caller waits it", () => {
+      // A17. Cold Storage's ceiling is a restore quota, and a restore takes minutes.
+      const rows = figuresOf(held(), "datastore");
+
+      expect(rows).toContain("held");
+      expect(rows).toContain("p99");
+    });
   });
 
   it("leads a cache with its hit rate, which had been on no surface at all", () => {

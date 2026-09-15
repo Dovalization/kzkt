@@ -212,14 +212,15 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
               : 100 - writePercent;
 
         return (
-          <span key={entry.segmentId} className="flex items-center gap-1.5">
+          <span key={entry.segmentId} title={entry.label} className="flex items-center gap-1.5">
             <Icon aria-hidden className="size-3.5 shrink-0" />
+            {/* Before its own figure, where it cannot read as the next one's (A25). */}
+            {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
             <span className="font-mono text-foreground">
               <LiveFigure width={percent === undefined ? 5 : 4}>
                 {percent === undefined ? formatRps(entry.rps) : `${String(percent)}%`}
               </LiveFigure>
             </span>
-            {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
           </span>
         );
       })}

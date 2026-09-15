@@ -12,6 +12,7 @@ import {
   isVisibleChange,
   roundedErrorPercent,
   roundedLatencyMs,
+  sharePercent,
 } from "@/shared/lib/format";
 
 /**
@@ -94,6 +95,24 @@ describe("formatRps", () => {
     expect(formatRps(2.4e22)).toBe(">999M");
     expect(formatRps(Number.POSITIVE_INFINITY)).toBe(">999M");
     expect(formatRps(Number.NaN)).toBe(">999M");
+  });
+
+  it("keeps a rate below one a second at two significant figures", () => {
+    // A17, A25: Cold Storage's 0.36 and a nightly batch's 0.05 both printed `0`.
+    expect(formatRps(0.36)).toBe("0.36");
+    expect(formatRps(0.05)).toBe("0.05");
+    expect(formatRps(0.1234)).toBe("0.12");
+    expect(formatRps(0)).toBe("0");
+    expect(formatRps(5.4)).toBe("5");
+  });
+});
+
+describe("sharePercent", () => {
+  it("writes a share to one decimal, so small shares keep their value", () => {
+    // A23: 0.5% and 3.5% read 1 and 4, and the shares on screen added up to 101%.
+    expect(sharePercent(0.005)).toBe(0.5);
+    expect(sharePercent(0.035)).toBe(3.5);
+    expect(sharePercent(0.5)).toBe(50);
   });
 
   it("survives a negative, for the deltas that pass a magnitude through it", () => {

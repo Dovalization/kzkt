@@ -1,7 +1,9 @@
+import { formatUtilisation } from "@/shared/lib/format";
+
 import type { NodeStatus } from "kzkt/primitives";
 
 /**
- * The two ways the inspector says a status out loud.
+ * How the inspector says a status out loud.
  *
  * `NodeStatus` is one word for what a node is doing, and a panel needs it in
  * one of two grammatical positions — as a noun beside a number ("Saturated ·
@@ -26,3 +28,22 @@ export const STATUS_VERB: Record<NodeStatus, string> = {
   shedding: "starts shedding",
   down: "goes down",
 };
+
+/**
+ * How busy a node is, as a figure that cannot read as a grade.
+ *
+ * "Healthy 65%" read as 65% healthy (A79). "65% busy" says what the number is,
+ * beside the word that says what the node is doing. `shedAbove` keeps the figure
+ * on its own side of the component's threshold, as `formatUtilisation` does.
+ */
+export const formatBusy = (utilisation: number, shedAbove?: number): string =>
+  `${formatUtilisation(utilisation, shedAbove)} busy`;
+
+/**
+ * Where each state starts for one component: the limits `node-state.ts` reads
+ * (A79). A component with no shed band sheds nothing before it saturates.
+ */
+export const stateLimits = (shedAbove: number): string =>
+  shedAbove < 1
+    ? `Sheds above ${formatUtilisation(shedAbove)} busy, and saturates at 100%.`
+    : "Saturates at 100% busy.";

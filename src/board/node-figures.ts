@@ -225,7 +225,11 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
       read: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
     },
     USAGE,
-    P99,
+    HELD,
+    // Not `P99`, which hides the figure where `held` speaks. A store's p99 is a
+    // wait its caller pays even where its ceiling is slots: a Cold Storage restore
+    // takes minutes, and a synchronous caller waits all of it (A17).
+    { label: "p99", read: (state) => formatLatency(state.latencyMs) },
   ],
   /**
    * Hit rate leads, because it is the number a cache is FOR — and the one that makes

@@ -11,7 +11,6 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
-  formatUtilisation,
   shedFraction,
 } from "@/shared/lib/format";
 
@@ -22,7 +21,7 @@ import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
 import { ParamField } from "./param-field";
 import { Reading } from "./reading";
-import { STATUS_LABEL } from "./status";
+import { formatBusy, stateLimits, STATUS_LABEL } from "./status";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -67,6 +66,11 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
    */
   const costTier = toTermSoftTier(component, "costUnits");
 
+  // This component's own limits, the ones `node-state.ts` reads (A79).
+  const shedAbove = component.capacity.shedAbove ?? 1;
+  const busy = state ? formatBusy(state.utilisation, shedAbove) : "";
+  const limitsCaption = stateLimits(shedAbove);
+
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
@@ -87,10 +91,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <Reading
-              label={STATUS_LABEL[state.status]}
-              value={formatUtilisation(state.utilisation, component.capacity.shedAbove)}
-            />
+            <Reading label={STATUS_LABEL[state.status]} value={busy} />
+            <p className="text-xs text-muted-foreground-subtle">{limitsCaption}</p>
             {/* Capitalised at the call site, not inside `Reading`. That component also renders
               the WHY panel's derivation terms, which are identifiers lifted out of the
               equation beside them — `RpsPerReplica` would stop matching
