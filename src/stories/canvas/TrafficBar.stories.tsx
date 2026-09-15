@@ -61,9 +61,9 @@ export const NothingWiredUpYet: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Both readouts, and both by their own text: the latency figure alone and
-    // the error one, which carries its unit.
-    await expect(canvas.getAllByText("—")).toHaveLength(1);
+    // Every readout, each by its own text: the two latency figures alone, the
+    // p50 and the p99, and the error one, which carries its unit.
+    await expect(canvas.getAllByText("—")).toHaveLength(2);
     await expect(canvas.getByText("— errors")).toBeVisible();
     // The figures it would otherwise have claimed.
     await expect(canvas.queryByText(/0\.0ms/)).toBeNull();
