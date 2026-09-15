@@ -847,6 +847,9 @@ export const bindRepository = (
         await reconcile();
       });
 
+      // By state, not by a change of state: a second check of the same
+      // divergence used to answer "current" while the dialog reopened.
+      if (at.diverged !== undefined) return "diverged";
       if (at.failure !== undefined && at.failure !== failed) return "refused";
       return at.basedOn === before ? "current" : "updated";
     },

@@ -870,6 +870,9 @@ export function SyncItem() {
         // A refusal is not a reason to try the other direction: it means the
         // branch moved under work that is still here, which is what a push
         // would be rejected for as well.
+        // The conflict dialog opens on a divergence and says why, so no toast
+        // over it. A refusal with no dialog still needs one.
+        if (taken === "diverged") return;
         if (taken === "refused") {
           toast.add(refusedBecause(repository.snapshot));
           return;

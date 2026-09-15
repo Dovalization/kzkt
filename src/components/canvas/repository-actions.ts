@@ -57,11 +57,12 @@ export interface RepositoryActions {
    * is the same reconcile behind a request.
    *
    * The answer says what a caller should tell somebody, because "nothing
-   * happened" has two meanings that must not look alike: already current, and
-   * refused because there is local work. `failure` on the snapshot carries the
-   * reason for the second.
+   * happened" has three meanings that must not look alike: already current,
+   * diverged with the conflict dialog open to say so, and refused with no
+   * dialog, because the remote's version cannot be read. `failure` on the
+   * snapshot carries the reason for the last two. Phase 53
    */
-  sync(): Promise<"current" | "updated" | "refused" | "unreachable">;
+  sync(): Promise<"current" | "updated" | "diverged" | "refused" | "unreachable">;
   /**
    * Take the remote's version of this design, on a branch that diverged.
    *

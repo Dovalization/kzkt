@@ -464,6 +464,19 @@ describe("when the remote has moved", () => {
     );
   });
 
+  it("answers diverged on every check while the branch has moved under work", async () => {
+    const { store, binding, seen, home, nodeId } = await bound();
+    const remote = theirs(store);
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+    await remoteMovesTo(home.workspaceId, home.repositoryId, home.designPath, remote);
+
+    // The second check used to answer "current", because the failure text had
+    // not changed, while the dialog reopened over it.
+    expect(await binding.sync()).toBe("diverged");
+    expect(await binding.sync()).toBe("diverged");
+  });
+
   it("leaves the tree alone when there are uncommitted edits, and says why", async () => {
     const { store, binding, seen, home, nodeId } = await bound();
     const remote = theirs(store);

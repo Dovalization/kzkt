@@ -274,13 +274,22 @@ export function ConflictDialog() {
               Your commit is on <span className="font-mono">{kept}</span>
             </DialogTitle>
             <DialogDescription>
-              <span className="font-mono">{repository.snapshot.branch}</span> is now the
-              repository&rsquo;s version. The commit that only this browser had is on a branch of
-              its own, in this browser only, until you push it. Delete it if it is not worth
-              keeping.
+              <span className="font-mono">{repository.snapshot.branch}</span>
+              {/* Explicit, because the description dropped the space a line break left here. */}
+              {" is now the repository’s version. Your commit stays on that branch, in this "}
+              browser, until you push it or delete it.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            <Button
+              variant="ghost"
+              disabled={isWorking}
+              onClick={() => {
+                onKeptDialogChange(false);
+              }}
+            >
+              Keep it here
+            </Button>
             <Button
               variant="outline"
               disabled={isWorking}
@@ -407,10 +416,10 @@ export function ConflictDialog() {
    */
   const origin =
     diverged.base === undefined ? (
-      <>There is no common commit to merge from, so these are two whole designs</>
+      <>There is no common commit to merge from, so these are two whole designs.</>
     ) : (
       <>
-        You both started from <span className="font-mono">{diverged.base.sha.slice(0, 7)}</span>
+        Both started from <span className="font-mono">{diverged.base.sha.slice(0, 7)}</span>.
       </>
     );
 
@@ -447,8 +456,9 @@ export function ConflictDialog() {
               </>
             ) : (
               <>
-                It is at <span className="font-mono">{diverged.sha.slice(0, 7)}</span> on the
-                repository, and this copy has changes of its own. {origin} — {choices}.
+                The repository&rsquo;s <span className="font-mono">{branch}</span> is at{" "}
+                <span className="font-mono">{diverged.sha.slice(0, 7)}</span>, and this copy has
+                changes of its own. {origin}
               </>
             )}
           </DialogDescription>
@@ -473,7 +483,7 @@ export function ConflictDialog() {
           </p>
         ) : (
           <div className="flex flex-col gap-1">
-            <p className="text-sm text-muted-foreground">Theirs, against what is on the board:</p>
+            <p className="text-sm text-muted-foreground">Taking theirs, at this traffic:</p>
             <Reading
               label="p99"
               value={signedFixed(difference.p99Ms, " ms")}
@@ -488,10 +498,7 @@ export function ConflictDialog() {
               <p className="text-sm text-muted-foreground">{nodeClauses.join(", ")}.</p>
             )}
             {isIdentical && (
-              <p className="text-sm text-muted-foreground">
-                The two solve identically at this traffic. Taking theirs changes nothing you can
-                measure here.
-              </p>
+              <p className="text-sm text-muted-foreground">The two solve the same here.</p>
             )}
             {isIndependent && (
               <p className="text-sm text-muted-foreground">
@@ -511,8 +518,8 @@ export function ConflictDialog() {
         {isDirty && (
           <div className="-mx-3 flex flex-col gap-2">
             <p className="px-3 text-sm text-muted-foreground-subtle">
-              Commit your changes first to take theirs or replay them. Keeping yours works either
-              way.
+              Taking theirs or replaying overwrites this file, so commit first. Keeping yours needs
+              no commit.
             </p>
             <CommitForm repository={repository} onCommitted={onCommittedInDialog} />
           </div>
