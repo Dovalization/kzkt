@@ -125,6 +125,7 @@ time still resolves.
 | 50   | the face                                                                  | closed 2026-09-09 | [`50-the-face.md`](./docs/roadmaps/50-the-face.md)                                                                 |
 | 52   | yours or the board's                                                      | closed 2026-09-10 | [`52-yours-or-the-boards.md`](./docs/roadmaps/52-yours-or-the-boards.md)                                           |
 | 53   | nothing is lost                                                           | closed 2026-09-15 | [`53-nothing-is-lost.md`](./docs/roadmaps/53-nothing-is-lost.md)                                                   |
+| 54   | the numbers say what they mean                                            | open 2026-09-15   | [`54-the-numbers-say-what-they-mean.md`](./docs/roadmaps/54-the-numbers-say-what-they-mean.md)                     |
 
 **48, 51, 49, 50 are one arc and ran in that order**, which is why the numbers are out of
 sequence in the table above: the rows are in the order the phases were BUILT, and the phase

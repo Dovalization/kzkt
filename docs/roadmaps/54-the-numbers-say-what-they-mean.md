@@ -1,0 +1,166 @@
+# Phase 54 — the numbers say what they mean
+
+**Status:** open 2026-09-15.
+
+**Goal:** a finding is about the traffic that the design carries, and a summary states the
+figure that the model computed. Where the model samples or rounds, the words say so.
+
+> "A rule that fires on a configuration with no consequence is a defect." ADR-033 writes
+> the sentence about rules. A summary that claims one rung more than the model found is the
+> same kind of defect.
+
+## Why now
+
+The product audit put trust first (`docs/evidence/scope-product-audit.md`, "Triage, on
+2026-09-14"). Phase 53 kept work from loss. This phase is for the findings and the figures
+that are wrong, or that say more than the model does.
+
+Four observations are about rules that read the wrong thing. `cache.on-write-path` fires on
+an edge that no write reaches (A34). A timeout on a request type that never reaches an edge
+silences `retry.without-timeout` (A42). `network.cross-zone-sync-call` fires inside one trust
+zone (A11), and it stays after the user prices the hop (A19).
+
+Two observations are about warnings that do not exist. A queue with no consumer reads
+healthy (A12). An autoscaler at its ceiling that still saturates, and outbound shares above
+100%, get no rule (A20).
+
+Nine observations are about summaries. "Holds to 6×" names the rung where the design gives
+way (A26), because the list of limits samples nine rungs (A73). The header shows one p99, and
+no p50 (A28). A queue shows the latency of its consumer as its own (A40), because a new edge
+out of a queue starts synchronous (A69). Four more show a correct number in a way that
+misleads: A17, A23, A25 and A79.
+
+## What the investigation found, before the first change
+
+**A34 and A42 reproduce on the audit's files.** On option R (`fan-out-on-read`), the edge
+from the Timeline API to Recent posts carries 1.47 million reads a second and no write.
+`cache.on-write-path` fires on it. On `checkout-sync`, only checkout requests reach the edge
+from Payments to the provider. A timeout on order status alone keeps `retry.without-timeout`
+silent. When that timeout goes too, the rule fires.
+
+**The cause is one reading in `predicates.ts`.** `carriesKind` and `declares` read an edge
+with no `carries` as an edge that carries each request type in the workload. `fanout` and
+`timeoutHeadroomMs` read each declared type in the same way.
+
+**The solve cannot supply the reach as it is.** At 0× each rate is zero.
+`rule-corpus.test.ts` pins that `cache.on-write-path` still fires at 0×, because a position
+of the slider is not a fact about the design. The solver already has a reach with no rate
+in it. `edgeReach` in `solver/edge.ts` multiplies `share` by the misses of a cache, and it
+is zero when `carries` excludes the type. A walk from the source of each type, over the
+edges with a reach above zero, tells which types reach an edge at any traffic.
+
+**A69 has a result that the audit did not see.** On an async edge from a queue to a saturated
+worker, `async.silent-loss` fires. Its message says that the work goes with no signal, but a
+broker keeps that work as backlog. `queue.consumer-cannot-keep-up` already names the same
+worker. The probe used one worker at 400%:
+
+| Edge out of the queue | Queue p99 | Rules that fire                                                                                  |
+| --------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| sync                  | 747.0 ms  | `queue.consumer-cannot-keep-up`, `sync.no-timeout-into-saturated`, `scale.fixed-fleet-saturated` |
+| async                 | 15.0 ms   | `queue.consumer-cannot-keep-up`, `async.silent-loss`, `scale.fixed-fleet-saturated`              |
+
+So the async edge corrects the latency of the queue (A40). It also needs `async.silent-loss`
+to stay off an edge out of a queue or a stream.
+
+**A11: the matcher reads direct membership only.** The Phase 6 gate chose that "until a rule
+actually needs to ask that question". `network.cross-zone-sync-call` asks it now. A group
+holds a nested group in `children`, or the nested group names it in `parent`. `setGroup`
+accepts both.
+
+**A19: `networkMs` is one number on the edge, not one for each request type.** A test of its
+presence is enough to say that the hop has a price.
+
+**A12 needs no new predicate, and A20 needs two.** A queue or a stream with traffic and no
+outgoing edge matches `hasDownstream: false`. An autoscaler at its ceiling needs the settled
+replica count against `maxReplicas`. The shares need a sum. An undeclared share is 1, and two
+children at 1 are the normal case, because each request calls both. So the sum counts the
+declared shares only.
+
+**No scenario grade reads a finding.** `slo.ts` grades the figures. `findings-gate.ts` only
+holds the findings back until a submit. So a new rule moves no grade.
+
+**The gate has no way to say "new, report only".** `kzkt check` blocks on a finding at or
+above `failOn`, and `ignore` names rule ids. The package is 0.1.0 in `cli/main.ts`, and it
+has no record of its changes.
+
+**A26 and A73: the ladder has nine rungs, and the slider has 65 positions.**
+`TRAFFIC_LADDER` is 1, 1.5, 2, 3, 4, 6, 8, 12 and 16. "Holds to" prints the first rung where a
+node gives way. The slider moves in steps of 0.25. A search between two rungs adds solves.
+The ladder runs in the solve worker, and at 250 nodes one solve costs 11 to 25 ms
+(`docs/evidence/scope-solver-performance.md`).
+
+**A28: the figures for each type exist, and no output carries them.** `system.p50` and
+`system.p99` are each a maximum over the entry nodes and over the types. The walk holds the
+pair of each type at each node (`latencyByNodeSegment`), and `systemMetrics` keeps only the
+maximum.
+
+**A17 and A25 have one cause in common.** `formatRps` rounds each rate below 1,000 to a whole
+number. So the WHY panel of Cold Storage reads "rpsPerReplica 0 rps" for 0.36, and the header
+reads "0" for the 0.05 of Restore. Cold Storage also has no `rpsPerReplica`, so its ceiling
+comes from its slots. The card then hides the p99, and the datastore list has no `held` row
+in its place.
+
+**A25 also puts the label in the wrong place.** The header writes "fixed" after the figure of
+its own type. So the label reads as the prefix of the next type.
+
+**A23 and A79 are one line each.** `workload-panel.tsx` rounds a share with
+`Math.round(share × 100)`. The first row of the inspector is the state word beside
+`formatUtilisation`. `node-state.ts` holds the limits: saturated from 100%, and shedding
+above the component's own `shedAbove`.
+
+## Decisions taken on the way in
+
+The triage agreed the first three. The investigation gave the others.
+
+1. **The new rules report first and fail later.** For one release they report findings and
+   do not fail a build. After that they count under the team's `failOn`.
+2. **"What breaks first?" gives its multiplier to the step of the slider, 0.25×.** A row can
+   then move the slider exactly there, when phase 59 gives a row that control (A78).
+3. **A new edge out of a queue or a stream starts asynchronous.** An edge that a design
+   already holds keeps its mode.
+4. **A request type reaches an edge when some of its requests take that edge, at any
+   traffic.** The walk follows `edgeReach` from the source of each type. The slider does not
+   change the answer, so a rule says the same thing at 0× and at 1×. Each clause about types
+   reads only the types that reach the edge: `carries`, `carriesKind`, `hasRetry`,
+   `hasTimeout`, `fanout` and `timeoutHeadroomMs`.
+5. **A nested group counts as membership.** A node in a subnet group inside a trust zone is
+   in the trust zone. The change reverses the Phase 6 gate for the reason that the gate
+   gave: a rule now asks the question.
+6. **`async.silent-loss` does not match an edge out of a queue or a stream.** The buffer
+   keeps what its consumer cannot take, and `queue.consumer-cannot-keep-up` names that case.
+7. **A rule says which release added it.** `introducedIn` on a rule names a kzkt version.
+   `kzkt check` does not block on a rule that is new in its own version, and the report says
+   so. The next version blocks on that rule with no edit. This phase makes kzkt 0.2.0, and
+   `packages/kzkt/CHANGELOG.md` records what changed.
+8. **The three new rules are warnings, and the shares rule reads declared shares only.** A
+   warning blocks only a team that sets `failOn: warn`. None of the three is certain to be a
+   defect: a log with no reader and shares for independent calls are both real designs.
+9. **The header names the request type of its figures.** The header gives the p50 and the
+   p99 of the type with the slowest p99, which is the type of today's headline. The traffic panel gives
+   the pair for each type. With one type, the header names none. The solve publishes the pair
+   of each type beside the headline, and no number moves.
+
+## The steps
+
+| Step | Subject                                                                                  | Status |
+| ---- | ---------------------------------------------------------------------------------------- | ------ |
+| 0    | The record, and the roadmap row                                                          | done   |
+| 1    | Probes R and G become tests, with each gap marked as a failure that the suite expects    | to do  |
+| 2    | A34, A42: a rule reads only the request types that reach an edge                         | to do  |
+| 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | to do  |
+| 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | to do  |
+| 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | to do  |
+| 6    | A26, A73: the exact multiplier, to the step of the slider                                | to do  |
+| 7    | A28: the p50 and the p99 of each request type                                            | to do  |
+| 8    | A17, A23, A25, A79: small figures at their true precision, and each state with its limit | to do  |
+| 9    | The browser check, and the D3.1 and D3.3 journeys                                        | to do  |
+
+## Done when
+
+- Each of the 15 observations has a test that fails before its step and passes after.
+- Probes R and G are tests, and the suite expects none of them to fail.
+- `cache.on-write-path` is silent on option R. `retry.without-timeout` fires on
+  `checkout-sync` when only order status has a timeout.
+- The D3.1 journey (A26) and the D3.3 journey (A28) stop being `test.fail`.
+- `kzkt check` and the board agree on the corpus (`tests/cli/check.test.ts`).
+- kzkt is 0.2.0, and its record of changes names each rule that fires differently.
