@@ -1,6 +1,6 @@
 # Phase 54 — the numbers say what they mean
 
-**Status:** open 2026-09-15.
+**Status:** closed 2026-09-15.
 
 **Goal:** a finding is about the traffic that the design carries, and a summary states the
 figure that the model computed. Where the model samples or rounds, the words say so.
@@ -153,7 +153,7 @@ The triage agreed the first three. The investigation gave the others.
 | 6    | A26, A73: the exact multiplier, to the step of the slider                                | done   |
 | 7    | A28: the p50 and the p99 of each request type                                            | done   |
 | 8    | A17, A23, A25, A79: small figures at their true precision, and each state with its limit | done   |
-| 9    | The browser check, and the D3.1 and D3.3 journeys                                        | to do  |
+| 9    | The browser check, and the D3.1 and D3.3 journeys                                        | done   |
 
 ## Done when
 
@@ -279,3 +279,28 @@ The triage agreed the first three. The investigation gave the others.
 - **The state row says "65% busy", with the limits of the component under it.** `formatBusy`
   and `stateLimits` in `inspector/status.ts` hold the words. The rows of "What breaks first?"
   use `formatBusy` too, and a shed names its own limit there: "starts shedding above 95%".
+- **The browser check ran as a spec against the dev server**, on `checkout-sync` and the
+  filler. It printed what the board showed, and kept screenshots:
+
+  | Observation | What the board showed                                                                       |
+  | ----------- | ------------------------------------------------------------------------------------------- |
+  | A28         | "Checkout p50 330ms p99 1.3s" in the header, and the pair of each type in the traffic panel |
+  | A26, A73    | "Holds to 2.25×, gives way at 2.5×", where the old rungs were 2 and 3                       |
+  | A79         | "starts shedding above 90% · 95% busy" in the list, and "5% busy" with its limits           |
+  | A25         | "fixed 0.05" in the header of the filler, before its own figure                             |
+  | A23         | 0.5 and 3.5 in the share fields of Presence and Upload                                      |
+  | A17         | "Offered 0.05 rps" and "P99 5.0min" in the inspector of Cold archive                        |
+
+- **The header of the filler names Presence, at 15 minutes.** The filler puts a held
+  connection on a synchronous edge, so that `realtime.held-connection-sync` fires. The
+  headline p99 was 15 minutes before, with no name, and now the header says which type it is.
+- **The Issues panel covered the card of Cold archive in the screenshot.**
+  `node-figures.test.ts` holds the rows of that card: `held`, and the p99.
+- **One story counted the dashes in the header.** "Nothing wired up yet" expected one dash
+  for latency. The header has a p50 now, so the story expects two.
+- **All 21 journeys pass.** The only failures are the ones that the suite expects: A41, A51,
+  A53, A57 and A70.
+- **Done when, checked.** Each criterion holds, except one part of the first. A25 has two
+  halves. The rounding has a test. The position of the "fixed" label has only the browser
+  check, because no unit test renders the entries of the header. The other 14 observations
+  each have a test that failed before their step.
