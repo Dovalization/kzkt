@@ -122,7 +122,7 @@ The triage agreed the first three. The investigation gave the others.
    traffic.** The walk follows `edgeReach` from the source of each type. The slider does not
    change the answer, so a rule says the same thing at 0× and at 1×. Each clause about types
    reads only the types that reach the edge: `carries`, `carriesKind`, `hasRetry`,
-   `hasTimeout`, `fanout` and `timeoutHeadroomMs`.
+   `hasTimeout`, `fanout` and `timeoutHeadroomMs`. One type must meet all of them.
 5. **A nested group counts as membership.** A node in a subnet group inside a trust zone is
    in the trust zone. The change reverses the Phase 6 gate for the reason that the gate
    gave: a rule now asks the question.
@@ -146,7 +146,7 @@ The triage agreed the first three. The investigation gave the others.
 | ---- | ---------------------------------------------------------------------------------------- | ------ |
 | 0    | The record, and the roadmap row                                                          | done   |
 | 1    | Probes R and G become tests, with each gap marked as a failure that the suite expects    | done   |
-| 2    | A34, A42: a rule reads only the request types that reach an edge                         | to do  |
+| 2    | A34, A42: a rule reads only the request types that reach an edge                         | done   |
 | 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | to do  |
 | 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | to do  |
 | 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | to do  |
@@ -175,3 +175,18 @@ The triage agreed the first three. The investigation gave the others.
 - **Three G cases are not tests.** The review gave no rule to a lone load balancer or to
   retries on writes. A test that nothing fires on them would go stale. The managed products
   at one replica are A10, and phase 56 holds them.
+- **A rule reads a walk, and no rate enters it.** `rules/reach.ts` walks from the source of
+  each request type over the edges whose `edgeReach` is above zero. The rule context builds
+  the walk once for each evaluation. So `cache.on-write-path` still fires at 0× on a design
+  that writes through a cache.
+- **One type must meet all the clauses about types.** The audit named two cases, and a third
+  sits between them. Reads that retry with a timeout, beside writes with neither, read over
+  the whole edge as "a retry and no timeout". A predicate test now holds that case silent.
+- **Six predicate tests drew an edge that no traffic reaches.** Their designs had an edge from
+  `api` to `db` and no edge from the client. They passed because each declared type counted.
+  Each one now has the edge from the client.
+- **Only the finding of A34 moved in the corpus.** The comparison ran the four starters, the
+  four audit designs and option W, at 0×, 1× and 4×. One finding changed:
+  `cache.on-write-path` on option R, which is gone at all three.
+- **Option R is a testbed now.** `home-feed-fan-out-on-read.design.yaml` is the head of the
+  `fan-out-on-read` branch in `Dovalization/kzkt-audit`, as the audit sized it.

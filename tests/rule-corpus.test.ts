@@ -1,8 +1,12 @@
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
 import { ruleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -1011,6 +1015,45 @@ describe("what the rules deliberately do not say", () => {
     );
 
     expect(firedOn(untagged, 0)).not.toContain("network.cross-zone-sync-call");
+  });
+});
+
+/**
+ * The product audit's own designs, where two rules read the traffic an edge does not carry.
+ * `docs/evidence/scope-product-audit.md`, A34 and A42.
+ */
+describe("the request types that reach an edge, on the audit's designs", () => {
+  const auditDesign = (fileName: string) => {
+    const path = join(import.meta.dirname, "..", "docs/evidence/testbeds/product-audit", fileName);
+    const document = parseDesignText(readFileSync(path, "utf8")).document;
+    const workload = toWorkload(document);
+    if (workload === undefined) throw new Error(`${fileName} declares no workload`);
+
+    return { design: fromDesignDocument(document), workload };
+  };
+
+  it("A34: cache.on-write-path says nothing on option R, where no write reaches the cache", () => {
+    const optionR = auditDesign("home-feed-fan-out-on-read.design.yaml");
+
+    expect(optionR.workload.segments.some((segment) => segment.kind === "write")).toBe(true);
+    expect(firedOn(optionR.design, 1, optionR.workload)).not.toContain("cache.on-write-path");
+  });
+
+  it("A42: retry.without-timeout fires when only a type that never arrives has a timeout", () => {
+    const checkout = auditDesign("checkout-sync.design.yaml");
+    const withTimeoutOnStatusOnly: Design = {
+      ...checkout.design,
+      edges: checkout.design.edges.map((each) =>
+        each.id === "payments-provider"
+          ? { ...each, timeoutMs: { bySegment: { status: 2500 } } }
+          : each,
+      ),
+    };
+
+    expect(firedOn(checkout.design, 1, checkout.workload)).not.toContain("retry.without-timeout");
+    expect(firedOn(withTimeoutOnStatusOnly, 1, checkout.workload)).toContain(
+      "retry.without-timeout",
+    );
   });
 });
 

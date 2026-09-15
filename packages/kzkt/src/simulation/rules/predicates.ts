@@ -1,4 +1,4 @@
-import { declaredValues } from "../solver/by-segment";
+import { forSegment } from "../solver/by-segment";
 import { isWaitEligible } from "../solver/edge";
 
 import type { RuleContext } from "./context";
@@ -156,42 +156,6 @@ export const matchesNode = (
   );
 };
 
-/**
- * An absent `carries` means the edge carries every segment — the solver's own
- * reading, at `node.ts`'s `!edge.carries || edge.carries.includes(segmentId)`.
- * So a predicate naming a segment matches an edge that does not restrict
- * itself, because such an edge does carry it.
- */
-const carriesAny = (edge: Edge, expected: string | string[]): boolean => {
-  if (edge.carries === undefined) return true;
-
-  const wanted = Array.isArray(expected) ? expected : [expected];
-  return wanted.some((segmentId) => edge.carries?.includes(segmentId) ?? false);
-};
-
-/**
- * Whether any segment of this kind travels this edge.
- *
- * Absence of `carries` reads as "every declared segment" here too, so an edge
- * that restricts itself to nothing carries a write exactly when the workload
- * declares one. A workload with no write segment makes this false
- * everywhere, which is the honest answer and not a rule quietly matching
- * nothing: there genuinely are no writes to put on the wrong path.
- *
- * A workload declaring one at a rate of ZERO reads the same way, because
- * `RuleContext.segmentKinds` is built from `toActiveSegmentKinds` and a parked
- * traffic class never reaches this map.
- */
-const carriesKind = (
-  edge: Edge,
-  kind: TrafficSegmentKind,
-  segmentKinds: ReadonlyMap<string, TrafficSegmentKind>,
-): boolean =>
-  [...segmentKinds].some(
-    ([segmentId, segmentKind]) =>
-      segmentKind === kind && (edge.carries === undefined || edge.carries.includes(segmentId)),
-  );
-
 /** Endpoint lookup that tolerates a dangling reference rather than throwing. */
 const matchesEndpoint = (
   nodeId: string,
@@ -205,15 +169,49 @@ const matchesEndpoint = (
 };
 
 /**
- * Presence of a `bySegment` field, as the answer to `hasRetry` / `hasTimeout`.
+ * Whether one request type that reaches this edge meets every clause about types.
  *
- * "Declared for any segment", not "declared uniformly" — and emptiness rather
- * than falsiness, because a timeout of `0` is still a timeout and a `0` read as
- * absent would make the one rule about missing timeouts miss the tightest one
- * anybody could set.
+ * One type, and all of the clauses together, so a finding is about traffic that exists. Read over
+ * every declared type, a write that the workload declared made an edge that no write reaches read
+ * as a write path (A34), and a timeout on a type that never arrives silenced
+ * `retry.without-timeout` for the type that does (A42). `scope-product-audit.md` has both.
+ *
+ * Presence is `!== undefined`, never truthiness, because a timeout of `0` is still a timeout.
  */
-const declares = <T>(value: Parameters<typeof declaredValues<T>>[0]): boolean =>
-  declaredValues<T>(value).length > 0;
+const matchesType = (
+  edge: Edge,
+  segmentId: string,
+  where: EdgePredicate["edge"],
+  segmentKinds: ReadonlyMap<string, TrafficSegmentKind>,
+): boolean =>
+  ifStated(where.carries, (want) => (Array.isArray(want) ? want : [want]).includes(segmentId)) &&
+  ifStated(where.carriesKind, (want) => segmentKinds.get(segmentId) === want) &&
+  ifStated(where.fanout, (want) =>
+    matchesPredicate(forSegment<number>(edge.fanout, segmentId), want),
+  ) &&
+  ifStated(where.hasRetry, (want) => (forSegment(edge.retry, segmentId) !== undefined) === want) &&
+  ifStated(
+    where.hasTimeout,
+    (want) => (forSegment(edge.timeoutMs, segmentId) !== undefined) === want,
+  ) &&
+  // Read off the DOCUMENT rather than the solve, so it fires on a design
+  // nobody has run — the arithmetic is `timeoutMs − networkMs` and needs no
+  // fixed point to be true.
+  ifStated(where.timeoutHeadroomMs, (want) => {
+    const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
+    return timeoutMs !== undefined && matchesPredicate(timeoutMs - (edge.networkMs ?? 0), want);
+  });
+
+/** A predicate with no clause about types has nothing to ask of the types that arrive. */
+const asksAboutTypes = (where: EdgePredicate["edge"]): boolean =>
+  [
+    where.carries,
+    where.carriesKind,
+    where.fanout,
+    where.hasRetry,
+    where.hasTimeout,
+    where.timeoutHeadroomMs,
+  ].some((clause) => clause !== undefined);
 
 export const matchesEdge = (
   edge: Edge,
@@ -226,33 +224,19 @@ export const matchesEdge = (
   // `undefined`, so such an edge fails an amplification clause rather than
   // matching it at zero — the same reading `matchesNode` gives solved state.
   const state = context.solution.edges[edge.id];
+  const reachingSegmentIds = [...(context.segmentsReaching.get(edge.id) ?? [])];
 
   return (
     ifStated(where.mode, (want) => edge.mode === want) &&
-    ifStated(where.carries, (want) => carriesAny(edge, want)) &&
-    ifStated(where.carriesKind, (want) => carriesKind(edge, want, context.segmentKinds)) &&
-    // Any declared segment satisfying it is a match. There is one segment
-    // today, so the distinction is invisible until there is not — but "some
-    // segment fans out past one" is the question, and asking it per named
-    // segment would need a segment list the predicate does not carry.
-    ifStated(where.fanout, (want) =>
-      declaredValues<number>(edge.fanout).some((value) => matchesPredicate(value, want)),
-    ) &&
+    (!asksAboutTypes(where) ||
+      reachingSegmentIds.some((segmentId) =>
+        matchesType(edge, segmentId, where, context.segmentKinds),
+      )) &&
     // The solver's own predicate, not a second reading of the same two fields.
     ifStated(where.onCallerBudget, (want) => isWaitEligible(edge) === want) &&
-    ifStated(where.hasRetry, (want) => declares(edge.retry) === want) &&
-    ifStated(where.hasTimeout, (want) => declares(edge.timeoutMs) === want) &&
     ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
     ifStated(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
-    // Read off the DOCUMENT rather than the solve, so it fires on a design
-    // nobody has run — the arithmetic is `timeoutMs − networkMs` and needs no
-    // fixed point to be true.
-    ifStated(where.timeoutHeadroomMs, (want) =>
-      declaredValues<number>(edge.timeoutMs).some((timeoutMs) =>
-        matchesPredicate(timeoutMs - (edge.networkMs ?? 0), want),
-      ),
-    ) &&
     ifStated(
       where.crossesGroup,
       (tag) => toGroup(edge.from.node, tag, groups) !== toGroup(edge.to.node, tag, groups),

@@ -433,6 +433,7 @@ describe("matchesEdge", () => {
 
   it("reads fan-out through the bySegment wrapper", () => {
     const bySegmentDesign = design(CHAIN.nodes, [
+      edge("client-api", "client", "api"),
       edge("api-db", "api", "db", { fanout: { bySegment: { default: 3 } } }),
     ]);
 
@@ -448,7 +449,10 @@ describe("matchesEdge", () => {
   it("treats a timeout of zero as a timeout", () => {
     // Emptiness, not falsiness. A `0` read as absent would make the rule about
     // missing timeouts miss the tightest one anybody could set.
-    const tight = design(CHAIN.nodes, [edge("api-db", "api", "db", { timeoutMs: 0 })]);
+    const tight = design(CHAIN.nodes, [
+      edge("client-api", "client", "api"),
+      edge("api-db", "api", "db", { timeoutMs: 0 }),
+    ]);
 
     expect(
       matchesEdge(edgeIn(tight, "api-db"), { edge: { hasTimeout: true } }, contextFor(tight)),
@@ -460,18 +464,80 @@ describe("matchesEdge", () => {
     expect(match("api-db", { edge: { hasRetry: false } })).toBe(true);
   });
 
-  it("sees a retry declared for one segment among several", () => {
-    const bySegmentDesign = design(CHAIN.nodes, [
-      edge("api-db", "api", "db", { retry: { bySegment: { reads: { attempts: 3 } } } }),
-    ]);
+  describe("a clause about types, on an edge that two types reach", () => {
+    const READS_AND_WRITES: WorkloadInput = {
+      rps: 1000,
+      segments: [
+        { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
+        { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
+      ],
+    };
 
-    expect(
-      matchesEdge(
-        edgeIn(bySegmentDesign, "api-db"),
-        { edge: { hasRetry: true } },
-        contextFor(bySegmentDesign),
-      ),
-    ).toBe(true);
+    const matchesOnApiDb = (apiDb: Partial<Edge>, where: EdgePredicate, clientApi = {}) => {
+      const subject = design(CHAIN.nodes, [
+        edge("client-api", "client", "api", clientApi),
+        edge("api-db", "api", "db", apiDb),
+      ]);
+
+      return matchesEdge(
+        edgeIn(subject, "api-db"),
+        where,
+        contextFor(subject, 1, READS_AND_WRITES),
+      );
+    };
+
+    it("sees a retry declared for one type among several", () => {
+      const retriedReads = { retry: { bySegment: { reads: { attempts: 3 } } } };
+
+      expect(matchesOnApiDb(retriedReads, { edge: { hasRetry: true } })).toBe(true);
+    });
+
+    it("does not see a retry declared only for a type that never arrives", () => {
+      // A42's shape at the leaf: the writes stop at the client, so the retry
+      // declared for them is on a call that no write makes.
+      const retriedWrites = { retry: { bySegment: { writes: { attempts: 3 } } } };
+
+      expect(
+        matchesOnApiDb(retriedWrites, { edge: { hasRetry: true } }, { carries: ["reads"] }),
+      ).toBe(false);
+      expect(matchesOnApiDb(retriedWrites, { edge: { hasRetry: true } })).toBe(true);
+    });
+
+    it("asks one type to meet every clause, not each clause of some type", () => {
+      // Reads retry with a timeout and writes neither retry nor time out. Read
+      // over the whole edge, there is a retry and a missing timeout, and a rule
+      // about retries with no timeout would fire on a type that does not retry.
+      const mixed = {
+        retry: { bySegment: { reads: { attempts: 3 } } },
+        timeoutMs: { bySegment: { reads: 100 } },
+      };
+
+      expect(matchesOnApiDb(mixed, { edge: { hasRetry: true, hasTimeout: false } })).toBe(false);
+      expect(matchesOnApiDb(mixed, { edge: { hasRetry: true, hasTimeout: true } })).toBe(true);
+    });
+
+    it("says the same thing at 0× as at 1×", () => {
+      // A position of the slider is not a fact about the design, so no rate
+      // decides which types reach an edge.
+      const subject = design(CHAIN.nodes, [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { retry: { bySegment: { writes: { attempts: 3 } } } }),
+      ]);
+      const where: EdgePredicate = { edge: { hasRetry: true } };
+
+      expect(
+        matchesEdge(edgeIn(subject, "api-db"), where, contextFor(subject, 0, READS_AND_WRITES)),
+      ).toBe(true);
+    });
+
+    it("reads a share of zero as a path that no request of that type takes", () => {
+      const noWritesThisWay = {
+        share: { bySegment: { reads: 1, writes: 0 } },
+        retry: { bySegment: { writes: { attempts: 3 } } },
+      };
+
+      expect(matchesOnApiDb(noWritesThisWay, { edge: { hasRetry: true } })).toBe(false);
+    });
   });
 
   it("reaches the node at either end", () => {
@@ -543,20 +609,29 @@ describe("matchesEdge", () => {
     expect(matchesEdge(edgeIn(CHAIN, "client-api"), where, loaded)).toBe(false);
   });
 
-  it("reads an unrestricted edge as carrying every segment", () => {
+  it("reads an unrestricted edge as carrying each type that reaches it", () => {
     // The solver's own convention: absent `carries` means it carries everything,
     // so a predicate naming a segment matches — because the edge does carry it.
     expect(match("api-db", { edge: { carries: "default" } })).toBe(true);
   });
 
   it("respects an edge that does restrict itself", () => {
-    const restricted = design(CHAIN.nodes, [edge("api-db", "api", "db", { carries: ["reads"] })]);
+    const readsAndWrites: WorkloadInput = {
+      rps: 1000,
+      segments: [
+        { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
+        { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
+      ],
+    };
+    const restricted = design(CHAIN.nodes, [
+      edge("client-api", "client", "api"),
+      edge("api-db", "api", "db", { carries: ["reads"] }),
+    ]);
     const subject = edgeIn(restricted, "api-db");
+    const context = contextFor(restricted, 1, readsAndWrites);
 
-    expect(matchesEdge(subject, { edge: { carries: "reads" } }, contextFor(restricted))).toBe(true);
-    expect(matchesEdge(subject, { edge: { carries: "writes" } }, contextFor(restricted))).toBe(
-      false,
-    );
+    expect(matchesEdge(subject, { edge: { carries: "reads" } }, context)).toBe(true);
+    expect(matchesEdge(subject, { edge: { carries: "writes" } }, context)).toBe(false);
   });
 
   describe("crossesGroup", () => {
@@ -624,7 +699,10 @@ describe("carriesKind", () => {
   };
 
   const matchesKindOn = (carries: string[] | undefined, workload = READ_WRITE): boolean => {
-    const subject = design(CHAIN.nodes, [edge("api-db", "api", "db", carries ? { carries } : {})]);
+    const subject = design(CHAIN.nodes, [
+      edge("client-api", "client", "api"),
+      edge("api-db", "api", "db", carries ? { carries } : {}),
+    ]);
 
     return matchesEdge(
       edgeIn(subject, "api-db"),

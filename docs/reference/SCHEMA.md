@@ -198,6 +198,14 @@ algebra over the design in document order (`matcher.ts`), not a traversal. Phase
 declined the same widening for group nesting, on the same reasoning: untested machinery
 answering a question nobody has asked.
 
+**Reachability arrived at phase 54 (A34, A42), and it lives in the context, not in the
+matcher.** Six clauses ask about request types: `carries`, `carriesKind`, `fanout`,
+`hasRetry`, `hasTimeout` and `timeoutHeadroomMs`. They read only the types that reach the
+edge, and one type must meet all of them. `rules/reach.ts` walks from the source of each type
+over the edges whose `edgeReach` is above zero. The rule context builds it once for each
+evaluation, so the matcher stays set algebra. No rate enters the walk, so its answer is the
+same at each position of the slider.
+
 It exists because one rule could not be said without it. `cache.on-write-path` promised
 every user that "every one of those writes still reaches the datastore behind it", and
 on a cache with nothing behind it that is false — the writes reach nothing, because the

@@ -133,13 +133,19 @@ export const NodePredicate = z.object({
 });
 export type NodePredicate = z.infer<typeof NodePredicate>;
 
+/**
+ * Six clauses ask about request types: `carries`, `carriesKind`, `fanout`, `hasRetry`,
+ * `hasTimeout` and `timeoutHeadroomMs`. They read only the types that reach the edge, and one
+ * type must meet all of them. `rules/reach.ts` has the walk, and `matchesType` in
+ * `rules/predicates.ts` the reading.
+ */
 export const EdgePredicate = z.object({
   edge: z.object({
     mode: Edge.shape.mode.optional(),
-    /** Matches if the edge carries any of these segments. */
+    /** Matches if one of these segments reaches the edge. */
     carries: z.union([z.string(), z.array(z.string())]).optional(),
     /**
-     * Matches if the edge carries any segment of this kind.
+     * Matches if a segment of this kind reaches the edge.
      *
      * The kind and not the name, because `TrafficSegment.id` is an open set a
      * scenario invents: a rule spelling `carries: "write"` matches a workload
@@ -148,11 +154,7 @@ export const EdgePredicate = z.object({
      * the traffic rather than about someone's naming.
      */
     carriesKind: TrafficSegment.shape.kind.unwrap().optional(),
-    /**
-     * Scalar here, per segment on the edge. Matches if ANY segment satisfies
-     * it — there is one segment today, so this is invisible until there is
-     * not.
-     */
+    /** Scalar here, per segment on the edge: the fan-out of a segment that reaches it. */
     fanout: NumericPredicate.optional(),
     /**
      * Whether this edge puts what it calls onto the CALLER's latency budget:
@@ -171,7 +173,7 @@ export const EdgePredicate = z.object({
      */
     onCallerBudget: z.boolean().optional(),
 
-    /** "Declared for any segment", not "declared uniformly". */
+    /** Whether a segment that reaches the edge declares one. A timeout of `0` is one. */
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
@@ -220,8 +222,8 @@ export const EdgePredicate = z.object({
      * alone says it. A 50ms budget is fine or impossible depending entirely on
      * what the hop costs.
      *
-     * Per segment, matching if ANY segment's budget is inside the wire — the
-     * tightest one is the one that fails, the same reading `fanout` takes.
+     * Per segment that reaches the edge, because the tightest budget is the
+     * one that fails.
      *
      * An edge with no timeout states no headroom and matches nothing here,
      * which is correct rather than convenient: a caller that waits forever has

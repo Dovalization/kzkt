@@ -1,4 +1,5 @@
 import { toActiveSegmentKinds } from "../workload";
+import { segmentsReachingEdges } from "./reach";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -40,6 +41,14 @@ export interface RuleContext {
    */
   segmentKinds: ReadonlyMap<string, TrafficSegmentKind>;
   /**
+   * Which request types reach each edge, for every clause that asks about a type.
+   *
+   * Built once per evaluation, for the reason `nodesWithDownstream` is: it is a walk
+   * over the whole design, and the matcher asks per edge per predicate.
+   * `segmentsReachingEdges` has the walk, and why no rate enters it.
+   */
+  segmentsReaching: ReadonlyMap<string, ReadonlySet<string>>;
+  /**
    * Which nodes have something behind them, for `NodePredicate.hasDownstream`.
    *
    * Built once per evaluation, like `nodesById`, because the alternative is a
@@ -64,5 +73,6 @@ export const ruleContext = (
   components,
   nodesById: new Map(design.nodes.map((node) => [node.id, node])),
   segmentKinds: toActiveSegmentKinds(workload),
+  segmentsReaching: segmentsReachingEdges(design, components, workload),
   nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.node)),
 });
