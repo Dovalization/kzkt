@@ -430,8 +430,8 @@ export function ConflictDialog() {
           {/*
             **Two sentences for one state, which is what `reason` is for.** The
             situation is identical either way — two designs, no shared commit —
-            and "the branch moved under your work" is simply false of a
-            migration: the branch did not move, the substrate under it did.
+            and "a conflict on the branch" is simply false of a migration: the
+            branch did not move, the substrate under it did.
             Inferring which from the state would be one state meaning two
             things, so `repository-binding.ts` says which. Phase 38
             records where that lesson came from.
@@ -441,7 +441,7 @@ export function ConflictDialog() {
               <>This design&rsquo;s history was rebuilt</>
             ) : (
               <>
-                <span className="font-mono">{branch}</span> moved under your work
+                Conflict on <span className="font-mono">{branch}</span>
               </>
             )}
           </DialogTitle>
