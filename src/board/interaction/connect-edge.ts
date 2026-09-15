@@ -37,9 +37,30 @@ export interface Connection {
     side: EdgeSide | undefined;
     slot: number | undefined;
   };
-  /** The component being connected TO, which is the one that decides `mode`. */
+  /** The component being connected FROM. A queue or a stream decides `mode` — `newEdgeMode`. */
+  source: ComponentDefinition | undefined;
+  /** The component being connected TO, which decides `mode` everywhere else. */
   target: ComponentDefinition | undefined;
 }
+
+/**
+ * Whether a component hands its work over rather than waiting for it: a queue or a stream. An
+ * edge out of one is its consumer's pull, and the buffer does not wait on it. A69.
+ */
+export const handsOver = (component: ComponentDefinition | undefined): boolean =>
+  component?.archetype === "queue" || component?.archetype === "stream";
+
+/**
+ * The mode a new edge starts with.
+ *
+ * An edge out of a queue or a stream starts async, because the buffer does not wait on its
+ * consumer. Everywhere else the target decides with `inboundEdgeMode`, which is why an edge into
+ * a queue is async whoever draws it. A target that declares nothing is called synchronously.
+ */
+export const newEdgeMode = (
+  source: ComponentDefinition | undefined,
+  target: ComponentDefinition | undefined,
+): Edge["mode"] => (handsOver(source) ? "async" : (target?.inboundEdgeMode ?? "sync"));
 
 /**
  * The edge a connection adds, before anything is said about its route.
@@ -48,11 +69,11 @@ export interface Connection {
  * out which sides the router gives it, and building the same edge twice is how
  * the two drift.
  */
-export const connectedEdge = ({ edgeId, from, to, target }: Connection): Edge => ({
+export const connectedEdge = ({ edgeId, from, to, source, target }: Connection): Edge => ({
   id: edgeId,
   from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
   to: { node: to.node, ...(to.port ? { port: to.port } : {}) },
-  mode: target?.inboundEdgeMode ?? "sync",
+  mode: newEdgeMode(source, target),
   fanout: 1,
 });
 

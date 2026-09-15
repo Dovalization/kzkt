@@ -30,13 +30,20 @@ const pulledFrom: PlacementSource = { node: "client", port: "calls", side: "righ
 /** The source sits at the origin; every placement below is measured from it. */
 const SOURCE_AT = { x: 0, y: 0 };
 
-const place = (componentId: string, from: PlacementSource | undefined, at = { x: 96, y: 48 }) =>
+/** Pulled from the client, unless a test names another source. */
+const place = (
+  componentId: string,
+  from: PlacementSource | undefined,
+  at = { x: 96, y: 48 },
+  sourceId = "traffic.client",
+) =>
   placeNodeCommands({
     component: componentNamed(componentId),
     nodeId: "placed",
     edgeId: "wire",
     at,
     from,
+    source: from ? componentNamed(sourceId) : undefined,
     sourceAt: from ? SOURCE_AT : undefined,
   });
 
@@ -116,12 +123,19 @@ describe("placing a carried component", () => {
   });
 
   it("takes the edge's mode from the component being connected to", () => {
-    // A queue is written to asynchronously whatever is doing the writing, so
-    // the decision belongs to the target rather than to the source.
+    // A queue is written to asynchronously whatever is doing the writing.
     const queue = componentNamed("queue.broker");
     const [, edge] = place("queue.broker", pulledFrom);
 
     expect(queue.inboundEdgeMode).toBe("async");
+    expect(edge).toMatchObject({ edge: { mode: "async" } });
+  });
+
+  it("starts async out of a queue or a stream, whatever it places", () => {
+    // A69. A worker declares no inbound mode, so the target alone made the
+    // consumer's edge sync, and the stream waited on its consumer.
+    const [, edge] = place("compute.worker", pulledFrom, undefined, "stream.log");
+
     expect(edge).toMatchObject({ edge: { mode: "async" } });
   });
 });
@@ -190,9 +204,9 @@ describe("placing for an end lifted off an edge", () => {
  *
  * `A → B` becomes `A → N → B`. The assertions that matter are about which half
  * keeps what: an `Edge` carries mostly the CALLER's policy, and the caller has
- * not changed — while `mode` is the one field the TARGET decides, so it moves
- * the other way. Getting that backwards would silently reassign a timeout
- * somebody set for a database to a cache.
+ * not changed — while `mode` is decided by the ends, the target or a buffer at
+ * the source, so it moves the other way. Getting that backwards would silently
+ * reassign a timeout somebody set for a database to a cache.
  */
 describe("splicing a component into an edge", () => {
   const original: Edge = {
@@ -265,14 +279,26 @@ describe("splicing a component into an edge", () => {
     /*
      * The case that tells the rule apart from its opposite. A cache and a store
      * are both sync, so splicing one proves nothing — both halves come out the
-     * same whichever field they read. A QUEUE is async inbound while the store
-     * beyond it is not, so the near hop must be async and the far hop sync, and
-     * a version that read one field for both would show it here.
+     * same whichever field they read. A realtime server is async inbound and is
+     * not a buffer, while the store beyond it is sync, so the near hop must be
+     * async and the far hop sync, and a version that read one field for both
+     * would show it here.
      */
-    const [, patch, onward] = splice("queue.broker");
+    const [, patch, onward] = splice("compute.realtime");
 
     expect(patch).toMatchObject({ patch: { mode: "async" } });
     expect(onward).toMatchObject({ edge: { mode: "sync" } });
+  });
+
+  it("makes both hops async when a queue is spliced in", () => {
+    // A69. The call into the queue is async because the queue says so, and the
+    // call out of it is async because a buffer does not wait on its consumer.
+    // Until phase 54 the far hop kept the store's sync, so the queue waited on
+    // the store.
+    const [, patch, onward] = splice("queue.broker");
+
+    expect(patch).toMatchObject({ patch: { mode: "async" } });
+    expect(onward).toMatchObject({ edge: { mode: "async" } });
   });
 
   it("copies no policy onto the hop nobody has configured", () => {

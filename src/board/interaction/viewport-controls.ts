@@ -247,11 +247,13 @@ export function attachViewportControls({
     },
   ) => {
     const document = design.getState().design;
+    const source = nodeById(document, from.fromNode);
     const target = nodeById(document, to.node);
     const connection = {
       edgeId: crypto.randomUUID(),
       from: { node: from.fromNode, port: from.fromPort },
       to,
+      source: source ? components.get(source.component) : undefined,
       target: target ? components.get(target.component) : undefined,
     };
 

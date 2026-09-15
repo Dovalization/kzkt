@@ -581,6 +581,8 @@ export function Board() {
       const split = onto ? edgeById(document, onto) : undefined;
       const label = split ? `inserted ${component.name}` : `added ${component.name}`;
       const positions = resolvePositions(document);
+      const sourceNode = from ? nodeById(document, from.node) : undefined;
+      const source = sourceNode ? components.get(sourceNode.component) : undefined;
 
       designStore.getState().dispatch(
         {
@@ -608,6 +610,7 @@ export function Board() {
                   edgeId: crypto.randomUUID(),
                   at,
                   from,
+                  source,
                   sourceAt: from ? positions.get(from.node) : undefined,
                 }),
         },
@@ -617,10 +620,7 @@ export function Board() {
       // Recorded against the SOURCE archetype, so the habit transfers: what
       // somebody usually hangs off a service is the same in every design they
       // open. `component-preferences.ts` has why it is not the node id.
-      const sourceNode = from ? nodeById(designStore.getState().design, from.node) : undefined;
-      const sourceArchetype = sourceNode
-        ? components.get(sourceNode.component)?.archetype
-        : undefined;
+      const sourceArchetype = source?.archetype;
       if (sourceArchetype) recordInsertion(sourceArchetype, componentId);
 
       interaction.getState().setSelection(selectNodes([nodeId]));

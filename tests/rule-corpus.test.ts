@@ -696,6 +696,16 @@ describe("the shipped corpus", () => {
     expect(firedOn(firedAndForgotten(8), 1)).not.toContain("async.silent-loss");
   });
 
+  it("silent-loss: nothing about an edge out of a queue into a consumer that falls behind", () => {
+    // A69. The buffer holds what its consumer cannot take, so the work waits
+    // rather than goes. `queue.consumer-cannot-keep-up` says so, and this rule
+    // firing beside it would say the opposite about the same edge.
+    const found = firedOn(queueChain(3), 1);
+
+    expect(found).toContain("queue.consumer-cannot-keep-up");
+    expect(found).not.toContain("async.silent-loss");
+  });
+
   it("leaves a freshly seeded design alone", () => {
     // The first thing anyone sees. A tool that greets an empty canvas with
     // findings is a tool whose findings get ignored.

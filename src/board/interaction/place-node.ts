@@ -1,6 +1,7 @@
 import { applyCommands } from "kzkt/design/commands";
 
 import { spliceRoom } from "@/board/clearance";
+import { handsOver, newEdgeMode } from "@/board/interaction/connect-edge";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { routeAfterRelease } from "@/board/release-route";
@@ -30,6 +31,8 @@ export interface Placement {
   at: Point;
   /** The port the edge was pulled from, when the placement came from one. */
   from: PlacementSource | undefined;
+  /** The component the edge was pulled from, which decides `mode` when it is a buffer. */
+  source: ComponentDefinition | undefined;
   /** Where the source node sits, which is what the pulled side is measured against. */
   sourceAt: Point | undefined;
 }
@@ -73,6 +76,7 @@ export function placeNodeCommands({
   edgeId,
   at,
   from,
+  source,
   sourceAt,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
@@ -117,9 +121,7 @@ export function placeNodeCommands({
               id: edgeId,
               from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
               to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-              // The component just chosen is the one being connected TO, so it
-              // is the one that decides.
-              mode: component.inboundEdgeMode ?? ("sync" as const),
+              mode: newEdgeMode(source, component),
               fanout: 1,
             },
           },
@@ -148,11 +150,11 @@ export function placeNodeCommands({
  * assert that `N` inherits how `A` was configured to treat `B`, which nobody
  * said.
  *
- * `mode` is the exception and moves the other way, because it is the one field
- * the TARGET decides: `ComponentDefinition.inboundEdgeMode` is why an edge into
- * a queue is async whoever draws it. So the first half takes `N`'s mode, and the
- * second half takes the mode the original had — which `B` had decided, and `B`
- * is still there.
+ * `mode` is the exception, because the ends decide it rather than the caller —
+ * `newEdgeMode`. So the first half takes the mode its two ends give, `A` and
+ * `N`. The second half keeps the mode the original had, which `B` had decided,
+ * and `B` is still there — unless `N` is a queue or a stream, which hands work
+ * over and does not wait for it. A69.
  *
  * The second half is otherwise a fresh edge with fresh defaults. Copying the
  * caller's timeout onto it would put a number on a call nobody has made yet.
@@ -195,6 +197,8 @@ export function spliceNodeCommands({
 }: Splice): Command[] {
   const inbound = component.ports.in?.[0]?.key;
   const outbound = component.ports.out?.[0]?.key;
+  const sourceNode = design?.nodes.find((node) => node.id === edge.from.node);
+  const source = sourceNode ? components.get(sourceNode.component) : undefined;
 
   /*
    * The two cards the line joins move apart, which is N4d and P1's only
@@ -223,14 +227,14 @@ export function spliceNodeCommands({
     edgeId,
     patch: {
       to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-      mode: component.inboundEdgeMode ?? "sync",
+      mode: newEdgeMode(source, component),
     },
   };
   const onward: Edge = {
     id: onwardId,
     from: { node: nodeId, ...(outbound ? { port: outbound } : {}) },
     to: edge.to,
-    mode: edge.mode,
+    mode: handsOver(component) ? "async" : edge.mode,
     fanout: 1,
   };
 

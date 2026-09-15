@@ -90,6 +90,7 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
     edgeId: "n1",
     from: { node: "a", port: "http" },
     to: { node: "b", port: undefined, side: "left" as const, slot: undefined },
+    source: undefined,
     target: undefined,
   };
   const landed = applyCommands(d, connectCommands(connection, d, components), "x").design;

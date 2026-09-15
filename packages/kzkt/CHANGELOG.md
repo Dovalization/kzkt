@@ -16,6 +16,9 @@ rule fires on says so here, because a build can go red with no change to the des
   `networkMs` answers the finding. A price of 0 counts.
 - **A nested group counts as membership.** A node in a subnet group inside a trust zone is in
   the trust zone. The nearest group with the tag wins.
+- **`async.silent-loss` does not fire on an edge out of a queue or a stream.** The buffer
+  keeps the work that its consumer cannot take, and `queue.consumer-cannot-keep-up` names
+  that case.
 
 ### Rules that fire on more
 

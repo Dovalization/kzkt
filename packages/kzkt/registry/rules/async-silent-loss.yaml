@@ -36,15 +36,24 @@ explain: >-
 # whether the component refused it early and politely or late and hard. The two
 # rules read the same word from opposite ends of the same edge.
 #
-# No archetype bound on either end. The shape is a property of the RELATIONSHIP
-# — nobody is waiting, and the far end is turning work away — and a producer
-# writing into a saturated service it does not wait on loses the write exactly
-# as it would into a broker.
+# A bound on the FROM end, and it names what the rule leaves out: a queue or a
+# stream. An edge out of a buffer is its consumer's pull, and a consumer that
+# cannot keep up does not lose the work — the buffer holds it as backlog.
+# `queue.consumer-cannot-keep-up` names that case, and this rule firing beside
+# it would say the work is gone when it is waiting. Phase 54, A69.
+#
+# No bound on the TO end. The shape is a property of the RELATIONSHIP — nobody
+# is waiting, and the far end is turning work away — and a producer writing
+# into a saturated service it does not wait on loses the write exactly as it
+# would into a broker.
 match:
   kind: edge
   where:
     edge:
       onCallerBudget: false
+      from:
+        node:
+          archetype: [client, proxy, service, datastore, cache]
       to:
         node:
           status: [shedding, saturated]

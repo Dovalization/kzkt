@@ -33,6 +33,7 @@ const connection = (to: Partial<Connection["to"]> = {}): Connection => ({
   edgeId: "new-edge",
   from: { node: "api", port: "out" },
   to: { node: "db", port: undefined, side: undefined, slot: undefined, ...to },
+  source: REGISTRY.get("compute.app_server"),
   target: REGISTRY.get("storage.sql"),
 });
 
@@ -41,6 +42,30 @@ const connect = (to: Partial<Connection["to"]> = {}) =>
 
 const routeIn = (commands: ReturnType<typeof connectCommands>) =>
   commands.find((command) => command.op === "setEdgeRoute");
+
+describe("an edge out of a queue or a stream", () => {
+  const modeFrom = (sourceId: string, targetId: string) => {
+    const [added] = connectCommands(
+      { ...connection(), source: REGISTRY.get(sourceId), target: REGISTRY.get(targetId) },
+      design,
+      REGISTRY,
+    );
+    return added?.op === "addEdge" ? added.edge.mode : undefined;
+  };
+
+  it("starts async, because the buffer does not wait on its consumer", () => {
+    // A69. The worker declares no inbound mode, so the target alone made this
+    // edge sync, and the stream then waited on its consumer.
+    expect(modeFrom("queue.broker", "compute.worker")).toBe("async");
+    expect(modeFrom("stream.log", "compute.worker")).toBe("async");
+    expect(modeFrom("stream.topic", "compute.worker")).toBe("async");
+  });
+
+  it("leaves an edge out of anything else to its target", () => {
+    expect(modeFrom("compute.app_server", "compute.worker")).toBe("sync");
+    expect(modeFrom("compute.app_server", "queue.broker")).toBe("async");
+  });
+});
 
 describe("the port a new edge lands on", () => {
   it("keeps the port the release named, not just its side", () => {

@@ -149,7 +149,7 @@ The triage agreed the first three. The investigation gave the others.
 | 2    | A34, A42: a rule reads only the request types that reach an edge                         | done   |
 | 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | done   |
 | 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | done   |
-| 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | to do  |
+| 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | done   |
 | 6    | A26, A73: the exact multiplier, to the step of the slider                                | to do  |
 | 7    | A28: the p50 and the p99 of each request type                                            | to do  |
 | 8    | A17, A23, A25, A79: small figures at their true precision, and each state with its limit | to do  |
@@ -214,3 +214,15 @@ The triage agreed the first three. The investigation gave the others.
 - **kzkt is 0.2.0, and `packages/kzkt/CHANGELOG.md` is new.** It lists the rules that fire on
   less, the two that fire on more, and the three that report first. One type with no timeout
   now fires `sync.no-timeout-into-saturated`, which makes it one of the two.
+- **One function decides the mode of a new edge.** `newEdgeMode` in `connect-edge.ts` makes an
+  edge out of a queue or a stream async, and otherwise takes the `inboundEdgeMode` of the
+  target. A connection, a placement and a splice all call it.
+- **A splice test held the old rule.** A queue spliced into a sync call kept its far hop sync,
+  so the queue waited on the store behind it. The test now expects both hops async. A
+  realtime server takes the place of the queue as the case where the two hops differ.
+- **`async.silent-loss` stays off an edge out of a buffer, and the corpus does not move.** No
+  edge out of a queue or a stream in the corpus is async into a consumer that falls behind.
+  In the rule corpus, `queueChain(3)` now fires `queue.consumer-cannot-keep-up` alone.
+- **An edge that a design already holds keeps its mode.** So `checkout-queued` in the audit
+  still waits on its worker, and its queue still shows the latency of the worker (A40). To
+  correct it, the user sets that edge to asynchronous in the inspector.
