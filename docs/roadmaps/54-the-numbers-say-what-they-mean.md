@@ -304,3 +304,8 @@ The triage agreed the first three. The investigation gave the others.
   halves. The rounding has a test. The position of the "fixed" label has only the browser
   check, because no unit test renders the entries of the header. The other 14 observations
   each have a test that failed before their step.
+- **The copy pass kept the words on the board and changed the rule titles.** The summary, the
+  header, the state row, the rows of "What breaks first?" and the "fixed" label stay as built. The three new rules take
+  shorter titles, in the words of an engineer on call. They are "No consumer behind this
+  queue", "Autoscaler maxed out, still saturated" and "Traffic shares over 100%". The
+  report-first mechanism and the three warnings stay as decided.

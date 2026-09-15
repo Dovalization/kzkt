@@ -2,7 +2,7 @@ schema: sdc/rule@1
 id: traffic.shares-over-100
 severity: warn
 introducedIn: "0.2.0"
-title: Outbound shares add up to more than all of the traffic
+title: Traffic shares over 100%
 
 message: >-
   The shares that this node's outgoing edges declare for one request type add
