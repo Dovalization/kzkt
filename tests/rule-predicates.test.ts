@@ -371,9 +371,8 @@ describe("matchesNode", () => {
   });
 
   describe("inGroup", () => {
-    // Direct-membership only, per `toGroup`'s own doc comment — none of
-    // these fixtures nest a group inside another, so that boundary is not
-    // what is under test here.
+    // None of these fixtures nest one group inside another. `crossesGroup`
+    // below covers nesting, through the same walk.
     const grouped: Design = {
       ...CHAIN,
       groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
@@ -685,6 +684,54 @@ describe("matchesEdge", () => {
 
     it("does not match when neither endpoint belongs to any group", () => {
       expect(match("api-db", { edge: { crossesGroup: "deployment" } })).toBe(false);
+    });
+
+    const crossesTrustZone = (groups: Design["groups"]): boolean => {
+      const grouped: Design = { ...CHAIN, ...(groups ? { groups } : {}) };
+
+      return matchesEdge(
+        edgeIn(grouped, "api-db"),
+        { edge: { crossesGroup: "trust_zone" } },
+        contextFor(grouped),
+      );
+    };
+
+    it("counts a node in a group that a tagged group lists as a child", () => {
+      // A11: the store sits in a subnet, and the subnet sits in the trust zone
+      // of the service that calls it.
+      expect(
+        crossesTrustZone([
+          { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["api", "subnet"] },
+          { id: "subnet", label: "Data subnet", tags: ["logical"], children: ["db"] },
+        ]),
+      ).toBe(false);
+    });
+
+    it("counts a node in a nested group that names its parent", () => {
+      expect(
+        crossesTrustZone([
+          { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["api"] },
+          { id: "subnet", label: "Subnet", tags: ["logical"], children: ["db"], parent: "vpc" },
+        ]),
+      ).toBe(false);
+    });
+
+    it("takes the nearest tagged group, so a zone inside a zone is a boundary", () => {
+      expect(
+        crossesTrustZone([
+          { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["api", "vault"] },
+          { id: "vault", label: "Vault", tags: ["trust_zone"], children: ["db"], parent: "vpc" },
+        ]),
+      ).toBe(true);
+    });
+
+    it("stops at a cycle of groups", () => {
+      expect(
+        crossesTrustZone([
+          { id: "left", label: "Left", tags: ["logical"], children: ["db", "right"] },
+          { id: "right", label: "Right", tags: ["logical"], children: ["left"] },
+        ]),
+      ).toBe(false);
     });
   });
 });

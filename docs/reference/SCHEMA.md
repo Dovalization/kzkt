@@ -206,6 +206,10 @@ over the edges whose `edgeReach` is above zero. The rule context builds it once 
 evaluation, so the matcher stays set algebra. No rate enters the walk, so its answer is the
 same at each position of the slider.
 
+**Group nesting arrived at phase 54 too (A11).** A node is in the nearest group with the tag
+that holds it, directly or through nested groups. `network.cross-zone-sync-call` asked the
+question that Phase 6 waited for.
+
 It exists because one rule could not be said without it. `cache.on-write-path` promised
 every user that "every one of those writes still reaches the datastore behind it", and
 on a cache with nothing behind it that is false — the writes reach nothing, because the

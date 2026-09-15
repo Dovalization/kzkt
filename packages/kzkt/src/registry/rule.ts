@@ -178,6 +178,11 @@ export const EdgePredicate = z.object({
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
     /**
+     * Whether the edge prices its hop: `networkMs` present. A hop priced at `0` is
+     * priced, because the user said that it is free.
+     */
+    hasNetworkTime: z.boolean().optional(),
+    /**
      * Matches if the edge's two endpoints are on opposite sides of a group
      * carrying this tag — one has it (through a group it belongs to), the
      * other does not, or they belong to different groups that both carry it.

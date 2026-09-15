@@ -1016,6 +1016,27 @@ describe("what the rules deliberately do not say", () => {
 
     expect(firedOn(untagged, 0)).not.toContain("network.cross-zone-sync-call");
   });
+
+  it("cross-zone-sync-call: nothing once the hop has a price", () => {
+    // A19. The first repair the explain names records a fact rather than
+    // changing the design, and a hop priced at zero is still a stated price.
+    const pricedAt = (networkMs: number): Design => ({
+      ...design(
+        [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-downstream", "api", "downstream", { networkMs }),
+        ],
+      ),
+      groups: [
+        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
+        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+      ],
+    });
+
+    expect(firedOn(pricedAt(30), 0)).not.toContain("network.cross-zone-sync-call");
+    expect(firedOn(pricedAt(0), 0)).not.toContain("network.cross-zone-sync-call");
+  });
 });
 
 /**

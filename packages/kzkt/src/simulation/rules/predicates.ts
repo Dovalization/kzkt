@@ -103,18 +103,35 @@ const matchesParams = (
   });
 
 /**
- * Direct membership only — a node inside a group nested in a trust zone is
- * not treated as being in the trust zone.
+ * The nearest group carrying this tag that holds the node, directly or through a nested group.
  *
- * Settled at the Phase 6 gate, once group authoring actually existed to
- * decide it against: Phase 6's decision table keeps this
- * direct-membership-only on purpose, even though authoring can now set
- * `parent` and nest one group inside another. A transitive walk stays
- * unwritten until a rule actually needs to ask that question, rather than
- * being untested machinery answering one nobody has asked yet.
+ * Nested groups count (A11): a store in a subnet group inside a trust zone is in the trust zone.
+ * Phase 6 kept this to direct membership "until a rule actually needs to ask that question", and
+ * `network.cross-zone-sync-call` asks it. The NEAREST tagged group wins, because a trust zone
+ * inside a trust zone is a boundary of its own.
+ *
+ * A group holds a nested group in `children`, or the nested group names it in `parent`, and
+ * `setGroup` accepts both, so the walk reads both. The visited set stops a cycle.
  */
-const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefined =>
-  groups.find((group) => group.tags.includes(tag) && group.children.includes(nodeId))?.id;
+const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefined => {
+  const visited = new Set<string>();
+  const holdersOf = (memberId: string): Group[] => {
+    const parentId = groups.find((group) => group.id === memberId)?.parent;
+    return groups.filter((group) => group.children.includes(memberId) || group.id === parentId);
+  };
+  const nearest = (memberIds: readonly string[]): string | undefined => {
+    const holders = memberIds.flatMap(holdersOf).filter((group) => !visited.has(group.id));
+    if (holders.length === 0) return undefined;
+
+    holders.forEach((group) => visited.add(group.id));
+    return (
+      holders.find((group) => group.tags.includes(tag))?.id ??
+      nearest(holders.map((group) => group.id))
+    );
+  };
+
+  return nearest([nodeId]);
+};
 
 export const matchesNode = (
   node: NodeInstance,
@@ -235,6 +252,7 @@ export const matchesEdge = (
     // The solver's own predicate, not a second reading of the same two fields.
     ifStated(where.onCallerBudget, (want) => isWaitEligible(edge) === want) &&
     ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
+    ifStated(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     ifStated(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
     ifStated(

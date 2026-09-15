@@ -427,13 +427,13 @@ describe("probe G: where a developer expects a warning", () => {
 });
 
 describe("probe G: where a developer expects no warning", () => {
-  it.fails("A19: a crossing whose hop has a price", () => {
+  it("A19: a crossing whose hop has a price", () => {
     const pricedCrossing = withGroups(quietPair({ networkMs: 2, timeoutMs: 200 }), TRUST_ZONES);
 
     expect(firedRuleIds(pricedCrossing)).not.toContain("network.cross-zone-sync-call");
   });
 
-  it.fails("A11: a store in a subnet group inside the trust zone of its caller", () => {
+  it("A11: a store in a subnet group inside the trust zone of its caller", () => {
     const nestedTrustZone = withGroups(quietPair(), [
       { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["client", "app", "subnet"] },
       { id: "subnet", label: "Data subnet", tags: ["logical"], children: ["store"], parent: "vpc" },

@@ -147,7 +147,7 @@ The triage agreed the first three. The investigation gave the others.
 | 0    | The record, and the roadmap row                                                          | done   |
 | 1    | Probes R and G become tests, with each gap marked as a failure that the suite expects    | done   |
 | 2    | A34, A42: a rule reads only the request types that reach an edge                         | done   |
-| 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | to do  |
+| 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | done   |
 | 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | to do  |
 | 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | to do  |
 | 6    | A26, A73: the exact multiplier, to the step of the slider                                | to do  |
@@ -190,3 +190,12 @@ The triage agreed the first three. The investigation gave the others.
   `cache.on-write-path` on option R, which is gone at all three.
 - **Option R is a testbed now.** `home-feed-fan-out-on-read.design.yaml` is the head of the
   `fan-out-on-read` branch in `Dovalization/kzkt-audit`, as the audit sized it.
+- **A node is in the nearest tagged group that holds it.** The walk reads `children` and
+  `parent`, and a visited set stops a cycle. The nearest group wins, so a trust zone inside a
+  trust zone is still a boundary.
+- **`hasNetworkTime` is a new edge clause.** It asks whether `networkMs` is present. A hop
+  priced at 0 ms counts, because the user said that the hop is free.
+- **The filler loses one subject, from A19.** Its edge from the API gateway to Web crosses
+  from the Edge zone into the Internal network, and it declares `networkMs: 1`. The three
+  edges from the client state no price, and they still fire. The filler has no nested group,
+  so A11 moves nothing in the corpus.
