@@ -177,9 +177,9 @@ the reset stays and the dialog stays open.
   asked for a pass. The lead sentence names the repository's branch before the sha, and
   the figures say "Taking theirs, at this traffic". The uncommitted sentence says why a
   commit comes first, and the backup dialog offers "Keep it here" beside push and delete. The
-  title is "Conflict on main": the word people know, on the branch it is about. "Delete it"
-  asks for the branch name first, the way the branch list's trash does, because the loss is
-  the same. The
+  title is "Conflict on main": the word people know, on the branch it is about.
+- **"Delete it" asks for the branch name first**, the way the branch list's trash does. The
+  loss is the same: a commit that exists in one browser and nowhere else. The
   side names stay "theirs" and "mine", which are git's.
 - **The 2-second wait in `tests/perf/measure.ts` is gone.** The open measures at 25 and
   100 nodes ran on the production build with no wait. They opened the design after the
