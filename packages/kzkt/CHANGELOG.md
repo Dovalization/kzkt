@@ -40,6 +40,12 @@ version, they count under `failOn`. Each one is a warning.
 - `traffic.shares-over-100`: the shares that a node's edges declare for one request type add
   up to more than 100%.
 
+### The solve
+
+- **`system.bySegment` gives the p50 and the p99 of each request type**, at the entry nodes
+  where the type enters. The headline pair takes each maximum on its own, so its p50 and its
+  p99 can come from two types. No number moves.
+
 ### The traffic sweep
 
 - **`breakingPointsAlongLadder` searches to the step of the traffic slider.** It solves the

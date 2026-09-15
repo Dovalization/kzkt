@@ -868,6 +868,50 @@ describe("reads and partitions", () => {
   });
 });
 
+describe("the pair of each request type", () => {
+  /*
+   * A28. The headline takes each quantile's maximum over the types on its own,
+   * so its p50 and its p99 can belong to two different types. `bySegment` is
+   * each type's own pair, which a header that names the type has to show.
+   */
+  const readsAndWrites: WorkloadInput = {
+    rps: 1000,
+    segments: [
+      { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
+      { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
+    ],
+  };
+  const cached: Design = {
+    schema: "sdc/design@1",
+    title: "Cached",
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "cache", component: "cache.redis", replicas: 2 },
+      { id: "db", component: "storage.nosql", replicas: 3 },
+    ],
+    edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+  };
+  const result = solve(
+    { design: cached, workload: readsAndWrites, registryVersion: "test", trafficFactor: 1 },
+    components,
+  );
+
+  it("gives each type its own pair", () => {
+    const { reads, writes } = result.system.bySegment;
+
+    // A write passes the cache, so even its median pays the store. Most reads
+    // never leave the cache.
+    expect(writes?.p50 ?? 0).toBeGreaterThan(reads?.p50 ?? Infinity);
+  });
+
+  it("keeps the headline as the maximum over the types, when each type enters at one node", () => {
+    const pairs = Object.values(result.system.bySegment);
+
+    expect(Math.max(...pairs.map((pair) => pair.p99))).toBe(result.system.p99);
+    expect(Math.max(...pairs.map((pair) => pair.p50))).toBe(result.system.p50);
+  });
+});
+
 describe("the headline availability", () => {
   it("is the walked failure at the entry, not hop-counted shedding", () => {
     // One entry, one segment: the system's error rate IS the client's — the

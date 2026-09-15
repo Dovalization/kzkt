@@ -151,7 +151,7 @@ The triage agreed the first three. The investigation gave the others.
 | 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | done   |
 | 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | done   |
 | 6    | A26, A73: the exact multiplier, to the step of the slider                                | done   |
-| 7    | A28: the p50 and the p99 of each request type                                            | to do  |
+| 7    | A28: the p50 and the p99 of each request type                                            | done   |
 | 8    | A17, A23, A25, A79: small figures at their true precision, and each state with its limit | to do  |
 | 9    | The browser check, and the D3.1 and D3.3 journeys                                        | to do  |
 
@@ -252,3 +252,17 @@ The triage agreed the first three. The investigation gave the others.
   first break.
 - **The D3.1 journey holds.** It reads both numbers from the summary. The first is below the
   second, and the second is the first tick on the slider.
+- **The solve publishes the pair of each type.** `system.bySegment` holds the p50 and the p99
+  of each request type, at the entry nodes where the type enters. The headline pair takes each
+  maximum on its own, so it can put the p99 of one type beside the p50 of another. No number
+  moves.
+- **The header shows the pair of the slowest type, and names it.** The name comes from the
+  workload in the app, because a solve carries ids and no language (invariant 10). With one
+  type, the header names none.
+- **The traffic panel lists the pair of each type**, under "What breaks first?", when there
+  are two types or more.
+- **Two SLO fixtures needed the new field.** `slo.test.ts` builds `system` by hand in two
+  places. The field is required, because each `SolveResult` comes from `solve()`.
+  `MODEL.md` §5 lists the field in its table of the headline.
+- **The D3.3 journey holds.** It finds a p50 and a p99 in the header, and the name of the
+  type, on `checkout-sync`.

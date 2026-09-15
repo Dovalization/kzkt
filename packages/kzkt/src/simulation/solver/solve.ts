@@ -285,6 +285,24 @@ const systemMetrics = (
     ),
   );
 
+  // Each type's own pair, where it enters, so a surface that names one type
+  // shows one path rather than one type's tail beside another's median.
+  const bySegment = Object.fromEntries(
+    [...new Set([...entries.values()].flatMap((rates) => [...rates.keys()]))].map((segmentId) => {
+      const entersAt = entryIds.filter((nodeId) => entries.get(nodeId)?.has(segmentId) ?? false);
+      const worstAt = (byNodeSegment: ReadonlyMap<string, SegmentRates>): number =>
+        Math.max(
+          0,
+          ...entersAt.map((nodeId) => ratesAt(byNodeSegment, nodeId).get(segmentId) ?? 0),
+        );
+
+      return [
+        segmentId,
+        { p50: worstAt(latencyP50ByNodeSegment), p99: worstAt(latencyByNodeSegment) },
+      ];
+    }),
+  );
+
   // The chance a request that ENTERED the system ultimately failed — the
   // walked failure rate at each entry point, weighted by how much traffic
   // enters there. The same quantity the node panel calls `errorRate`, at the
@@ -321,6 +339,7 @@ const systemMetrics = (
     p50,
     p95,
     p99,
+    bySegment,
     errorRate,
     availability: 1 - errorRate,
     costUnits,

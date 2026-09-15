@@ -14,6 +14,7 @@ import { AutoLayoutControl } from "./auto-layout-control";
 import { BoardSettings } from "./board-settings";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
+import { requestTypeLatencies } from "./request-type-latency";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { SweepTransport } from "./sweep-transport";
 import { TrafficControl } from "./traffic-control";
@@ -50,6 +51,14 @@ export function TrafficBar() {
   const solution = useSolution();
   const { design, workload } = useSolveInput();
   const isMeasurable = carriesItsTraffic(design, workload);
+
+  // One type's pair, so the p50 and the p99 describe one path (A28). Named only
+  // when a second type could be confused with it.
+  const latencies = requestTypeLatencies(solution.system, workload);
+  const slowest = latencies[0];
+  const slowestName = latencies.length > 1 ? slowest?.label : undefined;
+  const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
+  const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
 
   const { setRunning } = interaction.getState();
   const flowLabel = isRunning ? "Freeze the flow animation" : "Animate the flow";
@@ -138,10 +147,17 @@ export function TrafficBar() {
             whether the figure is about a node or about the system. */}
         <span className="flex items-center gap-1.5">
           <Timer aria-hidden className="size-3.5" />
-          p99{" "}
-          <LiveFigure width={7}>
-            {isMeasurable ? formatLatency(solution.system.p99) : NOTHING_MEASURED}
-          </LiveFigure>
+          {slowestName && (
+            <span className="text-foreground" title="The request type with the slowest p99">
+              {slowestName}
+            </span>
+          )}
+          <span>
+            p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
+          </span>
+          <span>
+            p99 <LiveFigure width={7}>{p99Text}</LiveFigure>
+          </span>
         </span>
         {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the

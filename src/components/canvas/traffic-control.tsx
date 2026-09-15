@@ -19,6 +19,7 @@ import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
 import { WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
+import { RequestTypeLatencies } from "./request-type-latency";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
 import type { SegmentEntryRate } from "kzkt/simulation/workload";
@@ -139,6 +140,8 @@ export function TrafficControl() {
               setIsOpen(false);
             }}
           />
+
+          <RequestTypeLatencies />
 
           {/* Disabled rather than absent on a scenario: the header says why, and
             the same widget shows the position it would if you could drag it. */}

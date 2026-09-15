@@ -100,6 +100,16 @@ export interface SolveResult {
     p50: number;
     p95: number;
     p99: number;
+    /**
+     * The p50 and the p99 of each request type, at the entry nodes where it
+     * enters — the maximum over them when a type enters at more than one.
+     *
+     * The headline pair above takes each quantile's maximum over the types on
+     * its own, so its p50 and its p99 can come from two different types. This is
+     * the pair of ONE type, which is what a header that names the type has to
+     * show (A28). No number above moves.
+     */
+    bySegment: Record<string, { p50: number; p99: number }>;
     errorRate: number;
     availability: number;
     /**

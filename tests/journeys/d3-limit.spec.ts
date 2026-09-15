@@ -78,11 +78,12 @@ test("D3.1: the traffic that the design holds is below the traffic where it give
 });
 
 test("D3.3: the header gives the median as well as the tail", async ({ page }) => {
-  test.fail(true, "A28: the header shows one p99, and no p50 or latency for a request type");
   const header = page.locator("header.traffic-bar");
 
   await expect(header.getByText(/^p99 /)).toBeVisible();
   await expect(header.getByText(/^p50 /)).toBeVisible({ timeout: 3_000 });
+  // Checkout and order status: two types, so the header names the one it shows.
+  await expect(header.getByTitle("The request type with the slowest p99")).toBeVisible();
 });
 
 test("D3.4: a node shows the calculation behind its figures", async ({ page }) => {
