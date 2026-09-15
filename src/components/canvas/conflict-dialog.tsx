@@ -8,9 +8,11 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
+import { GitBranch } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
+  DestructiveDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -290,15 +292,32 @@ export function ConflictDialog() {
             >
               Keep it here
             </Button>
-            <Button
-              variant="outline"
-              disabled={isWorking}
-              onClick={() => {
+            {/*
+              The same guard as the branch list's trash, because it is the same
+              loss: a commit that exists in one browser and nowhere else.
+            */}
+            <DestructiveDialog
+              trigger={
+                <Button variant="outline" disabled={isWorking}>
+                  Delete it
+                </Button>
+              }
+              title="Delete this branch?"
+              subject={{ icon: <GitBranch aria-hidden className="size-4" />, name: kept }}
+              consequences={
+                <>
+                  The commit only <span className="font-mono">{kept}</span> has goes with it. This
+                  branch is in this browser only, so there is nowhere else to remove it from and
+                  nowhere to get it back.
+                </>
+              }
+              confirmPhrase={kept}
+              confirmLabel="Delete branch"
+              pendingLabel="Deleting…"
+              onConfirm={() => {
                 onDeleteKept(kept);
               }}
-            >
-              Delete it
-            </Button>
+            />
             <Button
               disabled={isWorking}
               onClick={() => {
