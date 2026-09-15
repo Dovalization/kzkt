@@ -22,8 +22,9 @@ import type { SolveAnswer, SolveAsk, SolveReply } from "./solve-protocol";
  * before.
  *
  * Each caller gets its own worker rather than sharing one, deliberately: a
- * nine-rung ladder on a large design is a quarter of a second, and behind it
- * on one thread the live answer would wait its turn.
+ * ladder on a large design is a quarter of a second or more — nine rungs, then
+ * the steps between two of them — and behind it on one thread the live answer
+ * would wait its turn.
  */
 
 /** `false` on the server and in jsdom, where every answer is computed inline. */

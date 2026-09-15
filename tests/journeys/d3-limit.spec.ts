@@ -63,14 +63,18 @@ test("D3.1: the board names the nodes that give way, and the multiple of the tra
 test("D3.1: the traffic that the design holds is below the traffic where it gives way", async ({
   page,
 }) => {
-  test.fail(true, 'A26: "Holds to N×" names the rung where the design gives way');
   await askWhatBreaksFirst(page);
 
   const [firstBreak = ""] = await breakingPointNames(page);
-  const summary = (await page.getByText(/^Holds to [\d.]+×$/).textContent()) ?? "";
-  const holdsTo = Number.parseFloat(summary.replace("Holds to ", ""));
+  const summary =
+    (await page.getByText(/^Holds to [\d.]+×, gives way at [\d.]+×$/).textContent()) ?? "";
+  const [, holdsTo = "", givesWayAt = ""] =
+    /^Holds to ([\d.]+)×, gives way at ([\d.]+)×$/.exec(summary) ?? [];
 
-  expect(holdsTo).toBeLessThan(Number.parseFloat(firstBreak));
+  expect(Number.parseFloat(holdsTo)).toBeLessThan(Number.parseFloat(givesWayAt));
+  expect(Number.parseFloat(givesWayAt)).toBe(Number.parseFloat(firstBreak));
+  // A position the slider can take, not a rung of the coarse ladder.
+  expect(Number.parseFloat(givesWayAt) % 0.25).toBe(0);
 });
 
 test("D3.3: the header gives the median as well as the tail", async ({ page }) => {

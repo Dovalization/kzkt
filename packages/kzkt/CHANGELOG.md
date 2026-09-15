@@ -40,6 +40,13 @@ version, they count under `failOn`. Each one is a warning.
 - `traffic.shares-over-100`: the shares that a node's edges declare for one request type add
   up to more than 100%.
 
+### The traffic sweep
+
+- **`breakingPointsAlongLadder` searches to the step of the traffic slider.** It solves the
+  nine rungs, then each step of `TRAFFIC_STEP` (0.25) between a rung where a node gives way
+  and the rung below it. A breaking point is a traffic level that the sweep solved, never an
+  interpolation between two.
+
 ### The rule language
 
 - `introducedIn` on a rule names the version that added it.

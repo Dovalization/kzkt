@@ -38,8 +38,8 @@ import { useSolveWorker } from "./use-solve-worker";
  * answer in a per-selection panel — and the vacancy closed when the inspector
  * started following the selection.
  *
- * **Still behind an ask.** The button was never a performance gate: the whole
- * nine-rung ladder costs about three milliseconds. It is the pull half of
+ * **Still behind an ask.** The button was never a performance gate: on a small
+ * design the whole ladder costs a few milliseconds. It is the pull half of
  * ADR-033, "an advisory must not nag" — the rules push what they
  * noticed, this and `BlastRadius` answer when asked. Making it live would make
  * it a third thing volunteering an opinion.
@@ -227,6 +227,17 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
 
   const broken = new Set(points.map((point) => point.nodeId));
 
+  // The position one step below the first break is solved, and everything coped
+  // there — `breakingPointsAlongLadder` searched the whole interval below it.
+  const firstBreak = points[0]?.atTrafficFactor;
+  const holdsTo = (firstBreak ?? 0) - sliderStep;
+  const summary =
+    firstBreak === undefined
+      ? `Nothing gives way up to ${formatFactor(ceiling)}`
+      : holdsTo > 0
+        ? `Holds to ${formatFactor(holdsTo)}, gives way at ${formatFactor(firstBreak)}`
+        : `Gives way at ${formatFactor(firstBreak)}`;
+
   // A client is a source, never a bottleneck — its own caveat says so — so
   // listing one as holding is a row that could never have said anything else.
   const holding = design.nodes.filter(
@@ -269,11 +280,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground">
-          {points.length > 0
-            ? `Holds to ${formatFactor(points[0]?.atTrafficFactor ?? 0)}`
-            : `Nothing gives way up to ${formatFactor(ceiling)}`}
-        </span>
+        <span className="text-sm text-muted-foreground">{summary}</span>
 
         <Button variant="ghost" size="sm" disabled={isSweeping} onClick={play}>
           {isSweeping ? "Running…" : "▶ Play"}

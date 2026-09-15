@@ -13,9 +13,10 @@ import type { SolveInput, SolveResult } from "kzkt/simulation/output";
  * What crosses the worker boundary, and what the worker does with it.
  *
  * Two kinds of question, one thread: the live answer the board draws, and the
- * nine-rung ladder headroom asks for. The ladder is one request rather than
- * nine because its answer — which node gives way first — is a fact about the
- * whole ladder, and nine replies would make the caller reassemble it.
+ * ladder headroom asks for. The ladder is one request rather than one per solve
+ * because its answer — which node gives way first, and at which step — is a fact
+ * about the whole ladder, and a reply per solve would make the caller reassemble
+ * it.
  *
  * `answer` is here rather than in the worker file so the stand-in a test plays
  * the worker with replies with exactly what the worker would: the worker is

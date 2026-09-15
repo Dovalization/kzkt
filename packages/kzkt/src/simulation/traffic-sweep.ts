@@ -15,29 +15,38 @@ import type { SolveInput, SolveResult } from "kzkt/simulation/output";
  */
 
 /**
- * The traffic levels the sweep actually solves.
+ * The traffic levels the coarse pass solves.
  *
- * Every rung is solved, and only rungs are ever reported — a tool that says
- * "gives way at 4×" when it checked 2× and 4× is claiming a precision it does
- * not have. That is why this is not powers of two: doubling makes every answer
- * a factor-of-two interval, and "somewhere between 2× and 4×" is not the
- * ordering the question asks for.
+ * Not powers of two: doubling makes every answer a factor-of-two interval, and
+ * "somewhere between 2× and 4×" is not the ordering the question asks for. The
+ * rungs find the INTERVAL where a node gives way, and `breakingPointsAlongLadder`
+ * then solves each slider step inside it, so an answer is a position the user can
+ * put the slider on — never an interpolation between two solves.
  *
  * Bounded by the traffic slider's own maximum, so every answer is somewhere the
  * user can actually go and check.
  */
 export const TRAFFIC_LADDER: readonly number[] = [1, 1.5, 2, 3, 4, 6, 8, 12, 16];
 
+/**
+ * The traffic slider's step, and so the precision of every breaking point.
+ *
+ * "Holds to 6×" on a design that gave way at 5× claimed a rung more than the
+ * model found (A26, A73). Searched to this step, a breaking point is a position
+ * the slider can take exactly (A78).
+ */
+export const TRAFFIC_STEP = 0.25;
+
 /** `idle` is a node nothing reaches, not a node coping. Neither is a problem. */
 const COPING: readonly NodeStatus[] = ["idle", "healthy"];
 
 export interface BreakingPoint {
   nodeId: string;
-  /** The first rung at which it stopped coping. Always a rung that was solved. */
+  /** The first traffic level at which it stopped coping. Always one that was solved. */
   atTrafficFactor: number;
   /** What it became there. */
   status: NodeStatus;
-  /** How full it was at that rung — the tie-break, and worth showing. */
+  /** How full it was at that level — the tie-break, and worth showing. */
   utilisation: number;
 }
 
@@ -91,18 +100,38 @@ export const breakingPoints = (
 /** A solve's input with the slider left out: the ladder supplies its own. */
 export type LadderInput = Omit<SolveInput, "trafficFactor">;
 
+/** The slider positions strictly between two rungs, one step apart. */
+const stepsBetween = (below: number, rung: number): number[] => {
+  const count = Math.max(0, Math.round((rung - below) / TRAFFIC_STEP) - 1);
+  return [...Array(count).keys()].map((index) => below + (index + 1) * TRAFFIC_STEP);
+};
+
 /**
- * `breakingPoints` over every rung of `TRAFFIC_LADDER`, solved here. The one
- * function both the main thread and the solve worker run for a ladder, so the
- * two cannot answer differently.
+ * `breakingPoints` to the slider's step: every rung of `TRAFFIC_LADDER`, then every step
+ * between a rung where a node first gives way and the rung below it. The one function both
+ * the main thread and the solve worker run for a ladder, so the two cannot answer
+ * differently.
+ *
+ * Only the intervals where something gives way are searched, which is at most 55 extra
+ * solves and usually a handful. A node that gives way between two rungs and recovers by the
+ * upper one — an upstream starting to shed can do that — stays invisible, as it was on the
+ * rungs alone.
  */
 export const breakingPointsAlongLadder = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
-): BreakingPoint[] =>
-  breakingPoints(
-    TRAFFIC_LADDER.map((trafficFactor) => ({
-      trafficFactor,
-      solution: solve({ ...input, trafficFactor }, { components }),
-    })),
+): BreakingPoint[] => {
+  const solveAt = (trafficFactor: number) => ({
+    trafficFactor,
+    solution: solve({ ...input, trafficFactor }, { components }),
+  });
+  const rungs = TRAFFIC_LADDER.map(solveAt);
+  const rungsWhereSomethingBreaks = new Set(
+    breakingPoints(rungs).map((point) => point.atTrafficFactor),
   );
+  const between = TRAFFIC_LADDER.flatMap((rung, index) =>
+    rungsWhereSomethingBreaks.has(rung) ? stepsBetween(TRAFFIC_LADDER[index - 1] ?? 0, rung) : [],
+  ).map(solveAt);
+
+  return breakingPoints([...rungs, ...between]);
+};

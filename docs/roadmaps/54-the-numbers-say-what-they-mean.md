@@ -150,7 +150,7 @@ The triage agreed the first three. The investigation gave the others.
 | 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | done   |
 | 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | done   |
 | 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | done   |
-| 6    | A26, A73: the exact multiplier, to the step of the slider                                | to do  |
+| 6    | A26, A73: the exact multiplier, to the step of the slider                                | done   |
 | 7    | A28: the p50 and the p99 of each request type                                            | to do  |
 | 8    | A17, A23, A25, A79: small figures at their true precision, and each state with its limit | to do  |
 | 9    | The browser check, and the D3.1 and D3.3 journeys                                        | to do  |
@@ -226,3 +226,29 @@ The triage agreed the first three. The investigation gave the others.
 - **An edge that a design already holds keeps its mode.** So `checkout-queued` in the audit
   still waits on its worker, and its queue still shows the latency of the worker (A40). To
   correct it, the user sets that edge to asynchronous in the inspector.
+- **The search solves the steps between two rungs, and only where a node gives way.**
+  `breakingPointsAlongLadder` solves the nine rungs, then each step of 0.25 between a rung
+  where a node first gives way and the rung below it. `breakingPoints` reads all the solves
+  together, so each node gets the first step where it stopped coping.
+- **The rungs overclaimed on more than the audit's designs.** On the bench tree of 25 nodes,
+  the rungs said 3× and the search finds 2.25×. On twenty workers at 500 rps each, the rungs
+  said 6× and the search finds 5×.
+- **The extra solves cost 20% to 45%.** The search added 3 to 5 solves on the bench trees,
+  and the ladder runs in the solve worker. The median of five runs:
+
+  | Nodes | Rungs only | Rungs and steps |
+  | ----- | ---------- | --------------- |
+  | 25    | 11 ms      | 13 ms           |
+  | 100   | 35 ms      | 48 ms           |
+  | 250   | 92 ms      | 134 ms          |
+
+- **The summary names both numbers:** "Holds to 4.75×, gives way at 5×". The first number is
+  one step below the first break, and the search solved it. When the first break is the first
+  step, the summary says "Gives way at 0.25×".
+- **The step belongs to the package now.** `TRAFFIC_STEP` in `traffic-sweep.ts` is also the
+  step of the slider in `traffic-control.tsx`, so the two cannot disagree.
+- **A node that gives way and recovers between two rungs is still invisible.** An upstream
+  that starts to shed can do that. The search reads only the intervals where the rungs saw a
+  first break.
+- **The D3.1 journey holds.** It reads both numbers from the summary. The first is below the
+  second, and the second is the first tick on the slider.

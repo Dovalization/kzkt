@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import {
   readWriteSegmentsFrom,
   toSegmentEntryRates,
@@ -22,8 +23,11 @@ import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
 import type { SegmentEntryRate } from "kzkt/simulation/workload";
 
-/** Where the slider can go. 8x is the milestone's own saturation case. */
-const TRAFFIC = { min: 0, max: 16, step: 0.25 };
+/**
+ * Where the slider can go. 8x is the milestone's own saturation case. The step is the
+ * package's, because a breaking point is searched to it.
+ */
+const TRAFFIC = { min: 0, max: 16, step: TRAFFIC_STEP };
 
 const formatFactor = (factor: number) => `${factor.toFixed(2).replace(/\.?0+$/, "")}x`;
 

@@ -1,6 +1,11 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { breakingPoints, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
+import {
+  breakingPoints,
+  breakingPointsAlongLadder,
+  TRAFFIC_LADDER,
+  TRAFFIC_STEP,
+} from "kzkt/simulation/traffic-sweep";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -186,5 +191,43 @@ describe("breakingPoints", () => {
     );
 
     expect(shuffled).toEqual(forwards);
+  });
+});
+
+describe("breakingPointsAlongLadder", () => {
+  const along = (subject: Design) =>
+    breakingPointsAlongLadder(
+      { design: subject, workload: createDefaultWorkload("client"), registryVersion: "test" },
+      REGISTRY,
+    );
+
+  /** Twenty workers at 500 rps each hold 10,000 — five times the default 2,000, exactly. */
+  const WORKERS = design(
+    [CLIENT, { id: "worker", component: "compute.worker", replicas: 20 }],
+    [edge("client-worker", "client", "worker")],
+  );
+
+  it("finds the step between two rungs where a node gives way", () => {
+    // A26, A73. The rungs either side are 4 and 6, and the fleet runs out at 5.
+    const [worker] = along(WORKERS);
+
+    expect(worker?.nodeId).toBe("worker");
+    expect(worker?.atTrafficFactor).toBe(5);
+  });
+
+  it("reports only positions the slider can take", () => {
+    along(CHAIN).forEach((point) => {
+      expect(point.atTrafficFactor % TRAFFIC_STEP).toBe(0);
+      expect(point.atTrafficFactor).toBeLessThanOrEqual(16);
+    });
+  });
+
+  it("never reports a node later than the rungs alone do", () => {
+    const onRungs = sweep(CHAIN);
+
+    along(CHAIN).forEach((point) => {
+      const rung = onRungs.find((each) => each.nodeId === point.nodeId);
+      expect(point.atTrafficFactor).toBeLessThanOrEqual(rung?.atTrafficFactor ?? Infinity);
+    });
   });
 });
