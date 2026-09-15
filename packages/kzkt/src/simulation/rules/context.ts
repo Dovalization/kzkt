@@ -1,7 +1,7 @@
 import { toActiveSegmentKinds } from "../workload";
-import { segmentsReachingEdges } from "./reach";
+import { outgoingEdgesByNode, segmentReach } from "./reach";
 
-import type { Design, NodeInstance } from "kzkt/design/design";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
 import type { TrafficSegmentKind, WorkloadInput } from "kzkt/simulation/workload";
@@ -45,9 +45,13 @@ export interface RuleContext {
    *
    * Built once per evaluation, for the reason `nodesWithDownstream` is: it is a walk
    * over the whole design, and the matcher asks per edge per predicate.
-   * `segmentsReachingEdges` has the walk, and why no rate enters it.
+   * `segmentReach` has the walk, and why no rate enters it.
    */
   segmentsReaching: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The same walk, read at the nodes: which types arrive at each one. */
+  segmentsArriving: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Every edge, grouped by the node it leaves, for `declaredOutboundShare`. */
+  outgoingEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
    * Which nodes have something behind them, for `NodePredicate.hasDownstream`.
    *
@@ -67,12 +71,18 @@ export const ruleContext = (
   solution: SolveResult,
   components: ReadonlyMap<string, ComponentDefinition>,
   workload: WorkloadInput,
-): RuleContext => ({
-  design,
-  solution,
-  components,
-  nodesById: new Map(design.nodes.map((node) => [node.id, node])),
-  segmentKinds: toActiveSegmentKinds(workload),
-  segmentsReaching: segmentsReachingEdges(design, components, workload),
-  nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.node)),
-});
+): RuleContext => {
+  const reach = segmentReach(design, components, workload);
+
+  return {
+    design,
+    solution,
+    components,
+    nodesById: new Map(design.nodes.map((node) => [node.id, node])),
+    segmentKinds: toActiveSegmentKinds(workload),
+    segmentsReaching: reach.byEdge,
+    segmentsArriving: reach.byNode,
+    outgoingEdges: outgoingEdgesByNode(design),
+    nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.node)),
+  };
+};

@@ -833,3 +833,109 @@ describe("onCallerBudget", () => {
     expect(matches({ mode: "async", awaited: false }, false)).toBe(true);
   });
 });
+
+describe("receivesTraffic", () => {
+  const withQueues = design(
+    [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "api", component: "compute.app_server", replicas: 6 },
+      { id: "q", component: "queue.broker", replicas: 2 },
+      { id: "stray", component: "queue.broker", replicas: 2 },
+    ],
+    [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
+  );
+  const receives = (id: string, trafficFactor = 1): boolean =>
+    matchesNode(
+      nodeIn(withQueues, id),
+      { node: { receivesTraffic: true } },
+      contextFor(withQueues, trafficFactor),
+    );
+
+  it("is true of a node that an edge carrying traffic lands on", () => {
+    expect(receives("q")).toBe(true);
+  });
+
+  it("is true of the node a type enters at", () => {
+    expect(receives("client")).toBe(true);
+  });
+
+  it("is false of a node that nothing reaches", () => {
+    expect(receives("stray")).toBe(false);
+  });
+
+  it("does not move with the slider", () => {
+    // A queue with no consumer is `idle` at 0×, and it still has no consumer.
+    expect(receives("q", 0)).toBe(true);
+  });
+});
+
+describe("atAutoscaleCeiling", () => {
+  const withPolicy = (maxReplicas: number): Design =>
+    design(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1, autoscale: { maxReplicas } },
+      ],
+      [edge("client-api", "client", "api")],
+    );
+  const atCeiling = (subject: Design, trafficFactor: number): boolean =>
+    matchesNode(
+      nodeIn(subject, "api"),
+      { node: { atAutoscaleCeiling: true } },
+      contextFor(subject, trafficFactor),
+    );
+
+  it("is true of a fleet that grew to its ceiling", () => {
+    expect(atCeiling(withPolicy(2), 8)).toBe(true);
+  });
+
+  it("is false of a fleet with room above it", () => {
+    expect(atCeiling(withPolicy(40), 1)).toBe(false);
+  });
+
+  it("is false of a fixed fleet, however loaded", () => {
+    // `CHAIN` declares no policy. A fixed fleet is `scale.fixed-fleet-saturated`'s.
+    expect(atCeiling(CHAIN, 8)).toBe(false);
+  });
+});
+
+describe("declaredOutboundShare", () => {
+  const branched = (orders?: number, ledger?: number, fromClient = true): Design =>
+    design(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "orders", component: "storage.sql", replicas: 2 },
+        { id: "ledger", component: "storage.sql", replicas: 2 },
+      ],
+      [
+        ...(fromClient ? [edge("client-api", "client", "api")] : []),
+        edge("api-orders", "api", "orders", orders === undefined ? {} : { share: orders }),
+        edge("api-ledger", "api", "ledger", ledger === undefined ? {} : { share: ledger }),
+      ],
+    );
+  const shareOfApi = (
+    subject: Design,
+    where: NonNullable<NodePredicate["node"]["declaredOutboundShare"]>,
+  ): boolean =>
+    matchesNode(
+      nodeIn(subject, "api"),
+      { node: { declaredOutboundShare: where } },
+      contextFor(subject),
+    );
+
+  it("sums the shares that a node's edges declare", () => {
+    expect(shareOfApi(branched(0.8, 0.8), { gt: 1.5 })).toBe(true);
+    expect(shareOfApi(branched(0.8, 0.2), { lte: 1 })).toBe(true);
+  });
+
+  it("counts nothing for an edge that declares no share", () => {
+    // Two children at the default are a request that calls both, not a split.
+    expect(shareOfApi(branched(), { eq: 0 })).toBe(true);
+    expect(shareOfApi(branched(0.8), { eq: 0.8 })).toBe(true);
+  });
+
+  it("matches nothing on a node that no type reaches", () => {
+    expect(shareOfApi(branched(0.8, 0.8, false), { gte: 0 })).toBe(false);
+  });
+});

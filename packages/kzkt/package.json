@@ -1,6 +1,6 @@
 {
   "name": "kzkt",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "description": "The KZKT engine: the solver, the rule matcher, the registry schema and the design format.",
   "license": "Apache-2.0",

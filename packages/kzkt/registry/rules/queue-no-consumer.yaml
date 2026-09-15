@@ -1,0 +1,37 @@
+schema: sdc/rule@1
+id: queue.no-consumer
+severity: warn
+introducedIn: "0.2.0"
+title: Nothing takes work off this buffer
+
+message: >-
+  Work arrives at this buffer and nothing reads it. A queue holds that work
+  until it is full and then refuses the publisher. A topic with no subscriber
+  drops each message as it arrives.
+
+explain: >-
+  A buffer is half of a handover, and this one has no second half. The board
+  reads it as healthy, because the model charges a buffer for accepting a
+  message and it accepts every one — the consumer that would fall behind does
+  not exist, so nothing ever looks behind.
+  What happens in production depends on the kind of buffer. A queue grows
+  until it reaches its depth, and then it refuses the publisher. A stream
+  keeps its log for as long as retention allows, and nobody reads it. A topic
+  with no subscriber delivers to no one, so each message is gone the moment it
+  is published.
+  The model has no clock, so it cannot say how long a queue takes to fill —
+  only that it will. Connect the consumer, or remove the buffer if nothing is
+  meant to read it. A log that another system reads, outside this design, is a
+  real design: draw that reader as a node, and the finding goes.
+
+# `receivesTraffic` rather than a status. A queue nobody consumes reads
+# `healthy` at 2% — the observation this rule exists for (A12) — and at 0× it
+# reads `idle`, while it still has no consumer. The walk behind the clause does
+# not read a rate, so the finding holds still when the slider moves.
+match:
+  kind: node
+  where:
+    node:
+      archetype: [queue, stream]
+      hasDownstream: false
+      receivesTraffic: true

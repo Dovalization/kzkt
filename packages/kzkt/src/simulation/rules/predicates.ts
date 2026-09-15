@@ -133,6 +133,25 @@ const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefin
   return nearest([nodeId]);
 };
 
+/**
+ * `NodePredicate.declaredOutboundShare`: the largest sum, over the types that arrive at this node,
+ * of the shares that its outgoing edges declare for one type. Absent when no type arrives, so it
+ * matches nothing.
+ */
+const declaredOutboundShare = (nodeId: string, context: RuleContext): number | undefined => {
+  const arriving = [...(context.segmentsArriving.get(nodeId) ?? [])];
+  if (arriving.length === 0) return undefined;
+
+  const outgoing = context.outgoingEdges.get(nodeId) ?? [];
+  return Math.max(
+    ...arriving.map((segmentId) =>
+      outgoing
+        .filter((edge) => context.segmentsReaching.get(edge.id)?.has(segmentId) ?? false)
+        .reduce((sum, edge) => sum + (forSegment<number>(edge.share, segmentId) ?? 0), 0),
+    ),
+  );
+};
+
 export const matchesNode = (
   node: NodeInstance,
   predicate: NodePredicate,
@@ -169,7 +188,21 @@ export const matchesNode = (
     ifStated(where.hasDownstream, (want) => context.nodesWithDownstream.has(node.id) === want) &&
     // The document's own answer, for the same reason: a policy to grow is
     // something a design states, not something a solve derives.
-    ifStated(where.autoscales, (want) => (node.autoscale !== undefined) === want)
+    ifStated(where.autoscales, (want) => (node.autoscale !== undefined) === want) &&
+    ifStated(
+      where.receivesTraffic,
+      (want) => (context.segmentsArriving.get(node.id)?.size ?? 0) > 0 === want,
+    ) &&
+    ifStated(
+      where.atAutoscaleCeiling,
+      (want) =>
+        (node.autoscale !== undefined &&
+          state !== undefined &&
+          state.replicas >= node.autoscale.maxReplicas) === want,
+    ) &&
+    ifStated(where.declaredOutboundShare, (want) =>
+      matchesPredicate(declaredOutboundShare(node.id, context), want),
+    )
   );
 };
 

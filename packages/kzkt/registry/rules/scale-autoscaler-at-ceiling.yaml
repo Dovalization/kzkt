@@ -1,0 +1,39 @@
+schema: sdc/rule@1
+id: scale.autoscaler-at-ceiling
+severity: warn
+introducedIn: "0.2.0"
+title: Saturated at its autoscaling ceiling
+
+message: >-
+  This fleet grows with load, it has grown as far as its ceiling allows, and it
+  still cannot serve what arrives. The traffic above the ceiling is refused.
+
+explain: >-
+  An autoscaler answers a spike by adding replicas up to `maxReplicas`, and
+  past that it is a fixed fleet again. The difference is that the design says
+  it grows, so the reading looks safe when it is not — which is why
+  `NodeInstance.autoscale` calls a fleet pinned at its limit a finding, and why
+  a red status alone was not enough to say so.
+  Two repairs, and which is right is a fact about your platform rather than
+  about the model. If the ceiling is lower than what your platform is actually
+  configured for, raise it here to match. If the ceiling is a budget, the
+  refused traffic is the price of that budget, and the board is showing you
+  what it costs at this load — make each replica do more, or send it less.
+
+# The partner of `scale.fixed-fleet-saturated`, which matches `autoscales:
+# false`. No archetype list here: a policy to grow is something the design
+# states, so a store that declares one is held to it.
+match:
+  kind: node
+  where:
+    node:
+      status: [saturated, shedding]
+      atAutoscaleCeiling: true
+
+# The status is a last-pass reading at an unsettled solve, the same reasoning
+# `scale.fixed-fleet-saturated` applies to its own.
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-settling
+  - solve.sync-cycle-latency-unbounded

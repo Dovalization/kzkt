@@ -6,30 +6,45 @@ import type { Design, Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
+/** Every edge, grouped by the node it leaves. */
+export const outgoingEdgesByNode = (design: Design): ReadonlyMap<string, readonly Edge[]> =>
+  design.edges.reduce<Map<string, Edge[]>>(
+    (bySource, edge) =>
+      bySource.set(edge.from.node, [...(bySource.get(edge.from.node) ?? []), edge]),
+    new Map(),
+  );
+
+export interface SegmentReach {
+  /** The types that reach each edge. An edge that no type reaches is absent. */
+  byEdge: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The types that arrive at each node, the types it is the source of included. */
+  byNode: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
 /**
- * Which request types reach each edge: some of their requests take it, at any traffic.
+ * Which request types reach each edge and each node: some of their requests get there, at any
+ * traffic.
  *
  * A walk from the source of each type, over the edges whose `edgeReach` is above zero. That is the
  * solver's own fraction — `carries`, `share` and the misses of a cache — so a rule and the solve
  * cannot disagree about which path a type takes. No rate enters it, so a rule says the same thing
  * at 0× as at 16×: a position of the slider is not a fact about the design.
  *
- * A type parked at a rate of zero reaches nothing, as `toActiveSegmentKinds` decides. An edge that
- * no type reaches is absent from the map.
+ * A type parked at a rate of zero reaches nothing, as `toActiveSegmentKinds` decides.
  */
-export const segmentsReachingEdges = (
+export const segmentReach = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   workload: WorkloadInput,
-): ReadonlyMap<string, ReadonlySet<string>> => {
+): SegmentReach => {
   const designIndex = buildDesignIndex(design, components, toWriteSegmentIds(workload));
   const activeSegmentKinds = toActiveSegmentKinds(workload);
-  const outgoingEdges = design.edges.reduce<Map<string, Edge[]>>(
-    (bySource, edge) =>
-      bySource.set(edge.from.node, [...(bySource.get(edge.from.node) ?? []), edge]),
-    new Map(),
-  );
-  const reaching = new Map<string, Set<string>>();
+  const outgoingEdges = outgoingEdgesByNode(design);
+  const byEdge = new Map<string, Set<string>>();
+  const byNode = new Map<string, Set<string>>();
+  const arrive = (arrivals: Map<string, Set<string>>, id: string, segmentId: string): void => {
+    arrivals.set(id, (arrivals.get(id) ?? new Set()).add(segmentId));
+  };
 
   workload.segments
     .filter(
@@ -38,6 +53,7 @@ export const segmentsReachingEdges = (
     .forEach((segment) => {
       const isWriteSegment = designIndex.writeSegmentIds.has(segment.id);
       const visited = new Set([segment.source]);
+      arrive(byNode, segment.source, segment.id);
 
       const visit = (nodeId: string): void => {
         const source = designIndex.nodes.get(nodeId);
@@ -52,10 +68,11 @@ export const segmentsReachingEdges = (
           );
           if (reach <= 0) return;
 
-          reaching.set(edge.id, (reaching.get(edge.id) ?? new Set()).add(segment.id));
+          arrive(byEdge, edge.id, segment.id);
           if (visited.has(edge.to.node)) return;
 
           visited.add(edge.to.node);
+          arrive(byNode, edge.to.node, segment.id);
           visit(edge.to.node);
         });
       };
@@ -63,5 +80,5 @@ export const segmentsReachingEdges = (
       visit(segment.source);
     });
 
-  return reaching;
+  return { byEdge, byNode };
 };

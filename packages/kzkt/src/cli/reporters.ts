@@ -46,6 +46,11 @@ export interface Report {
   /** Files that could not be read or did not hold together. */
   rejected: readonly { file: string; reason: string }[];
   versions: ReportVersions;
+  /**
+   * Rules that are new in this version of the engine: reported, and not counted against
+   * `failOn` until the next version. Absent means none. `Rule.introducedIn`.
+   */
+  reportOnly?: readonly string[];
 }
 
 /**
@@ -86,6 +91,15 @@ export const annotations = (
   return finding.subjects.map((subject) => ({ ...shared, line: lineNumber(subject, positions) }));
 };
 
+/**
+ * What a finding from a rule new in this version says after its message, in every format — so a
+ * green build that reports a warning explains itself.
+ */
+const reportOnlyNote = (report: Report, ruleId: string): string =>
+  (report.reportOnly ?? []).includes(ruleId)
+    ? ` — new in kzkt ${report.versions.engine}, reported and not blocking`
+    : "";
+
 // ── human ──
 
 const SEVERITY_MARK: Record<Severity, string> = {
@@ -103,6 +117,7 @@ export const humanReport = (report: Report): string => {
     ...report.annotations.map(
       (each) =>
         `  ${SEVERITY_MARK[each.severity]}  ${at(each)}  ${each.message} (${each.ruleId})` +
+        reportOnlyNote(report, each.ruleId) +
         (each.profile === undefined ? "" : `  [${each.profile}]`),
     ),
   ];
@@ -142,6 +157,7 @@ export const githubReport = (report: Report): string =>
       ].join(",");
       const body =
         `${each.message} (${each.ruleId})` +
+        reportOnlyNote(report, each.ruleId) +
         (each.profile === undefined ? "" : ` [profile: ${each.profile}]`);
       // Actions treats a raw newline as the end of the command.
       return `::${GITHUB_LEVEL[each.severity]} ${where}::${body.replaceAll("\n", "%0A")}`;
@@ -202,9 +218,9 @@ export const sarifReport = (report: Report): string => {
             level: SARIF_LEVEL[each.severity],
             message: {
               text:
-                each.profile === undefined
-                  ? each.message
-                  : `${each.message} [profile: ${each.profile}]`,
+                each.message +
+                reportOnlyNote(report, each.ruleId) +
+                (each.profile === undefined ? "" : ` [profile: ${each.profile}]`),
             },
             locations: [
               {
@@ -236,6 +252,7 @@ export const toReport = (
   outcomes: readonly CheckResult[],
   positionsFor: (designPath: string) => PositionMap | undefined,
   versions: ReportVersions,
+  reportOnly: readonly string[] = [],
 ): Report => ({
   annotations: outcomes.flatMap((outcome) =>
     outcome.kind !== "checked"
@@ -257,4 +274,5 @@ export const toReport = (
     outcome.kind === "checked" ? [] : [{ file: outcome.design.designPath, reason: outcome.reason }],
   ),
   versions,
+  reportOnly,
 });

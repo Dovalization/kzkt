@@ -358,6 +358,70 @@ const R_PROBES: RuleProbe[] = [
     nearMiss: saturatingPair({ timeoutMs: 100 }, 9000),
     nearMissLabel: "a timeout",
   },
+  {
+    ruleId: "queue.no-consumer",
+    fires: {
+      design: design(
+        [
+          node("client", "traffic.client"),
+          node("app", "compute.app_server", 4),
+          node("queue", "queue.broker", 2),
+        ],
+        [edge("client", "app"), edge("app", "queue", { mode: "async" })],
+      ),
+      workload: reads(1000),
+    },
+    nearMiss: queueInFront(8),
+    nearMissLabel: "workers behind it",
+  },
+  {
+    ruleId: "scale.autoscaler-at-ceiling",
+    fires: withParams(storeBehindApp("storage.nosql", reads(12_000), 8), "app", {
+      replicas: 1,
+      autoscale: { maxReplicas: 2 },
+    }),
+    nearMiss: withParams(storeBehindApp("storage.nosql", reads(12_000), 8), "app", {
+      replicas: 1,
+      autoscale: { maxReplicas: 40 },
+    }),
+    nearMissLabel: "a ceiling of 40",
+  },
+  {
+    ruleId: "traffic.shares-over-100",
+    fires: {
+      design: design(
+        [
+          node("client", "traffic.client"),
+          node("app", "compute.app_server", 4),
+          node("orders", "storage.sql", 2),
+          node("ledger", "storage.sql", 2),
+        ],
+        [
+          edge("client", "app"),
+          edge("app", "orders", { share: 0.8 }),
+          edge("app", "ledger", { share: 0.8 }),
+        ],
+      ),
+      workload: reads(1000),
+    },
+    nearMiss: {
+      design: design(
+        [
+          node("client", "traffic.client"),
+          node("app", "compute.app_server", 4),
+          node("orders", "storage.sql", 2),
+          node("ledger", "storage.sql", 2),
+        ],
+        [
+          edge("client", "app"),
+          edge("app", "orders", { share: 0.8 }),
+          edge("app", "ledger", { share: 0.2 }),
+        ],
+      ),
+      workload: reads(1000),
+    },
+    nearMissLabel: "a split of 80% and 20%",
+  },
 ];
 
 describe("probe R: each rule fires where it should, and stays silent in its near miss", () => {
@@ -379,7 +443,7 @@ describe("probe R: each rule fires where it should, and stays silent in its near
 });
 
 describe("probe G: where a developer expects a warning", () => {
-  it.fails("A12: a queue that nothing consumes", () => {
+  it("A12: a queue that nothing consumes", () => {
     const queueWithNoConsumer: Harness = {
       design: design(
         [
@@ -395,7 +459,7 @@ describe("probe G: where a developer expects a warning", () => {
     expect(firedRuleIds(queueWithNoConsumer)).toContain("queue.no-consumer");
   });
 
-  it.fails("A20: an autoscaler at its ceiling that still saturates", () => {
+  it("A20: an autoscaler at its ceiling that still saturates", () => {
     const pinnedAutoscaler = withParams(storeBehindApp("storage.nosql", reads(12_000), 8), "app", {
       replicas: 1,
       autoscale: { maxReplicas: 2 },
@@ -404,7 +468,7 @@ describe("probe G: where a developer expects a warning", () => {
     expect(firedRuleIds(pinnedAutoscaler)).toContain("scale.autoscaler-at-ceiling");
   });
 
-  it.fails("A20: two branches whose shares sum to 160%", () => {
+  it("A20: two branches whose shares sum to 160%", () => {
     const branchedWithShares: Harness = {
       design: design(
         [

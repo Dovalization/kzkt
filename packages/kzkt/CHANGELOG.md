@@ -1,0 +1,44 @@
+# Changes to kzkt
+
+What each version changes, for a team that gates on `kzkt check`. A version that changes what a
+rule fires on says so here, because a build can go red with no change to the design.
+
+## 0.2.0
+
+### Rules that fire on less
+
+- **A rule reads only the request types that reach an edge.** Six clauses ask about request
+  types: `carries`, `carriesKind`, `fanout`, `hasRetry`, `hasTimeout` and `timeoutHeadroomMs`.
+  They read only the types that reach the edge now, and one type must meet all of them. So
+  `cache.on-write-path` no longer fires on an edge that no write reaches. The walk reads no
+  rate, so the answer is the same at each position of the traffic slider.
+- **`network.cross-zone-sync-call` stops when the hop has a price.** An edge that declares
+  `networkMs` answers the finding. A price of 0 counts.
+- **A nested group counts as membership.** A node in a subnet group inside a trust zone is in
+  the trust zone. The nearest group with the tag wins.
+
+### Rules that fire on more
+
+The two rules below already block, so their changes count under `failOn` in 0.2.0.
+
+- **`retry.without-timeout` fires when one request type retries with no timeout.** Before
+  0.2.0, a timeout on any type silenced it, a type that never reached the edge included.
+- **`sync.no-timeout-into-saturated` fires when one request type has no timeout.** Before
+  0.2.0, a timeout on any type silenced it.
+
+### New rules, reported and not blocking in 0.2.0
+
+These three rules report their findings in 0.2.0 and do not fail `kzkt check`. From the next
+version, they count under `failOn`. Each one is a warning.
+
+- `queue.no-consumer`: work arrives at a queue or a stream, and nothing reads it.
+- `scale.autoscaler-at-ceiling`: a fleet that grows with load is at its ceiling, and it still
+  saturates.
+- `traffic.shares-over-100`: the shares that a node's edges declare for one request type add
+  up to more than 100%.
+
+### The rule language
+
+- `introducedIn` on a rule names the version that added it.
+- Three node clauses: `receivesTraffic`, `atAutoscaleCeiling` and `declaredOutboundShare`.
+- One edge clause: `hasNetworkTime`.

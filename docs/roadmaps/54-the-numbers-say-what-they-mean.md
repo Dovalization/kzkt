@@ -148,7 +148,7 @@ The triage agreed the first three. The investigation gave the others.
 | 1    | Probes R and G become tests, with each gap marked as a failure that the suite expects    | done   |
 | 2    | A34, A42: a rule reads only the request types that reach an edge                         | done   |
 | 3    | A11, A19: a nested group counts, and a priced hop clears the cross-zone warning          | done   |
-| 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | to do  |
+| 4    | A12, A20: three new rules, which report first, and kzkt 0.2.0                            | done   |
 | 5    | A40, A69: a new edge out of a queue or a stream starts asynchronous                      | to do  |
 | 6    | A26, A73: the exact multiplier, to the step of the slider                                | to do  |
 | 7    | A28: the p50 and the p99 of each request type                                            | to do  |
@@ -199,3 +199,18 @@ The triage agreed the first three. The investigation gave the others.
   from the Edge zone into the Internal network, and it declares `networkMs: 1`. The three
   edges from the client state no price, and they still fire. The filler has no nested group,
   so A11 moves nothing in the corpus.
+- **The three new rules fire on probe G, and on nothing in the corpus.** The four starters,
+  the four audit designs and option W give the same findings before and after, at 0×, 1× and
+  4×.
+- **The queue rule reads the walk, not a status.** At 0× a queue with no consumer is `idle`,
+  and it still has no consumer. The walk behind the clauses about types already knows which
+  nodes a type reaches, so `receivesTraffic` reads that walk.
+- **A rule names the version that added it.** `introducedIn` on each new rule is 0.2.0.
+  `kzkt check` reports their findings with "new in kzkt 0.2.0, reported and not blocking", and
+  does not count them against `failOn`. The next version counts them with no edit.
+- **The shares rule needs a margin, so its limit is 1.0001 and not 1 exactly.** A split of
+  70%, 10% and 20% comes to a little more than 1 in floating point. The inspector shows it as
+  100%, so it must not fire.
+- **kzkt is 0.2.0, and `packages/kzkt/CHANGELOG.md` is new.** It lists the rules that fire on
+  less, the two that fire on more, and the three that report first. One type with no timeout
+  now fires `sync.no-timeout-into-saturated`, which makes it one of the two.

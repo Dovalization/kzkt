@@ -129,6 +129,35 @@ export const NodePredicate = z.object({
      * scope-competitor-replication §2.
      */
     autoscales: z.boolean().optional(),
+
+    /**
+     * Whether some request type arrives at this node: it is the source of a type, or an edge
+     * that a type reaches lands on it.
+     *
+     * The walk behind the clauses about types (`rules/reach.ts`), so the slider does not change
+     * the answer. Beside `hasDownstream: false` it names a buffer that work reaches and nothing
+     * leaves. A12.
+     */
+    receivesTraffic: z.boolean().optional(),
+
+    /**
+     * Whether a fleet with a policy to grow settled at its ceiling: `autoscale` present, and
+     * the settled replicas at `maxReplicas`.
+     *
+     * Solved state, unlike `autoscales` beside it. The policy is a fact the document states,
+     * and where the fleet settled is a fact the solve derives. A20.
+     */
+    atAutoscaleCeiling: z.boolean().optional(),
+
+    /**
+     * The largest sum, over the request types that arrive here, of the shares that the
+     * outgoing edges DECLARE for one type.
+     *
+     * Declared only, because an undeclared share is 1 and two children at 1 are the normal
+     * case: each request calls both. Two declared shares of 80% are a split that adds up to
+     * 160%. A20.
+     */
+    declaredOutboundShare: NumericPredicate.optional(),
   }),
 });
 export type NodePredicate = z.infer<typeof NodePredicate>;
@@ -391,6 +420,12 @@ export const Rule = SchemaFileBase.extend({
   match: Matcher,
   /** Suppress when another rule already fired — avoids nagging pile-ups. */
   supersededBy: z.array(z.string()).optional(),
+  /**
+   * The kzkt version that added this rule. `kzkt check` reports a rule in the version that
+   * adds it and does not block on it, so a team sees a new rule for one release before it can
+   * fail their build. The next version blocks on it with no edit.
+   */
+  introducedIn: z.string().optional(),
   /** Absent means this finding has no fix a contributor could author yet —
    *  see Phase 12 for which rules do and why the rest don't. */
   fix: Fix.optional(),

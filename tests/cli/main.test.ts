@@ -148,6 +148,58 @@ describe("kzkt check, configured", () => {
     expect(written()).toContain("(retry.without-timeout)");
   });
 
+  it("reports a rule that is new in this version, and does not fail on it", () => {
+    // `Rule.introducedIn`, and pinned to 0.2.0 on purpose: once the version moves
+    // on, `queue.no-consumer` blocks, and this test fails at the exit code until
+    // it says so.
+    const unreadQueue = [
+      "schema: sdc/design@5",
+      "title: A queue that nothing reads",
+      "nodes:",
+      "  client:",
+      "    component: traffic.client",
+      "    replicas: 1",
+      "  api:",
+      "    component: compute.app_server",
+      "    replicas: 2",
+      "  queue:",
+      "    component: queue.broker",
+      "    replicas: 2",
+      "edges:",
+      "  client-api:",
+      "    from:",
+      "      node: client",
+      "    to:",
+      "      node: api",
+      "    mode: sync",
+      "    fanout: 1",
+      "  api-queue:",
+      "    from:",
+      "      node: api",
+      "    to:",
+      "      node: queue",
+      "    mode: async",
+      "    fanout: 1",
+      "workload:",
+      "  rps: 500",
+      "  segments:",
+      "    reads:",
+      "      label: Reads",
+      "      source: client",
+      "      rate:",
+      "        share: 1",
+      "",
+    ].join("\n");
+    const directory = join(sandbox.repo, "infra/queue/kzkt");
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "queue.design.yaml"), unreadQueue, "utf8");
+
+    expect(run(["check", "--fail-on=warn", "--format=human"], write)).toBe(OK);
+    expect(written()).toContain(
+      "(queue.no-consumer) — new in kzkt 0.2.0, reported and not blocking",
+    );
+  });
+
   it("refuses an ignored rule id no rule declares", () => {
     // A typo'd suppression that appears to work is how a gate stops gating.
     plant("checkout.fan-out", "infra/checkout/kzkt");

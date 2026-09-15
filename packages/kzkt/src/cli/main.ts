@@ -40,7 +40,7 @@ const FOUND = 1;
 /** The tool could not do its job: bad flags, unreadable path, a newer format. */
 const UNUSABLE = 2;
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 const USAGE = `kzkt ${VERSION}
 
@@ -260,11 +260,13 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
     });
   });
 
-  const report = toReport(outcomes, (path) => positions.get(path), {
-    engine: VERSION,
-    registry: REGISTRY_VERSION,
-    rules: RULES_VERSION,
-  });
+  const reportOnly = RULES.filter((rule) => rule.introducedIn === VERSION).map((rule) => rule.id);
+  const report = toReport(
+    outcomes,
+    (path) => positions.get(path),
+    { engine: VERSION, registry: REGISTRY_VERSION, rules: RULES_VERSION },
+    reportOnly,
+  );
 
   write(formatReport(report, format));
 
@@ -273,9 +275,15 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
   const blocking = BLOCKS_AT[failOn];
   const isBlocking =
     report.rejected.length > 0 ||
-    // Ignored rules are still REPORTED — a team turns the gate on, sees
-    // everything, and blocks only on what they agreed to block on.
-    report.annotations.some((each) => blocking.has(each.severity) && !ignored.has(each.ruleId));
+    // Ignored rules, and rules new in this version, are still REPORTED — a team
+    // turns the gate on, sees everything, and blocks only on what they agreed to
+    // block on. `Rule.introducedIn`.
+    report.annotations.some(
+      (each) =>
+        blocking.has(each.severity) &&
+        !ignored.has(each.ruleId) &&
+        !reportOnly.includes(each.ruleId),
+    );
 
   return isBlocking ? FOUND : OK;
 };

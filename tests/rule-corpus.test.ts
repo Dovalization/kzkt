@@ -591,11 +591,75 @@ const CASES: RuleCase[] = [
       trafficFactor: 1,
     },
   },
+  {
+    /*
+     * A12. A queue that work reaches and nothing reads is `healthy` on the
+     * board — it is charged only for accepting a message — so nothing said a
+     * word while its backlog grew. The repair is the consumer the design left
+     * out.
+     */
+    ruleId: "queue.no-consumer",
+    repair: "give the queue a consumer",
+    trips: {
+      design: design(
+        [CLIENT, api(8), { id: "q", component: "queue.broker", replicas: 2 }],
+        [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
+      ),
+      trafficFactor: 1,
+    },
+    repaired: { design: queueChain(8), trafficFactor: 1 },
+  },
+  {
+    /*
+     * A20. The chain `scale.fixed-fleet-saturated` repairs by declaring a policy
+     * to grow, here with a ceiling too low for the load. The repair is the
+     * ceiling the policy was meant to have.
+     */
+    ruleId: "scale.autoscaler-at-ceiling",
+    repair: "raise the ceiling to what the platform is configured for",
+    trips: {
+      design: {
+        ...chain(1, 8),
+        nodes: chain(1, 8).nodes.map((node) =>
+          node.id === "api" ? { ...node, autoscale: { maxReplicas: 2 } } : node,
+        ),
+      },
+      trafficFactor: 8,
+    },
+    repaired: { design: autoscaledChain(1, 8), trafficFactor: 8 },
+  },
+  {
+    // A20. Two declared shares meant as a split, adding up to 160%.
+    ruleId: "traffic.shares-over-100",
+    repair: "bring the declared split down to 100%",
+    trips: {
+      design: design(
+        [CLIENT, api(6), { ...sqlStore(2), id: "orders" }, { ...sqlStore(2), id: "ledger" }],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-orders", "api", "orders", { share: 0.8 }),
+          edge("api-ledger", "api", "ledger", { share: 0.8 }),
+        ],
+      ),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: design(
+        [CLIENT, api(6), { ...sqlStore(2), id: "orders" }, { ...sqlStore(2), id: "ledger" }],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-orders", "api", "orders", { share: 0.8 }),
+          edge("api-ledger", "api", "ledger", { share: 0.2 }),
+        ],
+      ),
+      trafficFactor: 1,
+    },
+  },
 ];
 
 describe("the shipped corpus", () => {
-  it("ships nineteen rules, not sixty", () => {
-    expect(RULES).toHaveLength(19);
+  it("ships twenty-two rules, not sixty", () => {
+    expect(RULES).toHaveLength(22);
   });
 
   it("tests every rule it ships", () => {
