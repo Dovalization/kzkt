@@ -414,7 +414,10 @@ export const Rule = SchemaFileBase.extend({
   schema: z.literal("sdc/rule@1"),
   severity: Severity,
   title: z.string(),
-  /** Shown when the user asks why. Should teach, not scold. */
+  /**
+   * Shown when the user asks why. Should teach, not scold. A line break starts a new paragraph,
+   * which in a folded YAML block is a blank line, and the issues panel shows each one on its own.
+   */
   explain: z.string(),
   message: z.string(),
   match: Matcher,

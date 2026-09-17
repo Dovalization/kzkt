@@ -1,26 +1,25 @@
 schema: sdc/rule@1
 id: ownership.crosses-into-datastore
 severity: warn
-title: Reaching across an ownership boundary into a datastore
+title: Another team's datastore, called directly
 
 message: >-
-  This edge crosses into a datastore a different team owns, with nothing of
-  theirs in between to own the contract.
+  This edge reaches straight into a datastore that another team owns, with no
+  service of theirs in between to own the contract.
 
 explain: >-
-  A datastore's schema is an implementation detail to everyone except the
-  team that runs it — which is exactly what a service in front of it is for:
-  it is the thing that can change a column or a key shape without asking
-  permission, because nothing outside the team talks to the table directly.
-  An edge that crosses an ownership boundary and lands on the store anyway
-  has skipped that service, and skipped whatever validation, auth or rate
-  limiting it would have applied on the way in.
+  This edge crosses an ownership boundary and lands on a datastore that another
+  team owns, with no service of theirs in front of it.
 
-  This is a judgement the design records, not one the solver checks —
-  nothing here reasons about schemas or access control, only about a tag
-  someone chose to write down, the same honesty `spof.replicas-share-deployment`
-  already owes its own `deployment` tag. The finding is only as true as the
-  tag is.
+  A schema belongs to its team only while nothing outside the team reads it
+  directly. This call skips the service that would own the contract, and the
+  validation, auth and rate limits that service would apply.
+
+  Call the owning team's service instead. If one team owns both, put them in
+  the same ownership group.
+
+  The rule reads the ownership tags on the groups, not schemas or access
+  control. The finding is as true as the tags are.
 
 match:
   kind: edge

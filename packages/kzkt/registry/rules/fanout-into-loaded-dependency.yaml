@@ -1,18 +1,23 @@
 schema: sdc/rule@1
 id: fanout.into-loaded-dependency
 severity: warn
-title: One request, several calls, into something loaded
+title: Fan-out into a loaded dependency
 
 message: >-
-  This edge multiplies each inbound request into several downstream calls,
-  and what it calls is running out of room.
+  Each request on this edge becomes several calls, and what it calls is close to
+  its limit.
 
 explain: >-
-  The derivation panel will show you that this edge is where the load comes
-  from. What it does not say is which lever is cheaper. Scaling the dependency
-  buys capacity linearly; removing a call from the fan-out — batching them,
-  caching one, denormalising so the second read is unnecessary — removes it
-  at every traffic level at once, including the ones you have not reached.
+  Each request on this edge becomes several calls, and the node it calls is
+  more than 80% busy.
+
+  The fan-out is where this load comes from, and it grows with the traffic. The
+  Why section of the called node's inspector shows this edge's share.
+
+  Two levers, and removing calls is usually the cheaper one. Scaling the
+  dependency buys capacity in steps. Removing a call, by batching the calls,
+  caching one or storing the second read with the first, removes it at every
+  traffic level at once.
 
 # 0.8 sits deliberately below every registry component's `shedAbove` (0.9-0.99):
 # the dependency is under real strain but not yet actively shedding, which fits

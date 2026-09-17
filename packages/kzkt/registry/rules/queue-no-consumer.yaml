@@ -5,24 +5,22 @@ introducedIn: "0.2.0"
 title: No consumer behind this queue
 
 message: >-
-  Work arrives at this buffer and nothing reads it. A queue holds that work
-  until it is full and then refuses the publisher. A topic with no subscriber
-  drops each message as it arrives.
+  Work arrives here and nothing reads it. A queue fills and then refuses, and a
+  topic drops each message as it arrives.
 
 explain: >-
-  A buffer is half of a handover, and this one has no second half. The board
-  reads it as healthy, because the model charges a buffer for accepting a
-  message and it accepts every one — the consumer that would fall behind does
-  not exist, so nothing ever looks behind.
-  What happens in production depends on the kind of buffer. A queue grows
-  until it reaches its depth, and then it refuses the publisher. A stream
-  keeps its log for as long as retention allows, and nobody reads it. A topic
-  with no subscriber delivers to no one, so each message is gone the moment it
-  is published.
-  The model has no clock, so it cannot say how long a queue takes to fill —
-  only that it will. Connect the consumer, or remove the buffer if nothing is
-  meant to read it. A log that another system reads, outside this design, is a
-  real design: draw that reader as a node, and the finding goes.
+  Work reaches this queue or stream, and no edge leaves it, so nothing reads
+  what arrives.
+
+  The board reads it as healthy, because a buffer is charged only for accepting
+  a message. In production a queue fills and then refuses, a log keeps its
+  messages until retention ends, and a topic delivers to no one.
+
+  Connect the consumer, or remove the buffer if nothing should read it. If a
+  system outside this design reads it, draw that reader as a node.
+
+  The model has no clock, so it cannot say how long the queue takes to fill,
+  only that it will.
 
 # `receivesTraffic` rather than a status. A queue nobody consumes reads
 # `healthy` at 2% — the observation this rule exists for (A12) — and at 0× it

@@ -1,27 +1,24 @@
 schema: sdc/rule@1
 id: sync.no-timeout-into-saturated
 severity: error
-title: Waiting indefinitely on something saturated
+title: Waiting forever on a saturated node
 
 message: >-
-  A synchronous call with no timeout into a node that is already past
-  capacity — the caller inherits however long that takes.
+  This synchronous call has no timeout, and its target is past capacity. The
+  caller waits as long as the target takes.
 
 explain: >-
-  The board shows the downstream service is red. What it does not show is
-  that nothing caps how long this caller waits for it, so the saturation
-  does not stay where it started: the caller's own workers fill up holding
-  requests open,
-  and its callers queue behind that. This is the shape a single overloaded
-  dependency uses to take down everything upstream of it.
+  This synchronous call has no timeout, and the node it calls is past capacity.
+  The caller waits as long as that node takes.
 
-  Retries can make this worse — if one is declared here, `retry.without-timeout`
-  already names the unbounded-wait cost of that on its own, and
-  `solve.retry-storm` is the sharper claim still once retries are actually
-  amplifying load onto the same saturated node. But retries are not the
-  cause. This finding fires with no retry declared at all, because the
-  caller blocks on this exact call either way; the repair is a timeout
-  regardless of what a retry policy says.
+  The saturation spreads: the caller's workers fill up holding requests open,
+  and its own callers queue behind it. This is how one overloaded node takes
+  down everything upstream of it.
+
+  Set a timeout on this edge. Giving the target room is the other repair.
+
+  Retries make it worse, and "Retries with no timeout" and "Retry storm" name
+  those cases. This finding fires with no retry at all.
 
 match:
   kind: edge

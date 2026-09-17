@@ -353,6 +353,8 @@ function IssueRow({ finding, onShow }: IssueRowProps) {
  * Tab and Enter do what the pointer does.
  */
 function RuleReference({ finding }: { finding: Finding }) {
+  const paragraphs = finding.explain.split("\n").filter((paragraph) => paragraph.trim() !== "");
+
   return (
     <Popover>
       <PopoverTrigger
@@ -372,7 +374,7 @@ function RuleReference({ finding }: { finding: Finding }) {
 
       {/*
         Wider than the `w-72` default, because there is finally room: `explain`
-        runs to about 900 characters and this is the surface built to hold it.
+        runs to four short paragraphs and this is the surface built to hold it.
         Capped and scrollable rather than growing — a panel taller than the
         board is a panel that covers what it is talking about.
       */}
@@ -390,12 +392,14 @@ function RuleReference({ finding }: { finding: Finding }) {
           whole surface — a user who opened the panel from the keyboard could
           not have reached past the fold of the one thing it exists to show.
         */}
-        <span
+        <div
           tabIndex={0}
-          className="focus-ring max-h-56 overflow-y-auto rounded-sm text-sm leading-relaxed text-muted-foreground"
+          className="focus-ring flex max-h-56 flex-col gap-2 overflow-y-auto rounded-sm text-sm leading-relaxed text-muted-foreground"
         >
-          {finding.explain}
-        </span>
+          {paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
       </PopoverContent>
     </Popover>
   );

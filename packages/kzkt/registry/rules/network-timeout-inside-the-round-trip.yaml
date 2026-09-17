@@ -1,27 +1,23 @@
 schema: sdc/rule@1
 id: network.timeout-inside-the-round-trip
 severity: error
-title: This timeout cannot fit the hop it is on
+title: Timeout shorter than the network hop
 
 message: >-
-  The timeout on this call is at or below what crossing the wire costs, so the
-  far end never gets a chance to answer. Every request on this edge times out.
+  This timeout is no longer than the network hop, so the far end never has time
+  to answer. Every call times out.
 
 explain: >-
-  A caller's timer starts when it SENDS, not when the other end starts
-  working — so the budget covers the round trip, and the service only ever
-  gets what the wire leaves of it. Set the timeout at or below `networkMs` and
-  there is nothing left: the call fails at 100%, whatever the far end could
-  have done.
-  This is not an exotic misconfiguration. It is what happens to a budget
-  measured against a service in the same region and then deployed across an
-  ocean — the number was right where it was written and nobody re-derived it
-  when the topology moved. It is worth an error rather than a warning because
-  it is not a matter of degree: unlike a tight timeout, which trades errors
-  for latency, this one has no success case to trade against.
-  Raise the timeout past the round trip, or move the call so it stops paying
-  for one — an `async` edge the caller does not await is off the budget
-  entirely.
+  The timeout on this edge is no longer than the network hop it pays for. The
+  caller's timer starts when it sends, so the far end gets only the time the
+  hop leaves, and here that is none.
+
+  Every call fails, whatever the far end could do. A tight timeout trades errors
+  for latency, and this one has no success to trade. It often comes from a
+  timeout set in one region and then deployed across an ocean.
+
+  Raise Timeout (ms) above Network (ms). Or make the call asynchronous, so the
+  hop is off the caller's latency budget.
 
 # Deliberately `lte: 0` and not a margin. A budget one millisecond clear of the
 # wire is a terrible configuration and a DIFFERENT finding: it can still

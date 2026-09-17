@@ -1,20 +1,22 @@
 schema: sdc/rule@1
 id: datastore.hot-partition
 severity: warn
-title: Skew is eating this store's capacity
+title: Hot shard caps the store
 
 message: >-
-  Key skew means this store saturates well below what an even key could
-  serve — the busiest shard fills while the others still have room.
+  Key skew fills one shard while the others have room, so this store saturates
+  far below what an even key could serve.
 
 explain: >-
-  Capacity here is set by the hottest shard, not by the total. At this skew
-  the busiest shard takes a share far above an even split, so it reaches its
-  limit while the rest of the store idles, and the aggregate number never
-  looks as bad as the experience. Adding shards does not help: a hot key
-  stays on one shard, so splitting further shrinks every shard's capacity
-  while the hot one keeps its share. Replicas help only until the hot
-  shard's leader has a machine to itself. What moves this is the key.
+  Key skew sends far more than an even share of the traffic to one shard. That
+  shard fills while the rest of the store has room.
+
+  The store's capacity is the hot shard's, not the total. So the store
+  saturates early, and its usage looks better than what its callers get.
+
+  Change the key. More shards do not help, because a hot key stays on one
+  shard. More replicas help only until the hot shard's leader has a machine to
+  itself.
 
 # The two clauses together are the whole claim: this store is over its ceiling,
 # and skew is a material part of why — an even key would serve half again as

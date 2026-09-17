@@ -1,42 +1,25 @@
 schema: sdc/rule@1
 id: queue.consumer-cannot-keep-up
 severity: error
-title: The consumer cannot keep up
+title: Consumer cannot keep up
 
 message: >-
-  Work is arriving faster than the consumer behind this buffer can do it.
-  The backlog grows for as long as that holds, and the buffer runs out
-  before the work does.
+  Work arrives faster than the consumer behind this queue can do it. The
+  backlog grows until the queue is full.
 
 explain: >-
-  A queue turns a rejection into a delay, and that is the whole of what it
-  does — it does not make the consumer faster. So a consumer that cannot
-  serve its arrival rate does not fail loudly; it falls behind quietly, and
-  the wait is what grows. `queue.broker` says this about itself: a backlog
-  that never drains is unbounded latency, not resilience.
+  The consumer behind this queue serves fewer messages than arrive, so the
+  backlog grows until the queue is full and starts to refuse.
 
-  This is hard to see on the board, which is why it is a finding. The buffer
-  in front reads healthy — brokers absorb tens of thousands of messages a
-  second and are almost never the bottleneck — so the one node that looks
-  fine is the one the eye goes to, while the component actually in trouble
-  is the one behind it.
+  The queue reads healthy, so the eye goes to the wrong node. And a consumer
+  past its limit never catches up. A service at 104% sheds 4% and continues.
+  A consumer at 104% adds 4% to its backlog for as long as the load holds.
 
-  Over capacity means something different here than it does in front of a
-  request handler, which is why this is an error rather than a warning. A
-  synchronous service at 104% sheds four percent and carries on serving the
-  rest; a queue consumer at 104% never catches up, so the four percent
-  accumulates until the buffer is full and the broker starts refusing. Same
-  number, and only one of them is a steady state you can live in.
+  Scale the consumer, make its work cheaper, or send it less. A deeper queue
+  only delays the refusal.
 
-  The repair is consumer capacity, not queue depth. A deeper queue buys time
-  and spends it on latency; it holds more of a backlog it still cannot drain.
-  Scale the consumer, make its work cheaper, or send it less.
-
-  One thing this solver does not model, stated because the difference
-  matters: it has no clock, so it cannot say how deep the backlog gets or
-  how long it takes to clear. What it reports at the consumer is the
-  surplus as loss. A real broker holds that surplus instead, and hands you
-  the same problem as lag.
+  The model has no clock, so it shows the surplus as loss at the consumer, not
+  as a backlog that grows.
 
 # Both archetypes, because the shape is the same and `compute.worker`'s own
 # caveats already name both: work does not "get faster by adding replicas if

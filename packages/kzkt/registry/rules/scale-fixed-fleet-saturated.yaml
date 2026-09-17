@@ -1,28 +1,26 @@
 schema: sdc/rule@1
 id: scale.fixed-fleet-saturated
 severity: warn
-title: Saturated, with no room to grow
+title: Saturated, with no autoscaling
 
 message: >-
-  This tier is out of capacity and its fleet is fixed, so the traffic above its
-  ceiling is being refused rather than answered by another replica.
+  This fleet is out of capacity and does not autoscale, so the traffic above its
+  limit is refused.
 
 explain: >-
-  A stateless tier is the one part of a system that answers a spike by getting
-  bigger, and this one has no policy to. `replicas` is a fixed count unless the
-  node also declares `autoscale`, which is the honest default — a fleet nobody
-  said would grow should not be modelled as growing. What it costs is worth
-  seeing: a fixed tier that saturates first becomes an accidental load shedder,
-  and everything behind it reads healthy because it never receives the traffic
-  this one is turning away. Turning the load up further will not show you which
-  store gives way, because this node is capping what reaches them. Two repairs,
-  and which is right is a fact about your deployment rather than about the
-  model. If the fleet really is fixed — a licensed appliance, a reserved
-  instance count, a machine under somebody's desk — then raise `replicas` and
-  the reading is already honest. If it is not, tick "Autoscales with load" and
-  set the ceiling your platform is actually configured for; the fleet is then
-  sized to the offered load, and the next thing to give way is the one that
-  would give way in production.
+  This fleet is saturated, and its replica count is fixed. It does not
+  autoscale, so the traffic above its limit is refused.
+
+  A fixed fleet that saturates first sheds load by accident. Everything behind
+  it reads healthy, because it never gets the traffic this node turns away.
+  More traffic will not show which store gives way next.
+
+  If the fleet really is fixed, add replicas. If it is not, tick Autoscales with
+  load and set the Ceiling your platform allows. The next node to give way is
+  then the one that gives way in production.
+
+  The model cannot know how far your platform lets the fleet grow, so this
+  finding has no fix.
 
 # No `fix`. Every other capacity rule can name the number that clears it,
 # because the number is a property of the component; this one cannot, because

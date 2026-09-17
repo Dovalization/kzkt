@@ -4,15 +4,18 @@ severity: warn
 title: Blocked, not busy
 
 message: >-
-  This node is queueing while it has throughput to spare — its workers are
-  waiting, not working.
+  This node has throughput to spare, but its workers are all waiting on calls
+  downstream. It is blocked, not busy.
 
 explain: >-
-  Throughput headroom is not the constraint here. Every replica is occupied
-  holding a synchronous call open downstream, so concurrency runs out long
-  before capacity does, and adding replicas buys nothing until the downstream
-  service has room. The number to read is not this node's percentage — it is what this
-  node is waiting on.
+  This node has throughput to spare, but every worker holds a synchronous
+  call open downstream. It runs out of concurrency long before capacity.
+
+  The number to read is not this node's usage. It is what this node waits on.
+
+  While the node it calls has room, more workers help: add replicas, or raise
+  Concurrency per replica. When the node it calls is saturated, give that node
+  room first, because more workers only queue behind it.
 
 # `toStatus` marks a node `queueing` on `inFlightRatio >= 1` and nothing else
 # now, so the status alone already IS the concurrency-bound case — the job the

@@ -4,21 +4,21 @@ severity: warn
 title: Writes routed through a cache
 
 message: >-
-  This edge carries write traffic into a cache. Every one of those writes
-  still reaches the datastore behind it — the cache is in the path without
-  taking anything out of it.
+  This edge sends writes into a cache, and every one still reaches the store
+  behind it. The cache adds a hop and takes no load.
 
 explain: >-
-  A cache earns its place by answering reads the store would otherwise have
-  served. Writes have nothing to hit: they pass through, and they cost you a
-  hop and an invalidation you now have to get right. The board will show the
-  store's load unchanged by the hit rate on this traffic, because that is
-  what the model does with it.
-  Route writes straight at the store and let the cache have the reads — on
-  this edge, untick the write segment under "Carries". If the writes are there
-  to keep the cache warm, that is write-through, and it is a different design
-  with a different failure mode: the write is now only as durable as the
-  slower of the two.
+  Writes on this edge go into a cache, and each one still reaches the store
+  behind it. A cache answers reads, and a write has nothing to hit.
+
+  The cache adds a hop, and an invalidation you now have to get right, and it
+  takes no write load off the store. The store's load on this traffic does not
+  move with the hit rate.
+
+  Send the writes straight to the store and let the cache have the reads: on
+  this edge, untick the write request type under Carries. If the writes keep
+  the cache warm, that is write-through, a different design. Each write is
+  then only as durable as the slower of the two.
 
 match:
   kind: edge

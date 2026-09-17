@@ -1,28 +1,25 @@
 schema: sdc/rule@1
 id: network.cross-zone-sync-call
 severity: warn
-title: A synchronous call crosses a trust zone
+title: Sync call across a trust zone
 
 message: >-
-  This call is synchronous and crosses into a different trust zone — the
-  caller's latency budget now depends on a boundary it does not control.
+  This synchronous call crosses into another trust zone, and the hop has no
+  price. Its latency shows the crossing as free.
 
 explain: >-
-  A trust-zone boundary usually means a network hop — a different VPC, a
-  different region, a different security posture — and a synchronous call
-  pays for all of it on the caller's own budget.
-  It is worth knowing what this rule does and does not read. It reasons about
-  a `trust_zone` tag someone chose to write down, not about actual network
-  topology, the same honesty `ownership.crosses-into-datastore` already owes
-  its own tag. What it does NOT do is guess the hop: `networkMs` on this edge
-  is where that number goes, and until one is there the solver prices the
-  crossing at zero — so the latency on this path is the same as it would be
-  in one rack, which is exactly the thing this tag is warning you about.
-  So there are three moves rather than two. Price the hop, and the budget
-  carries what the crossing costs — which answers this finding, so it goes
-  quiet. Make the call `async` (with `awaited: false`), or front it with
-  something the caller can retry against independently, and it stops being on
-  the budget at all.
+  This synchronous call crosses into another trust zone, and the edge sets no
+  network time. A trust-zone boundary usually means a network hop to another
+  network or region.
+
+  The caller waits for the whole hop. With no network time, the model prices
+  the crossing at zero, so this path reads as if it ran in one rack.
+
+  Set Network (ms) on this edge to what the hop costs, and the finding goes. Or
+  make the call asynchronous, so the hop is off the caller's latency budget.
+
+  The rule reads the trust-zone tags on the groups, not the real network. The
+  finding is as true as the tags are.
 
 match:
   kind: edge

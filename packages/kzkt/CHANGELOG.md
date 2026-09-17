@@ -53,6 +53,13 @@ version, they count under `failOn`. Each one is a warning.
   and the rung below it. A breaking point is a traffic level that the sweep solved, never an
   interpolation between two.
 
+### What a finding says
+
+- **Each rule and each solve finding has new words.** A title has six words or fewer. A message
+  says what is wrong, then what it costs. An explanation has up to four short paragraphs, and a
+  line break in `explain` starts a new paragraph. No rule id changed, so an `ignore` list needs
+  no edit, and no rule fires on more or on less.
+
 ### The rule language
 
 - `introducedIn` on a rule names the version that added it.

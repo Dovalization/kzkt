@@ -1,25 +1,27 @@
 schema: sdc/rule@1
 id: async.silent-loss
 severity: error
-title: Fire and forget, into something that is refusing
+title: Fire-and-forget into a full target
 
 message: >-
-  This edge publishes without waiting for an answer, and what it publishes into
-  is turning work away — so these messages are being dropped and the caller is
-  told nothing.
+  This edge sends without waiting, and its target refuses work. Those
+  messages are lost, and the caller never hears.
 
 explain: >-
-  Not waiting is the right call, and it is not the problem. What it costs is
-  that the caller never learns whether the publish landed, so the loss reaches
-  no number above this edge: availability is what callers experienced, and they
-  experienced success. Every figure on the path stays green while the data goes
-  missing. The rate to read is the target's own — its shed fraction is the share
-  of these messages that no longer exist. Three repairs, and they are different
-  trades rather than three spellings of one. Give the target capacity, and the
-  loss stops. Declare `awaited`, and the failure joins the caller's error rate
-  where somebody will see it — at the price of putting the wait on the caller's
-  latency budget, which is the thing async was buying. Or accept it on purpose,
-  which is a real answer for telemetry and not one for orders.
+  This edge sends and does not wait for an answer, and the node it sends to sheds
+  work or is saturated. The work it refuses is gone.
+
+  Nobody waits, so no error reaches the caller. Every figure upstream stays
+  green while the data goes missing. The target's shed rate is the share of
+  these messages that are lost.
+
+  Give the target capacity, and the loss stops. Or have the caller wait for the
+  answer, so the failure joins its error rate, at the cost of the wait on its
+  latency. Or accept the loss on purpose, which is a fair answer for telemetry
+  and not for orders.
+
+  An edge out of a queue or a stream is left out, because the buffer keeps what
+  its consumer cannot take. "Consumer cannot keep up" names that case.
 
 # `onCallerBudget: false` is the whole rule, and it is the reason this is worth
 # saying at all. An `async` edge the caller declared it `awaits` propagates the

@@ -384,7 +384,7 @@ interface SolveFinding {
    * Entries with nothing to quote spell it `() =>`, which keeps one shape.
    */
   message: (facts: SolveFacts) => string;
-  /** The paragraph that teaches. Static on purpose: it explains the CLASS. */
+  /** The paragraphs that teach, one to a line. Static on purpose: it explains the CLASS. */
   explain: string;
   /** Whether this applies at all. The firing test, and the only one. */
   when: (facts: SolveFacts) => boolean;
@@ -452,7 +452,7 @@ const worstClause = ({ flow }: SolveFacts): string => {
 
   return flow.divergence.kind === "over-capacity"
     ? ` The worst is ${asMultiple(flow.divergence.utilisation)} its own capacity.`
-    : ` The busiest is still moving ${asPercent(flow.divergence.growthPerRound)} per round.`;
+    : ` The busiest is still moving ${asPercent(flow.divergence.growthPerRound)} per pass.`;
 };
 
 const SOLVE_FINDINGS: readonly SolveFinding[] = [
@@ -461,24 +461,31 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load never settles",
     message: (facts) =>
-      `Load keeps growing each pass — ${
+      `Load keeps growing on every pass, because ${
         facts.flow.cycleNodeIds.length > 0
-          ? "nothing in this loop has a capacity ceiling"
-          : "the graph is deeper than the iteration budget"
+          ? "nothing in this loop has a capacity limit"
+          : "the design is deeper than the solve's pass limit"
       }.${worstClause(facts)}`,
-    explain:
-      "A cycle feeds load back into itself and none of the nodes on it declare a throughput limit, so there is nothing to bound it. The numbers below are the last pass rather than a settled answer. A loop between nodes that DO have limits settles on its own, into mutual saturation. With no cycle at all the cause is length rather than feedback: load takes one pass per hop, and a chain longer than the iteration budget runs out of passes before it reaches the end.",
+    explain: [
+      "Load grows on every pass and never settles. A loop feeds load back into itself and nothing on it has a capacity limit, or the design is deeper than the solve's pass limit.",
+      "The figures on the board are the last pass, not an answer.",
+      "Give a node in the loop a capacity limit, or break the loop. A loop between nodes with limits settles on its own, into shared saturation.",
+      "Load moves one hop per pass, so a chain longer than the pass limit runs out of passes before the load reaches its end.",
+    ].join("\n"),
     when: ({ flow }) => flow.outcome === "growing",
     subjects: divergentNode,
   },
   {
     ruleId: "solve.segment-source-missing",
     severity: "error",
-    title: "Declared traffic that never enters",
+    title: "Traffic that enters nowhere",
     message: ({ unreachedSegmentIds }) =>
-      `${unreachedSegmentIds.length === 1 ? "A traffic segment names" : `${String(unreachedSegmentIds.length)} traffic segments name`} a node this design does not have, so ${unreachedSegmentIds.length === 1 ? "it carries" : "they carry"} nothing: ${unreachedSegmentIds.join(", ")}.`,
-    explain:
-      "A workload segment enters at the node its `source` names. Nothing matches, so the segment injects no load at all — and because the workload is not part of the design (invariant 4), removing a node does not repoint one. Point it at a node that exists, or drop it. Until then every headline number describes the traffic that DID enter, which is less than the workload says it declared.",
+      `${unreachedSegmentIds.length === 1 ? "A request type enters" : `${String(unreachedSegmentIds.length)} request types enter`} at a node this design does not have, so ${unreachedSegmentIds.length === 1 ? "it adds" : "they add"} no load: ${unreachedSegmentIds.join(", ")}.`,
+    explain: [
+      'A request type enters at the node its "Enters at" names. That node is not in this design, so the type adds no load.',
+      "Every headline figure then describes only the traffic that did enter, which is less than the workload declares. Removing a node does not move the traffic that entered at it.",
+      "In the traffic panel, point the request type at a node that exists, or remove it.",
+    ].join("\n"),
     when: ({ unreachedSegmentIds }) => unreachedSegmentIds.length > 0,
     subjects: () => [],
   },
@@ -487,20 +494,26 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load oscillates",
     message: (facts) =>
-      `Load is cycling between rounds rather than settling — a limit cycle, not a runaway.${worstClause(facts)}`,
-    explain:
-      "Round-over-round load keeps flipping direction instead of converging, even after damping engaged to try to quash it. The usual cause is per-segment fan-out, share or `carries` combined with proportional shedding, where one segment's growth can push another's served share down enough to reverse a downstream total; an autoscaling fleet stepping up and down is the other. The numbers below are the last pass, not a settled answer.",
+      `Load keeps swinging between passes instead of settling, so these figures are the last pass.${worstClause(facts)}`,
+    explain: [
+      "Load swings between passes instead of settling, even after the solve damps it.",
+      "The figures on the board are the last pass, not an answer.",
+      "Look for a Fan-out, Share or Carries that differs by request type on a node that sheds, where one type's growth pushes another's share down. An autoscaling fleet that steps up and down is the other usual cause. Change one of them, and the solve usually settles.",
+    ].join("\n"),
     when: ({ flow }) => flow.outcome === "oscillating",
     subjects: divergentNode,
   },
   {
     ruleId: "solve.still-settling",
     severity: "warn",
-    title: "Still settling",
+    title: "Solve still settling",
     message: (facts) =>
-      `The solve hit its iteration cap while still closing in on a fixed point.${worstClause(facts)}`,
-    explain:
-      "Round-over-round movement was small and shrinking, not growing or cycling — this is an unfinished sum at the cap, not a finding about the design. The numbers below are close to settled rather than exact.",
+      `The solve reached its pass limit while still closing in, so these figures are close, not exact.${worstClause(facts)}`,
+    explain: [
+      "The solve reached its pass limit while the load was still closing in on an answer. The movement between passes was small and shrinking.",
+      "The figures are close to settled, not exact. This is about the solve, not a problem in the design.",
+      "Nothing needs to change. A very deep design settles sooner with a shorter chain.",
+    ].join("\n"),
     // Stands down for `solve.sync-cycle-latency-unbounded`, which reaches the
     // cap the same way and says something sharper about why. Load movement
     // genuinely was small in that case — the LATENCY is what kept climbing —
@@ -513,12 +526,16 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.sync-cycle-latency-unbounded",
     severity: "error",
-    title: "This wait never ends",
+    title: "Synchronous loop with no timeout",
     // Nothing to quote: the subjects ARE the answer, and a number would be the
     // last pass of something that has no last pass.
-    message: () => "These services wait on each other synchronously, and nothing caps how long.",
-    explain:
-      "A synchronous cycle means a caller waits for a callee that is waiting for the caller. The solver iterates that wait the same way it iterates load, and here it does not settle — each pass adds another trip round the loop, so the honest answer is that the latency is unbounded rather than any figure this shows. Two things bound it in practice and either is a real repair: a timeout on one of the edges in the loop, which caps the wait at the timeout, or breaking the cycle so the call goes one way. The numbers below are the last pass, not an answer.",
+    message: () =>
+      "These services call each other in a synchronous loop with no timeout, so the wait never ends.",
+    explain: [
+      "These services call each other synchronously in a loop. A caller waits for a callee that waits for the caller.",
+      "Each pass of the solve adds another trip round the loop, so the latency has no bound. The figures on the board are the last pass, not an answer.",
+      "Set a timeout on one edge in the loop, which caps the wait at that timeout. Or break the loop, so the call goes one way.",
+    ].join("\n"),
     when: ({ flow }) => flow.unsettledCycleNodeIds.length > 0,
     subjects: ({ flow }) => nodeSubjects(flow.unsettledCycleNodeIds),
   },

@@ -89,7 +89,7 @@ describe("the issues panel", () => {
     // its connection to the corpus would fail here. Once per subject: the
     // starter retries two calls without a timeout, and the panel files the one
     // finding under each of them.
-    expect(screen.getAllByText("Retrying a call that can wait forever")).toHaveLength(2);
+    expect(screen.getAllByText("Retries with no timeout")).toHaveLength(2);
   });
 
   it("says which rule made the claim", () => {

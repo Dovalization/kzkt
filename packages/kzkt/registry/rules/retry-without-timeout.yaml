@@ -1,20 +1,22 @@
 schema: sdc/rule@1
 id: retry.without-timeout
 severity: error
-title: Retrying a call that can wait forever
+title: Retries with no timeout
 
 message: >-
-  This edge retries, and has no timeout — so a slow downstream service is
-  retried after an unbounded wait rather than a bounded one.
+  This edge retries and has no timeout, so each attempt can wait as long as the
+  slowest answer takes.
 
 explain: >-
-  Attempts multiply load; a timeout is what bounds the cost of each one.
-  Without it the caller waits the downstream service's full latency before
-  trying again, so as that service degrades the caller holds connections open
-  longer AND
-  sends more of them. Setting a timeout makes the trade explicit rather than
-  implicit: it lowers the caller's p99 and raises its error rate, because
-  giving up early costs less time and more correctness.
+  This edge retries, and it has no timeout, so each attempt waits as long as
+  the target takes before the next one starts.
+
+  As the target slows down, the caller holds its connections open longer and
+  sends more of them.
+
+  Set a timeout. It lowers the caller's p99 and raises its error rate, because
+  giving up early costs less time and more correctness. The fix suggests twice
+  the target's own p99.
 
 supersededBy: [solve.retry-storm]
 
