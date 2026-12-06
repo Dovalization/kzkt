@@ -96,3 +96,29 @@ export const BothQueues: Story = {
     await expect(panel.queryByText("Queued")).toBeNull();
   },
 };
+
+const imported = argsFor(NODE.orders, 1);
+
+/**
+ * A node that an import made.
+ *
+ * The component is the default of the import, and the replica count came from
+ * the input. Each one says so beside its label, and the word is the menu that
+ * confirms it. A choice in the Component select also removes its mark.
+ */
+export const FromAnImport: Story = {
+  args: {
+    ...imported,
+    node: {
+      ...imported.node,
+      provenance: { component: { source: "assumed" }, replicas: { source: "derived" } },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByRole("combobox", { name: "Component" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Source of Component: assumed" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Source of Replicas: derived" })).toBeVisible();
+  },
+};

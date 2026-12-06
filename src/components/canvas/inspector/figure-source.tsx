@@ -23,9 +23,10 @@ interface FigureSourceMenuProps {
   /** The label of the field that this source describes. */
   figure: string;
   source: FigureSource;
-  /** Whether the design states a value. `Stated` has no meaning without one. */
-  hasValue: boolean;
-  defaultText: string;
+  /** What a user can choose here, in the order of the menu. */
+  offered: readonly ChosenSource[];
+  /** The figure that `Default` returns to. Only a setting has one. */
+  defaultText?: string;
   onChoose: (source: ChosenSource) => void;
 }
 
@@ -66,7 +67,7 @@ const isChosenSource = (source: unknown): source is ChosenSource =>
 export function FigureSourceMenu({
   figure,
   source,
-  hasValue,
+  offered,
   defaultText,
   onChoose,
 }: FigureSourceMenuProps) {
@@ -75,12 +76,9 @@ export function FigureSourceMenu({
   const triggerName = `Source of ${figure}: ${word}`;
   const isFromOutside = source !== "default" && source !== "stated";
 
-  const offered: FigureSource[] = [
-    ...(source === "assumed" || source === "derived" ? [source] : []),
-    "measured",
-    ...(hasValue ? ["stated" as const] : []),
-    "default",
-  ];
+  // The source in force leads the menu when a user cannot choose it.
+  const listed: readonly FigureSource[] =
+    isChosenSource(source) && offered.includes(source) ? offered : [source, ...offered];
 
   const choose = (next: unknown): void => {
     if (next === source || !isChosenSource(next)) return;
@@ -105,9 +103,12 @@ export function FigureSourceMenu({
 
       <DropdownMenuContent align="start" sideOffset={6} className="w-64">
         <DropdownMenuRadioGroup value={source} onValueChange={choose}>
-          {offered.map((each) => {
+          {listed.map((each) => {
             const { Icon: ItemIcon, explains } = SOURCE[each];
-            const title = each === "default" ? `Default · ${defaultText}` : SOURCE[each].label;
+            const title =
+              each === "default" && defaultText !== undefined
+                ? `Default · ${defaultText}`
+                : SOURCE[each].label;
 
             return (
               <DropdownMenuRadioItem key={each} value={each} className="items-start">

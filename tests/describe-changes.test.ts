@@ -44,6 +44,12 @@ describe("describeChanges, on the source of a figure", () => {
     ]);
   });
 
+  it("names both components when a node becomes a different one", () => {
+    expect(linesAfter({ op: "setComponent", nodeId: "api", component: "cache.redis" })).toEqual([
+      "Orders — App Server → Cache",
+    ]);
+  });
+
   it("gives one line for a typed figure, and not a second for the source that it lost", () => {
     expect(linesAfter({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 })).toEqual(
       ["Orders rpsPerReplica 400 → 900"],

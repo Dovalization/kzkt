@@ -17,8 +17,10 @@ import {
 import { useDesignStore } from "../design-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { BlastRadius } from "./blast-radius";
+import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
+import { FigureSourceMenu } from "./figure-source";
 import { ParamField } from "./param-field";
 import { Reading } from "./reading";
 import { formatBusy, stateLimits, STATUS_LABEL } from "./status";
@@ -40,7 +42,7 @@ interface NodeNameFieldProps {
   component: ComponentDefinition;
 }
 
-interface AutoscaleFieldProps {
+interface FleetFieldProps {
   node: NodeInstance;
 }
 
@@ -88,10 +90,11 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       <Separator />
       <section className="flex flex-col gap-3 p-4">
         <NodeNameField node={node} component={component} />
+        <ComponentField node={node} component={component} />
       </section>
       <Separator />
       <section className="flex flex-col gap-3 p-4">
-        <AutoscaleField node={node} />
+        <FleetField node={node} />
       </section>
 
       {state && (
@@ -309,7 +312,7 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
  * which is `NodeNameField`'s bargain and for the same reason. Writing the
  * default in would make every autoscaled node look deliberately tuned.
  */
-function AutoscaleField({ node }: AutoscaleFieldProps) {
+function FleetField({ node }: FleetFieldProps) {
   const store = useDesignStore();
   const policy = node.autoscale;
 
@@ -333,6 +336,26 @@ function AutoscaleField({ node }: AutoscaleFieldProps) {
   };
 
   const holdPlaceholder = `${Math.round(DEFAULT_AUTOSCALE_TARGET * 100).toString()}%`;
+
+  // The card changes the count. This row is where its source shows.
+  const replicasText = `×${node.replicas.toString()}`;
+  const replicasSource = node.provenance?.replicas?.source;
+  const confirmReplicas = (): void => {
+    store
+      .getState()
+      .dispatch(
+        { op: "unsetProvenance", nodeId: node.id, field: "replicas" },
+        "confirmed the replicas",
+      );
+  };
+  const replicasMark = replicasSource && (
+    <FigureSourceMenu
+      figure="Replicas"
+      source={replicasSource}
+      offered={["stated"]}
+      onChoose={confirmReplicas}
+    />
+  );
 
   const toggle = (checked: boolean): void => {
     if (!checked) {
@@ -376,6 +399,8 @@ function AutoscaleField({ node }: AutoscaleFieldProps) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm text-muted-foreground">Fleet</legend>
+
+      <Reading label="Replicas" value={replicasText} mark={replicasMark} />
 
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />

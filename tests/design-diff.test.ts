@@ -85,6 +85,15 @@ describe("diffDesigns", () => {
     ]);
   });
 
+  it("reports a node that became a different component, with both sides", () => {
+    const changed = after({ op: "setComponent", nodeId: "db", component: "storage.sql" });
+
+    expect(diffDesigns(CHAIN, changed).componentsChanged).toEqual([
+      { nodeId: "db", from: "storage.nosql", to: "storage.sql" },
+    ]);
+    expect(diffDesigns(CHAIN, changed).nodesAdded).toEqual([]);
+  });
+
   it("reports the source of a field, when a command writes one and when an edit removes one", () => {
     const marked = after({
       op: "setProvenance",
@@ -207,6 +216,7 @@ describe("completeness against the canonical form", () => {
       node: { id: "cache", component: "cache.redis", replicas: 1 },
     },
     removeNode: { op: "removeNode", nodeId: "db" },
+    setComponent: { op: "setComponent", nodeId: "db", component: "storage.sql" },
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },

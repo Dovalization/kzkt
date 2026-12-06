@@ -1,0 +1,174 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { describe, expect, it } from "vitest";
+
+import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
+import { NodePanel } from "@/components/canvas/inspector/node-panel";
+
+import type { CanvasScene } from "@/app/scenes";
+import type { Design, NodeInstance } from "kzkt/design/design";
+
+const components = loadComponentRegistry();
+
+/** What the manifest import makes of a Redis fork that it does not know: A53, A54. */
+const design = (valkey: Partial<NodeInstance> = {}): Design => ({
+  schema: "sdc/design@1",
+  title: "Cart",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "cart", component: "compute.app_server", replicas: 2 },
+    {
+      id: "valkey",
+      component: "compute.app_server",
+      replicas: 3,
+      label: "valkey-cart",
+      params: { serviceTimeP50Ms: 2 },
+      provenance: { component: { source: "assumed" }, replicas: { source: "assumed" } },
+      ...valkey,
+    },
+  ],
+  edges: [
+    { id: "client-cart", from: { node: "client" }, to: { node: "cart" }, mode: "sync", fanout: 1 },
+    { id: "cart-valkey", from: { node: "cart" }, to: { node: "valkey" }, mode: "sync", fanout: 2 },
+  ],
+});
+
+const scene = (start: Design): CanvasScene => ({
+  name: "design",
+  design: { id: "design-id", design: start, workload: undefined },
+});
+
+function ValkeyPanel() {
+  const store = useDesignStore();
+  const held = useDesign((state) => state.design);
+  const node = held.nodes.find((each) => each.id === "valkey");
+  const component = node ? components.get(node.component) : undefined;
+  if (!node || !component) throw new Error("the design should hold the node");
+
+  const written = JSON.stringify({ node, edges: held.edges.length });
+
+  return (
+    <>
+      <output aria-label="written">{written}</output>
+      <button
+        type="button"
+        onClick={() => {
+          store.getState().undo();
+        }}
+      >
+        Undo
+      </button>
+      <NodePanel node={node} component={component} state={undefined} />
+    </>
+  );
+}
+
+const open = (start: Design = design()) =>
+  render(
+    <CanvasProviders scene={scene(start)}>
+      <ValkeyPanel />
+    </CanvasProviders>,
+  );
+
+const written = (): { node: NodeInstance; edges: number } =>
+  JSON.parse(screen.getByLabelText("written").textContent) as {
+    node: NodeInstance;
+    edges: number;
+  };
+
+const choose = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(screen.getByRole("combobox", { name: "Component" }));
+  await user.click(await screen.findByRole("option", { name }));
+};
+
+describe("the component of a node, in the inspector (A54)", () => {
+  it("names the component that the node has", () => {
+    open();
+
+    expect(screen.getByRole("combobox", { name: "Component" })).toHaveTextContent("App Server");
+  });
+
+  it("lists each component of the registry, by category", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.click(screen.getByRole("combobox", { name: "Component" }));
+
+    const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    const everyName = [...components.values()].map((component) => component.name);
+    expect([...offered].sort()).toEqual([...everyName].sort());
+    expect(screen.getByRole("group", { name: "Storage" })).toBeInTheDocument();
+  });
+
+  it("changes the component, and keeps the node, its name and its edges", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await choose(user, "Cache");
+
+    expect(written()).toEqual({
+      node: {
+        id: "valkey",
+        component: "cache.redis",
+        replicas: 3,
+        label: "valkey-cart",
+        provenance: { replicas: { source: "assumed" } },
+      },
+      edges: 2,
+    });
+    expect(screen.getByRole("combobox", { name: "Component" })).toHaveTextContent("Cache");
+  });
+
+  it("reverts the component and its settings on one undo", async () => {
+    const user = userEvent.setup();
+    const start = design();
+    open(start);
+
+    await choose(user, "Cache");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(written().node).toEqual(start.nodes[2]);
+  });
+
+  it("marks a component that the import assumed, and a choice removes the mark", async () => {
+    const user = userEvent.setup();
+    open();
+
+    expect(screen.getByRole("button", { name: "Source of Component: assumed" })).toBeVisible();
+
+    await choose(user, "Cache");
+
+    expect(screen.queryByRole("button", { name: /^Source of Component/ })).toBeNull();
+  });
+
+  it("lets a user confirm an assumed component without a change to it", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.click(screen.getByRole("button", { name: "Source of Component: assumed" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
+
+    expect(written().node.component).toBe("compute.app_server");
+    expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
+  });
+
+  it("shows the replicas, with a mark when the import assumed them", async () => {
+    const user = userEvent.setup();
+    open();
+
+    expect(screen.getByText("×3")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Source of Replicas: assumed" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
+
+    expect(written().node.provenance).toEqual({ component: { source: "assumed" } });
+  });
+
+  it("shows no mark for a component and a replica count that the design states", () => {
+    open(design({ provenance: undefined }));
+
+    expect(screen.queryByRole("button", { name: /^Source of (Component|Replicas)/ })).toBeNull();
+  });
+});

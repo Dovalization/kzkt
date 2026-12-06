@@ -102,6 +102,10 @@ export const toChangeset = (
   });
 
   const settings: LabelledCommand[] = [
+    ...diff.componentsChanged.map(({ nodeId, from, to }) => ({
+      command: { op: "setComponent" as const, nodeId, component: to },
+      label: `${nodeName(nodeId, after)} — ${from} → ${to}`,
+    })),
     ...diff.replicasChanged.map(({ nodeId, from, to }) => ({
       command: { op: "setReplicas" as const, nodeId, replicas: to },
       label: `${nodeName(nodeId, after)} ×${from.toString()} → ×${to.toString()}`,
@@ -151,6 +155,7 @@ export const toChangeset = (
   const fieldsWithNewValue = new Set([
     ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
     ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
+    ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:component`),
   ]);
   const provenance: LabelledCommand[] = diff.provenanceChanged
     .filter(
@@ -232,13 +237,16 @@ const touched = (diff: DesignDiff): Set<string> =>
     ...(diff.titleChanged === undefined ? [] : ["title"]),
     ...diff.nodesAdded.map((id) => `node:${id}`),
     ...diff.nodesRemoved.map((id) => `node:${id}`),
+    ...diff.componentsChanged.map(({ nodeId }) => `component:${nodeId}`),
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
     ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
     ...diff.paramsChanged.map(({ nodeId, key }) => `param:${nodeId}:${key}`),
     // The key of the value that the entry describes: a source says what that
     // value rests on, so it collides with a change to the value.
     ...diff.provenanceChanged.map(({ nodeId, field }) =>
-      field === "replicas" ? `replicas:${nodeId}` : `param:${nodeId}:${field}`,
+      field === "replicas" || field === "component"
+        ? `${field}:${nodeId}`
+        : `param:${nodeId}:${field}`,
     ),
     ...diff.edgesAdded.map((id) => `edge:${id}`),
     ...diff.edgesRemoved.map((id) => `edge:${id}`),

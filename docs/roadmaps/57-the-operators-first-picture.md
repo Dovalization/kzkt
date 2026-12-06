@@ -197,7 +197,7 @@ behind them.
 | 1    | The format: `@6`, with `assumed`, `observed` and a provenance for the workload         | done   |
 | 2    | A61, A14: an edit removes the provenance entry, and a command writes one               | done   |
 | 3    | A60, A14: each figure shows its source, with a control that returns it to its default  | done   |
-| 4    | A54: a command and a control change the component of a node                            |        |
+| 4    | A54: a command and a control change the component of a node                            | done   |
 | 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark |        |
 | 6    | A50: one front door, and an assumed rate that the design holds                         |        |
 | 7    | A51: the preview lists each object and each span that the import left out              |        |
@@ -251,3 +251,15 @@ behind them.
   still types, and the next digit would go after it.
 - **A source from outside hides the tier of the registry.** The tier rates the figure of the
   registry. A default that the user marks as measured rests on the measurement.
+- **`setComponent` removes no setting.** The reducer never reads the registry.
+  `toComponentChange` reads it, and gives one batch that removes the settings and then changes
+  the component. A setting stays only when the new component declares the same key with the
+  same kind.
+- **The inspector had no row for the replicas.** The card changes the count. The Fleet section
+  now shows the count, because the source of the count needs a place.
+- **A component and a replica count have one choice in the source menu.** The choice is
+  "Stated", and it confirms what the import wrote. "Measured" and "Default" have no meaning
+  for those two fields.
+- **The reducer file went above its limit of 1,000 lines.** A commit before step 4 divides it
+  by subject: `dirty-set.ts`, `command-result.ts`, `provenance.ts` and `edge-commands.ts`.
+  `commands.ts` keeps the node, group and layout reducers, and `applyCommand`.

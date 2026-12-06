@@ -37,7 +37,9 @@ export const describeChanges = (
   const fieldsWithNewValue = new Set([
     ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
     ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
+    ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:component`),
   ]);
+  const componentName = (id: string) => components.get(id)?.name ?? id;
   const sourcesChanged = diff.provenanceChanged.filter(
     ({ nodeId, field, to }) => to !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
   );
@@ -48,6 +50,10 @@ export const describeChanges = (
       : [`renamed “${diff.titleChanged.from}” → “${diff.titleChanged.to}”`]),
     ...diff.nodesAdded.map((id) => `added ${labelAfter(id)}`),
     ...diff.nodesRemoved.map((id) => `removed ${labelBefore(id)}`),
+    ...diff.componentsChanged.map(
+      ({ nodeId, from, to }) =>
+        `${labelAfter(nodeId)} — ${componentName(from)} → ${componentName(to)}`,
+    ),
     ...diff.replicasChanged.map(
       ({ nodeId, from, to }) => `${labelAfter(nodeId)} ×${from.toString()} → ×${to.toString()}`,
     ),

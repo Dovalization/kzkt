@@ -120,6 +120,7 @@ export interface DesignDiff {
   titleChanged: { from: string; to: string } | undefined;
   nodesAdded: string[];
   nodesRemoved: string[];
+  componentsChanged: { nodeId: string; from: string; to: string }[];
   paramsChanged: { nodeId: string; key: string; from: unknown; to: unknown }[];
   replicasChanged: { nodeId: string; from: number; to: number }[];
   /**
@@ -196,6 +197,14 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
     nodesAdded: addedIds(beforeNodes, afterNodes),
     nodesRemoved: removedIds(beforeNodes, afterNodes),
 
+    componentsChanged: commonNodes
+      .filter(({ previous, current }) => previous.component !== current.component)
+      .map(({ previous, current }) => ({
+        nodeId: current.id,
+        from: previous.component,
+        to: current.component,
+      })),
+
     paramsChanged: commonNodes.flatMap(({ previous, current }) =>
       toParamChanges(previous, current),
     ),
@@ -255,6 +264,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.titleChanged === undefined &&
   diff.nodesAdded.length === 0 &&
   diff.nodesRemoved.length === 0 &&
+  diff.componentsChanged.length === 0 &&
   diff.paramsChanged.length === 0 &&
   diff.replicasChanged.length === 0 &&
   diff.labelsChanged.length === 0 &&

@@ -203,6 +203,20 @@ describe("every command's inverse round-trips", () => {
     replicas: 9,
   });
 
+  itRoundTrips("setComponent", design(), {
+    op: "setComponent",
+    nodeId: "api",
+    component: "compute.worker",
+  });
+
+  itRoundTrips(
+    "setComponent over a component that the import assumed",
+    design({
+      nodes: [node("api", { provenance: { component: { source: "assumed" } } }), node("db")],
+    }),
+    { op: "setComponent", nodeId: "api", component: "cache.redis" },
+  );
+
   itRoundTrips("setProvenance on a field with no entry", design(), {
     op: "setProvenance",
     nodeId: "api",
@@ -495,6 +509,7 @@ describe("coverage", () => {
     const everyOp: Record<Command["op"], true> = {
       addNode: true,
       removeNode: true,
+      setComponent: true,
       setParam: true,
       unsetParam: true,
       setReplicas: true,

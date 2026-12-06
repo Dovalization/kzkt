@@ -80,7 +80,10 @@ export function ParamField({
             <FigureSourceMenu
               figure={spec.label}
               source={toFigureSource(value, provenance)}
-              hasValue={value !== undefined}
+              // `Stated` has no meaning for a figure that the design does not state.
+              offered={
+                value === undefined ? ["measured", "default"] : ["measured", "stated", "default"]
+              }
               defaultText={defaultText(spec)}
               onChoose={onSourceChange}
             />

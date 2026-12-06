@@ -73,6 +73,7 @@ describe("toChangeset reconstructs the far side", () => {
   const EVERY_COMMAND: Record<DiffableOp, Command> = {
     addNode: { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 1 } },
     removeNode: { op: "removeNode", nodeId: "db" },
+    setComponent: { op: "setComponent", nodeId: "db", component: "storage.sql" },
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
@@ -270,6 +271,18 @@ describe("isDisjoint", () => {
       source: "measured",
     });
     const theirs = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
+  });
+
+  it("is false when one side changed the component and the other its source", () => {
+    const mine = after({ op: "setComponent", nodeId: "db", component: "storage.sql" });
+    const theirs = after({
+      op: "setProvenance",
+      nodeId: "db",
+      field: "component",
+      source: "assumed",
+    });
 
     expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
   });

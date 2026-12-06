@@ -147,6 +147,31 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
   };
 };
 
+const setComponent = (design: Design, command: CommandWithOp<"setComponent">): CommandResult => {
+  const node = requireNode(design, "setComponent", command.nodeId);
+
+  return {
+    inverse: restoringProvenance(node, "component", {
+      op: "setComponent",
+      nodeId: command.nodeId,
+      component: node.component,
+    }),
+    design: mapNode(design, command.nodeId, (each) => ({
+      ...withoutFieldProvenance(each, "component"),
+      component: command.component,
+    })),
+    // The ports of a component are its own, so each edge of the node repaints.
+    dirty: dirtySet({
+      nodes: new Set([command.nodeId]),
+      edges: new Set(
+        design.edges
+          .filter((edge) => edge.from.node === command.nodeId || edge.to.node === command.nodeId)
+          .map((edge) => edge.id),
+      ),
+    }),
+  };
+};
+
 /**
  * Writing a param the registry would have defaulted to anyway still records the
  * key: `params` holds what the user touched, and this reducer could not tell
@@ -554,6 +579,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return addNode(design, command);
     case "removeNode":
       return removeNode(design, command);
+    case "setComponent":
+      return setComponent(design, command);
     case "setParam":
       return setParam(design, command);
     case "unsetParam":

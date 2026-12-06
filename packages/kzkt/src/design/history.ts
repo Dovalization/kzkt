@@ -36,6 +36,11 @@ export type Command =
       index?: number | undefined;
     }
   | { op: "removeNode"; nodeId: string }
+  /**
+   * A different component for the same node. It removes no setting: the reducer
+   * never reads the registry, so `toComponentChange` does that.
+   */
+  | { op: "setComponent"; nodeId: string; component: string }
   | { op: "setParam"; nodeId: string; key: string; value: number | string | boolean }
   /**
    * Removes a param key, so the registry default is in force again. Its own
@@ -134,6 +139,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
       index: z.number().optional(),
     }),
     z.object({ op: z.literal("removeNode"), nodeId: z.string() }),
+    z.object({ op: z.literal("setComponent"), nodeId: z.string(), component: z.string() }),
     z.object({
       op: z.literal("setParam"),
       nodeId: z.string(),
