@@ -348,6 +348,110 @@ two queues.
 
 **The 20 rows run in 12.7 s in one run.** Before the two new designs they ran in 8.7 s.
 
+## What the investigations found for the first pass
+
+Seven investigations ran on 2026-12-06, before step 2. Each one read the code and ran scripts that
+only print. No file changed. Each figure below is from those scripts, and the build must measure
+it again.
+
+**A plain ceiling does not settle.** In a model of `back-pressure`, the ceiling moved between 219
+and 3,731 rps for 64 rounds.
+
+**The stop rule can stop on an old ceiling.** It tests the offered rates only. It must also test
+each ceiling.
+
+**A search between two limits settles the simple cases.**
+
+| Case                                                | Rounds                         |
+| --------------------------------------------------- | ------------------------------ |
+| `back-pressure`                                     | 6                              |
+| `held-slots`                                        | 4                              |
+| A node below its thread pool                        | 2, as today                    |
+| Two App Servers in a chain, each at its thread pool | 9                              |
+| Three App Servers in a chain                        | 28, and the result is in doubt |
+
+**Two cases did not settle in 64 rounds.** One is a large gateway in front of a node at its thread
+pool. The other is an edge with 3 attempts. Step 2 builds no ceiling before a search settles the
+two cases.
+
+**The model gives these errors against the referee.**
+
+| Design          | Answered | Errors | p50   | p99   |
+| --------------- | -------- | ------ | ----- | ----- |
+| `held-slots`    | −0.1%    | +0.14  | +0.2% | +0.5% |
+| `back-pressure` | −9.2%    | +7.61  | −1.7% | +8.9% |
+| `over-rate`     | −4.2%    | +3.52  | −0.6% | −1.0% |
+
+**The law of decision 1 needs one more decision.** The solver reads a queue as full at the full
+rate of the node. The law fills each place when the node refuses, and a node refuses from its shed
+threshold. With the queue full from the shed threshold, the p50 of `back-pressure` is about 9%
+high.
+
+**A throughput and an error rate need registry YAML only.** The solver has the two fields. With no
+value in a design, no number moves.
+
+**Three parts of step 4 need TypeScript.**
+
+| Part                                 | Why                                                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| The confidence mark of a figure      | The panel hides the mark when a setting can state the figure. It must hide the mark only when the node states a value. |
+| The write time of the SQL Store      | No setting moves it.                                                                                                   |
+| The Realtime Server and Cold Storage | Their rate comes from concurrency, and a stated throughput stops that. They get no throughput setting.                 |
+
+**Five components have no numeric setting, and A1 says four.** They are the Client, Cold Storage,
+the Object Store, Pub/Sub and the SQL Store.
+
+**The edge inspector needs no new command.** `patchEdge` sets `awaited`, the circuit breaker and
+the fallback.
+
+**The schema of a circuit breaker stops a sparse write.** It refuses a circuit breaker with no
+`errorThreshold` or no `openMs`. The solver reads `openFraction` only.
+
+**The storm start of the recovery figure needs no factor.** Each node starts above each capacity,
+and the rounds have no damping. With the damping of the solve, a storm start does not settle on 8
+of the 10 designs.
+
+**The referee agrees with the two starts.** In the stall design, the starts differ from 1,350 rps.
+The referee recovers at 1,300 rps, and it does not recover at 1,350 rps.
+
+**The figure must tell a slow loop from a second steady state.** In `checkout.fan-out` at 6×, the
+two starts differ at the stop. They meet at 22,649 rps after 2,000 rounds. So the figure needs a
+state of "not decided" until the second pass repairs T8.
+
+**The recovery figure adds 8% to the ladder request.** No shipped design shows the figure below
+its top rung.
+
+## What the investigations found for the second pass
+
+**The stop rule is far from the long-run load in three of 90 solves.** `checkout.fan-out` at 6× is
+4.42% low on its store. The two others are `filler` at 12× and 16×, and each has
+`solve.oscillates` today.
+
+**A full queue is the law of decision 1 with a third rate.** That rate is the rate at which the
+consumers drain the queue. By arithmetic, numbers move in `timeline.fan-out` from 3× and in
+`filler` from 6×. The Event Stream has no setting for its depth.
+
+**The mixture repairs the p50 of a sequence.**
+
+| Design                  | Board today, p50 and p99 | Mixture, p50 and p99 |
+| ----------------------- | ------------------------ | -------------------- |
+| `sequence-3`            | −48%, −13%               | −2%, +17%            |
+| `sequence-x10`          | −74%, −51%               | −1%, +12%            |
+| `rare-call`, as a share | −8%, +83%                | −8%, +31%            |
+| `cache`                 | −9%, +64%                | −9%, +35%            |
+| `chain`                 | −10%, +51%               | No change            |
+
+**A fan-out below 1 stays incorrect with the mixture.** Only a share repairs it, so the import
+must write the share.
+
+**A consumer can read the partitions of its stream one time.** The solve reads them when it builds
+its index, so the round gets no new loop. With that limit, no shipped design moves on the ladder.
+
+**The decisions of the second pass wait for step 7.**
+
+They are the stop rule, the drain rate of a queue, how a design states a sequence, and the unit of
+a replica.
+
 ## Done when
 
 - The row of `held-slots` in `MODEL.md` §9.2 is inside the tolerance of the table on each figure.
