@@ -13,23 +13,45 @@ import type { K8sWorkloadResource } from "./manifest";
  * under `storage.nosql`).
  */
 
-interface ImageMapping {
+export interface WorkloadComponent {
   componentId: string;
+  /**
+   * What the edges of the workload are. A store answers a call. A broker holds a
+   * message, so each edge at a broker is asynchronous. A service is the default
+   * of a Deployment, and the default is a guess. ADR-040
+   */
+  role: "service" | "store" | "broker";
+}
+
+interface ImageMapping extends WorkloadComponent {
   /** Case-insensitive substring match against a container's `image`. */
   hints: readonly string[];
 }
 
 const IMAGE_MAPPINGS: readonly ImageMapping[] = [
-  { componentId: "storage.sql", hints: ["postgres", "mysql", "mariadb"] },
+  { componentId: "storage.sql", role: "store", hints: ["postgres", "mysql", "mariadb"] },
   {
     componentId: "storage.nosql",
+    role: "store",
     hints: ["mongo", "cassandra", "cockroach", "dynamodb"],
   },
-  { componentId: "storage.search", hints: ["elasticsearch", "opensearch"] },
-  { componentId: "storage.vector", hints: ["weaviate", "milvus", "qdrant", "chroma"] },
-  { componentId: "cache.redis", hints: ["redis", "memcached"] },
-  { componentId: "stream.log", hints: ["kafka", "kinesis", "pulsar"] },
-  { componentId: "queue.broker", hints: ["rabbitmq", "activemq", "sqs", "nats", "beanstalkd"] },
+  { componentId: "storage.search", role: "store", hints: ["elasticsearch", "opensearch"] },
+  {
+    componentId: "storage.vector",
+    role: "store",
+    hints: ["weaviate", "milvus", "qdrant", "chroma"],
+  },
+  {
+    componentId: "cache.redis",
+    role: "store",
+    hints: ["redis", "valkey", "keydb", "dragonfly", "memcached"],
+  },
+  { componentId: "stream.log", role: "broker", hints: ["kafka", "kinesis", "pulsar"] },
+  {
+    componentId: "queue.broker",
+    role: "broker",
+    hints: ["rabbitmq", "activemq", "sqs", "nats", "beanstalkd"],
+  },
 ];
 
 /**
@@ -44,15 +66,17 @@ const containerImages = (workload: K8sWorkloadResource): string[] =>
     container.image ? [container.image.toLowerCase()] : [],
   );
 
-const matchByImage = (workload: K8sWorkloadResource): string | undefined => {
+const matchByImage = (workload: K8sWorkloadResource): WorkloadComponent | undefined => {
   const images = containerImages(workload);
-  return IMAGE_MAPPINGS.find((mapping) =>
-    mapping.hints.some((hint) => images.some((image) => image.includes(hint))),
-  )?.componentId;
+  const mapping = IMAGE_MAPPINGS.find(({ hints }) =>
+    hints.some((hint) => images.some((image) => image.includes(hint))),
+  );
+
+  return mapping && { componentId: mapping.componentId, role: mapping.role };
 };
 
 /**
- * The component id a workload maps to, or `undefined` if nothing fits — never
+ * The component a workload maps to, or `undefined` if nothing fits — never
  * invented, per invariant 9's closed archetype set. A caller reports it rather
  * than this function guessing on its behalf.
  *
@@ -60,9 +84,11 @@ const matchByImage = (workload: K8sWorkloadResource): string | undefined => {
  * the workload is stateful without saying WHICH kind of stateful thing it is,
  * and `storage.nosql` for every unrecognised one is exactly that invention.
  */
-export const workloadComponentId = (workload: K8sWorkloadResource): string | undefined => {
+export const workloadComponent = (workload: K8sWorkloadResource): WorkloadComponent | undefined => {
   const byImage = matchByImage(workload);
   if (byImage) return byImage;
 
-  return workload.kind === "Deployment" ? DEPLOYMENT_DEFAULT_COMPONENT : undefined;
+  return workload.kind === "Deployment"
+    ? { componentId: DEPLOYMENT_DEFAULT_COMPONENT, role: "service" }
+    : undefined;
 };

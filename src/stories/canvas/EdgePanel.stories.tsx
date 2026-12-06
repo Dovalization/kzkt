@@ -1,3 +1,5 @@
+import { expect, within } from "storybook/test";
+
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
 
 import { canvasHarness, EDGE, seededDesign, solveSeeded } from "./harness";
@@ -53,4 +55,35 @@ export const AtTheEdge: Story = { args: argsFor(EDGE.clientToEdge, 4) };
 /** Before a solve. Editable throughout — incompleteness never blocks anything. */
 export const Unsolved: Story = {
   args: { ...argsFor(EDGE.ordersToRecords, 1), state: undefined },
+};
+
+const fromAnImport = argsFor(EDGE.ordersToRecords, 1);
+
+/**
+ * An edge that an import made.
+ *
+ * A manifest gives the address of a callee and states no mode, and for a broker
+ * it states no direction. The import chooses both, and each choice says so
+ * beside its label. The word is the menu that confirms it, and `Reverse` or a
+ * choice of mode makes the value the user's.
+ */
+export const FromAnImport: Story = {
+  args: {
+    ...fromAnImport,
+    edge: {
+      ...fromAnImport.edge,
+      provenance: {
+        mode: { source: "assumed" },
+        from: { source: "assumed" },
+        to: { source: "assumed" },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByRole("button", { name: "Source of Mode: assumed" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Source of Direction: assumed" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
+  },
 };

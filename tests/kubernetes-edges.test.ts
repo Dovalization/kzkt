@@ -123,4 +123,43 @@ describe("inferEdges", () => {
       "orders-db-replica-tracker",
     ]);
   });
+
+  /** A caller with one env value, and a Service named `ad` in front of a workload. */
+  const resourcesNaming = (value: string) =>
+    parseManifests(
+      [
+        CHECKOUT_API.replace("value: orders-db", `value: ${JSON.stringify(value)}`),
+        ORDERS_DB.replace("name: orders-db", "name: ad").replaceAll("app: orders-db", "app: ad"),
+        ORDERS_DB_SERVICE.replace("name: orders-db", "name: ad").replace(
+          "app: orders-db",
+          "app: ad",
+        ),
+      ].join("\n---\n"),
+    );
+
+  it.each([
+    ["a bare name", "ad"],
+    ["a host and a port", "ad:8080"],
+    ["the host of a URL", "http://ad:8080/v1"],
+    ["the host of a URL with a path and no port", "http://ad/v1"],
+    ["the host after the credentials of a URL", "amqp://user:secret@ad:5672"],
+    ["a qualified name of the cluster", "ad.default.svc.cluster.local:8080"],
+    ["an item of a list", "first:9092,ad:9092"],
+    ["an item of a list with spaces", "first:9092, ad:9092"],
+    ["the value of a key in a connection string", "Host=ad;Username=user"],
+  ])("reads %s as the host that the Service names (A52)", (_label, value) => {
+    expect(inferEdges(resourcesNaming(value))).toHaveLength(1);
+  });
+
+  it.each([
+    ["letters inside a longer word", "http://load-balancer:8080"],
+    ["the start of a longer name", "ad-server:8080"],
+    ["the end of a longer name", "my-ad:8080"],
+    ["the last label of a different host", "example.ad:8080"],
+    ["a word in a sentence of settings", "service.criticality=advanced"],
+    ["letters with no host position", "PLAINTEXT_HEADERS"],
+    ["a path segment", "http://gateway:8080/ad"],
+  ])("does not read %s as the Service (A52)", (_label, value) => {
+    expect(inferEdges(resourcesNaming(value))).toEqual([]);
+  });
 });

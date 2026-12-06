@@ -37,7 +37,7 @@ export const toFigureSource = (
 
 const SOURCE: Record<FigureSource, { label: string; explains: string; Icon: LucideIcon }> = {
   default: { label: "Default", explains: "The figure of the registry.", Icon: RotateCcw },
-  stated: { label: "Stated", explains: "A figure that you chose.", Icon: Pencil },
+  stated: { label: "Stated", explains: "You chose this.", Icon: Pencil },
   measured: {
     label: "Measured",
     explains: "From your own system.",
@@ -45,7 +45,7 @@ const SOURCE: Record<FigureSource, { label: string; explains: string; Icon: Luci
   },
   derived: {
     label: "Derived",
-    explains: "Computed from something measured.",
+    explains: "The import computed this from its input.",
     Icon: PROVENANCE_ICON.derived,
   },
   assumed: {

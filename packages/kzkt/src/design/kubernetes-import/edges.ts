@@ -3,13 +3,19 @@ import { isK8sWorkload } from "./manifest";
 import type { K8sResource, K8sServiceResource, K8sWorkloadResource } from "./manifest";
 
 /**
- * WorkloadInput-to-workload edges, from two facts a manifest set states outright: a
+ * Which workload names which, from two facts a manifest set states outright: a
  * `Service`'s selector names which workload it fronts, and a container's env
- * var naming that Service names who calls it. Terraform gives neither.
+ * var naming that Service names who reaches it. Terraform gives neither.
+ *
+ * A reference is not yet an edge. It says that `from` holds the address of
+ * `to`, and `import-manifests.ts` decides the direction and the mode: a
+ * workload holds the address of a broker to publish and to consume.
  */
 
 export interface InferredWorkloadEdge {
+  /** The workload whose env names the Service. */
   from: K8sWorkloadResource;
+  /** A workload behind that Service. */
   to: K8sWorkloadResource;
 }
 
@@ -53,6 +59,19 @@ export const workloadsForService = (
   return workloadsFrontedBy(service, resources.filter(isK8sWorkload));
 };
 
+/**
+ * Whether a value holds this Service name in the position of a host.
+ *
+ * A plain substring test made the Service `ad` a dependency of each workload
+ * whose env held those two letters (A52). The name must start the value or
+ * follow `//`, `@`, `=` or a separator, and the value must end there or go on
+ * with a port, a dot, a path or a separator. Phase 57, decision 11.
+ */
+const hostPattern = (serviceName: string): RegExp => {
+  const literal = serviceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|//|[@=,;\\s])${literal}(?=$|[:./,;\\s])`);
+};
+
 const envValues = (workload: K8sWorkloadResource): string[] =>
   workload.spec.template.spec.containers.flatMap((container) =>
     (container.env ?? []).flatMap((variable) => (variable.value ? [variable.value] : [])),
@@ -78,10 +97,10 @@ export const inferEdges = (resources: readonly K8sResource[]): InferredWorkloadE
     const fronted = workloadsFrontedBy(service, workloads);
     if (fronted.length === 0) return;
 
+    const namesService = hostPattern(service.metadata.name);
+
     workloads.forEach((caller) => {
-      const hasServiceReference = envValues(caller).some((value) =>
-        value.includes(service.metadata.name),
-      );
+      const hasServiceReference = envValues(caller).some((value) => namesService.test(value));
       if (!hasServiceReference) return;
 
       fronted.forEach((toWorkload) => {

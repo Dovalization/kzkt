@@ -1,7 +1,10 @@
 "use client";
 
+import { withoutEntries } from "kzkt/design/provenance";
 import { forSegment, forSegmentOr, mergeBySegment, toModelLimits } from "kzkt/simulation/solver";
+import { ArrowLeftRight } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -13,6 +16,7 @@ import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
+import { FigureSourceMenu } from "./figure-source";
 import { Reading } from "./reading";
 
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
@@ -123,6 +127,25 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const setMode = (value: string) => {
     patchEdge({ mode: value === "async" ? "async" : "sync" }, "changed edge mode");
   };
+
+  // A patch that names `provenance` states the entries, so this removes a mark
+  // and changes no value. ADR-040
+  const confirm = (fields: readonly string[], label: string) => {
+    patchEdge({ provenance: withoutEntries(edge.provenance, fields) }, label);
+  };
+  const confirmMode = () => {
+    confirm(["mode"], "confirmed the mode of the edge");
+  };
+  const confirmDirection = () => {
+    confirm(["from", "to"], "confirmed the direction of the edge");
+  };
+  const reverse = () => {
+    store.getState().dispatch({ op: "reverseEdge", edgeId: edge.id }, "reversed the edge");
+  };
+
+  const modeSource = edge.provenance?.mode?.source;
+  // An import marks both ends together, and a reversal removes both.
+  const directionSource = edge.provenance?.from?.source ?? edge.provenance?.to?.source;
 
   /**
    * `share` is a FRACTION on the document and a percentage in the field.
@@ -317,15 +340,43 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       <Separator />
       <section className="flex flex-col gap-3 p-4">
         <EdgeNameField edge={edge} />
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-muted-foreground">Mode</span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
+            Direction
+            {directionSource && (
+              <FigureSourceMenu
+                figure="Direction"
+                source={directionSource}
+                offered={["stated"]}
+                onChoose={confirmDirection}
+              />
+            )}
+          </span>
+          <Button variant="outline" size="xs" onClick={reverse}>
+            <ArrowLeftRight />
+            Reverse
+          </Button>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
+            Mode
+            {modeSource && (
+              <FigureSourceMenu
+                figure="Mode"
+                source={modeSource}
+                offered={["stated"]}
+                onChoose={confirmMode}
+              />
+            )}
+          </span>
           <FieldSelect
             value={edge.mode}
             options={MODE_OPTIONS}
             onValueChange={setMode}
             ariaLabel="Mode"
           />
-        </label>
+        </div>
 
         <EdgeNetworkField edge={edge} />
 

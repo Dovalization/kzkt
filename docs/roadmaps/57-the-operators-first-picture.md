@@ -198,7 +198,7 @@ behind them.
 | 2    | A61, A14: an edit removes the provenance entry, and a command writes one               | done   |
 | 3    | A60, A14: each figure shows its source, with a control that returns it to its default  | done   |
 | 4    | A54: a command and a control change the component of a node                            | done   |
-| 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark |        |
+| 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark | done   |
 | 6    | A50: one front door, and an assumed rate that the design holds                         |        |
 | 7    | A51: the preview lists each object and each span that the import left out              |        |
 | 8    | A57: a message through a broker is asynchronous, in the direction of the message       |        |
@@ -263,3 +263,22 @@ behind them.
 - **The reducer file went above its limit of 1,000 lines.** A commit before step 4 divides it
   by subject: `dirty-set.ts`, `command-result.ts`, `provenance.ts` and `edge-commands.ts`.
   `commands.ts` keeps the node, group and layout reducers, and `applyCommand`.
+- **A reference is not an edge.** `inferEdges` says which workload holds the address of which.
+  `import-manifests.ts` then decides the direction and the mode, because that decision needs
+  the role of each component: a service, a store or a broker.
+- **A workload behind an Ingress has a caller.** The client calls it. So it publishes to a
+  broker that it names, although no workload calls it.
+- **A call to a store has no mark.** It is synchronous, because a store answers. Only a call
+  between two services gets the mark on its mode.
+- **The edge panel had no control for the direction.** `Reverse` was only in the context menu
+  of the board. The panel now has a Direction row with the mark and a `Reverse` button. The
+  product owner did not choose this layout from a preview. It follows decision 21.
+- **The preview counts the guesses from the design.** It reads the `assumed` entries, so it
+  cannot disagree with the marks in the inspector.
+- **Two lines of the source menu changed.** "Stated" and "Derived" must also describe a mode,
+  a direction and a component, so they no longer say "figure".
+- **The client of the manifest fixture still has two edges after this step.** One goes to
+  `frontend-proxy` and one to `opensearch`. Step 6 gives it one front door.
+- **A screenshot of the board from headless Chromium has a white band.** The band is as high
+  as the Issues panel, and it was there before this phase changed the board. Step 11 examines
+  it in a browser with a window.

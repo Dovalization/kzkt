@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
+import { countAssumed } from "kzkt/design/import-result";
 import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/import-traces";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
@@ -16,7 +17,7 @@ import { roundedLatencyMs } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
-import type { ImportResult } from "kzkt/design/import-result";
+import type { AssumedCounts, ImportResult } from "kzkt/design/import-result";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 import type { KeyboardEvent } from "react";
 
@@ -439,12 +440,23 @@ function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
   );
 }
 
+const counted = (count: number, singular: string): string =>
+  `${count.toString()} ${singular}${count === 1 ? "" : "s"}`;
+
+/** One line for each kind of guess that the design holds, and none for a count of zero. */
+const assumedLines = ({ components, modes, directions }: AssumedCounts): string[] => [
+  ...(components > 0 ? [`the component of ${counted(components, "node")}`] : []),
+  ...(modes > 0 ? [`the mode of ${counted(modes, "edge")}`] : []),
+  ...(directions > 0 ? [`the direction of ${counted(directions, "edge")}`] : []),
+];
+
 function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   // Clients are counted out: an importer seeds one that the source never
   // described, and a design file's clients are its traffic, not its services.
   const placedNodeCount = preview.design.nodes.filter(
     (node) => node.component !== "traffic.client",
   ).length;
+  const assumed = assumedLines(countAssumed(preview.design));
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
@@ -480,6 +492,23 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
                   <span className="text-muted-foreground-subtle">tail not applied</span>
                 )}
               </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {assumed.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p id="import-assumed" className="text-sm text-muted-foreground">
+            The import assumed these, because the input does not state them. Each one has the mark
+            “assumed” in the inspector, and an edit removes the mark:
+          </p>
+          <ul
+            aria-labelledby="import-assumed"
+            className="list-inside list-disc text-sm text-muted-foreground"
+          >
+            {assumed.map((line) => (
+              <li key={line}>{line}</li>
             ))}
           </ul>
         </div>

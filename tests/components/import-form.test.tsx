@@ -32,6 +32,36 @@ const AUTHOR = { name: "Ada", email: "ada@example.test" };
 
 const textbox = () => screen.getByRole("textbox", { name: /manifest set|trace export/i });
 
+const deployment = (name: string, image: string, env: Record<string, string> = {}) => `
+kind: Deployment
+metadata:
+  name: ${name}
+spec:
+  template:
+    metadata:
+      labels:
+        app: ${name}
+    spec:
+      containers:
+        - name: ${name}
+          image: ${image}
+          env: ${JSON.stringify(Object.entries(env).map(([key, value]) => ({ name: key, value })))}
+---
+kind: Service
+metadata:
+  name: ${name}
+spec:
+  selector:
+    app: ${name}
+`;
+
+/** Two services with a call between them, and a broker that one of them names. */
+const GUESSED_MANIFESTS = [
+  deployment("frontend", "example/frontend:1", { CHECKOUT_ADDR: "checkout:8080" }),
+  deployment("checkout", "example/checkout:1", { KAFKA_ADDR: "kafka:9092" }),
+  deployment("kafka", "apache/kafka:4"),
+].join("\n---\n");
+
 describe("ImportForm", () => {
   it("defaults to Kubernetes", () => {
     render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
@@ -128,6 +158,19 @@ describe("ImportForm", () => {
     expect(screen.queryByRole("button", { name: /save and open/i })).toBeNull();
   });
 
+  it("says how many values a manifest import assumed, by what each one is (ADR-040)", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(GUESSED_MANIFESTS);
+
+    const guesses = await screen.findByRole("list", { name: /the import assumed/i });
+    expect(guesses).toHaveTextContent("the component of 2 nodes");
+    expect(guesses).toHaveTextContent("the mode of 1 edge");
+    expect(guesses).toHaveTextContent("the direction of 1 edge");
+  });
+
   it("keeps quiet about an empty box, which nobody has failed at yet", async () => {
     const user = userEvent.setup();
     render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
@@ -183,6 +226,13 @@ describe("ImportForm", () => {
       await waitFor(() => {
         expect(screen.getByText("1 node, 1 edge.")).toBeInTheDocument();
       });
+    });
+
+    it("says nothing about guesses, because the file holds none", async () => {
+      await pasteDesignFile(checkoutText);
+
+      await screen.findByRole("button", { name: /save and open/i });
+      expect(screen.queryByRole("list", { name: /the import assumed/i })).toBeNull();
     });
 
     it("says why a file that is not a design cannot be read", async () => {

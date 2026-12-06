@@ -1,9 +1,12 @@
 import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
 import { assertDesignIntegrity } from "kzkt/design/integrity";
 import { importManifests } from "kzkt/design/kubernetes-import/import-manifests";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -132,7 +135,10 @@ describe("importManifests", () => {
 
     // `derived` rather than `measured`: a replica count read off a manifest is
     // what someone declared, not what anyone observed running.
-    expect(nodeByLabel(design, "checkout-api")?.provenance).toEqual({
+    expect(nodeByLabel(design, "checkout-api")?.provenance?.replicas).toEqual({
+      source: "derived",
+    });
+    expect(nodeByLabel(design, "orders-db")?.provenance).toEqual({
       replicas: { source: "derived" },
     });
   });
@@ -314,5 +320,176 @@ spec:
     // one bundle compared as different designs and missed the solve cache. This
     // is what a reintroduced clock would break.
     expect(canonicalDesignForm(first.design)).toBe(canonicalDesignForm(second.design));
+  });
+});
+
+/** A Deployment with a team's own image, and the Service in front of it. */
+const service = (name: string, env: Record<string, string> = {}, image = `example/${name}:1.0`) => `
+kind: Deployment
+metadata:
+  name: ${name}
+spec:
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: ${name}
+    spec:
+      containers:
+        - name: ${name}
+          image: ${image}
+          env: ${JSON.stringify(Object.entries(env).map(([key, value]) => ({ name: key, value })))}
+---
+kind: Service
+metadata:
+  name: ${name}
+spec:
+  selector:
+    app: ${name}
+`;
+
+const ingressTo = (name: string) => `
+kind: Ingress
+metadata:
+  name: public
+spec:
+  rules:
+    - http:
+        paths:
+          - backend:
+              service:
+                name: ${name}
+`;
+
+const imported = (...documents: string[]): Design =>
+  importManifests(createIdFactory(), documents.join("\n---\n")).design;
+
+const edgeBetween = (design: Design, fromLabel: string, toLabel: string) => {
+  const from = nodeByLabel(design, fromLabel);
+  const to = nodeByLabel(design, toLabel);
+  return design.edges.find((edge) => edge.from.node === from?.id && edge.to.node === to?.id);
+};
+
+describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
+  it("marks the component of a Deployment with an unknown image as assumed", () => {
+    const design = imported(service("checkout"));
+
+    expect(nodeByLabel(design, "checkout")).toMatchObject({
+      component: "compute.app_server",
+      provenance: { component: { source: "assumed" }, replicas: { source: "derived" } },
+    });
+  });
+
+  it("puts no mark on a component that the image names", () => {
+    const design = imported(service("sessions", {}, "valkey/valkey:9"));
+
+    expect(nodeByLabel(design, "sessions")?.component).toBe("cache.redis");
+    expect(nodeByLabel(design, "sessions")?.provenance).toEqual({
+      replicas: { source: "derived" },
+    });
+  });
+
+  it("makes a call between two services synchronous, and marks the mode as assumed", () => {
+    const design = imported(service("frontend", { CART_ADDR: "cart:8080" }), service("cart"));
+
+    expect(edgeBetween(design, "frontend", "cart")).toMatchObject({
+      mode: "sync",
+      provenance: { mode: { source: "assumed" } },
+    });
+  });
+
+  it("puts no mark on a call to a store", () => {
+    const design = imported(
+      service("cart", { VALKEY_ADDR: "sessions:6379" }),
+      service("sessions", {}, "valkey/valkey:9"),
+    );
+    const edge = edgeBetween(design, "cart", "sessions");
+
+    expect(edge?.mode).toBe("sync");
+    expect(edge).not.toHaveProperty("provenance");
+  });
+
+  it("makes a workload that has a caller publish to the broker that it names", () => {
+    const design = imported(
+      service("frontend", { CHECKOUT_ADDR: "checkout:8080" }),
+      service("checkout", { KAFKA_ADDR: "kafka:9092" }),
+      service("kafka", {}, "apache/kafka:4"),
+    );
+
+    expect(edgeBetween(design, "checkout", "kafka")).toMatchObject({
+      mode: "async",
+      provenance: { from: { source: "assumed" }, to: { source: "assumed" } },
+    });
+    expect(edgeBetween(design, "kafka", "checkout")).toBeUndefined();
+  });
+
+  it("makes a workload that no workload calls consume from the broker that it names", () => {
+    const design = imported(
+      service("accounting", { KAFKA_ADDR: "kafka:9092" }),
+      service("kafka", {}, "apache/kafka:4"),
+    );
+
+    expect(edgeBetween(design, "kafka", "accounting")).toMatchObject({
+      mode: "async",
+      provenance: { from: { source: "assumed" }, to: { source: "assumed" } },
+    });
+    expect(edgeBetween(design, "accounting", "kafka")).toBeUndefined();
+  });
+
+  it("makes a workload behind an Ingress publish, because the client calls it", () => {
+    const design = imported(
+      service("orders", { RABBIT_URL: "amqp://rabbit:5672" }),
+      service("rabbit", {}, "rabbitmq:3"),
+      ingressTo("orders"),
+    );
+
+    expect(edgeBetween(design, "orders", "rabbit")?.mode).toBe("async");
+    expect(edgeBetween(design, "rabbit", "orders")).toBeUndefined();
+  });
+
+  it("declares the format version that holds an assumed source", () => {
+    const { design } = importManifests(createIdFactory(), service("checkout"));
+    const text = toDesignText(
+      toDesignDocument(design, createDefaultWorkload(design.nodes[0]?.id ?? "")),
+    );
+
+    expect(text).toMatch(/^schema: sdc\/design@6$/m);
+    expect(text).toContain("source: assumed");
+  });
+});
+
+describe("importManifests on the manifests of the OpenTelemetry demo", () => {
+  const design = importManifests(
+    createIdFactory(),
+    readFileSync("tests/journeys/fixtures/otel-demo-manifests.yaml", "utf8"),
+  ).design;
+
+  it("makes Valkey a Cache (A53)", () => {
+    expect(nodeByLabel(design, "valkey-cart")?.component).toBe("cache.redis");
+  });
+
+  it("gives Kafka one publisher and two consumers, each asynchronous (A52)", () => {
+    expect(edgeBetween(design, "checkout", "kafka")?.mode).toBe("async");
+    expect(edgeBetween(design, "kafka", "accounting")?.mode).toBe("async");
+    expect(edgeBetween(design, "kafka", "fraud-detection")?.mode).toBe("async");
+
+    const kafka = nodeByLabel(design, "kafka");
+    const kafkaEdges = design.edges.filter(
+      (edge) => edge.from.node === kafka?.id || edge.to.node === kafka?.id,
+    );
+    expect(kafkaEdges).toHaveLength(3);
+  });
+
+  it("passes integrity, and solves", () => {
+    expect(() => {
+      assertDesignIntegrity(design, COMPONENTS);
+    }).not.toThrow();
+
+    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const solution = solve(
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+    expect(Object.keys(solution.nodes)).toHaveLength(design.nodes.length);
   });
 });

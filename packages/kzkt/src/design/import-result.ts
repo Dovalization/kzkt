@@ -1,4 +1,5 @@
 import type { Design } from "./design";
+import type { Provenance } from "kzkt/primitives";
 
 /**
  * What importing a source document produced: a design, and what could not be
@@ -36,6 +37,30 @@ export interface ObservedNodeTiming {
   measured: { p50Ms: number; p99Ms: number };
   assumed: { p50Ms: number; p99Ms: number };
 }
+
+/**
+ * How many values of a design an import chose because its input did not state
+ * them, by what each one is. An edge with a mark on each end is one direction.
+ * ADR-040
+ */
+export interface AssumedCounts {
+  components: number;
+  modes: number;
+  directions: number;
+}
+
+export const countAssumed = (design: Design): AssumedCounts => {
+  const isAssumed = (provenance: Provenance | undefined, field: string): boolean =>
+    provenance?.[field]?.source === "assumed";
+
+  return {
+    components: design.nodes.filter((node) => isAssumed(node.provenance, "component")).length,
+    modes: design.edges.filter((edge) => isAssumed(edge.provenance, "mode")).length,
+    directions: design.edges.filter(
+      (edge) => isAssumed(edge.provenance, "from") || isAssumed(edge.provenance, "to"),
+    ).length,
+  };
+};
 
 export interface ImportResult {
   design: Design;

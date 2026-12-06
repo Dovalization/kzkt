@@ -1,4 +1,4 @@
-import { workloadComponentId } from "kzkt/design/kubernetes-import/component-mapping";
+import { workloadComponent } from "kzkt/design/kubernetes-import/component-mapping";
 import { isK8sWorkload, parseManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
 
@@ -33,48 +33,39 @@ spec:
   return resource;
 };
 
-describe("workloadComponentId", () => {
+const componentId = (subject: K8sWorkloadResource): string | undefined =>
+  workloadComponent(subject)?.componentId;
+
+describe("workloadComponent", () => {
   it("maps a recognized datastore image regardless of kind", () => {
-    expect(workloadComponentId(workload("StatefulSet", "postgres:16"))).toBe("storage.sql");
-    expect(workloadComponentId(workload("Deployment", "mongo:7"))).toBe("storage.nosql");
+    expect(componentId(workload("StatefulSet", "postgres:16"))).toBe("storage.sql");
+    expect(componentId(workload("Deployment", "mongo:7"))).toBe("storage.nosql");
   });
 
   it("maps a recognized cache, queue and stream image", () => {
-    expect(workloadComponentId(workload("Deployment", "redis:7-alpine"))).toBe("cache.redis");
-    expect(workloadComponentId(workload("Deployment", "rabbitmq:3-management"))).toBe(
-      "queue.broker",
-    );
-    expect(workloadComponentId(workload("StatefulSet", "confluentinc/cp-kafka:7.5.0"))).toBe(
-      "stream.log",
-    );
+    expect(componentId(workload("Deployment", "redis:7-alpine"))).toBe("cache.redis");
+    expect(componentId(workload("Deployment", "rabbitmq:3-management"))).toBe("queue.broker");
+    expect(componentId(workload("StatefulSet", "confluentinc/cp-kafka:7.5.0"))).toBe("stream.log");
   });
 
   it("maps a recognized search index image to storage.search, not storage.nosql", () => {
-    expect(workloadComponentId(workload("StatefulSet", "elasticsearch:8.11.0"))).toBe(
+    expect(componentId(workload("StatefulSet", "elasticsearch:8.11.0"))).toBe("storage.search");
+    expect(componentId(workload("StatefulSet", "opensearchproject/opensearch:2.11.0"))).toBe(
       "storage.search",
     );
-    expect(
-      workloadComponentId(workload("StatefulSet", "opensearchproject/opensearch:2.11.0")),
-    ).toBe("storage.search");
   });
 
   it("maps a recognized vector store image to storage.vector", () => {
-    expect(workloadComponentId(workload("StatefulSet", "semitechnologies/weaviate:1.23.0"))).toBe(
+    expect(componentId(workload("StatefulSet", "semitechnologies/weaviate:1.23.0"))).toBe(
       "storage.vector",
     );
-    expect(workloadComponentId(workload("StatefulSet", "milvusdb/milvus:v2.3.0"))).toBe(
-      "storage.vector",
-    );
-    expect(workloadComponentId(workload("StatefulSet", "qdrant/qdrant:v1.7.0"))).toBe(
-      "storage.vector",
-    );
-    expect(workloadComponentId(workload("StatefulSet", "chromadb/chroma:0.4.0"))).toBe(
-      "storage.vector",
-    );
+    expect(componentId(workload("StatefulSet", "milvusdb/milvus:v2.3.0"))).toBe("storage.vector");
+    expect(componentId(workload("StatefulSet", "qdrant/qdrant:v1.7.0"))).toBe("storage.vector");
+    expect(componentId(workload("StatefulSet", "chromadb/chroma:0.4.0"))).toBe("storage.vector");
   });
 
   it("matches an image hint case-insensitively and as a substring", () => {
-    expect(workloadComponentId(workload("Deployment", "MyRegistry/POSTGRES-custom:1.0"))).toBe(
+    expect(componentId(workload("Deployment", "MyRegistry/POSTGRES-custom:1.0"))).toBe(
       "storage.sql",
     );
   });
@@ -82,19 +73,43 @@ describe("workloadComponentId", () => {
   it("defaults an unrecognized Deployment image to compute.app_server", () => {
     // The common case: a team's own application image, matching nothing in
     // the infrastructure table.
-    expect(workloadComponentId(workload("Deployment", "example/checkout-api:1.2.3"))).toBe(
+    expect(componentId(workload("Deployment", "example/checkout-api:1.2.3"))).toBe(
       "compute.app_server",
     );
   });
 
   it("leaves an unrecognized StatefulSet unmapped rather than guessing", () => {
     expect(
-      workloadComponentId(workload("StatefulSet", "example/custom-stateful-thing:1.0")),
+      componentId(workload("StatefulSet", "example/custom-stateful-thing:1.0")),
     ).toBeUndefined();
   });
 
   it("leaves a workload with no image at all unmapped for a StatefulSet, defaulted for a Deployment", () => {
-    expect(workloadComponentId(workload("Deployment", undefined))).toBe("compute.app_server");
-    expect(workloadComponentId(workload("StatefulSet", undefined))).toBeUndefined();
+    expect(componentId(workload("Deployment", undefined))).toBe("compute.app_server");
+    expect(componentId(workload("StatefulSet", undefined))).toBeUndefined();
+  });
+
+  it.each([
+    "ghcr.io/valkey-io/valkey:9.0.4-alpine3.23",
+    "eqalpha/keydb:6",
+    "dragonflydb/dragonfly",
+  ])("maps %s to the Cache, as a fork of Redis (A53)", (image) => {
+    expect(componentId(workload("Deployment", image))).toBe("cache.redis");
+  });
+
+  it("says which role the component has, because the edges of a broker and a store differ", () => {
+    expect(workloadComponent(workload("StatefulSet", "postgres:16"))?.role).toBe("store");
+    expect(workloadComponent(workload("Deployment", "redis:7"))?.role).toBe("store");
+    expect(workloadComponent(workload("StatefulSet", "confluentinc/cp-kafka:7.5.0"))?.role).toBe(
+      "broker",
+    );
+    expect(workloadComponent(workload("Deployment", "rabbitmq:3"))?.role).toBe("broker");
+  });
+
+  it("gives a Deployment with an unknown image the role of a service, which is a guess (A53)", () => {
+    expect(workloadComponent(workload("Deployment", "example/checkout-api:1.2.3"))).toEqual({
+      componentId: "compute.app_server",
+      role: "service",
+    });
   });
 });
