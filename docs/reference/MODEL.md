@@ -662,28 +662,32 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 
 ## 7. Limitations, all in one place
 
-| Limitation                                                                                | Declared to the user | On the record before this document                         |
-| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------- |
-| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/roadmaps/07-async-latency-semantics.md` |
-| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                            |
-| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                            |
-| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                            |
-| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                          |
-| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                |
-| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                            |
-| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                              |
-| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                    |
-| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  |
-| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            |
-| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         |
-| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            |
-| `queueDepth` is read as two different queues                                              |                      | this document                                              |
-| The derived `c` is a median count                                                         |                      | this document                                              |
-| A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 |
-| A fleet is N independent queues, never a pooled one                                       |                      | this document                                              |
-| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            |
-| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              |
-| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms       |
+| Limitation                                                                                | Declared to the user | On the record before this document                         | Measured by                                                                                      |
+| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/roadmaps/07-async-latency-semantics.md` | Nothing. The referee has no breaker                                                              |
+| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                            | Nothing                                                                                          |
+| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                            | Nothing. The referee also retries with no delay                                                  |
+| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                            | Nothing. The referee has no consumer of a queue                                                  |
+| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                          | Nothing. The referee has one segment                                                             |
+| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1)                                         |
+| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                            | Nothing isolates it. Few attempts time out in `stall-with-budget`                                |
+| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                              | Nothing                                                                                          |
+| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                    | Nothing. The referee has one segment                                                             |
+| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  | Nothing. The cache of the referee also absorbs reads only                                        |
+| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            | Nothing. The referee has no unawaited call                                                       |
+| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         | Nothing                                                                                          |
+| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            | Nothing                                                                                          |
+| `queueDepth` is read as two different queues                                              |                      | this document                                              | Nothing                                                                                          |
+| The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The referee counts its servers from the mean |
+| A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 | §9, `chain`, `chain-correlated`                                                                  |
+| A fleet is N independent queues, never a pooled one                                       |                      | this document                                              | Nothing. The referee pools a fleet, and no design loads one                                      |
+| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                        |
+| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              | Nothing. It is a label                                                                           |
+| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms       | Nothing. It is a cost in time, and not an error                                                  |
+
+The last column gives what measures each limitation: rows of the error table in §9, another
+instrument, or nothing. A phase that works in the area of an unmeasured limitation adds a design to
+the referee. The product owner agreed this on 2026-12-06.
 
 ---
 
@@ -729,6 +733,95 @@ signed off, not landed, so all but the last of these are still open.
     limit a loop changes little in each round. `checkout.fan-out` at 6× reports the low end of a
     range that is 6% wide. Phase 56, number pass.
 
-    Items 16 to 19 are measured against a simulation with a clock, in
-    `docs/evidence/scope-model-trust.md`. The chain error of T6 is not here: it errs high at the
-    p99, and §7 states it as a kept assumption.
+    Items 16 to 18 have rows in the error table of §9. Item 19 comes from
+    `docs/evidence/testbeds/model-trust/steady-states.ts`. The chain error of T6 is not here: it
+    errs high at the p99, and §7 states it as a kept assumption.
+
+---
+
+## 9. What the referee measures
+
+The referee is a simulation with a clock, in `tests/referee/`. It runs small designs, and the
+solver solves the same designs. The table in §9.2 gives the error of the board against the
+referee, at the entry of each design. The referee is a test instrument, and it never answers for
+the solver (ADR-010). `docs/evidence/scope-model-trust.md` has the measurements behind the rows.
+
+### 9.1 How the referee models a service
+
+- A service has parallel servers for its own work, and a thread pool for the requests that it
+  holds. The number of servers gives the rate that the registry states.
+- A request takes a thread, waits for a server, does its own work and frees the server. Then it
+  makes its calls, and then it frees the thread.
+- A service time is log-normal through the p50 and the p99 that the solver resolves. The referee
+  takes its capacity figures from `resolveCapacity`, so the two answers start from the same
+  inputs.
+- Requests arrive as a Poisson process, from clients that do not wait for an answer.
+
+The referee has four assumptions:
+
+1. A target continues the work that a caller abandoned.
+2. A retry starts with no delay, because the model has no backoff (§7).
+3. A queue serves in the order of arrival.
+4. A fleet is one pooled queue. The board reads N independent queues (§2.2), which overstate
+   congestion. No design in the table loads a fleet, so this assumption moves no row.
+
+`scope-model-trust.md` names the first three. Phase 57.5 found the fourth, when it gave each row
+of §7 a status.
+
+The referee does not test clients that wait for an answer, bursts of arrivals, or consumers of a
+queue. `docs/evidence/testbeds/bursty-arrivals.mjs` measures bursts for one node (§2.1). The
+designs of T4 to T6 load each target to a third of its rate or less. So those rows measure how the
+model composes calls, and not congestion.
+
+### 9.2 The error table
+
+Each figure is the board less the referee, at the entry. A positive figure means that the board
+gives more than the referee.
+
+- **Answered** is the rate of answered requests, as a difference in percent.
+- **Errors** is the share of failed requests, as a difference in percentage points. On a small
+  rate, a small change in the count gives a large difference in percent.
+- **p50** and **p99** are the latency at the entry, as a difference in percent.
+- A dash means that the referee measured nothing to compare with. In `stall`, the referee answers
+  no request after the stall.
+
+A design with a call that a share of the requests makes has two rows. One writes the call as
+a fan-out below 1, and one writes it as a share (T1).
+
+| Design                         | What it checks                                                             | Answered | Errors |   p50 |   p99 |
+| ------------------------------ | -------------------------------------------------------------------------- | -------: | -----: | ----: | ----: |
+| `control-1500`                 | One App Server at 50% of its rate: the congestion formula (§2.3)           |       0% |  −0.01 |    0% |   −1% |
+| `control-2400`                 | The same, at 80%                                                           |       0% |  −0.01 |    0% |   +1% |
+| `control-2700`                 | The same, at 90%                                                           |       0% |  −0.01 |   +2% |  +10% |
+| `chain`                        | A chain of three: the board adds the quantiles (T6)                        |      +1% |  −0.01 |  −10% |  +51% |
+| `chain-correlated`             | The same, when a slow request is slow at each service                      |       0% |   0.00 |   −2% |   +7% |
+| `timeout-chain`                | The same, with a timeout of 70 ms and no retry                             |      −2% |  +2.06 |   −9% |  +39% |
+| `parallel-3`                   | Three calls in parallel                                                    |      +1% |  +0.02 |  −12% |  +22% |
+| `sequence-3`                   | Three calls in sequence (T5)                                               |       0% |   0.00 |  −48% |  −13% |
+| `parallel-x10`                 | A fan-out of 10, in parallel                                               |       0% |  −0.01 |   −5% |  +27% |
+| `sequence-x10`                 | A fan-out of 10, in sequence (T5)                                          |       0% |  −0.06 |  −74% |  −51% |
+| `rare-call, as a fan-out`      | 1 request in 10 calls a slow service, written as a fan-out of 0.1 (T1, T4) |       0% |  +0.01 | +301% |  +83% |
+| `rare-call, as a share`        | The same, written as a share of 0.1                                        |       0% |  +0.01 |   −8% |  +83% |
+| `rare-call-dead, as a fan-out` | The same, and the target fails each call (T1)                              |    −100% | +89.99 | +333% | +265% |
+| `rare-call-dead, as a share`   | The same, written as a share                                               |       0% |  +0.04 |    0% | +265% |
+| `cache`                        | A cache that answers 85% in front of a store (T4)                          |       0% |  +0.01 |   −9% |  +64% |
+| `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |    +339% | −76.70 |  −81% |  −67% |
+| `stall`                        | A stall of 2 s, with 3 attempts and no retry budget (T7)                   |        — | −99.95 |     — |     — |
+| `stall-with-budget`            | The same, with a retry budget of 0.1                                       |       0% |  −0.02 |   −8% |  +29% |
+
+The two largest errors are known defects. `held-slots` is T9, which is A3 of the product audit.
+`stall` is T7, which is item 18 of §8. Phase 56 repairs both, and their rows change then.
+
+The seed is 20261206, `REFEREE_SEED` in `tests/referee/simulate.ts`. The tolerance is 4 points for
+the answered rate, 0.5 for the errors, 2 for the p50 and 5 for the p99. Each tolerance is the
+largest spread of that figure over five seeds, plus half a step of the rounding in the table.
+
+### 9.3 How a row changes
+
+The tests in `tests/referee/` read this table, and run each design at the seed above. A solver
+change that moves a figure by more than its tolerance makes them fail. The row then changes in
+the same commit, with the sign-off of the product owner in the header of
+`tests/solver-parity.test.ts`. The control rows must also stay inside the error that §2.3 states.
+
+`pnpm exec tsx docs/evidence/testbeds/model-trust/referee.ts` prints the detail behind each row:
+the rate that each service gets, and the timeline of a stall.

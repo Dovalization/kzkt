@@ -11,6 +11,10 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 export const DEAD_COMPONENT_ID = "referee.dead";
 
+/** What a design checks. Each subject has a test file of its own, which keeps each file short. */
+export const REGIME_SUBJECTS = ["control", "composition", "fan-out", "shares", "limits"] as const;
+export type RegimeSubject = (typeof REGIME_SUBJECTS)[number];
+
 export interface CallSpec {
   target: string;
   /** The share of the requests that make the call. */
@@ -44,6 +48,7 @@ export interface Stall {
 
 export interface Regime {
   name: string;
+  subject: RegimeSubject;
   about: string;
   /** The first service is the entry, and its figures are the ones the table holds. */
   services: ServiceSpec[];
@@ -123,6 +128,7 @@ const threeTargets = [
 
 const stall = (retryBudget?: number): Regime => ({
   name: retryBudget === undefined ? "stall" : "stall-with-budget",
+  subject: "limits",
   about:
     retryBudget === undefined
       ? "api -> db, 3 attempts, 40 ms timeout. The db starts no work from second 20 to second 22."
@@ -150,6 +156,7 @@ const stall = (retryBudget?: number): Regime => ({
 export const REGIMES: readonly Regime[] = [
   ...[1500, 2400, 2700].map((rps) => ({
     name: `control-${String(rps)}`,
+    subject: "control" as const,
     about: `One app server at ${String(Math.round(rps / 30))}% of its rate. The part of the model that already has a check.`,
     services: [service("a")],
     rps,
@@ -158,12 +165,14 @@ export const REGIMES: readonly Regime[] = [
   })),
   {
     name: "chain",
+    subject: "composition",
     about: "a -> b -> c, one call each.",
     services: [service("a", [call("b")]), service("b", [call("c")]), service("c")],
     ...quietLoad,
   },
   {
     name: "chain-correlated",
+    subject: "composition",
     about: "The same chain. A request that is slow at one service is slow at the others (0.8).",
     services: [service("a", [call("b")]), service("b", [call("c")]), service("c")],
     correlation: 0.8,
@@ -171,6 +180,7 @@ export const REGIMES: readonly Regime[] = [
   },
   {
     name: "timeout-chain",
+    subject: "composition",
     about: "The same chain, and a stops its wait for b after 70 ms. No retry.",
     services: [
       service("a", [call("b", { timeoutMs: 70 })]),
@@ -181,30 +191,35 @@ export const REGIMES: readonly Regime[] = [
   },
   {
     name: "parallel-3",
+    subject: "composition",
     about: "a calls b, c and d at the same time.",
     services: [service("a", threeCalls, { callOrder: "parallel" }), ...threeTargets],
     ...quietLoad,
   },
   {
     name: "sequence-3",
+    subject: "composition",
     about: "a calls b, then c, then d.",
     services: [service("a", threeCalls), ...threeTargets],
     ...quietLoad,
   },
   {
     name: "parallel-x10",
+    subject: "fan-out",
     about: "a calls b 10 times, at the same time.",
     services: [service("a", [call("b", { count: 10 })], { callOrder: "parallel" }), service("b")],
     ...fanOutLoad,
   },
   {
     name: "sequence-x10",
+    subject: "fan-out",
     about: "a calls b 10 times, one call after the other.",
     services: [service("a", [call("b", { count: 10 })]), service("b")],
     ...fanOutLoad,
   },
   {
     name: "rare-call",
+    subject: "shares",
     about: "1 request in 10 calls b, and b is slow.",
     services: [
       service("a", [call("b", { probability: 0.1 })]),
@@ -214,6 +229,7 @@ export const REGIMES: readonly Regime[] = [
   },
   {
     name: "rare-call-dead",
+    subject: "shares",
     about: "The same, and b fails each request.",
     services: [
       service("a", [call("b", { probability: 0.1 })]),
@@ -223,6 +239,7 @@ export const REGIMES: readonly Regime[] = [
   },
   {
     name: "cache",
+    subject: "shares",
     about: "a -> cache -> db. The cache answers 85% itself.",
     services: [
       service("a", [call("cache")]),
@@ -235,6 +252,7 @@ export const REGIMES: readonly Regime[] = [
   },
   {
     name: "held-slots",
+    subject: "limits",
     about:
       "a has 128 request slots, and each request waits 1 s for b. Observation A3 of the product audit.",
     services: [
