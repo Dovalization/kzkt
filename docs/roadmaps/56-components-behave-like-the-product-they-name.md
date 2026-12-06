@@ -512,6 +512,39 @@ state of "not decided" until the second pass repairs T8.
 **The recovery figure adds 8% to the ladder request.** No shipped design shows the figure below
 its top rung.
 
+## What the second investigation of the search found
+
+A read-only investigation on 2026-12-06 tried two more searches in a model of one round. Each
+figure is from a script that only prints.
+
+**A ceiling solved inside the round settles each case.** For each node at its thread pool, the
+round finds the served rate where the rate equals the threads over the hold. The round then uses
+that rate. Each case settled in 2 to 4 rounds, and each one stopped below the step of a full
+queue.
+
+| Case                         | Rounds      | Result                        |
+| ---------------------------- | ----------- | ----------------------------- |
+| `back-pressure`              | 2           | The caller serves 2,000 rps   |
+| `held-slots`                 | 2           | The caller serves 120.8 rps   |
+| A node below its thread pool | 2, as today | No change                     |
+| Two App Servers in a chain   | 3           | 2,000 rps                     |
+| Three App Servers in a chain | 4           | 1,948.5 rps                   |
+| An edge with 3 attempts      | 2           | The caller serves 1,801.5 rps |
+| An API gateway in front      | 3           | The gateway gets no ceiling   |
+
+**The search keeps `solve()` pure.** Each ceiling comes from the offered rates of the round, so
+the stop rule needs no ceiling test.
+
+**A search across settled rounds did not settle.** With an edge that retries, it stopped above the
+step.
+
+**Two callers that share a full store need one rule.** If the round solves one caller after the
+other, the split depends on the order. One common wait at the store gives each caller its threads
+over its own hold. For one caller, that rule is the search above.
+
+**The choice about a full queue does not change the rounds.** It changes where each case settles.
+With a queue full from the shed threshold, the caller of `back-pressure` serves 1,800 rps.
+
 ## What the investigations found for the second pass
 
 **The stop rule is far from the long-run load in three of 90 solves.** `checkout.fan-out` at 6× is
