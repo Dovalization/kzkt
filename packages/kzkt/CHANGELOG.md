@@ -3,6 +3,79 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
+## 0.3.0
+
+### The format: `sdc/design@6`
+
+- **A build at 0.2.0 cannot read a file at `@6`.** It stops and names the version. Move the
+  version of kzkt in CI before a design at `@6` reaches the repository.
+- **A design takes `@6` only when it uses an addition of `@6`.** A file with none of the three
+  keeps its version, and a build at 0.2.0 still reads it.
+- **`observed` on a node.** It holds `rps`, `p50Ms` and `p99Ms`: what production shows at the
+  node. The solver does not read it, so a solve is the same with it and with no `observed`.
+- **`assumed` as a source in `provenance`.** An import chose the value, because its input does
+  not state one. The two other sources are `measured` and `derived`.
+- **`provenance` in `workload`.** It says what the rate rests on.
+
+### Rules that count now
+
+The three rules below were new in 0.2.0, which reported them and did not fail on them. From
+0.3.0, they count under `failOn`. Each one is a warning, so a build with `failOn: warn` can go
+red with no change to the design.
+
+- `queue.no-consumer`
+- `scale.autoscaler-at-ceiling`
+- `traffic.shares-over-100`
+
+No rule is new in 0.3.0, and no rule fires on more or on less.
+
+### The solve
+
+- **`NodeState.latencyP50Ms` is new.** It is the median of the request type that sets
+  `latencyMs`. No number moves.
+
+### The commands
+
+- **Four new commands:** `setComponent`, `setProvenance`, `unsetProvenance` and `setObserved`.
+- **A command that writes a value removes the `provenance` entry of that field.** A figure that
+  a user typed is not `measured` and not `assumed`. `setProvenance` writes an entry after the
+  value.
+
+### The manifest import
+
+- **An env value names a Service only in the position of a host.** A name inside a different
+  word made an edge before.
+- **A broker gets its direction.** A workload that names a broker publishes to it. A workload
+  that no workload calls consumes from it. Each such edge is asynchronous, and both of its
+  ends have the source `assumed`.
+- **An unknown image is an App Server, with the source `assumed`.** `valkey`, `keydb` and
+  `dragonfly` are a Cache.
+- **The client has one edge.** It goes to the workload that an Ingress names. With no Ingress,
+  a Service of type `LoadBalancer` or `NodePort` names it. With neither, the import takes the
+  workload with no caller that reaches the most workloads, and marks that end as `assumed`.
+- **The result holds a workload.** Its rate is the highest at which each node keeps up, with
+  the source `assumed`. A manifest states no rate.
+
+### The trace import
+
+- **A message is asynchronous, in the direction of the message.** A producer span gives an edge
+  to its destination, and a consumer span gives an edge from it.
+- **Service time comes from request work only.** A span that waits for a message does not
+  count, and a stream does not count. `untimed` in the result names each service and each span
+  that gave no service time, with the reason.
+- **Each figure has three significant digits.**
+- **The result holds a workload.** Its rate is the requests that enter the entry service,
+  divided by the time that the spans cover. Its source is `measured`.
+- **Each service and each store gets `observed`.** It is the rate and the latency that the
+  spans show at the node.
+- **A call that a service starts with no request above it is not a request into the
+  service.** The fanout of an edge divides by the requests only.
+
+### The result of an import
+
+- **`skipped` holds a name and a reason for each entry.** It held a name only.
+- **`untimed`, `workload` and `measuredRate` are new.**
+
 ## 0.2.0
 
 ### Rules that fire on less

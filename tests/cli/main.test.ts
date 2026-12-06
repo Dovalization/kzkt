@@ -148,10 +148,9 @@ describe("kzkt check, configured", () => {
     expect(written()).toContain("(retry.without-timeout)");
   });
 
-  it("reports a rule that is new in this version, and does not fail on it", () => {
-    // `Rule.introducedIn`, and pinned to 0.2.0 on purpose: once the version moves
-    // on, `queue.no-consumer` blocks, and this test fails at the exit code until
-    // it says so.
+  it("fails on a rule that was new in the version before this one", () => {
+    // `Rule.introducedIn`. `queue.no-consumer` was new in 0.2.0, which reported it
+    // and did not fail on it. From 0.3.0 it counts, as the record of changes said.
     const unreadQueue = [
       "schema: sdc/design@5",
       "title: A queue that nothing reads",
@@ -194,10 +193,19 @@ describe("kzkt check, configured", () => {
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, "queue.design.yaml"), unreadQueue, "utf8");
 
-    expect(run(["check", "--fail-on=warn", "--format=human"], write)).toBe(OK);
-    expect(written()).toContain(
-      "(queue.no-consumer) — new in kzkt 0.2.0, reported and not blocking",
-    );
+    expect(run(["check", "--fail-on=warn", "--format=human"], write)).toBe(FOUND);
+    expect(written()).toContain("(queue.no-consumer)");
+    expect(written()).not.toContain("reported and not blocking");
+  });
+
+  it("is at the version that the package declares", () => {
+    const declared = JSON.parse(
+      readFileSync(join(import.meta.dirname, "../../packages/kzkt/package.json"), "utf8"),
+    ) as { version: string };
+
+    expect(run(["version"], write)).toBe(OK);
+    expect(written()).toContain(`kzkt ${declared.version}\n`);
+    expect(declared.version).toBe("0.3.0");
   });
 
   it("refuses an ignored rule id no rule declares", () => {

@@ -37,6 +37,36 @@ const reportFor = (name: string): Report => {
   return toReport([outcome], () => positions, VERSIONS);
 };
 
+describe("a rule that is new in this version", () => {
+  // The command line makes this list from `Rule.introducedIn`. No rule is new in
+  // 0.3.0, so this is where the note keeps a test.
+  const reportOnly = (format: "human" | "github" | "sarif"): string => {
+    const source = sourceFor("checkout.fan-out");
+    const outcome = checkDesign(source, { components: COMPONENT_REGISTRY, rules: RULES });
+    const report = toReport([outcome], () => undefined, VERSIONS, ["retry.without-timeout"]);
+
+    return formatReport(report, format);
+  };
+
+  // SARIF carries the rule id in a field of its own, so its message has the note alone.
+  it.each(["human", "github", "sarif"] as const)(
+    "says so after the message, in the %s format",
+    (format) => {
+      expect(reportOnly(format)).toContain(" — new in kzkt 0.0.0-test, reported and not blocking");
+    },
+  );
+
+  it("puts the note after the rule id, in the human format", () => {
+    expect(reportOnly("human")).toContain(
+      "(retry.without-timeout) — new in kzkt 0.0.0-test, reported and not blocking",
+    );
+  });
+
+  it("says nothing of the kind for a rule that is not in the list", () => {
+    expect(formatReport(reportFor("checkout.fan-out"), "human")).not.toContain("not blocking");
+  });
+});
+
 describe("where an annotation points", () => {
   it("lands on the block of the edge each finding is about", () => {
     const report = reportFor("checkout.fan-out");

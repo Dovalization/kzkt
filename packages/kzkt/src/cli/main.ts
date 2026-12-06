@@ -40,7 +40,7 @@ const FOUND = 1;
 /** The tool could not do its job: bad flags, unreadable path, a newer format. */
 const UNUSABLE = 2;
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 const USAGE = `kzkt ${VERSION}
 

@@ -51,7 +51,7 @@ const gapped: VersionedSchema = {
 };
 
 describe("the shipped schema", () => {
-  it("is at version 5, and reads every version back to 2", () => {
+  it("is at version 6, and reads every version back to 2", () => {
     // There is one kind now, because there is one file. The layout and the
     // workload versioned independently while they were sidecars; merged into
     // the design document they have no version of their own to state.
