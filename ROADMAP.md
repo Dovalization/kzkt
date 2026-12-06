@@ -237,10 +237,11 @@ are not mistaken for oversights.
 
 - **A range on each figure, and a backtest** _(decided 2026-12-06,
   `docs/evidence/scope-model-trust.md`, steps 8 and 9)_. A figure shows the range that its inputs
-  give it: the count of requests behind an observed figure, or a range that a user declares. A
-  backtest fits a design to a capture at one load, predicts a second load, and publishes the
-  error. Each has a trigger and no date. The range is ready when the number pass of Phase 56 has
-  landed. The backtest is ready when a second capture of a real system exists.
+  give it: the count of requests behind an observed figure, or a range that a user declares. The
+  board also names the input whose range moves the figure most, so the user knows what to measure
+  next. A backtest fits a design to a capture at one load, predicts a second load, and publishes
+  the error. Each has a trigger and no date. The range is ready when the number pass of Phase 56
+  has landed. The backtest is ready when a second capture of a real system exists.
 
 - ~~**`diffDesigns` is blind to `setTitle`.**~~ — **fixed 2026-08-19.** Renaming a design
   produced an empty diff, so the panel printed "this is the same design" — the one answer
