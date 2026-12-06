@@ -62,7 +62,7 @@ REGIMES.filter((regime) => only === undefined || regime.name.startsWith(only)).f
       cells(
         "answered",
         referee.answeredRps,
-        (state) => state.servedRps * (1 - state.errorRate),
+        (state) => state.offeredRps * (1 - state.errorRate),
         figure,
       ),
     );

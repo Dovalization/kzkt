@@ -54,7 +54,7 @@ export const measureErrorRows = (regime: Regime, seed: number): ErrorRow[] => {
   return rareCallFormsOf(regime).map((form) => {
     const state = solveOnBoard(regime, form)[entryId];
     if (!state) throw new Error(`${regime.name}: the board has no entry`);
-    const boardAnsweredRps = state.servedRps * (1 - state.errorRate);
+    const boardAnsweredRps = state.offeredRps * (1 - state.errorRate);
     return {
       design: rowNameOf(regime, form),
       answeredPercent: percentDifference(boardAnsweredRps, measured.answeredRps),

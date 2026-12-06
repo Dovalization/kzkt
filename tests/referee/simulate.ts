@@ -144,7 +144,7 @@ const toServiceRun = (service: ServiceSpec): ServiceRun => {
     servers:
       Math.max(1, Math.round((capacity.rpsPerReplica * meanMs) / MS_PER_SECOND)) * service.replicas,
     slots: capacity.concurrency > 0 ? capacity.concurrency * service.replicas : Infinity,
-    queueLimit: capacity.queueDepth,
+    queueLimit: capacity.queueDepth * service.replicas,
     logMedianMs: Math.log(p50),
     logSpread,
     baseErrorRate: capacity.baseErrorRate,
@@ -212,11 +212,14 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
 
     const finish = (isAnswered: boolean): void => {
       if (isAnswered) countAt(run.answeredBySecond, arrivedAtMs);
-      if (isMeasured && isAnswered) {
+      // By the time of the result and not of the arrival: a count by arrival omits each
+      // request that is still in the service when the run ends, and those are all answers.
+      const isResultMeasured = clock.state.nowMs >= warmUpMs;
+      if (isResultMeasured && isAnswered) {
         run.answered += 1;
         run.latenciesMs.push(clock.state.nowMs - arrivedAtMs);
       }
-      if (isMeasured && !isAnswered) run.failed += 1;
+      if (isResultMeasured && !isAnswered) run.failed += 1;
       done(isAnswered);
     };
 

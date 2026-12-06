@@ -677,7 +677,7 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 | Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            | Nothing. The referee has no unawaited call                                                       |
 | Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         | Nothing                                                                                          |
 | Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            | Nothing                                                                                          |
-| `queueDepth` is read as two different queues                                              |                      | this document                                              | Nothing                                                                                          |
+| `queueDepth` is read as two different queues                                              |                      | this document                                              | §9, `over-rate`. The p50 is 14% low                                                              |
 | The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The referee counts its servers from the mean |
 | A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 | §9, `chain`, `chain-correlated`                                                                  |
 | A fleet is N independent queues, never a pooled one                                       |                      | this document                                              | Nothing. The referee pools a fleet, and no design loads one                                      |
@@ -763,10 +763,18 @@ The referee has four assumptions:
 2. A retry starts with no delay, because the model has no backoff (§7).
 3. A queue serves in the order of arrival.
 4. A fleet is one pooled queue. The board reads N independent queues (§2.2), which overstate
-   congestion. No design in the table loads a fleet, so this assumption moves no row.
+   congestion. No design in the table loads a fleet, so this assumption moves no row. The pooled
+   queue has `queueDepth` places for each replica, as the board has.
+5. A service has no shed threshold. It serves up to its full rate, and it refuses a request only
+   when its thread pool and its queue are full. The board refuses above `shedAbove` (§2.4). So
+   above its rate, the board answers 5% to 10% less than the referee, and `over-rate` shows it.
 
 `scope-model-trust.md` names the first three. Phase 57.5 found the fourth, when it gave each row
-of §7 a status.
+of §7 a status. Phase 56 found the fifth.
+
+The referee counts an answer or a failure in the measured time when it happens there, and not by
+the arrival of its request. A count by arrival omits each request that is still in a service when
+the run ends, and those are answers. In `held-slots` they are 6% of the answers.
 
 The referee does not test clients that wait for an answer, bursts of arrivals, or consumers of a
 queue. `docs/evidence/testbeds/bursty-arrivals.mjs` measures bursts for one node (§2.1). The
@@ -805,12 +813,19 @@ a fan-out below 1, and one writes it as a share (T1).
 | `rare-call-dead, as a fan-out` | The same, and the target fails each call (T1)                              |    −100% | +89.99 | +333% | +265% |
 | `rare-call-dead, as a share`   | The same, written as a share                                               |       0% |  +0.04 |    0% | +265% |
 | `cache`                        | A cache that answers 85% in front of a store (T4)                          |       0% |  +0.01 |   −9% |  +64% |
-| `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |    +339% | −76.70 |  −81% |  −67% |
+| `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |    +313% | −75.61 |  −81% |  −67% |
+| `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |  +70% |  +63% |
+| `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |  −14% |  −13% |
 | `stall`                        | A stall of 2 s, with 3 attempts and no retry budget (T7)                   |        — | −99.95 |     — |     — |
 | `stall-with-budget`            | The same, with a retry budget of 0.1                                       |       0% |  −0.02 |   −8% |  +29% |
 
 The two largest errors are known defects. `held-slots` is T9, which is A3 of the product audit.
 `stall` is T7, which is item 18 of §8. Phase 56 repairs both, and their rows change then.
+
+`back-pressure` and `over-rate` joined the table in Phase 56, before its first solver change. In
+`back-pressure`, the referee refuses at the caller and the board refuses at the store. The thread
+pool ceiling of Phase 56 repairs the p50 and the p99 of the two rows. The difference in the
+answered rate and in the errors is the shed threshold of assumption 5, and it stays.
 
 The seed is 20261206, `REFEREE_SEED` in `tests/referee/simulate.ts`. The tolerance is 4 points for
 the answered rate, 0.5 for the errors, 2 for the p50 and 5 for the p99. Each tolerance is the

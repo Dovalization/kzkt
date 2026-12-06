@@ -1,7 +1,7 @@
 # Phase 56 — components behave like the product they name
 
 **Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
-took each recommendation. Step 0 is done, and step 1 is next.
+took each recommendation. Steps 0 and 1 are done, and step 2 is next.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -287,11 +287,11 @@ today.
 ## Steps of the first pass
 
 0. ~~**This record.**~~ Done on 2026-12-06, when the product owner took decisions 1 to 3.
-1. **The referee, before the solver.** The three defects go, and the row of `held-slots` moves
-   with the third. Two designs join the table, each with its errors of today. They are
-   `back-pressure`, the caller in front of a store at its rate, and `over-rate`, one App Server
-   above its rate. `MODEL.md` §7 names the second design as the measurement of the two queues, and
-   §9.1 gets the shed threshold as an assumption. The solver does not change.
+1. ~~**The referee, before the solver.**~~ Done on 2026-12-06. The three defects go, and the row
+   of `held-slots` moves with the third. Two designs join the table, each with its errors of
+   today. They are `back-pressure`, the caller in front of a store at its rate, and `over-rate`,
+   one App Server above its rate. `MODEL.md` §7 names the second design as the measurement of the
+   two queues, and §9.1 gets the shed threshold as an assumption. The solver does not change.
 2. **The ceiling, in the solver.** The law of decision 1, the derivation terms of the ceiling, and
    the search that closes on a step. Then the sign-off below. After the sign-off: the header of
    `tests/solver-parity.test.ts`, `MODEL.md`, the error table, and the scenarios of the corpus.
@@ -316,6 +316,32 @@ One report, from a script in `docs/evidence/testbeds/concurrency-ceiling/`:
 - The count of rounds for each solve, and the time of `pnpm bench`, before and after.
 - Each solve that does not settle, by name. A solve that settles today must settle after the
   change.
+
+## What step 1 found
+
+**Two of the three repairs moved no row.** The referee now gives a fleet a queue for each replica,
+and `error-rows.ts` computes the answered rate of the board from the offered rate. Each of the 17
+other rows stayed inside its tolerance.
+
+**The count by the time of the result moved one row.** `held-slots` went from +339% to +313% on
+the answered rate, and from −76.70 to −75.61 on the errors. Its p50 and its p99 did not move.
+
+**The two new rows hold the errors of today.**
+
+| Design          | Answered | Errors | p50  | p99  |
+| --------------- | -------- | ------ | ---- | ---- |
+| `back-pressure` | −9%      | +7.63  | +70% | +63% |
+| `over-rate`     | −4%      | +3.52  | −14% | −13% |
+
+**Five seeds keep the three rows inside the tolerance of the table.** The largest spread is 2.1
+points on the answered rate, 0.46 on the errors, 0.8 on the p50 and 0.4 on the p99. The tolerance
+is 4, 0.5, 2 and 5.
+
+**`MODEL.md` has the changes.** §9.1 has the shed threshold as the fifth assumption of the
+referee, and says how the referee counts a result. §7 names `over-rate` as the measurement of the
+two queues.
+
+**The 20 rows run in 12.7 s in one process.** Before the two new designs they ran in 8.7 s.
 
 ## Done when
 

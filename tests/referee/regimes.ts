@@ -263,6 +263,25 @@ export const REGIMES: readonly Regime[] = [
     seconds: 120,
     warmUpSeconds: 30,
   },
+  {
+    name: "back-pressure",
+    subject: "limits",
+    about:
+      "a calls a search index, at 120% of the rate of the index. The threads of a fill, and a refuses.",
+    services: [service("a", [call("b")]), service("b", [], { component: "storage.search" })],
+    rps: 2400,
+    seconds: 90,
+    warmUpSeconds: 30,
+  },
+  {
+    name: "over-rate",
+    subject: "limits",
+    about: "One app server at 120% of its rate. Its queue and its threads fill.",
+    services: [service("a")],
+    rps: 3600,
+    seconds: 90,
+    warmUpSeconds: 30,
+  },
   stall(),
   stall(0.1),
 ];
