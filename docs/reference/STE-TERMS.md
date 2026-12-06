@@ -79,6 +79,7 @@ Terms specific to this project. Each has one meaning.
 | quota                 | A limit that a provider sets on an account. More replicas do not raise it.                                                                 |
 | re-point              | The gesture that drops the held end of an existing edge in a new place. Noun and verb.                                                     |
 | reader                | A program that parses a design file, as `FORMAT.md` defines it. Not the person at the board.                                               |
+| referee               | A simulation that checks the solver on a small design. It is a test instrument, and it is not a part of the product.                       |
 | registry              | The components, rules and scenarios that the kzkt package ships as YAML files.                                                             |
 | request type          | One kind of request in a workload, with its own share of the traffic or its own fixed rate. `MODEL.md` calls it a segment.                 |
 | retry budget          | The most extra load that retries can add, as a fraction of the load with no retries.                                                       |
