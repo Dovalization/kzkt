@@ -2,8 +2,8 @@
 
 **Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
 took each recommendation. Steps 0 and 1 are done. On the same day, the product owner put steps 4
-and 5 before step 2, and step 6 after it. Steps 4 and 5 are done. A look at the running app is
-next, then step 2.
+and 5 before step 2, and step 6 after it. Steps 4 and 5 are done, and so is the look at the
+running app. Step 2 is next, and the product owner took its two decisions too.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -296,9 +296,17 @@ no number. Step 6 uses the rounds that step 2 changes.
 | The field of the circuit breaker | "Circuit breaker, open share", as a fraction                                                                                |
 | The fallback                     | The label "Fallback". The options are None, Stale cache, Default value and Fail fast. "Fail fast" is the `shed` of the file |
 
-### Decisions that wait for their step
+### The decisions of step 2
 
-- Whether a queue is full at the full rate of the node, or from its shed threshold (step 2).
+**Decided on 2026-12-06, on the recommendation of each.**
+
+| Decision                      | Taken                                                                                                                                         |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| When a queue is full          | At the full rate of the node, as today. From the shed threshold, the p50 of `back-pressure` is 9% high. At the full rate it is 2% low         |
+| Two callers of one full store | One common wait at the store. Each caller serves its threads over its own work and that wait. For one caller, this is the search of the round |
+| The search                    | The round solves each ceiling inside itself, from the offered rates of that round                                                             |
+
+### Decisions that wait for their step
 
 - The legend word and the meaning of `queueing`, with previews (step 3).
 - A setting for a hard limit. The recommendation is none: a provider is a node with one replica
