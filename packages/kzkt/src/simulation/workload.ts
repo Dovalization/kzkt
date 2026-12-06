@@ -1,4 +1,4 @@
-import { NumericValue } from "kzkt/primitives";
+import { NumericValue, Provenance } from "kzkt/primitives";
 import { z } from "zod";
 
 /**
@@ -110,6 +110,9 @@ export const WorkloadInput = z.object({
       }),
     )
     .optional(),
+
+  /** What `rps` rests on, when an import wrote it. The solver never reads it. */
+  provenance: Provenance.optional(),
 });
 export type WorkloadInput = z.infer<typeof WorkloadInput>;
 

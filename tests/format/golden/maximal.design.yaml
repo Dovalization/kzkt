@@ -1,4 +1,4 @@
-schema: sdc/design@5
+schema: sdc/design@6
 meta:
   title: Maximal
   author: the corpus
@@ -26,12 +26,18 @@ nodes:
       serviceTimeP50Ms: 40
       serviceTimeP99Ms: 120
     provenance:
+      component:
+        source: assumed
       rpsPerReplica:
         source: derived
       serviceTimeP50Ms:
         source: measured
       serviceTimeP99Ms:
         source: measured
+    observed:
+      rps: 8.75
+      p50Ms: 12.5
+      p99Ms: 95.9
     owners:
       - payments
       - platform
@@ -77,6 +83,8 @@ edges:
     provenance:
       fanout:
         source: measured
+      mode:
+        source: assumed
 groups:
   g0:
     label: Edge
@@ -116,6 +124,9 @@ workload:
         write:
           rate:
             share: 0.4
+  provenance:
+    rps:
+      source: assumed
 layout:
   alpha:
     x: 0

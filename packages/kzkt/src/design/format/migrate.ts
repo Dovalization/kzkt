@@ -63,7 +63,7 @@ export interface VersionedSchema {
 
 export const DESIGN_SCHEMA: VersionedSchema = {
   kind: "design",
-  latest: 5,
+  latest: 6,
   migrations: {
     /*
      * `networkMs` on an edge, and nothing else — an optional field, so every
@@ -104,6 +104,10 @@ export const DESIGN_SCHEMA: VersionedSchema = {
      * an identity step still has to exist and still has to return its argument.
      */
     4: (document) => document,
+
+    // `@6`: `observed` on a node, the `assumed` source, and `provenance` on the workload.
+    // Each is optional, so the step is identity, as `2` is.
+    5: (document) => document,
 
     3: (document) => {
       const nodes = document["nodes"];

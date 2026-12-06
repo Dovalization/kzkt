@@ -2439,3 +2439,29 @@ describe("a graph deeper than the iteration budget", () => {
     expect(finding?.message).not.toContain("loop");
   });
 });
+
+describe("what the solver never reads", () => {
+  it("gives the same answer when a node holds observed figures and a mark", () => {
+    const plain = chain();
+    const annotated: Design = {
+      ...plain,
+      nodes: plain.nodes.map((node) =>
+        node.id === "api"
+          ? {
+              ...node,
+              observed: { rps: 1900, p50Ms: 4, p99Ms: 9000 },
+              provenance: { component: { source: "assumed" } },
+            }
+          : node,
+      ),
+    };
+    const workload: WorkloadInput = {
+      ...createDefaultWorkload("client"),
+      provenance: { rps: { source: "assumed" } },
+    };
+
+    expect(solve({ ...at(4, annotated), workload }, components)).toEqual(
+      solve(at(4, plain), components),
+    );
+  });
+});

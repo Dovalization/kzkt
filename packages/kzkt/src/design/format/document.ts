@@ -1,4 +1,4 @@
-import { NumericValue } from "kzkt/primitives";
+import { NumericValue, Provenance } from "kzkt/primitives";
 import { TrafficSegment } from "kzkt/simulation/workload";
 import { z } from "zod";
 
@@ -62,6 +62,7 @@ const DESIGN_SCHEMA_LINES = [
   "sdc/design@3",
   "sdc/design@4",
   "sdc/design@5",
+  "sdc/design@6",
 ] as const;
 
 /** Param keys `@4` introduced, and the reason a document naming one needs it. */
@@ -85,18 +86,28 @@ const SERVICE_TIME_KEYS = ["serviceTimeP50Ms", "serviceTimeP99Ms"];
 const lowestSchemaLine = (document: {
   nodes: Record<string, NodeValue>;
   edges: Record<string, EdgeValue>;
+  workload: WorkloadSection | undefined;
 }): (typeof DESIGN_SCHEMA_LINES)[number] => {
+  const nodes = Object.values(document.nodes);
+  const isAssumed = (provenance: Provenance | undefined): boolean =>
+    Object.values(provenance ?? {}).some((entry) => entry.source === "assumed");
+  const isUsingAnAdditionOfSix =
+    document.workload?.provenance !== undefined ||
+    nodes.some((node) => node.observed !== undefined || isAssumed(node.provenance)) ||
+    Object.values(document.edges).some((edge) => isAssumed(edge.provenance));
+  if (isUsingAnAdditionOfSix) return "sdc/design@6";
+
   /*
    * `@4` renamed a param key rather than adding a field, so what it looks for
    * is a NAME in an open map — `params` is keyed by registry references (§5.3)
    * and the format does not enumerate them. A design that states no service
    * time is untouched by the rename and keeps whatever version it had.
    */
-  if (Object.values(document.nodes).some((node) => node.autoscale !== undefined)) {
+  if (nodes.some((node) => node.autoscale !== undefined)) {
     return "sdc/design@5";
   }
 
-  const isNamingTheTail = Object.values(document.nodes).some((node) =>
+  const isNamingTheTail = nodes.some((node) =>
     SERVICE_TIME_KEYS.some(
       (key) => node.params?.[key] !== undefined || node.provenance?.[key] !== undefined,
     ),
@@ -132,6 +143,7 @@ const WorkloadSection = z.object({
       }),
     )
     .optional(),
+  provenance: Provenance.optional(),
 });
 type WorkloadSection = z.infer<typeof WorkloadSection>;
 
@@ -278,6 +290,15 @@ const nodeValue = (node: NodeInstance): NodeValue => ({
       }),
   ...(node.params === undefined ? {} : { params: sortedByKey(node.params) }),
   ...(node.provenance === undefined ? {} : { provenance: sortedByKey(node.provenance) }),
+  ...(node.observed === undefined
+    ? {}
+    : {
+        observed: {
+          ...(node.observed.rps === undefined ? {} : { rps: node.observed.rps }),
+          ...(node.observed.p50Ms === undefined ? {} : { p50Ms: node.observed.p50Ms }),
+          ...(node.observed.p99Ms === undefined ? {} : { p99Ms: node.observed.p99Ms }),
+        },
+      }),
   ...(node.owners === undefined ? {} : { owners: node.owners }),
 });
 
@@ -397,6 +418,7 @@ const workloadSection = (workload: WorkloadInput): WorkloadSection => ({
           workload.profiles.map((profile) => [profile.id, profileValue(profile)] as const),
         ),
       }),
+  ...(workload.provenance === undefined ? {} : { provenance: sortedByKey(workload.provenance) }),
 });
 
 /**
@@ -409,15 +431,16 @@ const workloadSection = (workload: WorkloadInput): WorkloadSection => ({
 export function toDesignDocument(design: Design, workload?: WorkloadInput): DesignDocument {
   const nodes = keyedById(design.nodes, nodeValue);
   const edges = keyedById(design.edges, edgeValue);
+  const section = workload === undefined ? undefined : workloadSection(workload);
   const document: DesignDocument = {
-    schema: lowestSchemaLine({ nodes, edges }),
+    schema: lowestSchemaLine({ nodes, edges, workload: section }),
     ...(design.meta === undefined ? {} : { meta: design.meta }),
     title: design.title,
     ...(design.scenarioId === undefined ? {} : { scenarioId: design.scenarioId }),
     nodes,
     edges,
     ...(design.groups === undefined ? {} : { groups: keyedById(design.groups, groupValue) }),
-    ...(workload === undefined ? {} : { workload: workloadSection(workload) }),
+    ...(section === undefined ? {} : { workload: section }),
     ...(design.layout === undefined
       ? {}
       : {
@@ -492,5 +515,6 @@ export function toWorkload(document: DesignDocument): WorkloadInput | undefined 
                 }),
           })),
         }),
+    ...(section.provenance === undefined ? {} : { provenance: section.provenance }),
   };
 }

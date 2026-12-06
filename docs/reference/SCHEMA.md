@@ -93,6 +93,16 @@ So autoscaling REVEALS. The tiers that can grow stop being red and the one that 
 the only thing left, where a fixed fleet at high traffic reports a wall everywhere and says
 nothing about which one to touch.
 
+**A value can say what it rests on, and a node can hold what production shows.**
+`provenance` has three sources: `measured`, `derived` and `assumed`. An import writes
+`assumed` on each value that its input does not state, and an edit removes the entry, because
+the value then rests on the user (ADR-040). `Provenance` lives in `primitives.ts`, because
+the design and the workload both carry one.
+
+`observed: { rps?, p50Ms?, p99Ms? }` on a node is an output of the real system. The solver
+never reads it, and `tests/solve.test.ts` holds a solve identical with it present and
+absent. The board shows the figures beside its own.
+
 **`networkMs` is the one numeric field on an edge that is deliberately NOT `BySegment`.**
 Propagation delay belongs to the link: reads and writes to the same replica in the same
 region pay the same round trip, and a per-segment control would invite somebody to state

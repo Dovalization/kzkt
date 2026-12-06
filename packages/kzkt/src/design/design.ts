@@ -1,4 +1,4 @@
-import { bySegment, NumericValue, SchemaFileBase } from "kzkt/primitives";
+import { bySegment, NumericValue, Provenance, SchemaFileBase } from "kzkt/primitives";
 import { z } from "zod";
 
 export const LayoutHint = z.looseObject({
@@ -20,31 +20,18 @@ export const LayoutHint = z.looseObject({
 export type LayoutHint = z.infer<typeof LayoutHint>;
 
 /**
- * Where a number came from, for the ones that arrive from outside — both
- * importers stamp it. Written but not yet read: `default` and `stated` are
- * already encoded by absence and presence in `params`, so nothing needs this
- * until a panel surfaces the difference.
+ * What production shows at a node, beside what the board computes for it.
  *
- * Resolution order: absent from params → default. In params, not here →
- * stated. Here → whatever this says.
- *
- * It carried a `createdAt` and does not any more. The stamp was the import's
- * own wall clock, which put a value that changes on every run inside
- * `canonicalDesignForm` — so importing one manifest set twice produced two
- * designs that compared as different and missed the solve cache, for a reason
- * that was not semantic. It could not have earned that cost either: it recorded
- * when the IMPORT ran rather than when the value was observed, so it could never
- * answer how stale a measurement was, which is the only question a date here
- * would be for. Both importers are pure functions of their inputs again.
+ * The solver never reads it. `rps` is on each node, and not once on the design, so that
+ * each comparison is valid alone: a board figure sits beside an observed figure only where
+ * the two rates agree.
  */
-const Provenance = z.record(
-  z.string(),
-  z.object({
-    /** `derived` = back-computed by the tool, e.g. rpsPerReplica from an
-     *  observed p99. Calling that `measured` would be a lie. */
-    source: z.enum(["measured", "derived"]),
-  }),
-);
+export const ObservedFigures = z.object({
+  rps: z.number().optional(),
+  p50Ms: z.number().optional(),
+  p99Ms: z.number().optional(),
+});
+export type ObservedFigures = z.infer<typeof ObservedFigures>;
 
 /**
  * What a fleet does when the load asks for more than it has.
@@ -101,6 +88,8 @@ export const NodeInstance = z.object({
   params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
 
   provenance: Provenance.optional(),
+
+  observed: ObservedFigures.optional(),
 
   /**
    * Not used by the solver. Carried because a graph that knows which team owns

@@ -1,5 +1,6 @@
 import {
   Boxes,
+  CircleDashed,
   Cloud,
   Database,
   DatabaseZap,
@@ -66,7 +67,7 @@ export const TYPE_ICON: Record<TypeIconName, LucideIcon> = {
   boxes: Boxes,
 };
 
-/** The two things a design can say about where one of its numbers came from. */
+/** The three things a design can say about what one of its values rests on. */
 export type ProvenanceSource = NonNullable<NodeInstance["provenance"]>[string]["source"];
 
 /**
@@ -86,6 +87,7 @@ export type ProvenanceSource = NonNullable<NodeInstance["provenance"]>[string]["
 export const PROVENANCE_ICON: Record<ProvenanceSource, LucideIcon> = {
   measured: Ruler,
   derived: Sigma,
+  assumed: CircleDashed,
 };
 
 /**

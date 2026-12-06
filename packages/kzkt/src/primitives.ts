@@ -62,6 +62,19 @@ export const bySegment = <T extends z.ZodType>(inner: T) =>
     }),
   ]);
 
+/**
+ * What a value rests on, for the values that an import wrote or that a user marked. The key
+ * is the name of the field that the entry describes.
+ *
+ * In the kernel because the design and the workload both carry one, and `simulation` must not
+ * import `design`. ADR-040 has the three sources and why an edit removes an entry.
+ */
+export const ProvenanceSource = z.enum(["measured", "derived", "assumed"]);
+export type ProvenanceSource = z.infer<typeof ProvenanceSource>;
+
+export const Provenance = z.record(z.string(), z.object({ source: ProvenanceSource }));
+export type Provenance = z.infer<typeof Provenance>;
+
 export const SchemaFileBase = z.object({
   /** e.g. "sdc/component@1" — every file self-identifies for migration. */
   schema: z.string(),

@@ -59,6 +59,7 @@ interface ParamFieldProps {
 const PROVENANCE_NOTE: Record<ProvenanceSource, { label: string; explains: string }> = {
   measured: { label: "measured", explains: "From your own system, not the registry." },
   derived: { label: "derived", explains: "Back-computed from something measured." },
+  assumed: { label: "assumed", explains: "The import chose this. Its input did not say." },
 };
 
 export function ParamField({ spec, value, provenance, confidence, onChange }: ParamFieldProps) {

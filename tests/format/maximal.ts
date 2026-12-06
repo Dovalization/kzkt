@@ -40,7 +40,10 @@ export const MAXIMAL: Design = {
         rpsPerReplica: { source: "derived" },
         serviceTimeP50Ms: { source: "measured" },
         serviceTimeP99Ms: { source: "measured" },
+        component: { source: "assumed" },
       },
+      // Deliberately not in declaration order, as `params` is not.
+      observed: { p99Ms: 95.9, rps: 8.75, p50Ms: 12.5 },
       owners: ["payments", "platform"],
     },
     { id: "alpha", component: "traffic.client", replicas: 1 },
@@ -64,7 +67,7 @@ export const MAXIMAL: Design = {
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, halfOpenProbes: 3, openFraction: 0.2 },
       fallback: "stale_cache",
       label: "checkout → api",
-      provenance: { fanout: { source: "measured" } },
+      provenance: { mode: { source: "assumed" }, fanout: { source: "measured" } },
     },
   ],
   groups: [
@@ -105,4 +108,5 @@ export const MAXIMAL_WORKLOAD: WorkloadInput = {
       segments: [{ id: "write", rate: { share: 0.4 } }],
     },
   ],
+  provenance: { rps: { source: "assumed" } },
 };

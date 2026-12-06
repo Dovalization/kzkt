@@ -423,4 +423,112 @@ describe("the version a document declares", () => {
       ).schema,
     ).toBe("sdc/design@5");
   });
+
+  it("takes @6 when a node holds an observed figure", () => {
+    expect(toDesignDocument(nodeWith({ observed: { p99Ms: 14.4 } })).schema).toBe("sdc/design@6");
+  });
+
+  it("takes @6 when a node says that the import assumed a field", () => {
+    expect(
+      toDesignDocument(nodeWith({ provenance: { component: { source: "assumed" } } })).schema,
+    ).toBe("sdc/design@6");
+  });
+
+  it("takes @6 when an edge says that the import assumed a field", () => {
+    const guessed: Design = {
+      ...bare,
+      nodes: [...bare.nodes, { id: "zeta", component: "storage.sql", replicas: 1 }],
+      edges: [
+        {
+          id: "e1",
+          from: { node: "alpha" },
+          to: { node: "zeta" },
+          mode: "sync",
+          fanout: 1,
+          provenance: { mode: { source: "assumed" } },
+        },
+      ],
+    };
+
+    expect(toDesignDocument(guessed).schema).toBe("sdc/design@6");
+  });
+
+  it("takes @6 when the workload says where its rate came from", () => {
+    const workload: WorkloadInput = {
+      rps: 200,
+      segments: [{ id: "all", label: "All", source: "alpha", rate: { share: 1 } }],
+      provenance: { rps: { source: "assumed" } },
+    };
+
+    expect(toDesignDocument(bare, workload).schema).toBe("sdc/design@6");
+  });
+
+  it("stays below @6 for a measured or a derived entry", () => {
+    expect(
+      toDesignDocument(
+        nodeWith({ provenance: { replicas: { source: "derived" }, note: { source: "measured" } } }),
+      ).schema,
+    ).toBe("sdc/design@2");
+  });
+});
+
+describe("the observed figures of a node", () => {
+  const observedDesign: Design = {
+    schema: "sdc/design@1",
+    title: "Observed",
+    nodes: [
+      {
+        id: "cart",
+        component: "compute.app_server",
+        replicas: 1,
+        observed: { p99Ms: 14.4, rps: 1.05, p50Ms: 5.3 },
+      },
+    ],
+    edges: [],
+  };
+
+  it("come back from a document as they went in", () => {
+    expect(roundTripped(observedDesign).nodes[0]?.observed).toEqual({
+      rps: 1.05,
+      p50Ms: 5.3,
+      p99Ms: 14.4,
+    });
+  });
+
+  it("are written in declaration order, whatever order the caller used", () => {
+    expect(Object.keys(toDesignDocument(observedDesign).nodes["cart"]?.observed ?? {})).toEqual([
+      "rps",
+      "p50Ms",
+      "p99Ms",
+    ]);
+  });
+
+  it("stay sparse: a figure that nobody observed is not written", () => {
+    const partial: Design = {
+      ...observedDesign,
+      nodes: observedDesign.nodes.map((node) => ({ ...node, observed: { p99Ms: 14.4 } })),
+    };
+
+    expect(toDesignDocument(partial).nodes["cart"]?.observed).toEqual({ p99Ms: 14.4 });
+  });
+});
+
+describe("the provenance of a workload", () => {
+  const workload: WorkloadInput = {
+    rps: 1.72,
+    segments: [{ id: "all", label: "All", source: "alpha", rate: { share: 1 } }],
+    provenance: { rps: { source: "measured" } },
+  };
+
+  it("comes back from a document as it went in", () => {
+    expect(toWorkload(toDesignDocument(MAXIMAL, workload))?.provenance).toEqual({
+      rps: { source: "measured" },
+    });
+  });
+
+  it("is absent from a document whose workload states none", () => {
+    const { provenance: _provenance, ...unmarked } = workload;
+
+    expect(toDesignDocument(MAXIMAL, unmarked).workload).not.toHaveProperty("provenance");
+  });
 });

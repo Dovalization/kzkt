@@ -182,7 +182,7 @@ The triage and the review agreed the first three. The product owner took the nex
 | Step | Subject                                                                                | Status |
 | ---- | -------------------------------------------------------------------------------------- | ------ |
 | 0    | The record, the roadmap row and ADR-040                                                | done   |
-| 1    | The format: `@6`, with `assumed`, `observed` and a provenance for the workload         |        |
+| 1    | The format: `@6`, with `assumed`, `observed` and a provenance for the workload         | done   |
 | 2    | A61, A14: an edit removes the provenance entry, and a command writes one               |        |
 | 3    | A60, A14: each figure shows its source, with a control that returns it to its default  |        |
 | 4    | A54: a command and a control change the component of a node                            |        |

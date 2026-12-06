@@ -194,14 +194,14 @@ comparison of UTF-8 gives for the same strings.
 
 The rule covers every one of them:
 
-| Mapping                                    | Keys are       |
-| ------------------------------------------ | -------------- |
-| `nodes`, `edges`, `groups`                 | element ids    |
-| `segments`, `profiles`                     | element ids    |
-| `nodes[].params`                           | param names    |
-| `nodes[].provenance`, `edges[].provenance` | param names    |
-| any `bySegment` mapping (§5.8)             | segment ids    |
-| retained layout extras (§6)                | renderer's own |
+| Mapping                                                           | Keys are       |
+| ----------------------------------------------------------------- | -------------- |
+| `nodes`, `edges`, `groups`                                        | element ids    |
+| `segments`, `profiles`                                            | element ids    |
+| `nodes[].params`                                                  | param names    |
+| `nodes[].provenance`, `edges[].provenance`, `workload.provenance` | field names    |
+| any `bySegment` mapping (§5.8)                                    | segment ids    |
+| retained layout extras (§6)                                       | renderer's own |
 
 A writer MUST NOT use a locale-sensitive collation. Locale-dependent ordering is the
 classic way two conforming implementations produce different bytes for the same document,
@@ -357,6 +357,7 @@ Keyed by node id. Each value:
 | `autoscale`  | mapping, §5.3.1                        |     | @5    |
 | `params`     | mapping, string → number\|string\|bool |     | @1    |
 | `provenance` | mapping, §5.5                          |     | @1    |
+| `observed`   | mapping, §5.3.2                        |     | @6    |
 | `owners`     | array of strings                       |     | @1    |
 
 **`params` is sparse, and MUST stay sparse.** Only values the user actually set appear.
@@ -416,6 +417,26 @@ one that has run out of room without it.
 assume a particular figure for it: it is an engine constant, not a format one, and a
 document that depends on its value should state it.
 
+#### 5.3.2 `observed`
+
+| Key     | Type   | Req | Since |
+| ------- | ------ | --- | ----- |
+| `rps`   | number |     | @6    |
+| `p50Ms` | number |     | @6    |
+| `p99Ms` | number |     | @6    |
+
+What production shows at this node: the rate of requests that enter it, and the p50 and the
+p99 of its response time in milliseconds. An import from traces writes these figures, and a
+user can type them from a dashboard.
+
+**A reader MUST NOT give `observed` to its engine.** The figures are an output of the real
+system, not an input of the model. A reader shows them beside its own figures for the same
+node. A solve gives the same answer when the mapping is present and when it is absent.
+
+Each key is optional, and a writer MUST NOT write a key that nobody observed. `rps` is on
+each node and not once on the design. So a reader can compare the two latencies of a node
+only where the rate of the model agrees with the observed rate of that node.
+
 ### 5.4 `edges`
 
 Keyed by edge id. Each value:
@@ -455,10 +476,24 @@ sends, so a `timeoutMs` at or below `networkMs` is a call that can never succeed
 
 ### 5.5 `provenance`
 
-Keyed by the param name it describes. Each value is `{ source: measured | derived }`.
+Keyed by the name of the field that it describes. Each value is
+`{ source: measured | derived | assumed }`.
 
-`measured` is a value observed from outside; `derived` is one this tool back-computed from
-an observation. There is no timestamp, deliberately — a wall clock inside a design changes
+| Source     | Meaning                                                                    | Since |
+| ---------- | -------------------------------------------------------------------------- | ----- |
+| `measured` | Somebody observed the value from outside.                                  | @1    |
+| `derived`  | A tool computed the value from an observation.                             | @1    |
+| `assumed`  | An import chose the value, because its input does not state one (ADR-040). | @6    |
+
+A key names a setting in `params`, or one of these fields: `component` and `replicas` on a
+node, and `from`, `to`, `mode` and `fanout` on an edge. On `workload` (§7) the key is `rps`.
+A key that names no field parses, and a reader ignores it.
+
+**An absent entry means that the document states the value.** A writer that changes a value
+on behalf of a user MUST remove the entry of that field, because the value then rests on
+the user and not on the earlier source.
+
+There is no timestamp, deliberately — a wall clock inside a design changes
 what the design compares as, and the one that used to be here recorded when the _import_
 ran rather than when the value was _observed_, which cannot answer how stale a measurement
 is.
@@ -643,11 +678,16 @@ The load a design is asked to carry. Not part of the design (invariant 4) — a 
 to `solve()`, which is why it is a key you can delete and why a reader MUST hand it back
 separately rather than as a field of the design.
 
-| Key        | Type               | Req | Since |
-| ---------- | ------------------ | --- | ----- |
-| `rps`      | number             | ✓   | @2    |
-| `segments` | id-keyed map, §7.1 | ✓   | @2    |
-| `profiles` | id-keyed map, §7.2 |     | @2    |
+| Key          | Type               | Req | Since |
+| ------------ | ------------------ | --- | ----- |
+| `rps`        | number             | ✓   | @2    |
+| `segments`   | id-keyed map, §7.1 | ✓   | @2    |
+| `profiles`   | id-keyed map, §7.2 |     | @2    |
+| `provenance` | mapping, §5.5      |     | @6    |
+
+`provenance` says what `rps` rests on. A manifest states no rate, so an import from manifests
+writes `assumed`. An import from traces counts the requests, so it writes `measured`. An
+engine MUST NOT read the mapping.
 
 It carried a `schema` line of its own through `@1`, when it was a file. It has none now:
 the file has one, and §8.3 no longer needs to say that two of them can differ.
@@ -734,14 +774,19 @@ Two consequences:
   This reads oddly in a diff and is correct.
 
 `@2` merged three documents into one, which no design can decline to use, so `@2` is the
-floor: a document declares it unless something in it needs more. Three things ask for more:
+floor: a document declares it unless something in it needs more. Four things ask for more:
 `networkMs` on an edge takes `@3` (§5.4), either half of the service-time pair takes `@4`
 (§5.3), and `autoscale` on a node takes `@5` (§5.3.1). So a design that prices no links,
 states no service time and declares no policy still writes `@2`, and a build fixed before
 any of those versions reads it.
 
-Clauses are tested HIGHEST first — a document that needs `@5` is not asked whether it also
-needs `@4`.
+The fourth is `@6`, and it has three clauses. A document takes `@6` when a node holds
+`observed` (§5.3.2), when a `provenance` entry has the source `assumed` (§5.5), or when
+`workload` holds a `provenance` (§7). A `measured` or a `derived` entry on a node or an edge
+does not raise the version.
+
+Clauses are tested HIGHEST first — a document that needs `@6` is not asked whether it also
+needs `@5`.
 
 **This section stopped being advice and became code at `@3`**, which is worth recording
 because the rule is easy to honour by accident while there is only one version. The writer
@@ -801,7 +846,8 @@ meta:
 version was bumped rather than redefined: the chain existed from `@1` and had never
 carried a real step. `docs/roadmaps/31.5-one-file.md`.
 
-`@4 → @5` adds an optional field and is identity, like `@2 → @3`. Two of the four steps in
+`@4 → @5` adds an optional field and is identity, like `@2 → @3`. `@5 → @6` adds two optional
+mappings and one value of an enumeration, and it is identity too. Three of the five steps in
 this chain move nothing, which is the ordinary case rather than a curiosity: rule 0 bumps
 the schema for every addition, and most additions are an optional field.
 
