@@ -147,6 +147,13 @@ export const toChangeset = (
               from === undefined ? "" : `, was ×${from.maxReplicas.toString()}`
             }`,
     })),
+    ...diff.observedChanged.map(({ nodeId, to }) => ({
+      command: { op: "setObserved" as const, nodeId, observed: to ?? {} },
+      label:
+        to === undefined
+          ? `${nodeName(nodeId, after)} — observed figures removed`
+          : `${nodeName(nodeId, after)} — observed figures changed`,
+    })),
   ];
 
   // A command that writes a value removes the entry of its field, so a removal
@@ -240,6 +247,7 @@ const touched = (diff: DesignDiff): Set<string> =>
     ...diff.componentsChanged.map(({ nodeId }) => `component:${nodeId}`),
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
     ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
+    ...diff.observedChanged.map(({ nodeId }) => `observed:${nodeId}`),
     ...diff.paramsChanged.map(({ nodeId, key }) => `param:${nodeId}:${key}`),
     // The key of the value that the entry describes: a source says what that
     // value rests on, so it collides with a change to the value.

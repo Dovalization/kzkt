@@ -564,3 +564,125 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
     });
   });
 });
+
+describe("importTraces reads the rate and the observed figures (A59)", () => {
+  const SECOND = 1_000_000_000n;
+  const BASE = 1_700_000_000_000_000_000n;
+
+  /** A span that starts `second` seconds into the window and takes `durationMs`. */
+  const at = (second: number, durationMs: number) => ({
+    startTimeUnixNano: String(BASE + BigInt(second) * SECOND),
+    endTimeUnixNano: String(BASE + BigInt(second) * SECOND + BigInt(durationMs) * 1_000_000n),
+  });
+
+  /** 21 requests into the gateway, one each second. Each calls orders, and orders reads its store. */
+  const WINDOW = traceExport(
+    Array.from({ length: 21 }, (_, index) => {
+      const n = String(index);
+      return [
+        resource("gateway", [{ spanId: `root-${n}`, kind: "SPAN_KIND_SERVER", ...at(index, 40) }]),
+        resource("orders", [
+          {
+            spanId: `serve-${n}`,
+            parentSpanId: `root-${n}`,
+            kind: "SPAN_KIND_SERVER",
+            ...at(index, 30),
+          },
+          {
+            spanId: `query-${n}`,
+            parentSpanId: `serve-${n}`,
+            kind: "SPAN_KIND_CLIENT",
+            attributes: [
+              { key: "db.system", value: { stringValue: "postgresql" } },
+              { key: "server.address", value: { stringValue: "orders-db" } },
+            ],
+            ...at(index, 20),
+          },
+        ]),
+      ];
+    }).flat(),
+  );
+
+  it("gives the workload the rate of the spans, marked as measured", () => {
+    const { workload, measuredRate } = importTraces(createIdFactory(), WINDOW);
+
+    // 21 requests. The last one starts at 20 s and takes 40 ms.
+    expect(workload?.rps).toBe(1.05);
+    expect(workload?.provenance).toEqual({ rps: { source: "measured" } });
+    expect(measuredRate).toEqual({ rps: 1.05, requests: 21, seconds: 20, entryLabel: "gateway" });
+  });
+
+  it("sends the traffic of the workload into the client of the design", () => {
+    const { design, workload } = importTraces(createIdFactory(), WINDOW);
+    const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
+
+    expect(workload?.segments.map((segment) => segment.source)).toEqual([clientId]);
+  });
+
+  it("gives no workload when the spans state no time", () => {
+    const result = importTraces(createIdFactory(), CLEAN_BUNDLE);
+
+    expect(result.workload).toBeUndefined();
+    expect(result.measuredRate).toBeUndefined();
+  });
+
+  it("writes on each service what production shows there", () => {
+    const { design } = importTraces(createIdFactory(), WINDOW);
+
+    expect(nodeByLabel(design, "gateway")?.observed).toEqual({ rps: 1.05, p50Ms: 40 });
+    expect(nodeByLabel(design, "orders")?.observed).toEqual({ rps: 1.05, p50Ms: 30 });
+  });
+
+  it("writes on a store the figures of the client spans that call it", () => {
+    const { design } = importTraces(createIdFactory(), WINDOW);
+
+    expect(nodeByLabel(design, "orders-db")?.observed).toEqual({ rps: 1.05, p50Ms: 20 });
+  });
+
+  it("writes nothing on the client, and nothing where the spans state no time", () => {
+    const { design } = importTraces(createIdFactory(), WINDOW);
+    const untimed = importTraces(createIdFactory(), CLEAN_BUNDLE).design;
+
+    expect(design.nodes.find((node) => node.component === "traffic.client")).not.toHaveProperty(
+      "observed",
+    );
+    untimed.nodes.forEach((node) => {
+      expect(node).not.toHaveProperty("observed");
+    });
+  });
+
+  it("gives the board the observed rate at each node, so each comparison is valid", () => {
+    const { design, workload } = importTraces(createIdFactory(), WINDOW, COMPONENTS);
+    if (!workload) throw new Error("the window should give a workload");
+
+    const solution = solve(
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+
+    design.nodes
+      .filter((node) => node.observed?.rps !== undefined)
+      .forEach((node) => {
+        expect(solution.nodes[node.id]?.offeredRps).toBeCloseTo(node.observed?.rps ?? 0, 6);
+      });
+  });
+
+  it("on the traces of the OpenTelemetry demo, reads 1.72 requests a second", () => {
+    const { design, workload, measuredRate } = importTraces(
+      createIdFactory(),
+      gunzipSync(readFileSync("tests/journeys/fixtures/otel-demo-traces.jsonl.gz")).toString(),
+      COMPONENTS,
+    );
+
+    expect(measuredRate).toEqual({
+      rps: 1.72,
+      requests: 55,
+      seconds: 32,
+      entryLabel: "frontend-proxy",
+    });
+    expect(workload?.rps).toBe(1.72);
+    expect(nodeByLabel(design, "frontend-proxy")?.observed?.rps).toBe(1.72);
+    expect(nodeByLabel(design, "valkey-cart")?.observed?.p50Ms).toBeGreaterThan(0);
+    expect(nodeByLabel(design, "accounting")).not.toHaveProperty("observed");
+  });
+});

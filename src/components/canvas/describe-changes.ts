@@ -1,8 +1,15 @@
 import { edgeLabel, nodeLabel } from "./node-label";
 
-import type { Design } from "kzkt/design/design";
+import type { Design, ObservedFigures } from "kzkt/design/design";
 import type { DesignDiff } from "kzkt/design/diff";
 import type { ComponentDefinition } from "kzkt/registry/component";
+
+const observedText = ({ rps, p50Ms, p99Ms }: ObservedFigures): string =>
+  [
+    ...(rps === undefined ? [] : [`${rps.toString()} rps`]),
+    ...(p50Ms === undefined ? [] : [`p50 ${p50Ms.toString()} ms`]),
+    ...(p99Ms === undefined ? [] : [`p99 ${p99Ms.toString()} ms`]),
+  ].join(", ");
 
 /**
  * What changed between two designs, as lines somebody can read.
@@ -56,6 +63,11 @@ export const describeChanges = (
     ),
     ...diff.replicasChanged.map(
       ({ nodeId, from, to }) => `${labelAfter(nodeId)} ×${from.toString()} → ×${to.toString()}`,
+    ),
+    ...diff.observedChanged.map(({ nodeId, to }) =>
+      to === undefined
+        ? `${labelAfter(nodeId)} — observed figures removed`
+        : `${labelAfter(nodeId)} — observed ${observedText(to)}`,
     ),
     ...diff.paramsChanged.map(
       ({ nodeId, key, from, to }) =>

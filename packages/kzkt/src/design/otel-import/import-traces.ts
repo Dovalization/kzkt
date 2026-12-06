@@ -1,13 +1,16 @@
+import { createDefaultWorkload } from "kzkt/simulation/workload";
+
 import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
 import { entryServiceName, inferEdges } from "./edges";
 import { toTraceFigure } from "./figure";
-import { observedServiceTimes, untimedSpans } from "./timing";
+import { measuredRate, observedFigures } from "./observed";
+import { observedServiceTimes, TAIL_SAMPLE_FLOOR, untimedSpans } from "./timing";
 import { readTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
 import type { InferredServiceEdge } from "./edges";
-import type { Design, Edge, NodeInstance } from "kzkt/design/design";
+import type { Design, Edge, NodeInstance, ObservedFigures } from "kzkt/design/design";
 import type { ImportResult, ObservedNodeTiming, Skipped } from "kzkt/design/import-result";
 import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -40,6 +43,10 @@ const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: 
   mode: "sync",
   fanout: PASS_THROUGH_FANOUT,
 });
+
+/** Sparse: a node with no observed figure has no `observed` key. */
+const withObserved = (node: NodeInstance, observed: ObservedFigures | undefined): NodeInstance =>
+  observed === undefined || Object.keys(observed).length === 0 ? node : { ...node, observed };
 
 const serviceNode = (idFactory: () => string, serviceName: string): NodeInstance => ({
   id: idFactory(),
@@ -116,16 +123,21 @@ export function importTraces(
   const { spans, unnamedSpanCount } = readTraces(traceJsonText);
   const serviceNames = [...new Set(spans.map((span) => span.serviceName))];
 
+  const figuresByName = observedFigures(spans);
+
   const nodeIdByName = new Map<string, string>();
   const nodes: NodeInstance[] = serviceNames.map((serviceName) => {
-    const node = serviceNode(idFactory, serviceName);
+    const node = withObserved(serviceNode(idFactory, serviceName), figuresByName.get(serviceName));
     nodeIdByName.set(serviceName, node.id);
     return node;
   });
 
   const { dependencies, edges: dependencyEdges, skipped } = inferDependencies(spans);
   dependencies.forEach((dependency) => {
-    const node = dependencyNode(idFactory, dependency);
+    const node = withObserved(
+      dependencyNode(idFactory, dependency),
+      figuresByName.get(dependency.key),
+    );
     nodeIdByName.set(dependency.key, node.id);
     nodes.push(node);
   });
@@ -153,9 +165,26 @@ export function importTraces(
   // No `layout`, deliberately — see `kubernetes-import/import-manifests.ts`.
   const design: Design = placed;
   const observed = observedTimings(spans, design, components);
+  const rate = measuredRate(spans);
 
   return {
     design: withMeasuredServiceTimes(design, observed),
+    // The rate that the spans show, and not the default of 2,000 rps (A59).
+    ...(rate === undefined
+      ? {}
+      : {
+          workload: {
+            ...createDefaultWorkload(clientNodeId),
+            rps: rate.rps,
+            provenance: { rps: { source: "measured" as const } },
+          },
+          measuredRate: {
+            rps: rate.rps,
+            requests: rate.requests,
+            seconds: rate.seconds,
+            entryLabel: rate.entryService,
+          },
+        }),
     skipped: [
       ...skipped.map((system) => ({ name: system, reason: NOT_PLACED.unknownSystem })),
       ...skippedSpans(unnamedSpanCount),
@@ -165,24 +194,6 @@ export function importTraces(
     untimed: untimedSpans(spans),
   };
 }
-
-/**
- * How many spans a tail needs before it is one.
- *
- * Nearest-rank puts the p99 at `floor(n × 0.99)`, so below a hundred samples
- * the "p99" IS the largest thing observed — the maximum of a small draw, which
- * systematically understates a tail because the slow one percent has not
- * happened yet. Understating a tail is the flattering direction, and flattering
- * is the specific failure this tool cannot afford: somebody checks one number
- * against production, finds it optimistic, and never opens it again.
- *
- * The median has no such bias, so it carries no threshold. A median of nine
- * spans is a weak median; a p99 of nine spans is not a p99.
- *
- * Exported because the import preview has to SAY which rows were withheld and
- * why, and a second `100` in the UI is the drift this codebase keeps finding.
- */
-export const TAIL_SAMPLE_FLOOR = 100;
 
 /**
  * The measured pair written onto the nodes it was measured from.

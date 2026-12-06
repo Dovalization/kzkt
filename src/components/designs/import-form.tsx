@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
 import { summariseAssumed } from "kzkt/design/import-result";
-import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/import-traces";
+import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/timing";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
@@ -512,6 +512,11 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
     (node) => node.component !== "traffic.client",
   ).length;
   const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
+  const rate = preview.measuredRate;
+  // A rate from 30 seconds of spans is a different claim from a rate from a day, so the basis is stated.
+  const rateSentence =
+    rate &&
+    `The rate is ${rate.rps.toString()} rps: ${counted(rate.requests, "request")} entered ${rate.entryLabel} in ${rate.seconds.toString()} s.`;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
@@ -519,6 +524,12 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
         {placedNodeCount} node{placedNodeCount === 1 ? "" : "s"}, {preview.design.edges.length} edge
         {preview.design.edges.length === 1 ? "" : "s"}.
       </p>
+
+      {rateSentence && (
+        <p className="text-sm text-muted-foreground">
+          {rateSentence} If the export holds only a sample of the traffic, the real rate is higher.
+        </p>
+      )}
 
       {preview.observed.length > 0 && (
         <div className="flex flex-col gap-1.5">

@@ -103,7 +103,15 @@ describe("formatRps", () => {
     expect(formatRps(0.05)).toBe("0.05");
     expect(formatRps(0.1234)).toBe("0.12");
     expect(formatRps(0)).toBe("0");
-    expect(formatRps(5.4)).toBe("5");
+  });
+
+  it("keeps a rate below ten a second at two significant figures (A59)", () => {
+    // A trace import measured 1.72 rps, and the header said 2.
+    expect(formatRps(1.72)).toBe("1.7");
+    expect(formatRps(5.4)).toBe("5.4");
+    expect(formatRps(5)).toBe("5");
+    expect(formatRps(9.96)).toBe("10");
+    expect(formatRps(12.4)).toBe("12");
   });
 });
 

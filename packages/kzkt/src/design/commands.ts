@@ -321,6 +321,26 @@ const setAutoscale = (design: Design, command: CommandWithOp<"setAutoscale">): C
 };
 
 /**
+ * The solver never reads `observed`, so the dirty set is the node alone: its
+ * panel shows the figures, and no edge moves.
+ */
+const setObserved = (design: Design, command: CommandWithOp<"setObserved">): CommandResult => {
+  const previous = requireNode(design, "setObserved", command.nodeId).observed;
+  // Sparse: a key with no figure is absent, and a set with no key is absent.
+  const stated = Object.fromEntries(
+    Object.entries(command.observed).filter(([, figure]) => figure !== undefined),
+  );
+
+  return {
+    design: mapNode(design, command.nodeId, ({ observed: _replaced, ...node }) =>
+      Object.keys(stated).length === 0 ? node : { ...node, observed: stated },
+    ),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    inverse: { op: "setObserved", nodeId: command.nodeId, observed: previous ?? {} },
+  };
+};
+
+/**
  * Back to a fixed fleet.
  *
  * Its own operation rather than a nullable value, and the inverse of clearing
@@ -595,6 +615,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setAutoscale(design, command);
     case "unsetAutoscale":
       return unsetAutoscale(design, command);
+    case "setObserved":
+      return setObserved(design, command);
     case "setNodeLabel":
       return setNodeLabel(design, command);
     case "unsetNodeLabel":

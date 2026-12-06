@@ -21,6 +21,7 @@ import { ComponentField } from "./component-field";
 import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
 import { FigureSourceMenu } from "./figure-source";
+import { ObservedSection } from "./observed-figures";
 import { ParamField } from "./param-field";
 import { Reading } from "./reading";
 import { formatBusy, stateLimits, STATUS_LABEL } from "./status";
@@ -150,6 +151,14 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               mark={costTier && <ConfidenceMark {...costTier} />}
             />
           </section>
+        </>
+      )}
+
+      {/* A client is where the traffic enters. It has no figure to compare. */}
+      {component.archetype !== "client" && (
+        <>
+          <Separator />
+          <ObservedSection node={node} state={state} />
         </>
       )}
 

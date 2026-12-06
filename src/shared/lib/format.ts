@@ -266,7 +266,8 @@ const MAX_QUOTED_RPS = 1e9;
  *
  * One decimal below ten of a unit and none above, which is the rule the traffic
  * bar already used: `2.4k` carries something `2k` loses, and `847k` does not
- * need a tenth. Every other surface was printing `Math.round`, so the bar said
+ * need a tenth. A rate below ten a second keeps two significant figures for the
+ * same reason, with no trailing zero: `1.7`, `0.36`, `5`. Every other surface was printing `Math.round`, so the bar said
  * `24k` while the inspector said `24000` — the same quantity, spelled two ways,
  * a glance apart.
  */
@@ -274,8 +275,9 @@ export const formatRps = (rps: number): string => {
   if (!Number.isFinite(rps) || Math.abs(rps) >= MAX_QUOTED_RPS) return ">999M";
 
   const unit = RATE_UNITS.find(({ scale }) => Math.abs(rps) >= scale);
-  // Below one a second, rounding prints a zero that is not one (A17, A25).
-  if (!unit && Math.abs(rps) > 0 && Math.abs(rps) < 1) return String(Number(rps.toPrecision(2)));
+  // Below one a second, rounding prints a zero that is not one (A17, A25). Below
+  // ten, it prints `2` for a measured 1.72, which is the rate of a small system (A59).
+  if (!unit && Math.abs(rps) > 0 && Math.abs(rps) < 10) return String(Number(rps.toPrecision(2)));
   if (!unit) return Math.round(rps).toString();
 
   const scaled = rps / unit.scale;

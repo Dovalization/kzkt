@@ -122,3 +122,46 @@ export const FromAnImport: Story = {
     await expect(panel.getByRole("button", { name: "Source of Replicas: derived" })).toBeVisible();
   },
 };
+
+const observedRate = imported.state?.offeredRps ?? 0;
+
+/**
+ * What production shows, beside what the board computes.
+ *
+ * An import writes the three figures from the spans, and a user can type them
+ * from a dashboard. The board carries the observed rate here, so each latency
+ * has a difference in percent.
+ */
+export const ObservedBesideTheBoard: Story = {
+  args: {
+    ...imported,
+    node: { ...imported.node, observed: { rps: observedRate, p50Ms: 12.5, p99Ms: 95.9 } },
+  },
+  play: async ({ canvasElement }) => {
+    const table = within(within(canvasElement).getByRole("table", { name: "Observed" }));
+
+    await expect(table.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue(95.9);
+    await expect(table.getByRole("row", { name: /^Rate/ })).toHaveTextContent("0%");
+  },
+};
+
+/**
+ * The board at four times the observed rate.
+ *
+ * A latency moves with the load, so the two latencies are not comparable. Each
+ * row gives the multiple of the rate, and no percentage.
+ */
+export const ObservedAtAnotherRate: Story = {
+  args: {
+    ...imported,
+    node: { ...imported.node, observed: { rps: observedRate / 4, p50Ms: 12.5, p99Ms: 95.9 } },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getAllByText("at 4×")).toHaveLength(2);
+    await expect(
+      panel.getByText("The board is at 4× the observed rate, so the latency is not comparable."),
+    ).toBeVisible();
+  },
+};

@@ -24,7 +24,7 @@ export interface InferredServiceEdge {
   mode: "sync" | "async";
 }
 
-const toSpanById = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan> =>
+export const toSpanById = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan> =>
   new Map(spans.map((span) => [span.spanId, span]));
 
 /**
@@ -32,7 +32,10 @@ const toSpanById = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan> =
  * boundary. Callers use the NEGATION: was this span entered from outside its
  * own service, which a missing or unresolvable parent also answers yes to.
  */
-const hasSameServiceParent = (span: OtelSpan, spanById: ReadonlyMap<string, OtelSpan>): boolean => {
+export const hasSameServiceParent = (
+  span: OtelSpan,
+  spanById: ReadonlyMap<string, OtelSpan>,
+): boolean => {
   if (span.parentSpanId === undefined) return false;
   const parent = spanById.get(span.parentSpanId);
   return parent !== undefined && parent.serviceName === span.serviceName;

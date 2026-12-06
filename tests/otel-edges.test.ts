@@ -27,6 +27,7 @@ const span = (
   kind,
   name: "",
   isStream: false,
+  startUnixMs: undefined,
 });
 
 describe("inferEdges", () => {

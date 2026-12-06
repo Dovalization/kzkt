@@ -203,7 +203,7 @@ behind them.
 | 7    | A51: the preview lists each object and each span that the import left out              | done   |
 | 8    | A57: a message through a broker is asynchronous, in the direction of the message       | done   |
 | 9    | A56, A58: service time from request work only, to three significant digits             | done   |
-| 10   | A59: the rate from the spans, and the observed figures beside the figures of the board |        |
+| 10   | A59: the rate from the spans, and the observed figures beside the figures of the board | done   |
 | 11   | The browser check, the three journeys and kzkt 0.3.0                                   |        |
 
 ## Done when
@@ -347,3 +347,44 @@ behind them.
   showed `0` for 0.0239 ms. Each row also names the operation that sets the p99.
 - **The fanout of an edge has three significant digits too.** `toTraceFigure` rounds the
   pair of a service and the fanout.
+- **A span carries its start time.** `OtelSpan.startUnixMs` is in whole milliseconds. The
+  time that the spans cover goes from the first start to the last end.
+- **The rate of the trace fixture is 1.72 rps.** 55 requests entered `frontend-proxy` in
+  32 s. The form attached 2,000 rps before. The preview states the count and the time, because
+  a rate from 32 s is not a rate from one day.
+- **A sample gives a lower rate.** An export that holds one trace in ten shows a tenth of the
+  rate. The import cannot see the sample ratio, so the preview says that the real rate can be
+  higher.
+- **A node state publishes its median.** `NodeState.latencyP50Ms` is the median of the
+  request type that sets `latencyMs`. The solver had the figure and did not publish it. No
+  other figure moved. `MODEL.md` records the addition.
+- **An import writes `observed` on a service and on a store.** A service gets the rate and the
+  latency of the spans where a request enters it. A store gets them from the client spans that
+  call it. A broker gets them from the publish spans only.
+- **A latency of zero is not an observed figure.** It means that the spans carried no usable
+  time. `image-provider` and `telemetry-docs` thus get an observed rate and no observed latency.
+- **The broker `orders` has no observed figure.** Its one span is a receive, and the duration
+  of a receive is a wait.
+- **`setObserved` carries the three figures as one set.** An empty set removes the key, so the
+  node stays sparse. The inverse restores the set that the node had.
+- **The comparison is in the package.** `compareObserved` in `simulation/observed.ts` gives one
+  result for each observed figure. The solver does not import it.
+- **Two rates agree when they differ by 5% or less.** An import rounds each fanout to three
+  significant digits, and that moves the rate of the board by less than 1%. When the rates do
+  not agree, a latency row shows the multiple of the rate and no percentage.
+- **Each node shows the table, with the exception of a client.** A node with no observed
+  figure shows three empty fields, so a user can type the figures of a dashboard.
+- **The table says that the model does not read the figures.** A user who types an observed
+  p99 can expect the board to change. It does not.
+- **The table shows the figure of the board with three significant digits.** The reading
+  above it shows 0.13 rps for the same 0.125. The comparison needs the digits that the
+  observed figure has.
+- **A rate below 10 rps shows two significant figures.** The header showed `2 rps` for the
+  measured 1.72. `formatRps` kept two figures only below 1 rps. A whole number stays as it is.
+- **On the trace fixture, the board has the observed rate at 7 of 10 nodes.** The three
+  others get traffic that does not go through the front door. The browser calls
+  `image-provider` and `telemetry-docs`, and services call `flagd` with no request above
+  the call. The table shows each difference, which is its function.
+- **`valkey-cart` shows 0.1 rps on the board and 0.125 rps observed.** `cart` makes one call
+  to `flagd` with no request above it. The import counted that call as a request into
+  `cart`, so the fanout to the cache was 4 ÷ 5. The step after this one corrects the count.

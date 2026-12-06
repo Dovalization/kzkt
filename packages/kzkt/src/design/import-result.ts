@@ -93,6 +93,13 @@ export interface ImportResult {
    * that it assumed or measured. Absent, the caller attaches the default.
    */
   workload?: WorkloadInput;
+  /**
+   * What the rate of the workload rests on, when the import measured it: how
+   * many requests entered which node, in how much time. The preview states it,
+   * because a rate from 30 seconds of spans is a different claim from a rate
+   * from a day.
+   */
+  measuredRate?: { rps: number; requests: number; seconds: number; entryLabel: string };
   /** Named once each, however many times the source mentioned them. */
   skipped: Skipped[];
   /**

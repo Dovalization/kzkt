@@ -29,6 +29,7 @@ const span = (
   kind,
   name: "",
   isStream: false,
+  startUnixMs: undefined,
   ...described,
 });
 

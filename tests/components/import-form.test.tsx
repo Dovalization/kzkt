@@ -270,6 +270,49 @@ describe("ImportForm", () => {
     expect(screen.getByText("measured 12/12ms")).toBeInTheDocument();
   });
 
+  it("states the rate that the spans show, with the count and the time under it (A59)", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(TRACE_WITH_A_WAIT);
+
+    expect(
+      await screen.findByText(/The rate is 0\.96 rps: 1 request entered cart in 1\.04 s\./),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/only a sample of the traffic/)).toBeInTheDocument();
+  });
+
+  it("saves the rate of a trace as measured, and not the default rate (A59)", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(TRACE_WITH_A_WAIT);
+    await user.click(await screen.findByRole("button", { name: /save and open/i }));
+
+    await waitFor(() => {
+      expect(createScratchDesignFrom).toHaveBeenCalled();
+    });
+    const saved = createScratchDesignFrom.mock.lastCall?.[1] as { workload: WorkloadInput };
+    expect(saved.workload.rps).toBe(0.96);
+    expect(saved.workload.provenance).toEqual({ rps: { source: "measured" } });
+    createScratchDesignFrom.mockClear();
+  });
+
+  it("says nothing about a measured rate for a manifest, which states none", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(GUESSED_MANIFESTS);
+
+    await screen.findByRole("button", { name: /save and open/i });
+    expect(screen.queryByText(/^The rate is/)).toBeNull();
+  });
+
   it("saves the rate that the manifest import assumed, with its mark (A50)", async () => {
     const user = userEvent.setup();
     render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);

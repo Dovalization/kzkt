@@ -1,0 +1,214 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { describe, expect, it } from "vitest";
+
+import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
+import { NodePanel } from "@/components/canvas/inspector/node-panel";
+import { useSolution } from "@/components/canvas/solution-provider";
+
+import type { CanvasScene } from "@/app/scenes";
+import type { Design, NodeInstance, ObservedFigures } from "kzkt/design/design";
+import type { NodeState } from "kzkt/simulation/output";
+
+const components = loadComponentRegistry();
+
+/** One service behind a client, at 100 rps: the board rate of the service is 100. */
+const design = (observed?: ObservedFigures): Design => ({
+  schema: "sdc/design@1",
+  title: "Checkout",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    {
+      id: "api",
+      component: "compute.app_server",
+      replicas: 2,
+      label: "checkout",
+      ...(observed ? { observed } : {}),
+    },
+  ],
+  edges: [{ id: "entry", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 }],
+});
+
+const scene = (start: Design): CanvasScene => ({
+  name: "design",
+  design: {
+    id: "design-id",
+    design: start,
+    workload: { ...createDefaultWorkload("client"), rps: 100 },
+  },
+});
+
+interface PanelProps {
+  nodeId: string;
+}
+
+function Panel({ nodeId }: PanelProps) {
+  const store = useDesignStore();
+  const held = useDesign((state) => state.design);
+  const solution = useSolution();
+  const node = held.nodes.find((each) => each.id === nodeId);
+  const component = node ? components.get(node.component) : undefined;
+  if (!node || !component) throw new Error("the design should hold the node");
+
+  const state = solution.nodes[nodeId];
+  const written = JSON.stringify({ node, state });
+
+  return (
+    <>
+      <output aria-label="written">{written}</output>
+      <button
+        type="button"
+        onClick={() => {
+          store.getState().undo();
+        }}
+      >
+        Undo
+      </button>
+      <NodePanel node={node} component={component} state={state} />
+    </>
+  );
+}
+
+const open = (start: Design = design(), nodeId = "api") =>
+  render(
+    <CanvasProviders scene={scene(start)}>
+      <Panel nodeId={nodeId} />
+    </CanvasProviders>,
+  );
+
+const written = (): { node: NodeInstance; state: NodeState } =>
+  JSON.parse(screen.getByLabelText("written").textContent) as {
+    node: NodeInstance;
+    state: NodeState;
+  };
+
+const table = () => screen.getByRole("table", { name: "Observed" });
+
+/** The cells of one row, after its name: observed, board, difference. */
+const cells = (rowName: string): string[] => {
+  const row = within(table()).getByRole("row", { name: new RegExp(`^${rowName}`) });
+  return within(row)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent);
+};
+
+const threeDigits = (value: number): string => Number(value.toPrecision(3)).toString();
+
+describe("the observed figures of a node, in the inspector (A59)", () => {
+  it("shows each observed figure in a field that a user can change", () => {
+    open(design({ rps: 100, p50Ms: 12.5, p99Ms: 95.9 }));
+
+    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue(100);
+    expect(screen.getByRole("spinbutton", { name: "Observed p50" })).toHaveValue(12.5);
+    expect(screen.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue(95.9);
+  });
+
+  it("shows the figure of the board beside each, in the same unit", () => {
+    open(design({ rps: 100, p50Ms: 12.5, p99Ms: 95.9 }));
+    const { state } = written();
+
+    expect(cells("Rate")[1]).toBe("100");
+    expect(cells("p50")[1]).toBe(threeDigits(state.latencyP50Ms));
+    expect(cells("p99")[1]).toBe(threeDigits(state.latencyMs));
+  });
+
+  it("shows the difference in percent, with its sign", () => {
+    open(design({ rps: 100, p50Ms: 10, p99Ms: 1000 }));
+    const { state } = written();
+    const p50Percent = Math.round((state.latencyP50Ms / 10 - 1) * 100);
+    const p99Percent = Math.round((1 - state.latencyMs / 1000) * 100);
+
+    expect(cells("Rate")[2]).toBe("0%");
+    expect(cells("p50")[2]).toBe(`+${String(p50Percent)}%`);
+    expect(cells("p99")[2]).toBe(`−${String(p99Percent)}%`);
+  });
+
+  it("gives the multiple of the rate, and no percentage, when the board is at a different rate", () => {
+    open(design({ rps: 25, p50Ms: 10, p99Ms: 1000 }));
+
+    expect(cells("Rate")[2]).toBe("+300%");
+    expect(cells("p50")[2]).toBe("at 4×");
+    expect(cells("p99")[2]).toBe("at 4×");
+    expect(
+      screen.getByText("The board is at 4× the observed rate, so the latency is not comparable."),
+    ).toBeVisible();
+  });
+
+  it("gives no latency difference when the node has no observed rate, and says why", () => {
+    open(design({ p99Ms: 1000 }));
+
+    expect(cells("p99")[2]).toBe("");
+    expect(screen.getByText("Type the observed rate to compare the latency.")).toBeVisible();
+  });
+
+  it("shows empty fields for a node with no observed figure, so a user can type them", () => {
+    open();
+
+    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue(null);
+    expect(cells("Rate")).toEqual(["rps", "100", ""]);
+    expect(written().node).not.toHaveProperty("observed");
+  });
+
+  it("writes a typed figure on the node, and one undo removes the typing", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "95.9");
+
+    expect(written().node.observed).toEqual({ p99Ms: 95.9 });
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(written().node).not.toHaveProperty("observed");
+  });
+
+  it("keeps the other figures when a user changes one", async () => {
+    const user = userEvent.setup();
+    open(design({ rps: 100, p50Ms: 12.5 }));
+
+    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "80");
+
+    expect(written().node.observed).toEqual({ rps: 100, p50Ms: 12.5, p99Ms: 80 });
+  });
+
+  it("removes a figure when a user empties its field", async () => {
+    const user = userEvent.setup();
+    open(design({ rps: 100, p50Ms: 12.5 }));
+
+    await user.clear(screen.getByRole("spinbutton", { name: "Observed p50" }));
+
+    expect(written().node.observed).toEqual({ rps: 100 });
+
+    await user.clear(screen.getByRole("spinbutton", { name: "Observed rate" }));
+
+    expect(written().node).not.toHaveProperty("observed");
+  });
+
+  it("does not write a figure that is not above zero", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.type(screen.getByRole("spinbutton", { name: "Observed rate" }), "0");
+
+    expect(written().node).not.toHaveProperty("observed");
+  });
+
+  it("changes no figure of the board", async () => {
+    const user = userEvent.setup();
+    open();
+    const before = written().state;
+
+    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "5");
+
+    expect(written().state).toEqual(before);
+  });
+
+  it("is absent for a client, which has no figure to compare", () => {
+    open(design(), "client");
+
+    expect(screen.queryByRole("table", { name: "Observed" })).not.toBeInTheDocument();
+  });
+});

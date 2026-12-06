@@ -85,6 +85,19 @@ describe("diffDesigns", () => {
     ]);
   });
 
+  it("reports the observed figures of a node that changed, with both sides", () => {
+    const changed = after({ op: "setObserved", nodeId: "db", observed: { rps: 900, p50Ms: 4 } });
+    const cleared = applyCommand(changed, { op: "setObserved", nodeId: "db", observed: {} }).design;
+
+    expect(diffDesigns(CHAIN, changed).observedChanged).toEqual([
+      { nodeId: "db", from: undefined, to: { rps: 900, p50Ms: 4 } },
+    ]);
+    expect(diffDesigns(changed, cleared).observedChanged).toEqual([
+      { nodeId: "db", from: { rps: 900, p50Ms: 4 }, to: undefined },
+    ]);
+    expect(diffDesigns(changed, changed).observedChanged).toEqual([]);
+  });
+
   it("reports a node that became a different component, with both sides", () => {
     const changed = after({ op: "setComponent", nodeId: "db", component: "storage.sql" });
 
@@ -224,6 +237,7 @@ describe("completeness against the canonical form", () => {
     unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "rpsPerReplica" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "api" },
+    setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, p50Ms: 4 } },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },

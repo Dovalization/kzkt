@@ -1,6 +1,14 @@
 import { canonicalJson } from "./canonical-form";
 
-import type { AutoscalePolicy, Design, Edge, EdgePatch, Group, NodeInstance } from "./design";
+import type {
+  AutoscalePolicy,
+  Design,
+  Edge,
+  EdgePatch,
+  Group,
+  NodeInstance,
+  ObservedFigures,
+} from "./design";
 import type { ProvenanceSource } from "kzkt/primitives";
 
 /**
@@ -143,6 +151,12 @@ export interface DesignDiff {
     from: AutoscalePolicy | undefined;
     to: AutoscalePolicy | undefined;
   }[];
+  /** The observed figures of a node, as the whole set on each side. Absent means none. */
+  observedChanged: {
+    nodeId: string;
+    from: ObservedFigures | undefined;
+    to: ObservedFigures | undefined;
+  }[];
   /** Nodes only. The entries of an edge move inside its `edgesChanged` patch. */
   provenanceChanged: {
     nodeId: string;
@@ -177,6 +191,14 @@ const sameAutoscale = (
     previous.targetUtilisation === current.targetUtilisation
   );
 };
+
+const sameObserved = (
+  previous: ObservedFigures | undefined,
+  current: ObservedFigures | undefined,
+): boolean =>
+  previous?.rps === current?.rps &&
+  previous?.p50Ms === current?.p50Ms &&
+  previous?.p99Ms === current?.p99Ms;
 
 export function diffDesigns(before: Design, after: Design): DesignDiff {
   const beforeNodes = byId(before.nodes);
@@ -232,6 +254,14 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
         to: current.autoscale,
       })),
 
+    observedChanged: commonNodes
+      .filter(({ previous, current }) => !sameObserved(previous.observed, current.observed))
+      .map(({ previous, current }) => ({
+        nodeId: current.id,
+        from: previous.observed,
+        to: current.observed,
+      })),
+
     provenanceChanged: commonNodes.flatMap(({ previous, current }) =>
       toProvenanceChanges(previous, current),
     ),
@@ -269,6 +299,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.replicasChanged.length === 0 &&
   diff.labelsChanged.length === 0 &&
   diff.autoscaleChanged.length === 0 &&
+  diff.observedChanged.length === 0 &&
   diff.provenanceChanged.length === 0 &&
   diff.edgesAdded.length === 0 &&
   diff.edgesRemoved.length === 0 &&

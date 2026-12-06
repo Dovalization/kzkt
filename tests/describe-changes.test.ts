@@ -44,6 +44,29 @@ describe("describeChanges, on the source of a figure", () => {
     ]);
   });
 
+  it("names each observed figure that a node now holds", () => {
+    expect(
+      linesAfter({ op: "setObserved", nodeId: "api", observed: { rps: 8.75, p99Ms: 95.9 } }),
+    ).toEqual(["Orders — observed 8.75 rps, p99 95.9 ms"]);
+  });
+
+  it("says that the observed figures of a node went", () => {
+    const observed = applyCommand(MEASURED, {
+      op: "setObserved",
+      nodeId: "api",
+      observed: { rps: 8.75 },
+    }).design;
+    const cleared = applyCommand(observed, {
+      op: "setObserved",
+      nodeId: "api",
+      observed: {},
+    }).design;
+
+    expect(describeChanges(diffDesigns(observed, cleared), observed, cleared, COMPONENTS)).toEqual([
+      "Orders — observed figures removed",
+    ]);
+  });
+
   it("names both components when a node becomes a different one", () => {
     expect(linesAfter({ op: "setComponent", nodeId: "api", component: "cache.redis" })).toEqual([
       "Orders — App Server → Cache",

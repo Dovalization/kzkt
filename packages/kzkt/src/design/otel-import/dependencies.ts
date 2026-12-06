@@ -76,13 +76,21 @@ const DIRECTION_BY_OPERATION: Readonly<Record<string, MessageDirection>> = {
   settle: "consume",
 };
 
-const messageDirection = (span: OtelSpan): MessageDirection | undefined => {
+export const messageDirection = (span: OtelSpan): MessageDirection | undefined => {
   const operation = messagingOperation(span.attributes);
 
   return (
     DIRECTION_BY_KIND[span.kind] ??
     (operation === undefined ? undefined : DIRECTION_BY_OPERATION[operation])
   );
+};
+
+/** The key of the dependency that a span names, when the import knows its system. */
+export const spanDependencyKey = (span: OtelSpan): string | undefined => {
+  const mapping = dependencyMapping(span.attributes);
+  return mapping?.componentId === undefined
+    ? undefined
+    : dependencyKey(mapping.system, spanTargetName(span.attributes));
 };
 
 /** What the spans of one service say about one dependency. */

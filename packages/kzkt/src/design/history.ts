@@ -10,6 +10,7 @@ import {
   Group,
   LayoutHint,
   NodeInstance,
+  ObservedFigures,
 } from "./design";
 
 /**
@@ -66,6 +67,13 @@ export type Command =
    */
   | { op: "setAutoscale"; nodeId: string; autoscale: AutoscalePolicy }
   | { op: "unsetAutoscale"; nodeId: string }
+  /**
+   * What production shows at a node. The command carries the whole set, and an
+   * empty set removes the key: the three figures are one reading of one
+   * dashboard, and a set that is one value has no separate operation to say
+   * "none".
+   */
+  | { op: "setObserved"; nodeId: string; observed: ObservedFigures }
   /**
    * A node's own name, in force over the component's. Without one every
    * `traffic.client` on a board draws as "Client", which is the case that asked
@@ -157,6 +165,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("unsetProvenance"), nodeId: z.string(), field: z.string() }),
     z.object({ op: z.literal("setAutoscale"), nodeId: z.string(), autoscale: AutoscalePolicy }),
     z.object({ op: z.literal("unsetAutoscale"), nodeId: z.string() }),
+    z.object({ op: z.literal("setObserved"), nodeId: z.string(), observed: ObservedFigures }),
     z.object({ op: z.literal("setNodeLabel"), nodeId: z.string(), label: z.string() }),
     z.object({ op: z.literal("unsetNodeLabel"), nodeId: z.string() }),
     z.object({ op: z.literal("addEdge"), edge: Edge, index: z.number().optional() }),

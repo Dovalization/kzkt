@@ -243,6 +243,18 @@ describe("every command's inverse round-trips", () => {
     field: "replicas",
   });
 
+  itRoundTrips("setObserved over a node with no figures", design(), {
+    op: "setObserved",
+    nodeId: "api",
+    observed: { rps: 8.75, p99Ms: 95.9 },
+  });
+
+  itRoundTrips(
+    "setObserved with an empty set, which removes the figures",
+    design({ nodes: [node("api", { observed: { rps: 8.75, p50Ms: 12.5 } }), node("db")] }),
+    { op: "setObserved", nodeId: "api", observed: {} },
+  );
+
   // Onto a fixed fleet, so the inverse has to REMOVE the key rather than write
   // a policy the document never had — the case `unsetAutoscale` exists for.
   itRoundTrips("setAutoscale over a fixed fleet", design(), {
@@ -517,6 +529,7 @@ describe("coverage", () => {
       unsetProvenance: true,
       setAutoscale: true,
       unsetAutoscale: true,
+      setObserved: true,
       setNodeLabel: true,
       unsetNodeLabel: true,
       addEdge: true,

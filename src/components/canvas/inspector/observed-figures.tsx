@@ -1,0 +1,198 @@
+"use client";
+
+import { useId } from "react";
+
+import { compareObserved } from "kzkt/simulation/observed";
+
+import { Input } from "@/components/ui/input";
+
+import { useDesignStore } from "../design-provider";
+import { useTextBuffer } from "../use-text-buffer";
+
+import type { NodeInstance, ObservedFigures } from "kzkt/design/design";
+import type { ObservedComparison } from "kzkt/simulation/observed";
+import type { NodeState } from "kzkt/simulation/output";
+
+interface ObservedSectionProps {
+  node: NodeInstance;
+  state: NodeState | undefined;
+}
+
+interface ObservedRowProps {
+  nodeId: string;
+  observed: ObservedFigures;
+  row: (typeof ROWS)[number];
+  boardFigure: number | undefined;
+  comparison: ObservedComparison | undefined;
+}
+
+const ROWS = [
+  { figure: "rps", name: "Rate", field: "Observed rate", unit: "rps" },
+  { figure: "p50Ms", name: "p50", field: "Observed p50", unit: "ms" },
+  { figure: "p99Ms", name: "p99", field: "Observed p99", unit: "ms" },
+] as const;
+
+/** The digits that an import keeps, so the two columns read the same. */
+const toThreeDigits = (value: number): string => Number(value.toPrecision(3)).toString();
+
+const toFactorText = (factor: number): string => `${String(Number(factor.toPrecision(2)))}×`;
+
+const toDifferenceText = (comparison: ObservedComparison | undefined): string => {
+  if (comparison === undefined || comparison.kind === "noRate") return "";
+  if (comparison.kind === "otherRate") return `at ${toFactorText(comparison.factor)}`;
+
+  // The size is rounded, and the sign goes on after, so +0.5% and −0.5% round the same way.
+  const percent = Math.round(Math.abs(comparison.fraction) * 100);
+  if (percent === 0) return "0%";
+  return comparison.fraction > 0 ? `+${String(percent)}%` : `−${String(percent)}%`;
+};
+
+/**
+ * What production shows at a node, beside what the board computes for it (A59).
+ *
+ * The solver never reads these figures. An import writes them from the spans,
+ * and a user types them from a dashboard, so each one is a field.
+ */
+export function ObservedSection({ node, state }: ObservedSectionProps) {
+  const headingId = useId();
+  const observed = node.observed ?? {};
+  const comparisons = state ? compareObserved(observed, state) : {};
+  const boardFigures = state
+    ? { rps: state.offeredRps, p50Ms: state.latencyP50Ms, p99Ms: state.latencyMs }
+    : undefined;
+  const rows = ROWS.map((row) => ({
+    row,
+    boardFigure: boardFigures?.[row.figure],
+    comparison: comparisons[row.figure],
+  }));
+
+  const otherRate = [comparisons.p50Ms, comparisons.p99Ms].find(
+    (comparison) => comparison?.kind === "otherRate",
+  );
+  const otherRateFactor =
+    otherRate?.kind === "otherRate" ? toFactorText(otherRate.factor) : undefined;
+  const hasLatencyOnly =
+    observed.rps === undefined && (observed.p50Ms !== undefined || observed.p99Ms !== undefined);
+  const hasFigure = Object.keys(observed).length > 0;
+
+  return (
+    <section className="flex flex-col gap-2 p-4">
+      <h3 id={headingId} className="text-sm tracking-wide text-muted-foreground uppercase">
+        Observed
+      </h3>
+      <table aria-labelledby={headingId} className="w-full border-separate border-spacing-y-1">
+        <thead>
+          <tr className="text-xs text-muted-foreground-subtle">
+            <th scope="col" className="sr-only">
+              Figure
+            </th>
+            <th scope="col" className="text-left font-normal">
+              Production
+            </th>
+            <th scope="col" className="text-right font-normal">
+              Board
+            </th>
+            <th scope="col" className="text-right font-normal">
+              Diff
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ row, boardFigure, comparison }) => (
+            <ObservedRow
+              key={row.figure}
+              nodeId={node.id}
+              observed={observed}
+              row={row}
+              boardFigure={boardFigure}
+              comparison={comparison}
+            />
+          ))}
+        </tbody>
+      </table>
+      <p className="text-xs text-muted-foreground-subtle">The model does not read these figures.</p>
+      {otherRateFactor && (
+        <p className="text-xs text-muted-foreground-subtle">
+          The board is at {otherRateFactor} the observed rate, so the latency is not comparable.
+        </p>
+      )}
+      {hasLatencyOnly && (
+        <p className="text-xs text-muted-foreground-subtle">
+          Type the observed rate to compare the latency.
+        </p>
+      )}
+      {hasFigure && (
+        <p className="text-xs text-muted-foreground-subtle">Empty a field to remove the figure.</p>
+      )}
+    </section>
+  );
+}
+
+function ObservedRow({ nodeId, observed, row, boardFigure, comparison }: ObservedRowProps) {
+  const store = useDesignStore();
+  const value = observed[row.figure];
+  const displayValue = value === undefined ? "" : String(value);
+  const { text, setText } = useTextBuffer(displayValue);
+  const boardText = boardFigure === undefined ? "" : toThreeDigits(boardFigure);
+  const differenceText = toDifferenceText(comparison);
+
+  const write = (next: number | undefined): void => {
+    if (next === value) return;
+
+    const { [row.figure]: _replaced, ...others } = observed;
+    store.getState().dispatch(
+      {
+        op: "setObserved",
+        nodeId,
+        observed: next === undefined ? others : { ...others, [row.figure]: next },
+      },
+      next === undefined
+        ? `removed the ${row.field.toLowerCase()}`
+        : `set the ${row.field.toLowerCase()}`,
+      // Typing is one undo step, and an emptied field is part of that typing.
+      { coalesceKey: `observed:${nodeId}:${row.figure}` },
+    );
+  };
+
+  const handleChange = (raw: string): void => {
+    setText(raw);
+
+    if (raw === "") {
+      write(undefined);
+      return;
+    }
+
+    // A rate or a latency of zero is not a figure that production shows.
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) write(parsed);
+  };
+
+  return (
+    <tr>
+      <th scope="row" className="pr-2 text-left text-sm font-normal text-muted-foreground">
+        {row.name}
+      </th>
+      <td>
+        <span className="flex items-baseline gap-1.5">
+          <Input
+            type="number"
+            className="w-24 font-mono"
+            aria-label={row.field}
+            min={0}
+            step="any"
+            value={text}
+            onChange={(event) => {
+              handleChange(event.target.value);
+            }}
+            onBlur={() => {
+              setText(displayValue);
+            }}
+          />
+          <span className="font-mono text-xs text-muted-foreground-subtle">{row.unit}</span>
+        </span>
+      </td>
+      <td className="text-right font-mono text-sm">{boardText}</td>
+      <td className="pl-2 text-right font-mono text-sm text-muted-foreground">{differenceText}</td>
+    </tr>
+  );
+}

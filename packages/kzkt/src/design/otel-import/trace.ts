@@ -139,6 +139,8 @@ export interface OtelSpan {
    * reads untrusted text and refuses to invent a number for one that did not.
    */
   durationMs: number | undefined;
+  /** When the span started, in milliseconds since the epoch. Absent when the export does not say. */
+  startUnixMs: number | undefined;
 }
 
 /**
@@ -164,6 +166,12 @@ const toNanoseconds = (value: string | number | undefined): bigint | undefined =
 };
 
 const NANOSECONDS_PER_MS = 1_000_000n;
+
+/** Whole milliseconds since the epoch, which a double holds exactly. Enough to say what time the spans cover. */
+const toStartUnixMs = (span: z.infer<typeof OtelRawSpan>): number | undefined => {
+  const start = toNanoseconds(span.startTimeUnixNano);
+  return start === undefined ? undefined : Number(start / NANOSECONDS_PER_MS);
+};
 
 /** Forward-going pairs only: a negative duration is a clock, not a span. */
 const toDurationMs = (span: z.infer<typeof OtelRawSpan>): number | undefined => {
@@ -272,6 +280,7 @@ export function readTraces(traceJsonText: string): { spans: OtelSpan[]; unnamedS
             isStream: isStream(span),
             attributes: stringAttributes(span.attributes),
             durationMs: toDurationMs(span),
+            startUnixMs: toStartUnixMs(span),
           }))
         : [],
     ),

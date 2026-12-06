@@ -43,7 +43,7 @@ const isReceive = (span: OtelSpan): boolean =>
  * the span counts, and the preview names the operation that sets the p99 so a
  * user can correct what the import did not prove. Phase 57, decision 6.
  */
-const handlesRequest = (span: OtelSpan): boolean =>
+export const handlesRequest = (span: OtelSpan): boolean =>
   (span.kind === "server" && !span.isStream) || (span.kind === "consumer" && !isReceive(span));
 
 /** The internal spans below a set of spans, in the same service, with the set itself. */
@@ -165,13 +165,34 @@ const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, SelfTime[]>
 };
 
 /**
+ * How many spans a tail needs before it is one.
+ *
+ * Nearest-rank puts the p99 at `floor(n × 0.99)`, so below a hundred samples
+ * the "p99" IS the largest thing observed — the maximum of a small draw, which
+ * systematically understates a tail because the slow one percent has not
+ * happened yet. Understating a tail is the flattering direction, and flattering
+ * is the specific failure this tool cannot afford: somebody checks one number
+ * against production, finds it optimistic, and never opens it again.
+ *
+ * The median has no such bias, so it carries no threshold. A median of nine
+ * spans is a weak median; a p99 of nine spans is not a p99.
+ *
+ * Exported because the import preview has to SAY which rows were withheld and
+ * why, and a second `100` in the UI is the drift this codebase keeps finding.
+ */
+export const TAIL_SAMPLE_FLOOR = 100;
+
+/**
  * Nearest-rank, on a sorted copy.
  *
  * No interpolation: with a handful of spans an interpolated quantile invents a
  * value between two real observations, and every number here is meant to be
  * one somebody's system actually produced.
  */
-const quantile = <Sample>(sorted: readonly Sample[], probability: number): Sample | undefined =>
+export const quantile = <Sample>(
+  sorted: readonly Sample[],
+  probability: number,
+): Sample | undefined =>
   sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * probability))];
 
 export interface ObservedServiceTime {

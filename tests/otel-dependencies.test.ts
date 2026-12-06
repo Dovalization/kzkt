@@ -27,6 +27,7 @@ const span = (
   kind,
   name: "",
   isStream: false,
+  startUnixMs: undefined,
 });
 
 const ORDERS = { "messaging.system": "kafka", "messaging.destination.name": "orders" };
