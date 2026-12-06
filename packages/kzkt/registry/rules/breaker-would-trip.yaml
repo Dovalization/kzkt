@@ -19,7 +19,7 @@ explain: >-
   The fix computes how much.
 
   The model has no clock, so it cannot show a breaker trip, probe or recover.
-  An open share, declared on the breaker in the design file, makes the other
+  An open share, set on the edge in the inspector or in the design file, makes the other
   figures honest about a breaker that is already open. It does not clear this
   finding.
 

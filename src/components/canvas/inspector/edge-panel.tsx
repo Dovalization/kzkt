@@ -59,6 +59,15 @@ interface SegmentFieldProps {
 const MODE_OPTIONS = [
   { value: "sync", label: "Synchronous — the caller waits" },
   { value: "async", label: "Asynchronous — outside the caller’s budget" },
+  { value: "awaited", label: "Asynchronous — the caller waits for a reply" },
+] as const;
+
+/** `none` stands for an absent fallback, which the model reads the same way. */
+const FALLBACK_OPTIONS = [
+  { value: "none", label: "None" },
+  { value: "stale_cache", label: "Stale cache" },
+  { value: "default_value", label: "Default value" },
+  { value: "shed", label: "Fail fast" },
 ] as const;
 
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
@@ -124,8 +133,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const segments = workload.segments;
   const segmentIds = segments.map((each) => each.id);
 
+  const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
+
   const setMode = (value: string) => {
-    patchEdge({ mode: value === "async" ? "async" : "sync" }, "changed edge mode");
+    const isAwaited = value === "awaited";
+    patchEdge(
+      { mode: value === "sync" ? "sync" : "async", awaited: isAwaited ? true : undefined },
+      "changed edge mode",
+    );
   };
 
   // A patch that names `provenance` states the entries, so this removes a mark
@@ -371,7 +386,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             )}
           </span>
           <FieldSelect
-            value={edge.mode}
+            value={modeValue}
             options={MODE_OPTIONS}
             onValueChange={setMode}
             ariaLabel="Mode"
@@ -416,6 +431,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             />
           )),
         )}
+
+        <EdgeBreakerField edge={edge} />
+        <EdgeFallbackField edge={edge} />
       </section>
 
       {state && (
@@ -579,6 +597,94 @@ function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldPro
  * REMOVES the key rather than storing a zero, so a design that has not been
  * told where its services sit says nothing rather than claiming one rack.
  */
+/**
+ * The open share is the one figure of a breaker that the model reads. A breaker
+ * that a file declares with a timing keeps it when the share is cleared.
+ */
+function EdgeBreakerField({ edge }: { edge: Edge }) {
+  const store = useDesignStore();
+  const breaker = edge.circuitBreaker;
+  const { text, setText } = useTextBuffer(
+    breaker?.openFraction === undefined ? "" : String(breaker.openFraction),
+  );
+
+  const commit = (raw: string): void => {
+    setText(raw);
+
+    const openFraction = raw === "" ? undefined : Number(raw);
+    if (openFraction !== undefined && !(openFraction >= 0 && openFraction <= 1)) return;
+
+    const { openFraction: _cleared, ...timing } = breaker ?? {};
+    const hasTiming = Object.keys(timing).length > 0;
+    const next =
+      openFraction !== undefined ? { ...timing, openFraction } : hasTiming ? timing : undefined;
+
+    store
+      .getState()
+      .dispatch(
+        { op: "patchEdge", edgeId: edge.id, patch: { circuitBreaker: next } },
+        openFraction === undefined
+          ? "cleared breaker open share"
+          : `set breaker open share ${openFraction}`,
+        { coalesceKey: `breaker:${edge.id}` },
+      );
+  };
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">Circuit breaker, open share</span>
+      <Input
+        type="number"
+        className="font-mono"
+        min={0}
+        max={1}
+        step={0.01}
+        placeholder="no breaker"
+        value={text}
+        onChange={(event) => {
+          commit(event.target.value);
+        }}
+      />
+      <span className="text-sm text-muted-foreground-subtle">
+        Your estimate of how often it is open, as a fraction. That share of calls fails at once and
+        never reaches the far end. The model cannot trip or close a breaker.
+      </span>
+    </label>
+  );
+}
+
+function EdgeFallbackField({ edge }: { edge: Edge }) {
+  const store = useDesignStore();
+  const fallbackValue = edge.fallback ?? "none";
+
+  const setFallback = (value: string) => {
+    const chosen = FALLBACK_OPTIONS.find((option) => option.value === value)?.value;
+    const fallback = chosen === undefined || chosen === "none" ? undefined : chosen;
+    store
+      .getState()
+      .dispatch(
+        { op: "patchEdge", edgeId: edge.id, patch: { fallback } },
+        fallback === undefined ? "cleared fallback" : `set fallback ${fallback}`,
+      );
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">Fallback</span>
+      <FieldSelect
+        value={fallbackValue}
+        options={FALLBACK_OPTIONS}
+        onValueChange={setFallback}
+        ariaLabel="Fallback"
+      />
+      <span className="text-sm text-muted-foreground-subtle">
+        Stale cache and default value count a failed call as answered, and how good that answer is
+        is not modelled. Fail fast changes the wait, not the errors.
+      </span>
+    </div>
+  );
+}
+
 function EdgeNetworkField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
   const { text, setText } = useTextBuffer(

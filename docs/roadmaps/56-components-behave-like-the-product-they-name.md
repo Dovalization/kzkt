@@ -2,7 +2,8 @@
 
 **Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
 took each recommendation. Steps 0 and 1 are done. On the same day, the product owner put steps 4
-and 5 before step 2, and step 6 after it. Step 4 is done, and step 5 is next.
+and 5 before step 2, and step 6 after it. Steps 4 and 5 are done. A look at the running app is
+next, then step 2.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -323,7 +324,8 @@ no number. Step 6 uses the rounds that step 2 changes.
 4. ~~**The settings.**~~ Done on 2026-12-06. Throughput and error rate on each component, and a
    service time on each store (A1). The service-time field accepts the range of the solver (A62).
    No number moves.
-5. **The edge inspector.** `awaited`, the circuit breaker and the fallback (A13).
+5. ~~**The edge inspector.**~~ Done on 2026-12-06. `awaited`, the circuit breaker and the fallback
+   (A13).
 6. **The recovery figure.** The solve also starts from a storm, and the board reports up to which
    rate the design recovers by itself (T7).
 7. **The first pass closes.** The record of the second pass starts in this file.
@@ -396,6 +398,33 @@ example of a setting.
 
 **The journeys wait for a look at the running app.** Stories D1.6, O2.1, O4.2, O8.1 and O8.2
 change in `JOURNEYS.md` after it.
+
+## What step 5 found
+
+**The circuit breaker needed version 7 of the format.** Through `@6`, a breaker must state
+`errorThreshold` and `openMs`. A user who states only the open share states no timing, and
+invariant 3 forbids a written default. So both fields became optional, and a document that leaves
+out either one takes `@7`. Each other document keeps its version.
+
+**The step added no command.** `patchEdge` sets each of the three fields, and a field sent as
+`undefined` goes from the design. So undo works with no new code.
+
+**Each control keeps the design sparse.**
+
+| Control                     | When it writes nothing                                                    |
+| --------------------------- | ------------------------------------------------------------------------- |
+| Mode                        | "Synchronous" and the first "Asynchronous" remove `awaited`               |
+| Circuit breaker, open share | An empty field removes the breaker, if the file declares no timing for it |
+| Fallback                    | "None" removes `fallback`                                                 |
+
+**The hover on an edge said "opens at 50%".** That is the threshold of a breaker that the model
+cannot trip. The hover now names the open share where a design states one.
+
+**An existing test chose the mode by the start of its label.** Two options now start with
+"Asynchronous", so the test names the option in full.
+
+**Backoff and jitter stay in the file only**, as the review decided. They add no delay in the
+model.
 
 ## What the investigations found for the first pass
 

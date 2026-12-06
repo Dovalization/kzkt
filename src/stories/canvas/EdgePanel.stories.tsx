@@ -15,7 +15,9 @@ import type { Edge } from "kzkt/design/design";
  * timeout, fan-out, and which segments the edge carries. So does the honest
  * part — "not modelled" lists what the edge DECLARES that the solver ignores,
  * like a retry's backoff or a circuit breaker's open duration. A panel that
- * showed those as inputs would imply they changed the numbers.
+ * showed those as inputs would imply they changed the numbers. The open share
+ * of a breaker is an input, because it is the one part of a breaker the solver
+ * reads.
  */
 const meta = {
   title: "Canvas/Inspector/EdgePanel",
@@ -85,5 +87,41 @@ export const FromAnImport: Story = {
     await expect(panel.getByRole("button", { name: "Source of Mode: assumed" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Source of Direction: assumed" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
+  },
+};
+
+const awaited = argsFor(EDGE.ordersToNotify, 1);
+
+/** An asynchronous call that the caller still waits on, as a request and its reply. */
+export const AwaitedAsync: Story = {
+  args: { ...awaited, edge: { ...awaited.edge, mode: "async", awaited: true } },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByRole("combobox", { name: "Mode" })).toHaveTextContent(
+      "the caller waits for a reply",
+    );
+  },
+};
+
+const failing = argsFor(EDGE.ordersToRecords, 1);
+
+/**
+ * A breaker stated by its open share, and a fallback. The panel offers the share
+ * as an input and lists the rest of the breaker under what is not modelled.
+ */
+export const BreakerAndFallback: Story = {
+  args: {
+    ...failing,
+    edge: { ...failing.edge, circuitBreaker: { openFraction: 0.2 }, fallback: "stale_cache" },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByLabelText(/^Circuit breaker, open share/)).toHaveValue(0.2);
+    await expect(panel.getByRole("combobox", { name: "Fallback" })).toHaveTextContent(
+      "Stale cache",
+    );
+    await expect(panel.getByText(/the tripping itself/)).toBeVisible();
   },
 };
