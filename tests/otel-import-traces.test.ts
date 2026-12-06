@@ -133,7 +133,9 @@ describe("importTraces", () => {
     ]);
     const { design, skipped } = importTraces(createIdFactory(), withUnrecognized);
 
-    expect(skipped).toEqual(["some-future-database"]);
+    expect(skipped).toEqual([
+      { name: "some-future-database", reason: expect.stringMatching(/does not know/) },
+    ]);
     expect(design.nodes.map((node) => node.component)).not.toContain("storage.sql");
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
@@ -367,5 +369,27 @@ describe("the measured pair, written onto the design", () => {
     const resolved = resolveCapacity(gateway as NodeInstance, COMPONENTS.get("compute.app_server"));
 
     expect(resolved.serviceTimeMs).toEqual({ p50: 5, p99: 41 });
+  });
+});
+
+describe("importTraces lists each span that it did not place (A51)", () => {
+  it("counts the spans of a resource that has no service name, with the reason", () => {
+    const withAnonymous = traceExport([
+      resource("checkout", [{ spanId: "root" }]),
+      { resource: { attributes: [] }, scopeSpans: [{ spans: [{ spanId: "a" }, { spanId: "b" }] }] },
+    ]);
+
+    expect(importTraces(createIdFactory(), withAnonymous).skipped).toEqual([
+      { name: "2 spans", reason: expect.stringMatching(/no service name/) },
+    ]);
+  });
+
+  it("says one span, not one spans", () => {
+    const withAnonymous = traceExport([
+      resource("checkout", [{ spanId: "root" }]),
+      { resource: { attributes: [] }, scopeSpans: [{ spans: [{ spanId: "a" }] }] },
+    ]);
+
+    expect(importTraces(createIdFactory(), withAnonymous).skipped[0]?.name).toBe("1 span");
   });
 });

@@ -180,6 +180,7 @@ export const PartiallyMapped: Story = {
     await waitFor(() => {
       expect(canvas.getByRole("button", { name: /save and open/i })).toBeInTheDocument();
     });
+    await expect(canvas.getByText("CronJob/nightly-report")).toBeInTheDocument();
   },
 };
 

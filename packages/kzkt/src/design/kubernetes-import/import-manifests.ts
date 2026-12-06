@@ -3,7 +3,7 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { workloadComponent } from "./component-mapping";
 import { inferEdges, workloadsForService } from "./edges";
-import { isK8sWorkload, parseManifests } from "./manifest";
+import { isK8sWorkload, readManifests } from "./manifest";
 
 import type { WorkloadComponent } from "./component-mapping";
 import type { InferredWorkloadEdge } from "./edges";
@@ -12,15 +12,37 @@ import type {
   K8sResource,
   K8sServiceResource,
   K8sWorkloadResource,
+  UnreadObject,
 } from "./manifest";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
-import type { ImportResult } from "kzkt/design/import-result";
+import type { ImportResult, Skipped } from "kzkt/design/import-result";
 import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 const CLIENT_COMPONENT_ID = "traffic.client";
 const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
 const ASSUMED = { source: "assumed" } as const;
+
+/** Why an object is not on the board. One sentence for one cause, because the preview groups by it. */
+const NOT_PLACED = {
+  unreadKind:
+    "The import reads a Deployment, a StatefulSet, a Service and an Ingress. It does not read these.",
+  // Each service names its collector, so a collector node gets a synchronous
+  // edge from each service to its telemetry. Phase 57, decision 14.
+  daemonSet: "A DaemonSet runs on each node of the cluster. The import does not place it.",
+  absentFields: "These do not have the fields that the import reads.",
+  unknownImage: "No component matches the image. Add these by hand.",
+} as const;
+
+const skippedUnread = ({ kind, name, isOfReadKind }: UnreadObject): Skipped => {
+  const reason = isOfReadKind
+    ? NOT_PLACED.absentFields
+    : kind === "DaemonSet"
+      ? NOT_PLACED.daemonSet
+      : NOT_PLACED.unreadKind;
+
+  return { name: name === "" ? kind : `${kind}/${name}`, reason };
+};
 
 /** A reference with its direction and its mode decided, and a mark on each part that is a guess. */
 interface DirectedEdge extends InferredWorkloadEdge {
@@ -62,7 +84,7 @@ const exposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResourc
   ];
 };
 
-const reachedFrom = (
+const reachableWorkloads = (
   frontier: readonly K8sWorkloadResource[],
   reached: ReadonlySet<K8sWorkloadResource>,
   edges: readonly InferredWorkloadEdge[],
@@ -75,12 +97,16 @@ const reachedFrom = (
     ),
   ];
 
-  return next.length === 0 ? reached : reachedFrom(next, new Set([...reached, ...next]), edges);
+  return next.length === 0
+    ? reached
+    : reachableWorkloads(next, new Set([...reached, ...next]), edges);
 };
 
 /** How many workloads the calls and the messages of a workload reach. */
-const reachOf = (start: K8sWorkloadResource, edges: readonly InferredWorkloadEdge[]): number =>
-  reachedFrom([start], new Set([start]), edges).size - 1;
+const countReachable = (
+  start: K8sWorkloadResource,
+  edges: readonly InferredWorkloadEdge[],
+): number => reachableWorkloads([start], new Set([start]), edges).size - 1;
 
 /**
  * Where the client enters, and whether that is a guess.
@@ -106,7 +132,9 @@ const frontDoor = (
 
   const widest = candidates.reduce<K8sWorkloadResource | undefined>(
     (best, candidate) =>
-      best === undefined || reachOf(candidate, edges) > reachOf(best, edges) ? candidate : best,
+      best === undefined || countReachable(candidate, edges) > countReachable(best, edges)
+        ? candidate
+        : best,
     undefined,
   );
 
@@ -167,9 +195,9 @@ const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: 
  * the same manifests twice produce the same design rather than two that differ
  * by a timestamp nothing reads.
  *
- * `skipped` names every workload recognised but not mappable onto a registry
- * component, as Kubernetes' own `"kind/name"`. Not a failure: invariant 6 asks
- * that the design which DOES get built runs, not that nothing was left out.
+ * `skipped` names each object that is not on the board, as Kubernetes' own
+ * `"kind/name"`, with the reason. Not a failure: invariant 6 asks that the
+ * design which DOES get built runs, not that nothing was left out.
  */
 export function importManifests(
   idFactory: () => string,
@@ -180,18 +208,21 @@ export function importManifests(
    */
   components?: ReadonlyMap<string, ComponentDefinition>,
 ): ImportResult {
-  const resources = parseManifests(manifestText);
+  const { resources, unread } = readManifests(manifestText);
   const workloads = resources.filter(isK8sWorkload);
 
   const nodeIdByWorkload = new Map<K8sWorkloadResource, string>();
   const roleByWorkload = new Map<K8sWorkloadResource, WorkloadComponent["role"]>();
-  const skipped: string[] = [];
+  const skipped: Skipped[] = unread.map(skippedUnread);
   const nodes: NodeInstance[] = [];
 
   workloads.forEach((workload) => {
     const component = workloadComponent(workload);
     if (!component) {
-      skipped.push(`${workload.kind}/${workload.metadata.name}`);
+      skipped.push({
+        name: `${workload.kind}/${workload.metadata.name}`,
+        reason: NOT_PLACED.unknownImage,
+      });
       return;
     }
 

@@ -144,12 +144,61 @@ export const isK8sWorkload = (resource: K8sResource): resource is K8sWorkloadRes
  * which is right for authored content this project ships itself.
  */
 export const parseManifests = (yamlText: string): K8sResource[] =>
-  parseAllDocuments(yamlText).flatMap((document) => {
+  readManifests(yamlText).resources;
+
+/** An object of Kubernetes that the import did not read into a resource. */
+export interface UnreadObject {
+  kind: string;
+  /** Empty when the object states none. */
+  name: string;
+  /** A kind of the four above, with the fields that the import reads absent. */
+  isOfReadKind: boolean;
+}
+
+const READ_KINDS: readonly string[] = ["Deployment", "StatefulSet", "Service", "Ingress"];
+
+const K8sObjectHeader = z.object({
+  kind: z.string(),
+  metadata: z.object({ name: z.string().optional() }).optional(),
+});
+
+/**
+ * `parseManifests`, and each object that it left out.
+ *
+ * The parse dropped an object of a different kind before any list could name
+ * it, so the preview showed nine nodes for eleven objects and said nothing
+ * (A51). Only an object with a `kind` is named. A document that is not valid
+ * YAML, or not an object of Kubernetes, stays absent, for the reason above.
+ */
+export const readManifests = (
+  yamlText: string,
+): { resources: K8sResource[]; unread: UnreadObject[] } => {
+  const objects = parseAllDocuments(yamlText).flatMap((document): unknown[] => {
     if (document.errors.length > 0) return [];
 
     const value: unknown = document.toJS();
-    if (value === null || typeof value !== "object") return [];
-
-    const result = K8sResource.safeParse(value);
-    return result.success ? [result.data] : [];
+    return value === null || typeof value !== "object" ? [] : [value];
   });
+
+  const resources: K8sResource[] = [];
+  const unread: UnreadObject[] = [];
+
+  objects.forEach((value) => {
+    const resource = K8sResource.safeParse(value);
+    if (resource.success) {
+      resources.push(resource.data);
+      return;
+    }
+
+    const header = K8sObjectHeader.safeParse(value);
+    if (!header.success) return;
+
+    unread.push({
+      kind: header.data.kind,
+      name: header.data.metadata?.name ?? "",
+      isOfReadKind: READ_KINDS.includes(header.data.kind),
+    });
+  });
+
+  return { resources, unread };
+};

@@ -2,15 +2,31 @@ import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
 import { entryServiceName, inferEdges } from "./edges";
 import { observedServiceTimes } from "./timing";
-import { parseTraces } from "./trace";
+import { readTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
 import type { InferredServiceEdge } from "./edges";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
-import type { ImportResult, ObservedNodeTiming } from "kzkt/design/import-result";
+import type { ImportResult, ObservedNodeTiming, Skipped } from "kzkt/design/import-result";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 const CLIENT_COMPONENT_ID = "traffic.client";
+
+/** Why something is not on the board. One sentence for one cause, because the preview groups by it. */
+const NOT_PLACED = {
+  unknownSystem: "The import does not know this system. Add these by hand.",
+  unnamedResource: "These have no service name, so the import has no node for them.",
+} as const;
+
+const skippedSpans = (unnamedSpanCount: number): Skipped[] =>
+  unnamedSpanCount === 0
+    ? []
+    : [
+        {
+          name: `${String(unnamedSpanCount)} ${unnamedSpanCount === 1 ? "span" : "spans"}`,
+          reason: NOT_PLACED.unnamedResource,
+        },
+      ];
 const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
 
 const measuredEdge = (
@@ -75,7 +91,8 @@ const resolvedEdge = (
  * `skipped` names every unrecognised `db.system`/`messaging.system` value the
  * batch carried, as the bare value (`"some-future-database"`) rather than the
  * `kind/name` the Kubernetes importer reports: a span has no such identity,
- * and `dependencyMapping` does not say which attribute matched.
+ * and `dependencyMapping` does not say which attribute matched. It also counts
+ * the spans of a resource with no `service.name`.
  */
 export function importTraces(
   idFactory: () => string,
@@ -87,7 +104,7 @@ export function importTraces(
    */
   components?: ReadonlyMap<string, ComponentDefinition>,
 ): ImportResult {
-  const spans = parseTraces(traceJsonText);
+  const { spans, unnamedSpanCount } = readTraces(traceJsonText);
   const serviceNames = [...new Set(spans.map((span) => span.serviceName))];
 
   const nodeIdByName = new Map<string, string>();
@@ -128,7 +145,14 @@ export function importTraces(
   const design: Design = placed;
   const observed = observedTimings(spans, design, components);
 
-  return { design: withMeasuredServiceTimes(design, observed), skipped, observed };
+  return {
+    design: withMeasuredServiceTimes(design, observed),
+    skipped: [
+      ...skipped.map((system) => ({ name: system, reason: NOT_PLACED.unknownSystem })),
+      ...skippedSpans(unnamedSpanCount),
+    ],
+    observed,
+  };
 }
 
 /**

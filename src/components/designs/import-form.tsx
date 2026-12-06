@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
@@ -18,7 +18,7 @@ import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
 import type { Design } from "kzkt/design/design";
-import type { AssumedSummary, ImportResult } from "kzkt/design/import-result";
+import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 import type { KeyboardEvent } from "react";
 
@@ -445,6 +445,13 @@ function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
 const counted = (count: number, singular: string): string =>
   `${count.toString()} ${singular}${count === 1 ? "" : "s"}`;
 
+/** The names that share a reason, in the order that the import gave the reasons. */
+const skippedByReason = (skipped: readonly Skipped[]): { reason: string; names: string[] }[] =>
+  [...new Set(skipped.map((each) => each.reason))].map((reason) => ({
+    reason,
+    names: skipped.filter((each) => each.reason === reason).map((each) => each.name),
+  }));
+
 /** One line for each kind of guess that the design holds, and none for a count of zero. */
 const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
   const entryNames = summary.entryNodeIds.map(
@@ -469,6 +476,8 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
     (node) => node.component !== "traffic.client",
   ).length;
   const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
+  const skippedGroups = skippedByReason(preview.skipped);
+  const skippedId = useId();
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
@@ -526,16 +535,30 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
         </div>
       )}
 
-      {preview.skipped.length > 0 && (
-        <div className="flex flex-col gap-1">
+      {skippedGroups.length > 0 && (
+        <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
-            Not mapped to a registry component — placed on nothing, safe to add by hand:
+            The import did not place these on the board:
           </p>
-          <ul className="list-inside list-disc text-sm text-muted-foreground">
-            {preview.skipped.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
+          {skippedGroups.map(({ reason, names }, index) => {
+            const reasonId = `${skippedId}-${String(index)}`;
+
+            return (
+              <div key={reason} className="flex flex-col gap-1">
+                <p id={reasonId} className="text-sm text-muted-foreground-subtle">
+                  {reason}
+                </p>
+                <ul
+                  aria-labelledby={reasonId}
+                  className="list-inside list-disc font-mono text-sm text-muted-foreground"
+                >
+                  {names.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       )}
 

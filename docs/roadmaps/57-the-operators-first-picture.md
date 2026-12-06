@@ -200,7 +200,7 @@ behind them.
 | 4    | A54: a command and a control change the component of a node                            | done   |
 | 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark | done   |
 | 6    | A50: one front door, and an assumed rate that the design holds                         | done   |
-| 7    | A51: the preview lists each object and each span that the import left out              |        |
+| 7    | A51: the preview lists each object and each span that the import left out              | done   |
 | 8    | A57: a message through a broker is asynchronous, in the direction of the message       |        |
 | 9    | A56, A58: service time from request work only, to three significant digits             |        |
 | 10   | A59: the rate from the spans, and the observed figures beside the figures of the board |        |
@@ -299,3 +299,16 @@ behind them.
 - **The word beside "Headline rps" is the same menu as for a figure.** "Stated" confirms the
   rate and changes no value. The header shows the mark only, and the panel shows the
   sentence. A change to the split of reads and writes keeps the mark.
+- **An entry of `skipped` is a name and a reason.** The preview puts the names below each
+  reason. An importer uses one sentence for one cause, so the preview has one group for it.
+- **`readManifests` gives the resources and each object that the parse left out.**
+  `parseManifests` stays, and gives the resources only. A document with no `kind` is not an
+  object of Kubernetes, and no list names it.
+- **A manifest has four reasons.** The kind is not one that the import reads. The object is
+  a DaemonSet. The object is a workload, and the fields that the import reads are absent. No
+  component matches the image.
+- **The trace import counts the spans of a resource that has no service name.** Such a span
+  has no node, so the preview gives the count. The spans that the import does not use for a
+  service time come at step 9.
+- **The story `PartiallyMapped` did not show a list before this step.** It pastes a CronJob,
+  and the parse dropped that object. The story now asserts the name.

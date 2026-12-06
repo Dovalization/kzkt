@@ -150,7 +150,9 @@ describe("importManifests", () => {
       [CHECKOUT_API, unmappable, ORDERS_DB_SERVICE].join("\n---\n"),
     );
 
-    expect(skipped).toEqual(["StatefulSet/orders-db"]);
+    expect(skipped).toEqual([
+      { name: "StatefulSet/orders-db", reason: expect.stringMatching(/no component/i) },
+    ]);
     expect(nodeByLabel(design, "orders-db")).toBeUndefined();
     // The edge that would have named it is dropped too — it cannot point at
     // a node that was never created.
@@ -623,5 +625,60 @@ describe("importManifests on the manifests of the OpenTelemetry demo, at its fro
     expect(solution.system.errorRate).toBeCloseTo(atOneRps.system.errorRate, 6);
     expect(result.workload.rps).toBeLessThan(2000);
     expect(result.workload.rps).toBeGreaterThan(0);
+  });
+});
+
+describe("importManifests lists each object that it did not place (A51)", () => {
+  const CONFIG_MAP = "kind: ConfigMap\nmetadata:\n  name: grafana-alerting\n";
+  const SERVICE_ACCOUNT = "kind: ServiceAccount\nmetadata:\n  name: example\n";
+  const DAEMON_SET =
+    "kind: DaemonSet\nmetadata:\n  name: otel-collector\nspec:\n  template:\n    spec:\n      containers: []\n";
+
+  const skippedOf = (...documents: string[]) =>
+    importManifests(createIdFactory(), documents.join("\n---\n")).skipped;
+
+  it("names an object of a kind that it does not read, as kind and name", () => {
+    const skipped = skippedOf(service("api"), CONFIG_MAP, SERVICE_ACCOUNT);
+
+    expect(skipped.map((each) => each.name)).toEqual([
+      "ConfigMap/grafana-alerting",
+      "ServiceAccount/example",
+    ]);
+    expect(new Set(skipped.map((each) => each.reason)).size).toBe(1);
+  });
+
+  it("gives a DaemonSet its own reason", () => {
+    const [configMap, daemonSet] = skippedOf(service("api"), CONFIG_MAP, DAEMON_SET);
+
+    expect(daemonSet?.name).toBe("DaemonSet/otel-collector");
+    expect(daemonSet?.reason).toMatch(/each node/);
+    expect(daemonSet?.reason).not.toBe(configMap?.reason);
+  });
+
+  it("gives a workload with fields absent a reason that differs from an unknown image", () => {
+    const [halfWritten, unmapped] = skippedOf(
+      "kind: Deployment\nmetadata:\n  name: half-written\nspec: {}\n",
+      ORDERS_DB.replace("image: postgres:16", "image: example/custom-thing:1.0"),
+    );
+
+    expect(halfWritten?.name).toBe("Deployment/half-written");
+    expect(unmapped?.name).toBe("StatefulSet/orders-db");
+    expect(halfWritten?.reason).not.toBe(unmapped?.reason);
+  });
+
+  it("does not list a Service or an Ingress, which it reads for the edges", () => {
+    expect(skippedOf(service("api"), ingressTo("api"))).toEqual([]);
+  });
+
+  it("names the two objects of the fixture that it did not place", () => {
+    const { skipped } = importManifests(
+      createIdFactory(),
+      readFileSync("tests/journeys/fixtures/otel-demo-manifests.yaml", "utf8"),
+    );
+
+    expect(skipped.map((each) => each.name).sort()).toEqual([
+      "ConfigMap/grafana-alerting",
+      "ServiceAccount/example",
+    ]);
   });
 });

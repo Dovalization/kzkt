@@ -1,4 +1,4 @@
-import { parseTraces } from "kzkt/design/otel-import/trace";
+import { parseTraces, readTraces } from "kzkt/design/otel-import/trace";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -135,5 +135,37 @@ describe("parseTraces", () => {
     expect(() => parseTraces("not json at all {{{")).not.toThrow();
     expect(() => parseTraces("")).not.toThrow();
     expect(parseTraces("")).toEqual([]);
+  });
+});
+
+describe("readTraces", () => {
+  const anonymous = (spans: unknown[]) => ({
+    resource: { attributes: [] },
+    scopeSpans: [{ spans }],
+  });
+
+  it("gives the spans that parseTraces gives", () => {
+    expect(readTraces(CHECKOUT_CALLS_INVENTORY).spans).toEqual(
+      parseTraces(CHECKOUT_CALLS_INVENTORY),
+    );
+    expect(readTraces(CHECKOUT_CALLS_INVENTORY).unnamedSpanCount).toBe(0);
+  });
+
+  it("counts the spans of a resource that has no service name (A51)", () => {
+    const text = traceExport([
+      resource("checkout", [{ spanId: "aaaa" }]),
+      anonymous([{ spanId: "bbbb" }, { spanId: "cccc" }]),
+      anonymous([{ spanId: "dddd" }]),
+    ]);
+
+    expect(readTraces(text).spans).toHaveLength(1);
+    expect(readTraces(text).unnamedSpanCount).toBe(3);
+  });
+
+  it("counts nothing for text that is not a trace export", () => {
+    expect(readTraces("not a trace export at all: {{{")).toEqual({
+      spans: [],
+      unnamedSpanCount: 0,
+    });
   });
 });

@@ -1,4 +1,8 @@
-import { isK8sWorkload, parseManifests } from "kzkt/design/kubernetes-import/manifest";
+import {
+  isK8sWorkload,
+  parseManifests,
+  readManifests,
+} from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -188,5 +192,49 @@ describe("isK8sWorkload", () => {
 
     expect(isK8sWorkload(service)).toBe(false);
     expect(isK8sWorkload(ingress)).toBe(false);
+  });
+});
+
+describe("readManifests", () => {
+  const CONFIG_MAP = "kind: ConfigMap\nmetadata:\n  name: grafana-alerting\ndata:\n  key: value\n";
+  const DAEMON_SET =
+    "kind: DaemonSet\nmetadata:\n  name: otel-collector\nspec:\n  template:\n    spec:\n      containers: []\n";
+
+  it("gives the resources that parseManifests gives", () => {
+    const text = [DEPLOYMENT, CONFIG_MAP].join("\n---\n");
+
+    expect(readManifests(text).resources).toEqual(parseManifests(text));
+  });
+
+  it("names each object of a kind that the import does not read (A51)", () => {
+    const { unread } = readManifests([DEPLOYMENT, CONFIG_MAP, DAEMON_SET].join("\n---\n"));
+
+    expect(unread).toEqual([
+      { kind: "ConfigMap", name: "grafana-alerting", isOfReadKind: false },
+      { kind: "DaemonSet", name: "otel-collector", isOfReadKind: false },
+    ]);
+  });
+
+  it("names an object of a kind that it reads, when the fields that it reads are absent", () => {
+    const { resources, unread } = readManifests(
+      "kind: Deployment\nmetadata:\n  name: half-written\nspec: {}\n",
+    );
+
+    expect(resources).toEqual([]);
+    expect(unread).toEqual([{ kind: "Deployment", name: "half-written", isOfReadKind: true }]);
+  });
+
+  it("names an object that has no name", () => {
+    expect(readManifests("kind: ConfigMap\ndata: {}\n").unread).toEqual([
+      { kind: "ConfigMap", name: "", isOfReadKind: false },
+    ]);
+  });
+
+  it("does not name a document that is not an object of Kubernetes", () => {
+    const text = ["not a manifest at all: {{{", "just: some yaml", "- a\n- list", ""].join(
+      "\n---\n",
+    );
+
+    expect(readManifests(text)).toEqual({ resources: [], unread: [] });
   });
 });

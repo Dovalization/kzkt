@@ -173,6 +173,41 @@ describe("ImportForm", () => {
     expect(guesses).toHaveTextContent(/the rate: \d+ rps/);
   });
 
+  it("lists each object that the import did not place, under the reason (A51)", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(
+      [
+        GUESSED_MANIFESTS,
+        "kind: ConfigMap\nmetadata:\n  name: grafana-alerting\n",
+        "kind: ServiceAccount\nmetadata:\n  name: example\n",
+        "kind: DaemonSet\nmetadata:\n  name: otel-collector\n",
+      ].join("\n---\n"),
+    );
+
+    await screen.findByText("The import did not place these on the board:");
+    const unreadKinds = screen.getByRole("list", { name: /does not read these/i });
+    expect(unreadKinds).toHaveTextContent("ConfigMap/grafana-alerting");
+    expect(unreadKinds).toHaveTextContent("ServiceAccount/example");
+    expect(unreadKinds).not.toHaveTextContent("DaemonSet");
+
+    const daemonSets = screen.getByRole("list", { name: /each node of the cluster/i });
+    expect(daemonSets).toHaveTextContent("DaemonSet/otel-collector");
+  });
+
+  it("says nothing about objects left out when the import placed each one", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(GUESSED_MANIFESTS);
+
+    await screen.findByRole("button", { name: /save and open/i });
+    expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
+  });
+
   it("saves the rate that the manifest import assumed, with its mark (A50)", async () => {
     const user = userEvent.setup();
     render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);

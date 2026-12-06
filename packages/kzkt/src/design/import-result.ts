@@ -70,6 +70,17 @@ export const summariseAssumed = (design: Design, workload?: WorkloadInput): Assu
   };
 };
 
+/**
+ * Something in the source that the import did not put on the board, and why.
+ * The preview groups the entries by `reason`, so an importer uses one sentence
+ * for one cause.
+ */
+export interface Skipped {
+  /** What the source calls it: `kind/name` in a manifest, a system in a trace. */
+  name: string;
+  reason: string;
+}
+
 export interface ImportResult {
   design: Design;
   /**
@@ -78,7 +89,7 @@ export interface ImportResult {
    */
   workload?: WorkloadInput;
   /** Named once each, however many times the source mentioned them. */
-  skipped: string[];
+  skipped: Skipped[];
   /**
    * Empty when the source carried no timings — a Kubernetes manifest never
    * does, and a trace export missing its timestamps is a trace this cannot

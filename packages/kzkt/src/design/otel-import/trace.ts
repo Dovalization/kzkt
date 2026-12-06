@@ -202,35 +202,45 @@ const parseJsonBatches = (text: string): unknown[] => {
 
 /**
  * Every span across a trace export, in document order, each tagged with its
- * resource's `service.name`. A resource carrying no `service.name` is silently
- * absent rather than reported: nothing here claimed to place an anonymous
- * resource, so there is nothing nameable to skip.
+ * resource's `service.name`.
  *
  * Never throws. A trace export is untrusted input arriving at runtime with no
  * build-time gate, so the failure mode is "parse what can be read" rather than
  * rejecting a whole upload over one malformed batch.
  */
-export function parseTraces(traceJsonText: string): OtelSpan[] {
-  return parseJsonBatches(traceJsonText).flatMap((value) => {
+export const parseTraces = (traceJsonText: string): OtelSpan[] => readTraces(traceJsonText).spans;
+
+/**
+ * `parseTraces`, and how many spans it left out because their resource has no
+ * `service.name`. Such a span has no node to go to, so the preview gives the
+ * count and not a name (A51).
+ */
+export function readTraces(traceJsonText: string): { spans: OtelSpan[]; unnamedSpanCount: number } {
+  const resources = parseJsonBatches(traceJsonText).flatMap((value) => {
     const result = OtelTraceExport.safeParse(value);
-    if (!result.success) return [];
-
-    return (result.data.resourceSpans ?? []).flatMap((resourceSpans) => {
-      const serviceName = stringAttributes(resourceSpans.resource?.attributes)[
-        SERVICE_NAME_ATTRIBUTE
-      ];
-      if (!serviceName) return [];
-
-      return (resourceSpans.scopeSpans ?? []).flatMap((scopeSpans) =>
-        (scopeSpans.spans ?? []).map((span): OtelSpan => ({
-          spanId: span.spanId,
-          parentSpanId: span.parentSpanId || undefined,
-          serviceName,
-          kind: toSpanKind(span.kind),
-          attributes: stringAttributes(span.attributes),
-          durationMs: toDurationMs(span),
-        })),
-      );
-    });
+    return result.success ? (result.data.resourceSpans ?? []) : [];
   });
+
+  const read = resources.map((resourceSpans) => ({
+    serviceName: stringAttributes(resourceSpans.resource?.attributes)[SERVICE_NAME_ATTRIBUTE],
+    rawSpans: (resourceSpans.scopeSpans ?? []).flatMap((scopeSpans) => scopeSpans.spans ?? []),
+  }));
+
+  return {
+    spans: read.flatMap(({ serviceName, rawSpans }) =>
+      serviceName
+        ? rawSpans.map((span): OtelSpan => ({
+            spanId: span.spanId,
+            parentSpanId: span.parentSpanId || undefined,
+            serviceName,
+            kind: toSpanKind(span.kind),
+            attributes: stringAttributes(span.attributes),
+            durationMs: toDurationMs(span),
+          }))
+        : [],
+    ),
+    unnamedSpanCount: read
+      .filter(({ serviceName }) => !serviceName)
+      .reduce((count, { rawSpans }) => count + rawSpans.length, 0),
+  };
 }
