@@ -118,7 +118,9 @@ must live in the workload section of the file.
 ## Decisions taken on the way in
 
 The triage and the review agreed the first three. The product owner took the next four on
-2026-12-05. The investigation gave the others. ADR-040 records the principle behind them.
+2026-12-05. The investigation gave decisions 8 to 20. The product owner took decisions 21 to 24
+on the same day, each from two or three layouts with a preview. ADR-040 records the principle
+behind them.
 
 1. **A manifest import assumes a rate that the design holds.** The header marks that rate as
    assumed.
@@ -176,6 +178,16 @@ The triage and the review agreed the first three. The product owner took the nex
 20. **A change of component keeps the node.** The identifier, the name, the replicas and the
     edges stay. The control also removes each setting that the new component does not
     declare, and one undo reverts the change.
+21. **The source of a figure is one word beside its label, and the word is a menu.** The words
+    are default, stated, measured, derived and assumed. The menu marks the figure as measured,
+    removes the mark, or returns the figure to its default. An empty field also returns the
+    figure to its default.
+22. **A select in the inspector changes the component.** It lists each component of the
+    registry by category. The context menu gets no new item.
+23. **The observed figures are a table in the inspector.** Each row holds the observed figure,
+    the figure of the board and the difference. A latency shows a difference only where the
+    rate of the board agrees with the observed rate.
+24. **The header shows the dashed mark and the word "assumed" beside an assumed rate.**
 
 ## Steps
 
@@ -184,7 +196,7 @@ The triage and the review agreed the first three. The product owner took the nex
 | 0    | The record, the roadmap row and ADR-040                                                | done   |
 | 1    | The format: `@6`, with `assumed`, `observed` and a provenance for the workload         | done   |
 | 2    | A61, A14: an edit removes the provenance entry, and a command writes one               | done   |
-| 3    | A60, A14: each figure shows its source, with a control that returns it to its default  |        |
+| 3    | A60, A14: each figure shows its source, with a control that returns it to its default  | done   |
 | 4    | A54: a command and a control change the component of a node                            |        |
 | 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark |        |
 | 6    | A50: one front door, and an assumed rate that the design holds                         |        |
@@ -231,3 +243,11 @@ The triage and the review agreed the first three. The product owner took the nex
 - **A merge treats a value and its source as one field.** The diff reports
   `provenanceChanged` for each node. A side that marks a figure collides with a side that
   changes the figure, because the mark described the old value.
+- **The source menu is a sibling of the `<label>` of its field.** A button in a label also
+  activates the control of that label. A click on the menu would then toggle a checkbox
+  setting. The label now holds the name only, and `htmlFor` connects it to the field.
+- **An emptied field stays empty until the focus leaves it.** The design returns to the
+  default at once. The text buffer follows the design, so the default would show while the user
+  still types, and the next digit would go after it.
+- **A source from outside hides the tier of the registry.** The tier rates the figure of the
+  registry. A default that the user marks as measured rests on the measurement.

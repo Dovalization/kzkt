@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import type { TypeIconName } from "@/shared/lib/component-icons";
-import type { NodeInstance } from "kzkt/design/design";
+import type { ProvenanceSource } from "kzkt/primitives";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -66,9 +66,6 @@ export const TYPE_ICON: Record<TypeIconName, LucideIcon> = {
   radio: Radio,
   boxes: Boxes,
 };
-
-/** The three things a design can say about what one of its values rests on. */
-export type ProvenanceSource = NonNullable<NodeInstance["provenance"]>[string]["source"];
 
 /**
  * Where a number came from, as a mark small enough to sit beside a field label.

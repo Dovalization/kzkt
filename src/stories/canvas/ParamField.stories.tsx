@@ -1,4 +1,4 @@
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 
 import { toSoftTier } from "@/components/canvas/inspector/confidence-mark";
 import { ParamField } from "@/components/canvas/inspector/param-field";
@@ -37,7 +37,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { onChange: fn(), confidence: undefined },
+  args: { onChange: fn(), onClear: fn(), onSourceChange: fn(), confidence: undefined },
 } satisfies Meta<typeof ParamField>;
 
 export default meta;
@@ -137,14 +137,14 @@ export const FromTheCorpus: Story = {
 };
 
 /**
- * The badge that makes the sizing claim per-figure rather than a mode.
+ * The word that makes the sizing claim per-figure rather than a mode.
  *
  * `ROADMAP.md`: on registry defaults the tool reasons, and on measured figures
  * it sizes. A user who cannot tell one field from the other has to take the
- * whole design on trust, which is the mode this replaced — so the two sources
- * are drawn beside the label, and a field the design has not sourced says
- * nothing HERE — what it says instead is how good the registry's own number is,
- * which is the story below.
+ * whole design on trust, which is the mode this replaced — so each figure
+ * names its source beside the label, and the word is the menu that changes it.
+ * ADR-040 has the five sources. How good the registry's own number is, is the
+ * story below.
  */
 export const WhereTheNumberCameFrom: Story = {
   args: { spec: NUMBER, value: undefined, provenance: undefined },
@@ -152,9 +152,31 @@ export const WhereTheNumberCameFrom: Story = {
     <div className="flex flex-col gap-4">
       <ParamField {...args} spec={NUMBER} value={5} provenance="measured" />
       <ParamField {...args} spec={NUMBER} value={800} provenance="derived" />
+      <ParamField {...args} spec={NUMBER} value={20} provenance="assumed" />
+      <ParamField {...args} spec={NUMBER} value={30} provenance={undefined} />
       <ParamField {...args} spec={NUMBER} value={undefined} provenance={undefined} />
     </div>
   ),
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const [measured, derived, assumed, stated, registryDefault] = canvas.getAllByRole("button", {
+      name: /^Source of Service time \(p50\)/,
+    });
+
+    await expect(measured).toHaveAccessibleName("Source of Service time (p50): measured");
+    await expect(derived).toHaveAccessibleName("Source of Service time (p50): derived");
+    await expect(assumed).toHaveAccessibleName("Source of Service time (p50): assumed");
+    await expect(stated).toHaveAccessibleName("Source of Service time (p50): stated");
+    await expect(registryDefault).toHaveAccessibleName("Source of Service time (p50): default");
+
+    if (!assumed) throw new Error("the story should render an assumed figure");
+    await userEvent.click(assumed);
+    // The menu is in a portal, so the page holds it and the canvas does not.
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole("menuitemradio", { name: /^Measured/ }));
+
+    await expect(args.onSourceChange).toHaveBeenCalledWith("measured");
+  },
 };
 
 /**

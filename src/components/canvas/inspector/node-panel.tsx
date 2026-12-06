@@ -23,8 +23,10 @@ import { ParamField } from "./param-field";
 import { Reading } from "./reading";
 import { formatBusy, stateLimits, STATUS_LABEL } from "./status";
 
+import type { ChosenSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
-import type { ComponentDefinition } from "kzkt/registry/component";
+import type { Command } from "kzkt/design/history";
+import type { ComponentDefinition, Param } from "kzkt/registry/component";
 import type { NodeState } from "kzkt/simulation/output";
 
 interface NodePanelProps {
@@ -42,6 +44,12 @@ interface AutoscaleFieldProps {
   node: NodeInstance;
 }
 
+interface NodeParamFieldProps {
+  node: NodeInstance;
+  component: ComponentDefinition;
+  spec: Param;
+}
+
 /**
  * The ceiling a fleet gets when autoscaling is switched on.
  *
@@ -54,7 +62,6 @@ interface AutoscaleFieldProps {
 const openingCeiling = (replicas: number): number => Math.max(replicas * 4, replicas + 1);
 
 export function NodePanel({ node, component, state }: NodePanelProps) {
-  const store = useDesignStore();
   /*
    * How good the cost weight is, read by the capacity field's own name.
    *
@@ -148,26 +155,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
           <Separator />
           <section className="flex flex-col gap-3 p-4">
             {component.params.map((spec) => (
-              <ParamField
-                key={spec.key}
-                spec={spec}
-                // Absent means the registry default is in force. Passing the
-                // resolved value instead would make every field look "set", and
-                // the next write would densify a design that is meant to stay
-                // sparse.
-                value={node.params?.[spec.key]}
-                provenance={node.provenance?.[spec.key]?.source}
-                confidence={toSoftTier(component, spec, node.params?.[spec.key])}
-                onChange={(value) => {
-                  store
-                    .getState()
-                    .dispatch(
-                      { op: "setParam", nodeId: node.id, key: spec.key, value },
-                      `set ${spec.label}`,
-                      { coalesceKey: `param:${node.id}:${spec.key}` },
-                    );
-                }}
-              />
+              <NodeParamField key={spec.key} node={node} component={component} spec={spec} />
             ))}
           </section>
         </>
@@ -191,6 +179,69 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * One setting of a node, and the commands that its field dispatches.
+ *
+ * `value` is what the design states. Absent means that the registry default is
+ * in force: the resolved value here would make each field look set, and the
+ * next write would put a default into a design that must stay sparse.
+ */
+function NodeParamField({ node, component, spec }: NodeParamFieldProps) {
+  const store = useDesignStore();
+  const value = node.params?.[spec.key];
+  const provenance = node.provenance?.[spec.key]?.source;
+  // A source from outside describes the figure, so the tier of the registry has
+  // nothing left to rate.
+  const confidence = provenance === undefined ? toSoftTier(component, spec, value) : undefined;
+  // Typing is one undo step, and an emptied field is part of that typing.
+  const typing = { coalesceKey: `param:${node.id}:${spec.key}` };
+  const returnToDefault: Command = { op: "unsetParam", nodeId: node.id, key: spec.key };
+  const returnLabel = `returned ${spec.label} to its default`;
+
+  const write = (next: number | string | boolean): void => {
+    store
+      .getState()
+      .dispatch(
+        { op: "setParam", nodeId: node.id, key: spec.key, value: next },
+        `set ${spec.label}`,
+        typing,
+      );
+  };
+
+  const clear = (): void => {
+    if (value === undefined && provenance === undefined) return;
+    store.getState().dispatch(returnToDefault, returnLabel, typing);
+  };
+
+  const changeSource = (source: ChosenSource): void => {
+    const field = { nodeId: node.id, field: spec.key };
+
+    if (source === "measured") {
+      store
+        .getState()
+        .dispatch({ op: "setProvenance", ...field, source }, `marked ${spec.label} as measured`);
+    } else if (source === "stated") {
+      store
+        .getState()
+        .dispatch({ op: "unsetProvenance", ...field }, `removed the source of ${spec.label}`);
+    } else {
+      store.getState().dispatch(returnToDefault, returnLabel);
+    }
+  };
+
+  return (
+    <ParamField
+      spec={spec}
+      value={value}
+      provenance={provenance}
+      confidence={confidence}
+      onChange={write}
+      onClear={clear}
+      onSourceChange={changeSource}
+    />
   );
 }
 

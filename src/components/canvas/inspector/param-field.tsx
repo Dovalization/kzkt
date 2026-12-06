@@ -1,16 +1,18 @@
 "use client";
 
+import { useId, useState } from "react";
+
 import { Checkbox } from "@/components/ui/checkbox";
-import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useTextBuffer } from "../use-text-buffer";
 import { ConfidenceMark } from "./confidence-mark";
 import { FieldSelect } from "./field-select";
+import { FigureSourceMenu, toFigureSource } from "./figure-source";
 
-import type { ProvenanceSource } from "@/components/ui/icons";
+import type { ChosenSource } from "./figure-source";
+import type { ProvenanceSource } from "kzkt/primitives";
 import type { Param } from "kzkt/registry/component";
 import type { ReactNode } from "react";
 
@@ -20,57 +22,48 @@ interface ParamFieldProps {
   spec: Param;
   /** Absent means the registry default is in force — sparseness made visible. */
   value: ParamValue | undefined;
-  /**
-   * Where this number came from, when the design says.
-   *
-   * The whole of `ROADMAP.md`'s sizing claim rests on the difference: on
-   * registry defaults the tool reasons, and on measured figures it sizes. That
-   * makes the claim per-FIGURE rather than a mode — a design whose store was
-   * measured and whose app server was guessed can size the store — and a
-   * per-figure claim only means something if a user can see which is which.
-   */
+  /** What the design says this figure rests on. ADR-006 makes the claim per figure. */
   provenance: ProvenanceSource | undefined;
   /**
    * How good the REGISTRY's number is, when the registry's number is the one in
-   * force. Resolved by the caller, which has the component; `toSoftTier` is
-   * where the "in force" half is decided, and it is why this and `provenance`
-   * are never both set — one describes a figure the design supplied and the
-   * other a figure it did not.
+   * force. Resolved by the caller, which has the component.
    */
   confidence: { label: string; explains: string } | undefined;
   onChange: (value: ParamValue) => void;
+  /** A user emptied the field, so the default is in force again. */
+  onClear: () => void;
+  onSourceChange: (source: ChosenSource) => void;
 }
 
-/**
- * What each source is worth saying, in the fewest words that stay honest.
- *
- * `derived` is not a weaker `measured` — it is the tool having back-computed a
- * number from something observed, so the observation is real and the arithmetic
- * on top of it is ours. Naming them the same would be the overclaim the schema's
- * enum exists to prevent, so the two sentences say different things rather than
- * one hedging the other.
- *
- * The short word is the accessible name and the line is the tooltip: a screen
- * reader gets "measured" where a pointer gets what it contrasts with, and
- * neither has to guess at an unlabelled mark. One line each, because a tooltip
- * on a mark beside a label is read in passing — the argument for the
- * distinction belongs in `ROADMAP.md`, not in a hover.
- */
-const PROVENANCE_NOTE: Record<ProvenanceSource, { label: string; explains: string }> = {
-  measured: { label: "measured", explains: "From your own system, not the registry." },
-  derived: { label: "derived", explains: "Back-computed from something measured." },
-  assumed: { label: "assumed", explains: "The import chose this. Its input did not say." },
+interface FieldProps<Spec extends Param> {
+  spec: Spec;
+  value: ParamValue | undefined;
+  id: string;
+  onChange: (value: ParamValue) => void;
+  onClear: () => void;
+}
+
+const defaultText = (spec: Exclude<Param, { kind: "text" }>): string => {
+  if (spec.kind === "number") return String(spec.default);
+  if (spec.kind === "boolean") return spec.default ? "on" : "off";
+  return spec.options.find((option) => option.value === spec.default)?.label ?? spec.default;
 };
 
-export function ParamField({ spec, value, provenance, confidence, onChange }: ParamFieldProps) {
+export function ParamField({
+  spec,
+  value,
+  provenance,
+  confidence,
+  onChange,
+  onClear,
+  onSourceChange,
+}: ParamFieldProps) {
+  const fieldId = useId();
+
   // The union is narrowed by `kind`, but the lookup table cannot prove to the
   // compiler that it picked the matching renderer, so this is asserted once
   // here rather than repeated as a cast in each arm above.
-  const Field = FIELDS[spec.kind] as (props: {
-    spec: Param;
-    value: ParamValue | undefined;
-    onChange: (value: ParamValue) => void;
-  }) => ReactNode;
+  const Field = FIELDS[spec.kind] as (props: FieldProps<Param>) => ReactNode;
 
   // Beside the label rather than inside the field: `type="number"` draws native
   // spinners at its right edge, and a suffix positioned there collides with
@@ -78,46 +71,27 @@ export function ParamField({ spec, value, provenance, confidence, onChange }: Pa
   const unit = spec.kind === "number" && spec.unit ? UNIT_SUFFIX[spec.unit] : undefined;
 
   return (
-    <label className="flex flex-col gap-1">
-      <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
         <span className="flex items-baseline gap-2">
-          {spec.label}
-          {provenance && <ProvenanceMark source={provenance} />}
+          <label htmlFor={fieldId}>{spec.label}</label>
+          {/* Free text never reaches the solver, so it is not a figure. */}
+          {spec.kind !== "text" && (
+            <FigureSourceMenu
+              figure={spec.label}
+              source={toFigureSource(value, provenance)}
+              hasValue={value !== undefined}
+              defaultText={defaultText(spec)}
+              onChoose={onSourceChange}
+            />
+          )}
           {confidence && <ConfidenceMark {...confidence} />}
         </span>
         {unit && <span className="font-mono text-muted-foreground-subtle">{unit}</span>}
-      </span>
-      <Field spec={spec} value={value} onChange={onChange} />
+      </div>
+      <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
       {spec.help && <span className="text-sm text-muted-foreground-subtle">{spec.help}</span>}
-    </label>
-  );
-}
-
-/**
- * The mark that says where this field's number came from.
- *
- * Focusable on purpose. A tooltip is the only place the sentence lives, so a
- * trigger nobody can reach with a keyboard would hide it from exactly the
- * users who cannot hover — and `tabIndex` is what makes an inert span
- * reachable.
- */
-function ProvenanceMark({ source }: { source: ProvenanceSource }) {
-  const { label, explains } = PROVENANCE_NOTE[source];
-  const Icon = PROVENANCE_ICON[source];
-
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger
-          render={<span className="inline-flex text-muted-foreground" tabIndex={0} />}
-        >
-          {/* 14px, not 12: a ruler's tick marks turn to a smudge at `size-3`. */}
-          <Icon className="size-3.5" aria-hidden />
-          <span className="sr-only">{label}</span>
-        </TooltipTrigger>
-        <TooltipContent>{explains}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    </div>
   );
 }
 
@@ -148,31 +122,31 @@ const UNIT_SUFFIX: Record<NonNullable<NumberParam["unit"]>, string> = {
  * point of it being a union at all.
  */
 const FIELDS: {
-  [Kind in Param["kind"]]: (props: {
-    spec: Extract<Param, { kind: Kind }>;
-    value: ParamValue | undefined;
-    onChange: (value: ParamValue) => void;
-  }) => ReactNode;
+  [Kind in Param["kind"]]: (props: FieldProps<Extract<Param, { kind: Kind }>>) => ReactNode;
 } = {
   number: NumberField,
 
+  // A select trigger is not labelable, so it takes the name and not the `id`.
   enum: ({ spec, value, onChange }) => (
     <FieldSelect
       value={typeof value === "string" ? value : spec.default}
       options={spec.options}
       onValueChange={onChange}
+      ariaLabel={spec.label}
     />
   ),
 
-  boolean: ({ spec, value, onChange }) => (
+  boolean: ({ spec, value, id, onChange }) => (
     <Checkbox
+      id={id}
       checked={typeof value === "boolean" ? value : spec.default}
       onCheckedChange={onChange}
     />
   ),
 
-  text: ({ spec, value, onChange }) => (
+  text: ({ spec, value, id, onChange }) => (
     <Textarea
+      id={id}
       rows={spec.multiline ? 3 : 1}
       placeholder={spec.placeholder ?? ""}
       value={typeof value === "string" ? value : ""}
@@ -183,17 +157,13 @@ const FIELDS: {
   ),
 };
 
-function NumberField({
-  spec,
-  value,
-  onChange,
-}: {
-  spec: NumberParam;
-  value: ParamValue | undefined;
-  onChange: (value: ParamValue) => void;
-}) {
+function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberParam>) {
   const resolved = typeof value === "number" ? value : spec.default;
-  const { text, setText } = useTextBuffer(String(resolved));
+  // An emptied field returns the figure to its default at once. The buffer
+  // must not show that default while the user still types, or the next digit
+  // lands after it.
+  const [isEmptied, setIsEmptied] = useState(false);
+  const { text, setText } = useTextBuffer(isEmptied ? "" : String(resolved));
 
   /**
    * `min`/`max` are also passed to the input below, but an HTML attribute only
@@ -212,7 +182,12 @@ function NumberField({
    */
   const handleChange = (raw: string): void => {
     setText(raw);
-    if (raw === "") return;
+    setIsEmptied(raw === "");
+
+    if (raw === "") {
+      onClear();
+      return;
+    }
 
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
@@ -222,6 +197,7 @@ function NumberField({
 
   return (
     <Input
+      id={id}
       type="number"
       className="font-mono"
       min={spec.min}
@@ -230,6 +206,9 @@ function NumberField({
       value={text}
       onChange={(event) => {
         handleChange(event.target.value);
+      }}
+      onBlur={() => {
+        setIsEmptied(false);
       }}
     />
   );
