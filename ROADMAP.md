@@ -159,12 +159,11 @@ decomposition of phases 19 to 43.
   3. ~~**Phase 57 — the operator's first picture** (L).~~ _(**Closed 2026-12-06**,
      `docs/roadmaps/57-the-operators-first-picture.md`.)_ An import derives what its input
      shows and marks each guess, and observed figures sit beside the board's.
-  4. **Phase 57.5 — a figure you can check** (M). _(Agreed 2026-12-06,
-     `docs/evidence/scope-model-trust.md`. Started 2026-12-06,
-     `docs/roadmaps/57.5-a-figure-you-can-check.md`.)_ The referee joins the test suite, and `MODEL.md`
-     gets a table of the error that it measures. The trace import takes the own work of a request
-     (T2). Each observed figure holds its count of requests, and the inspector says when the
-     count is small (T3). No solver number moves.
+  4. ~~**Phase 57.5 — a figure you can check** (M).~~ _(**Closed 2026-12-06**,
+     `docs/roadmaps/57.5-a-figure-you-can-check.md`.)_ The referee joins the test suite, and
+     `MODEL.md` gets a table of the error that it measures. The trace import takes the own work of
+     a request (T2). Each observed figure holds its count of requests, and the inspector says when
+     the count is small (T3). No solver number moves.
   5. **Phase 56 — components behave like the product they name** (XL). Six solver changes in two
      passes, each with the product owner's sign-off on its numbers. The thread-pool ceiling goes
      first. On 2026-12-06 the product owner added the observations of
