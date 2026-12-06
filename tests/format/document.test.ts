@@ -424,6 +424,28 @@ describe("the version a document declares", () => {
     ).toBe("sdc/design@5");
   });
 
+  it("takes @7 when a circuit breaker leaves out its threshold or its open time", () => {
+    const breakerWith = (circuitBreaker: NonNullable<Design["edges"][number]["circuitBreaker"]>) =>
+      toDesignDocument({
+        ...bare,
+        nodes: [...bare.nodes, { id: "zeta", component: "storage.sql", replicas: 1 }],
+        edges: [
+          {
+            id: "e1",
+            from: { node: "alpha" },
+            to: { node: "zeta" },
+            mode: "sync",
+            fanout: 1,
+            circuitBreaker,
+          },
+        ],
+      }).schema;
+
+    expect(breakerWith({ openFraction: 0.2 })).toBe("sdc/design@7");
+    expect(breakerWith({ errorThreshold: 0.5, openFraction: 0.2 })).toBe("sdc/design@7");
+    expect(breakerWith({ errorThreshold: 0.5, openMs: 5000 })).toBe("sdc/design@2");
+  });
+
   it("takes @6 when a node holds an observed figure", () => {
     expect(toDesignDocument(nodeWith({ observed: { p99Ms: 14.4 } })).schema).toBe("sdc/design@6");
   });

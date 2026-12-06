@@ -85,6 +85,14 @@ const describeShare = (values: readonly number[]): string => {
  * line the corpus's headline rules fire on, so an absence is a row here where
  * on the board it would be silence.
  */
+const describeBreaker = (breaker: NonNullable<Edge["circuitBreaker"]>): string => {
+  if (breaker.openFraction !== undefined)
+    return `open share ${format(breaker.openFraction * 100)}%`;
+  if (breaker.errorThreshold !== undefined)
+    return `opens at ${format(breaker.errorThreshold * 100)}%`;
+  return "declared";
+};
+
 export const edgeDeclarationRows = (
   edge: Edge,
   route: EdgeRoute | undefined,
@@ -143,7 +151,7 @@ export const edgeDeclarationRows = (
       : [
           {
             label: "breaker",
-            value: `opens at ${format(breaker.errorThreshold * 100)}%`,
+            value: describeBreaker(breaker),
             isDeclared: true,
           },
         ]),

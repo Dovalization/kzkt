@@ -188,8 +188,8 @@ export const Edge = z.object({
    */
   circuitBreaker: z
     .object({
-      errorThreshold: z.number(),
-      openMs: z.number(),
+      errorThreshold: z.number().optional(),
+      openMs: z.number().optional(),
       halfOpenProbes: z.number().optional(),
       /**
        * How much of the time you ASSERT this breaker is open — the same bargain

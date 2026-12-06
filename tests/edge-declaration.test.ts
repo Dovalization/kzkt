@@ -96,6 +96,17 @@ describe("edgeDeclarationRows", () => {
     expect(full).toContain("fallback");
     expect(full).toContain("carries");
   });
+
+  it("names the open share of a breaker, which is the one figure the model reads", () => {
+    const breakerRow = (circuitBreaker: NonNullable<Edge["circuitBreaker"]>) =>
+      edgeDeclarationRows(edge({ circuitBreaker }), undefined).find(
+        (row) => row.label === "breaker",
+      )?.value;
+
+    expect(breakerRow({ openFraction: 0.2 })).toBe("open share 20%");
+    expect(breakerRow({ errorThreshold: 0.5, openMs: 1000 })).toBe("opens at 50%");
+    expect(breakerRow({})).toBe("declared");
+  });
 });
 
 describe("the network cost, and the timeout it has to fit inside", () => {

@@ -56,7 +56,7 @@ describe("the shipped schema", () => {
     // workload versioned independently while they were sidecars; merged into
     // the design document they have no version of their own to state.
     expect(DESIGN_SCHEMA.kind).toBe("design");
-    expect(DESIGN_SCHEMA.latest).toBe(6);
+    expect(DESIGN_SCHEMA.latest).toBe(7);
     expect(oldestReadable(DESIGN_SCHEMA)).toBe(2);
   });
 
@@ -135,15 +135,15 @@ describe("a version this build cannot read", () => {
     // The user is someone whose colleague upgraded first, and the failure
     // they must not get is a heap of validation issues about fields this build
     // has never heard of.
-    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@7" })).toThrow(
-      "schema — this file is `sdc/design@7`; this build understands up to `sdc/design@6`. Upgrade `kzkt`.",
+    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@8" })).toThrow(
+      "schema — this file is `sdc/design@8`; this build understands up to `sdc/design@7`. Upgrade `kzkt`.",
     );
   });
 
   it("never reaches Zod, so the message stays the one about versions", () => {
     // The same file also has no `title` and no `nodes`, either of which Zod
     // would complain about first if the order were wrong.
-    expect(() => parseDesignText("schema: sdc/design@7\n")).toThrow(/understands up to/);
+    expect(() => parseDesignText("schema: sdc/design@8\n")).toThrow(/understands up to/);
   });
 });
 

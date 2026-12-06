@@ -568,12 +568,16 @@ The per-segment value of `retry` is:
 
 ### 5.10 `circuitBreaker`
 
-| Key              | Type           | Req |
-| ---------------- | -------------- | --- |
-| `errorThreshold` | number         | ✓   |
-| `openMs`         | number         | ✓   |
-| `halfOpenProbes` | number         |     |
-| `openFraction`   | number, 0 to 1 |     |
+| Key              | Type           | Req     |
+| ---------------- | -------------- | ------- |
+| `errorThreshold` | number         | to `@6` |
+| `openMs`         | number         | to `@6` |
+| `halfOpenProbes` | number         |         |
+| `openFraction`   | number, 0 to 1 |         |
+
+Through `@6`, a breaker must state `errorThreshold` and `openMs`. From `@7`, each is optional, and
+a breaker that leaves out either one takes `@7` (§8.2). So the inspector can add a breaker with its
+open share only. A user who states that share states no timing.
 
 `openFraction` is the only one of the four the solver reads. The other three describe
 timing, and a closed-form steady state with no clock (invariant 1) cannot answer a question
@@ -800,8 +804,11 @@ The fourth is `@6`, and it has three clauses. A document takes `@6` when a node 
 `workload` holds a `provenance` (§7). A `measured` or a `derived` entry on a node or an edge
 does not raise the version.
 
-Clauses are tested HIGHEST first — a document that needs `@6` is not asked whether it also
-needs `@5`.
+The fifth is `@7`. A document takes `@7` when a circuit breaker leaves out `errorThreshold` or
+`openMs` (§5.10). Before `@7` both were required, and the solver reads neither.
+
+Clauses are tested HIGHEST first — a document that needs `@7` is not asked whether it also
+needs `@6`.
 
 **This section stopped being advice and became code at `@3`**, which is worth recording
 because the rule is easy to honour by accident while there is only one version. The writer

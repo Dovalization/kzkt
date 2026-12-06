@@ -63,6 +63,7 @@ const DESIGN_SCHEMA_LINES = [
   "sdc/design@4",
   "sdc/design@5",
   "sdc/design@6",
+  "sdc/design@7",
 ] as const;
 
 /** Param keys `@4` introduced, and the reason a document naming one needs it. */
@@ -88,6 +89,13 @@ const lowestSchemaLine = (document: {
   edges: Record<string, EdgeValue>;
   workload: WorkloadSection | undefined;
 }): (typeof DESIGN_SCHEMA_LINES)[number] => {
+  const isUsingAnAdditionOfSeven = Object.values(document.edges).some(
+    ({ circuitBreaker }) =>
+      circuitBreaker !== undefined &&
+      (circuitBreaker.errorThreshold === undefined || circuitBreaker.openMs === undefined),
+  );
+  if (isUsingAnAdditionOfSeven) return "sdc/design@7";
+
   const nodes = Object.values(document.nodes);
   const isAssumed = (provenance: Provenance | undefined): boolean =>
     Object.values(provenance ?? {}).some((entry) => entry.source === "assumed");
@@ -268,8 +276,8 @@ const retryValue = (retry: RetryPolicy): RetryPolicy => ({
 });
 
 const breakerValue = (breaker: NonNullable<Edge["circuitBreaker"]>): Edge["circuitBreaker"] => ({
-  errorThreshold: breaker.errorThreshold,
-  openMs: breaker.openMs,
+  ...(breaker.errorThreshold === undefined ? {} : { errorThreshold: breaker.errorThreshold }),
+  ...(breaker.openMs === undefined ? {} : { openMs: breaker.openMs }),
   ...(breaker.halfOpenProbes === undefined ? {} : { halfOpenProbes: breaker.halfOpenProbes }),
   ...(breaker.openFraction === undefined ? {} : { openFraction: breaker.openFraction }),
 });
