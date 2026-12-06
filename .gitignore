@@ -16,4 +16,5 @@ test-results/
 playwright-report/
 blob-report/
 tests/journeys/.auth/
+.claude/worktrees/
 tests/perf/.auth/

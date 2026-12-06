@@ -88,6 +88,8 @@ export default defineConfig([
     "packages/*/dist/**",
     "coverage/**",
     "node_modules/**",
+    // A checkout of this repository for an agent. Its files are another branch.
+    ".claude/worktrees/**",
     "next-env.d.ts",
     "packages/kzkt/src/registry/generated.ts",
     // Built Storybook. It lives under `public/` so the app can serve it at
