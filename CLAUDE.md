@@ -692,7 +692,9 @@ matches nothing enforces nothing, silently.
   Nor behind a per-node disclosure: the face is 192×120 and carries its own figures —
   meter, status in words, five numbers — with no click to reveal them. A popover and a
   toggling card were both built and both removed; `node-geometry.ts` records why
-- Do not build discrete-event simulation. Closed-form propagation plus a fixed point
+- Do not build a discrete-event simulation as the solver. Closed-form propagation plus a fixed
+  point. The referee in `tests/` is one, and it is a test instrument: it measures the solver's
+  error and never answers for it (ADR-010, `docs/roadmaps/57.5-a-figure-you-can-check.md`)
 - **`another project` may be read AND borrowed from — the author gave permission**,
   recorded 2026-08-29. This line used to be a flat "do not copy", on the correct reading that
   a repository with no LICENSE is all rights reserved by default: public visibility on GitHub
