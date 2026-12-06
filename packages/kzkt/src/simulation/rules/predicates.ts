@@ -115,12 +115,12 @@ const matchesParams = (
  */
 const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefined => {
   const visited = new Set<string>();
-  const holdersOf = (memberId: string): Group[] => {
+  const toHolders = (memberId: string): Group[] => {
     const parentId = groups.find((group) => group.id === memberId)?.parent;
     return groups.filter((group) => group.children.includes(memberId) || group.id === parentId);
   };
   const nearest = (memberIds: readonly string[]): string | undefined => {
-    const holders = memberIds.flatMap(holdersOf).filter((group) => !visited.has(group.id));
+    const holders = memberIds.flatMap(toHolders).filter((group) => !visited.has(group.id));
     if (holders.length === 0) return undefined;
 
     holders.forEach((group) => visited.add(group.id));
