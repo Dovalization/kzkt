@@ -1,4 +1,9 @@
-import { coveredSeconds, measuredRate, observedFigures } from "kzkt/design/otel-import/observed";
+import {
+  coveredSeconds,
+  measuredRate,
+  medianIntervalRank,
+  observedFigures,
+} from "kzkt/design/otel-import/observed";
 import { describe, expect, it } from "vitest";
 
 import type { OtelSpan } from "kzkt/design/otel-import/trace";
@@ -119,7 +124,13 @@ describe("observedFigures", () => {
       span("inner", "gateway", { parentSpanId: "gateway-0", kind: "internal", durationMs: 5 }),
     ];
 
-    expect(observedFigures(spans).get("gateway")).toEqual({ rps: 1.05, p50Ms: 40 });
+    expect(observedFigures(spans).get("gateway")).toEqual({
+      rps: 1.05,
+      p50Ms: 40,
+      p50LowMs: 40,
+      p50HighMs: 40,
+      requests: 21,
+    });
   });
 
   it("gives the tail only from 100 spans, as a measured tail", () => {
@@ -180,7 +191,11 @@ describe("observedFigures", () => {
       query("q3", 2000, 6),
     ];
 
-    expect(observedFigures(spans).get("redis:valkey-cart")).toEqual({ rps: 0.3, p50Ms: 4 });
+    expect(observedFigures(spans).get("redis:valkey-cart")).toEqual({
+      rps: 0.3,
+      p50Ms: 4,
+      requests: 3,
+    });
   });
 
   it("gives a broker the figures of the spans that publish to it, and not of the consumers", () => {
@@ -201,7 +216,11 @@ describe("observedFigures", () => {
     ];
 
     // One message in 10.01 s.
-    expect(observedFigures(spans).get("kafka:orders")).toEqual({ rps: 0.0999, p50Ms: 3 });
+    expect(observedFigures(spans).get("kafka:orders")).toEqual({
+      rps: 0.0999,
+      p50Ms: 3,
+      requests: 1,
+    });
   });
 
   it("gives each figure three significant digits", () => {
@@ -211,7 +230,7 @@ describe("observedFigures", () => {
       span("c", "api", { atMs: 100, durationMs: 12.3456 }),
     ];
 
-    expect(observedFigures(spans).get("api")).toEqual({ rps: 0.0939, p50Ms: 12.3 });
+    expect(observedFigures(spans).get("api")).toEqual({ rps: 0.0939, p50Ms: 12.3, requests: 3 });
   });
 
   it("gives no latency of zero, because the spans carried no usable time", () => {
@@ -226,6 +245,79 @@ describe("observedFigures", () => {
   it("gives the median alone when the spans cover no time", () => {
     const spans = [span("a", "api", { startUnixMs: undefined, durationMs: 12 })];
 
-    expect(observedFigures(spans).get("api")).toEqual({ p50Ms: 12 });
+    expect(observedFigures(spans).get("api")).toEqual({ p50Ms: 12, requests: 1 });
+  });
+});
+
+describe("the count and the interval of an observed median (T3)", () => {
+  /** `P(B ≤ j)` for `B` binomial with `count` and ½, exactly, for a small count. */
+  const binomialAtMost = (count: number, atMost: number): number => {
+    const choose = (pick: number): number =>
+      Array.from({ length: pick }, (_, index) => (count - index) / (index + 1)).reduce(
+        (product, factor) => product * factor,
+        1,
+      );
+    return (
+      Array.from({ length: atMost + 1 }, (_, pick) => choose(pick)).reduce(
+        (sum, ways) => sum + ways,
+        0,
+      ) /
+      2 ** count
+    );
+  };
+
+  it("finds no interval for 4 values or fewer, because none holds the median 90% of the time", () => {
+    // The full range of 4 values misses the median when all 4 fall on one side: 2 × 1/16.
+    expect([1, 2, 3, 4].map(medianIntervalRank)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(medianIntervalRank(5)).toBe(1);
+  });
+
+  it("takes the largest rank that holds the median at least 90% of the time", () => {
+    [5, 9, 18, 40, 101].forEach((count) => {
+      const rank = medianIntervalRank(count) ?? 0;
+
+      expect(
+        1 - 2 * binomialAtMost(count, rank - 1),
+        `${String(count)} values`,
+      ).toBeGreaterThanOrEqual(0.9);
+      expect(1 - 2 * binomialAtMost(count, rank), `${String(count)} values`).toBeLessThan(0.9);
+    });
+    expect(medianIntervalRank(18)).toBe(6);
+  });
+
+  it("finds a rank for a count whose probabilities a double cannot hold", () => {
+    // 2^−2000 is zero in a double, so the search works in logarithms.
+    const rank = medianIntervalRank(2000) ?? 0;
+
+    expect(rank).toBeGreaterThan(950);
+    expect(rank).toBeLessThan(1000);
+  });
+
+  it("writes the count, and from 5 requests the interval from the k-th to the (n + 1 − k)-th time", () => {
+    const durations = [3, 9, 1, 14, 7, 2, 11, 5, 8, 12, 4, 6, 10, 13, 15, 16, 17, 18];
+    const spans = durations.map((durationMs, index) =>
+      span(`r${String(index)}`, "catalog", { atMs: index * 1000, durationMs }),
+    );
+
+    // 18 values, rank 6: from the 6th to the 13th, and the median is the 10th.
+    expect(observedFigures(spans).get("catalog")).toMatchObject({
+      p50Ms: 10,
+      p50LowMs: 6,
+      p50HighMs: 13,
+      requests: 18,
+    });
+  });
+
+  it("writes the count and no interval for 4 requests", () => {
+    const figures = observedFigures(requests("cart", 4, 5)).get("cart");
+
+    expect(figures).toMatchObject({ p50Ms: 5, requests: 4 });
+    expect(figures).not.toHaveProperty("p50LowMs");
+    expect(figures).not.toHaveProperty("p50HighMs");
   });
 });

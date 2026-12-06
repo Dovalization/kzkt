@@ -564,6 +564,16 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
     expect(byLabel.get("flagd")).toMatchObject({ samples: 27, measured: { p50Ms: 0.0933 } });
   });
 
+  it("writes the count behind each observed median, and the interval from 5 requests (T3)", () => {
+    const { design } = imported();
+
+    expect(nodeByLabel(design, "cart")?.observed).toMatchObject({ requests: 4 });
+    expect(nodeByLabel(design, "cart")?.observed).not.toHaveProperty("p50LowMs");
+    expect(nodeByLabel(design, "product-catalog")?.observed).toMatchObject({ requests: 18 });
+    expect(nodeByLabel(design, "product-catalog")?.observed).toHaveProperty("p50LowMs");
+    expect(nodeByLabel(design, "product-catalog")?.observed).toHaveProperty("p50HighMs");
+  });
+
   it("names the operation that sets the p99 of each service", () => {
     const { observed } = imported();
 
@@ -638,14 +648,32 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
   it("writes on each service what production shows there", () => {
     const { design } = importTraces(createIdFactory(), WINDOW);
 
-    expect(nodeByLabel(design, "gateway")?.observed).toEqual({ rps: 1.05, p50Ms: 40 });
-    expect(nodeByLabel(design, "orders")?.observed).toEqual({ rps: 1.05, p50Ms: 30 });
+    expect(nodeByLabel(design, "gateway")?.observed).toEqual({
+      rps: 1.05,
+      p50Ms: 40,
+      p50LowMs: 40,
+      p50HighMs: 40,
+      requests: 21,
+    });
+    expect(nodeByLabel(design, "orders")?.observed).toEqual({
+      rps: 1.05,
+      p50Ms: 30,
+      p50LowMs: 30,
+      p50HighMs: 30,
+      requests: 21,
+    });
   });
 
   it("writes on a store the figures of the client spans that call it", () => {
     const { design } = importTraces(createIdFactory(), WINDOW);
 
-    expect(nodeByLabel(design, "orders-db")?.observed).toEqual({ rps: 1.05, p50Ms: 20 });
+    expect(nodeByLabel(design, "orders-db")?.observed).toEqual({
+      rps: 1.05,
+      p50Ms: 20,
+      p50LowMs: 20,
+      p50HighMs: 20,
+      requests: 21,
+    });
   });
 
   it("writes nothing on the client, and nothing where the spans state no time", () => {

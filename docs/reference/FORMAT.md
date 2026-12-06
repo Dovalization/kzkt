@@ -419,11 +419,14 @@ document that depends on its value should state it.
 
 #### 5.3.2 `observed`
 
-| Key     | Type   | Req | Since |
-| ------- | ------ | --- | ----- |
-| `rps`   | number |     | @6    |
-| `p50Ms` | number |     | @6    |
-| `p99Ms` | number |     | @6    |
+| Key         | Type    | Req | Since |
+| ----------- | ------- | --- | ----- |
+| `rps`       | number  |     | @6    |
+| `p50Ms`     | number  |     | @6    |
+| `p50LowMs`  | number  |     | @6    |
+| `p50HighMs` | number  |     | @6    |
+| `p99Ms`     | number  |     | @6    |
+| `requests`  | integer |     | @6    |
 
 What production shows at this node: the rate of requests that enter it, and the p50 and the
 p99 of its response time in milliseconds. An import from traces writes these figures, and a
@@ -436,6 +439,18 @@ node. A solve gives the same answer when the mapping is present and when it is a
 Each key is optional, and a writer MUST NOT write a key that nobody observed. `rps` is on
 each node and not once on the design. So a reader can compare the two latencies of a node
 only where the rate of the model agrees with the observed rate of that node.
+
+`requests` is how many requests gave a time to `p50Ms`. It is 1 or more.
+
+`p50LowMs` and `p50HighMs` are the 90% interval of that median. Put the `n` times in order. Let
+`B` be binomial with `n` and ½. Then `k` is the largest rank for which `P(B ≤ k − 1) ≤ 0.05`.
+The interval goes from the `k`-th time to the `(n + 1 − k)`-th time, and it holds the median of
+the system with a probability of 90% or more. For 4 requests or fewer, no rank meets the
+condition. A writer writes the two keys together, or neither of them.
+
+The three keys describe the requests behind `p50Ms`. **A writer that changes `p50Ms` MUST remove
+`requests`, `p50LowMs` and `p50HighMs`**, because they no longer describe it. When the p50 of a
+reader is inside the interval, its difference from `p50Ms` is not evidence of an error.
 
 ### 5.4 `edges`
 

@@ -481,7 +481,14 @@ describe("the observed figures of a node", () => {
         id: "cart",
         component: "compute.app_server",
         replicas: 1,
-        observed: { p99Ms: 14.4, rps: 1.05, p50Ms: 5.3 },
+        observed: {
+          requests: 18,
+          p99Ms: 14.4,
+          p50HighMs: 7.1,
+          rps: 1.05,
+          p50LowMs: 4.2,
+          p50Ms: 5.3,
+        },
       },
     ],
     edges: [],
@@ -491,7 +498,10 @@ describe("the observed figures of a node", () => {
     expect(roundTripped(observedDesign).nodes[0]?.observed).toEqual({
       rps: 1.05,
       p50Ms: 5.3,
+      p50LowMs: 4.2,
+      p50HighMs: 7.1,
       p99Ms: 14.4,
+      requests: 18,
     });
   });
 
@@ -499,7 +509,10 @@ describe("the observed figures of a node", () => {
     expect(Object.keys(toDesignDocument(observedDesign).nodes["cart"]?.observed ?? {})).toEqual([
       "rps",
       "p50Ms",
+      "p50LowMs",
+      "p50HighMs",
       "p99Ms",
+      "requests",
     ]);
   });
 
@@ -510,6 +523,15 @@ describe("the observed figures of a node", () => {
     };
 
     expect(toDesignDocument(partial).nodes["cart"]?.observed).toEqual({ p99Ms: 14.4 });
+  });
+
+  it("keep a design at its version when it uses none of the count and the interval", () => {
+    const withoutCount: Design = {
+      ...observedDesign,
+      nodes: observedDesign.nodes.map((node) => ({ ...node, observed: { rps: 1.05, p50Ms: 5.3 } })),
+    };
+
+    expect(toDesignDocument(withoutCount).schema).toBe(toDesignDocument(observedDesign).schema);
   });
 });
 

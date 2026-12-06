@@ -37,7 +37,10 @@ nodes:
     observed:
       rps: 8.75
       p50Ms: 12.5
+      p50LowMs: 11.8
+      p50HighMs: 13.4
       p99Ms: 95.9
+      requests: 240
     owners:
       - payments
       - platform

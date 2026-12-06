@@ -2515,7 +2515,14 @@ describe("what the solver never reads", () => {
         node.id === "api"
           ? {
               ...node,
-              observed: { rps: 1900, p50Ms: 4, p99Ms: 9000 },
+              observed: {
+                rps: 1900,
+                p50Ms: 4,
+                p50LowMs: 3,
+                p50HighMs: 6,
+                p99Ms: 9000,
+                requests: 18,
+              },
               provenance: { component: { source: "assumed" } },
             }
           : node,

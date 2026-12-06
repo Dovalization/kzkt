@@ -13,6 +13,9 @@ rule fires on says so here, because a build can go red with no change to the des
   keeps its version, and a build at 0.2.0 still reads it.
 - **`observed` on a node.** It holds `rps`, `p50Ms` and `p99Ms`: what production shows at the
   node. The solver does not read it, so a solve is the same with it and with no `observed`.
+- **The count and the interval of an observed median.** `requests` is how many requests gave
+  `p50Ms`. `p50LowMs` and `p50HighMs` are the 90% interval of that median. A writer that changes
+  `p50Ms` removes the three.
 - **`assumed` as a source in `provenance`.** An import chose the value, because its input does
   not state one. The two other sources are `measured` and `derived`.
 - **`provenance` in `workload`.** It says what the rate rests on.
@@ -63,11 +66,16 @@ No rule is new in 0.3.0, and no rule fires on more or on less.
 - **Service time comes from request work only.** A span that waits for a message does not
   count, and a stream does not count. `untimed` in the result names each service and each span
   that gave no service time, with the reason.
+- **A service time takes one sample for each request.** The sample is the entry span less the
+  time that the calls of the request cover. Before, each span gave a sample, less the sum of its
+  calls. So a request with an internal span gave two samples, and two calls in parallel took
+  their time off twice.
 - **Each figure has three significant digits.**
 - **The result holds a workload.** Its rate is the requests that enter the entry service,
   divided by the time that the spans cover. Its source is `measured`.
 - **Each service and each store gets `observed`.** It is the rate and the latency that the
-  spans show at the node.
+  spans show at the node, with the count of requests behind the median. From 5 requests, it
+  also holds the 90% interval of the median.
 - **A call that a service starts with no request above it is not a request into the
   service.** The fanout of an edge divides by the requests only.
 

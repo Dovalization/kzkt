@@ -67,18 +67,65 @@ const callSpansByDependency = (spans: readonly OtelSpan[]): ReadonlyMap<string, 
  * no usable time. The tail needs as many spans as a measured tail does, for
  * the same reason.
  */
+const MEDIAN_INTERVAL_COVERAGE = 0.9;
+
+/** `log(eˣ + eʸ)`, with no overflow and no underflow. */
+const addLogs = (left: number, right: number): number => {
+  const larger = Math.max(left, right);
+  return larger + Math.log1p(Math.exp(Math.min(left, right) - larger));
+};
+
+/**
+ * The rank `k` of the 90% interval of the median of `count` values, or
+ * undefined when no interval holds the median that often.
+ *
+ * Put the values in order. The `k`-th and the `(count + 1 − k)`-th hold the
+ * median of the system between them unless at most `k − 1` values fall below
+ * it or above it. Each value falls below it with a probability of ½, so the
+ * interval misses with `2 × P(B ≤ k − 1)`, for `B` binomial with `count` and ½.
+ * This is the largest `k` that keeps that at 10% or less. The probabilities go
+ * in logarithms, because `2^−count` is zero in a double from 1,075 values.
+ */
+export const medianIntervalRank = (count: number): number | undefined => {
+  const logTail = Math.log((1 - MEDIAN_INTERVAL_COVERAGE) / 2);
+  const state = { rank: 0, logProbability: -count * Math.LN2, logCumulative: -count * Math.LN2 };
+  while (state.logCumulative <= logTail) {
+    state.logProbability += Math.log((count - state.rank) / (state.rank + 1));
+    state.rank += 1;
+    state.logCumulative = addLogs(state.logCumulative, state.logProbability);
+  }
+  return state.rank === 0 ? undefined : state.rank;
+};
+
+/** The median with its count and, where one exists, its interval. Empty with no usable time. */
+const medianFrom = (sortedDurations: readonly number[]): ObservedFigures => {
+  const p50Ms = quantile(sortedDurations, 0.5);
+  if (p50Ms === undefined || p50Ms <= 0) return {};
+
+  const rank = medianIntervalRank(sortedDurations.length);
+  const lowMs = rank === undefined ? undefined : sortedDurations[rank - 1];
+  const highMs = rank === undefined ? undefined : sortedDurations[sortedDurations.length - rank];
+
+  return {
+    p50Ms: toTraceFigure(p50Ms),
+    ...(lowMs === undefined || highMs === undefined
+      ? {}
+      : { p50LowMs: toTraceFigure(lowMs), p50HighMs: toTraceFigure(highMs) }),
+    requests: sortedDurations.length,
+  };
+};
+
 const figuresFrom = (spans: readonly OtelSpan[], seconds: number | undefined): ObservedFigures => {
   const durations = spans
     .flatMap((span) => (span.durationMs === undefined ? [] : [span.durationMs]))
     .sort((left, right) => left - right);
-  const p50Ms = quantile(durations, 0.5);
   const p99Ms = durations.length >= TAIL_SAMPLE_FLOOR ? quantile(durations, 0.99) : undefined;
 
   return {
     ...(seconds === undefined || seconds <= 0
       ? {}
       : { rps: toTraceFigure(spans.length / seconds) }),
-    ...(p50Ms === undefined || p50Ms <= 0 ? {} : { p50Ms: toTraceFigure(p50Ms) }),
+    ...medianFrom(durations),
     ...(p99Ms === undefined || p99Ms <= 0 ? {} : { p99Ms: toTraceFigure(p99Ms) }),
   };
 };

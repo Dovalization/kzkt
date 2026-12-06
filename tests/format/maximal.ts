@@ -43,7 +43,14 @@ export const MAXIMAL: Design = {
         component: { source: "assumed" },
       },
       // Deliberately not in declaration order, as `params` is not.
-      observed: { p99Ms: 95.9, rps: 8.75, p50Ms: 12.5 },
+      observed: {
+        requests: 240,
+        p99Ms: 95.9,
+        p50HighMs: 13.4,
+        rps: 8.75,
+        p50LowMs: 11.8,
+        p50Ms: 12.5,
+      },
       owners: ["payments", "platform"],
     },
     { id: "alpha", component: "traffic.client", replicas: 1 },

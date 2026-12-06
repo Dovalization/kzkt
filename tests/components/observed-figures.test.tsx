@@ -187,6 +187,26 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     expect(written().node).not.toHaveProperty("observed");
   });
 
+  it("removes the count and the interval of the import when a user types the p50 (T3)", async () => {
+    const user = userEvent.setup();
+    open(design({ rps: 100, p50Ms: 12.5, p50LowMs: 9, p50HighMs: 16, requests: 18 }));
+
+    await user.clear(screen.getByRole("spinbutton", { name: "Observed p50" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Observed p50" }), "14");
+
+    expect(written().node.observed).toEqual({ rps: 100, p50Ms: 14 });
+  });
+
+  it("keeps the count and the interval when a user types the rate or the p99", async () => {
+    const user = userEvent.setup();
+    const imported = { rps: 100, p50Ms: 12.5, p50LowMs: 9, p50HighMs: 16, requests: 18 };
+    open(design(imported));
+
+    await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "80");
+
+    expect(written().node.observed).toEqual({ ...imported, p99Ms: 80 });
+  });
+
   it("does not write a figure that is not above zero", async () => {
     const user = userEvent.setup();
     open();

@@ -32,6 +32,14 @@ const ROWS = [
   { figure: "p99Ms", name: "p99", field: "Observed p99", unit: "ms" },
 ] as const;
 
+/** The count and the interval describe the requests behind the import's p50, so a typed p50 removes them. */
+const withoutRequestsOfP50 = ({
+  requests: _requests,
+  p50LowMs: _p50LowMs,
+  p50HighMs: _p50HighMs,
+  ...figures
+}: ObservedFigures): ObservedFigures => figures;
+
 /** The digits that an import keeps, so the two columns read the same. */
 const toThreeDigits = (value: number): string => Number(value.toPrecision(3)).toString();
 
@@ -139,7 +147,8 @@ function ObservedRow({ nodeId, observed, row, boardFigure, comparison }: Observe
   const write = (next: number | undefined): void => {
     if (next === value) return;
 
-    const { [row.figure]: _replaced, ...others } = observed;
+    const { [row.figure]: _replaced, ...rest } = observed;
+    const others = row.figure === "p50Ms" ? withoutRequestsOfP50(rest) : rest;
     store.getState().dispatch(
       {
         op: "setObserved",
