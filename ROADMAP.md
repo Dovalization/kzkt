@@ -171,6 +171,17 @@ decomposition of phases 19 to 43.
   8. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design with
      no layout opens readable.
 
+- **A proposal that waits for the product owner: the trust in the model** (recorded 2026-12-06).
+  `docs/evidence/scope-model-trust.md` holds nine observations about the model and the import.
+  Each has a reproduction. The last section of the note proposes where each one fits:
+
+  - a referee in the test suite before Phase 56, so that each sign-off has a truth to read
+  - a short phase for the import after Phase 57, which moves no solver number
+  - the second steady state beside the first pass of Phase 56, as a new figure
+  - the wait of a caller in the number pass of Phase 56
+
+  Nothing in this entry is agreed. The order of the list above does not change.
+
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
   choice. The browser check and the work after it found nine defects. All nine are fixed.
