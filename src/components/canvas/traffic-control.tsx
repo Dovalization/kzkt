@@ -11,12 +11,13 @@ import {
 import { Activity, Eye, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/shared/lib/format";
 
 import { useDesignStore } from "./design-provider";
 import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
-import { WorkloadPanel } from "./inspector/workload-panel";
+import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 import { RequestTypeLatencies } from "./request-type-latency";
@@ -67,6 +68,12 @@ export function TrafficControl() {
   const split = simple
     ? `${String(100 - writePercent)}% reads · ${String(writePercent)}% writes`
     : "";
+  const isRateAssumed = workload.provenance?.rps?.source === "assumed";
+  const triggerName = [
+    `Traffic, ${formatFactor(trafficFactor)}`,
+    ...(simple ? [split] : []),
+    ...(isRateAssumed ? ["rate assumed"] : []),
+  ].join(", ");
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -76,7 +83,7 @@ export function TrafficControl() {
             variant="ghost"
             size="sm"
             className="shrink-0 gap-3 font-normal text-muted-foreground"
-            aria-label={`Traffic, ${formatFactor(trafficFactor)}${simple ? `, ${split}` : ""}`}
+            aria-label={triggerName}
           />
         }
       >
@@ -85,6 +92,12 @@ export function TrafficControl() {
           <span className="font-mono text-foreground">
             <LiveFigure width={9}>{formatRps(solution.system.totalRps)} rps</LiveFigure>
           </span>
+          {isRateAssumed && (
+            <span title={ASSUMED_RATE_NOTE} className="flex items-center gap-1 text-xs">
+              <PROVENANCE_ICON.assumed aria-hidden className="size-3.5 shrink-0" />
+              assumed
+            </span>
+          )}
         </span>
         <EntryRates entries={entries} writePercent={simple ? writePercent : undefined} />
       </PopoverTrigger>

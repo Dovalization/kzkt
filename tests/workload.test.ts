@@ -7,6 +7,7 @@ import {
   toSegmentEntryRates,
   toSegmentKinds,
   toSimpleWorkload,
+  withoutRpsSource,
   withRps,
 } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -250,5 +251,23 @@ describe("withRps", () => {
 
   it("changes the rate of a workload that has no entry", () => {
     expect(withRps(createDefaultWorkload("client"), 10).rps).toBe(10);
+  });
+});
+
+describe("withoutRpsSource", () => {
+  const assumed: WorkloadInput = {
+    ...createDefaultWorkload("client"),
+    rps: 200,
+    provenance: { rps: { source: "assumed" } },
+  };
+
+  it("removes the entry and keeps the rate, for a user who confirms it", () => {
+    expect(withoutRpsSource(assumed)).toEqual({ ...createDefaultWorkload("client"), rps: 200 });
+  });
+
+  it("is the same workload when the rate has no entry", () => {
+    const stated = createDefaultWorkload("client");
+
+    expect(withoutRpsSource(stated)).toBe(stated);
   });
 });

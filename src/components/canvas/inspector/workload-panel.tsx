@@ -1,7 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 
-import { readWriteSegmentsFrom, toSimpleWorkload } from "kzkt/simulation/workload";
+import {
+  readWriteSegmentsFrom,
+  toSimpleWorkload,
+  withoutRpsSource,
+  withRps,
+} from "kzkt/simulation/workload";
 import { ChevronDown, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +20,7 @@ import { components } from "../registry";
 import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
+import { FigureSourceMenu } from "./figure-source";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 import { SegmentKindIcon } from "./segment-kind-icon";
 
@@ -61,6 +67,10 @@ interface HeadlineRpsFieldProps {
   workload: WorkloadInput;
   onCommit: (next: WorkloadInput) => void;
 }
+
+/** Why a rate has the mark, and what removes it. The header says the same on hover. */
+export const ASSUMED_RATE_NOTE =
+  "The import chose this rate. A manifest states none. Type the rate of your system.";
 
 const RATE_OPTIONS = [
   { value: "share", label: "Share of rps" },
@@ -241,19 +251,36 @@ export function WorkloadPanel() {
  * same order.
  */
 function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
+  const fieldId = useId();
   const resolved = typeof workload.rps === "number" ? workload.rps : 0;
   const { text, setText } = useTextBuffer(String(resolved));
+  const source = workload.provenance?.rps?.source;
 
   const handleChange = (raw: string): void => {
     setText(raw);
     const parsed = Number(raw);
-    if (raw !== "" && !Number.isNaN(parsed)) onCommit({ ...workload, rps: parsed });
+    if (raw !== "" && !Number.isNaN(parsed)) onCommit(withRps(workload, parsed));
+  };
+
+  const confirm = (): void => {
+    onCommit(withoutRpsSource(workload));
   };
 
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Headline rps</span>
+    <div className="flex flex-col gap-1">
+      <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
+        <label htmlFor={fieldId}>Headline rps</label>
+        {source && (
+          <FigureSourceMenu
+            figure="Headline rps"
+            source={source}
+            offered={["stated"]}
+            onChoose={confirm}
+          />
+        )}
+      </span>
       <Input
+        id={fieldId}
         type="number"
         className="font-mono"
         min={0}
@@ -263,10 +290,13 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
           handleChange(event.target.value);
         }}
       />
+      {source === "assumed" && (
+        <span className="text-sm text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
+      )}
       <span className="text-sm text-muted-foreground-subtle">
         What the slider multiplies. Share-based segments scale with it; fixed ones do not.
       </span>
-    </label>
+    </div>
   );
 }
 

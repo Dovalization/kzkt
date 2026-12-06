@@ -253,22 +253,19 @@ export function createDefaultWorkload(sourceNodeId: string): WorkloadInput {
   };
 }
 
-/**
- * The workload at a different rate. The rate is then the user's, so the entry
- * that names its source goes. ADR-040
- */
-export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput => {
-  if (rps === workload.rps) return workload;
+/** The workload with no entry for the source of its rate: the rate is then the user's. ADR-040 */
+export const withoutRpsSource = (workload: WorkloadInput): WorkloadInput => {
+  if (workload.provenance?.rps === undefined) return workload;
 
   const { provenance, ...unmarked } = workload;
-  const kept = Object.entries(provenance ?? {}).filter(([field]) => field !== "rps");
+  const kept = Object.entries(provenance).filter(([field]) => field !== "rps");
 
-  return {
-    ...unmarked,
-    rps,
-    ...(kept.length > 0 ? { provenance: Object.fromEntries(kept) } : {}),
-  };
+  return kept.length > 0 ? { ...unmarked, provenance: Object.fromEntries(kept) } : unmarked;
 };
+
+/** The workload at a different rate, which the user then chose. */
+export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput =>
+  rps === workload.rps ? workload : { ...withoutRpsSource(workload), rps };
 
 /** A workload's read/write split, when its segments reduce to exactly that. */
 export interface SimpleWorkload {

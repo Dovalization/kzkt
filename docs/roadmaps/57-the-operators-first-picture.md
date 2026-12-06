@@ -199,7 +199,7 @@ behind them.
 | 3    | A60, A14: each figure shows its source, with a control that returns it to its default  | done   |
 | 4    | A54: a command and a control change the component of a node                            | done   |
 | 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark | done   |
-| 6    | A50: one front door, and an assumed rate that the design holds                         |        |
+| 6    | A50: one front door, and an assumed rate that the design holds                         | done   |
 | 7    | A51: the preview lists each object and each span that the import left out              |        |
 | 8    | A57: a message through a broker is asynchronous, in the direction of the message       |        |
 | 9    | A56, A58: service time from request work only, to three significant digits             |        |
@@ -282,3 +282,20 @@ behind them.
 - **A screenshot of the board from headless Chromium has a white band.** The band is as high
   as the Issues panel, and it was there before this phase changed the board. Step 11 examines
   it in a browser with a window.
+- **"Holds" is the test of the headroom.** Each node is idle or healthy at 1×. The failure
+  rate that each component declares stays, so the demo reads 0.3% errors at a rate that
+  holds. The rate ladder starts at 2,000 rps and each step is approximately half of the one
+  before.
+- **The manifest fixture holds at 1,000 rps.** The p99 is 184 ms. At the old 2,000 rps the
+  same design read 54.6% errors.
+- **`importManifests` takes the registry as an optional argument, as `importTraces` does.**
+  With no registry it gives no workload, and the form attaches the default.
+- **A workload behind a Service of type `LoadBalancer` or `NodePort` has a caller.** That
+  matters for decision 12 as well as for decision 10.
+- **When each workload has a caller, the import still chooses one front door.** It takes the
+  workload that reaches the most workloads, from all of them.
+- **A store that nothing names has no edge.** `opensearch` of the fixture is on the board and
+  idle. Before this step the client sent it the full rate.
+- **The word beside "Headline rps" is the same menu as for a figure.** "Stated" confirms the
+  rate and changes no value. The header shows the mark only, and the panel shows the
+  sentence. A change to the split of reads and writes keeps the mark.

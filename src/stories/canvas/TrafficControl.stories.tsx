@@ -1,7 +1,10 @@
+import { expect } from "storybook/test";
+
 import { TrafficControl } from "@/components/canvas/traffic-control";
 
 import { canvasHarness, designScene, scenarioScene } from "./harness";
 
+import type { CanvasScene } from "@/app/scenes";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -46,4 +49,38 @@ export const PinnedByAScenario: Story = {
 /** Closed, which is how it sits in the traffic bar most of the time. */
 export const Closed: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
+};
+
+const importedScene = (): CanvasScene => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("the story scene should be a design");
+
+  const workload = scene.design.workload;
+  if (!workload) throw new Error("the story scene should carry a workload");
+
+  return {
+    ...scene,
+    design: {
+      ...scene.design,
+      workload: { ...workload, provenance: { rps: { source: "assumed" } } },
+    },
+  };
+};
+
+/**
+ * A rate that an import chose.
+ *
+ * A manifest states no rate, so the import takes the highest rate at which
+ * each node keeps up. The bar says so beside the figure, and the panel says
+ * what to do. A typed rate removes the mark, and so does the word, which is a
+ * menu that confirms the rate.
+ */
+export const AnAssumedRate: Story = {
+  decorators: [canvasHarness({ scene: importedScene() })],
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: /^traffic,/i });
+    await expect(trigger).toHaveTextContent("assumed");
+
+    await userEvent.click(trigger);
+  },
 };
