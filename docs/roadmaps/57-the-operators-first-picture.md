@@ -381,10 +381,17 @@ behind them.
   observed figure has.
 - **A rate below 10 rps shows two significant figures.** The header showed `2 rps` for the
   measured 1.72. `formatRps` kept two figures only below 1 rps. A whole number stays as it is.
-- **On the trace fixture, the board has the observed rate at 7 of 10 nodes.** The three
+- **On the trace fixture, the board has the observed rate at 8 of 11 nodes.** The three
   others get traffic that does not go through the front door. The browser calls
   `image-provider` and `telemetry-docs`, and services call `flagd` with no request above
   the call. The table shows each difference, which is its function.
-- **`valkey-cart` shows 0.1 rps on the board and 0.125 rps observed.** `cart` makes one call
-  to `flagd` with no request above it. The import counted that call as a request into
-  `cart`, so the fanout to the cache was 4 ÷ 5. The step after this one corrects the count.
+- **A call that a service starts is not a request into the service.** `cart` served four
+  requests and made one call to `flagd` with no request above it. The import counted five
+  requests, so the fanout to the cache was 4 ÷ 5. The board gave `valkey-cart` 0.1 rps, and
+  the spans show 0.125. The table found this.
+- **A client span or a producer span with no parent does not count as a request.** A service
+  that no request enters is the exception: its own calls are its count. The fanout of
+  `cart` to the cache is now 1, and the board gives the cache 0.125 rps.
+- **The fanout of `frontend-web` to `frontend-proxy` moved from 0.923 to 12.** The browser
+  has one `documentLoad` span and 12 calls. No traffic reaches `frontend-web` on the board,
+  so no rate moved.

@@ -112,8 +112,10 @@ interface DependencyTally {
  * That denominator is never missing: a span naming a dependency belongs to some
  * service, and `spanInvocationCounts` counts either that span or whichever one
  * its same-service parent chain grounds out at — a finite chain ending at a
- * root, unresolvable, or cross-service parent, each of which counts as an
- * invocation. So the calling service always has one before the edge can exist.
+ * root, unresolvable, or cross-service parent. Each of those is an entry or a
+ * call that the service starts on its own, and a service with no entry takes
+ * the count of its own calls. So the calling service always has a count before
+ * the edge can exist.
  *
  * A message has a direction, and the kind of its span gives it: a producer
  * span is an edge to the destination, a consumer span is an edge from it. When

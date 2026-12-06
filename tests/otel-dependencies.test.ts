@@ -108,6 +108,21 @@ describe("inferDependencies", () => {
     ]);
   });
 
+  it("does not divide by a call that the service starts with no request above it", () => {
+    const REDIS = { "db.system": "redis", "server.address": "valkey-cart" };
+    const spans = [
+      span("serve-1", "cart"),
+      span("serve-2", "cart"),
+      span("get-1", "cart", "serve-1", REDIS, "client"),
+      span("get-2", "cart", "serve-2", REDIS, "client"),
+      span("own-call", "cart", undefined, {}, "client"),
+    ];
+
+    expect(inferDependencies(spans).edges).toEqual([
+      { from: "cart", to: "redis:valkey-cart", mode: "sync", fanout: 1 },
+    ]);
+  });
+
   it("reports an unrecognized system rather than placing a node for it", () => {
     const spans = [
       span("root", "checkout"),

@@ -685,4 +685,24 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     expect(nodeByLabel(design, "valkey-cart")?.observed?.p50Ms).toBeGreaterThan(0);
     expect(nodeByLabel(design, "accounting")).not.toHaveProperty("observed");
   });
+
+  it("on the traces of the demo, the board gives the cache the rate that the spans show", () => {
+    const { design, workload } = importTraces(
+      createIdFactory(),
+      gunzipSync(readFileSync("tests/journeys/fixtures/otel-demo-traces.jsonl.gz")).toString(),
+      COMPONENTS,
+    );
+    if (!workload) throw new Error("the fixture should give a workload");
+
+    const solution = solve(
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+    const cache = nodeByLabel(design, "valkey-cart");
+
+    // `cart` makes one call to `flagd` with no request above it. That call is not a request
+    // into `cart`, so it must not make the four calls to the cache four of five.
+    expect(cache?.observed?.rps).toBe(0.125);
+    expect(solution.nodes[cache?.id ?? ""]?.offeredRps).toBeCloseTo(0.125, 3);
+  });
 });

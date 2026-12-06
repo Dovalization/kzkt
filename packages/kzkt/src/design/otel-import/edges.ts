@@ -62,21 +62,40 @@ const namesKnownBroker = (span: OtelSpan): boolean => {
 };
 
 /**
+ * A call or a message that the service starts with no request above it: a
+ * timer, a poll, a flag lookup at startup.
+ */
+const startsOwnCall = (span: OtelSpan): boolean =>
+  span.parentSpanId === undefined && (span.kind === "client" || span.kind === "producer");
+
+/**
  * How many times each service was entered from outside itself. A root span
  * counts the same as one whose parent is in another service, since both mean
  * the call arrived from outside. An internal span is a sub-operation rather
  * than a fresh call, and counts for neither an edge nor an invocation.
+ *
+ * A call that the service starts on its own is not an entry, so it does not
+ * count. `cart` of the OpenTelemetry demo served four requests and made one
+ * such call to `flagd`. The count was five, so its four calls to the cache
+ * read as a fanout of 0.8, and the board gave the cache 0.1 rps against an
+ * observed 0.125.
+ *
+ * A service that no request enters is the exception. Its own calls are all
+ * that it does, so they are its count.
  */
 export function spanInvocationCounts(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
   const spanById = toSpanById(spans);
-  const counts = new Map<string, number>();
+  const entries = new Map<string, number>();
+  const ownCalls = new Map<string, number>();
 
   spans.forEach((span) => {
     if (hasSameServiceParent(span, spanById)) return;
+
+    const counts = startsOwnCall(span) ? ownCalls : entries;
     counts.set(span.serviceName, (counts.get(span.serviceName) ?? 0) + 1);
   });
 
-  return counts;
+  return new Map([...ownCalls, ...entries]);
 }
 
 /**
@@ -118,9 +137,10 @@ export function entryServiceName(spans: readonly OtelSpan[]): string | undefined
  * That parent span is itself one of `spans`, so it was itself walked by
  * `spanInvocationCounts` — and any chain of same-service parents is finite and
  * can only end at a span with no parent, an unresolvable one, or a
- * cross-service one, every one of which counts as an invocation of `from`.
- * So `from` always has at least one counted invocation by the time a pair
- * naming it as caller exists at all.
+ * cross-service one. Each of those is an entry into `from` or a call that
+ * `from` starts on its own, and `spanInvocationCounts` gives a service with no
+ * entry the count of its own calls. So `from` always has a count of at least
+ * one by the time a pair naming it as caller exists at all.
  *
  * A producer span with a consumer span as its child is a message. When one of
  * the two names a broker that the import knows, `inferDependencies` makes the

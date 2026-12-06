@@ -140,6 +140,57 @@ describe("spanInvocationCounts", () => {
 
     expect(spanInvocationCounts(spans).get("checkout")).toBe(1);
   });
+
+  /** `cart` of the demo: four requests, and one call to `flagd` with no request above it. */
+  const CART = [
+    span("frontend-1", "frontend"),
+    span("frontend-2", "frontend"),
+    span("serve-1", "cart", "frontend-1"),
+    span("serve-2", "cart", "frontend-1"),
+    span("serve-3", "cart", "frontend-2"),
+    span("serve-4", "cart", "frontend-2"),
+    span("own-call", "cart", undefined, {}, "client"),
+    span("flagd-serve", "flagd", "own-call"),
+  ];
+
+  it("does not count a call that a service starts with no request above it", () => {
+    expect(spanInvocationCounts(CART).get("cart")).toBe(4);
+  });
+
+  it("does not count a message that a service publishes with no request above it", () => {
+    const spans = [span("serve", "cart"), span("publish", "cart", undefined, {}, "producer")];
+
+    expect(spanInvocationCounts(spans).get("cart")).toBe(1);
+  });
+
+  it("counts the calls of a service that no request enters, because they are all that it does", () => {
+    const spans = [
+      span("call-1", "load-generator", undefined, {}, "client"),
+      span("call-2", "load-generator", undefined, {}, "client"),
+      span("serve-1", "frontend", "call-1"),
+      span("serve-2", "frontend", "call-2"),
+    ];
+
+    expect(spanInvocationCounts(spans).get("load-generator")).toBe(2);
+    expect(inferEdges(spans)).toEqual([
+      { from: "load-generator", to: "frontend", fanout: 1, mode: "sync" },
+    ]);
+  });
+
+  it("still counts a client span that a different service is above", () => {
+    const spans = [span("root", "frontend"), span("relay", "cart", "root", {}, "client")];
+
+    expect(spanInvocationCounts(spans).get("cart")).toBe(1);
+  });
+
+  it("divides the calls of a service by its requests, and not by its requests and own calls", () => {
+    expect(inferEdges(CART)).toContainEqual({
+      from: "cart",
+      to: "flagd",
+      fanout: 0.25,
+      mode: "sync",
+    });
+  });
 });
 
 describe("entryServiceName", () => {
