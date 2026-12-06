@@ -98,7 +98,7 @@ export const medianIntervalRank = (count: number): number | undefined => {
 };
 
 /** The median with its count and, where one exists, its interval. Empty with no usable time. */
-const medianFrom = (sortedDurations: readonly number[]): ObservedFigures => {
+const toObservedMedian = (sortedDurations: readonly number[]): ObservedFigures => {
   const p50Ms = quantile(sortedDurations, 0.5);
   if (p50Ms === undefined || p50Ms <= 0) return {};
 
@@ -115,7 +115,10 @@ const medianFrom = (sortedDurations: readonly number[]): ObservedFigures => {
   };
 };
 
-const figuresFrom = (spans: readonly OtelSpan[], seconds: number | undefined): ObservedFigures => {
+const toObservedFigures = (
+  spans: readonly OtelSpan[],
+  seconds: number | undefined,
+): ObservedFigures => {
   const durations = spans
     .flatMap((span) => (span.durationMs === undefined ? [] : [span.durationMs]))
     .sort((left, right) => left - right);
@@ -125,7 +128,7 @@ const figuresFrom = (spans: readonly OtelSpan[], seconds: number | undefined): O
     ...(seconds === undefined || seconds <= 0
       ? {}
       : { rps: toTraceFigure(spans.length / seconds) }),
-    ...medianFrom(durations),
+    ...toObservedMedian(durations),
     ...(p99Ms === undefined || p99Ms <= 0 ? {} : { p99Ms: toTraceFigure(p99Ms) }),
   };
 };
@@ -142,7 +145,7 @@ export const observedFigures = (
   return new Map(
     [...entrySpansByService(spans), ...callSpansByDependency(spans)].map(([name, entered]) => [
       name,
-      figuresFrom(entered, seconds),
+      toObservedFigures(entered, seconds),
     ]),
   );
 };

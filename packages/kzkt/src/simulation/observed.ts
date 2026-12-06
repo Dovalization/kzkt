@@ -35,7 +35,7 @@ export type ObservedComparison =
   /** The board's p50 is inside the 90% interval of the observed median. */
   | { kind: "insideInterval" };
 
-const fractionFrom = (boardFigure: number, observedFigure: number): number =>
+const relativeDifference = (boardFigure: number, observedFigure: number): number =>
   (boardFigure - observedFigure) / observedFigure;
 
 /**
@@ -56,14 +56,14 @@ export const compareObserved = (
 ): Partial<Record<ComparedFigure, ObservedComparison>> => {
   const hasRate = observed.rps !== undefined && observed.rps > 0;
   const rateFraction =
-    observed.rps !== undefined && hasRate ? fractionFrom(board.offeredRps, observed.rps) : 0;
+    observed.rps !== undefined && hasRate ? relativeDifference(board.offeredRps, observed.rps) : 0;
 
   const latency = (observedMs: number, boardMs: number): ObservedComparison => {
     if (!hasRate || observedMs <= 0) return { kind: "noRate" };
     if (Math.abs(rateFraction) > RATE_AGREEMENT) {
       return { kind: "otherRate", factor: rateFraction + 1 };
     }
-    return { kind: "difference", fraction: fractionFrom(boardMs, observedMs) };
+    return { kind: "difference", fraction: relativeDifference(boardMs, observedMs) };
   };
 
   const median = (observedMs: number, boardMs: number): ObservedComparison => {
