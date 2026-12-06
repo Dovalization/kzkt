@@ -164,9 +164,11 @@ decomposition of phases 19 to 43.
      `MODEL.md` gets a table of the error that it measures. The trace import takes the own work of
      a request (T2). Each observed figure holds its count of requests, and the inspector says when
      the count is small (T3). No solver number moves.
-  5. **Phase 56 — components behave like the product they name** (XL). Six solver changes in two
-     passes, each with the product owner's sign-off on its numbers. The thread-pool ceiling goes
-     first. On 2026-12-06 the product owner added the observations of
+  5. **Phase 56 — components behave like the product they name** (XL). _(**Started 2026-12-06**,
+     `docs/roadmaps/56-components-behave-like-the-product-they-name.md`. Step 0 is the record: an
+     investigation of the ceiling, and three decisions for the product owner.)_ Six solver changes
+     in two passes, each with the product owner's sign-off on its numbers. The thread-pool ceiling
+     goes first. On 2026-12-06 the product owner added the observations of
      `docs/evidence/scope-model-trust.md` to it:
      - The first pass also reports up to which rate a design recovers by itself (T7). It is a new
        figure, and no figure moves. The figure states that it assumes clients that do not wait for

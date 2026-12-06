@@ -1,0 +1,336 @@
+# Phase 56 — components behave like the product they name
+
+**Status:** started 2026-12-06. Step 0 is this record. The solver does not change until the
+product owner takes decisions 1 to 3 below.
+
+**Goal:** a setting on a component does in the model what its help says, and what the product of
+that name does. The first pass makes a full thread pool a limit on what a node serves. The second
+pass moves the numbers of the corpus one time.
+
+## Why now
+
+The product audit found settings that say more than the model does
+(`docs/evidence/scope-product-audit.md`, A1 to A10, A13, A21 and A62). The review of 2026-09-14
+made six solver changes of them, in two passes. On 2026-12-06 the product owner added the
+observations of `docs/evidence/scope-model-trust.md` to the phase.
+
+Phase 57.5 closed on the same day. It gave each sign-off its instrument: the referee, and the
+error table in `MODEL.md` §9. So this phase is the next one in `ROADMAP.md`.
+
+## What the phase holds
+
+| Pass | Work                                                                               | Observations     | Solver numbers move |
+| ---- | ---------------------------------------------------------------------------------- | ---------------- | ------------------- |
+| 1    | A full thread pool limits what a node serves                                       | A2, A3, A4, T9   | Yes                 |
+| 1    | Throughput and error rate are settings on each component                           | A1               | No                  |
+| 1    | The service-time field accepts the range of the solver                             | A62              | No                  |
+| 1    | The edge inspector offers `awaited`, the circuit breaker and the fallback          | A13              | No                  |
+| 1    | The board reports up to which rate a design recovers by itself                     | T7               | No, a new figure    |
+| 2    | Stream partitions limit the consumers, and the partitioning strategy sets the skew | A5, A9           | Yes                 |
+| 2    | A full queue refuses the overflow and adds its wait                                | A8               | Yes                 |
+| 2    | Each component names its own unit for a replica                                    | A6, A7, A10, A21 | Yes                 |
+| 2    | A call that a share of the requests makes is a share, and calls in sequence add    | T1, T4, T5       | Yes                 |
+| 2    | The stop rule holds a slow loop until it settles                                   | T8               | Yes                 |
+
+A chain keeps adding the quantiles of its nodes (T6). `MODEL.md` §7 already states it, from Phase
+57.5.
+
+This record plans the first pass. The second pass gets its own investigation and its own decisions
+in this file, when it starts.
+
+## Four words that this record uses
+
+- **Thread pool.** The `concurrency` of a node, times its replicas. It is the threads of a
+  service, or the connections of a store or of a proxy.
+- **Queue.** The queue in front of the thread pool: `queueDepth`, times the replicas.
+- **Hold.** The time that a request has a thread: the wait for a server, its own work, and the
+  wait on its calls.
+- **Places.** The threads and the queue together.
+
+## What the investigation found, before the first change
+
+The probe is `docs/evidence/testbeds/concurrency-ceiling/census.ts`. It reads the unchanged
+solver, and it runs the referee beside three closed forms. It asserts nothing.
+
+**The model already counts the requests that a node holds.** `inFlightAcrossSegments` in
+`node-state.ts` multiplies the served rate by the mean latency, which is Little's law (`MODEL.md`
+§1.6). The solver compares the count with the thread pool. Today the result is the `queueing`
+status and the backlog figure, and nothing else (§1.3). The ceiling makes the same count a limit.
+
+**In one round, the solver computes the served rates before the latencies.** `advanceRound` in
+`graph.ts` calls `servedRates` first. So a ceiling that reads a latency reads the latency of the
+round before, as a loop already does for its wait.
+
+**On registry figures, the own work of a component does not fill its thread pool.** The registry
+refuses a component whose concurrency is below its rate times its p50 (`MODEL.md` §1.1). The table
+gives how many times its own work a request can hold a thread before the thread pool is full at
+the full rate. The other ten components that state a rate have 22 times or more.
+
+| Component    | Rate for each replica | Mean own work | Concurrency | A thread pool fills at a hold of |
+| ------------ | --------------------- | ------------- | ----------- | -------------------------------- |
+| Worker       | 500 rps               | 61.2 ms       | 64          | 128 ms, 2.1 times its own work   |
+| App Server   | 3,000 rps             | 14.1 ms       | 128         | 42.7 ms, 3.0 times               |
+| Search Index | 2,000 rps             | 20.2 ms       | 128         | 64.0 ms, 3.2 times               |
+| Vector Store | 1,500 rps             | 13.5 ms       | 64          | 42.7 ms, 3.2 times               |
+| SQL Store    | 4,000 rps             | 7.77 ms       | 128         | 32.0 ms, 4.1 times               |
+| NoSQL Store  | 12,000 rps            | 4.04 ms       | 256         | 21.3 ms, 5.3 times               |
+
+So the ceiling binds in two cases only. In the first, a request waits on a call. In the second, a
+user states a longer service time, which is A2. For an App Server with a stated own work of 120
+ms, 128 threads over 120 ms is approximately 1,070 rps for each replica.
+
+**In the corpus, no thread pool is full at 1×.** The probe solved the ten designs that the product
+ships, at the nine rungs. That is 540 solved nodes that state a rate and a concurrency. In 88 of
+them, the node holds more requests in its threads than it has threads. The ratio goes from 1.01 to
+10.53.
+
+| Design                      | First rung with a full thread pool |
+| --------------------------- | ---------------------------------- |
+| `filler`                    | 2×                                 |
+| `ingest.write-path`         | 3×                                 |
+| `region.split`              | 3×                                 |
+| `checkout-sync`             | 3×                                 |
+| `checkout-queued`           | 3×                                 |
+| `home-feed-fan-out-on-read` | 4×                                 |
+| `checkout.fan-out`          | 6×                                 |
+| `feed.read-path`            | 8×                                 |
+| `collab.live-room`          | none                               |
+| `timeline.fan-out`          | none                               |
+
+- 63 of the 88 are an App Server and 18 are a Worker. 3 are a Load Balancer, 2 are an API Gateway
+  and 2 are a mesh sidecar. None is a store.
+- In 60 of the 88, the board says today that the node serves each request.
+- The count reads the state of today. After the change, a caller that refuses sends less to the
+  nodes behind it. So the count says where the ceiling starts to bind, and it does not give the
+  result.
+
+**Today's count includes the wait in the queue, and a request in the queue has no thread.** In 58
+more solved nodes, the count is above the thread pool only because the latency holds the wait of a
+full queue. Each of the 58 is a node above its own rate. The registry note of the App Server says
+that its queue is the socket accept queue: a request waits there before a worker takes it. The
+referee has the queue in front of the thread pool too. So the hold of the ceiling does not include
+the wait in the queue.
+
+**A full thread pool behind a slow call: a closed form agrees with the referee.** `held-slots` is
+an App Server with 128 threads that calls a service that takes 1 s, at 500 rps. The closed form is
+the thread pool over the mean hold, and a full queue in front that drains at that rate.
+
+| Figure   | Referee   | Board today | Closed form |
+| -------- | --------- | ----------- | ----------- |
+| Answered | 113.8 rps | 499.5 rps   | 120.7 rps   |
+| Errors   | 76.80%    | 0.10%       | 75.86%      |
+| p50      | 5,241 ms  | 1,012 ms    | 5,249 ms    |
+| p99      | 6,233 ms  | 2,045 ms    | 6,282 ms    |
+
+The closed form is 6% above the referee on the answered rate, and the referee causes most of that
+difference. The referee counts an answer only when the request arrives in the measured 90 s and
+its answer comes before the run ends. At the end of the run, the 640 places of the App Server are
+full. Those 640 requests are 5.9% of the 10,242 answers and the 640 together.
+
+**A caller in front of a store at its rate: the caller refuses, and the store refuses nothing.**
+One App Server calls one Search Index, which serves 2,000 rps. The call has no timeout and no
+retry. The table is for 2,400 rps at the entry. The probe also ran 2,100 rps and 2,800 rps, and
+the differences are the same size.
+
+| Figure                 | Referee   | Board today | Closed form |
+| ---------------------- | --------- | ----------- | ----------- |
+| The App Server answers | 1,963 rps | 1,799 rps   | 2,000 rps   |
+| Errors at the entry    | 18.0%     | 25.1%       | 16.7%       |
+| p50 at the entry       | 318 ms    | 539 ms      | 320 ms      |
+| The store is offered   | 1,979 rps | 2,400 rps   | 2,000 rps   |
+| The store refuses      | 0.0%      | 25.0%       | 0.0%        |
+
+- In the referee, the 128 threads of the App Server all wait on the store. A new request waits in
+  the queue of the App Server, and the App Server refuses it when that queue is full. The store
+  gets only what 128 threads can send, so the queue of the store does not fill.
+- The board of today sends each request to the store. The store refuses 25.0%, and its full queue
+  adds 512 ms. The p50 at the entry is then 70% above the referee.
+- The closed form holds the store at its rate. The thread pool of the App Server is full, so the
+  App Server answers at that rate. A request is in the App Server for its 640 places over that
+  rate.
+
+**The two closed forms are one law.** A full thread pool holds as many requests as it has threads.
+So the threads are equal to the served rate times the hold, which is Little's law again. Behind
+the slow call, the hold is known, and the law gives the rate. In front of the store at its rate,
+the rate is known, and the law gives the hold.
+
+**A node above its own rate: its thread pool fills too, and the board does not count that wait.**
+The probe offered one component 120% of its rate, with no calls.
+
+| Component    | Referee: answered | Referee: p50 | Board: answered | Board: p50 | Places over the rate |
+| ------------ | ----------------- | ------------ | --------------- | ---------- | -------------------- |
+| App Server   | 2,957 rps         | 212 ms       | 2,849 rps       | 183 ms     | 213 ms               |
+| SQL Store    | 3,970 rps         | 159 ms       | 3,600 rps       | 134 ms     | 160 ms               |
+| Search Index | 1,946 rps         | 578 ms       | 1,800 rps       | 527 ms     | 576 ms               |
+| NoSQL Store  | 11,856 rps        | 107 ms       | 10,799 rps      | 88 ms      | 107 ms               |
+
+- The p50 of the board is 9% to 18% below the referee. That is the direction that is not safe. The
+  board adds the wait of the queue to the own work. In the referee, the requests that wait for a
+  server also fill the thread pool.
+- `MODEL.md` §7 has this limitation as "`queueDepth` is read as two different queues", and nothing
+  measured it until now.
+- The places over the rate agree with the referee within 1%.
+- The answered rate of the board is 4% to 9% below the referee. That difference is the shed
+  threshold (`MODEL.md` §2.4): the board refuses above 90% to 95% of the rate, and the referee has
+  no shed threshold.
+
+**The ceiling does not remove the second steady state of T7.** In the storm of the `stall` design,
+each request of the App Server makes 3 attempts of 40 ms and does 14 ms of own work. So a request
+holds a thread for approximately 134 ms. At 2,000 rps that is 268 threads of 512. The thread pool
+fills at approximately 3,800 rps, and T7 found the second state from 1,400 rps to 3,400 rps. This
+is arithmetic on the stated design, and not a run. The figure of T7 stays necessary.
+
+**The fixed point gets a step, and the damping of today cannot settle there.** Take the App Server
+in front of the Search Index. When the store is above its rate, its full queue takes the hold of
+the App Server to approximately 550 ms in total. The ceiling of the App Server is then
+approximately 230 rps. At 230 rps the store has room, the wait goes, and the ceiling goes above
+the offered rate. The answer is on the step between the two, where the store is exactly at its
+rate.
+
+The damping in `graph.ts` halves its step down to one eighth and no further. The stop rule wants a
+change below 0.01%. So a ceiling that reads the latency of the round before moves between the two
+sides of the step and does not stop. The change needs a search that closes on the step, and
+Little's law for the hold there.
+
+The investigation did not build the ceiling. So this paragraph is a reading of the code and of one
+design, and not a measurement. The review of 2026-09-14 named the risk: "the solve must still
+converge".
+
+**The referee has three defects, and one of them moves a row of today.**
+
+- `error-rows.ts` computes the answered rate of the board as the served rate times the share with
+  no error. The error share already holds each refusal, so the formula counts an entry that
+  refuses two times. For the App Server at 3,600 rps it gives 2,255 rps, and the board answers
+  2,849 rps. No entry in the table refuses today. With the ceiling, the entry of `held-slots`
+  does.
+- The referee gives a fleet one queue of `queueDepth` places. The board gives a fleet `queueDepth`
+  places for each replica. Three designs in the table have a fleet, and step 1 checks that none of
+  them fills its queue.
+- The referee counts an answer by the arrival of its request, as the `held-slots` paragraph above
+  shows. A count by the time of the answer gives 120.9 rps. The row of `held-slots` then moves
+  from +339% to approximately +313% on the answered rate, and by approximately 1.1 points on the
+  errors. No other design in the table has a latency that is long against its run.
+
+## Decisions
+
+The review of 2026-09-14 already decided that concurrency over latency becomes a ceiling for each
+component. The three decisions below say how. Each one changes numbers, so each one is for the
+product owner.
+
+### Decision 1: one law for each node that refuses
+
+**The law.** When a node refuses requests, each of its places is full. The node serves at the
+lower of two rates: its own rate, and its thread pool over the hold. A request that the node
+answers is in the node for its places over that rate.
+
+- **Option A, recommended: the law applies to each node that refuses, for either limit.** It
+  repairs the three cases that the investigation measured. Behind a slow call, the p50 moves from
+  81% low to within 1%. In front of a store at its rate, the p50 moves from 70% high to within 3%.
+  Above its own rate, the p50 moves from 9% to 18% low to within 1%.
+- **Option B: the law applies only where the thread pool fills before the rate.** Fewer numbers
+  move. A node above its own rate keeps a p50 that is 9% to 18% low. The latency also steps where
+  one limit replaces the other. For an App Server the step is 29 ms: 128 threads over 3,000 rps,
+  less 14 ms of own work.
+
+Two results come from either option, and the product owner sees them before the sign-off:
+
+- **The loss moves from a store to its caller.** When a store is at its rate and its caller has
+  fewer places than the store, the caller refuses and the store does not. The board shows the
+  errors on the caller. So the card of the caller must name the node that it waits on, or a user
+  adds replicas to the wrong node.
+- **A stated service time lowers the ceiling as a thread pool does (A2).** It does not lower the
+  ceiling as a CPU does. No setting states a count of cores, so that case stays a limitation in
+  `MODEL.md` §7.
+
+### Decision 2: the shed threshold stays on the rate
+
+- **Option A, recommended: a thread pool is full at 100% of its threads.** `shedAbove` keeps its
+  one meaning: the share of its rate where a component starts to refuse. For `held-slots`, the
+  closed form at 100% gives 120.7 rps. The referee gives 120.9 rps when the 640 requests in its
+  places count.
+- **Option B: `shedAbove` also applies to the thread pool.** One rule covers the two limits. An
+  App Server then answers 5% less from a full thread pool, which is 114.7 rps for `held-slots`.
+
+With either option, the board answers 4% to 9% less than the referee at a node above its rate.
+That is the stated choice of `MODEL.md` §2.4, and it stays. `MODEL.md` §9.1 gets it as an
+assumption of the referee, so each sign-off reads the answered rate with it.
+
+### Decision 3: `queueing` keeps its one cause
+
+Today `queueing` means that the thread pool is full and that the node still serves each request.
+The legend word is "Waiting". With the ceiling, a full thread pool refuses, so that state no
+longer exists.
+
+- **Option A, recommended: `queueing` stays the status of a full thread pool.** The three statuses
+  keep one cause each: `saturated` and `shedding` for the rate, `queueing` for the thread pool. A
+  user repairs the two causes in different ways, and the status tells them apart from a distance.
+  The legend word and the level of the badge change, because the status now comes with loss. Step
+  3 offers the words. No rule changes its match.
+- **Option B: a full thread pool reads `saturated`.** The status says the result, and the words on
+  the card say which limit. `queueing` then has no condition and leaves the status list. The rules
+  that match it change, and the legend loses a row.
+
+Where the rate and the thread pool are full together, the status of the rate wins, as it does
+today.
+
+### Decisions that wait for their step
+
+- The legend word and the meaning of `queueing`, with previews (step 3).
+- The names and the help of the new settings (step 4). The recommendation today is no setting for
+  a hard limit: a provider is a node with one replica and a stated throughput.
+- The name and the place of the recovery figure of T7 (step 6).
+- Each decision of the second pass.
+
+## Steps of the first pass
+
+0. **This record.** Done when the product owner takes decisions 1 to 3.
+1. **The referee, before the solver.** The three defects go, and the row of `held-slots` moves
+   with the third. Two designs join the table, each with its errors of today. They are the caller
+   in front of a store at its rate, and one App Server above its rate. `MODEL.md` §7 names the
+   second design as the measurement of the two queues, and §9.1 gets the shed threshold as an
+   assumption. The solver does not change.
+2. **The ceiling, in the solver.** The law of decision 1, the derivation terms of the ceiling, and
+   the search that closes on a step. Then the sign-off below. After the sign-off: the header of
+   `tests/solver-parity.test.ts`, `MODEL.md`, the error table, and the scenarios of the corpus.
+3. **The card and the rule.** The words of decision 3. The card of a node with a full thread pool
+   names the node that it waits on. `service.blocked-not-busy` is read against the new numbers.
+   Its wrong sentence (A4) left the rule in `8f90d893`.
+4. **The settings.** Throughput and error rate on each component, and a service time on each store
+   (A1). The service-time field accepts the range of the solver (A62). No number moves.
+5. **The edge inspector.** `awaited`, the circuit breaker and the fallback (A13).
+6. **The recovery figure.** The solve also starts from a storm, and the board reports up to which
+   rate the design recovers by itself (T7).
+7. **The first pass closes.** The record of the second pass starts in this file.
+
+## What the sign-off of step 2 gets
+
+One report, from a script in `docs/evidence/testbeds/concurrency-ceiling/`:
+
+- For each design at each rung, each node that moves: its answered rate, errors, p50, p99 and
+  status, before and after.
+- The error table of the referee, before and after.
+- For each scenario: the first node that breaks and its rung, before and after.
+- The count of rounds for each solve, and the time of `pnpm bench`, before and after.
+- Each solve that does not settle, by name. A solve that settles today must settle after the
+  change.
+
+## Done when
+
+- The row of `held-slots` in `MODEL.md` §9.2 is inside the tolerance of the table on each figure.
+- The two new rows are inside the tolerance of the table on the p50. On the answered rate and on
+  the errors, they differ by the shed threshold and no more.
+- Each solve of the corpus that settles today settles after the change, and
+  `tests/solver-scaling.test.ts` passes with its bound unchanged.
+- The product owner signed off the numbers of step 2, and the header of
+  `tests/solver-parity.test.ts` records the sign-off.
+- Each story of `JOURNEYS.md` §6 that waits on A1, A3, A13 or A62 has a new result.
+- `MODEL.md` §8 has no item that this pass repaired.
+
+## What this record does not settle
+
+- **How the search closes on a step in a design with many full thread pools.** The investigation
+  has the answer for one caller and one store. Step 2 builds the search and the report shows
+  whether each solve of the corpus settles.
+- **Whether the new rows of the referee need a fleet.** A design with a fleet above its rate tests
+  the queue for each replica, which no row tests today.
+- **The second pass.**
