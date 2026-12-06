@@ -330,10 +330,55 @@ calls. A lost call lowers the share in A1. Steps of 1 ms put many short calls at
 equal values make the figures of A3 smaller. The interface field is a hash. The data covers 3
 minutes of one fleet.
 
+## A second capture of the demo, tried and stopped
+
+On 2026-12-06 the demo ran again, on a second machine, for a second capture at a different load.
+The machine has 6 cores and 32 GB of memory. The demo was version 3.1.0, under Podman. The
+product owner stopped the capture after its second measured phase.
+
+| Phase    | Minutes | Requests | CPU of all containers | Busiest container             |
+| -------- | ------- | -------- | --------------------- | ----------------------------- |
+| 5 users  | 10      | 638      | 0.20 cores            | `payment`, 0.07 cores         |
+| 50 users | 10      | 6,120    | 0.39 cores            | `product-catalog`, 0.09 cores |
+
+**Why it stopped.** At the load that this machine can carry, no service comes near its limit.
+So a phase at a higher load shows no congestion, and it tests nothing that the model computes.
+A phase with congestion needs a CPU limit on each service, and a straight line from two loads to
+a third. That is a distortion, and a decision must not rest on a distortion. The product owner
+said that a run at this scale cannot stand in for a real system, so a different method must
+validate the model.
+
+**The failure flags test less than their names say.** The plan had four more phases, each with a
+failure flag of the demo. The code of the demo shows what each flag does:
+
+- `cartFailure` makes `EmptyCart` fail. `checkout` discards that error, so the request of the
+  user succeeds.
+- `paymentUnreachable` sends each payment call to an address that does not exist. Each call
+  fails, so the phase tests no share of calls past a timeout.
+- `productCatalogLockContention` locks the table of products for 30 seconds, and locks it again
+  10 seconds later or less. That is an outage that repeats, and not a full pool in a steady
+  state. So it is not a check of T9.
+- `kafkaQueueProblems` sends each order message 101 times, and `fraud-detection` sleeps for 1
+  second on each message. The consumer gets many times its rate. The drain after it is a
+  transient, and the model does not compute a transient.
+
+**What this shows about the instruments.** A check of the model needs one of two instruments:
+
+- A controlled instrument, where each input is known. The referee is one. The server with a
+  known count of slots in `scope-queueing-discipline.md` is another.
+- Production data at scale, where the structure is real. The call graphs of Alibaba are one.
+
+A demo on one machine is neither. It is too small to be real. Nobody knows its inputs, so it
+is not a controlled instrument.
+
+**What is kept.** The traces of the two phases are 120 MB, and they are not in the repository.
+No result in this note rests on them. This capture is not the second capture that step 9 below
+and the backtest in `ROADMAP.md` wait for, for the reason above.
+
 ## What this note does not show
 
-- **One real system.** The fixture is 32 seconds of one demo. Docker does not run on this
-  machine, and the checkout of the demo is gone. So this note has no second capture.
+- **One real system.** The fixture is 32 seconds of one demo. A second capture of the demo
+  stopped early, and the section above gives the reason.
 - **No p99 from a real system.** No node of the fixture has 100 spans.
 - **The referee is also a model.** It has three assumptions. A target continues work that the
   caller abandoned. A retry starts at once. A queue serves in order of arrival.
@@ -392,5 +437,6 @@ pass is the pass of Phase 56.
 ## Still open
 
 - Steps 3, 5 and 7 need a sign-off on their numbers, as each solver change does.
-- A second real system to solve. A new capture of the demo needs Docker. The production call
-  graphs of Alibaba are in this note, and they test no prediction.
+- A second real system to solve. A capture of the demo on one machine does not serve, as the
+  section on the second capture records. The production call graphs of Alibaba are in this
+  note, and they test no prediction.
