@@ -721,71 +721,71 @@ A row that waits on more than one phase says which of them landed, for example "
 
 ### The decision maker (§3)
 
-| Story | Result  | Observations                   | Candidate phase      |
-| ----- | ------- | ------------------------------ | -------------------- |
-| D1.1  | partial | A44, A80                       | 59                   |
-| D1.2  | partial | A30, A32                       | 59                   |
-| D1.3  | fails   | A41                            | 59                   |
-| D1.4  | partial | A13, A31, A69, A71             | 54 landed, 56, 59    |
-| D1.5  | partial | A9, A21, A33                   | 56, 59               |
-| D1.6  | fails   | A1                             | 56                   |
-| D2.1  | partial | A23, A71                       | 54 landed, 59        |
-| D2.2  | partial | A23, A29, A70, A71             | 54 landed, 59        |
-| D2.3  | holds   | A25                            | 54, landed           |
-| D2.4  | partial | —                              | known limit          |
-| D2.5  | fails   | —                              | known limit          |
-| D3.1  | partial | A26, A73, A78                  | 54 landed, 59        |
-| D3.2  | partial | A3, A5, A8, A12, A40, A72, A79 | 54 landed, 56, later |
-| D3.3  | holds   | A17, A28, A40                  | 54, landed           |
-| D3.4  | partial | A29                            | 59                   |
-| D3.5  | partial | A1, A2, A15, A36               | 56, 59, later        |
-| D3.6  | fails   | A45                            | 58                   |
-| D3.7  | holds   | A11, A19                       | 54, landed           |
-| D4.1  | partial | A37                            | 58                   |
-| D4.2  | partial | A37                            | 58                   |
-| D4.3  | fails   | A37                            | 58                   |
-| D4.4  | partial | —                              | 58                   |
-| D4.5  | fails   | A27                            | 58                   |
-| D4.6  | partial | A10, A20, A43                  | 54 landed, 56, 60    |
-| D4.7  | fails   | A49                            | parked until 58      |
-| D5.1  | partial | A4, A10, A11, A34, A42         | 54 landed, 56        |
-| D5.2  | holds   | —                              | —                    |
-| D5.3  | fails   | A46                            | 58                   |
-| D5.4  | partial | A13, A42                       | 54 landed, 56        |
-| D6.1  | fails   | A47                            | 58                   |
-| D6.2  | partial | A48                            | 58                   |
-| D6.3  | partial | A47                            | 58                   |
+| Story | Result  | Observations                   | Candidate phase                 |
+| ----- | ------- | ------------------------------ | ------------------------------- |
+| D1.1  | partial | A44, A80                       | 59                              |
+| D1.2  | partial | A30, A32                       | 59                              |
+| D1.3  | fails   | A41                            | 59                              |
+| D1.4  | partial | A13, A31, A69, A71             | 54 landed, 56, 59               |
+| D1.5  | partial | A9, A21, A33                   | 56, 59                          |
+| D1.6  | partial | A1                             | 56 step 4 landed, not scheduled |
+| D2.1  | partial | A23, A71                       | 54 landed, 59                   |
+| D2.2  | partial | A23, A29, A70, A71             | 54 landed, 59                   |
+| D2.3  | holds   | A25                            | 54, landed                      |
+| D2.4  | partial | —                              | known limit                     |
+| D2.5  | fails   | —                              | known limit                     |
+| D3.1  | partial | A26, A73, A78                  | 54 landed, 59                   |
+| D3.2  | partial | A3, A5, A8, A12, A40, A72, A79 | 54 landed, 56, later            |
+| D3.3  | holds   | A17, A28, A40                  | 54, landed                      |
+| D3.4  | partial | A29                            | 59                              |
+| D3.5  | partial | A1, A2, A15, A36               | 56, 59, later                   |
+| D3.6  | fails   | A45                            | 58                              |
+| D3.7  | holds   | A11, A19                       | 54, landed                      |
+| D4.1  | partial | A37                            | 58                              |
+| D4.2  | partial | A37                            | 58                              |
+| D4.3  | fails   | A37                            | 58                              |
+| D4.4  | partial | —                              | 58                              |
+| D4.5  | fails   | A27                            | 58                              |
+| D4.6  | partial | A10, A20, A43                  | 54 landed, 56, 60               |
+| D4.7  | fails   | A49                            | parked until 58                 |
+| D5.1  | partial | A4, A10, A11, A34, A42         | 54 landed, 56                   |
+| D5.2  | holds   | —                              | —                               |
+| D5.3  | fails   | A46                            | 58                              |
+| D5.4  | partial | A13, A42                       | 54 landed, 56                   |
+| D6.1  | fails   | A47                            | 58                              |
+| D6.2  | partial | A48                            | 58                              |
+| D6.3  | partial | A47                            | 58                              |
 
 ### The operator (§4)
 
-| Story | Result  | Observations  | Candidate phase                |
-| ----- | ------- | ------------- | ------------------------------ |
-| O1.1  | partial | A50, A53      | 57 landed, not scheduled       |
-| O1.2  | holds   | A56, A57      | 57, landed                     |
-| O1.3  | fails   | —             | not scheduled                  |
-| O1.4  | partial | A51           | 57 landed, not scheduled       |
-| O1.5  | fails   | —             | not scheduled                  |
-| O1.6  | holds   | A54, A60, A61 | 57, landed                     |
-| O2.1  | partial | A1            | 56                             |
-| O2.2  | partial | A56, A59      | 57, 57.5 landed, not scheduled |
-| O2.3  | partial | —             | 57 landed, not scheduled       |
-| O3.1  | fails   | —             | not scheduled                  |
-| O3.2  | partial | A29           | 59                             |
-| O4.1  | partial | —             | not scheduled                  |
-| O4.2  | fails   | A1, A13       | 56                             |
-| O4.3  | partial | —             | not scheduled                  |
-| O4.4  | partial | A3            | 56                             |
-| O5.1  | partial | —             | not scheduled                  |
-| O5.2  | fails   | —             | not scheduled                  |
-| O6.1  | fails   | A82           | 55                             |
-| O6.2  | fails   | —             | not scheduled                  |
-| O6.3  | partial | A55           | 55                             |
-| O6.4  | fails   | —             | not scheduled                  |
-| O7.1  | fails   | —             | after 57                       |
-| O7.2  | fails   | —             | after 57                       |
-| O8.1  | partial | A62           | 56                             |
-| O8.2  | fails   | A62           | 56                             |
-| O8.3  | holds   | —             | —                              |
+| Story | Result  | Observations  | Candidate phase                        |
+| ----- | ------- | ------------- | -------------------------------------- |
+| O1.1  | partial | A50, A53      | 57 landed, not scheduled               |
+| O1.2  | holds   | A56, A57      | 57, landed                             |
+| O1.3  | fails   | —             | not scheduled                          |
+| O1.4  | partial | A51           | 57 landed, not scheduled               |
+| O1.5  | fails   | —             | not scheduled                          |
+| O1.6  | holds   | A54, A60, A61 | 57, landed                             |
+| O2.1  | partial | A1            | 56                                     |
+| O2.2  | partial | A56, A59      | 57, 57.5 landed, not scheduled         |
+| O2.3  | partial | —             | 57 landed, not scheduled               |
+| O3.1  | fails   | —             | not scheduled                          |
+| O3.2  | partial | A29           | 59                                     |
+| O4.1  | partial | —             | not scheduled                          |
+| O4.2  | partial | A1, A13       | 56 steps 4 and 5 landed, not scheduled |
+| O4.3  | partial | —             | not scheduled                          |
+| O4.4  | partial | A3            | 56                                     |
+| O5.1  | partial | —             | not scheduled                          |
+| O5.2  | fails   | —             | not scheduled                          |
+| O6.1  | fails   | A82           | 55                                     |
+| O6.2  | fails   | —             | not scheduled                          |
+| O6.3  | partial | A55           | 55                                     |
+| O6.4  | fails   | —             | not scheduled                          |
+| O7.1  | fails   | —             | after 57                               |
+| O7.2  | fails   | —             | after 57                               |
+| O8.1  | partial | A62           | 56 step 4 landed                       |
+| O8.2  | fails   | A62           | 56 step 4 landed, not scheduled        |
+| O8.3  | holds   | —             | —                                      |
 
 ### The reviewer (§5)
 

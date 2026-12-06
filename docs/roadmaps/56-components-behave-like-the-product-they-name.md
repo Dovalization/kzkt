@@ -396,8 +396,21 @@ Storage would have no rate, and the solver reads no rate as no limit. Each servi
 as `serviceTimeP50Ms` and `concurrency` are. `FORMAT.md` already gives `rpsPerReplica` as its
 example of a setting.
 
-**The journeys wait for a look at the running app.** Stories D1.6, O2.1, O4.2, O8.1 and O8.2
-change in `JOURNEYS.md` after it.
+**A look at the running app, after step 5, changed four rows of `JOURNEYS.md`.**
+
+| Story | Before  | After   | What the look saw                                                                                                |
+| ----- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| D1.6  | fails   | partial | A provider states its rate and its error rate. Replicas can still raise its rate.                                |
+| O4.2  | fails   | partial | A node states its error rate, and an edge states its fallback. No figure shows the share that a fallback serves. |
+| O8.1  | partial | partial | A p99 of 5,000 ms stays 5,000 ms. The other parts of the story did not get a look.                               |
+| O8.2  | fails   | fails   | A62 is repaired. The board still does not help to find why an incident does not show.                            |
+
+**The look found two errors in the copy, and step 5 repaired them.** The help of the fallback said
+"is is". The text under "Not modelled" showed the name `openMs` in raw backticks, and it called
+the open share "an asserted open fraction".
+
+**A number field follows the language of the browser.** In a Portuguese browser, the error rate
+shows "0,0001". The hit rate does the same.
 
 ## What step 5 found
 
