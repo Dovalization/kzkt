@@ -429,7 +429,7 @@ behind them.
   stays partial: a service with no span has no node, and only a second input can name it.
 - **O2.2 is partial, and this is the first calibration result of the product.** The board
   shows its figure beside the observed figure, with the difference. The rates agree at eight
-  nodes of the demo. There, the median differs by 0% and by 6% at two services, and by 30% to
+  nodes of the demo. There, the median differs by 0% and by 7% at two services, and by 30% to
   107% at four. The two stores differ by 68% and by 426%, because a store keeps the service
   time of the registry. The import does not take the latency that a caller saw as the service
   time of a store.
