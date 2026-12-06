@@ -170,7 +170,8 @@ decomposition of phases 19 to 43.
      first. On 2026-12-06 the product owner added the observations of
      `docs/evidence/scope-model-trust.md` to it:
      - The first pass also reports up to which rate a design recovers by itself (T7). It is a new
-       figure, and no figure moves.
+       figure, and no figure moves. The figure states that it assumes clients that do not wait for
+       an answer.
      - The number pass also fixes how a caller waits. A call that a share of the requests makes
        is a share (T1, T4), and calls in sequence add (T5). The import writes the share in the
        same pass, so the board never shows a median that is too low.
