@@ -44,6 +44,9 @@ choice for each edge and the Graphics geometry of Pixi.
 Later on 2026-09-14, the product owner went through the results in nine themes and took 30
 decisions. "Decisions from the review" holds them, and step 8 starts from them.
 
+On 2026-12-06, the browser check of Phase 57.5 gave one more observation, A87. It came after the
+triage, so it has no candidate phase. "Observations after the audit" holds it.
+
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
 `Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
@@ -2542,6 +2545,32 @@ at 250 nodes.**
   answer before it.
 - Why it matters: "Turn traffic up and watch what saturates" is the core use of the product. From
   100 nodes, the board shows a load that the slider does not hold now.
+
+## Observations after the audit
+
+The browser check of Phase 57.5 gave this observation on 2026-12-06. It came after the triage, so
+it has no candidate phase.
+
+| Identifier | Kind     | Severity | Story | Observation                                                                                                       |
+| ---------- | -------- | -------- | ----- | ----------------------------------------------------------------------------------------------------------------- |
+| A87        | friction | 3        | O2.1  | A number field shows the decimal separator of the language of the browser, and the figure beside it shows a point |
+
+**A87. A number field shows the decimal separator of the language of the browser, and the figure
+of the board beside it shows a point.**
+
+- Reproduction: import `tests/journeys/fixtures/otel-demo-traces.jsonl.gz` in Chromium with a
+  Portuguese interface, and select `cart`. The check ran the Chromium of Playwright on a Mac with
+  the Portuguese language.
+- Expected: one decimal separator in one row of the inspector.
+- Saw: the field of the observed rate shows "0,125", and the Board column beside it shows "0.125"
+  (`screens/inspector-number-field-decimal-comma.png`). The page declares `lang="en"`, and a
+  browser context with `navigator.language` at `en-US` shows the same field. So Chromium draws an
+  `<input type="number">` in the language of the browser, and not in the language of the page. The
+  value is correct: "12.5" and "12,5" typed in the field both store 12.5. Each number field of the
+  inspector has the problem. The check did not open Safari or Firefox.
+- Why it matters: two separators in one row make two equal figures look different. The kind is not
+  `misleads`, because no number is wrong. A user also cannot read "0.125" as a thousands figure.
+  The Board column gives three significant digits, so it gives three decimals only after a leading 0.
 
 ## Decisions from the review, on 2026-09-14
 
