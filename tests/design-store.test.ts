@@ -282,6 +282,45 @@ describe("dispatch", () => {
   });
 });
 
+describe("the source of a figure", () => {
+  const measured = (): Design => ({
+    ...chain(),
+    nodes: [
+      { id: "client", component: "traffic.client", replicas: 1 },
+      {
+        ...node("api"),
+        params: { rpsPerReplica: 400 },
+        provenance: { rpsPerReplica: { source: "measured" } },
+      },
+    ],
+  });
+  const apiOf = (target: ReturnType<typeof store>) =>
+    target.getState().design.nodes.find((each) => each.id === "api");
+
+  it("goes when a user types over the figure, and one undo puts both back", () => {
+    const design = store(measured());
+    [4, 45, 450].forEach((value) => {
+      design
+        .getState()
+        .dispatch({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value }, "set rps", {
+          coalesceKey: "api:rpsPerReplica",
+        });
+    });
+
+    expect(apiOf(design)?.params).toEqual({ rpsPerReplica: 450 });
+    expect(apiOf(design)).not.toHaveProperty("provenance");
+
+    design.getState().undo();
+
+    expect(design.getState().design).toStrictEqual(measured());
+
+    design.getState().redo();
+
+    expect(apiOf(design)?.params).toEqual({ rpsPerReplica: 450 });
+    expect(apiOf(design)).not.toHaveProperty("provenance");
+  });
+});
+
 describe("coalescing", () => {
   const drag = (target: ReturnType<typeof store>, key: string, to: number) => {
     target.getState().dispatch({ op: "move", nodeId: "api", to: { x: to, y: 0 } }, "moved node", {

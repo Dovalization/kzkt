@@ -1,3 +1,4 @@
+import { ProvenanceSource } from "kzkt/primitives";
 import { z } from "zod";
 
 import {
@@ -43,6 +44,13 @@ export type Command =
    */
   | { op: "unsetParam"; nodeId: string; key: string }
   | { op: "setReplicas"; nodeId: string; replicas: number }
+  /**
+   * What one field of a node rests on. `field` names a setting, or `component`
+   * or `replicas`. An edge has no pair of its own: `patchEdge` takes a
+   * `provenance`.
+   */
+  | { op: "setProvenance"; nodeId: string; field: string; source: ProvenanceSource }
+  | { op: "unsetProvenance"; nodeId: string; field: string }
   /**
    * Whether this fleet grows with load, and how far.
    *
@@ -134,6 +142,13 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     }),
     z.object({ op: z.literal("unsetParam"), nodeId: z.string(), key: z.string() }),
     z.object({ op: z.literal("setReplicas"), nodeId: z.string(), replicas: z.number() }),
+    z.object({
+      op: z.literal("setProvenance"),
+      nodeId: z.string(),
+      field: z.string(),
+      source: ProvenanceSource,
+    }),
+    z.object({ op: z.literal("unsetProvenance"), nodeId: z.string(), field: z.string() }),
     z.object({ op: z.literal("setAutoscale"), nodeId: z.string(), autoscale: AutoscalePolicy }),
     z.object({ op: z.literal("unsetAutoscale"), nodeId: z.string() }),
     z.object({ op: z.literal("setNodeLabel"), nodeId: z.string(), label: z.string() }),

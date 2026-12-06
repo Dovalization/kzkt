@@ -193,6 +193,42 @@ describe("every command's inverse round-trips", () => {
 
   itRoundTrips("setReplicas", design(), { op: "setReplicas", nodeId: "api", replicas: 9 });
 
+  const marked = design({
+    nodes: [node("api", { provenance: { replicas: { source: "assumed" } } }), node("db")],
+  });
+
+  itRoundTrips("setReplicas over a count that the import assumed", marked, {
+    op: "setReplicas",
+    nodeId: "api",
+    replicas: 9,
+  });
+
+  itRoundTrips("setProvenance on a field with no entry", design(), {
+    op: "setProvenance",
+    nodeId: "api",
+    field: "concurrency",
+    source: "measured",
+  });
+
+  itRoundTrips("setProvenance over a different source", marked, {
+    op: "setProvenance",
+    nodeId: "api",
+    field: "replicas",
+    source: "measured",
+  });
+
+  itRoundTrips("unsetProvenance", marked, {
+    op: "unsetProvenance",
+    nodeId: "api",
+    field: "replicas",
+  });
+
+  itRoundTrips("unsetProvenance on a field with no entry", design(), {
+    op: "unsetProvenance",
+    nodeId: "api",
+    field: "replicas",
+  });
+
   // Onto a fixed fleet, so the inverse has to REMOVE the key rather than write
   // a policy the document never had — the case `unsetAutoscale` exists for.
   itRoundTrips("setAutoscale over a fixed fleet", design(), {
@@ -462,6 +498,8 @@ describe("coverage", () => {
       setParam: true,
       unsetParam: true,
       setReplicas: true,
+      setProvenance: true,
+      unsetProvenance: true,
       setAutoscale: true,
       unsetAutoscale: true,
       setNodeLabel: true,

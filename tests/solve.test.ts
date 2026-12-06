@@ -2441,7 +2441,7 @@ describe("a graph deeper than the iteration budget", () => {
 });
 
 describe("what the solver never reads", () => {
-  it("gives the same answer when a node holds observed figures and a mark", () => {
+  it("gives the same answer when a node holds observed figures and an assumed source", () => {
     const plain = chain();
     const annotated: Design = {
       ...plain,

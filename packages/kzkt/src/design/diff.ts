@@ -1,6 +1,7 @@
 import { canonicalJson } from "./canonical-form";
 
 import type { AutoscalePolicy, Design, Edge, EdgePatch, Group, NodeInstance } from "./design";
+import type { ProvenanceSource } from "kzkt/primitives";
 
 /**
  * What changed between two designs — computed from the designs rather than from
@@ -48,6 +49,25 @@ const toParamChanges = (before: NodeInstance, after: NodeInstance): DesignDiff["
  * new edge. Dropping cleared keys would describe an edit that cannot be
  * replayed: removing a timeout would read as changing nothing.
  */
+const toProvenanceChanges = (
+  before: NodeInstance,
+  after: NodeInstance,
+): DesignDiff["provenanceChanged"] => {
+  const fields = new Set([
+    ...Object.keys(before.provenance ?? {}),
+    ...Object.keys(after.provenance ?? {}),
+  ]);
+
+  return [...fields]
+    .map((field) => ({
+      nodeId: after.id,
+      field,
+      from: before.provenance?.[field]?.source,
+      to: after.provenance?.[field]?.source,
+    }))
+    .filter(({ from, to }) => from !== to);
+};
+
 const toEdgePatch = (before: Edge, after: Edge): EdgePatch => {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Edge>;
 
@@ -121,6 +141,13 @@ export interface DesignDiff {
     nodeId: string;
     from: AutoscalePolicy | undefined;
     to: AutoscalePolicy | undefined;
+  }[];
+  /** Nodes only. The entries of an edge move inside its `edgesChanged` patch. */
+  provenanceChanged: {
+    nodeId: string;
+    field: string;
+    from: ProvenanceSource | undefined;
+    to: ProvenanceSource | undefined;
   }[];
   edgesAdded: string[];
   edgesRemoved: string[];
@@ -196,6 +223,10 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
         to: current.autoscale,
       })),
 
+    provenanceChanged: commonNodes.flatMap(({ previous, current }) =>
+      toProvenanceChanges(previous, current),
+    ),
+
     edgesAdded: addedIds(beforeEdges, afterEdges),
     edgesRemoved: removedIds(beforeEdges, afterEdges),
     edgesChanged: changedPairs(beforeEdges, afterEdges).map(({ previous, current }) => ({
@@ -228,6 +259,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.replicasChanged.length === 0 &&
   diff.labelsChanged.length === 0 &&
   diff.autoscaleChanged.length === 0 &&
+  diff.provenanceChanged.length === 0 &&
   diff.edgesAdded.length === 0 &&
   diff.edgesRemoved.length === 0 &&
   diff.edgesChanged.length === 0 &&

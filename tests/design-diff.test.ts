@@ -35,6 +35,8 @@ const CHAIN: Design = {
       replicas: 6,
       params: { rpsPerReplica: 400 },
       autoscale: { maxReplicas: 24 },
+      // A stated entry, so `unsetProvenance` has one to remove.
+      provenance: { rpsPerReplica: { source: "measured" } },
     },
     { id: "db", component: "storage.nosql", replicas: 1 },
   ],
@@ -80,6 +82,23 @@ describe("diffDesigns", () => {
     ]);
     expect(diffDesigns(skewed, CHAIN).paramsChanged).toEqual([
       { nodeId: "db", key: "keySkew", from: 0.6, to: undefined },
+    ]);
+  });
+
+  it("reports the source of a field, when a command writes one and when an edit removes one", () => {
+    const marked = after({
+      op: "setProvenance",
+      nodeId: "db",
+      field: "replicas",
+      source: "assumed",
+    });
+    const typed = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
+
+    expect(diffDesigns(CHAIN, marked).provenanceChanged).toEqual([
+      { nodeId: "db", field: "replicas", from: undefined, to: "assumed" },
+    ]);
+    expect(diffDesigns(CHAIN, typed).provenanceChanged).toEqual([
+      { nodeId: "api", field: "rpsPerReplica", from: "measured", to: undefined },
     ]);
   });
 
@@ -191,6 +210,8 @@ describe("completeness against the canonical form", () => {
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    setProvenance: { op: "setProvenance", nodeId: "db", field: "replicas", source: "assumed" },
+    unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "rpsPerReplica" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "api" },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },

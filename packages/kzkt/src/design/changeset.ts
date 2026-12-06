@@ -145,6 +145,28 @@ export const toChangeset = (
     })),
   ];
 
+  // A command that writes a value removes the entry of its field, so a removal
+  // beside one is already done. An entry that `after` holds comes after the
+  // value, or the value command would remove it.
+  const fieldsWithNewValue = new Set([
+    ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
+    ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
+  ]);
+  const provenance: LabelledCommand[] = diff.provenanceChanged
+    .filter(
+      ({ nodeId, field, to }) => to !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
+    )
+    .map(({ nodeId, field, to }) => ({
+      command:
+        to === undefined
+          ? ({ op: "unsetProvenance", nodeId, field } as const)
+          : ({ op: "setProvenance", nodeId, field, source: to } as const),
+      label:
+        to === undefined
+          ? `${nodeName(nodeId, after)} ${field} — source removed`
+          : `${nodeName(nodeId, after)} ${field} — ${to}`,
+    }));
+
   const connections: LabelledCommand[] = [
     ...diff.edgesAdded.flatMap((edgeId) => {
       const edge = edgeById(after, edgeId);
@@ -187,7 +209,15 @@ export const toChangeset = (
           },
         ];
 
-  return [...removals, ...additions, ...settings, ...connections, ...groups, ...title];
+  return [
+    ...removals,
+    ...additions,
+    ...settings,
+    ...provenance,
+    ...connections,
+    ...groups,
+    ...title,
+  ];
 };
 
 /**
@@ -205,6 +235,11 @@ const touched = (diff: DesignDiff): Set<string> =>
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
     ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
     ...diff.paramsChanged.map(({ nodeId, key }) => `param:${nodeId}:${key}`),
+    // The key of the value that the entry describes: a source says what that
+    // value rests on, so it collides with a change to the value.
+    ...diff.provenanceChanged.map(({ nodeId, field }) =>
+      field === "replicas" ? `replicas:${nodeId}` : `param:${nodeId}:${field}`,
+    ),
     ...diff.edgesAdded.map((id) => `edge:${id}`),
     ...diff.edgesRemoved.map((id) => `edge:${id}`),
     ...diff.edgesChanged.map(({ edgeId }) => `edge:${edgeId}`),

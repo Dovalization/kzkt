@@ -33,6 +33,15 @@ export const describeChanges = (
   const labelBefore = (id: string) => nodeLabel(id, before, components);
   const labelAfter = (id: string) => nodeLabel(id, after, components);
 
+  // A typed figure loses its source, and the line for the figure says enough.
+  const fieldsWithNewValue = new Set([
+    ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
+    ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
+  ]);
+  const sourcesChanged = diff.provenanceChanged.filter(
+    ({ nodeId, field, to }) => to !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
+  );
+
   return [
     ...(diff.titleChanged === undefined
       ? []
@@ -47,6 +56,11 @@ export const describeChanges = (
         `${labelAfter(nodeId)} ${key} ${from === undefined ? "default" : String(from)} → ${
           to === undefined ? "default" : String(to)
         }`,
+    ),
+    ...sourcesChanged.map(({ nodeId, field, from, to }) =>
+      to === undefined
+        ? `${labelAfter(nodeId)} ${field} — no longer ${String(from)}`
+        : `${labelAfter(nodeId)} ${field} — ${to}`,
     ),
     ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, after, components)}`),
     ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, before, components)}`),

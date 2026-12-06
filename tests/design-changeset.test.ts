@@ -34,10 +34,20 @@ const CHAIN: Design = {
     // never there is a no-op, and a no-op replays onto the base perfectly while
     // proving nothing about the arm.
     { id: "client", component: "traffic.client", replicas: 1, label: "Web" },
-    { id: "api", component: "compute.app_server", replicas: 6, params: { rpsPerReplica: 400 } },
+    {
+      id: "api",
+      component: "compute.app_server",
+      replicas: 6,
+      params: { rpsPerReplica: 400 },
+      // A stated entry, so `unsetProvenance` has one to remove.
+      provenance: { rpsPerReplica: { source: "measured" } },
+    },
     { id: "db", component: "storage.nosql", replicas: 1 },
   ],
-  edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+  edges: [
+    edge("client-api", "client", "api"),
+    edge("api-db", "api", "db", { fanout: 3, provenance: { mode: { source: "assumed" } } }),
+  ],
   groups: [{ id: "existing", label: "Existing", tags: [], children: ["db"] }],
 };
 
@@ -66,6 +76,8 @@ describe("toChangeset reconstructs the far side", () => {
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
+    setProvenance: { op: "setProvenance", nodeId: "db", field: "replicas", source: "assumed" },
+    unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "rpsPerReplica" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "db" },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
@@ -130,6 +142,32 @@ describe("toChangeset reconstructs the far side", () => {
       { op: "addEdge", edge: edge("api-cache", "api", "cache") },
       { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: 250 } },
     );
+
+    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+  });
+
+  it("replays a typed figure with no entry, and says so once", () => {
+    const target = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
+
+    expect(toChangeset(CHAIN, target).map((edit) => edit.command.op)).toEqual(["setParam"]);
+    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+  });
+
+  it("writes the source after the value, when one side changed both", () => {
+    const target = after(
+      { op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 },
+      { op: "setProvenance", nodeId: "api", field: "rpsPerReplica", source: "derived" },
+    );
+
+    expect(toChangeset(CHAIN, target).map((edit) => edit.command.op)).toEqual([
+      "setParam",
+      "setProvenance",
+    ]);
+    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+  });
+
+  it("replays an edge edit that removed the entry of its field", () => {
+    const target = after({ op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } });
 
     expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
   });
@@ -215,6 +253,25 @@ describe("isDisjoint", () => {
     const theirs = after({ op: "setParam", nodeId: "api", key: "queueLimit", value: 64 });
 
     expect(isDisjoint(CHAIN, mine, theirs)).toBe(true);
+  });
+
+  it("is false when one side said what a figure rests on and the other changed it", () => {
+    const mine = after({ op: "setProvenance", nodeId: "db", field: "keySkew", source: "measured" });
+    const theirs = after({ op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
+  });
+
+  it("is false when one side marked the replica count and the other changed it", () => {
+    const mine = after({
+      op: "setProvenance",
+      nodeId: "db",
+      field: "replicas",
+      source: "measured",
+    });
+    const theirs = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
+
+    expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
   });
 
   it("is false when the same param moved on both sides", () => {

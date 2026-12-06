@@ -10,6 +10,7 @@ import {
 import { edgeById, groupById, nodeById } from "./lookup";
 
 import type { Command } from "./history";
+import type { Provenance } from "kzkt/primitives";
 
 /**
  * Which objects the renderer has to repaint — a lower bound on what changed,
@@ -153,6 +154,35 @@ const eraseRoutes = (design: Design, edgeIds: ReadonlySet<string>): Design => {
   return withoutRoutes;
 };
 
+/** `undefined` once no entry is left, because the format writes no key for no entries. */
+const withoutEntries = (
+  provenance: Provenance | undefined,
+  fields: readonly string[],
+): Provenance | undefined => {
+  const kept = Object.entries(provenance ?? {}).filter(([field]) => !fields.includes(field));
+  return kept.length === 0 ? undefined : Object.fromEntries(kept);
+};
+
+const withoutFieldProvenance = (node: NodeInstance, field: string): NodeInstance => {
+  if (node.provenance?.[field] === undefined) return node;
+
+  const kept = withoutEntries(node.provenance, [field]);
+  const { provenance, ...unmarked } = node;
+  return kept === undefined ? unmarked : { ...node, provenance: kept };
+};
+
+/** `inverse`, then the entry that the edit removed from `field`. ADR-040 */
+const restoringProvenance = (node: NodeInstance, field: string, inverse: Command): Command => {
+  const source = node.provenance?.[field]?.source;
+  if (source === undefined) return inverse;
+
+  return {
+    op: "batch",
+    label: `restored ${node.id} ${field}`,
+    commands: [inverse, { op: "setProvenance", nodeId: node.id, field, source }],
+  };
+};
+
 const addNode = (design: Design, command: CommandWithOp<"addNode">): CommandResult => {
   if (design.nodes.some((node) => node.id === command.node.id)) {
     throw new CommandError("addNode", `node \`${command.node.id}\` is already in this design`);
@@ -245,16 +275,20 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
  * the difference regardless — deciding it needs the registry it may not load.
  */
 const setParam = (design: Design, command: CommandWithOp<"setParam">): CommandResult => {
-  const previous = requireNode(design, "setParam", command.nodeId).params?.[command.key];
+  const node = requireNode(design, "setParam", command.nodeId);
+  const previous = node.params?.[command.key];
 
   return {
-    inverse:
+    inverse: restoringProvenance(
+      node,
+      command.key,
       previous === undefined
         ? { op: "unsetParam", nodeId: command.nodeId, key: command.key }
         : { op: "setParam", nodeId: command.nodeId, key: command.key, value: previous },
-    design: mapNode(design, command.nodeId, (node) => ({
-      ...node,
-      params: { ...node.params, [command.key]: command.value },
+    ),
+    design: mapNode(design, command.nodeId, (each) => ({
+      ...withoutFieldProvenance(each, command.key),
+      params: { ...each.params, [command.key]: command.value },
     })),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
   };
@@ -272,27 +306,67 @@ const setParam = (design: Design, command: CommandWithOp<"setParam">): CommandRe
  * can ask to clear a key already absent.
  */
 const unsetParam = (design: Design, command: CommandWithOp<"unsetParam">): CommandResult => {
-  const previous = requireNode(design, "unsetParam", command.nodeId).params?.[command.key];
+  const node = requireNode(design, "unsetParam", command.nodeId);
+  const previous = node.params?.[command.key];
 
   return {
     // Clearing a key that was not there is a no-op, and so is its inverse.
-    inverse:
+    inverse: restoringProvenance(
+      node,
+      command.key,
       previous === undefined
         ? { op: "unsetParam", nodeId: command.nodeId, key: command.key }
         : { op: "setParam", nodeId: command.nodeId, key: command.key, value: previous },
-    design: mapNode(design, command.nodeId, (node) => {
-      if (!node.params || !(command.key in node.params)) return node;
+    ),
+    design: mapNode(design, command.nodeId, (each) => {
+      const unmarked = withoutFieldProvenance(each, command.key);
+      if (!unmarked.params || !(command.key in unmarked.params)) return unmarked;
 
-      const kept = Object.entries(node.params).filter(([key]) => key !== command.key);
-      const { params, ...withoutParams } = node;
-      return kept.length === 0 ? withoutParams : { ...node, params: Object.fromEntries(kept) };
+      const kept = Object.entries(unmarked.params).filter(([key]) => key !== command.key);
+      const { params, ...withoutParams } = unmarked;
+      return kept.length === 0 ? withoutParams : { ...unmarked, params: Object.fromEntries(kept) };
     }),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
+const setProvenance = (design: Design, command: CommandWithOp<"setProvenance">): CommandResult => {
+  const node = requireNode(design, "setProvenance", command.nodeId);
+  const previous = node.provenance?.[command.field]?.source;
+
+  return {
+    inverse:
+      previous === undefined
+        ? { op: "unsetProvenance", nodeId: command.nodeId, field: command.field }
+        : { op: "setProvenance", nodeId: command.nodeId, field: command.field, source: previous },
+    design: mapNode(design, command.nodeId, (each) => ({
+      ...each,
+      provenance: { ...each.provenance, [command.field]: { source: command.source } },
+    })),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
+/** An absent entry is a no-op, as an absent key is for `unsetParam`. */
+const unsetProvenance = (
+  design: Design,
+  command: CommandWithOp<"unsetProvenance">,
+): CommandResult => {
+  const node = requireNode(design, "unsetProvenance", command.nodeId);
+
+  return {
+    inverse: restoringProvenance(node, command.field, {
+      op: "unsetProvenance",
+      nodeId: command.nodeId,
+      field: command.field,
+    }),
+    design: mapNode(design, command.nodeId, (each) => withoutFieldProvenance(each, command.field)),
+    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
 const setReplicas = (design: Design, command: CommandWithOp<"setReplicas">): CommandResult => {
-  const previous = requireNode(design, "setReplicas", command.nodeId).replicas;
+  const node = requireNode(design, "setReplicas", command.nodeId);
 
   // Zero is allowed and one-and-a-half is not: scaled-to-zero is something you
   // model on purpose, a fractional replica is a slipped keystroke.
@@ -304,9 +378,16 @@ const setReplicas = (design: Design, command: CommandWithOp<"setReplicas">): Com
   }
 
   return {
-    design: mapNode(design, command.nodeId, (node) => ({ ...node, replicas: command.replicas })),
+    design: mapNode(design, command.nodeId, (each) => ({
+      ...withoutFieldProvenance(each, "replicas"),
+      replicas: command.replicas,
+    })),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
-    inverse: { op: "setReplicas", nodeId: command.nodeId, replicas: previous },
+    inverse: restoringProvenance(node, "replicas", {
+      op: "setReplicas",
+      nodeId: command.nodeId,
+      replicas: node.replicas,
+    }),
   };
 };
 
@@ -513,6 +594,21 @@ const patched = (edge: Edge, patch: EdgePatch): Edge => {
   return result.data;
 };
 
+/**
+ * The patch, and the removal of the entry of each field that it names. A patch
+ * that names `provenance` states the entries, so it stays as it is — which is
+ * what lets the inverse put them back. ADR-040
+ */
+const clearingProvenance = (edge: Edge, patch: EdgePatch): EdgePatch => {
+  if ("provenance" in patch || edge.provenance === undefined) return patch;
+
+  const kept = withoutEntries(edge.provenance, Object.keys(patch));
+  const isKeepingEachEntry =
+    kept !== undefined && Object.keys(kept).length === Object.keys(edge.provenance).length;
+
+  return isKeepingEachEntry ? patch : { ...patch, provenance: kept };
+};
+
 const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): CommandResult => {
   const edge = requireEdge(design, "patchEdge", command.edgeId);
 
@@ -522,7 +618,8 @@ const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): Command
     throw new CommandError("patchEdge", "an edge id cannot be patched, only its fields");
   }
 
-  const next = patched(edge, command.patch);
+  const patch = clearingProvenance(edge, command.patch);
+  const next = patched(edge, patch);
   requireNode(design, "patchEdge", next.from.node);
   requireNode(design, "patchEdge", next.to.node);
 
@@ -531,7 +628,7 @@ const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): Command
   // patch that ADDED a field inverts to one that removes it with no special case.
   const before: Record<string, unknown> = Object.fromEntries(Object.entries(edge));
   const restore = Object.fromEntries(
-    Object.keys(command.patch).map((key) => [key, before[key]]),
+    Object.keys(patch).map((key) => [key, before[key]]),
   ) as EdgePatch;
 
   return {
@@ -771,21 +868,34 @@ const reverseEdge = (design: Design, command: CommandWithOp<"reverseEdge">): Com
       }
     : undefined;
 
+  const { provenance, ...unmarked } = edge;
+  const keptProvenance = withoutEntries(provenance, ["from", "to"]);
+  const reversed: Edge = {
+    ...unmarked,
+    ...(keptProvenance ? { provenance: keptProvenance } : {}),
+    from: { node: edge.to.node },
+    to: { node: edge.from.node },
+  };
+  const isLosingAnEntry = provenance?.from !== undefined || provenance?.to !== undefined;
+  const swapBack: Command = { op: "reverseEdge", edgeId: command.edgeId };
+
   return {
     design: {
       ...design,
-      edges: design.edges.map((each) =>
-        each.id === command.edgeId
-          ? { ...each, from: { node: edge.to.node }, to: { node: edge.from.node } }
-          : each,
-      ),
+      edges: design.edges.map((each) => (each.id === command.edgeId ? reversed : each)),
       ...(reversedRoute ? { routes: { ...design.routes, [command.edgeId]: reversedRoute } } : {}),
     },
     dirty: dirtySet({
       edges: new Set([command.edgeId]),
       nodes: new Set([edge.from.node, edge.to.node]),
     }),
-    inverse: { op: "reverseEdge", edgeId: command.edgeId },
+    inverse: isLosingAnEntry
+      ? {
+          op: "batch",
+          label: `restored ${command.edgeId}`,
+          commands: [swapBack, { op: "patchEdge", edgeId: command.edgeId, patch: { provenance } }],
+        }
+      : swapBack,
   };
 };
 
@@ -809,6 +919,10 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return unsetParam(design, command);
     case "setReplicas":
       return setReplicas(design, command);
+    case "setProvenance":
+      return setProvenance(design, command);
+    case "unsetProvenance":
+      return unsetProvenance(design, command);
     case "setAutoscale":
       return setAutoscale(design, command);
     case "unsetAutoscale":

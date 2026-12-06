@@ -183,7 +183,7 @@ The triage and the review agreed the first three. The product owner took the nex
 | ---- | -------------------------------------------------------------------------------------- | ------ |
 | 0    | The record, the roadmap row and ADR-040                                                | done   |
 | 1    | The format: `@6`, with `assumed`, `observed` and a provenance for the workload         | done   |
-| 2    | A61, A14: an edit removes the provenance entry, and a command writes one               |        |
+| 2    | A61, A14: an edit removes the provenance entry, and a command writes one               | done   |
 | 3    | A60, A14: each figure shows its source, with a control that returns it to its default  |        |
 | 4    | A54: a command and a control change the component of a node                            |        |
 | 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark |        |
@@ -212,3 +212,22 @@ The triage and the review agreed the first three. The product owner took the nex
   `observed` present and absent.
 - `FORMAT.md` states `@6`. kzkt is 0.3.0, and its record of changes names `@6` and the three
   rules that now count.
+
+## What the build found
+
+- **The solver reads one source.** `hasMeasuredServiceTime` asks if both halves of the
+  service-time pair have the source `measured` (`MODEL.md` §2). A typed figure loses that
+  source, so `Cs²` of the node returns to its floor of 1 and its latency moves. The solver did
+  not change. No other source and no other field reaches a solve.
+- **An undo is a batch when the edit removed an entry.** The batch puts the value back first.
+  `setProvenance` then puts the entry back. The store computes each inverse from the design
+  before the gesture, so one undo also restores the entry after a folded gesture.
+- **An edge has no provenance command.** `patchEdge` takes a `provenance`. A patch that names
+  `provenance` states the entries as they must be. A patch that does not name it removes the
+  entry of each field that it names.
+- **A setting can have an entry and no value.** The store drops a `setParam` that writes the
+  default (invariant 3). So a user who marks a default as measured writes an entry only.
+  `unsetParam` removes that entry, and its inverse puts the entry back.
+- **A merge treats a value and its source as one field.** The diff reports
+  `provenanceChanged` for each node. A side that marks a figure collides with a side that
+  changes the figure, because the mark described the old value.
