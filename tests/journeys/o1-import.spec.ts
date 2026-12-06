@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseAllDocuments } from "yaml";
 
+import { selectNode } from "./board";
 import { emptyWorkspace, openSharedPage, suiteState, waitForBoard } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -17,6 +18,9 @@ import type { Page } from "@playwright/test";
  * suite uploads its file once in `beforeAll`, the way a user gives a file, and empties the
  * workspace in `afterAll`. O1.3 and O1.5 have no test: no importer reads infrastructure code, and
  * nothing puts two imports into one design.
+ *
+ * O2.2 has its test here and not in a file of its own, because it reads the observed figures
+ * that the trace import wrote.
  */
 
 const MANIFESTS = "tests/journeys/fixtures/otel-demo-manifests.yaml";
@@ -38,6 +42,8 @@ interface ImportedEdge {
 interface ImportedDesign {
   nodes: ImportedNode[];
   edges: ImportedEdge[];
+  /** The rate of the workload, and what the workload says that it rests on. */
+  rate: { rps: number; source: string | undefined };
 }
 
 interface Manifest {
@@ -69,8 +75,9 @@ const saveAndRead = async (page: Page): Promise<ImportedDesign> => {
   await page.waitForURL(/\/designs\/local\//);
   await waitForBoard(page);
   return page.evaluate(() => {
-    const design = window.designStore?.getState().design;
-    if (!design) return { nodes: [], edges: [] };
+    const held = window.designStore?.getState();
+    if (!held) return { nodes: [], edges: [], rate: { rps: 0, source: undefined } };
+    const { design, workload } = held;
     const labelOf = (nodeId: string): string => {
       const node = design.nodes.find((candidate) => candidate.id === nodeId);
       return node?.label ?? node?.component ?? nodeId;
@@ -87,6 +94,7 @@ const saveAndRead = async (page: Page): Promise<ImportedDesign> => {
         to: labelOf(edge.to.node),
         mode: edge.mode,
       })),
+      rate: { rps: workload.rps, source: workload.provenance?.rps?.source },
     };
   });
 };
@@ -136,35 +144,61 @@ test.describe("O1.1 and O1.4: Kubernetes manifests", () => {
   });
 
   test("O1.1: a Redis store becomes a cache, not a service", () => {
-    test.fail(true, "A53: the manifest import makes Valkey an App Server");
-
     expect(nodeNamed(suite.get().design, "valkey-cart")?.component).toBe("cache.redis");
   });
 
+  test("O1.1: the client has one front door, and the header marks the rate as assumed", async () => {
+    const { page, design } = suite.get();
+    const frontDoors = design.edges.filter(({ from }) => from === "traffic.client");
+
+    expect(frontDoors.map(({ to }) => to)).toEqual(["frontend-proxy"]);
+    expect(design.rate.source).toBe("assumed");
+    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("assumed");
+  });
+
   test("O1.4: the import lists each object that it skipped", () => {
-    test.fail(true, "A51: the manifest import drops objects and lists none of them");
     const { preview } = suite.get();
 
     unmapped.forEach(({ metadata }) => {
       expect(preview).toContain(metadata.name);
     });
   });
+
+  // The last test of the suite, because it changes the design that the others read.
+  test("O1.6: a user changes the kind of a node, and the node keeps its name and its edges", async () => {
+    const { page, design } = suite.get();
+    const edgesOfCart = design.edges.filter(({ from, to }) => [from, to].includes("cart")).length;
+
+    await selectNode(page, "cart");
+    await page.getByRole("combobox", { name: "Component" }).click();
+    await page.getByRole("option", { name: "Worker", exact: true }).click();
+
+    const changed = await page.evaluate(() => {
+      const held = window.designStore?.getState().design;
+      const node = held?.nodes.find((candidate) => candidate.label === "cart");
+      const edges = held?.edges.filter((edge) =>
+        [edge.from.node, edge.to.node].includes(node?.id ?? ""),
+      );
+      return { component: node?.component, edges: edges?.length };
+    });
+    expect(changed).toEqual({ component: "compute.worker", edges: edgesOfCart });
+  });
 });
 
-test.describe("O1.2: an OpenTelemetry trace export", () => {
+test.describe("O1.2, O1.4 and O2.2: an OpenTelemetry trace export", () => {
   test.describe.configure({ mode: "default" });
 
-  const suite = suiteState<{ page: Page; design: ImportedDesign }>();
+  const suite = suiteState<{ page: Page; preview: string; design: ImportedDesign }>();
 
   test.beforeAll(async ({ browser }, testInfo) => {
     const page = await openSharedPage(browser, testInfo);
-    await uploadToImport(page, "OpenTelemetry trace", {
+    const preview = await uploadToImport(page, "OpenTelemetry trace", {
       name: "otel-demo-traces.json",
       mimeType: "application/json",
       buffer: gunzipSync(readFileSync(TRACES)),
     });
     const design = await saveAndRead(page);
-    suite.set({ page, design });
+    suite.set({ page, preview, design });
   });
 
   test.afterAll(async () => {
@@ -194,17 +228,38 @@ test.describe("O1.2: an OpenTelemetry trace export", () => {
   });
 
   test("O1.2: a message through a broker is not a synchronous request", () => {
-    test.fail(
-      true,
-      "A57: the trace import makes each edge synchronous, and points consumers at their topic",
-    );
     const brokerEdge = suite
       .get()
       .design.edges.find(
         ({ from, to }) => [from, to].includes("accounting") && [from, to].includes("orders"),
       );
 
-    expect(brokerEdge).toBeDefined();
-    expect(brokerEdge?.mode).not.toBe("sync");
+    expect(brokerEdge).toEqual({ from: "orders", to: "accounting", mode: "async" });
+  });
+
+  test("O1.2: the rate of the workload comes from the spans, and says that it was measured", async () => {
+    const { page, preview, design } = suite.get();
+
+    expect(preview).toContain("The rate is 1.72 rps: 55 requests entered frontend-proxy in 32 s.");
+    expect(design.rate).toEqual({ rps: 1.72, source: "measured" });
+    await expect(page.getByRole("button", { name: /^Traffic, / })).toContainText("1.7 rps");
+  });
+
+  test("O1.4: the import says why a service has no measured service time", () => {
+    const { preview } = suite.get();
+
+    expect(preview).toContain("The import took no service time from these:");
+    expect(preview).toContain("accounting");
+  });
+
+  test("O2.2: a node shows its observed figures beside the figures of the board", async () => {
+    const { page } = suite.get();
+
+    await selectNode(page, "cart");
+    const observed = page.getByRole("table", { name: "Observed" });
+
+    await expect(observed.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("0.125");
+    await expect(observed.getByRole("row", { name: /^Rate/ })).toContainText("0%");
+    await expect(observed.getByRole("row", { name: /^p50/ })).toContainText(/[+−]\d+%/);
   });
 });
