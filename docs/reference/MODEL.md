@@ -565,6 +565,12 @@ oscillation between adjacent `ceil` steps. The fifteen hundred solves stay a mit
 than a proof; they are now evidence about the narrower claim.
 `docs/evidence/scope-literature-assessment.md` §2a.
 
+**A second fixed point exists** _(2026-12-06)_. An App Server calls an SQL Store with 3 attempts
+and a 40 ms timeout. From 1,400 rps to 3,400 rps, the map has a second steady state where each
+call uses its 3 attempts. The solve starts at the least state and reports only the first. A
+simulation with a clock goes to the second state after a stall of 2 s, and it stays there.
+`docs/evidence/scope-model-trust.md` T7. Phase 56 reports the rate up to which a design recovers.
+
 **The cap classifies and the message asserts a cause.** A 70-node acyclic chain reports
 `growing`, "nothing in this loop has a capacity ceiling", and names a node at 17% as
 over-capacity — because the classifier accepts any positive score. Listed as a fix that moves
@@ -673,6 +679,7 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 | Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            |
 | `queueDepth` is read as two different queues                                              |                      | this document                                              |
 | The derived `c` is a median count                                                         |                      | this document                                              |
+| A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 |
 | A fleet is N independent queues, never a pooled one                                       |                      | this document                                              |
 | The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            |
 | `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              |
@@ -711,3 +718,17 @@ signed off, not landed, so all but the last of these are still open.
     audit finding: it was invisible until the first component declared a write time, because
     until then every segment saw one service time at a node and the maximum could not tell
     them apart. Found by the retune on 2026-09-03, and it survived 2,014 tests the same way.
+16. A call that a share of the requests makes is read at the wrong quantile — §3.4. The p99 of
+    all the requests is the p90 of the requests that make one call in ten, and the walk reads the
+    p99 of the target. Behind a cache the p99 is 64% high. Phase 56, number pass.
+17. Calls in sequence are read as parallel — §3.4. The slowest call sets the wait, and no edge can
+    say that calls run in sequence. For three calls in sequence the p50 is 48% low, and for ten
+    calls 74% low: the direction that is not safe. Phase 56, number pass.
+18. A second steady state is not reported — §4. Phase 56, first pass, as a new figure.
+19. The stop rule ends a slow loop early — §4. It tests the change of one round, and near its
+    limit a loop changes little in each round. `checkout.fan-out` at 6× reports the low end of a
+    range that is 6% wide. Phase 56, number pass.
+
+    Items 16 to 19 are measured against a simulation with a clock, in
+    `docs/evidence/scope-model-trust.md`. The chain error of T6 is not here: it errs high at the
+    p99, and §7 states it as a kept assumption.

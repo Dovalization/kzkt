@@ -45,7 +45,7 @@ is still evidence and should say so plainly rather than read as a plan.
 
 | Note                              | Dated      | What it measured                                                                            | What came of it                                                               |
 | --------------------------------- | ---------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `scope-model-trust.md`            | 2026-12-06 | The model beside one real trace and a simulation of 16 small designs                        | Nothing built. Nine observations, and a proposal. `testbeds/model-trust/`     |
+| `scope-model-trust.md`            | 2026-12-06 | The model beside one real trace and a simulation of 16 small designs                        | Phase 57.5, and four additions to Phase 56, agreed 2026-12-06                 |
 | `scope-product-audit.md`          | 2026-09-11 | Nineteen components and nineteen rules against real products. The audit is parked at step 7 | `reference/JOURNEYS.md` and 86 observations. `testbeds/product-audit/`        |
 | `scope-arrange-overlap.md`        | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced                        | The shift built the same day, `5870959`. `testbeds/arrange-overlap.ts`        |
 | `scope-edge-model.md`             | 2026-09-10 | The rules over the router, audited against the stories; draw.io read                        | Phase 52 built it the same day, ADR-039. Nine more found, all fixed           |

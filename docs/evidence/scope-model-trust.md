@@ -11,7 +11,8 @@ T9 is observation A3 of the product audit.
 Nothing in the product changed. This note holds no decision. Four observations need a change
 to solver numbers: T4, T5, T6 and T8. The product owner signs off each of those before it lands.
 
-The last section is a proposal for the roadmap. The product owner did not agree it yet.
+The product owner agreed where each observation goes on 2026-12-06. The section "Where each
+observation goes" records each decision, and `ROADMAP.md` holds the sequence.
 
 ## Why now
 
@@ -308,26 +309,28 @@ The critique said that a layered queueing solver gives means and not tails. No s
 search confirmed or denied that sentence. Do not take it as a fact before somebody reads the
 manual.
 
-## Where each observation fits: a proposal
+## Where each observation goes, as agreed on 2026-12-06
 
-This section is a proposal. It changes no sequence in `ROADMAP.md`.
+The product owner agreed each row on 2026-12-06. `ROADMAP.md` holds the sequence.
 
-| Step | Work                                                                                 | Observations | Solver numbers move | Where it can go                                    |
-| ---- | ------------------------------------------------------------------------------------ | ------------ | ------------------- | -------------------------------------------------- |
-| 1    | The referee becomes a test, with an error table in `MODEL.md`                        | each         | No                  | Before Phase 56: each sign-off then has a truth    |
-| 2    | The import takes the own work of a request                                           | T2           | No                  | A short phase after Phase 57                       |
-| 3    | The import writes the share and the fan-out of a call apart, and marks a sequence    | T1, T5       | No                  | The same short phase. See the note below           |
-| 4    | An observed figure holds its count of requests, and the inspector shows the interval | T3           | No                  | The same short phase. A format addition, in `@6`   |
-| 5    | The wait is a mixture over the calls that a request makes, added or the longest      | T4, T5, T6   | Yes                 | A new phase, in the number pass of Phase 56        |
-| 6    | The solve also starts from a storm, and reports where the design recovers            | T7           | No, a new figure    | The first pass of Phase 56, beside the thread pool |
-| 7    | The stop rule of a slow loop                                                         | T8           | Yes                 | The number pass of Phase 56                        |
-| 8    | A range on each figure, from the count or the declared range of each input           | T3           | No, a new figure    | A later phase                                      |
-| 9    | A second capture at a different load, and the error of a prediction                  | each         | No                  | A later phase. It needs a system to capture        |
+| Step | Work                                                                                 | Observations | Solver numbers move | Agreed place                                        |
+| ---- | ------------------------------------------------------------------------------------ | ------------ | ------------------- | --------------------------------------------------- |
+| 1    | The referee becomes a test, with an error table in `MODEL.md`                        | each         | No                  | Phase 57.5, before Phase 56                         |
+| 2    | The import takes the own work of a request                                           | T2           | No                  | Phase 57.5                                          |
+| 3    | The import writes the share and the fan-out of a call apart, and marks a sequence    | T1, T5       | No                  | The number pass of Phase 56, with step 5            |
+| 4    | An observed figure holds its count of requests, and the inspector shows the interval | T3           | No                  | Phase 57.5. A format addition, in `@6`              |
+| 5    | The wait is a mixture over the calls that a request makes, added or the longest      | T4, T5       | Yes                 | The number pass of Phase 56                         |
+| 6    | The solve also starts from a storm, and reports where the design recovers            | T7           | No, a new figure    | The first pass of Phase 56, beside the thread pool  |
+| 7    | The stop rule of a slow loop                                                         | T8           | Yes                 | The number pass of Phase 56                         |
+| 8    | A range on each figure, from the count or the declared range of each input           | T3           | No, a new figure    | Not scheduled. Ready after the Phase 56 number pass |
+| 9    | A second capture at a different load, and the error of a prediction                  | each         | No                  | Not scheduled. Ready when a second capture exists   |
 
-**Step 3 without step 5 moves the median to the other side.** With the call as a share, the
-failure figure is correct. The median of `frontend` then reads low and no longer high. So
-step 3 and step 5 are best in one number pass, or step 3 lands first with that cost on the
-record.
+**T6 keeps its assumption.** A chain keeps adding the quantiles of its nodes. The p99 then errs
+high, which is the safe direction. `MODEL.md` §7 states the assumption and its measured error.
+
+**Step 3 lands with step 5, and that was the decision.** With the call as a share, the failure
+figure is correct. But until step 5 lands, the median of `frontend` then reads 70% low and no
+longer 107% high. A median that is too low is the direction that is not safe.
 
 **The rule of the corpus retune applies** (`ROADMAP.md`). A mechanism lands when it is ready,
 and the numbers that move the corpus land in one pass. Steps 5 and 7 move numbers, so their
@@ -335,9 +338,6 @@ pass is the pass of Phase 56.
 
 ## Still open
 
-- The product owner decides the sequence. The proposal above is the input.
-- Steps 5 and 7 need a sign-off on their numbers, as each solver change does.
-- T6 needs a decision before a design: what a design says about the agreement between nodes,
-  or which assumption the model states.
-- A second real system. A capture of the demo needs Docker. The production call graphs need a
-  download of 213 MB for each chunk.
+- Steps 3, 5 and 7 need a sign-off on their numbers, as each solver change does.
+- A second real system. The product owner chose two sources on 2026-12-06: a new capture of the
+  demo, which needs Docker, and the production call graphs of Alibaba.

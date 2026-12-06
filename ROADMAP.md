@@ -159,28 +159,31 @@ decomposition of phases 19 to 43.
   3. ~~**Phase 57 — the operator's first picture** (L).~~ _(**Closed 2026-12-06**,
      `docs/roadmaps/57-the-operators-first-picture.md`.)_ An import derives what its input
      shows and marks each guess, and observed figures sit beside the board's.
-  4. **Phase 56 — components behave like the product they name** (L). Six solver changes in two
+  4. **Phase 57.5 — a figure you can check** (M). _(Agreed 2026-12-06,
+     `docs/evidence/scope-model-trust.md`.)_ The referee joins the test suite, and `MODEL.md`
+     gets a table of the error that it measures. The trace import takes the own work of a request
+     (T2). Each observed figure holds its count of requests, and the inspector says when the
+     count is small (T3). No solver number moves.
+  5. **Phase 56 — components behave like the product they name** (XL). Six solver changes in two
      passes, each with the product owner's sign-off on its numbers. The thread-pool ceiling goes
-     first.
-  5. **Phase 55 — the board keeps up** (L). Cached routes, dashes with no new geometry, and a pan
+     first. On 2026-12-06 the product owner added the observations of
+     `docs/evidence/scope-model-trust.md` to it:
+     - The first pass also reports up to which rate a design recovers by itself (T7). It is a new
+       figure, and no figure moves.
+     - The number pass also fixes how a caller waits. A call that a share of the requests makes
+       is a share (T1, T4), and calls in sequence add (T5). The import writes the share in the
+       same pass, so the board never shows a median that is too low.
+     - A chain keeps adding the quantiles of its nodes, and `MODEL.md` states it (T6).
+     - The stop rule of the solve holds a slow loop until it settles (T8).
+     - The referee of Phase 57.5 gives each sign-off its error, beside the figures before and after.
+  6. **Phase 55 — the board keeps up** (L). Cached routes, dashes with no new geometry, and a pan
      that moves the world. The target is 250 nodes on a typical laptop.
-  6. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
+  7. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
      objectives and accepted risks in the design file.
-  7. **Phase 59 — the first hour** (M). The palette, the zoom and the request types that a first
+  8. **Phase 59 — the first hour** (M). The palette, the zoom and the request types that a first
      user finds with no help.
-  8. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design with
+  9. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design with
      no layout opens readable.
-
-- **A proposal that waits for the product owner: the trust in the model** (recorded 2026-12-06).
-  `docs/evidence/scope-model-trust.md` holds nine observations about the model and the import.
-  Each has a reproduction. The last section of the note proposes where each one fits:
-
-  - a referee in the test suite before Phase 56, so that each sign-off has a truth to read
-  - a short phase for the import after Phase 57, which moves no solver number
-  - the second steady state beside the first pass of Phase 56, as a new figure
-  - the wait of a caller in the number pass of Phase 56
-
-  Nothing in this entry is agreed. The order of the list above does not change.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
@@ -230,6 +233,13 @@ decomposition of phases 19 to 43.
 
 Deliberately unsequenced until earlier phases settle — listing them here so they
 are not mistaken for oversights.
+
+- **A range on each figure, and a backtest** _(decided 2026-12-06,
+  `docs/evidence/scope-model-trust.md`, steps 8 and 9)_. A figure shows the range that its inputs
+  give it: the count of requests behind an observed figure, or a range that a user declares. A
+  backtest fits a design to a capture at one load, predicts a second load, and publishes the
+  error. Each has a trigger and no date. The range is ready when the number pass of Phase 56 has
+  landed. The backtest is ready when a second capture of a real system exists.
 
 - ~~**`diffDesigns` is blind to `setTitle`.**~~ — **fixed 2026-08-19.** Renaming a design
   produced an empty diff, so the panel printed "this is the same design" — the one answer
