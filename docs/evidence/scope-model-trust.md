@@ -277,6 +277,59 @@ The control gives the scale: the part of the model that has a check is within 10
 | T8          | A slow loop                    | A range of 6%                         | not safe       |
 | T9          | A full thread pool             | 500 rps for 114 rps                   | not safe       |
 
+## A second source: the production call graphs of Alibaba
+
+The product owner chose this source on 2026-12-06. It answers how common three of the
+observations are in a production fleet. It cannot test a prediction of latency.
+
+- Data: `CallGraph_0` of `cluster-trace-microservices-v2022`, the release that
+  `scope-alibaba-traces.md` §1 describes. It covers 3 minutes, with 2,141,174 traces and
+  11,325,616 calls. The script left out 1,816,910 duplicate rows.
+- Reproduction: `alibaba-call-graphs.ts`. Its header gives the download and the sort.
+- Check: the data does not say which end of a call its timestamp records. The script tested
+  each end on 200,000 traces. If it is the start, a child call lies inside its parent in 94.5% of
+  cases. If it is the end, 43.3%. So the script reads it as the start.
+
+**A1. Most calls happen on only a share of the requests (T1, T4).** The table counts 28,165
+pairs of a caller and a target. Each caller has 30 requests or more.
+
+| The target is called on      | Share of the pairs | Share of the calls |
+| ---------------------------- | ------------------ | ------------------ |
+| 99% of the requests, or more | 18.4%              | 46.7%              |
+| 50% to 99%                   | 27.3%              | 38.2%              |
+| 10% to 50%                   | 31.4%              | 12.6%              |
+| Less than 10%                | 22.9%              | 2.4%               |
+
+- The import would write a fan-out below 1 on 71.4% of the pairs. That is the encoding of T1.
+- A request that calls the target calls it more than one time on 38.7% of the pairs.
+
+**A2. Most requests make their calls in sequence (T5).** The table counts requests that make
+two calls or more. Each call must be as long as the cut-off, because the data has steps of 1 ms.
+Two calls overlap when they share more than 1 ms.
+
+| Cut-off | Requests | In sequence | At the same time | Some of each | Calls to one target, in sequence |
+| ------- | -------- | ----------- | ---------------- | ------------ | -------------------------------- |
+| 2 ms    | 38,790   | 79.0%       | 17.3%            | 3.7%         | 73.0%                            |
+| 5 ms    | 11,015   | 68.0%       | 30.1%            | 2.0%         | 71.5%                            |
+| 10 ms   | 5,113    | 69.9%       | 29.2%            | 0.9%         | 73.7%                            |
+
+**A3. The work of one request at two services is close to independent (T6).**
+
+- The script gives the own work of each call a normal score in its own service and interface.
+- Two leaf calls of one request, to one target: 0.04, from 2,052,583 pairs. To two targets:
+  −0.01, from 1,801,763 pairs. The same scores in a random order give 0.00.
+- A caller and the service that it calls give −0.09, from 5,434,715 pairs. That figure leans
+  negative by construction. The own work of the caller is its time less the time of its calls.
+  So an error in the time of a call moves the two apart.
+- The referee measured the chain of T6 at +51% at the p99 when the work is independent. So on
+  most real chains, the kept assumption of T6 errs high. That is the safe direction, and the
+  decision stays. If the decision opens again, a trace can measure the agreement.
+
+**What this source cannot show.** The release keeps 0.5% of the traces, and some traces lose
+calls. A lost call lowers the share in A1. Steps of 1 ms put many short calls at one value, and
+equal values make the figures of A3 smaller. The interface field is a hash. The data covers 3
+minutes of one fleet.
+
 ## What this note does not show
 
 - **One real system.** The fixture is 32 seconds of one demo. Docker does not run on this
@@ -288,8 +341,8 @@ The control gives the scale: the part of the model that has a check is within 10
   those errors come from how the model composes calls, and not from congestion.
 - **Not tested:** clients that wait for an answer before the next request, bursts of arrivals,
   and consumers of a queue. `testbeds/bursty-arrivals.mjs` covers bursts for one node.
-- **No production data.** `scope-alibaba-traces.md` used the call graphs of a production fleet.
-  The same data can show how common T1 and T5 are. This note did not fetch it.
+- **Production data for the structure only.** The call graphs of Alibaba show how common T1, T5
+  and T6 are. They hold no design to solve, so they test no prediction of the board.
 
 ## The references, and what a search confirmed
 
@@ -339,5 +392,5 @@ pass is the pass of Phase 56.
 ## Still open
 
 - Steps 3, 5 and 7 need a sign-off on their numbers, as each solver change does.
-- A second real system. The product owner chose two sources on 2026-12-06: a new capture of the
-  demo, which needs Docker, and the production call graphs of Alibaba.
+- A second real system to solve. A new capture of the demo needs Docker. The production call
+  graphs of Alibaba are in this note, and they test no prediction.
