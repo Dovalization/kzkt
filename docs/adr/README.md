@@ -123,3 +123,4 @@ of a default.
 | 037 | The edge default is now fixed, and the router re-picks only what you release | `superseded` by ADR-039 |
 | 038 | A card cannot be dropped on another, and the refusal keeps it in hand        | `accepted`              |
 | 039 | An end is yours or the board's, and a bend stays until you straighten it     | `accepted`              |
+| 040 | An import derives what its input shows, and marks each guess                 | `accepted`              |

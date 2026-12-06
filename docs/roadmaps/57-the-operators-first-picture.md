@@ -1,0 +1,214 @@
+# Phase 57 — the operator's first picture
+
+**Status:** open 2026-12-05.
+
+**Goal:** an imported design shows what its input shows, and no more. Each guess of the
+import has a mark, and each observed figure sits beside the figure of the board.
+
+> "An import loses services or connections and does not say so." `JOURNEYS.md` §4 gives that
+> sentence as a reason for the operator to stop. A guess with no mark is the same defect.
+
+## Why now
+
+The product audit put trust first (`docs/evidence/scope-product-audit.md`, "Triage, on
+2026-09-14"). Phase 53 kept work from loss, and Phase 54 corrected the findings and the
+summaries. This phase is for the first board that the operator sees. The operator starts from
+an import, and the audit found twelve defects between the import and a board that the operator
+can trust.
+
+Four observations are about the manifest import. The imported design fails each request at
+1×, on a workload that nobody gave (A50). The import drops 35 objects and lists none (A51). It
+makes false edges, points each consumer at its broker and makes each edge synchronous (A52).
+It makes Valkey an App Server (A53).
+
+Three observations are about the trace import. It takes stream spans and a lag span as
+service time (A56). It makes each edge synchronous and points each consumer at its topic
+(A57). A measured figure shows float noise (A58).
+
+One observation is about calibration. The board has no place for a figure of the dashboard,
+so it cannot show a difference (A59).
+
+Four observations are about corrections. A user cannot mark a figure as measured (A14). The
+board cannot change the component of a node (A54). An emptied field keeps its old figure
+(A60). A figure that the user types keeps the mark of a measured figure (A61).
+
+## What the investigation found, before the first change
+
+**Both imports reproduce the audit on the fixtures of the journeys.**
+`testbeds/product-audit/import-manifest-file.ts` read
+`tests/journeys/fixtures/otel-demo-manifests.yaml`, which holds nine workloads. The client
+connects to accounting, fraud-detection, frontend-proxy and opensearch, at 2,000 rps each. At
+1×, the solve gives a p99 of 602.0 ms and 54.6% errors.
+
+`import-trace-file.ts` read the 50 lines of the trace fixture. All 17 edges are synchronous,
+and one of them is `accounting → orders`. The p50 of accounting reads `950.6896999999999` ms.
+
+**The full inputs of the audit are gone.** The trace window of 58.5 MB was never in the
+repository. The checkout of the demo no longer exists, and Docker does not run on this machine. So
+the figures of flagd in A56 cannot run a second time. The two fixtures cover A50 to A53, A57
+and the lag span of A56. The stream span of A56 and the false edges of A52 need synthetic
+inputs.
+
+**A50 has three causes, and only one is the rate.** With no Ingress, `entryPointWorkloads`
+gives the client an edge to each workload that no workload calls. The form then attaches
+`createDefaultWorkload`, which is 2,000 rps of reads, and nothing marks it. Two of the four
+workloads with no caller are consumers of Kafka, so the wrong direction of A52 adds two of
+the four entries.
+
+**A52: `inferEdges` matches letters, not a host.** It tests
+`value.includes(service.metadata.name)`, so the Service `ad` matches each value that
+contains those two letters. `passThroughEdge` writes `mode: "sync"` for each edge. Accounting,
+checkout and fraud-detection each carry `KAFKA_ADDR: kafka:9092`. A manifest does not say
+which of them publishes.
+
+**A53: one hint is absent, and a default has no mark.** `IMAGE_MAPPINGS` names `redis` and
+`memcached`. The image of the fixture is `ghcr.io/valkey-io/valkey:9.0.4-alpine3.23`. A
+Deployment with an unknown image becomes an App Server, and the design does not record that
+the import chose a default.
+
+**A51: `parseManifests` drops an object before a list can name it.** The schema is a union of
+four kinds. An object of a different kind fails the parse, and the function returns nothing
+for it. The fixture has two such objects: the ConfigMap `grafana-alerting` and the
+ServiceAccount `example`.
+
+**A57: the kind of a span gives the direction, and the import does not read it.**
+`inferDependencies` makes an edge from the service of a span to its topic, for each span that
+names a `messaging.system`. In the fixture, accounting emits `receive orders`, a span of kind
+consumer whose `messaging.operation` is `receive`. `measuredEdge` writes `mode: "sync"`.
+
+**A56: `isOwnWork` counts each span that is not a call.** In the fixture, the root span of
+accounting is `order-consumed`. It is an internal span of 1,042.2 ms, and it starts before
+the consumer waits for a message. Its child `receive orders` takes 91.5 ms. So 950.7 ms of
+wait become the p50 of the service. The `documentLoad` span of the browser gives
+`frontend-web` 1,360.2 ms in the same way.
+
+**No attribute says that an RPC is a stream.** The gRPC spans of flagd carry one `message`
+event for each message. A unary call in the fixture has two: one received and one sent. The
+fixture has no stream span.
+
+**A58: no step rounds.** `toDurationMs` divides nanoseconds by one million.
+`selfTimesByService` subtracts the time of the children. The node gets the result as it is.
+
+**The trace import has the rate and discards it.** The spans of the fixture cover 32.0 s, and
+requests enter `frontend-proxy` 55 times in that window. That is 1.72 requests a second. The
+form attaches 2,000 rps.
+
+**A59: the result of an import holds a pair, and the design holds none.**
+`ImportResult.observed` is the service time of each service, beside the default of the
+registry. The preview shows it once. The spans also hold the response time of each service,
+which is the figure that a dashboard shows, and the import does not read it.
+
+**A60, A61, A14: provenance has two writers and no editor.** `NumberField` returns early on
+an empty input, and no control in `src/` dispatches `unsetParam`. `setParam` and
+`unsetParam` keep the `provenance` entry of the key. Only the two importers write an entry.
+
+**A54: none of the 21 commands changes `component`.** `history.ts` lists them.
+
+**The format is at `@5`, and `provenance.source` is a closed pair.** A new source and a new
+key are both additions, so each needs a new version (FORMAT §8.1, rule 0).
+
+**The workload changes through `setWorkload`, not through a command.** So a mark on the rate
+must live in the workload section of the file.
+
+**The three rules of kzkt 0.2.0 wait for the next version.** A build at 0.2.0 cannot read
+`@6`, so this phase must release kzkt 0.3.0. From 0.3.0, `queue.no-consumer`,
+`scale.autoscaler-at-ceiling` and `traffic.shares-over-100` count under `failOn`, as
+`CHANGELOG.md` said they would.
+
+## Decisions taken on the way in
+
+The triage and the review agreed the first three. The product owner took the next four on
+2026-12-05. The investigation gave the others. ADR-040 records the principle behind them.
+
+1. **A manifest import assumes a rate that the design holds.** The header marks that rate as
+   assumed.
+2. **The trace import records the observed figures of each service.** The board shows them
+   beside its own figures. The observed figures are a format addition.
+3. **Re-import comes after this phase.** O7.1 and O7.2 need importers that are correct first.
+4. **The observed figures live on the node.** `observed` holds `rps`, `p50Ms` and `p99Ms`,
+   each optional. The solver never reads them. A user can type them, and the edit is a
+   command.
+5. **A guess is a third provenance source, `assumed`.** A key of `provenance` is the name of
+   the field that it describes: `component`, `replicas`, `mode`, `from`, `to`, `fanout` or a
+   setting. The workload gets a `provenance` map for `rps`.
+6. **The trace import leaves a span out only on a proven signal.** The signals are a consumer
+   `receive`, a poll loop, and a gRPC span that carries more than one message in one
+   direction. The preview names the operation that sets the p99 of each service, so the user
+   can correct a stream that the import did not prove.
+7. **The tests use the two fixtures and synthetic exports.** The demo does not run again in
+   this phase.
+8. **`@6` covers the three additions.** A design that uses none of them keeps its lower
+   version (FORMAT §8.2).
+9. **An edit removes the provenance entry of the field that it changes.** `setParam`,
+   `unsetParam`, `setReplicas`, `patchEdge`, `reverseEdge` and the new command for the
+   component each do so, and an undo puts the entry back. A change to the rate removes the
+   entry of the workload.
+10. **The client of a manifest import enters at one front door.** An Ingress names the front
+    door. With no Ingress, a Service of type `LoadBalancer` or `NodePort` names it. With
+    neither, the import takes the workload with no caller that reaches the most workloads, and
+    it marks the `to` of that edge as assumed.
+11. **An env value names a Service only in the position of a host.** The name must start the
+    value or follow `//`, `@`, `=` or a separator. A port, a dot, a path or a separator must
+    follow it.
+12. **A workload that names a broker publishes to it, unless no workload calls it.** A
+    workload with no caller consumes from the broker. The import marks both ends of each such
+    edge as assumed, because a manifest states neither direction. Each edge into or out of a
+    broker is asynchronous.
+13. **A Deployment with an unknown image is an App Server, marked as assumed.** The hints
+    gain `valkey`, `keydb` and `dragonfly` for the Cache. The mode of each edge between two
+    services is synchronous, marked as assumed.
+14. **The preview lists each object that the import did not place, with the reason.** A
+    DaemonSet stays in that list. Each service names the collector, so a collector node gives
+    each service a synchronous edge to its telemetry.
+15. **The rate of a trace import comes from the spans.** It is the number of requests that
+    enter the entry service, divided by the time that the spans cover. The workload marks it
+    as measured.
+16. **A producer span gives an edge to its destination, and a consumer span gives an edge
+    from it.** Both are asynchronous. A producer span with a consumer span as its child, in a
+    different service, makes no direct edge between the two services.
+17. **Service time comes from request work only.** A server span counts, and so does a
+    consumer span that handles a message. A span below one of those, in the same service,
+    counts too. A span with no kind counts, as before.
+18. **The observed latency of a service is the duration of the spans where a request enters
+    it.** For a store or a broker with no spans of its own, it is the duration of the client
+    spans that call it. An observed p99 needs 100 spans, as a measured p99 does.
+19. **A figure from a trace has three significant digits.**
+20. **A change of component keeps the node.** The identifier, the name, the replicas and the
+    edges stay. The control also removes each setting that the new component does not
+    declare, and one undo reverts the change.
+
+## Steps
+
+| Step | Subject                                                                                | Status |
+| ---- | -------------------------------------------------------------------------------------- | ------ |
+| 0    | The record, the roadmap row and ADR-040                                                | done   |
+| 1    | The format: `@6`, with `assumed`, `observed` and a provenance for the workload         |        |
+| 2    | A61, A14: an edit removes the provenance entry, and a command writes one               |        |
+| 3    | A60, A14: each figure shows its source, with a control that returns it to its default  |        |
+| 4    | A54: a command and a control change the component of a node                            |        |
+| 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark |        |
+| 6    | A50: one front door, and an assumed rate that the design holds                         |        |
+| 7    | A51: the preview lists each object and each span that the import left out              |        |
+| 8    | A57: a message through a broker is asynchronous, in the direction of the message       |        |
+| 9    | A56, A58: service time from request work only, to three significant digits             |        |
+| 10   | A59: the rate from the spans, and the observed figures beside the figures of the board |        |
+| 11   | The browser check, the three journeys and kzkt 0.3.0                                   |        |
+
+## Done when
+
+- Each of the 12 observations has a test that fails before its step and passes after.
+- On the manifest fixture, the client has one edge, and it goes to `frontend-proxy`.
+  `valkey-cart` is a Cache. Kafka delivers to accounting and to fraud-detection. The design
+  holds at 1×, and the header marks its rate as assumed.
+- On the trace fixture, `orders → accounting` is asynchronous. Accounting and `frontend-web`
+  carry no measured service time, and the preview says why. The rate comes from the spans.
+- A typed figure loses its mark. An emptied field returns to its default. A user can mark a
+  figure as measured, and can change the component of a node.
+- A node shows its observed figures beside the figures of the board, with the difference in
+  percent.
+- The O1.1 Redis journey (A53), the O1.4 journey (A51) and the O1.2 broker journey (A57) stop
+  being `test.fail`.
+- A design that uses no addition of `@6` keeps its version. A solve is identical with
+  `observed` present and absent.
+- `FORMAT.md` states `@6`. kzkt is 0.3.0, and its record of changes names `@6` and the three
+  rules that now count.
