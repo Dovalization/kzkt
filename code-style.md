@@ -1,6 +1,6 @@
 # Code Style
 
-This is the working style contract for `system-design-canvas`. It captures frontend, TypeScript, Next.js, and architecture preferences that are too specific for the formatter alone.
+This is the working style contract for `kzkt`. It captures frontend, TypeScript, Next.js, and architecture preferences that are too specific for the formatter alone.
 
 Inherited from `arch-type`, which this project succeeds. The Next.js, Server Action and Tailwind conventions below were written for a stack this repo only adopted in Phase 1.5 — they are binding now rather than aspirational.
 
