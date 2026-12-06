@@ -758,34 +758,34 @@ A row that waits on more than one phase says which of them landed, for example "
 
 ### The operator (§4)
 
-| Story | Result  | Observations  | Candidate phase |
-| ----- | ------- | ------------- | --------------- |
-| O1.1  | partial | A50, A53      | 57              |
-| O1.2  | partial | A56, A57      | 57              |
-| O1.3  | fails   | —             | not scheduled   |
-| O1.4  | fails   | A51           | 57              |
-| O1.5  | fails   | —             | not scheduled   |
-| O1.6  | partial | A54, A60, A61 | 57              |
-| O2.1  | partial | A1            | 56              |
-| O2.2  | fails   | A56, A59      | 57              |
-| O2.3  | partial | —             | 57              |
-| O3.1  | fails   | —             | not scheduled   |
-| O3.2  | partial | A29           | 59              |
-| O4.1  | partial | —             | not scheduled   |
-| O4.2  | fails   | A1, A13       | 56              |
-| O4.3  | partial | —             | not scheduled   |
-| O4.4  | partial | A3            | 56              |
-| O5.1  | partial | —             | not scheduled   |
-| O5.2  | fails   | —             | not scheduled   |
-| O6.1  | fails   | A82           | 55              |
-| O6.2  | fails   | —             | not scheduled   |
-| O6.3  | partial | A55           | 55              |
-| O6.4  | fails   | —             | not scheduled   |
-| O7.1  | fails   | —             | after 57        |
-| O7.2  | fails   | —             | after 57        |
-| O8.1  | partial | A62           | 56              |
-| O8.2  | fails   | A62           | 56              |
-| O8.3  | holds   | —             | —               |
+| Story | Result  | Observations  | Candidate phase          |
+| ----- | ------- | ------------- | ------------------------ |
+| O1.1  | partial | A50, A53      | 57 landed, not scheduled |
+| O1.2  | holds   | A56, A57      | 57, landed               |
+| O1.3  | fails   | —             | not scheduled            |
+| O1.4  | partial | A51           | 57 landed, not scheduled |
+| O1.5  | fails   | —             | not scheduled            |
+| O1.6  | holds   | A54, A60, A61 | 57, landed               |
+| O2.1  | partial | A1            | 56                       |
+| O2.2  | partial | A56, A59      | 57 landed, not scheduled |
+| O2.3  | partial | —             | 57 landed, not scheduled |
+| O3.1  | fails   | —             | not scheduled            |
+| O3.2  | partial | A29           | 59                       |
+| O4.1  | partial | —             | not scheduled            |
+| O4.2  | fails   | A1, A13       | 56                       |
+| O4.3  | partial | —             | not scheduled            |
+| O4.4  | partial | A3            | 56                       |
+| O5.1  | partial | —             | not scheduled            |
+| O5.2  | fails   | —             | not scheduled            |
+| O6.1  | fails   | A82           | 55                       |
+| O6.2  | fails   | —             | not scheduled            |
+| O6.3  | partial | A55           | 55                       |
+| O6.4  | fails   | —             | not scheduled            |
+| O7.1  | fails   | —             | after 57                 |
+| O7.2  | fails   | —             | after 57                 |
+| O8.1  | partial | A62           | 56                       |
+| O8.2  | fails   | A62           | 56                       |
+| O8.3  | holds   | —             | —                        |
 
 ### The reviewer (§5)
 

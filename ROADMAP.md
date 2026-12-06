@@ -126,7 +126,7 @@ time still resolves.
 | 52   | yours or the board's                                                      | closed 2026-09-10 | [`52-yours-or-the-boards.md`](./docs/roadmaps/52-yours-or-the-boards.md)                                           |
 | 53   | nothing is lost                                                           | closed 2026-09-15 | [`53-nothing-is-lost.md`](./docs/roadmaps/53-nothing-is-lost.md)                                                   |
 | 54   | the numbers say what they mean                                            | closed 2026-09-15 | [`54-the-numbers-say-what-they-mean.md`](./docs/roadmaps/54-the-numbers-say-what-they-mean.md)                     |
-| 57   | the operator's first picture                                              | open 2026-12-05   | [`57-the-operators-first-picture.md`](./docs/roadmaps/57-the-operators-first-picture.md)                           |
+| 57   | the operator's first picture                                              | closed 2026-12-06 | [`57-the-operators-first-picture.md`](./docs/roadmaps/57-the-operators-first-picture.md)                           |
 
 **48, 51, 49, 50 are one arc and ran in that order**, which is why the numbers are out of
 sequence in the table above: the rows are in the order the phases were BUILT, and the phase
@@ -156,8 +156,9 @@ decomposition of phases 19 to 43.
      `docs/roadmaps/54-the-numbers-say-what-they-mean.md`.)_ Rules read the traffic that
      reaches an edge, three new rules report first and fail later, and the summaries state
      exact figures.
-  3. **Phase 57 — the operator's first picture** (L). An import derives what its input shows and
-     marks each guess, and observed figures sit beside the board's.
+  3. ~~**Phase 57 — the operator's first picture** (L).~~ _(**Closed 2026-12-06**,
+     `docs/roadmaps/57-the-operators-first-picture.md`.)_ An import derives what its input
+     shows and marks each guess, and observed figures sit beside the board's.
   4. **Phase 56 — components behave like the product they name** (L). Six solver changes in two
      passes, each with the product owner's sign-off on its numbers. The thread-pool ceiling goes
      first.

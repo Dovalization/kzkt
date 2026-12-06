@@ -1,6 +1,6 @@
 # Phase 57 — the operator's first picture
 
-**Status:** open 2026-12-05.
+**Status:** closed 2026-12-06.
 
 **Goal:** an imported design shows what its input shows, and no more. Each guess of the
 import has a mark, and each observed figure sits beside the figure of the board.
@@ -204,7 +204,7 @@ behind them.
 | 8    | A57: a message through a broker is asynchronous, in the direction of the message       | done   |
 | 9    | A56, A58: service time from request work only, to three significant digits             | done   |
 | 10   | A59: the rate from the spans, and the observed figures beside the figures of the board | done   |
-| 11   | The browser check, the three journeys and kzkt 0.3.0                                   |        |
+| 11   | The browser check, the three journeys and kzkt 0.3.0                                   | done   |
 
 ## Done when
 
@@ -395,3 +395,45 @@ behind them.
 - **The fanout of `frontend-web` to `frontend-proxy` moved from 0.923 to 12.** The browser
   has one `documentLoad` span and 12 calls. No traffic reaches `frontend-web` on the board,
   so no rate moved.
+- **kzkt is 0.3.0.** `CHANGELOG.md` names `@6`, and says that a build at 0.2.0 cannot read it.
+  `queue.no-consumer`, `scale.autoscaler-at-ceiling` and `traffic.shares-over-100` count under
+  `failOn` now. The test that held `queue.no-consumer` at 0.2.0 expects a failure.
+- **No rule is new in 0.3.0, so the note "reported and not blocking" has no rule to show.** A
+  test of the reporters gives the list by hand, in each of the three formats. The exit code of
+  that case has no test until a rule is new again.
+- **A test compares the version of the command line with the version of the package.** The
+  two were equal by hand before.
+- **The browser check ran as a spec against the dev server**, on the two fixtures. It printed
+  what the board showed, and kept screenshots:
+
+  | Observation        | What the board showed                                                             |
+  | ------------------ | --------------------------------------------------------------------------------- |
+  | A50                | One edge from the client, to `frontend-proxy`. "assumed" beside the rate          |
+  | A51                | Each object of the manifests that the import did not place, under its reason      |
+  | A53                | `valkey-cart` as a Cache                                                          |
+  | A54                | `cart` changed from App Server to Worker. It kept its name and its edges          |
+  | A56, A58           | "The import took no service time from these:", with accounting under its reason   |
+  | A57                | `orders → accounting`, asynchronous                                               |
+  | A59                | "The rate is 1.72 rps: 55 requests entered frontend-proxy in 32 s." and `1.7 rps` |
+  | A59                | On `cart`: rate 0.125 beside 0.125, `0%`. p50 5.3 beside 3.7, `−30%`              |
+  | A14, A52, A60, A61 | The steps 2, 3 and 5 recorded these, each with its own look at the board          |
+
+- **The white band above the board is only in headless Chromium.** Each screenshot of the
+  board showed 160 px of white under the header. The canvas has the correct size there. A
+  Chromium with a window paints the board to the top, so the product has no defect.
+- **All 26 journeys pass.** The only failures are the ones that the suite expects: A41 and
+  A70. The import journey has five new tests. They cover the front door, the assumed rate, the
+  change of component, the measured rate, the untimed services and the observed figures.
+- **O1.2 and O1.6 hold.** O1.1 stays partial. The import does not read the range of a
+  `HorizontalPodAutoscaler`. The preview lists that object as one that it did not read. O1.4
+  stays partial: a service with no span has no node, and only a second input can name it.
+- **O2.2 is partial, and this is the first calibration result of the product.** The board
+  shows its figure beside the observed figure, with the difference. The rates agree at eight
+  nodes of the demo. There, the median differs by 0% and by 6% at two services, and by 30% to
+  107% at four. The two stores differ by 68% and by 426%, because a store keeps the service
+  time of the registry. The import does not take the latency that a caller saw as the service
+  time of a store.
+- **O2.3 stays partial.** The table is on each node. Nothing names the node that adds the most
+  to a difference.
+- **Done when, checked.** Each criterion holds. Each of the 12 observations has a test that
+  failed before its step.
