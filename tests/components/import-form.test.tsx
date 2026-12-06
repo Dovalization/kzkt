@@ -62,6 +62,40 @@ const GUESSED_MANIFESTS = [
   deployment("kafka", "apache/kafka:4"),
 ].join("\n---\n");
 
+const tracedResource = (serviceName: string, spans: unknown[]) => ({
+  resource: { attributes: [{ key: "service.name", value: { stringValue: serviceName } }] },
+  scopeSpans: [{ spans }],
+});
+
+const timedSpan = (durationMs: number) => ({
+  startTimeUnixNano: "1700000000000000000",
+  endTimeUnixNano: String(1_700_000_000_000_000_000n + BigInt(durationMs) * 1_000_000n),
+});
+
+/** A service that handles a request, and a service that only waits for a message. */
+const TRACE_WITH_A_WAIT = JSON.stringify({
+  resourceSpans: [
+    tracedResource("cart", [
+      { spanId: "serve", name: "GET /cart", kind: "SPAN_KIND_SERVER", ...timedSpan(12) },
+    ]),
+    tracedResource("accounting", [
+      { spanId: "loop", name: "order-consumed", kind: "SPAN_KIND_INTERNAL", ...timedSpan(1042) },
+      {
+        spanId: "receive",
+        parentSpanId: "loop",
+        name: "receive orders",
+        kind: "SPAN_KIND_CONSUMER",
+        attributes: [
+          { key: "messaging.system", value: { stringValue: "kafka" } },
+          { key: "messaging.destination.name", value: { stringValue: "orders" } },
+          { key: "messaging.operation", value: { stringValue: "receive" } },
+        ],
+        ...timedSpan(91),
+      },
+    ]),
+  ],
+});
+
 describe("ImportForm", () => {
   it("defaults to Kubernetes", () => {
     render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
@@ -206,6 +240,34 @@ describe("ImportForm", () => {
 
     await screen.findByRole("button", { name: /save and open/i });
     expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
+  });
+
+  it("says why a service of a trace has no measured service time (A56)", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(TRACE_WITH_A_WAIT);
+
+    await screen.findByText("The import took no service time from these:");
+    expect(screen.getByRole("list", { name: /wait for a message/i })).toHaveTextContent(
+      "accounting",
+    );
+    expect(screen.queryByText("The import did not place these on the board:")).toBeNull();
+  });
+
+  it("names the operation that sets the p99 of a service of a trace (A56)", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(TRACE_WITH_A_WAIT);
+
+    expect(await screen.findByText(/p99 from GET \/cart/)).toBeInTheDocument();
+    // The figure that the node carries, not a figure that a formatter rounded to zero.
+    expect(screen.getByText("measured 12/12ms")).toBeInTheDocument();
   });
 
   it("saves the rate that the manifest import assumed, with its mark (A50)", async () => {

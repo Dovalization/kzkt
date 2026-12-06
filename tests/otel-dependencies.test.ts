@@ -25,6 +25,8 @@ const span = (
   durationMs: undefined,
   // Topology, not timing: these files never reach `observedServiceTimes`.
   kind,
+  name: "",
+  isStream: false,
 });
 
 const ORDERS = { "messaging.system": "kafka", "messaging.destination.name": "orders" };

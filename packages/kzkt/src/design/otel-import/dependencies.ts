@@ -1,4 +1,4 @@
-import { dependencyMapping } from "./component-mapping";
+import { dependencyMapping, messagingOperation } from "./component-mapping";
 import { spanInvocationCounts } from "./edges";
 
 import type { OtelSpan } from "./trace";
@@ -65,9 +65,6 @@ const DIRECTION_BY_KIND: Partial<Record<OtelSpan["kind"], MessageDirection>> = {
   consumer: "consume",
 };
 
-/** The current attribute first, then the name that it replaced. */
-const OPERATION_ATTRIBUTES = ["messaging.operation.type", "messaging.operation"];
-
 /** A `receive` span is of kind client in the current conventions, so the kind alone does not decide. */
 const DIRECTION_BY_OPERATION: Readonly<Record<string, MessageDirection>> = {
   publish: "publish",
@@ -80,9 +77,7 @@ const DIRECTION_BY_OPERATION: Readonly<Record<string, MessageDirection>> = {
 };
 
 const messageDirection = (span: OtelSpan): MessageDirection | undefined => {
-  const operation = OPERATION_ATTRIBUTES.map((key) => span.attributes[key]).find(
-    (value) => value !== undefined,
-  );
+  const operation = messagingOperation(span.attributes);
 
   return (
     DIRECTION_BY_KIND[span.kind] ??

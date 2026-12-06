@@ -202,7 +202,7 @@ behind them.
 | 6    | A50: one front door, and an assumed rate that the design holds                         | done   |
 | 7    | A51: the preview lists each object and each span that the import left out              | done   |
 | 8    | A57: a message through a broker is asynchronous, in the direction of the message       | done   |
-| 9    | A56, A58: service time from request work only, to three significant digits             |        |
+| 9    | A56, A58: service time from request work only, to three significant digits             | done   |
 | 10   | A59: the rate from the spans, and the observed figures beside the figures of the board |        |
 | 11   | The browser check, the three journeys and kzkt 0.3.0                                   |        |
 
@@ -326,3 +326,24 @@ behind them.
 - **The trace fixture has one messaging span.** It is `receive orders` of accounting. No
   span publishes to `orders`, so `orders` and accounting get no traffic on the board. That
   is what the export shows.
+- **Decision 17 covers the poll loop of decision 6.** An internal span counts only when a
+  request span is above it in the same service. The root span of accounting has none, so it
+  does not count, and no separate test for a loop is necessary.
+- **A stream has more than one `message` event in one direction.** The parser reads the
+  events of a span for this. It reads the event `rpc.message` too, which is the current
+  name.
+- **An internal span below a call that the service made does not count.** The same is true
+  when its parent is in a different service. In the fixture, 4 internal spans of `frontend`
+  are below a client span, and its p50 moved from 2.22 ms to 2.04 ms.
+- **`ImportResult.untimed` says why.** It names each service that has no measured service
+  time. For a service that has one, it counts the stream spans and the receive spans, by
+  operation. Four reasons are for a service and two are for a span.
+- **In the fixture, four services have no measured service time.** Accounting waits for a
+  message. `frontend-web`, `payment` and `load-generator` have no span that handles a
+  request.
+- **`telemetry-docs` and `image-provider` measure a p50 of zero.** Their timestamps have a
+  resolution of 1 ms. The row stays in the table, and the import writes no figure, as before.
+- **The preview shows a measured figure as the node holds it.** The formatter of the board
+  showed `0` for 0.0239 ms. Each row also names the operation that sets the p99.
+- **The fanout of an edge has three significant digits too.** `toTraceFigure` rounds the
+  pair of a service and the fanout.

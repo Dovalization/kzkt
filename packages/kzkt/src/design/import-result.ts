@@ -37,6 +37,12 @@ export interface ObservedNodeTiming {
   samples: number;
   measured: { p50Ms: number; p99Ms: number };
   assumed: { p50Ms: number; p99Ms: number };
+  /**
+   * The name of the span that sets the measured p99. The import leaves a stream
+   * out only when the spans prove it, so a stream that they do not prove shows
+   * here, and a user can correct the figure.
+   */
+  p99Operation: string;
 }
 
 /**
@@ -71,12 +77,11 @@ export const summariseAssumed = (design: Design, workload?: WorkloadInput): Assu
 };
 
 /**
- * Something in the source that the import did not put on the board, and why.
- * The preview groups the entries by `reason`, so an importer uses one sentence
- * for one cause.
+ * Something in the source that the import left out, and why. The preview groups
+ * the entries by `reason`, so an importer uses one sentence for one cause.
  */
 export interface Skipped {
-  /** What the source calls it: `kind/name` in a manifest, a system in a trace. */
+  /** What the source calls it: `kind/name` in a manifest, a system or a service in a trace. */
   name: string;
   reason: string;
 }
@@ -97,4 +102,10 @@ export interface ImportResult {
    * measured pair has nowhere to go on a node yet.
    */
   observed: ObservedNodeTiming[];
+  /**
+   * Each service that is on the board with no measured service time, and each
+   * span that a measured service did not count. Empty for a source with no
+   * timings.
+   */
+  untimed: Skipped[];
 }

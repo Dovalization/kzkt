@@ -1,4 +1,4 @@
-import { observedServiceTimes } from "kzkt/design/otel-import/timing";
+import { observedServiceTimes, untimedSpans } from "kzkt/design/otel-import/timing";
 import { parseTraces } from "kzkt/design/otel-import/trace";
 import { describe, expect, it } from "vitest";
 
@@ -19,7 +19,18 @@ const span = (
   parentSpanId: string | undefined,
   durationMs: number | undefined,
   kind: OtelSpanKind = "server",
-): OtelSpan => ({ spanId, serviceName, parentSpanId, attributes: {}, durationMs, kind });
+  described: Partial<Pick<OtelSpan, "name" | "isStream" | "attributes">> = {},
+): OtelSpan => ({
+  spanId,
+  serviceName,
+  parentSpanId,
+  attributes: {},
+  durationMs,
+  kind,
+  name: "",
+  isStream: false,
+  ...described,
+});
 
 describe("span durations, off the wire", () => {
   /** One OTLP export, written the way proto3's JSON mapping writes one. */
@@ -139,9 +150,9 @@ describe("observedServiceTimes", () => {
     ];
 
     expect(observedServiceTimes(spans)).toEqual([
-      { serviceName: "records", samples: 1, p50Ms: 18, p99Ms: 18 },
-      { serviceName: "orders", samples: 1, p50Ms: 7, p99Ms: 7 },
-      { serviceName: "gateway", samples: 1, p50Ms: 5, p99Ms: 5 },
+      { serviceName: "records", samples: 1, p50Ms: 18, p99Ms: 18, p99Operation: "" },
+      { serviceName: "orders", samples: 1, p50Ms: 7, p99Ms: 7, p99Operation: "" },
+      { serviceName: "gateway", samples: 1, p50Ms: 5, p99Ms: 5, p99Operation: "" },
     ]);
   });
 
@@ -273,5 +284,195 @@ describe("observedServiceTimes", () => {
     expect(gateway?.samples).toBe(400);
     expect(gateway?.p50Ms).toBe(5);
     expect(gateway?.p99Ms).toBe(41);
+  });
+});
+
+describe("service time from request work only (A56)", () => {
+  const RECEIVE = { attributes: { "messaging.system": "kafka", "messaging.operation": "receive" } };
+  const PROCESS = { attributes: { "messaging.system": "kafka", "messaging.operation": "process" } };
+
+  const timeOf = (spans: OtelSpan[], serviceName: string) =>
+    observedServiceTimes(spans).find((observed) => observed.serviceName === serviceName);
+
+  it("does not count an internal span that no server span is above — the lag span", () => {
+    // The accounting service of the demo: a loop that waits for a message, and
+    // the wait is inside the root span.
+    const spans = [
+      span("loop", "accounting", undefined, 1042.2, "internal", { name: "order-consumed" }),
+      span("receive", "accounting", "loop", 91.5, "consumer", {
+        name: "receive orders",
+        ...RECEIVE,
+      }),
+    ];
+
+    expect(timeOf(spans, "accounting")).toBeUndefined();
+  });
+
+  it("does not count a consumer span that waits for a message", () => {
+    const spans = [span("receive", "billing", undefined, 500, "consumer", RECEIVE)];
+
+    expect(timeOf(spans, "billing")).toBeUndefined();
+  });
+
+  it("counts a consumer span that handles a message, and the spans below it", () => {
+    const spans = [
+      span("process", "billing", undefined, 30, "consumer", PROCESS),
+      span("work", "billing", "process", 10, "internal"),
+    ];
+
+    expect(timeOf(spans, "billing")).toMatchObject({ samples: 2, p50Ms: 20, p99Ms: 20 });
+  });
+
+  it("counts an internal span below a server span, through another internal span", () => {
+    const spans = [
+      span("serve", "api", undefined, 30, "server"),
+      span("outer", "api", "serve", 20, "internal"),
+      span("inner", "api", "outer", 5, "internal"),
+    ];
+
+    expect(timeOf(spans, "api")?.samples).toBe(3);
+  });
+
+  it("does not count a server span that is a stream, and counts the call beside it", () => {
+    const spans = [
+      span("stream", "flagd", undefined, 600_000, "server", {
+        name: "EventStream",
+        isStream: true,
+      }),
+      span("held", "flagd", "stream", 100, "internal"),
+      span("unary", "flagd", undefined, 4, "server", { name: "ResolveBoolean" }),
+    ];
+
+    expect(timeOf(spans, "flagd")).toMatchObject({ samples: 1, p50Ms: 4, p99Ms: 4 });
+  });
+
+  it("does not count an internal span below a call that the service made", () => {
+    const spans = [
+      span("serve", "api", undefined, 30, "server"),
+      span("call", "api", "serve", 20, "client"),
+      span("lookup", "api", "call", 5, "internal"),
+    ];
+
+    expect(timeOf(spans, "api")?.samples).toBe(1);
+  });
+
+  it("does not count an internal span whose parent is in a different service", () => {
+    const spans = [
+      span("serve", "api", undefined, 30, "server"),
+      span("job", "worker", "serve", 20, "internal"),
+    ];
+
+    expect(timeOf(spans, "worker")).toBeUndefined();
+  });
+
+  it("counts a span with no kind as before, and the internal span below it", () => {
+    const spans = [
+      span("root", "legacy", undefined, 30, "unspecified"),
+      span("work", "legacy", "root", 10, "internal"),
+    ];
+
+    expect(timeOf(spans, "legacy")?.samples).toBe(2);
+  });
+
+  it("stops on internal spans that name each other as parent", () => {
+    const spans = [span("a", "loop", "b", 10, "internal"), span("b", "loop", "a", 10, "internal")];
+
+    expect(timeOf(spans, "loop")).toBeUndefined();
+  });
+
+  it("names the operation that sets the p99", () => {
+    const spans = [
+      span("fast-1", "flagd", undefined, 2, "server", { name: "ResolveBoolean" }),
+      span("fast-2", "flagd", undefined, 3, "server", { name: "ResolveBoolean" }),
+      span("slow", "flagd", undefined, 2200, "server", { name: "EventStream" }),
+    ];
+
+    expect(timeOf(spans, "flagd")).toMatchObject({ p99Ms: 2200, p99Operation: "EventStream" });
+  });
+});
+
+describe("a figure from a trace has three significant digits (A58)", () => {
+  it("rounds the pair of a service", () => {
+    const spans = [
+      span("a", "flagd", undefined, 0.023915999999999993),
+      span("b", "flagd", undefined, 2.6975000000000002),
+      span("c", "flagd", undefined, 1042.2),
+    ];
+
+    expect(observedServiceTimes(spans)).toEqual([
+      expect.objectContaining({ p50Ms: 2.7, p99Ms: 1040 }),
+    ]);
+  });
+});
+
+describe("untimedSpans", () => {
+  const RECEIVE = { attributes: { "messaging.system": "kafka", "messaging.operation": "receive" } };
+
+  it("names a service whose spans wait for a message", () => {
+    const spans = [
+      span("loop", "accounting", undefined, 1042.2, "internal"),
+      span("receive", "accounting", "loop", 91.5, "consumer", RECEIVE),
+    ];
+
+    expect(untimedSpans(spans)).toEqual([
+      { name: "accounting", reason: expect.stringMatching(/wait for a message/) },
+    ]);
+  });
+
+  it("names a service that has no span that handles a request", () => {
+    const spans = [
+      span("load", "frontend-web", undefined, 1370, "internal"),
+      span("fetch", "frontend-web", undefined, 15, "client"),
+    ];
+
+    expect(untimedSpans(spans)).toEqual([
+      { name: "frontend-web", reason: expect.stringMatching(/no span that handles a request/) },
+    ]);
+  });
+
+  it("names a service whose server spans are all streams", () => {
+    const spans = [span("stream", "events", undefined, 600_000, "server", { isStream: true })];
+
+    expect(untimedSpans(spans)).toEqual([
+      { name: "events", reason: expect.stringMatching(/stream/) },
+    ]);
+  });
+
+  it("names a service whose request spans state no time", () => {
+    const spans = [span("serve", "api", undefined, undefined, "server")];
+
+    expect(untimedSpans(spans)).toEqual([
+      { name: "api", reason: expect.stringMatching(/no time/) },
+    ]);
+  });
+
+  it("counts the stream spans of a service that has a time, by operation", () => {
+    const spans = [
+      span("s1", "flagd", undefined, 600_000, "server", { name: "EventStream", isStream: true }),
+      span("s2", "flagd", undefined, 600_000, "server", { name: "EventStream", isStream: true }),
+      span("unary", "flagd", undefined, 4, "server", { name: "ResolveBoolean" }),
+    ];
+
+    expect(untimedSpans(spans)).toEqual([
+      { name: "flagd: EventStream, 2 spans", reason: expect.stringMatching(/stream/) },
+    ]);
+  });
+
+  it("counts the receive spans of a service that has a time", () => {
+    const spans = [
+      span("receive", "billing", undefined, 500, "consumer", {
+        name: "receive orders",
+        ...RECEIVE,
+      }),
+      span("serve", "billing", undefined, 4, "server"),
+    ];
+
+    expect(untimedSpans(spans)).toEqual([
+      { name: "billing: receive orders, 1 span", reason: expect.stringMatching(/wait/) },
+    ]);
+  });
+
+  it("is empty when each service has a time and no span is left out", () => {
+    expect(untimedSpans([span("serve", "api", undefined, 4, "server")])).toEqual([]);
   });
 });

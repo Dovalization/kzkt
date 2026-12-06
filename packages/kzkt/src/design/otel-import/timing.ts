@@ -1,4 +1,8 @@
+import { messagingOperation } from "./component-mapping";
+import { toTraceFigure } from "./figure";
+
 import type { OtelSpan } from "./trace";
+import type { Skipped } from "kzkt/design/import-result";
 
 /**
  * What a trace says each service's own work costs, as against what the
@@ -24,6 +28,96 @@ import type { OtelSpan } from "./trace";
  */
 
 /**
+ * A consumer span that waits for a message. Its duration is the wait, which
+ * belongs to the publisher's schedule and not to this service's work.
+ */
+const isReceive = (span: OtelSpan): boolean =>
+  span.kind === "consumer" && messagingOperation(span.attributes) === "receive";
+
+/**
+ * Where a request enters the work of a service: a server span, or a consumer
+ * span that handles a message.
+ *
+ * A stream and a receive are the two that do not, and each has a proof: the
+ * `message` events of the span, and its `messaging.operation`. Without a proof
+ * the span counts, and the preview names the operation that sets the p99 so a
+ * user can correct what the import did not prove. Phase 57, decision 6.
+ */
+const handlesRequest = (span: OtelSpan): boolean =>
+  (span.kind === "server" && !span.isStream) || (span.kind === "consumer" && !isReceive(span));
+
+/** The internal spans below a set of spans, in the same service, with the set itself. */
+const withInternalSpansBelow = (
+  frontier: readonly OtelSpan[],
+  found: ReadonlySet<string>,
+  internalByParent: ReadonlyMap<string, readonly OtelSpan[]>,
+): ReadonlySet<string> => {
+  const next = frontier
+    .flatMap((span) => internalByParent.get(span.spanId) ?? [])
+    .filter((span) => !found.has(span.spanId));
+
+  return next.length === 0
+    ? found
+    : withInternalSpansBelow(
+        next,
+        new Set([...found, ...next.map((span) => span.spanId)]),
+        internalByParent,
+      );
+};
+
+/**
+ * The spans whose duration is the work of a request, by id.
+ *
+ * A server span counts, and so does a consumer span that handles a message. An
+ * internal span counts when one of those is above it in the same service. A
+ * span with no kind counts, because an export that states no kind was always
+ * read as own work.
+ *
+ * **What this leaves out, measured.** A `client` or `producer` span is a call
+ * the service MADE: its duration is the far end plus the wire. A 600-span
+ * export where `checkout-api` emitted one server span and three client spans
+ * per trace reported a p50 of 4.3ms against a true 18ms, because 360 of its 480
+ * samples were calls to postgres, redis and kafka. scope-competitor-hands-on §18.
+ *
+ * An internal span with no request above it is the other case. The root span
+ * of the demo's accounting service starts before the consumer waits for a
+ * message, so 950.7 ms of wait read as its p50, and the `documentLoad` span of
+ * a browser gave `frontend-web` 1,360.2 ms the same way (A56).
+ *
+ * What this does NOT do is give a client span's duration to the dependency it
+ * timed. A caller's view of a dependency includes the wire, which is not the
+ * same quantity as the dependency's own `serviceTimeMs`.
+ */
+const requestWorkSpanIds = (spans: readonly OtelSpan[]): ReadonlySet<string> => {
+  const spanById = new Map(spans.map((span) => [span.spanId, span]));
+  const internalByParent = new Map<string, OtelSpan[]>();
+
+  spans.forEach((span) => {
+    if (span.kind !== "internal" || span.parentSpanId === undefined) return;
+    if (spanById.get(span.parentSpanId)?.serviceName !== span.serviceName) return;
+
+    internalByParent.set(span.parentSpanId, [
+      ...(internalByParent.get(span.parentSpanId) ?? []),
+      span,
+    ]);
+  });
+
+  const entries = spans.filter((span) => handlesRequest(span) || span.kind === "unspecified");
+
+  return withInternalSpansBelow(
+    entries,
+    new Set(entries.map((span) => span.spanId)),
+    internalByParent,
+  );
+};
+
+interface SelfTime {
+  ms: number;
+  /** The name of the span, for the preview. */
+  operation: string;
+}
+
+/**
  * A span's own work: its duration, less what it spent waiting on the calls it
  * made.
  *
@@ -36,35 +130,7 @@ import type { OtelSpan } from "./trace";
  * Direct children only. A grandchild's time is already inside its parent's
  * duration, so subtracting it again would take it off twice.
  */
-/**
- * Whether this span's duration is the service's OWN work.
- *
- * A `client` or `producer` span is a call the service MADE: it has no children
- * in the export, so the exclusive-time subtraction below leaves its whole
- * duration — which is the far end plus the wire, and belongs to neither this
- * service's capacity nor its service time.
- *
- * **Measured, not reasoned.** A 600-span export where `checkout-api` emitted
- * one server span and three client spans per trace reported a p50 of 4.3ms
- * against a true 18ms of own work, because 360 of its 480 samples were the
- * durations of calls to postgres, redis and kafka. Four times low, and low is
- * the unsafe direction: a service that reads faster reads as having more
- * headroom than it has. scope-competitor-hands-on §18.
- *
- * `unspecified` counts, deliberately. An export that omits `kind` entirely has
- * always been read this way, and refusing those spans would turn a silent
- * mis-measurement into a silent absence of one.
- *
- * What this does NOT do is give those durations to the dependency they timed.
- * The trace measured postgres and the number is still thrown away — the store
- * keeps its registry default, and the preview says `assumed` for it, honestly.
- * That is the larger half and it is a modelling decision rather than a parse:
- * a caller's view of a dependency includes the wire, which is not the same
- * quantity as the dependency's own `serviceTimeMs`.
- */
-const isOwnWork = (span: OtelSpan): boolean => span.kind !== "client" && span.kind !== "producer";
-
-const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, number[]> => {
+const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, SelfTime[]> => {
   const childDurationBySpan = new Map<string, number>();
   spans.forEach((span) => {
     if (span.parentSpanId === undefined || span.durationMs === undefined) return;
@@ -74,10 +140,11 @@ const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, number[]> =
     );
   });
 
-  const byService = new Map<string, number[]>();
+  const requestWork = requestWorkSpanIds(spans);
+  const byService = new Map<string, SelfTime[]>();
   spans.forEach((span) => {
     if (span.durationMs === undefined) return;
-    if (!isOwnWork(span)) return;
+    if (!requestWork.has(span.spanId)) return;
 
     /*
      * Clamped at zero, and the clamp is load-bearing rather than defensive.
@@ -87,8 +154,11 @@ const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, number[]> =
      * whichever services happen to share a clock with their callers; keeping
      * them at zero biases it low, which is the direction that under-claims.
      */
-    const self = Math.max(0, span.durationMs - (childDurationBySpan.get(span.spanId) ?? 0));
-    byService.set(span.serviceName, [...(byService.get(span.serviceName) ?? []), self]);
+    const ms = Math.max(0, span.durationMs - (childDurationBySpan.get(span.spanId) ?? 0));
+    byService.set(span.serviceName, [
+      ...(byService.get(span.serviceName) ?? []),
+      { ms, operation: span.name },
+    ]);
   });
 
   return byService;
@@ -101,8 +171,8 @@ const selfTimesByService = (spans: readonly OtelSpan[]): Map<string, number[]> =
  * value between two real observations, and every number here is meant to be
  * one somebody's system actually produced.
  */
-const quantile = (sorted: readonly number[], probability: number): number =>
-  sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * probability))] ?? 0;
+const quantile = <Sample>(sorted: readonly Sample[], probability: number): Sample | undefined =>
+  sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * probability))];
 
 export interface ObservedServiceTime {
   serviceName: string;
@@ -110,25 +180,87 @@ export interface ObservedServiceTime {
   samples: number;
   p50Ms: number;
   p99Ms: number;
+  /** The name of the span that is the p99. A stream that the import did not prove shows here. */
+  p99Operation: string;
 }
 
 /**
  * Every service the export timed, with the pair its spans actually show.
  *
- * Services whose spans carried no usable timestamps are absent rather than
- * reported at zero — the same reading `parseTraces` gives a resource with no
- * `service.name`, for the same reason: nothing here claimed to time them, so
- * there is nothing to say about them.
+ * Services with no span that counts are absent rather than reported at zero,
+ * and `untimedSpans` says why for each one.
  */
 export const observedServiceTimes = (spans: readonly OtelSpan[]): ObservedServiceTime[] =>
   [...selfTimesByService(spans)]
     .map(([serviceName, selfTimes]) => {
-      const sorted = [...selfTimes].sort((left, right) => left - right);
+      const sorted = [...selfTimes].sort((left, right) => left.ms - right.ms);
+      const tail = quantile(sorted, 0.99);
+
       return {
         serviceName,
         samples: sorted.length,
-        p50Ms: quantile(sorted, 0.5),
-        p99Ms: quantile(sorted, 0.99),
+        p50Ms: toTraceFigure(quantile(sorted, 0.5)?.ms ?? 0),
+        p99Ms: toTraceFigure(tail?.ms ?? 0),
+        p99Operation: tail?.operation ?? "",
       };
     })
     .sort((left, right) => right.p99Ms - left.p99Ms);
+
+/** Why a service or a span gave no service time. One sentence for one cause: the preview groups by it. */
+const UNTIMED = {
+  serviceWaits: "The spans of these services wait for a message, and no span handles one.",
+  serviceStreams:
+    "Each server span of these services is a stream. A stream is not the work of one request.",
+  serviceStatesNoTime: "The request spans of these services state no time.",
+  serviceHasNoRequest: "These services have no span that handles a request.",
+  spanIsStream: "These spans are streams. A stream is not the work of one request.",
+  spanWaits: "These spans wait for a message.",
+} as const;
+
+const countedByOperation = (
+  serviceName: string,
+  spans: readonly OtelSpan[],
+  reason: string,
+): Skipped[] =>
+  [...new Set(spans.map((span) => span.name))].map((operation) => {
+    const count = spans.filter((span) => span.name === operation).length;
+    return {
+      name: `${serviceName}: ${operation}, ${String(count)} ${count === 1 ? "span" : "spans"}`,
+      reason,
+    };
+  });
+
+/**
+ * Each service that got no service time, and each span that a timed service
+ * did not count, with the reason. A call that a service made is not here: it
+ * is on the board as an edge.
+ */
+export const untimedSpans = (spans: readonly OtelSpan[]): Skipped[] => {
+  const requestWork = requestWorkSpanIds(spans);
+  const serviceNames = [...new Set(spans.map((span) => span.serviceName))];
+
+  return serviceNames.flatMap((serviceName): Skipped[] => {
+    const own = spans.filter((span) => span.serviceName === serviceName);
+    const counted = own.filter((span) => requestWork.has(span.spanId));
+    const streams = own.filter((span) => span.kind === "server" && span.isStream);
+    const receives = own.filter(isReceive);
+
+    if (counted.some((span) => span.durationMs !== undefined)) {
+      return [
+        ...countedByOperation(serviceName, streams, UNTIMED.spanIsStream),
+        ...countedByOperation(serviceName, receives, UNTIMED.spanWaits),
+      ];
+    }
+
+    const reason =
+      counted.length > 0
+        ? UNTIMED.serviceStatesNoTime
+        : receives.length > 0
+          ? UNTIMED.serviceWaits
+          : streams.length > 0
+            ? UNTIMED.serviceStreams
+            : UNTIMED.serviceHasNoRequest;
+
+    return [{ name: serviceName, reason }];
+  });
+};

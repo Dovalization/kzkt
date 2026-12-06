@@ -1,7 +1,8 @@
 import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
 import { entryServiceName, inferEdges } from "./edges";
-import { observedServiceTimes } from "./timing";
+import { toTraceFigure } from "./figure";
+import { observedServiceTimes, untimedSpans } from "./timing";
 import { readTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
@@ -85,7 +86,7 @@ const resolvedEdge = (
       fanout:
         inferred.fanout === undefined
           ? PASS_THROUGH_FANOUT
-          : { bySegment: { default: inferred.fanout } },
+          : { bySegment: { default: toTraceFigure(inferred.fanout) } },
       ...(Object.keys(provenance).length > 0 ? { provenance } : {}),
     },
   ];
@@ -160,6 +161,8 @@ export function importTraces(
       ...skippedSpans(unnamedSpanCount),
     ],
     observed,
+    // A store or a broker has no spans of its own, so only a service is here.
+    untimed: untimedSpans(spans),
   };
 }
 
@@ -271,6 +274,7 @@ const observedTimings = (
         samples: observed.samples,
         measured: { p50Ms: observed.p50Ms, p99Ms: observed.p99Ms },
         assumed: { p50Ms: assumed.p50, p99Ms: assumed.p99 },
+        p99Operation: observed.p99Operation,
       },
     ];
   });

@@ -13,7 +13,6 @@ import { layeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { roundedLatencyMs } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
@@ -156,7 +155,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       const { document } = parseDesignText(designText);
       const design = fromDesignDocument(document);
       const workload = toWorkload(document);
-      const imported: ImportResult = { design, skipped: [], observed: [] };
+      const imported: ImportResult = { design, skipped: [], observed: [], untimed: [] };
       // A file that says where its cards sit keeps that; one that does not is
       // laid out the way an import is, rather than opening as one row.
       const placed = Object.keys(design.layout ?? {}).length > 0 ? imported : laidOut(imported);
@@ -170,6 +169,11 @@ interface ImportPreviewProps {
   preview: ImportResult;
   isPending: boolean;
   onConfirm: () => void;
+}
+
+interface LeftOutProps {
+  heading: string;
+  entries: readonly Skipped[];
 }
 
 interface SourceButtonProps {
@@ -446,11 +450,43 @@ const counted = (count: number, singular: string): string =>
   `${count.toString()} ${singular}${count === 1 ? "" : "s"}`;
 
 /** The names that share a reason, in the order that the import gave the reasons. */
-const skippedByReason = (skipped: readonly Skipped[]): { reason: string; names: string[] }[] =>
-  [...new Set(skipped.map((each) => each.reason))].map((reason) => ({
+const namesByReason = (entries: readonly Skipped[]): { reason: string; names: string[] }[] =>
+  [...new Set(entries.map((each) => each.reason))].map((reason) => ({
     reason,
-    names: skipped.filter((each) => each.reason === reason).map((each) => each.name),
+    names: entries.filter((each) => each.reason === reason).map((each) => each.name),
   }));
+
+/** What an import left out, as one list of names below each reason. Nothing for an empty list. */
+function LeftOut({ heading, entries }: LeftOutProps) {
+  const listId = useId();
+  const groups = namesByReason(entries);
+  if (groups.length === 0) return null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">{heading}</p>
+      {groups.map(({ reason, names }, index) => {
+        const reasonId = `${listId}-${String(index)}`;
+
+        return (
+          <div key={reason} className="flex flex-col gap-1">
+            <p id={reasonId} className="text-sm text-muted-foreground-subtle">
+              {reason}
+            </p>
+            <ul
+              aria-labelledby={reasonId}
+              className="list-inside list-disc font-mono text-sm text-muted-foreground"
+            >
+              {names.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /** One line for each kind of guess that the design holds, and none for a count of zero. */
 const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
@@ -476,8 +512,6 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
     (node) => node.component !== "traffic.client",
   ).length;
   const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
-  const skippedGroups = skippedByReason(preview.skipped);
-  const skippedId = useId();
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
@@ -499,16 +533,15 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
               <li key={timing.nodeId} className="flex flex-wrap gap-x-3">
                 <span className="text-foreground">{timing.label}</span>
                 <span>
-                  measured {roundedLatencyMs(timing.measured.p50Ms)}/
-                  {roundedLatencyMs(timing.measured.p99Ms)}ms
+                  measured {timing.measured.p50Ms}/{timing.measured.p99Ms}ms
                 </span>
                 <span>
-                  assumed {roundedLatencyMs(timing.assumed.p50Ms)}/
-                  {roundedLatencyMs(timing.assumed.p99Ms)}ms
+                  assumed {timing.assumed.p50Ms}/{timing.assumed.p99Ms}ms
                 </span>
                 <span>
                   from {timing.samples} span{timing.samples === 1 ? "" : "s"}
                 </span>
+                {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}
                 {timing.samples < TAIL_SAMPLE_FLOOR && (
                   <span className="text-muted-foreground-subtle">tail not applied</span>
                 )}
@@ -535,32 +568,8 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
         </div>
       )}
 
-      {skippedGroups.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">
-            The import did not place these on the board:
-          </p>
-          {skippedGroups.map(({ reason, names }, index) => {
-            const reasonId = `${skippedId}-${String(index)}`;
-
-            return (
-              <div key={reason} className="flex flex-col gap-1">
-                <p id={reasonId} className="text-sm text-muted-foreground-subtle">
-                  {reason}
-                </p>
-                <ul
-                  aria-labelledby={reasonId}
-                  className="list-inside list-disc font-mono text-sm text-muted-foreground"
-                >
-                  {names.map((name) => (
-                    <li key={name}>{name}</li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <LeftOut heading="The import took no service time from these:" entries={preview.untimed} />
+      <LeftOut heading="The import did not place these on the board:" entries={preview.skipped} />
 
       <div className="flex gap-2">
         <Button size="sm" isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>

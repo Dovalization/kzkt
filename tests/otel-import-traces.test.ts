@@ -503,3 +503,64 @@ describe("importTraces gives a message through a broker its direction (A57)", ()
     }).not.toThrow();
   });
 });
+
+describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () => {
+  const imported = () =>
+    importTraces(
+      createIdFactory(),
+      gunzipSync(readFileSync("tests/journeys/fixtures/otel-demo-traces.jsonl.gz")).toString(),
+      COMPONENTS,
+    );
+
+  it("gives accounting and frontend-web no measured service time", () => {
+    const { design } = imported();
+
+    ["accounting", "frontend-web"].forEach((label) => {
+      expect(nodeByLabel(design, label)?.params).toBeUndefined();
+      expect(nodeByLabel(design, label)?.provenance).toBeUndefined();
+    });
+    expect(nodeByLabel(design, "cart")?.provenance).toEqual({
+      serviceTimeP50Ms: { source: "measured" },
+    });
+  });
+
+  it("says why, for each service that has no time", () => {
+    const { untimed } = imported();
+
+    expect(untimed).toContainEqual({
+      name: "accounting",
+      reason: expect.stringMatching(/wait for a message/),
+    });
+    expect(untimed).toContainEqual({
+      name: "frontend-web",
+      reason: expect.stringMatching(/no span that handles a request/),
+    });
+  });
+
+  it("writes each measured figure with three significant digits", () => {
+    const { design } = imported();
+    const figures = [
+      ...design.nodes.flatMap((node) => Object.values(node.params ?? {})),
+      ...design.edges.flatMap((edge) =>
+        typeof edge.fanout === "object" && "bySegment" in edge.fanout
+          ? Object.values(edge.fanout.bySegment)
+          : [],
+      ),
+    ].filter((figure): figure is number => typeof figure === "number");
+
+    expect(figures.length).toBeGreaterThan(10);
+    figures.forEach((figure) => {
+      expect(figure).toBe(Number(figure.toPrecision(3)));
+    });
+    expect(nodeByLabel(design, "flagd")?.params?.["serviceTimeP50Ms"]).toBe(0.0239);
+  });
+
+  it("names the operation that sets the p99 of each service", () => {
+    const { observed } = imported();
+
+    expect(observed.length).toBeGreaterThan(0);
+    observed.forEach((timing) => {
+      expect(timing.p99Operation).not.toBe("");
+    });
+  });
+});

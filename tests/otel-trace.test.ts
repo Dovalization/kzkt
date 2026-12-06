@@ -169,3 +169,65 @@ describe("readTraces", () => {
     });
   });
 });
+
+describe("what a span says it did (A56)", () => {
+  const message = (name: string, attribute: string, type: string) => ({
+    name,
+    attributes: [{ key: attribute, value: { stringValue: type } }],
+  });
+
+  const spanOf = (span: Record<string, unknown>) =>
+    parseTraces(traceExport([resource("flagd", [{ spanId: "a", ...span }])]))[0];
+
+  it("reads the name of the span", () => {
+    expect(spanOf({ name: "flagd.evaluation.v1.Service/EventStream" })?.name).toBe(
+      "flagd.evaluation.v1.Service/EventStream",
+    );
+  });
+
+  it("has an empty name for a span that states none", () => {
+    expect(spanOf({})?.name).toBe("");
+  });
+
+  it("is not a stream with one message received and one message sent", () => {
+    const unary = spanOf({
+      events: [
+        message("message", "message.type", "RECEIVED"),
+        message("message", "message.type", "SENT"),
+      ],
+    });
+
+    expect(unary?.isStream).toBe(false);
+  });
+
+  it("is a stream with more than one message in one direction", () => {
+    const stream = spanOf({
+      events: [
+        message("message", "message.type", "RECEIVED"),
+        message("message", "message.type", "SENT"),
+        message("message", "message.type", "SENT"),
+      ],
+    });
+
+    expect(stream?.isStream).toBe(true);
+  });
+
+  it("reads the current name of the event and of its attribute", () => {
+    const stream = spanOf({
+      events: [
+        message("rpc.message", "rpc.message.type", "RECEIVED"),
+        message("rpc.message", "rpc.message.type", "RECEIVED"),
+      ],
+    });
+
+    expect(stream?.isStream).toBe(true);
+  });
+
+  it("is not a stream with no event, or with events that are not messages", () => {
+    expect(spanOf({})?.isStream).toBe(false);
+    expect(
+      spanOf({ events: [{ name: "Fetch cart" }, { name: "Fetch cart" }, { name: "exception" }] })
+        ?.isStream,
+    ).toBe(false);
+  });
+});

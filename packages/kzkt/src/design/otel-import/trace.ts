@@ -37,9 +37,16 @@ const OtelTimestamp = z.union([z.string(), z.number()]).optional();
  */
 const OtelRawSpanKind = z.union([z.string(), z.number()]).optional();
 
+const OtelEvent = z.object({
+  name: z.string().optional(),
+  attributes: z.array(OtelAttribute).optional(),
+});
+
 const OtelRawSpan = z.object({
   spanId: z.string(),
+  name: z.string().optional(),
   kind: OtelRawSpanKind,
+  events: z.array(OtelEvent).optional(),
   /**
    * A root span's parent renders as `""`, not as an absent key: proto3
    * serialises an empty `bytes` field rather than omitting it. Normalised to
@@ -113,6 +120,14 @@ export interface OtelSpan {
   serviceName: string;
   /** Resolved from the wire's two spellings; `unspecified` when absent. */
   kind: OtelSpanKind;
+  /** What the span says it did: `GET /cart`, `receive orders`. Empty when absent. */
+  name: string;
+  /**
+   * An RPC that carries more than one message in one direction. A unary call
+   * has one message received and one sent. No attribute says that a call is a
+   * stream, so the `message` events are the only proof.
+   */
+  isStream: boolean;
   attributes: Record<string, string>;
   /**
    * How long this span took, in milliseconds, when the export said.
@@ -170,6 +185,25 @@ const stringAttributes = (
       result[attribute.key] = attribute.value.stringValue;
   });
   return result;
+};
+
+/** The event of one RPC message, by its name then and now, with the attribute that gives its direction. */
+const MESSAGE_EVENTS: Readonly<Record<string, string>> = {
+  message: "message.type",
+  "rpc.message": "rpc.message.type",
+};
+
+const isStream = (span: z.infer<typeof OtelRawSpan>): boolean => {
+  const directions = (span.events ?? []).flatMap((event) => {
+    const directionAttribute = MESSAGE_EVENTS[event.name ?? ""];
+    const direction =
+      directionAttribute === undefined
+        ? undefined
+        : stringAttributes(event.attributes)[directionAttribute];
+    return direction === undefined ? [] : [direction];
+  });
+
+  return new Set(directions).size < directions.length;
 };
 
 const tryParseJson = (text: string): unknown => {
@@ -234,6 +268,8 @@ export function readTraces(traceJsonText: string): { spans: OtelSpan[]; unnamedS
             parentSpanId: span.parentSpanId || undefined,
             serviceName,
             kind: toSpanKind(span.kind),
+            name: span.name ?? "",
+            isStream: isStream(span),
             attributes: stringAttributes(span.attributes),
             durationMs: toDurationMs(span),
           }))

@@ -129,3 +129,11 @@ export function dependencyMapping(
 
   return undefined;
 }
+
+/** The current attribute first, then the name that it replaced. */
+const MESSAGING_OPERATION_ATTRIBUTES = ["messaging.operation.type", "messaging.operation"];
+
+/** What a messaging span did: `publish`, `receive`, `process`. Absent when the span does not say. */
+export const messagingOperation = (
+  attributes: Readonly<Record<string, string>>,
+): string | undefined => firstPresentAttribute(attributes, MESSAGING_OPERATION_ATTRIBUTES);
