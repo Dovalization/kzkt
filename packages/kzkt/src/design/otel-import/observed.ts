@@ -1,7 +1,7 @@
 import { messageDirection, spanDependencyKey } from "./dependencies";
-import { entryServiceName, hasSameServiceParent, toSpanById } from "./edges";
+import { entryServiceName } from "./edges";
 import { toTraceFigure } from "./figure";
-import { handlesRequest, quantile, TAIL_SAMPLE_FLOOR } from "./timing";
+import { quantile, requestEntrySpans, TAIL_SAMPLE_FLOOR } from "./timing";
 
 import type { OtelSpan } from "./trace";
 import type { ObservedFigures } from "kzkt/design/design";
@@ -33,18 +33,10 @@ export const coveredSeconds = (spans: readonly OtelSpan[]): number | undefined =
   return (lastEndMs - firstStartMs) / MS_PER_SECOND;
 };
 
-/**
- * The spans where a request enters each service: a request span with no parent
- * in the same service. A span with no kind counts, as it does for a service time.
- */
+/** The spans where a request enters each service, by service. */
 const entrySpansByService = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan[]> => {
-  const spanById = toSpanById(spans);
   const byService = new Map<string, OtelSpan[]>();
-
-  spans.forEach((span) => {
-    if (!handlesRequest(span) && span.kind !== "unspecified") return;
-    if (hasSameServiceParent(span, spanById)) return;
-
+  requestEntrySpans(spans).forEach((span) => {
     byService.set(span.serviceName, [...(byService.get(span.serviceName) ?? []), span]);
   });
 

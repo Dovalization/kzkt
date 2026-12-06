@@ -552,7 +552,16 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
     figures.forEach((figure) => {
       expect(figure).toBe(Number(figure.toPrecision(3)));
     });
-    expect(nodeByLabel(design, "flagd")?.params?.["serviceTimeP50Ms"]).toBe(0.0239);
+    expect(nodeByLabel(design, "flagd")?.params?.["serviceTimeP50Ms"]).toBe(0.0933);
+  });
+
+  it("takes one sample for each request, from the entry span less its calls (T2)", () => {
+    const { observed } = imported();
+    const byLabel = new Map(observed.map((timing) => [timing.label, timing]));
+
+    expect(byLabel.get("recommendation")).toMatchObject({ samples: 4, measured: { p50Ms: 2 } });
+    expect(byLabel.get("frontend")).toMatchObject({ samples: 48, measured: { p50Ms: 4.27 } });
+    expect(byLabel.get("flagd")).toMatchObject({ samples: 27, measured: { p50Ms: 0.0933 } });
   });
 
   it("names the operation that sets the p99 of each service", () => {

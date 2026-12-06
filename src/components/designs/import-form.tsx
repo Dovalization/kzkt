@@ -536,8 +536,8 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
           <p className="text-sm text-muted-foreground">
             What the trace measured, against what the component assumed — and the measured half is
             what these nodes now carry, marked as measured. A tail taken from fewer than{" "}
-            {TAIL_SAMPLE_FLOOR} spans is left to the component instead: below that it is the slowest
-            span you happened to catch, which reads faster than the real one.
+            {TAIL_SAMPLE_FLOOR} requests is left to the component instead: below that it is the
+            slowest request you happened to catch, which reads faster than the real one.
           </p>
           <ul className="flex flex-col gap-1 font-mono text-xs text-muted-foreground">
             {preview.observed.map((timing) => (
@@ -550,7 +550,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
                   assumed {timing.assumed.p50Ms}/{timing.assumed.p99Ms}ms
                 </span>
                 <span>
-                  from {timing.samples} span{timing.samples === 1 ? "" : "s"}
+                  from {timing.samples} request{timing.samples === 1 ? "" : "s"}
                 </span>
                 {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}
                 {timing.samples < TAIL_SAMPLE_FLOOR && (

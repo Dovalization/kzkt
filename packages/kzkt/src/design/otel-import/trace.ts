@@ -166,11 +166,17 @@ const toNanoseconds = (value: string | number | undefined): bigint | undefined =
 };
 
 const NANOSECONDS_PER_MS = 1_000_000n;
+const NANOSECONDS_PER_MICROSECOND = 1_000n;
+const MICROSECONDS_PER_MS = 1_000;
 
 /** Whole milliseconds since the epoch, which a double holds exactly. Enough to say what time the spans cover. */
 const toStartUnixMs = (span: z.infer<typeof OtelRawSpan>): number | undefined => {
   const start = toNanoseconds(span.startTimeUnixNano);
-  return start === undefined ? undefined : Number(start / NANOSECONDS_PER_MS);
+  // Whole microseconds fit a double exactly, where nanoseconds since the epoch
+  // do not. The union of a request's calls needs the fraction of a millisecond.
+  return start === undefined
+    ? undefined
+    : Number(start / NANOSECONDS_PER_MICROSECOND) / MICROSECONDS_PER_MS;
 };
 
 /** Forward-going pairs only: a negative duration is a clock, not a span. */

@@ -127,6 +127,14 @@ describe("span durations, off the wire", () => {
     expect(kinds).toEqual(["client", "client", "server", "unspecified", "unspecified"]);
   });
 
+  it("keeps the start of a span to the microsecond", () => {
+    // Whole milliseconds would put two calls inside one millisecond at the same
+    // start, and the union of the calls of a request needs to tell them apart.
+    const [parsed] = parseTraces(exportWith("1700000000000123456", "1700000000001000000"));
+
+    expect(parsed?.startUnixMs).toBe(1_700_000_000_000.123);
+  });
+
   it("refuses a pair that does not go forwards", () => {
     // A negative duration is a clock, not a span.
     const [parsed] = parseTraces(exportWith("1700000000045000000", "1700000000000000000"));
@@ -233,7 +241,7 @@ describe("observedServiceTimes", () => {
     expect(byName.get("bottom")?.p50Ms).toBe(60);
   });
 
-  it("sums siblings, because a caller waits on all of them", () => {
+  it("subtracts each call to another service in full, because another clock cannot place it", () => {
     const spans = [
       span("a", "api", undefined, 50),
       span("b", "left", "a", 20),
@@ -315,23 +323,32 @@ describe("service time from request work only (A56)", () => {
     expect(timeOf(spans, "billing")).toBeUndefined();
   });
 
-  it("counts a consumer span that handles a message, and the spans below it", () => {
+  it("counts a consumer span that handles a message as one request, with the span below it", () => {
     const spans = [
       span("process", "billing", undefined, 30, "consumer", PROCESS),
       span("work", "billing", "process", 10, "internal"),
     ];
 
-    expect(timeOf(spans, "billing")).toMatchObject({ samples: 2, p50Ms: 20, p99Ms: 20 });
+    expect(timeOf(spans, "billing")).toMatchObject({ samples: 1, p50Ms: 30, p99Ms: 30 });
   });
 
-  it("counts an internal span below a server span, through another internal span", () => {
+  it("takes one sample for a request, through internal spans below its entry (T2)", () => {
     const spans = [
       span("serve", "api", undefined, 30, "server"),
       span("outer", "api", "serve", 20, "internal"),
       span("inner", "api", "outer", 5, "internal"),
     ];
 
-    expect(timeOf(spans, "api")?.samples).toBe(3);
+    expect(timeOf(spans, "api")).toMatchObject({ samples: 1, p50Ms: 30 });
+  });
+
+  it("takes a request span below another in the same service as part of that request", () => {
+    const spans = [
+      span("outer", "flagd", undefined, 30, "server"),
+      span("inner", "flagd", "outer", 20, "server"),
+    ];
+
+    expect(timeOf(spans, "flagd")).toMatchObject({ samples: 1, p50Ms: 30 });
   });
 
   it("does not count a server span that is a stream, and counts the call beside it", () => {
@@ -366,13 +383,13 @@ describe("service time from request work only (A56)", () => {
     expect(timeOf(spans, "worker")).toBeUndefined();
   });
 
-  it("counts a span with no kind as before, and the internal span below it", () => {
+  it("counts a span with no kind as a request, with the internal span below it", () => {
     const spans = [
       span("root", "legacy", undefined, 30, "unspecified"),
       span("work", "legacy", "root", 10, "internal"),
     ];
 
-    expect(timeOf(spans, "legacy")?.samples).toBe(2);
+    expect(timeOf(spans, "legacy")).toMatchObject({ samples: 1, p50Ms: 30 });
   });
 
   it("stops on internal spans that name each other as parent", () => {
@@ -475,5 +492,105 @@ describe("untimedSpans", () => {
 
   it("is empty when each service has a time and no span is left out", () => {
     expect(untimedSpans([span("serve", "api", undefined, 4, "server")])).toEqual([]);
+  });
+});
+
+describe("one sample for each request, less the time that its calls cover (T2)", () => {
+  const START = 1_700_000_000_000_000_000n;
+  const NANOSECONDS_PER_MICROSECOND = 1_000n;
+
+  interface ExportedSpan {
+    spanId: string;
+    parentSpanId?: string;
+    kind: "SPAN_KIND_SERVER" | "SPAN_KIND_CLIENT";
+    fromMicroseconds: number;
+    toMicroseconds: number;
+  }
+
+  /** One service's spans as an OTLP export, timed in microseconds from one start. */
+  const exportOf = (spans: ExportedSpan[]): string =>
+    JSON.stringify({
+      resourceSpans: [
+        {
+          resource: { attributes: [{ key: "service.name", value: { stringValue: "api" } }] },
+          scopeSpans: [
+            {
+              spans: spans.map(({ fromMicroseconds, toMicroseconds, ...rest }) => ({
+                ...rest,
+                startTimeUnixNano: String(
+                  START + BigInt(fromMicroseconds) * NANOSECONDS_PER_MICROSECOND,
+                ),
+                endTimeUnixNano: String(
+                  START + BigInt(toMicroseconds) * NANOSECONDS_PER_MICROSECOND,
+                ),
+              })),
+            },
+          ],
+        },
+      ],
+    });
+
+  const ownWorkOf = (spans: ExportedSpan[]) =>
+    observedServiceTimes(parseTraces(exportOf(spans)))[0];
+
+  it("subtracts two calls in parallel once, as the time that they cover", () => {
+    const spans: ExportedSpan[] = [
+      { spanId: "serve", kind: "SPAN_KIND_SERVER", fromMicroseconds: 0, toMicroseconds: 40_000 },
+      {
+        spanId: "left",
+        parentSpanId: "serve",
+        kind: "SPAN_KIND_CLIENT",
+        fromMicroseconds: 5_000,
+        toMicroseconds: 25_000,
+      },
+      {
+        spanId: "right",
+        parentSpanId: "serve",
+        kind: "SPAN_KIND_CLIENT",
+        fromMicroseconds: 10_000,
+        toMicroseconds: 30_000,
+      },
+    ];
+
+    // The calls cover 5 ms to 30 ms. Their sum, 40 ms, would leave no own work.
+    expect(ownWorkOf(spans)).toMatchObject({ samples: 1, p50Ms: 15 });
+  });
+
+  it("tells apart two calls that start inside one millisecond", () => {
+    const spans: ExportedSpan[] = [
+      { spanId: "serve", kind: "SPAN_KIND_SERVER", fromMicroseconds: 0, toMicroseconds: 1_000 },
+      {
+        spanId: "left",
+        parentSpanId: "serve",
+        kind: "SPAN_KIND_CLIENT",
+        fromMicroseconds: 100,
+        toMicroseconds: 500,
+      },
+      {
+        spanId: "right",
+        parentSpanId: "serve",
+        kind: "SPAN_KIND_CLIENT",
+        fromMicroseconds: 300,
+        toMicroseconds: 700,
+      },
+    ];
+
+    expect(ownWorkOf(spans)?.p50Ms).toBeCloseTo(0.4, 9);
+  });
+
+  it("subtracts only the part of a call that is inside its request", () => {
+    // A call that the request does not wait for can end after the request.
+    const spans: ExportedSpan[] = [
+      { spanId: "serve", kind: "SPAN_KIND_SERVER", fromMicroseconds: 0, toMicroseconds: 10_000 },
+      {
+        spanId: "send",
+        parentSpanId: "serve",
+        kind: "SPAN_KIND_CLIENT",
+        fromMicroseconds: 8_000,
+        toMicroseconds: 30_000,
+      },
+    ];
+
+    expect(ownWorkOf(spans)?.p50Ms).toBe(8);
   });
 });
