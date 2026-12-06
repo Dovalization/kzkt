@@ -8,6 +8,7 @@ import type { DependencyEdge, InferredDependency } from "./dependencies";
 import type { InferredServiceEdge } from "./edges";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ImportResult, ObservedNodeTiming, Skipped } from "kzkt/design/import-result";
+import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 const CLIENT_COMPONENT_ID = "traffic.client";
@@ -27,23 +28,9 @@ const skippedSpans = (unnamedSpanCount: number): Skipped[] =>
           reason: NOT_PLACED.unnamedResource,
         },
       ];
-const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
 
-const measuredEdge = (
-  idFactory: () => string,
-  fromNodeId: string,
-  toNodeId: string,
-  fanout: number,
-): Edge => ({
-  id: idFactory(),
-  from: { node: fromNodeId },
-  to: { node: toNodeId },
-  mode: "sync",
-  fanout: { bySegment: { default: fanout } },
-  // The schema's only `measured` provenance: every other imported field,
-  // Kubernetes' replica counts included, is `derived`.
-  provenance: { fanout: { source: "measured" } },
-});
+const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
+const ASSUMED = { source: "assumed" } as const;
 
 const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: string): Edge => ({
   id: idFactory(),
@@ -69,8 +56,11 @@ const dependencyNode = (idFactory: () => string, dependency: InferredDependency)
   label: dependency.targetName ?? dependency.system,
 });
 
-/** Drops the edge if either end never got a node — invariant 6 needs two real
- *  ones. `InferredServiceEdge` and `DependencyEdge` share a shape by construction. */
+/**
+ * Drops the edge if either end never got a node — invariant 6 needs two real
+ * ones. A fanout that the spans gave is `measured`. A delivery from a broker
+ * has none, and passes each message through.
+ */
 const resolvedEdge = (
   idFactory: () => string,
   nodeIdByName: ReadonlyMap<string, string>,
@@ -80,7 +70,25 @@ const resolvedEdge = (
   const toNodeId = nodeIdByName.get(inferred.to);
   if (!fromNodeId || !toNodeId) return [];
 
-  return [measuredEdge(idFactory, fromNodeId, toNodeId, inferred.fanout)];
+  const isDirectionAssumed = "isDirectionAssumed" in inferred;
+  const provenance: Provenance = {
+    ...(isDirectionAssumed ? { from: ASSUMED, to: ASSUMED } : {}),
+    ...(inferred.fanout === undefined ? {} : { fanout: { source: "measured" } }),
+  };
+
+  return [
+    {
+      id: idFactory(),
+      from: { node: fromNodeId },
+      to: { node: toNodeId },
+      mode: inferred.mode,
+      fanout:
+        inferred.fanout === undefined
+          ? PASS_THROUGH_FANOUT
+          : { bySegment: { default: inferred.fanout } },
+      ...(Object.keys(provenance).length > 0 ? { provenance } : {}),
+    },
+  ];
 };
 
 /**

@@ -4,10 +4,10 @@ import { spanInvocationCounts } from "./edges";
 import type { OtelSpan } from "./trace";
 
 /**
- * Datastore and queue nodes, and the edges into them. The structural
- * difference from `edges.ts`: a service-to-service edge is read off TWO spans,
- * where a dependency edge is read off ONE span's own attributes, because the
- * thing on the other end usually emits no span at all.
+ * Datastore and queue nodes, and the edges between them and the services. The
+ * structural difference from `edges.ts`: a service-to-service edge is read off
+ * TWO spans, where a dependency edge is read off ONE span's own attributes,
+ * because the thing on the other end usually emits no span at all.
  */
 
 export interface InferredDependency {
@@ -19,11 +19,20 @@ export interface InferredDependency {
 }
 
 export interface DependencyEdge {
+  /** A service name, or an `InferredDependency.key` when a broker delivers. */
   from: string;
-  /** Matches an `InferredDependency.key`, not a service name. */
+  /** An `InferredDependency.key`, or a service name when a broker delivers. */
   to: string;
-  /** Calls to this dependency per invocation of `from`. */
-  fanout: number;
+  /** A call to a store is synchronous. A message through a broker is not. */
+  mode: "sync" | "async";
+  /**
+   * Calls to `to` per invocation of `from`. Absent on a delivery: a consumer
+   * can emit a receive span and a process span for one message, so a count of
+   * spans is not a count of messages.
+   */
+  fanout?: number;
+  /** No span says which way the message goes. */
+  isDirectionAssumed?: true;
 }
 
 export interface InferDependenciesResult {
@@ -49,22 +58,70 @@ const spanTargetName = (attributes: Readonly<Record<string, string>>): string | 
 const dependencyKey = (system: string, targetName: string | undefined): string =>
   targetName ? `${system}:${targetName}` : system;
 
+type MessageDirection = "publish" | "consume";
+
+const DIRECTION_BY_KIND: Partial<Record<OtelSpan["kind"], MessageDirection>> = {
+  producer: "publish",
+  consumer: "consume",
+};
+
+/** The current attribute first, then the name that it replaced. */
+const OPERATION_ATTRIBUTES = ["messaging.operation.type", "messaging.operation"];
+
+/** A `receive` span is of kind client in the current conventions, so the kind alone does not decide. */
+const DIRECTION_BY_OPERATION: Readonly<Record<string, MessageDirection>> = {
+  publish: "publish",
+  send: "publish",
+  create: "publish",
+  receive: "consume",
+  process: "consume",
+  deliver: "consume",
+  settle: "consume",
+};
+
+const messageDirection = (span: OtelSpan): MessageDirection | undefined => {
+  const operation = OPERATION_ATTRIBUTES.map((key) => span.attributes[key]).find(
+    (value) => value !== undefined,
+  );
+
+  return (
+    DIRECTION_BY_KIND[span.kind] ??
+    (operation === undefined ? undefined : DIRECTION_BY_OPERATION[operation])
+  );
+};
+
+/** What the spans of one service say about one dependency. */
+interface DependencyTally {
+  serviceName: string;
+  key: string;
+  isMessaging: boolean;
+  /** Calls to a store, and the messaging spans that say no direction. */
+  calls: number;
+  publishes: number;
+  consumes: number;
+}
+
 /**
- * Every datastore and queue dependency this batch names, the edges into each,
- * and what could not be placed. The fanout denominator is the same
- * `spanInvocationCounts` count `inferEdges` divides by.
+ * Every datastore and queue dependency this batch names, the edges between
+ * each one and the services, and what could not be placed. The fanout
+ * denominator is the same `spanInvocationCounts` count `inferEdges` divides by.
  *
  * That denominator is never missing: a span naming a dependency belongs to some
  * service, and `spanInvocationCounts` counts either that span or whichever one
  * its same-service parent chain grounds out at — a finite chain ending at a
  * root, unresolvable, or cross-service parent, each of which counts as an
  * invocation. So the calling service always has one before the edge can exist.
+ *
+ * A message has a direction, and the kind of its span gives it: a producer
+ * span is an edge to the destination, a consumer span is an edge from it. When
+ * a service has a span that says the direction, its spans that say none add no
+ * edge.
  */
 export function inferDependencies(spans: readonly OtelSpan[]): InferDependenciesResult {
   const invocationCounts = spanInvocationCounts(spans);
 
   const dependenciesByKey = new Map<string, InferredDependency>();
-  const callCounts = new Map<string, number>();
+  const tallies = new Map<string, DependencyTally>();
   const skipped = new Set<string>();
 
   spans.forEach((span) => {
@@ -88,24 +145,78 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
       });
     }
 
-    const edgeKey = `${span.serviceName}->${key}`;
-    callCounts.set(edgeKey, (callCounts.get(edgeKey) ?? 0) + 1);
+    const isMessaging = mapping.kind === "messaging";
+    const direction = isMessaging ? messageDirection(span) : undefined;
+    const tallyKey = `${span.serviceName}->${key}`;
+    const tally = tallies.get(tallyKey) ?? {
+      serviceName: span.serviceName,
+      key,
+      isMessaging,
+      calls: 0,
+      publishes: 0,
+      consumes: 0,
+    };
+
+    tallies.set(tallyKey, {
+      ...tally,
+      calls: tally.calls + (direction === undefined ? 1 : 0),
+      publishes: tally.publishes + (direction === "publish" ? 1 : 0),
+      consumes: tally.consumes + (direction === "consume" ? 1 : 0),
+    });
   });
 
-  const edges = [...callCounts.entries()].map(([edgeKey, count]) => {
-    const [from = "", to = ""] = edgeKey.split("->");
-
-    const callerInvocations = invocationCounts.get(from);
+  const perInvocation = (serviceName: string, count: number): number => {
+    const callerInvocations = invocationCounts.get(serviceName);
     if (callerInvocations === undefined) {
       // A missing count means the argument above this function broke, not
       // that this is a reachable case to fall back on silently.
       throw new Error(
-        `inferDependencies: "${from}" has a call count but no counted invocation of it`,
+        `inferDependencies: "${serviceName}" has a call count but no counted invocation of it`,
       );
     }
 
-    return { from, to, fanout: count / callerInvocations };
-  });
+    return count / callerInvocations;
+  };
 
-  return { dependencies: [...dependenciesByKey.values()], edges, skipped: [...skipped] };
+  const toEdges = (tally: DependencyTally): DependencyEdge[] => {
+    const { serviceName, key, calls, publishes, consumes } = tally;
+
+    if (!tally.isMessaging) {
+      return [
+        { from: serviceName, to: key, mode: "sync", fanout: perInvocation(serviceName, calls) },
+      ];
+    }
+
+    if (publishes === 0 && consumes === 0) {
+      return [
+        {
+          from: serviceName,
+          to: key,
+          mode: "async",
+          fanout: perInvocation(serviceName, calls),
+          isDirectionAssumed: true,
+        },
+      ];
+    }
+
+    return [
+      ...(publishes > 0
+        ? [
+            {
+              from: serviceName,
+              to: key,
+              mode: "async" as const,
+              fanout: perInvocation(serviceName, publishes),
+            },
+          ]
+        : []),
+      ...(consumes > 0 ? [{ from: key, to: serviceName, mode: "async" as const }] : []),
+    ];
+  };
+
+  return {
+    dependencies: [...dependenciesByKey.values()],
+    edges: [...tallies.values()].flatMap(toEdges),
+    skipped: [...skipped],
+  };
 }

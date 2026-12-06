@@ -80,6 +80,8 @@ const DB_SYSTEM_ATTRIBUTES = ["db.system.name", "db.system"];
 const MESSAGING_SYSTEM_ATTRIBUTE = "messaging.system";
 
 export interface DependencyMapping {
+  /** A call to a store is a request. A message through a broker is not. */
+  kind: "database" | "messaging";
   /** The raw value, whichever attribute it came from. Read back to name what
    *  was skipped when `componentId` is `undefined`. */
   system: string;
@@ -108,12 +110,18 @@ export function dependencyMapping(
   attributes: Readonly<Record<string, string>>,
 ): DependencyMapping | undefined {
   const dbSystem = firstPresentAttribute(attributes, DB_SYSTEM_ATTRIBUTES);
-  if (dbSystem)
-    return { system: dbSystem, componentId: componentIdForSystem(dbSystem, DB_SYSTEM_MAPPINGS) };
+  if (dbSystem) {
+    return {
+      kind: "database",
+      system: dbSystem,
+      componentId: componentIdForSystem(dbSystem, DB_SYSTEM_MAPPINGS),
+    };
+  }
 
   const messagingSystem = attributes[MESSAGING_SYSTEM_ATTRIBUTE];
   if (messagingSystem) {
     return {
+      kind: "messaging",
       system: messagingSystem,
       componentId: componentIdForSystem(messagingSystem, MESSAGING_SYSTEM_MAPPINGS),
     };

@@ -16,6 +16,7 @@ const span = (
   serviceName: string,
   parentSpanId?: string,
   attributes: Record<string, string> = {},
+  kind: OtelSpan["kind"] = "server",
 ): OtelSpan => ({
   spanId,
   serviceName,
@@ -23,8 +24,10 @@ const span = (
   attributes,
   durationMs: undefined,
   // Topology, not timing: these files never reach `observedServiceTimes`.
-  kind: "server",
+  kind,
 });
+
+const ORDERS = { "messaging.system": "kafka", "messaging.destination.name": "orders" };
 
 describe("inferDependencies", () => {
   it("places a node for a recognized db.system call", () => {
@@ -45,7 +48,9 @@ describe("inferDependencies", () => {
         componentId: "storage.sql",
       },
     ]);
-    expect(result.edges).toEqual([{ from: "checkout", to: "postgresql:orders-db", fanout: 1 }]);
+    expect(result.edges).toEqual([
+      { from: "checkout", to: "postgresql:orders-db", fanout: 1, mode: "sync" },
+    ]);
     expect(result.skipped).toEqual([]);
   });
 
@@ -77,7 +82,7 @@ describe("inferDependencies", () => {
     expect(result.dependencies).toEqual([
       { key: "redis", system: "redis", targetName: undefined, componentId: "cache.redis" },
     ]);
-    expect(result.edges).toEqual([{ from: "checkout", to: "redis", fanout: 2 }]);
+    expect(result.edges).toEqual([{ from: "checkout", to: "redis", fanout: 2, mode: "sync" }]);
   });
 
   it("computes fanout the same way inferEdges does — calls per invocation of the caller", () => {
@@ -95,7 +100,9 @@ describe("inferDependencies", () => {
     ]).flat();
 
     const result = inferDependencies(spans);
-    expect(result.edges).toEqual([{ from: "checkout", to: "postgresql:orders-db", fanout: 2 }]);
+    expect(result.edges).toEqual([
+      { from: "checkout", to: "postgresql:orders-db", fanout: 2, mode: "sync" },
+    ]);
   });
 
   it("reports an unrecognized system rather than placing a node for it", () => {
@@ -132,5 +139,116 @@ describe("inferDependencies", () => {
   it("never throws on an empty span list", () => {
     expect(() => inferDependencies([])).not.toThrow();
     expect(inferDependencies([])).toEqual({ dependencies: [], edges: [], skipped: [] });
+  });
+});
+
+describe("inferDependencies gives a message its direction (A57)", () => {
+  it("makes an asynchronous edge from the service to the destination, for a producer span", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("publish", "checkout", "root", ORDERS, "producer"),
+    ];
+
+    expect(inferDependencies(spans).edges).toEqual([
+      { from: "checkout", to: "kafka:orders", mode: "async", fanout: 1 },
+    ]);
+  });
+
+  it("makes an asynchronous edge from the destination to the service, for a consumer span", () => {
+    const spans = [
+      span("root", "accounting", undefined, {}, "internal"),
+      span("receive", "accounting", "root", ORDERS, "consumer"),
+    ];
+
+    expect(inferDependencies(spans).edges).toEqual([
+      { from: "kafka:orders", to: "accounting", mode: "async" },
+    ]);
+  });
+
+  it.each([
+    ["messaging.operation.type", "receive", "consume"],
+    ["messaging.operation.type", "process", "consume"],
+    ["messaging.operation.type", "settle", "consume"],
+    ["messaging.operation", "receive", "consume"],
+    ["messaging.operation", "deliver", "consume"],
+    ["messaging.operation.type", "send", "publish"],
+    ["messaging.operation.type", "create", "publish"],
+    ["messaging.operation", "publish", "publish"],
+  ])("reads %s %s as %s when the kind of the span does not say", (attribute, operation, way) => {
+    const spans = [
+      span("root", "billing"),
+      span("message", "billing", "root", { ...ORDERS, [attribute]: operation }, "client"),
+    ];
+    const [edge] = inferDependencies(spans).edges;
+
+    expect(edge?.mode).toBe("async");
+    expect(edge?.from).toBe(way === "publish" ? "billing" : "kafka:orders");
+    expect(edge?.to).toBe(way === "publish" ? "kafka:orders" : "billing");
+    expect(edge).not.toHaveProperty("isDirectionAssumed");
+  });
+
+  it("lets the kind of the span win over the operation", () => {
+    const spans = [
+      span("root", "billing"),
+      span(
+        "message",
+        "billing",
+        "root",
+        { ...ORDERS, "messaging.operation": "receive" },
+        "producer",
+      ),
+    ];
+
+    expect(inferDependencies(spans).edges[0]?.from).toBe("billing");
+  });
+
+  it("points the service at the destination and marks the direction, when no span says", () => {
+    const spans = [span("root", "billing"), span("message", "billing", "root", ORDERS, "client")];
+
+    expect(inferDependencies(spans).edges).toEqual([
+      {
+        from: "billing",
+        to: "kafka:orders",
+        mode: "async",
+        fanout: 1,
+        isDirectionAssumed: true,
+      },
+    ]);
+  });
+
+  it("makes one edge for a consumer that emits a receive span and a process span", () => {
+    const spans = [
+      span("receive", "accounting", undefined, ORDERS, "consumer"),
+      span("process", "accounting", "receive", ORDERS, "consumer"),
+    ];
+
+    expect(inferDependencies(spans).edges).toEqual([
+      { from: "kafka:orders", to: "accounting", mode: "async" },
+    ]);
+  });
+
+  it("makes two edges for a service that publishes to a destination and consumes from it", () => {
+    const spans = [
+      span("root", "relay"),
+      span("in", "relay", "root", ORDERS, "consumer"),
+      span("out", "relay", "root", ORDERS, "producer"),
+    ];
+
+    expect(inferDependencies(spans).edges).toEqual(
+      expect.arrayContaining([
+        { from: "kafka:orders", to: "relay", mode: "async" },
+        { from: "relay", to: "kafka:orders", mode: "async", fanout: 1 },
+      ]),
+    );
+    expect(inferDependencies(spans).edges).toHaveLength(2);
+  });
+
+  it("keeps a call to a database synchronous", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("query", "checkout", "root", { "db.system": "postgresql" }, "client"),
+    ];
+
+    expect(inferDependencies(spans).edges[0]?.mode).toBe("sync");
   });
 });

@@ -1,3 +1,5 @@
+import { dependencyMapping } from "./component-mapping";
+
 import type { OtelSpan } from "./trace";
 
 /**
@@ -18,6 +20,8 @@ export interface InferredServiceEdge {
    * constant Kubernetes import uses where this pipeline measures.
    */
   fanout: number;
+  /** A producer span with a consumer span as its child is a message, not a request. */
+  mode: "sync" | "async";
 }
 
 const toSpanById = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan> =>
@@ -47,6 +51,11 @@ const toCrossServiceParent = (
   if (span.parentSpanId === undefined) return undefined;
   const parent = spanById.get(span.parentSpanId);
   return parent && parent.serviceName !== span.serviceName ? parent : undefined;
+};
+
+const namesKnownBroker = (span: OtelSpan): boolean => {
+  const mapping = dependencyMapping(span.attributes);
+  return mapping?.kind === "messaging" && mapping.componentId !== undefined;
 };
 
 /**
@@ -109,23 +118,37 @@ export function entryServiceName(spans: readonly OtelSpan[]): string | undefined
  * cross-service one, every one of which counts as an invocation of `from`.
  * So `from` always has at least one counted invocation by the time a pair
  * naming it as caller exists at all.
+ *
+ * A producer span with a consumer span as its child is a message. When one of
+ * the two names a broker that the import knows, `inferDependencies` makes the
+ * two edges through that broker, and a direct edge here would count the
+ * message twice. With no such broker, the direct edge stays and is
+ * asynchronous.
  */
 export function inferEdges(spans: readonly OtelSpan[]): InferredServiceEdge[] {
   const spanById = toSpanById(spans);
   const invocationCounts = spanInvocationCounts(spans);
-  const callCounts = new Map<string, number>();
+  const callCounts = new Map<string, Omit<InferredServiceEdge, "fanout"> & { count: number }>();
 
   spans.forEach((span) => {
     const parent = toCrossServiceParent(span, spanById);
     if (!parent) return;
 
-    const key = `${parent.serviceName}->${span.serviceName}`;
-    callCounts.set(key, (callCounts.get(key) ?? 0) + 1);
+    const isMessage = parent.kind === "producer" && span.kind === "consumer";
+    if (isMessage && (namesKnownBroker(parent) || namesKnownBroker(span))) return;
+
+    const mode = isMessage ? "async" : "sync";
+    const key = `${parent.serviceName}->${span.serviceName}->${mode}`;
+    const counted = callCounts.get(key);
+    callCounts.set(key, {
+      from: parent.serviceName,
+      to: span.serviceName,
+      mode,
+      count: (counted?.count ?? 0) + 1,
+    });
   });
 
-  return [...callCounts.entries()].map(([key, count]) => {
-    const [from = "", to = ""] = key.split("->");
-
+  return [...callCounts.values()].map(({ from, to, mode, count }) => {
     const callerInvocations = invocationCounts.get(from);
     if (callerInvocations === undefined) {
       // The house style forbids a non-null assertion, and this is better than
@@ -135,6 +158,6 @@ export function inferEdges(spans: readonly OtelSpan[]): InferredServiceEdge[] {
       throw new Error(`inferEdges: "${from}" has a call count but no counted invocation of it`);
     }
 
-    return { from, to, fanout: count / callerInvocations };
+    return { from, to, fanout: count / callerInvocations, mode };
   });
 }

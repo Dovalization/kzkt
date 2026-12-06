@@ -16,6 +16,7 @@ const span = (
   serviceName: string,
   parentSpanId?: string,
   attributes: Record<string, string> = {},
+  kind: OtelSpan["kind"] = "server",
 ): OtelSpan => ({
   spanId,
   serviceName,
@@ -23,14 +24,16 @@ const span = (
   attributes,
   durationMs: undefined,
   // Topology, not timing: these files never reach `observedServiceTimes`.
-  kind: "server",
+  kind,
 });
 
 describe("inferEdges", () => {
   it("finds a single cross-service call", () => {
     const spans = [span("root", "checkout"), span("child", "inventory", "root")];
 
-    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 1 }]);
+    expect(inferEdges(spans)).toEqual([
+      { from: "checkout", to: "inventory", fanout: 1, mode: "sync" },
+    ]);
   });
 
   it("does not report a same-service parent as an edge", () => {
@@ -61,7 +64,9 @@ describe("inferEdges", () => {
       return [root, ...calls];
     }).flat();
 
-    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 3 }]);
+    expect(inferEdges(spans)).toEqual([
+      { from: "checkout", to: "inventory", fanout: 3, mode: "sync" },
+    ]);
   });
 
   it("counts a root span as one invocation, the same as a cross-service one", () => {
@@ -73,7 +78,9 @@ describe("inferEdges", () => {
       span("call-2", "inventory", "root"),
     ];
 
-    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 2 }]);
+    expect(inferEdges(spans)).toEqual([
+      { from: "checkout", to: "inventory", fanout: 2, mode: "sync" },
+    ]);
   });
 
   it("keeps two service pairs apart", () => {
@@ -85,8 +92,8 @@ describe("inferEdges", () => {
 
     const edges = inferEdges(spans);
     expect(edges).toHaveLength(2);
-    expect(edges).toContainEqual({ from: "checkout", to: "inventory", fanout: 1 });
-    expect(edges).toContainEqual({ from: "checkout", to: "pricing", fanout: 1 });
+    expect(edges).toContainEqual({ from: "checkout", to: "inventory", fanout: 1, mode: "sync" });
+    expect(edges).toContainEqual({ from: "checkout", to: "pricing", fanout: 1, mode: "sync" });
   });
 
   it("counts a caller's invocation even when its own entry span is buried in the batch", () => {
@@ -101,7 +108,9 @@ describe("inferEdges", () => {
       span("call", "inventory", "internal"),
     ];
 
-    expect(inferEdges(spans)).toEqual([{ from: "checkout", to: "inventory", fanout: 1 }]);
+    expect(inferEdges(spans)).toEqual([
+      { from: "checkout", to: "inventory", fanout: 1, mode: "sync" },
+    ]);
   });
 
   it("never throws on an empty span list", () => {
@@ -151,5 +160,63 @@ describe("entryServiceName", () => {
 
   it("is undefined for an empty batch", () => {
     expect(entryServiceName([])).toBeUndefined();
+  });
+});
+
+describe("inferEdges and a message through a broker (A57)", () => {
+  const ORDERS = { "messaging.system": "kafka", "messaging.destination.name": "orders" };
+
+  it("makes no direct edge from a producer span to its consumer span in a different service", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("publish", "checkout", "root", ORDERS, "producer"),
+      span("process", "accounting", "publish", ORDERS, "consumer"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([]);
+  });
+
+  it("makes no direct edge when only one of the two spans names the broker", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("publish", "checkout", "root", ORDERS, "producer"),
+      span("process", "accounting", "publish", {}, "consumer"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([]);
+  });
+
+  it("keeps an asynchronous edge when no span names a broker that the import knows", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("publish", "checkout", "root", {}, "producer"),
+      span("process", "accounting", "publish", {}, "consumer"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([
+      { from: "checkout", to: "accounting", fanout: 1, mode: "async" },
+    ]);
+  });
+
+  it("keeps a call between two services synchronous when its spans are a client and a server", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("call", "checkout", "root", {}, "client"),
+      span("serve", "inventory", "call", {}, "server"),
+    ];
+
+    expect(inferEdges(spans)).toEqual([
+      { from: "checkout", to: "inventory", fanout: 1, mode: "sync" },
+    ]);
+  });
+
+  it("still counts the consumer span as one entry into its service", () => {
+    const spans = [
+      span("root", "checkout"),
+      span("publish", "checkout", "root", ORDERS, "producer"),
+      span("process", "accounting", "publish", ORDERS, "consumer"),
+    ];
+
+    expect(spanInvocationCounts(spans).get("accounting")).toBe(1);
   });
 });

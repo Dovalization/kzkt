@@ -201,7 +201,7 @@ behind them.
 | 5    | A52, A53: an edge names a host, a broker gets its direction, and each guess has a mark | done   |
 | 6    | A50: one front door, and an assumed rate that the design holds                         | done   |
 | 7    | A51: the preview lists each object and each span that the import left out              | done   |
-| 8    | A57: a message through a broker is asynchronous, in the direction of the message       |        |
+| 8    | A57: a message through a broker is asynchronous, in the direction of the message       | done   |
 | 9    | A56, A58: service time from request work only, to three significant digits             |        |
 | 10   | A59: the rate from the spans, and the observed figures beside the figures of the board |        |
 | 11   | The browser check, the three journeys and kzkt 0.3.0                                   |        |
@@ -312,3 +312,17 @@ behind them.
   service time come at step 9.
 - **The story `PartiallyMapped` did not show a list before this step.** It pastes a CronJob,
   and the parse dropped that object. The story now asserts the name.
+- **The kind of a span gives the direction first, and the operation gives it second.** In
+  the current conventions a `receive` span is of kind client, so the kind alone does not
+  decide. The import reads `messaging.operation.type`, and then `messaging.operation`.
+- **When no span says the direction, the service points at the destination.** The edge is
+  asynchronous, and each end has the mark "assumed". When one span of a service says the
+  direction, its spans that say none add no edge.
+- **A delivery has a fanout of 1 and no mark.** A consumer can emit a receive span and a
+  process span for one message. A count of spans is thus not a count of messages.
+- **A producer span with a consumer child keeps a direct edge in one case.** When no span of
+  the two names a broker that the import knows, the design has no broker node. The direct
+  edge stays, and it is asynchronous.
+- **The trace fixture has one messaging span.** It is `receive orders` of accounting. No
+  span publishes to `orders`, so `orders` and accounting get no traffic on the board. That
+  is what the export shows.

@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 describe("dependencyMapping", () => {
   it("maps a recognized relational db.system to storage.sql", () => {
     expect(dependencyMapping({ "db.system": "postgresql" })).toEqual({
+      kind: "database",
       system: "postgresql",
       componentId: "storage.sql",
     });
@@ -38,6 +39,7 @@ describe("dependencyMapping", () => {
 
   it("maps redis as a db.system, not a messaging.system", () => {
     expect(dependencyMapping({ "db.system": "redis" })).toEqual({
+      kind: "database",
       system: "redis",
       componentId: "cache.redis",
     });
@@ -54,6 +56,7 @@ describe("dependencyMapping", () => {
 
   it("reports an unrecognized db.system rather than guessing", () => {
     expect(dependencyMapping({ "db.system": "some-future-database" })).toEqual({
+      kind: "database",
       system: "some-future-database",
       componentId: undefined,
     });
@@ -61,6 +64,7 @@ describe("dependencyMapping", () => {
 
   it("reports an unrecognized messaging.system rather than guessing", () => {
     expect(dependencyMapping({ "messaging.system": "some-future-broker" })).toEqual({
+      kind: "messaging",
       system: "some-future-broker",
       componentId: undefined,
     });
@@ -91,6 +95,7 @@ describe("dependencyMapping", () => {
 
     it("reads the current db.system.name attribute directly", () => {
       expect(dependencyMapping({ "db.system.name": "postgresql" })).toEqual({
+        kind: "database",
         system: "postgresql",
         componentId: "storage.sql",
       });

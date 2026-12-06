@@ -4,9 +4,11 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
-import type { Design, NodeInstance } from "kzkt/design/design";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 
 /**
  * `importTraces`, Phase 10 step 3. The property that matters most
@@ -391,5 +393,113 @@ describe("importTraces lists each span that it did not place (A51)", () => {
     ]);
 
     expect(importTraces(createIdFactory(), withAnonymous).skipped[0]?.name).toBe("1 span");
+  });
+});
+
+describe("importTraces gives a message through a broker its direction (A57)", () => {
+  const ORDERS = [
+    { key: "messaging.system", value: { stringValue: "kafka" } },
+    { key: "messaging.destination.name", value: { stringValue: "orders" } },
+  ];
+
+  const edgeBetween = (design: Design, from: string, to: string): Edge | undefined =>
+    design.edges.find(
+      (edge) =>
+        edge.from.node === nodeByLabel(design, from)?.id &&
+        edge.to.node === nodeByLabel(design, to)?.id,
+    );
+
+  /** Checkout publishes one order for each request, and accounting handles each one. */
+  const PUBLISHED = traceExport(
+    Array.from({ length: 4 }, (_, index) => {
+      const n = String(index);
+      return [
+        resource("checkout", [
+          { spanId: `root-${n}`, kind: "SPAN_KIND_SERVER" },
+          {
+            spanId: `publish-${n}`,
+            parentSpanId: `root-${n}`,
+            kind: "SPAN_KIND_PRODUCER",
+            attributes: ORDERS,
+          },
+        ]),
+        resource("accounting", [
+          {
+            spanId: `process-${n}`,
+            parentSpanId: `publish-${n}`,
+            kind: "SPAN_KIND_CONSUMER",
+            attributes: ORDERS,
+          },
+        ]),
+      ];
+    }).flat(),
+  );
+
+  it("routes the message through the topic, with an asynchronous edge on each side", () => {
+    const { design } = importTraces(createIdFactory(), PUBLISHED);
+
+    expect(nodeByLabel(design, "orders")?.component).toBe("stream.log");
+    expect(edgeBetween(design, "checkout", "orders")).toMatchObject({
+      mode: "async",
+      fanout: { bySegment: { default: 1 } },
+      provenance: { fanout: { source: "measured" } },
+    });
+    expect(edgeBetween(design, "orders", "accounting")).toMatchObject({ mode: "async" });
+    expect(edgeBetween(design, "orders", "accounting")).not.toHaveProperty("provenance");
+    expect(edgeBetween(design, "checkout", "accounting")).toBeUndefined();
+    expect(edgeBetween(design, "accounting", "orders")).toBeUndefined();
+  });
+
+  it("sends the traffic of the publisher to the consumer, and the design solves", () => {
+    const { design } = importTraces(createIdFactory(), PUBLISHED);
+    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const solution = solve(
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+    const accountingId = nodeByLabel(design, "accounting")?.id ?? "";
+
+    expect(() => {
+      assertDesignIntegrity(design, COMPONENTS);
+    }).not.toThrow();
+    expect(solution.nodes[accountingId]?.status).not.toBe("idle");
+  });
+
+  it("marks each end of the edge as assumed when no span says which way the message goes", () => {
+    const unsaid = traceExport([
+      resource("billing", [
+        { spanId: "root", kind: "SPAN_KIND_SERVER" },
+        { spanId: "message", parentSpanId: "root", kind: "SPAN_KIND_CLIENT", attributes: ORDERS },
+      ]),
+    ]);
+    const { design } = importTraces(createIdFactory(), unsaid);
+
+    expect(edgeBetween(design, "billing", "orders")).toMatchObject({
+      mode: "async",
+      provenance: {
+        from: { source: "assumed" },
+        to: { source: "assumed" },
+        fanout: { source: "measured" },
+      },
+    });
+  });
+
+  it("keeps a call to a database synchronous", () => {
+    const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
+
+    expect(edgeBetween(design, "inventory", "orders-db")?.mode).toBe("sync");
+  });
+
+  it("on the traces of the OpenTelemetry demo, delivers from orders to accounting", () => {
+    const { design } = importTraces(
+      createIdFactory(),
+      gunzipSync(readFileSync("tests/journeys/fixtures/otel-demo-traces.jsonl.gz")).toString(),
+    );
+
+    expect(edgeBetween(design, "orders", "accounting")?.mode).toBe("async");
+    expect(edgeBetween(design, "accounting", "orders")).toBeUndefined();
+    expect(() => {
+      assertDesignIntegrity(design, COMPONENTS);
+    }).not.toThrow();
   });
 });
