@@ -7,6 +7,7 @@ import {
   toSegmentEntryRates,
   toSegmentKinds,
   toSimpleWorkload,
+  withRps,
 } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -229,5 +230,25 @@ describe("the segments a rule can see", () => {
 
   it("defaults an unstated kind to read, the same way the solver does", () => {
     expect(toActiveSegmentKinds(parked).get("reads")).toBe("read");
+  });
+});
+
+describe("withRps", () => {
+  const assumed: WorkloadInput = {
+    ...createDefaultWorkload("client"),
+    rps: 200,
+    provenance: { rps: { source: "assumed" } },
+  };
+
+  it("changes the rate, and removes the entry that says an import chose it (A50)", () => {
+    expect(withRps(assumed, 750)).toEqual({ ...createDefaultWorkload("client"), rps: 750 });
+  });
+
+  it("keeps the entry when the rate does not change", () => {
+    expect(withRps(assumed, 200)).toBe(assumed);
+  });
+
+  it("changes the rate of a workload that has no entry", () => {
+    expect(withRps(createDefaultWorkload("client"), 10).rps).toBe(10);
   });
 });

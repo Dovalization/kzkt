@@ -1,3 +1,5 @@
+import { isSettled } from "kzkt/simulation/output";
+
 import { solve } from "./solver";
 
 import type { NodeStatus } from "kzkt/primitives";
@@ -134,4 +136,42 @@ export const breakingPointsAlongLadder = (
   ).map(solveAt);
 
   return breakingPoints([...rungs, ...between]);
+};
+
+/**
+ * The rates an import tries, highest first, when its input states none.
+ *
+ * It starts at the rate of `createDefaultWorkload`. Each step is approximately
+ * half of the one before, so the rate that holds is never less than 40% of the
+ * rate that the design can take.
+ */
+export const ASSUMED_RATE_LADDER: readonly number[] = [
+  2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1,
+];
+
+/**
+ * The highest rate of `ASSUMED_RATE_LADDER` at which each node keeps up at 1×,
+ * or the lowest rate when the design holds at none.
+ *
+ * An import must open a board that runs (invariant 6), and a manifest states no
+ * rate. A rate that saturates the design makes a system that runs read as one
+ * that fails (A50). "Keeps up" is the same test as the headroom: idle or healthy.
+ */
+export const highestHoldingRate = (
+  input: LadderInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): number => {
+  const isHolding = (rps: number): boolean => {
+    const solution = solve(
+      { ...input, workload: { ...input.workload, rps }, trafficFactor: 1 },
+      { components },
+    );
+
+    return (
+      isSettled(solution) &&
+      Object.values(solution.nodes).every((node) => COPING.includes(node.status))
+    );
+  };
+
+  return ASSUMED_RATE_LADDER.find(isHolding) ?? ASSUMED_RATE_LADDER.at(-1) ?? 1;
 };

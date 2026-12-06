@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
-import { countAssumed } from "kzkt/design/import-result";
+import { summariseAssumed } from "kzkt/design/import-result";
 import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/import-traces";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
@@ -17,7 +17,8 @@ import { roundedLatencyMs } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
-import type { AssumedCounts, ImportResult } from "kzkt/design/import-result";
+import type { Design } from "kzkt/design/design";
+import type { AssumedSummary, ImportResult } from "kzkt/design/import-result";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 import type { KeyboardEvent } from "react";
 
@@ -120,7 +121,8 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // every page load, only to whoever actually opens this form with this
       // source selected.
       const { importManifests } = await import("kzkt/design/kubernetes-import/import-manifests");
-      return laidOut(importManifests(() => crypto.randomUUID(), manifestText));
+      // With the registry, so the import can assume a rate that the design holds.
+      return laidOut(importManifests(() => crypto.randomUUID(), manifestText, components));
     },
   },
   otel: {
@@ -444,11 +446,21 @@ const counted = (count: number, singular: string): string =>
   `${count.toString()} ${singular}${count === 1 ? "" : "s"}`;
 
 /** One line for each kind of guess that the design holds, and none for a count of zero. */
-const assumedLines = ({ components, modes, directions }: AssumedCounts): string[] => [
-  ...(components > 0 ? [`the component of ${counted(components, "node")}`] : []),
-  ...(modes > 0 ? [`the mode of ${counted(modes, "edge")}`] : []),
-  ...(directions > 0 ? [`the direction of ${counted(directions, "edge")}`] : []),
-];
+const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
+  const entryNames = summary.entryNodeIds.map(
+    (nodeId) => design.nodes.find((node) => node.id === nodeId)?.label ?? nodeId,
+  );
+
+  return [
+    ...(summary.components > 0 ? [`the component of ${counted(summary.components, "node")}`] : []),
+    ...(summary.modes > 0 ? [`the mode of ${counted(summary.modes, "edge")}`] : []),
+    ...(summary.directions > 0 ? [`the direction of ${counted(summary.directions, "edge")}`] : []),
+    ...(entryNames.length > 0 ? [`the front door of the client: ${entryNames.join(", ")}`] : []),
+    ...(summary.rps === undefined
+      ? []
+      : [`the rate: ${summary.rps.toString()} rps, the highest at which each node keeps up`]),
+  ];
+};
 
 function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   // Clients are counted out: an importer seeds one that the source never
@@ -456,7 +468,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   const placedNodeCount = preview.design.nodes.filter(
     (node) => node.component !== "traffic.client",
   ).length;
-  const assumed = assumedLines(countAssumed(preview.design));
+  const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">

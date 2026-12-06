@@ -1,8 +1,10 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
+  ASSUMED_RATE_LADDER,
   breakingPoints,
   breakingPointsAlongLadder,
+  highestHoldingRate,
   TRAFFIC_LADDER,
   TRAFFIC_STEP,
 } from "kzkt/simulation/traffic-sweep";
@@ -229,5 +231,65 @@ describe("breakingPointsAlongLadder", () => {
       const rung = onRungs.find((each) => each.nodeId === point.nodeId);
       expect(point.atTrafficFactor).toBeLessThanOrEqual(rung?.atTrafficFactor ?? Infinity);
     });
+  });
+});
+
+describe("highestHoldingRate", () => {
+  const chain = (apiParams: Record<string, number> = {}) =>
+    design(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 1, params: apiParams },
+      ],
+      [edge("client-api", "client", "api")],
+    );
+
+  const rateOf = (subject: Design) =>
+    highestHoldingRate(
+      { design: subject, workload: createDefaultWorkload("client"), registryVersion: "test" },
+      REGISTRY,
+    );
+
+  const statusAt = (subject: Design, rps: number) =>
+    solve(
+      {
+        design: subject,
+        workload: { ...createDefaultWorkload("client"), rps },
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      { components: REGISTRY },
+    ).nodes.api?.status;
+
+  it("is a rate of the ladder", () => {
+    expect(ASSUMED_RATE_LADDER).toContain(rateOf(chain()));
+  });
+
+  it("is the highest rate of the ladder at which each node keeps up", () => {
+    const subject = chain({ serviceTimeP50Ms: 400, serviceTimeP99Ms: 900 });
+    const rate = rateOf(subject);
+    const higher = ASSUMED_RATE_LADDER[ASSUMED_RATE_LADDER.indexOf(rate) - 1];
+
+    expect(statusAt(subject, rate)).toBe("healthy");
+    expect(higher).toBeDefined();
+    expect(statusAt(subject, higher ?? 0)).not.toBe("healthy");
+  });
+
+  it("is the highest rate when the design holds there", () => {
+    const wide = design(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 40 },
+      ],
+      [edge("client-api", "client", "api")],
+    );
+
+    expect(rateOf(wide)).toBe(ASSUMED_RATE_LADDER[0]);
+  });
+
+  it("is the lowest rate when the design holds at none", () => {
+    const stuck = chain({ serviceTimeP50Ms: 60_000, serviceTimeP99Ms: 120_000, concurrency: 1 });
+
+    expect(rateOf(stuck)).toBe(ASSUMED_RATE_LADDER.at(-1));
   });
 });

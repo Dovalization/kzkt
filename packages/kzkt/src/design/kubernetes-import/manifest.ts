@@ -65,6 +65,8 @@ const K8sService = z.object({
     /** What a `Deployment`/`StatefulSet`'s pod labels are matched against to
      *  resolve which workload this Service fronts. */
     selector: K8sLabels,
+    /** `LoadBalancer` and `NodePort` take traffic from outside the cluster. */
+    type: z.string().optional(),
   }),
 });
 

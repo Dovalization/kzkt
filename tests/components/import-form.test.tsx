@@ -169,6 +169,24 @@ describe("ImportForm", () => {
     expect(guesses).toHaveTextContent("the component of 2 nodes");
     expect(guesses).toHaveTextContent("the mode of 1 edge");
     expect(guesses).toHaveTextContent("the direction of 1 edge");
+    expect(guesses).toHaveTextContent("the front door of the client: frontend");
+    expect(guesses).toHaveTextContent(/the rate: \d+ rps/);
+  });
+
+  it("saves the rate that the manifest import assumed, with its mark (A50)", async () => {
+    const user = userEvent.setup();
+    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(GUESSED_MANIFESTS);
+    await user.click(await screen.findByRole("button", { name: /save and open/i }));
+
+    await waitFor(() => {
+      expect(createScratchDesignFrom).toHaveBeenCalled();
+    });
+    const saved = createScratchDesignFrom.mock.lastCall?.[1] as { workload: WorkloadInput };
+    expect(saved.workload.provenance).toEqual({ rps: { source: "assumed" } });
+    createScratchDesignFrom.mockClear();
   });
 
   it("keeps quiet about an empty box, which nobody has failed at yet", async () => {

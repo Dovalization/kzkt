@@ -190,52 +190,11 @@ spec:
     );
   });
 
-  it("connects the client to every workload nothing else in the set calls, absent an Ingress", () => {
-    const standaloneWorker = `
-kind: Deployment
-metadata:
-  name: nightly-worker
-  labels:
-    app: nightly-worker
-spec:
-  replicas: 1
-  template:
-    metadata:
-      labels:
-        app: nightly-worker
-    spec:
-      containers:
-        - name: nightly-worker
-          image: example/nightly-worker:1.0
-`;
-    const { design } = importManifests(
-      createIdFactory(),
-      [CHECKOUT_API, ORDERS_DB, ORDERS_DB_SERVICE, standaloneWorker].join("\n---\n"),
-    );
-
-    const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
-    const checkoutApi = nodeByLabel(design, "checkout-api");
-    const worker = nodeByLabel(design, "nightly-worker");
-
-    // checkout-api and nightly-worker both have nothing calling them —
-    // orders-db does (checkout-api calls it), so it gets no client edge.
-    expect(design.edges).toContainEqual(
-      expect.objectContaining({ from: { node: clientId }, to: { node: checkoutApi?.id } }),
-    );
-    expect(design.edges).toContainEqual(
-      expect.objectContaining({ from: { node: clientId }, to: { node: worker?.id } }),
-    );
-    const db = nodeByLabel(design, "orders-db");
-    expect(design.edges).not.toContainEqual(
-      expect.objectContaining({ from: { node: clientId }, to: { node: db?.id } }),
-    );
-  });
-
   it("stays valid and simulable with no Service anywhere in the set — topology-only, invariant 6", () => {
     // Two recognized workloads and no Service, no Ingress, no env var
-    // naming either — nothing here can be connected to anything else, only
-    // to the synthesized client, which is exactly what invariant 6 requires
-    // this pipeline to still produce a runnable design from.
+    // naming either — nothing here can be connected to anything else. The
+    // client enters at one of them, and the other is a node with no traffic,
+    // which invariant 6 still requires to be a runnable design.
     const reportingWorker = `
 kind: Deployment
 metadata:
@@ -276,12 +235,13 @@ spec:
     );
 
     expect(design.nodes).toHaveLength(3); // client + the two workers
-    expect(design.edges).toHaveLength(2); // client -> each, nothing between them
-    expect(
-      design.edges.some(
-        (edge) => edge.from.node !== design.nodes[0]?.id && edge.to.node !== design.nodes[0]?.id,
-      ),
-    ).toBe(false);
+    // One front door (A50): the first of the two, and nothing between them.
+    expect(design.edges).toEqual([
+      expect.objectContaining({
+        from: { node: design.nodes[0]?.id },
+        to: { node: nodeByLabel(design, "reporting-worker")?.id },
+      }),
+    ]);
 
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
@@ -491,5 +451,177 @@ describe("importManifests on the manifests of the OpenTelemetry demo", () => {
       { components: COMPONENTS },
     );
     expect(Object.keys(solution.nodes)).toHaveLength(design.nodes.length);
+  });
+});
+
+describe("importManifests gives the client one front door (A50)", () => {
+  const clientEdges = (design: Design) => {
+    const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
+    return design.edges.filter((edge) => edge.from.node === clientId);
+  };
+  const labelOf = (design: Design, nodeId: string) =>
+    design.nodes.find((node) => node.id === nodeId)?.label;
+
+  const exposed = (name: string, type: string) =>
+    service(name).replace("spec:\n  selector:", `spec:\n  type: ${type}\n  selector:`);
+
+  it("enters at the workload behind an Ingress, with no mark", () => {
+    const design = imported(
+      service("worker"),
+      service("api", { WORKER_ADDR: "worker:8080" }),
+      service("admin"),
+      ingressTo("admin"),
+    );
+    const [entry, ...others] = clientEdges(design);
+
+    expect(others).toEqual([]);
+    expect(labelOf(design, entry?.to.node ?? "")).toBe("admin");
+    expect(entry).not.toHaveProperty("provenance");
+  });
+
+  it.each(["LoadBalancer", "NodePort"])(
+    "enters at the workload behind a Service of type %s, with no mark",
+    (type) => {
+      const design = imported(service("api", { ADMIN_ADDR: "worker:8080" }), exposed("edge", type));
+      const [entry, ...others] = clientEdges(design);
+
+      expect(others).toEqual([]);
+      expect(labelOf(design, entry?.to.node ?? "")).toBe("edge");
+      expect(entry).not.toHaveProperty("provenance");
+    },
+  );
+
+  it("prefers an Ingress to a Service of type LoadBalancer", () => {
+    const design = imported(service("api"), exposed("edge", "LoadBalancer"), ingressTo("api"));
+
+    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.node))).toEqual(["api"]);
+  });
+
+  it("takes the workload with no caller that reaches the most workloads, and marks the choice", () => {
+    const design = imported(
+      service("nightly-worker"),
+      service("proxy", { FRONTEND_ADDR: "frontend:8080" }),
+      service("frontend", { CART_ADDR: "cart:8080" }),
+      service("cart"),
+    );
+    const [entry, ...others] = clientEdges(design);
+
+    expect(others).toEqual([]);
+    expect(labelOf(design, entry?.to.node ?? "")).toBe("proxy");
+    expect(entry?.provenance).toEqual({ to: { source: "assumed" } });
+  });
+
+  it("takes the first workload in the order of the manifests when two reach as many", () => {
+    const design = imported(service("first"), service("second"));
+
+    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.node))).toEqual(["first"]);
+  });
+
+  it("still gives the client one edge when each workload has a caller", () => {
+    const design = imported(
+      service("ping", { PONG_ADDR: "pong:8080" }),
+      service("pong", { PING_ADDR: "ping:8080" }),
+    );
+
+    expect(clientEdges(design)).toHaveLength(1);
+  });
+
+  it("does not enter at a consumer of a broker, which has a caller now (A52)", () => {
+    const design = imported(
+      service("accounting", { KAFKA_ADDR: "kafka:9092" }),
+      service("frontend", { CHECKOUT_ADDR: "checkout:8080" }),
+      service("checkout", { KAFKA_ADDR: "kafka:9092" }),
+      service("kafka", {}, "apache/kafka:4"),
+    );
+
+    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.node))).toEqual(["frontend"]);
+  });
+});
+
+describe("importManifests assumes a rate that the design holds (A50)", () => {
+  const read = (...documents: string[]) =>
+    importManifests(createIdFactory(), documents.join("\n---\n"), COMPONENTS);
+
+  const statusesAt = (result: ReturnType<typeof read>) => {
+    if (!result.workload) throw new Error("the import should give a workload");
+
+    return Object.values(
+      solve(
+        {
+          design: result.design,
+          workload: result.workload,
+          registryVersion: "test",
+          trafficFactor: 1,
+        },
+        { components: COMPONENTS },
+      ).nodes,
+    ).map((node) => node.status);
+  };
+
+  it("gives a workload that enters at the client, at a rate with the mark", () => {
+    const result = read(service("api"));
+    const clientId = result.design.nodes.find((node) => node.component === "traffic.client")?.id;
+
+    expect(result.workload?.segments.map((segment) => segment.source)).toEqual([clientId]);
+    expect(result.workload?.provenance).toEqual({ rps: { source: "assumed" } });
+  });
+
+  it("holds at that rate: each node keeps up at 1×", () => {
+    const statuses = statusesAt(
+      read(service("api", { DB_HOST: "db" }), service("db", {}, "postgres:16")),
+    );
+
+    expect(statuses.every((status) => status === "healthy" || status === "idle")).toBe(true);
+  });
+
+  it("gives no workload to a caller that has no registry", () => {
+    expect(importManifests(createIdFactory(), service("api"))).not.toHaveProperty("workload");
+  });
+
+  it("is the same for the same input", () => {
+    expect(read(service("api")).workload).toEqual(read(service("api")).workload);
+  });
+});
+
+describe("importManifests on the manifests of the OpenTelemetry demo, at its front door (A50)", () => {
+  const result = importManifests(
+    createIdFactory(),
+    readFileSync("tests/journeys/fixtures/otel-demo-manifests.yaml", "utf8"),
+    COMPONENTS,
+  );
+  const { design } = result;
+
+  it("gives the client one edge, and it goes to frontend-proxy", () => {
+    const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
+    const entries = design.edges.filter((edge) => edge.from.node === clientId);
+
+    expect(entries.map((edge) => edge.to.node)).toEqual([
+      nodeByLabel(design, "frontend-proxy")?.id,
+    ]);
+  });
+
+  it("holds at 1×, at a rate below the default of 2,000 rps", () => {
+    if (!result.workload) throw new Error("the import should give a workload");
+
+    const solution = solve(
+      { design, workload: result.workload, registryVersion: "test", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+    const statuses = Object.values(solution.nodes).map((node) => node.status);
+    // What fails with almost no traffic: the failure rate that each component declares.
+    const atOneRps = solve(
+      {
+        design,
+        workload: { ...result.workload, rps: 1 },
+        registryVersion: "test",
+        trafficFactor: 1,
+      },
+      { components: COMPONENTS },
+    );
+
+    expect(statuses.every((status) => status === "healthy" || status === "idle")).toBe(true);
+    expect(solution.system.errorRate).toBeCloseTo(atOneRps.system.errorRate, 6);
+    expect(result.workload.rps).toBeLessThan(2000);
+    expect(result.workload.rps).toBeGreaterThan(0);
   });
 });

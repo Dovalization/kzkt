@@ -253,6 +253,23 @@ export function createDefaultWorkload(sourceNodeId: string): WorkloadInput {
   };
 }
 
+/**
+ * The workload at a different rate. The rate is then the user's, so the entry
+ * that names its source goes. ADR-040
+ */
+export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput => {
+  if (rps === workload.rps) return workload;
+
+  const { provenance, ...unmarked } = workload;
+  const kept = Object.entries(provenance ?? {}).filter(([field]) => field !== "rps");
+
+  return {
+    ...unmarked,
+    rps,
+    ...(kept.length > 0 ? { provenance: Object.fromEntries(kept) } : {}),
+  };
+};
+
 /** A workload's read/write split, when its segments reduce to exactly that. */
 export interface SimpleWorkload {
   source: string;

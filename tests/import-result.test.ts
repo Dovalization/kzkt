@@ -1,4 +1,4 @@
-import { countAssumed } from "kzkt/design/import-result";
+import { summariseAssumed } from "kzkt/design/import-result";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
@@ -45,22 +45,53 @@ const design: Design = {
   ],
 };
 
-describe("countAssumed", () => {
+describe("summariseAssumed", () => {
   it("counts each kind of guess that an import wrote on a design", () => {
-    expect(countAssumed(design)).toEqual({ components: 2, modes: 1, directions: 1 });
+    expect(summariseAssumed(design)).toEqual({
+      components: 2,
+      modes: 1,
+      directions: 1,
+      entryNodeIds: [],
+    });
   });
 
-  it("counts one direction for an edge with a mark on each end", () => {
-    expect(countAssumed(design).directions).toBe(1);
+  it("names the node where the import chose to let the client enter", () => {
+    const guessedEntry: Design = {
+      ...design,
+      edges: design.edges.map((edge) =>
+        edge.id === "entry" ? { ...edge, provenance: { to: ASSUMED } } : edge,
+      ),
+    };
+
+    expect(summariseAssumed(guessedEntry)).toMatchObject({
+      directions: 1,
+      entryNodeIds: ["checkout"],
+    });
   });
 
-  it("is zero for a design that an import did not make", () => {
+  it("gives the rate when the import chose it, and not when a user did", () => {
+    const segments = [
+      { id: "default", label: "User traffic", source: "client", rate: { share: 1 } },
+    ];
+
+    expect(summariseAssumed(design, { rps: 200, segments, provenance: { rps: ASSUMED } }).rps).toBe(
+      200,
+    );
+    expect(summariseAssumed(design, { rps: 200, segments })).not.toHaveProperty("rps");
+  });
+
+  it("is empty for a design that an import did not make", () => {
     const stated: Design = {
       ...design,
       nodes: design.nodes.map(({ provenance, ...node }) => node),
       edges: design.edges.map(({ provenance, ...edge }) => edge),
     };
 
-    expect(countAssumed(stated)).toEqual({ components: 0, modes: 0, directions: 0 });
+    expect(summariseAssumed(stated)).toEqual({
+      components: 0,
+      modes: 0,
+      directions: 0,
+      entryNodeIds: [],
+    });
   });
 });

@@ -1,5 +1,6 @@
 import type { Design } from "./design";
 import type { Provenance } from "kzkt/primitives";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * What importing a source document produced: a design, and what could not be
@@ -39,31 +40,43 @@ export interface ObservedNodeTiming {
 }
 
 /**
- * How many values of a design an import chose because its input did not state
- * them, by what each one is. An edge with a mark on each end is one direction.
- * ADR-040
+ * What an import chose because its input did not state it, read from the marks
+ * of the design and of the workload. So the preview cannot disagree with the
+ * inspector. ADR-040
  */
-export interface AssumedCounts {
+export interface AssumedSummary {
   components: number;
   modes: number;
+  /** An edge with a mark on its `from`: a broker edge has one on each end. */
   directions: number;
+  /** The nodes where the import chose to let the client enter. */
+  entryNodeIds: string[];
+  /** The rate, when the import chose it. */
+  rps?: number;
 }
 
-export const countAssumed = (design: Design): AssumedCounts => {
+export const summariseAssumed = (design: Design, workload?: WorkloadInput): AssumedSummary => {
   const isAssumed = (provenance: Provenance | undefined, field: string): boolean =>
     provenance?.[field]?.source === "assumed";
 
   return {
     components: design.nodes.filter((node) => isAssumed(node.provenance, "component")).length,
     modes: design.edges.filter((edge) => isAssumed(edge.provenance, "mode")).length,
-    directions: design.edges.filter(
-      (edge) => isAssumed(edge.provenance, "from") || isAssumed(edge.provenance, "to"),
-    ).length,
+    directions: design.edges.filter((edge) => isAssumed(edge.provenance, "from")).length,
+    entryNodeIds: design.edges
+      .filter((edge) => isAssumed(edge.provenance, "to") && !isAssumed(edge.provenance, "from"))
+      .map((edge) => edge.to.node),
+    ...(workload && isAssumed(workload.provenance, "rps") ? { rps: workload.rps } : {}),
   };
 };
 
 export interface ImportResult {
   design: Design;
+  /**
+   * The traffic that goes with the design, when the import can give one: a rate
+   * that it assumed or measured. Absent, the caller attaches the default.
+   */
+  workload?: WorkloadInput;
   /** Named once each, however many times the source mentioned them. */
   skipped: string[];
   /**

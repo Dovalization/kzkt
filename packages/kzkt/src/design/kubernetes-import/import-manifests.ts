@@ -1,13 +1,22 @@
+import { highestHoldingRate } from "kzkt/simulation/traffic-sweep";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
+
 import { workloadComponent } from "./component-mapping";
 import { inferEdges, workloadsForService } from "./edges";
 import { isK8sWorkload, parseManifests } from "./manifest";
 
 import type { WorkloadComponent } from "./component-mapping";
 import type { InferredWorkloadEdge } from "./edges";
-import type { K8sIngressResource, K8sResource, K8sWorkloadResource } from "./manifest";
+import type {
+  K8sIngressResource,
+  K8sResource,
+  K8sServiceResource,
+  K8sWorkloadResource,
+} from "./manifest";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ImportResult } from "kzkt/design/import-result";
 import type { Provenance } from "kzkt/primitives";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 const CLIENT_COMPONENT_ID = "traffic.client";
 const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
@@ -29,28 +38,80 @@ const ingressBackendServiceNames = (resources: readonly K8sResource[]): string[]
     .flatMap((rule) => rule.http?.paths ?? [])
     .flatMap((path) => (path.backend?.service ? [path.backend.service.name] : []));
 
-/**
- * Which workloads external traffic reaches first. An `Ingress` naming a Service
- * states it outright and wins whenever one exists; without one — a manifest set
- * that omits routing, or keeps it managed elsewhere — a workload nothing else
- * calls is the honest fallback.
- */
-const entryPointWorkloads = (
-  resources: readonly K8sResource[],
-  edges: readonly InferredWorkloadEdge[],
-): K8sWorkloadResource[] => {
-  const viaIngress = workloadsBehindIngress(resources);
-  if (viaIngress.length > 0) return viaIngress;
+const isExposedService = (resource: K8sResource): resource is K8sServiceResource =>
+  resource.kind === "Service" &&
+  (resource.spec.type === "LoadBalancer" || resource.spec.type === "NodePort");
 
-  const hasIncomingEdge = new Set(edges.map((edge) => edge.to));
-  return resources.filter(isK8sWorkload).filter((workload) => !hasIncomingEdge.has(workload));
+/**
+ * The workloads that the manifests expose to traffic from outside the cluster.
+ * An `Ingress` that names a Service states it. With no Ingress, a Service of
+ * type `LoadBalancer` or `NodePort` states it.
+ */
+const exposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResource[] => {
+  const viaIngress = ingressBackendServiceNames(resources).flatMap((name) =>
+    workloadsForService(name, resources),
+  );
+  if (viaIngress.length > 0) return [...new Set(viaIngress)];
+
+  return [
+    ...new Set(
+      resources
+        .filter(isExposedService)
+        .flatMap((service) => workloadsForService(service.metadata.name, resources)),
+    ),
+  ];
 };
 
-const workloadsBehindIngress = (resources: readonly K8sResource[]): K8sWorkloadResource[] => [
-  ...new Set(
-    ingressBackendServiceNames(resources).flatMap((name) => workloadsForService(name, resources)),
-  ),
-];
+const reachedFrom = (
+  frontier: readonly K8sWorkloadResource[],
+  reached: ReadonlySet<K8sWorkloadResource>,
+  edges: readonly InferredWorkloadEdge[],
+): ReadonlySet<K8sWorkloadResource> => {
+  const next = [
+    ...new Set(
+      edges
+        .filter((edge) => frontier.includes(edge.from) && !reached.has(edge.to))
+        .map((edge) => edge.to),
+    ),
+  ];
+
+  return next.length === 0 ? reached : reachedFrom(next, new Set([...reached, ...next]), edges);
+};
+
+/** How many workloads the calls and the messages of a workload reach. */
+const reachOf = (start: K8sWorkloadResource, edges: readonly InferredWorkloadEdge[]): number =>
+  reachedFrom([start], new Set([start]), edges).size - 1;
+
+/**
+ * Where the client enters, and whether that is a guess.
+ *
+ * The client had an edge to each workload that nothing calls. A consumer and a
+ * store with no caller then took the rate of the client, and the board read
+ * errors for a system that runs (A50). The manifests name the front door or
+ * the import chooses one: the workload with no caller that reaches the most
+ * workloads, and the first of those in the order of the manifests.
+ * Phase 57, decision 10.
+ */
+const frontDoor = (
+  resources: readonly K8sResource[],
+  edges: readonly InferredWorkloadEdge[],
+  placed: readonly K8sWorkloadResource[],
+): { workloads: K8sWorkloadResource[]; isAssumed: boolean } => {
+  const stated = exposedWorkloads(resources).filter((workload) => placed.includes(workload));
+  if (stated.length > 0) return { workloads: stated, isAssumed: false };
+
+  const hasCaller = new Set(edges.map((edge) => edge.to));
+  const withoutCaller = placed.filter((workload) => !hasCaller.has(workload));
+  const candidates = withoutCaller.length > 0 ? withoutCaller : placed;
+
+  const widest = candidates.reduce<K8sWorkloadResource | undefined>(
+    (best, candidate) =>
+      best === undefined || reachOf(candidate, edges) > reachOf(best, edges) ? candidate : best,
+    undefined,
+  );
+
+  return { workloads: widest ? [widest] : [], isAssumed: true };
+};
 
 /**
  * The direction and the mode of each reference.
@@ -110,7 +171,15 @@ const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: 
  * component, as Kubernetes' own `"kind/name"`. Not a failure: invariant 6 asks
  * that the design which DOES get built runs, not that nothing was left out.
  */
-export function importManifests(idFactory: () => string, manifestText: string): ImportResult {
+export function importManifests(
+  idFactory: () => string,
+  manifestText: string,
+  /**
+   * Optional, as it is for `importTraces`: the topology needs no registry. With
+   * one, the import also gives a workload at a rate that the design holds.
+   */
+  components?: ReadonlyMap<string, ComponentDefinition>,
+): ImportResult {
   const resources = parseManifests(manifestText);
   const workloads = resources.filter(isK8sWorkload);
 
@@ -146,7 +215,7 @@ export function importManifests(idFactory: () => string, manifestText: string): 
   const inferredEdges = directedEdges(
     inferEdges(resources),
     roleByWorkload,
-    new Set(workloadsBehindIngress(resources)),
+    new Set(exposedWorkloads(resources)),
   );
   const workloadEdges: Edge[] = inferredEdges.flatMap((inferred) => {
     const fromNodeId = nodeIdByWorkload.get(inferred.from);
@@ -165,9 +234,17 @@ export function importManifests(idFactory: () => string, manifestText: string): 
   });
 
   const clientNodeId = idFactory();
-  const entryEdges: Edge[] = entryPointWorkloads(resources, inferredEdges).flatMap((workload) => {
+  const entry = frontDoor(resources, inferredEdges, [...nodeIdByWorkload.keys()]);
+  const entryEdges: Edge[] = entry.workloads.flatMap((workload) => {
     const targetNodeId = nodeIdByWorkload.get(workload);
-    return targetNodeId ? [passThroughEdge(idFactory, clientNodeId, targetNodeId)] : [];
+    if (!targetNodeId) return [];
+
+    return [
+      {
+        ...passThroughEdge(idFactory, clientNodeId, targetNodeId),
+        ...(entry.isAssumed ? { provenance: { to: ASSUMED } } : {}),
+      },
+    ];
   });
 
   const placed: Design = {
@@ -186,5 +263,16 @@ export function importManifests(idFactory: () => string, manifestText: string): 
   // A manifest states desired state, never observed behaviour: there is no
   // duration anywhere in a Deployment. Empty rather than optional, so a reader
   // handles one shape for both importers.
-  return { design, skipped, observed: [] };
+  const result: ImportResult = { design, skipped, observed: [] };
+  if (!components) return result;
+
+  // A manifest states no rate either. `registryVersion` pins a recorded run,
+  // and this solve records none.
+  const atClient = createDefaultWorkload(clientNodeId);
+  const rps = highestHoldingRate(
+    { design, workload: atClient, registryVersion: "import" },
+    components,
+  );
+
+  return { ...result, workload: { ...atClient, rps, provenance: { rps: ASSUMED } } };
 }
