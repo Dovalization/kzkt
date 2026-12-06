@@ -160,7 +160,8 @@ decomposition of phases 19 to 43.
      `docs/roadmaps/57-the-operators-first-picture.md`.)_ An import derives what its input
      shows and marks each guess, and observed figures sit beside the board's.
   4. **Phase 57.5 — a figure you can check** (M). _(Agreed 2026-12-06,
-     `docs/evidence/scope-model-trust.md`.)_ The referee joins the test suite, and `MODEL.md`
+     `docs/evidence/scope-model-trust.md`. Proposed 2026-12-06,
+     `docs/roadmaps/57.5-a-figure-you-can-check.md`: four decisions wait for the product owner.)_ The referee joins the test suite, and `MODEL.md`
      gets a table of the error that it measures. The trace import takes the own work of a request
      (T2). Each observed figure holds its count of requests, and the inspector says when the
      count is small (T3). No solver number moves.
