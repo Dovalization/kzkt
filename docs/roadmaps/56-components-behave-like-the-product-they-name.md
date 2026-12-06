@@ -1,7 +1,7 @@
 # Phase 56 — components behave like the product they name
 
-**Status:** started 2026-12-06. Step 0 is this record. The solver does not change until the
-product owner takes decisions 1 to 3 below.
+**Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
+took each recommendation. Step 0 is done, and step 1 is next.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -217,6 +217,9 @@ The review of 2026-09-14 already decided that concurrency over latency becomes a
 component. The three decisions below say how. Each one changes numbers, so each one is for the
 product owner.
 
+**Decided on 2026-12-06: option A of each decision.** The product owner also named the two new
+designs of the referee: `back-pressure` and `over-rate`.
+
 ### Decision 1: one law for each node that refuses
 
 **The law.** When a node refuses requests, each of its places is full. The node serves at the
@@ -283,12 +286,12 @@ today.
 
 ## Steps of the first pass
 
-0. **This record.** Done when the product owner takes decisions 1 to 3.
+0. ~~**This record.**~~ Done on 2026-12-06, when the product owner took decisions 1 to 3.
 1. **The referee, before the solver.** The three defects go, and the row of `held-slots` moves
-   with the third. Two designs join the table, each with its errors of today. They are the caller
-   in front of a store at its rate, and one App Server above its rate. `MODEL.md` §7 names the
-   second design as the measurement of the two queues, and §9.1 gets the shed threshold as an
-   assumption. The solver does not change.
+   with the third. Two designs join the table, each with its errors of today. They are
+   `back-pressure`, the caller in front of a store at its rate, and `over-rate`, one App Server
+   above its rate. `MODEL.md` §7 names the second design as the measurement of the two queues, and
+   §9.1 gets the shed threshold as an assumption. The solver does not change.
 2. **The ceiling, in the solver.** The law of decision 1, the derivation terms of the ceiling, and
    the search that closes on a step. Then the sign-off below. After the sign-off: the header of
    `tests/solver-parity.test.ts`, `MODEL.md`, the error table, and the scenarios of the corpus.
