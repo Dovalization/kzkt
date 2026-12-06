@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import { compareObserved } from "kzkt/simulation/observed";
+import { compareObserved, FEWEST_REQUESTS_FOR_INTERVAL } from "kzkt/simulation/observed";
 
 import { Input } from "@/components/ui/input";
 
@@ -48,11 +48,27 @@ const toFactorText = (factor: number): string => `${String(Number(factor.toPreci
 const toDifferenceText = (comparison: ObservedComparison | undefined): string => {
   if (comparison === undefined || comparison.kind === "noRate") return "";
   if (comparison.kind === "otherRate") return `at ${toFactorText(comparison.factor)}`;
+  if (comparison.kind === "tooFewRequests") return "too few";
+  if (comparison.kind === "insideInterval") return "inside";
 
   // The size is rounded, and the sign goes on after, so +0.5% and −0.5% round the same way.
   const percent = Math.round(Math.abs(comparison.fraction) * 100);
   if (percent === 0) return "0%";
   return comparison.fraction > 0 ? `+${String(percent)}%` : `−${String(percent)}%`;
+};
+
+/** What the import's count and interval say about the observed p50, or undefined with no count. */
+const toRequestsText = (observed: ObservedFigures): string | undefined => {
+  const { requests, p50LowMs, p50HighMs } = observed;
+  if (requests === undefined) return undefined;
+
+  const countText = `The observed p50 comes from ${String(requests)} ${requests === 1 ? "request" : "requests"}.`;
+  if (p50LowMs !== undefined && p50HighMs !== undefined) {
+    return `${countText} Its 90% interval is ${toThreeDigits(p50LowMs)} to ${toThreeDigits(p50HighMs)} ms.`;
+  }
+  return requests < FEWEST_REQUESTS_FOR_INTERVAL
+    ? `${countText} That is too few for an interval, so the board shows no difference.`
+    : countText;
 };
 
 /**
@@ -82,6 +98,8 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
   const hasLatencyOnly =
     observed.rps === undefined && (observed.p50Ms !== undefined || observed.p99Ms !== undefined);
   const hasFigure = Object.keys(observed).length > 0;
+  const requestsText = toRequestsText(observed);
+  const isInsideInterval = comparisons.p50Ms?.kind === "insideInterval";
 
   return (
     <section className="flex flex-col gap-2 p-4">
@@ -119,6 +137,12 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
         </tbody>
       </table>
       <p className="text-xs text-muted-foreground-subtle">The model does not read these figures.</p>
+      {requestsText && <p className="text-xs text-muted-foreground-subtle">{requestsText}</p>}
+      {isInsideInterval && (
+        <p className="text-xs text-muted-foreground-subtle">
+          The board’s p50 is inside that interval, so the trace cannot tell the two apart.
+        </p>
+      )}
       {otherRateFactor && (
         <p className="text-xs text-muted-foreground-subtle">
           The board is at {otherRateFactor} the observed rate, so the latency is not comparable.

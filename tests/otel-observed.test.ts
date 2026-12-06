@@ -4,6 +4,7 @@ import {
   medianIntervalRank,
   observedFigures,
 } from "kzkt/design/otel-import/observed";
+import { FEWEST_REQUESTS_FOR_INTERVAL } from "kzkt/simulation/observed";
 import { describe, expect, it } from "vitest";
 
 import type { OtelSpan } from "kzkt/design/otel-import/trace";
@@ -275,6 +276,11 @@ describe("the count and the interval of an observed median (T3)", () => {
       undefined,
     ]);
     expect(medianIntervalRank(5)).toBe(1);
+  });
+
+  it("agrees with the count below which the inspector holds back a difference", () => {
+    expect(medianIntervalRank(FEWEST_REQUESTS_FOR_INTERVAL - 1)).toBeUndefined();
+    expect(medianIntervalRank(FEWEST_REQUESTS_FOR_INTERVAL)).toBeDefined();
   });
 
   it("takes the largest rank that holds the median at least 90% of the time", () => {

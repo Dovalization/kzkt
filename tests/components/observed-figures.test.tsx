@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -185,6 +185,58 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     await user.clear(screen.getByRole("spinbutton", { name: "Observed rate" }));
 
     expect(written().node).not.toHaveProperty("observed");
+  });
+
+  it("holds back the p50 difference for 4 requests, and says why (T3)", () => {
+    open(design({ rps: 100, p50Ms: 5.3, requests: 4 }));
+
+    expect(cells("p50")[2]).toBe("too few");
+    expect(
+      screen.getByText(
+        "The observed p50 comes from 4 requests. That is too few for an interval, so the board shows no difference.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the interval, and holds back the difference when the board's p50 is inside it", () => {
+    open(design({ rps: 100 }));
+    const boardP50 = written().state.latencyP50Ms;
+    cleanup();
+    open(
+      design({
+        rps: 100,
+        p50Ms: boardP50,
+        p50LowMs: boardP50 / 2,
+        p50HighMs: boardP50 * 2,
+        requests: 18,
+      }),
+    );
+
+    expect(cells("p50")[2]).toBe("inside");
+    expect(
+      screen.getByText(
+        `The observed p50 comes from 18 requests. Its 90% interval is ${threeDigits(boardP50 / 2)} to ${threeDigits(boardP50 * 2)} ms.`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/inside that interval/)).toBeInTheDocument();
+  });
+
+  it("shows the difference when the board's p50 is outside the interval", () => {
+    open(design({ rps: 100 }));
+    const boardP50 = written().state.latencyP50Ms;
+    cleanup();
+    open(
+      design({
+        rps: 100,
+        p50Ms: boardP50 * 2,
+        p50LowMs: boardP50 * 1.5,
+        p50HighMs: boardP50 * 3,
+        requests: 18,
+      }),
+    );
+
+    expect(cells("p50")[2]).toBe("−50%");
+    expect(screen.queryByText(/inside that interval/)).not.toBeInTheDocument();
   });
 
   it("removes the count and the interval of the import when a user types the p50 (T3)", async () => {

@@ -69,4 +69,37 @@ describe("compareObserved", () => {
   it("gives no difference against an observed latency of zero", () => {
     expect(compareObserved({ rps: 8.75, p50Ms: 0 }, board()).p50Ms).toEqual({ kind: "noRate" });
   });
+
+  it("holds back the p50 difference when fewer than 5 requests are behind it (T3)", () => {
+    const rows = compareObserved({ rps: 8.75, p50Ms: 5.3, requests: 4 }, board());
+
+    expect(rows.p50Ms).toEqual({ kind: "tooFewRequests", requests: 4 });
+  });
+
+  it("holds back the p50 difference when the board's p50 is inside the interval", () => {
+    const inside = compareObserved(
+      { rps: 8.75, p50Ms: 12.5, p50LowMs: 10, p50HighMs: 14, requests: 18 },
+      board(),
+    );
+    const outside = compareObserved(
+      { rps: 8.75, p50Ms: 12.5, p50LowMs: 11, p50HighMs: 13, requests: 18 },
+      board(),
+    );
+
+    expect(inside.p50Ms).toEqual({ kind: "insideInterval" });
+    expect(outside.p50Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.05, 5) });
+  });
+
+  it("gives a typed p50, with no count, its difference as before", () => {
+    expect(compareObserved({ rps: 8.75, p50Ms: 12.5 }, board()).p50Ms).toEqual({
+      kind: "difference",
+      fraction: expect.closeTo(0.05, 5),
+    });
+  });
+
+  it("gives the factor of the rates first, because a latency at another load is not comparable", () => {
+    const rows = compareObserved({ rps: 8.75, p50Ms: 5.3, requests: 4 }, board({ offeredRps: 35 }));
+
+    expect(rows.p50Ms).toEqual({ kind: "otherRate", factor: 4 });
+  });
 });

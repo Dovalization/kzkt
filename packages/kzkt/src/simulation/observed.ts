@@ -18,13 +18,22 @@ import type { ObservedFigures } from "kzkt/design/design";
  */
 export const RATE_AGREEMENT = 0.05;
 
+/** The fewest requests whose median has a 90% interval: `docs/reference/FORMAT.md` §5.3.2. */
+export const FEWEST_REQUESTS_FOR_INTERVAL = 5;
+
+export type ComparedFigure = "rps" | "p50Ms" | "p99Ms";
+
 export type ObservedComparison =
   /** `(board − observed) ÷ observed`. */
   | { kind: "difference"; fraction: number }
   /** The board carries a different load: its rate ÷ the observed rate. */
   | { kind: "otherRate"; factor: number }
   /** Nobody observed a rate, or the observed figure is zero. */
-  | { kind: "noRate" };
+  | { kind: "noRate" }
+  /** The observed p50 rests on too few requests for an interval, so no difference holds. */
+  | { kind: "tooFewRequests"; requests: number }
+  /** The board's p50 is inside the 90% interval of the observed median. */
+  | { kind: "insideInterval" };
 
 const fractionFrom = (boardFigure: number, observedFigure: number): number =>
   (boardFigure - observedFigure) / observedFigure;
@@ -36,11 +45,15 @@ const fractionFrom = (boardFigure: number, observedFigure: number): number =>
  * observed rate of this node. Where it does not, the row says at what multiple
  * of the observed rate the board is, and no percentage: a tail at four times
  * the load is not a wrong tail.
+ *
+ * A p50 also has a difference only where the requests behind it can show one:
+ * from 5 requests, and with the board's p50 outside the interval of the
+ * observed median. A p50 with no count, as a user types it, has a difference.
  */
 export const compareObserved = (
   observed: ObservedFigures,
   board: Pick<NodeState, "offeredRps" | "latencyP50Ms" | "latencyMs">,
-): Partial<Record<keyof ObservedFigures, ObservedComparison>> => {
+): Partial<Record<ComparedFigure, ObservedComparison>> => {
   const hasRate = observed.rps !== undefined && observed.rps > 0;
   const rateFraction =
     observed.rps !== undefined && hasRate ? fractionFrom(board.offeredRps, observed.rps) : 0;
@@ -53,11 +66,26 @@ export const compareObserved = (
     return { kind: "difference", fraction: fractionFrom(boardMs, observedMs) };
   };
 
+  const median = (observedMs: number, boardMs: number): ObservedComparison => {
+    const comparison = latency(observedMs, boardMs);
+    if (comparison.kind !== "difference") return comparison;
+    if (observed.requests !== undefined && observed.requests < FEWEST_REQUESTS_FOR_INTERVAL) {
+      return { kind: "tooFewRequests", requests: observed.requests };
+    }
+    const { p50LowMs, p50HighMs } = observed;
+    const isInsideInterval =
+      p50LowMs !== undefined &&
+      p50HighMs !== undefined &&
+      boardMs >= p50LowMs &&
+      boardMs <= p50HighMs;
+    return isInsideInterval ? { kind: "insideInterval" } : comparison;
+  };
+
   return {
     ...(observed.rps === undefined
       ? {}
       : { rps: hasRate ? { kind: "difference", fraction: rateFraction } : { kind: "noRate" } }),
-    ...(observed.p50Ms === undefined ? {} : { p50Ms: latency(observed.p50Ms, board.latencyP50Ms) }),
+    ...(observed.p50Ms === undefined ? {} : { p50Ms: median(observed.p50Ms, board.latencyP50Ms) }),
     ...(observed.p99Ms === undefined ? {} : { p99Ms: latency(observed.p99Ms, board.latencyMs) }),
   };
 };
