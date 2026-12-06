@@ -255,11 +255,41 @@ test.describe("O1.2, O1.4 and O2.2: an OpenTelemetry trace export", () => {
   test("O2.2: a node shows its observed figures beside the figures of the board", async () => {
     const { page } = suite.get();
 
+    await selectNode(page, "frontend");
+    const observed = page.getByRole("table", { name: "Observed" });
+
+    await expect(observed.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("1.5");
+    await expect(observed.getByRole("row", { name: /^Rate/ })).toContainText("0%");
+    await expect(observed.getByRole("row", { name: /^p50/ })).toContainText(/[+−]\d+%/);
+  });
+
+  test("O2.2: a p50 from 4 requests shows no difference, and says why (T3)", async () => {
+    const { page } = suite.get();
+
     await selectNode(page, "cart");
     const observed = page.getByRole("table", { name: "Observed" });
 
-    await expect(observed.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("0.125");
-    await expect(observed.getByRole("row", { name: /^Rate/ })).toContainText("0%");
-    await expect(observed.getByRole("row", { name: /^p50/ })).toContainText(/[+−]\d+%/);
+    await expect(observed.getByRole("row", { name: /^p50/ })).toContainText("too few");
+    await expect(observed.getByRole("row", { name: /^p50/ })).not.toContainText("%");
+    await expect(
+      page.getByText(
+        "The observed p50 comes from 4 requests. That is too few for an interval, so the board shows no difference.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("O2.2: a p50 from 18 requests shows its interval, and no difference inside it (T3)", async () => {
+    const { page } = suite.get();
+
+    await selectNode(page, "product-catalog");
+    const observed = page.getByRole("table", { name: "Observed" });
+
+    await expect(
+      page.getByText(
+        /^The observed p50 comes from 18 requests\. Its 90% interval is [\d.]+ to [\d.]+ ms\.$/,
+      ),
+    ).toBeVisible();
+    await expect(observed.getByRole("row", { name: /^p50/ })).toContainText("inside");
+    await expect(page.getByText(/inside that interval/)).toBeVisible();
   });
 });

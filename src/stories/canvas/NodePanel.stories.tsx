@@ -146,6 +146,55 @@ export const ObservedBesideTheBoard: Story = {
 };
 
 /**
+ * An observed p50 from 4 requests.
+ *
+ * Below 5 requests the median has no 90% interval, so no difference holds. The
+ * row says so, and the line under the table gives the count.
+ */
+export const ObservedFromFewRequests: Story = {
+  args: {
+    ...imported,
+    node: { ...imported.node, observed: { rps: observedRate, p50Ms: 12.5, requests: 4 } },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const table = within(panel.getByRole("table", { name: "Observed" }));
+
+    await expect(table.getByRole("row", { name: /^p50/ })).toHaveTextContent("too few");
+    await expect(panel.getByText(/comes from 4 requests/)).toBeVisible();
+  },
+};
+
+const boardP50Ms = imported.state?.latencyP50Ms ?? 0;
+const toThreeDigits = (value: number): number => Number(value.toPrecision(3));
+const medianFrom18Requests = {
+  p50Ms: toThreeDigits(boardP50Ms * 1.3),
+  p50LowMs: toThreeDigits(boardP50Ms / 2),
+  p50HighMs: toThreeDigits(boardP50Ms * 2),
+  requests: 18,
+};
+
+/**
+ * An observed p50 from 18 requests, with the board's p50 inside its interval.
+ *
+ * The trace cannot tell the two medians apart, so the row gives no percentage.
+ */
+export const ObservedInsideItsInterval: Story = {
+  args: {
+    ...imported,
+    node: { ...imported.node, observed: { rps: observedRate, ...medianFrom18Requests } },
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const table = within(panel.getByRole("table", { name: "Observed" }));
+
+    await expect(table.getByRole("row", { name: /^p50/ })).toHaveTextContent("inside");
+    await expect(panel.getByText(/Its 90% interval is/)).toBeVisible();
+    await expect(panel.getByText(/inside that interval/)).toBeVisible();
+  },
+};
+
+/**
  * The board at four times the observed rate.
  *
  * A latency moves with the load, so the two latencies are not comparable. Each
