@@ -333,15 +333,20 @@ the answered rate, and from −76.70 to −75.61 on the errors. Its p50 and its 
 | `back-pressure` | −9%      | +7.63  | +70% | +63% |
 | `over-rate`     | −4%      | +3.52  | −14% | −13% |
 
-**Five seeds keep the three rows inside the tolerance of the table.** The largest spread is 2.1
-points on the answered rate, 0.46 on the errors, 0.8 on the p50 and 0.4 on the p99. The tolerance
-is 4, 0.5, 2 and 5.
+**Five seeds keep the three rows inside the tolerance of the table.**
+
+| Figure   | Largest spread over five seeds | Tolerance |
+| -------- | ------------------------------ | --------- |
+| Answered | 2.1 points                     | 4         |
+| Errors   | 0.46 points                    | 0.5       |
+| p50      | 0.8 points                     | 2         |
+| p99      | 0.4 points                     | 5         |
 
 **`MODEL.md` has the changes.** §9.1 has the shed threshold as the fifth assumption of the
 referee, and says how the referee counts a result. §7 names `over-rate` as the measurement of the
 two queues.
 
-**The 20 rows run in 12.7 s in one process.** Before the two new designs they ran in 8.7 s.
+**The 20 rows run in 12.7 s in one run.** Before the two new designs they ran in 8.7 s.
 
 ## Done when
 
