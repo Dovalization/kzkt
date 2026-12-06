@@ -173,7 +173,13 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
 
-      {state?.trace && <DerivationPanel derivation={state.trace} component={component} />}
+      {state?.trace && (
+        <DerivationPanel
+          derivation={state.trace}
+          component={component}
+          statedParams={node.params}
+        />
+      )}
 
       <BlastRadius node={node} hasCapacity={(component.capacity.rpsPerReplica ?? 0) > 0} />
 

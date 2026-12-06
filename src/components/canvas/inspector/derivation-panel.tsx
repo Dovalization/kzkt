@@ -7,6 +7,7 @@ import { formatRps } from "@/shared/lib/format";
 import { useInteractionStore } from "../interaction-provider";
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
 
+import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Derivation } from "kzkt/simulation/output";
 
@@ -18,6 +19,7 @@ interface DerivationPanelProps {
    * that `rpsPerReplica` is a rule of thumb actually changes what they do.
    */
   component: ComponentDefinition;
+  statedParams?: NodeInstance["params"];
 }
 
 const round = (value: number) =>
@@ -48,7 +50,7 @@ const formatTermValue = (term: Derivation["terms"][number]): string => {
  * beside it is what turns a percentage into something arguable: a user who
  * disagrees can see exactly which input they disagree with.
  */
-export function DerivationPanel({ derivation, component }: DerivationPanelProps) {
+export function DerivationPanel({ derivation, component, statedParams }: DerivationPanelProps) {
   const interaction = useInteractionStore();
 
   return (
@@ -61,7 +63,7 @@ export function DerivationPanel({ derivation, component }: DerivationPanelProps)
 
         <dl className="flex flex-col gap-1">
           {derivation.terms.map((term) => {
-            const soft = toTermSoftTier(component, term.label);
+            const soft = toTermSoftTier(component, term.label, statedParams);
 
             return (
               <div key={term.label} className="flex items-baseline justify-between gap-3">

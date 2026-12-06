@@ -5,6 +5,7 @@ import { CONFIDENCE_KEY } from "kzkt/registry/component";
 import { SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+import type { NodeInstance } from "kzkt/design/design";
 import type { Cited, ComponentDefinition, Param } from "kzkt/registry/component";
 
 /**
@@ -77,23 +78,21 @@ export const toSoftTier = (
 
 /**
  * The same answer for a term in the WHY panel, which names capacity fields
- * directly (`rpsPerReplica`) rather than through a param.
- *
- * Only for a field NO param on this component can override, which is
- * conservative on purpose: a term whose value a design can change is a term the
- * registry's tier may no longer describe, and the derivation does not carry
- * which of the two it printed. `rpsPerReplica` — the figure every bottleneck
- * turns on, and a rule of thumb on fourteen of the sixteen components that
- * state it — is exactly this case, and is why the WHY panel is marked at all.
+ * directly (`rpsPerReplica`) rather than through a param. A node that states a
+ * setting feeding the field has replaced the registry's figure, so the tier no
+ * longer describes it.
  */
 export const toTermSoftTier = (
   component: ComponentDefinition,
   label: string,
+  statedParams?: NodeInstance["params"],
 ): { label: string; explains: string } | undefined => {
-  const isOverridable = (component.params ?? []).some((param) =>
-    (param.affects ?? []).some((field) => CONFIDENCE_KEY[field] === label),
+  const isStated = component.params.some(
+    (param) =>
+      statedParams?.[param.key] !== undefined &&
+      (param.affects ?? []).some((field) => CONFIDENCE_KEY[field] === label),
   );
-  if (isOverridable) return undefined;
+  if (isStated) return undefined;
 
   const tier = component.capacity.confidence?.[label]?.tier;
   return tier === undefined ? undefined : SOFT_TIER[tier];
