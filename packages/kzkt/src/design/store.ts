@@ -1,13 +1,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import {
-  applyCommand,
-  applyCommands,
-  type DirtySet,
-  emptyDirty,
-  mergeDirty,
-  wholeDesignDirty,
-} from "./commands";
+import { applyCommand, applyCommands } from "./commands";
+import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "./dirty-set";
 import { nodeById } from "./lookup";
 import { normaliseParamCommand } from "./param-command";
 import {

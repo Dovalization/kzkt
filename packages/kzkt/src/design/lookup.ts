@@ -9,7 +9,7 @@ import type { Design, Edge, Group, NodeInstance } from "./design";
  *
  * Named because it was written twenty-three times in three different lambda
  * conventions, and because what a caller does about absence is not part of the
- * lookup: `commands.ts` throws a `CommandError`, `fix.ts` a plain one, and the
+ * lookup: a reducer throws a `CommandError`, `fix.ts` a plain one, and the
  * board and the inspector treat a missing element as a legitimate answer.
  */
 export const nodeById = (design: Pick<Design, "nodes">, id: string): NodeInstance | undefined =>

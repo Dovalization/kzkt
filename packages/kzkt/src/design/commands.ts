@@ -1,103 +1,26 @@
 import {
-  type Design,
-  Edge,
-  type EdgePatch,
-  type EdgeRoute,
-  type Group,
-  type LayoutHint,
-  type NodeInstance,
-} from "./design";
-import { edgeById, groupById, nodeById } from "./lookup";
+  CommandError,
+  type CommandResult,
+  type CommandWithOp,
+  insertedAt,
+  requireGroup,
+  requireNode,
+} from "./command-result";
+import { type DirtySet, dirtySet, emptyDirty, mergeDirty } from "./dirty-set";
+import {
+  addEdge,
+  eraseRoutes,
+  patchEdge,
+  removeEdge,
+  reverseEdge,
+  setEdgeRoute,
+  unsetEdgeRoute,
+} from "./edge-commands";
+import { groupById } from "./lookup";
+import { restoringProvenance, withoutFieldProvenance } from "./provenance";
 
+import type { Design, Group, LayoutHint, NodeInstance } from "./design";
 import type { Command } from "./history";
-import type { Provenance } from "kzkt/primitives";
-
-/**
- * Which objects the renderer has to repaint — a lower bound on what changed,
- * never an exact account. Where a command's blast radius is arguable this errs
- * wide, for the reason Phase 15 gives.
- */
-export interface DirtySet {
-  nodes: Set<string>;
-  edges: Set<string>;
-  groups: Set<string>;
-}
-
-/**
- * Both halves of one walk: a separate `dirtyFor` would traverse the command a
- * second time and have to be kept in agreement by hand, and the symptom of
- * drift — a stale screen — reads as a renderer bug rather than a reducer one.
- */
-export interface CommandResult {
-  design: Design;
-  dirty: DirtySet;
-  /**
-   * The command that puts this one back, derived from `design` as it stood
-   * BEFORE the command. Never consults the registry: an inverse that resolved a
-   * default would make replay depend on the registry version.
-   */
-  inverse: Command;
-}
-
-export class CommandError extends Error {
-  constructor(op: Command["op"], detail: string) {
-    super(`${op}: ${detail}`);
-    this.name = "CommandError";
-  }
-}
-
-type CommandWithOp<Op extends Command["op"]> = Extract<Command, { op: Op }>;
-
-const dirtySet = (parts: Partial<DirtySet>): DirtySet => ({
-  nodes: parts.nodes ?? new Set(),
-  edges: parts.edges ?? new Set(),
-  groups: parts.groups ?? new Set(),
-});
-
-export const emptyDirty = (): DirtySet => dirtySet({});
-
-/** Everything in a design, for when a whole document arrives at once. */
-export const wholeDesignDirty = (design: Design): DirtySet =>
-  dirtySet({
-    nodes: new Set(design.nodes.map((node) => node.id)),
-    edges: new Set(design.edges.map((edge) => edge.id)),
-    groups: new Set((design.groups ?? []).map((group) => group.id)),
-  });
-
-export const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
-  nodes: new Set([...left.nodes, ...right.nodes]),
-  edges: new Set([...left.edges, ...right.edges]),
-  groups: new Set([...left.groups, ...right.groups]),
-});
-
-const requireNode = (design: Design, op: Command["op"], nodeId: string): NodeInstance => {
-  const node = nodeById(design, nodeId);
-  if (!node) throw new CommandError(op, `this design has no node \`${nodeId}\``);
-  return node;
-};
-
-const requireEdge = (design: Design, op: Command["op"], edgeId: string): Edge => {
-  const edge = edgeById(design, edgeId);
-  if (!edge) throw new CommandError(op, `this design has no edge \`${edgeId}\``);
-  return edge;
-};
-
-const requireGroup = (design: Design, op: Command["op"], groupId: string): Group => {
-  const group = groupById(design, groupId);
-  if (!group) throw new CommandError(op, `this design has no group \`${groupId}\``);
-  return group;
-};
-
-/**
- * Put `item` back at `index`, or append when there is none.
- *
- * Array position is not semantic — `canonicalDesignForm` sorts id-bearing
- * arrays precisely because it is not — but it IS visible: `placedNodes` falls
- * back to `fallbackPosition(index)` for an unpositioned node. An inverse that
- * restored presence without position would reshuffle the board.
- */
-const insertedAt = <T>(items: readonly T[], item: T, index: number | undefined): T[] =>
-  index === undefined ? [...items, item] : [...items.slice(0, index), item, ...items.slice(index)];
 
 const mapNode = (
   design: Design,
@@ -137,51 +60,6 @@ const eraseLayout = (design: Design, nodeId: string): Design =>
     design,
     Object.fromEntries(Object.entries(design.layout ?? {}).filter(([key]) => key !== nodeId)),
   );
-
-/**
- * The design without these edges' routes, and with no `routes` key once none is left:
- * an empty `routes: {}` is a section that says nothing, and the format writes no key
- * for no routes.
- */
-const eraseRoutes = (design: Design, edgeIds: ReadonlySet<string>): Design => {
-  const routes = Object.fromEntries(
-    Object.entries(design.routes ?? {}).filter(([edgeId]) => !edgeIds.has(edgeId)),
-  );
-  if (Object.keys(routes).length > 0) return { ...design, routes };
-
-  const withoutRoutes = { ...design };
-  delete withoutRoutes.routes;
-  return withoutRoutes;
-};
-
-/** `undefined` once no entry is left, because the format writes no key for no entries. */
-const withoutEntries = (
-  provenance: Provenance | undefined,
-  fields: readonly string[],
-): Provenance | undefined => {
-  const kept = Object.entries(provenance ?? {}).filter(([field]) => !fields.includes(field));
-  return kept.length === 0 ? undefined : Object.fromEntries(kept);
-};
-
-const withoutFieldProvenance = (node: NodeInstance, field: string): NodeInstance => {
-  if (node.provenance?.[field] === undefined) return node;
-
-  const kept = withoutEntries(node.provenance, [field]);
-  const { provenance, ...unmarked } = node;
-  return kept === undefined ? unmarked : { ...node, provenance: kept };
-};
-
-/** `inverse`, then the entry that the edit removed from `field`. ADR-040 */
-const restoringProvenance = (node: NodeInstance, field: string, inverse: Command): Command => {
-  const source = node.provenance?.[field]?.source;
-  if (source === undefined) return inverse;
-
-  return {
-    op: "batch",
-    label: `restored ${node.id} ${field}`,
-    commands: [inverse, { op: "setProvenance", nodeId: node.id, field, source }],
-  };
-};
 
 const addNode = (design: Design, command: CommandWithOp<"addNode">): CommandResult => {
   if (design.nodes.some((node) => node.id === command.node.id)) {
@@ -503,146 +381,6 @@ const unsetNodeLabel = (
   };
 };
 
-// Both endpoints repaint alongside the edge: a port draws differently once
-// something is plugged into it, so an edge appearing or leaving changes the
-// nodes at each end even though neither of them was edited.
-const edgeDirty = (...edges: Edge[]): DirtySet =>
-  dirtySet({
-    edges: new Set(edges.map((edge) => edge.id)),
-    nodes: new Set(edges.flatMap((edge) => [edge.from.node, edge.to.node])),
-  });
-
-const addEdge = (design: Design, command: CommandWithOp<"addEdge">): CommandResult => {
-  if (design.edges.some((edge) => edge.id === command.edge.id)) {
-    throw new CommandError("addEdge", `edge \`${command.edge.id}\` is already in this design`);
-  }
-
-  requireNode(design, "addEdge", command.edge.from.node);
-  requireNode(design, "addEdge", command.edge.to.node);
-
-  return {
-    design: { ...design, edges: insertedAt(design.edges, command.edge, command.index) },
-    dirty: edgeDirty(command.edge),
-    inverse: { op: "removeEdge", edgeId: command.edge.id },
-  };
-};
-
-/**
- * Deleting an edge deletes its route with it, and the inverse puts both back. A route
- * left behind names an edge the design does not have. F1 in the Phase 52 record.
- */
-const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">): CommandResult => {
-  const edge = requireEdge(design, "removeEdge", command.edgeId);
-  const route = design.routes?.[command.edgeId];
-  const restored: Command = {
-    op: "addEdge",
-    edge,
-    index: design.edges.findIndex((candidate) => candidate.id === command.edgeId),
-  };
-
-  return {
-    design: eraseRoutes(
-      { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
-      new Set([command.edgeId]),
-    ),
-    dirty: edgeDirty(edge),
-    inverse: route
-      ? {
-          op: "batch",
-          label: `restored ${command.edgeId}`,
-          commands: [restored, { op: "setEdgeRoute", edgeId: command.edgeId, route }],
-        }
-      : restored,
-  };
-};
-
-/** The keys a patch names but leaves empty — an explicit request to clear. */
-const clearedBy = (patch: EdgePatch): Set<string> =>
-  new Set(
-    Object.entries(patch)
-      .filter(([, value]) => value === undefined)
-      .map(([key]) => key),
-  );
-
-const omitting = (edge: Edge, keys: Set<string>): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(edge).filter(([key]) => !keys.has(key)));
-
-/** The keys a patch names and gives a value to — its other half. */
-const setBy = (patch: EdgePatch): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
-
-/**
- * A key present with `undefined` clears the field; a key absent leaves it alone.
- * Under a plain spread the two are the same patch, so clearing a timeout would
- * silently keep the old one — and a wrong number is worse than a missing one,
- * because the solver will happily use it.
- *
- * The result goes back through `Edge` rather than being asserted into shape, so
- * that refusing to clear a required field asks the schema rather than restating
- * which keys those are.
- */
-const patched = (edge: Edge, patch: EdgePatch): Edge => {
-  const result = Edge.safeParse({ ...omitting(edge, clearedBy(patch)), ...setBy(patch) });
-
-  if (!result.success) {
-    const detail = result.error.issues
-      .map((issue) => `\`${issue.path.join(".")}\`: ${issue.message}`)
-      .join("; ");
-    throw new CommandError("patchEdge", `the patch would leave this edge invalid — ${detail}`);
-  }
-
-  return result.data;
-};
-
-/**
- * The patch, and the removal of the entry of each field that it names. A patch
- * that names `provenance` states the entries, so it stays as it is — which is
- * what lets the inverse put them back. ADR-040
- */
-const clearingProvenance = (edge: Edge, patch: EdgePatch): EdgePatch => {
-  if ("provenance" in patch || edge.provenance === undefined) return patch;
-
-  const kept = withoutEntries(edge.provenance, Object.keys(patch));
-  const isKeepingEachEntry =
-    kept !== undefined && Object.keys(kept).length === Object.keys(edge.provenance).length;
-
-  return isKeepingEachEntry ? patch : { ...patch, provenance: kept };
-};
-
-const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): CommandResult => {
-  const edge = requireEdge(design, "patchEdge", command.edgeId);
-
-  // An id is the edge's identity in the history log. Rewriting it here would
-  // leave every earlier entry pointing at nothing.
-  if ("id" in command.patch && command.patch.id !== edge.id) {
-    throw new CommandError("patchEdge", "an edge id cannot be patched, only its fields");
-  }
-
-  const patch = clearingProvenance(edge, command.patch);
-  const next = patched(edge, patch);
-  requireNode(design, "patchEdge", next.from.node);
-  requireNode(design, "patchEdge", next.to.node);
-
-  // The same keys carrying what they held before. A key the edge did not have
-  // reads back as `undefined`, which `clearedBy` treats as "clear it", so a
-  // patch that ADDED a field inverts to one that removes it with no special case.
-  const before: Record<string, unknown> = Object.fromEntries(Object.entries(edge));
-  const restore = Object.fromEntries(
-    Object.keys(patch).map((key) => [key, before[key]]),
-  ) as EdgePatch;
-
-  return {
-    design: {
-      ...design,
-      edges: design.edges.map((candidate) => (candidate.id === command.edgeId ? next : candidate)),
-    },
-    // Rewiring dirties four nodes, not two: the ends it left as well as the
-    // ends it arrived at.
-    dirty: edgeDirty(edge, next),
-    inverse: { op: "patchEdge", edgeId: command.edgeId, patch: restore },
-  };
-};
-
 const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandResult => {
   const { group } = command;
   const groups = design.groups ?? [];
@@ -799,103 +537,6 @@ const unsetLayout = (design: Design, command: CommandWithOp<"unsetLayout">): Com
     inverse: previous
       ? { op: "move", nodeId: command.nodeId, to: previous }
       : { op: "unsetLayout", nodeId: command.nodeId },
-  };
-};
-
-/**
- * How an edge is drawn. `layout`'s pair, one sidecar over.
- *
- * A route is not semantic — `canonicalDesignForm` drops it with `layout` — so
- * this dirties the EDGE for redraw and changes nothing a diff would report.
- */
-const setEdgeRoute = (design: Design, command: CommandWithOp<"setEdgeRoute">): CommandResult => {
-  requireEdge(design, "setEdgeRoute", command.edgeId);
-  const previous = design.routes?.[command.edgeId];
-
-  return {
-    design: { ...design, routes: { ...design.routes, [command.edgeId]: command.route } },
-    dirty: dirtySet({ edges: new Set([command.edgeId]) }),
-    // No previous route means the generator owned this edge, and putting it
-    // back means removing the key rather than pinning the shape it happened to
-    // have — the same reasoning `move` gives for `unsetLayout`.
-    inverse: previous
-      ? { op: "setEdgeRoute", edgeId: command.edgeId, route: previous }
-      : { op: "unsetEdgeRoute", edgeId: command.edgeId },
-  };
-};
-
-/** `setEdgeRoute`'s inverse for an edge the generator still owned. */
-const unsetEdgeRoute = (
-  design: Design,
-  command: CommandWithOp<"unsetEdgeRoute">,
-): CommandResult => {
-  requireEdge(design, "unsetEdgeRoute", command.edgeId);
-  const previous = design.routes?.[command.edgeId];
-
-  return {
-    design: eraseRoutes(design, new Set([command.edgeId])),
-    dirty: dirtySet({ edges: new Set([command.edgeId]) }),
-    inverse: previous
-      ? { op: "setEdgeRoute", edgeId: command.edgeId, route: previous }
-      : { op: "unsetEdgeRoute", edgeId: command.edgeId },
-  };
-};
-
-/**
- * Swap an edge's ends — its own inverse.
- *
- * SEMANTIC, unlike a route: the flow genuinely goes the other way afterwards,
- * so this dirties everything downstream of both ends and a diff reports it.
- *
- * The port keys are dropped rather than swapped. They named a port chosen for
- * the old direction, both are optional, and a reversed edge naming a port that
- * does not exist that way round is a rule's business — invariant 7 says
- * questionable topologies get a finding, not a refusal.
- *
- * The route's ends swap with the edge's, because each names a place on the
- * card at that end and the cards have traded places. Left alone, a side chosen
- * for the source applied to the target and the line left it pointing away. The
- * bends reverse so they are still walked in path order. ADR-039
- */
-const reverseEdge = (design: Design, command: CommandWithOp<"reverseEdge">): CommandResult => {
-  const edge = requireEdge(design, "reverseEdge", command.edgeId);
-  const route = design.routes?.[command.edgeId];
-  const reversedRoute: EdgeRoute | undefined = route
-    ? {
-        ...(route.to ? { from: route.to } : {}),
-        ...(route.from ? { to: route.from } : {}),
-        ...(route.via ? { via: [...route.via].reverse() } : {}),
-      }
-    : undefined;
-
-  const { provenance, ...unmarked } = edge;
-  const keptProvenance = withoutEntries(provenance, ["from", "to"]);
-  const reversed: Edge = {
-    ...unmarked,
-    ...(keptProvenance ? { provenance: keptProvenance } : {}),
-    from: { node: edge.to.node },
-    to: { node: edge.from.node },
-  };
-  const isLosingAnEntry = provenance?.from !== undefined || provenance?.to !== undefined;
-  const swapBack: Command = { op: "reverseEdge", edgeId: command.edgeId };
-
-  return {
-    design: {
-      ...design,
-      edges: design.edges.map((each) => (each.id === command.edgeId ? reversed : each)),
-      ...(reversedRoute ? { routes: { ...design.routes, [command.edgeId]: reversedRoute } } : {}),
-    },
-    dirty: dirtySet({
-      edges: new Set([command.edgeId]),
-      nodes: new Set([edge.from.node, edge.to.node]),
-    }),
-    inverse: isLosingAnEntry
-      ? {
-          op: "batch",
-          label: `restored ${command.edgeId}`,
-          commands: [swapBack, { op: "patchEdge", edgeId: command.edgeId, patch: { provenance } }],
-        }
-      : swapBack,
   };
 };
 

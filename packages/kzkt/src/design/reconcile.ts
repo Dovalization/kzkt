@@ -1,4 +1,5 @@
-import { applyCommand, type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "./commands";
+import { applyCommand } from "./commands";
+import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "./dirty-set";
 import { pendingHistory } from "./store";
 
 import type { Design } from "./design";

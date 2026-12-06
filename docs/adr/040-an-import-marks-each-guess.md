@@ -78,7 +78,8 @@ object and each span that it did not place, with the reason.
   `simulation/workload.ts` both use it.
 - `design/kubernetes-import/` and `design/otel-import/` write the marks.
   `design/import-result.ts` holds the list of what an import left out.
-- `design/commands.ts` removes a mark on an edit.
+- `design/provenance.ts` removes a mark on an edit. The reducers in `design/commands.ts` and
+  `design/edge-commands.ts` call it.
 
 ## References
 

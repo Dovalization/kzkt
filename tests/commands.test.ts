@@ -1,5 +1,6 @@
 import { canonicalDesignForm } from "kzkt/design/canonical-form";
-import { applyCommands, CommandError } from "kzkt/design/commands";
+import { CommandError } from "kzkt/design/command-result";
+import { applyCommands } from "kzkt/design/commands";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";

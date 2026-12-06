@@ -1,4 +1,5 @@
-import { applyCommand, applyCommands, CommandError } from "kzkt/design/commands";
+import { CommandError } from "kzkt/design/command-result";
+import { applyCommand, applyCommands } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
