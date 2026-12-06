@@ -33,7 +33,7 @@ params:
     kind: number
     unit: ms
     min: 0
-    max: 200
+    max: 86400000
     step: 1
     default: 2
     affects: [serviceTimeP50Ms]
@@ -44,7 +44,7 @@ params:
     kind: number
     unit: ms
     min: 0
-    max: 200
+    max: 86400000
     step: 1
     default: 8
     affects: [serviceTimeP99Ms]
@@ -66,6 +66,33 @@ params:
     help: >-
       In-flight connections one replica will hold. Reached long before its rps
       ceiling when the pool behind it is slow.
+
+  - key: rpsPerReplica
+    label: Throughput per replica
+    kind: number
+    unit: rps
+    min: 1
+    max: 10000000
+    step: 1
+    scale: log
+    default: 50000
+    affects: [rpsPerReplica]
+    help: >-
+      The most requests one replica serves each second. Close to it,
+      requests wait and some are refused. A figure from your own load
+      test beats this default.
+
+  - key: errorRate
+    label: Own error rate
+    kind: number
+    min: 0
+    max: 1
+    step: 0.0001
+    default: 0.0001
+    affects: [errorRate]
+    help: >-
+      Share of requests this component fails by itself, as a fraction:
+      0.001 is 0.1%. Failures of what it calls come on top.
 
   - key: notes
     label: Implementation notes

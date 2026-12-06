@@ -36,6 +36,33 @@ ports:
       accepts: [service, queue, datastore]
 
 params:
+  - key: rpsPerReplica
+    label: Throughput per replica
+    kind: number
+    unit: rps
+    min: 1
+    max: 10000000
+    step: 1
+    scale: log
+    default: 30000
+    affects: [rpsPerReplica]
+    help: >-
+      The most messages one replica accepts each second. Close to it,
+      messages wait and some are refused. A figure from your own load
+      test beats this default.
+
+  - key: errorRate
+    label: Own error rate
+    kind: number
+    min: 0
+    max: 1
+    step: 0.0001
+    default: 0.0002
+    affects: [errorRate]
+    help: >-
+      Share of requests this component fails by itself, as a fraction:
+      0.001 is 0.1%.
+
   - key: notes
     label: Implementation notes
     kind: text

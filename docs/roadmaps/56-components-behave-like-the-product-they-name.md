@@ -1,7 +1,8 @@
 # Phase 56 — components behave like the product they name
 
 **Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
-took each recommendation. Steps 0 and 1 are done, and step 2 is next.
+took each recommendation. Steps 0 and 1 are done. On the same day, the product owner put steps 4
+and 5 before step 2, and step 6 after it. Step 4 is done, and step 5 is next.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -276,12 +277,33 @@ longer exists.
 Where the rate and the thread pool are full together, the status of the rate wins, as it does
 today.
 
+### The order, and the decisions of steps 4 and 5
+
+**Decided on 2026-12-06, on the recommendation of each.**
+
+**Steps 4 and 5 come before step 2, and step 6 comes after it.** The search of step 2 does not
+settle with an edge that retries, and four of the ten shipped designs have one. Steps 4 and 5 move
+no number. Step 6 uses the rounds that step 2 changes.
+
+| Decision                         | Taken                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| The label of the throughput      | "Throughput per replica"                                                                                                    |
+| The label of the error rate      | "Own error rate", as a fraction, as the hit rate is                                                                         |
+| A service time on each store     | "Service time (p50)", the label of a service. On the SQL Store it moves the reads only, and the help says so                |
+| The circuit breaker              | `errorThreshold` and `openMs` become optional, in version 7 of the format                                                   |
+| `awaited`                        | A third option of Mode: "Asynchronous — the caller waits for a reply"                                                       |
+| The field of the circuit breaker | "Circuit breaker, open share", as a fraction                                                                                |
+| The fallback                     | The label "Fallback". The options are None, Stale cache, Default value and Fail fast. "Fail fast" is the `shed` of the file |
+
 ### Decisions that wait for their step
 
+- Whether a queue is full at the full rate of the node, or from its shed threshold (step 2).
+
 - The legend word and the meaning of `queueing`, with previews (step 3).
-- The names and the help of the new settings (step 4). The recommendation today is no setting for
-  a hard limit: a provider is a node with one replica and a stated throughput.
-- The name and the place of the recovery figure of T7 (step 6).
+- A setting for a hard limit. The recommendation is none: a provider is a node with one replica
+  and a stated throughput. Autoscale can still grow such a node, and a rule can advise more
+  replicas.
+- The definition, the name and the place of the recovery figure of T7 (step 6).
 - Each decision of the second pass.
 
 ## Steps of the first pass
@@ -298,8 +320,9 @@ today.
 3. **The card and the rule.** The words of decision 3. The card of a node with a full thread pool
    names the node that it waits on. `service.blocked-not-busy` is read against the new numbers.
    Its wrong sentence (A4) left the rule in `8f90d893`.
-4. **The settings.** Throughput and error rate on each component, and a service time on each store
-   (A1). The service-time field accepts the range of the solver (A62). No number moves.
+4. ~~**The settings.**~~ Done on 2026-12-06. Throughput and error rate on each component, and a
+   service time on each store (A1). The service-time field accepts the range of the solver (A62).
+   No number moves.
 5. **The edge inspector.** `awaited`, the circuit breaker and the fallback (A13).
 6. **The recovery figure.** The solve also starts from a storm, and the board reports up to which
    rate the design recovers by itself (T7).
@@ -347,6 +370,32 @@ referee, and says how the referee counts a result. §7 names `over-rate` as the 
 two queues.
 
 **The 20 rows run in 12.7 s in one run.** Before the two new designs they ran in 8.7 s.
+
+## What step 4 found
+
+**No number moved.** Each of the 2,893 tests and the 237 stories passed with the new settings.
+
+**The settings are registry files only, with one exception.** The confidence mark beside a figure
+of the WHY panel went when any setting could state the figure. It now goes only when the node
+states a value. With a throughput setting on each component, the old test removed the mark of the
+throughput everywhere.
+
+**Each default was already the capacity that it affects.** The schema now refuses a component
+where the two differ, because an empty field shows the default.
+
+**Three components get fewer settings.** The Client gets none. The Realtime Server and Cold
+Storage get no throughput, because a stated rate stops the rate that comes from their concurrency.
+
+**The service time of Cold Storage starts at 1 ms, and the others start at 0.** At 0 ms, Cold
+Storage would have no rate, and the solver reads no rate as no limit. Each service time goes up to
+24 hours.
+
+**The setting keys are the names of the solver fields.** They are `rpsPerReplica` and `errorRate`,
+as `serviceTimeP50Ms` and `concurrency` are. `FORMAT.md` already gives `rpsPerReplica` as its
+example of a setting.
+
+**The journeys wait for a look at the running app.** Stories D1.6, O2.1, O4.2, O8.1 and O8.2
+change in `JOURNEYS.md` after it.
 
 ## What the investigations found for the first pass
 

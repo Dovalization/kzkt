@@ -28,6 +28,61 @@ ports:
       accepts: [service, cache]
 
 params:
+  - key: rpsPerReplica
+    label: Throughput per replica
+    kind: number
+    unit: rps
+    min: 1
+    max: 10000000
+    step: 1
+    scale: log
+    default: 4000
+    affects: [rpsPerReplica]
+    help: >-
+      The most reads one replica serves each second. Each write is
+      charged once per copy of the data. A figure from your own load
+      test beats this default.
+
+  - key: errorRate
+    label: Own error rate
+    kind: number
+    min: 0
+    max: 1
+    step: 0.0001
+    default: 0.0001
+    affects: [errorRate]
+    help: >-
+      Share of requests this component fails by itself, as a fraction:
+      0.001 is 0.1%.
+
+  - key: serviceTimeP50Ms
+    label: Service time (p50)
+    kind: number
+    unit: ms
+    min: 0
+    max: 86400000
+    step: 1
+    default: 6
+    affects: [serviceTimeP50Ms]
+    help: >-
+      One read inside the store at low load, excluding the network to
+      it. Writes keep the registry's own write time.
+
+  - key: serviceTimeP99Ms
+    label: Service time (p99)
+    kind: number
+    unit: ms
+    min: 0
+    max: 86400000
+    step: 1
+    default: 32
+    affects: [serviceTimeP99Ms]
+    help: >-
+      The tail of the same work. Left alone it tracks the median, keeping
+      this component's shipped p99/p50 ratio; state it and the ratio is
+      yours — which is what a measured tail needs, since real ones run
+      flatter than a generic shape.
+
   - key: notes
     label: Implementation notes
     kind: text

@@ -31,8 +31,8 @@ params:
     label: Service time (p50)
     kind: number
     unit: ms
-    min: 1
-    max: 2000
+    min: 0
+    max: 86400000
     step: 1
     default: 12
     affects: [serviceTimeP50Ms]
@@ -42,8 +42,8 @@ params:
     label: Service time (p99)
     kind: number
     unit: ms
-    min: 1
-    max: 2000
+    min: 0
+    max: 86400000
     step: 1
     default: 45
     affects: [serviceTimeP99Ms]
@@ -63,6 +63,33 @@ params:
     default: 128
     affects: [concurrency]
     help: Max in-flight requests per replica. Bounded concurrency is where backpressure comes from.
+
+  - key: rpsPerReplica
+    label: Throughput per replica
+    kind: number
+    unit: rps
+    min: 1
+    max: 10000000
+    step: 1
+    scale: log
+    default: 3000
+    affects: [rpsPerReplica]
+    help: >-
+      The most requests one replica serves each second. Close to it,
+      requests wait and some are refused. A figure from your own load
+      test beats this default.
+
+  - key: errorRate
+    label: Own error rate
+    kind: number
+    min: 0
+    max: 1
+    step: 0.0001
+    default: 0.0005
+    affects: [errorRate]
+    help: >-
+      Share of requests this component fails by itself, as a fraction:
+      0.001 is 0.1%. Failures of what it calls come on top.
 
   - key: notes
     label: Implementation notes
