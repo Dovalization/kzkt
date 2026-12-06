@@ -22,6 +22,7 @@ const state = (over: Partial<NodeState> = {}): NodeState => ({
   utilisation: 0.11,
   queueDepth: 0,
   latencyMs: 79.7,
+  latencyP50Ms: 21.3,
   errorRate: 0,
   replicas: 1,
   costUnits: 0,

@@ -116,20 +116,26 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
    * downstream need not be the one queueing hardest — so the card would show
    * three bars adding up to more than the number beside them.
    */
-  const nodeLatencySplit = (nodeId: string): LatencySplit | undefined => {
-    const bySegment = latencyByNodeSegment.get(nodeId);
-    const splits = latencySplitByNodeSegment.get(nodeId);
-    if (!bySegment || !splits) return undefined;
-
-    const worst = [...bySegment.entries()].reduce<
+  const slowestSegmentId = (nodeId: string): string | undefined =>
+    [...(latencyByNodeSegment.get(nodeId)?.entries() ?? [])].reduce<
       { segmentId: string; latencyMs: number } | undefined
     >(
       (slowest, [segmentId, latencyMs]) =>
         slowest && slowest.latencyMs >= latencyMs ? slowest : { segmentId, latencyMs },
       undefined,
-    );
+    )?.segmentId;
 
-    return worst ? splits.get(worst.segmentId) : undefined;
+  const nodeLatencySplit = (nodeId: string): LatencySplit | undefined => {
+    const segmentId = slowestSegmentId(nodeId);
+    return segmentId === undefined
+      ? undefined
+      : latencySplitByNodeSegment.get(nodeId)?.get(segmentId);
+  };
+
+  /** The median of the same segment, so that the pair of a node is the pair of one request type. */
+  const nodeLatencyP50 = (nodeId: string): number => {
+    const segmentId = slowestSegmentId(nodeId);
+    return segmentId === undefined ? 0 : (latencyP50ByNodeSegment.get(nodeId)?.get(segmentId) ?? 0);
   };
 
   const nodes: Record<string, NodeState> = Object.fromEntries(
@@ -137,6 +143,7 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
       nodeId,
       toNodeState(settled, {
         latencyMs: worstSegmentValue(latencyByNodeSegment, nodeId),
+        latencyP50Ms: nodeLatencyP50(nodeId),
         latencySplit: nodeLatencySplit(nodeId),
         failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),

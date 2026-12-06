@@ -368,6 +368,8 @@ const toQueueDepth = (inFlight: number, settled: SettledNode): number => {
 interface WalkedFacts {
   /** The worst segment's tail — the one number a node face has room for. */
   latencyMs: number;
+  /** That same segment's median. */
+  latencyP50Ms: number;
   /** That same segment's attribution, so the parts sum to the whole. */
   latencySplit: LatencySplit | undefined;
   /**
@@ -420,6 +422,7 @@ export const toNodeState = (
   settled: SettledNode,
   {
     latencyMs,
+    latencyP50Ms,
     latencySplit,
     failureBySegment,
     failureBreakdownBySegment,
@@ -477,6 +480,7 @@ export const toNodeState = (
     // of it. A second latency field would report roughly zero for requests that
     // never entered, which is a number with nothing in it.
     latencyMs,
+    latencyP50Ms,
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureBySegment),
     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),

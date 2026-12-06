@@ -912,6 +912,72 @@ describe("the pair of each request type", () => {
   });
 });
 
+describe("the median of a node", () => {
+  /*
+   * The walk computes a median for each node and each request type, and the
+   * node state published the tail only. A user who types the p50 of a
+   * dashboard beside a node needs the p50 of the board to compare it with
+   * (A59). The field publishes a number that the walk already had. No other
+   * number moves.
+   */
+  it("is the median of the system at the node where the one request type enters", () => {
+    const result = solve(at(1), components);
+
+    expect(result.nodes["api"]?.latencyP50Ms).toBe(result.system.p50);
+    expect(result.nodes["api"]?.latencyMs).toBe(result.system.p99);
+  });
+
+  it("is below the tail of the same node", () => {
+    const result = solve(at(1), components);
+
+    Object.values(result.nodes).forEach((node) => {
+      expect(node.latencyP50Ms).toBeLessThanOrEqual(node.latencyMs);
+    });
+    expect(result.nodes["db"]?.latencyP50Ms).toBeGreaterThan(0);
+  });
+
+  it("is the median of the request type that sets the tail, so the pair is of one type", () => {
+    const readsAndWrites: WorkloadInput = {
+      rps: 1000,
+      segments: [
+        { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
+        { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
+      ],
+    };
+    const cached: Design = {
+      schema: "sdc/design@1",
+      title: "Cached",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "cache", component: "cache.redis", replicas: 2 },
+        { id: "db", component: "storage.nosql", replicas: 3 },
+      ],
+      edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+    };
+    const result = solve(
+      { design: cached, workload: readsAndWrites, registryVersion: "test", trafficFactor: 1 },
+      components,
+    );
+    const pairs = Object.values(result.system.bySegment);
+    const slowest = pairs.reduce((worst, pair) => (pair.p99 > worst.p99 ? pair : worst));
+
+    expect(result.nodes["cache"]?.latencyMs).toBe(slowest.p99);
+    expect(result.nodes["cache"]?.latencyP50Ms).toBe(slowest.p50);
+  });
+
+  it("is the declared median for a node that no traffic reaches, as the tail is the declared tail", () => {
+    const idle: Design = {
+      ...chain(),
+      nodes: [...chain().nodes, { id: "spare", component: "compute.app_server", replicas: 1 }],
+    };
+    const declared = REGISTRY.get("compute.app_server")?.capacity.serviceTimeMs;
+    const spare = solve(at(1, idle), components).nodes["spare"];
+
+    expect(spare?.latencyP50Ms).toBe(declared?.p50);
+    expect(spare?.latencyMs).toBe(declared?.p99);
+  });
+});
+
 describe("the headline availability", () => {
   it("is the walked failure at the entry, not hop-counted shedding", () => {
     // One entry, one segment: the system's error rate IS the client's — the

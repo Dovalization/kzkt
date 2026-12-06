@@ -599,6 +599,12 @@ store its writes never reach. The headline and its split read the arriving segme
 node nothing reaches keeps every segment so an idle card still shows a service time. Fixed
 2026-09-03. `docs/evidence/scope-simulation-audit.md` §5 item 20.
 
+**A node also publishes its median.** `NodeState.latencyP50Ms` is the p50 of the segment that
+sets `latencyMs`. So the two figures are the pair of one request type, and the pair covers the
+same wait: own work, queueing and synchronous downstream work. The walk computed this median
+before, and only the tail was in the state. A user compares the pair with the figures of a
+dashboard (Phase 57, A59). The field moves no other figure. Added 2026-12-05.
+
 ### 5.1 What a cost weight rests on
 
 `costUnits` is dimensionless and relative, with **one app server replica as the unit** — a

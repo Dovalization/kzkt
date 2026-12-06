@@ -199,6 +199,15 @@ export interface NodeState {
   occupancy?: { inFlight: number; limit: number };
   latencyMs: number;
   /**
+   * The median, of the request type that sets `latencyMs`. So the two are the
+   * pair of one type, which is the pair a user compares with a dashboard.
+   *
+   * The walk always computed it and the state published the tail only. It
+   * covers the same wait as `latencyMs`: own work, queueing, and synchronous
+   * downstream work.
+   */
+  latencyP50Ms: number;
+  /**
    * Where `latencyMs` went. Sums to `latencyMs`, and taken from the same
    * segment that produced it rather than collapsed separately.
    *
