@@ -242,6 +242,12 @@ describe("a malformed component", () => {
     );
   });
 
+  it("rejects a param whose default is not the capacity it affects", () => {
+    expect(() => parseBroken("param-default-not-capacity.yaml")).toThrow(
+      /params\.0\.default[\s\S]*defaults to 2000 but the capacity it affects is 3000/,
+    );
+  });
+
   it("rejects `affects` on a param kind the solver never reads", () => {
     expect(() => parseBroken("affects-on-text-param.yaml")).toThrow(
       /params\.0\.affects[\s\S]*only a number param reaches the solver/,

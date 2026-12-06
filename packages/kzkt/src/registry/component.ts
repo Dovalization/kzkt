@@ -675,6 +675,17 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     if (spec.kind !== "number") return;
 
     affects.forEach((field) => {
+      const shipped = capacityValuesByArchetype[field](component.capacity)[0]?.value;
+      if (shipped === undefined || shipped === spec.default) return;
+
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", index, "default"],
+        message: `param "${spec.key}" defaults to ${String(spec.default)} but the capacity it affects is ${String(shipped)} — an empty field shows the default, so it must be the figure the solver uses`,
+      });
+    });
+
+    affects.forEach((field) => {
       const domain = SOLVER_FIELD_DOMAIN[field];
       if (spec.min >= domain.min && spec.max <= domain.max) return;
 
