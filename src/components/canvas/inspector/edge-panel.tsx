@@ -678,8 +678,8 @@ function EdgeFallbackField({ edge }: { edge: Edge }) {
         ariaLabel="Fallback"
       />
       <span className="text-sm text-muted-foreground-subtle">
-        Stale cache and default value count a failed call as answered, and how good that answer is
-        is not modelled. Fail fast changes the wait, not the errors.
+        Stale cache and default value count a failed call as answered. The model does not judge how
+        good that answer is. Fail fast changes the wait, not the errors.
       </span>
     </div>
   );

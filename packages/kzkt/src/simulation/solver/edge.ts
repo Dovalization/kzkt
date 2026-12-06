@@ -807,8 +807,8 @@ export const toModelLimits = (edge: Edge): ModelLimit[] => [
           id: "circuit-breaker",
           caption:
             edge.circuitBreaker.openFraction !== undefined
-              ? "A circuit breaker is declared here with an asserted open fraction — that share of calls is modelled as failing fast and shedding load off the downstream service. What stays unmodelled is the tripping itself, the half-open probes, and how it recovers: `openMs` is a duration, and this solver has no clock to run it against."
-              : "A circuit breaker is declared here and none of it is modelled — not the tripping, not the fast failures while open, not the half-open probes. `openMs` is a duration, and this solver has no clock to run it against.",
+              ? "A circuit breaker is declared here with a stated open share — that share of calls is modelled as failing fast and shedding load off the downstream service. What stays unmodelled is the tripping itself, the half-open probes, and how it recovers: its open time is a duration, and this solver has no clock to run it against."
+              : "A circuit breaker is declared here and none of it is modelled — not the tripping, not the fast failures while open, not the half-open probes. Its open time is a duration, and this solver has no clock to run it against.",
         },
       ]
     : []),
