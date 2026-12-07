@@ -1,10 +1,15 @@
 "use client";
 
+import { edgeById } from "kzkt/design/lookup";
+
 import { selectEdge } from "@/board/store";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
 
 import { useInteractionStore } from "../interaction-provider";
+import { edgeLabel } from "../node-label";
+import { components } from "../registry";
+import { useSolvedDesign } from "../solution-provider";
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -12,6 +17,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Derivation } from "kzkt/simulation/output";
 
 interface DerivationPanelProps {
+  heading: string;
   derivation: Derivation;
   /**
    * For the tier beside a term that names a registry figure. The equation's
@@ -50,25 +56,53 @@ const formatTermValue = (term: Derivation["terms"][number]): string => {
  * beside it is what turns a percentage into something arguable: a user who
  * disagrees can see exactly which input they disagree with.
  */
-export function DerivationPanel({ derivation, component, statedParams }: DerivationPanelProps) {
+export function DerivationPanel({
+  heading,
+  derivation,
+  component,
+  statedParams,
+}: DerivationPanelProps) {
   const interaction = useInteractionStore();
+  const design = useSolvedDesign();
+  const edgeNames = new Map(
+    derivation.terms.flatMap((term): [string, string][] => {
+      if (term.fromEdge === undefined) return [];
+      const edge = edgeById(design, term.fromEdge);
+      return [[term.fromEdge, edge?.label ?? edgeLabel(term.fromEdge, design, components)]];
+    }),
+  );
 
   return (
     <>
       <Separator />
       <section className="flex flex-col gap-2 p-4">
-        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">Why</h3>
+        <h3 className="text-sm tracking-wide text-muted-foreground uppercase">{heading}</h3>
 
         <p className="font-mono text-sm leading-relaxed text-foreground">{derivation.equation}</p>
 
         <dl className="flex flex-col gap-1">
           {derivation.terms.map((term) => {
             const soft = toTermSoftTier(component, term.label, statedParams);
+            const { fromEdge } = term;
+            const edgeName = fromEdge === undefined ? undefined : edgeNames.get(fromEdge);
 
             return (
               <div key={term.label} className="flex items-baseline justify-between gap-3">
                 <dt className="flex items-baseline gap-2 text-sm text-muted-foreground">
-                  {term.label}
+                  {fromEdge === undefined ? (
+                    term.label
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        interaction.getState().setSelection(selectEdge(fromEdge));
+                      }}
+                      className="-mx-1 flex items-baseline gap-1 rounded-sm px-1 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
+                    >
+                      {term.label} · {edgeName}
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  )}
                   {soft && <ConfidenceMark {...soft} />}
                 </dt>
                 <dd className="font-mono text-sm">{formatTermValue(term)}</dd>

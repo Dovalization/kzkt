@@ -42,6 +42,12 @@ const traceOrThrow = (id: string, trafficFactor: number): Derivation => {
   return trace;
 };
 
+const ceilingTraceOrThrow = (id: string, trafficFactor: number): Derivation => {
+  const ceilingTrace = solveSeeded(trafficFactor).nodes[id]?.ceilingTrace;
+  if (!ceilingTrace) throw new Error(`the solve should carry a ceiling trace for \`${id}\``);
+  return ceilingTrace;
+};
+
 /**
  * The component behind a seeded node, for the confidence mark beside a term
  * that names one of its registry figures.
@@ -55,6 +61,7 @@ const componentOrThrow = (componentId: string): ComponentDefinition => {
 /** An app server keeping up. */
 export const Healthy: Story = {
   args: {
+    heading: "Why",
     derivation: traceOrThrow(NODE.orders, 1),
     component: componentOrThrow("compute.app_server"),
   },
@@ -63,6 +70,7 @@ export const Healthy: Story = {
 /** The same node at twelve times the traffic, so the terms carry different weight. */
 export const UnderLoad: Story = {
   args: {
+    heading: "Why",
     derivation: traceOrThrow(NODE.orders, 12),
     component: componentOrThrow("compute.app_server"),
   },
@@ -75,6 +83,7 @@ export const UnderLoad: Story = {
  */
 export const Datastore: Story = {
   args: {
+    heading: "Why",
     derivation: traceOrThrow(NODE.records, 4),
     component: componentOrThrow("storage.nosql"),
   },
@@ -87,6 +96,7 @@ export const Datastore: Story = {
  */
 export const ATermThatIsAGuess: Story = {
   args: {
+    heading: "Why",
     derivation: traceOrThrow(NODE.orders, 4),
     component: componentOrThrow("compute.app_server"),
   },
@@ -94,5 +104,25 @@ export const ATermThatIsAGuess: Story = {
     const canvas = within(canvasElement);
 
     await expect(canvas.getByText("rule of thumb")).toBeInTheDocument();
+  },
+};
+
+/**
+ * The rate a full thread pool lets through, where it binds. The pool wait names
+ * the call that holds the threads, and selects it.
+ */
+export const ThreadPoolCeiling: Story = {
+  args: {
+    heading: "Why it serves less",
+    derivation: ceilingTraceOrThrow(NODE.orders, 16),
+    component: componentOrThrow("compute.app_server"),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByText("Why it serves less")).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: /poolWait · Checkout API/ }),
+    ).toBeInTheDocument();
   },
 };
