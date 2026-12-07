@@ -52,7 +52,7 @@ test("D3.1: the board names the nodes that give way, and the multiple of the tra
   await askWhatBreaksFirst(page);
 
   const names = await breakingPointNames(page);
-  const panelText = await page.getByRole("dialog", { name: "WorkloadInput" }).innerText();
+  const panelText = await page.getByRole("dialog", { name: "Traffic" }).innerText();
 
   expect(names[0]).toMatch(/^[\d.]+×, where \S/);
   ["Checkout API", "Payments", "Orders"].forEach((label) => {

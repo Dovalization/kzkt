@@ -31,5 +31,5 @@ export const selectEdge = (page: Page, edgeId: string): Promise<void> =>
 /** Opens the traffic panel from the traffic bar. */
 export const openTrafficPanel = async (page: Page): Promise<void> => {
   await page.getByRole("button", { name: /^Traffic, / }).click();
-  await expect(page.getByRole("dialog", { name: "WorkloadInput" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Traffic" })).toBeVisible();
 };

@@ -62,7 +62,7 @@ const openSeeded = async (
 };
 
 const showTrafficPanel = async (page: Page): Promise<void> => {
-  if (await page.getByRole("dialog", { name: "WorkloadInput" }).isVisible()) return;
+  if (await page.getByRole("dialog", { name: "Traffic" }).isVisible()) return;
   await openTrafficPanel(page);
 };
 
