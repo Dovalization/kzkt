@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { exactRatesAtSharedStore } from "./product-form";
 import { sharedStoreRegime } from "./regimes";
-import { REFEREE_SEED, serviceShape, simulate } from "./simulate";
+import { EVENT_SIMULATION_SEED, serviceShape, simulate } from "./simulate";
 
 import type { ClosedCaller } from "./product-form";
 import type { Regime, ServiceSpec } from "./regimes";
 
-/** Five seeds put the referee within 0.2% of the exact rate; this is that, with room for rounding. */
+/** Five seeds put the event simulation within 0.2% of the exact rate; this is that, with room for rounding. */
 const AGREEMENT_PERCENT = 0.5;
 const OFFERED_RPS = 3000;
 /** Each case runs 330 simulated seconds, which takes a few seconds in a full suite. */
@@ -34,7 +34,7 @@ const exactRegimeOf = (threads: [number, number]): Regime => ({
   serviceTimes: "exponential",
 });
 
-describe("the referee against the exact answer, for two full pools that share one store", () => {
+describe("the event simulation against the exact answer, for two full pools that share one store", () => {
   (
     [
       [128, 128],
@@ -57,7 +57,7 @@ describe("the referee against the exact answer, for two full pools that share on
             meanMs: storeShape.meanMs,
           },
         );
-        const measured = simulate(regime, REFEREE_SEED);
+        const measured = simulate(regime, EVENT_SIMULATION_SEED);
 
         [first, second].forEach((caller, index) => {
           const answeredRps =

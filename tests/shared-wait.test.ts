@@ -1,10 +1,10 @@
 import { splitAtSharedWait } from "kzkt/simulation/solver/shared-wait";
 import { describe, expect, it } from "vitest";
 
-import { solveOnBoard } from "./referee/board";
-import { sharedStoreRegime } from "./referee/regimes";
+import { solveOnBoard } from "./event-simulation/board";
+import { sharedStoreRegime } from "./event-simulation/regimes";
 
-import type { Regime } from "./referee/regimes";
+import type { Regime } from "./event-simulation/regimes";
 import type { StepCaller } from "kzkt/simulation/solver/shared-wait";
 
 const NO_WAIT_CAP = Infinity;

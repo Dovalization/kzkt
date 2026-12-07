@@ -162,10 +162,10 @@ decomposition of phases 19 to 43.
      `docs/roadmaps/57-the-operators-first-picture.md`.)_ An import derives what its input
      shows and marks each guess, and observed figures sit beside the board's.
   4. ~~**Phase 57.5 — a figure you can check** (M).~~ _(**Closed 2026-12-06**,
-     `docs/roadmaps/57.5-a-figure-you-can-check.md`.)_ The referee joins the test suite, and
-     `MODEL.md` gets a table of the error that it measures. The trace import takes the own work of
-     a request (T2). Each observed figure holds its count of requests, and the inspector says when
-     the count is small (T3). No solver number moves.
+     `docs/roadmaps/57.5-a-figure-you-can-check.md`.)_ The event simulation joins the test suite,
+     and `MODEL.md` gets a table of the error that it measures. The trace import takes the own
+     work of a request (T2). Each observed figure holds its count of requests, and the inspector
+     says when the count is small (T3). No solver number moves.
   5. **Phase 56 — components behave like the product they name** (XL). _(**Started 2026-12-06**,
      `docs/roadmaps/56-components-behave-like-the-product-they-name.md`. Step 0 is the record: an
      investigation of the ceiling, and three decisions. The product owner took each
@@ -182,7 +182,8 @@ decomposition of phases 19 to 43.
        same pass, so the board never shows a median that is too low.
      - A chain keeps adding the quantiles of its nodes, and `MODEL.md` states it (T6).
      - The stop rule of the solve holds a slow loop until it settles (T8).
-     - The referee of Phase 57.5 gives each sign-off its error, beside the figures before and after.
+     - The event simulation of Phase 57.5 gives each sign-off its error, beside the figures before
+       and after.
      - Phase 56.5 comes between the two passes. The number pass starts when it closes.
   6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
      a method to validate the model.)_ No real system is available to check the model against.
@@ -193,8 +194,9 @@ decomposition of phases 19 to 43.
        cites it.
      - Relations that hold with no right answer, across the whole solver, on the designs of
        `tests/bench/designs.ts`. No new dependency.
-     - Erlang-C against the referee, with nothing else between them.
-     - Clients in the referee that wait for an answer, to size the error of clients that do not.
+     - Erlang-C against the event simulation, with nothing else between them.
+     - Clients in the event simulation that wait for an answer, to size the error of clients that
+       do not.
      - The test of the Alibaba traces that the own time of a request does not change with its
        count of calls. Its download of 213 MB needs a new approval.
      - A list of the patterns that real systems show, from the Alibaba traces, the summary data

@@ -247,7 +247,7 @@ trickle's wait to all the traffic. The mean comes from the fitted pair (§4.1). 
 **A node with a thread pool serves at most its threads over the time that each request holds a
 thread** _(Phase 56, step 2)_. The hold is the own work of the node and the wait on each
 synchronous call that it makes. Before this, a pool full of waits served all of its load, and
-`held-slots` answered 313% more than the referee (§9.2).
+`held-slots` answered 313% more than the event simulation (§9.2).
 
 | Choice                                                                                 | Reason                                                                                              | Where                               |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -714,33 +714,33 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 
 ## 7. Limitations, all in one place
 
-| Limitation                                                                                | Declared to the user | On the record before this document                         | Measured by                                                                                      |
-| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/roadmaps/07-async-latency-semantics.md` | Nothing. The referee has no breaker                                                              |
-| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                            | Nothing                                                                                          |
-| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                            | Nothing. The referee also retries with no delay                                                  |
-| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                            | Nothing. The referee has no consumer of a queue                                                  |
-| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                          | Nothing. The referee has one segment                                                             |
-| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1)                                         |
-| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                            | Nothing isolates it. Few attempts time out in `stall-with-budget`                                |
-| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                              | Nothing                                                                                          |
-| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                    | Nothing. The referee has one segment                                                             |
-| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  | Nothing. The cache of the referee also absorbs reads only                                        |
-| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            | Nothing. The referee has no unawaited call                                                       |
-| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         | Nothing                                                                                          |
-| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            | Nothing                                                                                          |
-| `queueDepth` is read as two different queues                                              |                      | this document                                              | §9, `over-rate`. The p50 is 14% low                                                              |
-| The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The referee counts its servers from the mean |
-| A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 | §9, `chain`, `chain-correlated`                                                                  |
-| Parallel calls to different targets wait for the slowest call, not the longest of them    |                      | this document (§3.4), found 2026-12-07                     | §9, `parallel-3`, `held-slots-parallel`                                                          |
-| A fleet is N independent queues, never a pooled one                                       |                      | this document                                              | Nothing. The referee pools a fleet, and no design loads one                                      |
-| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                        |
-| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              | Nothing. It is a label                                                                           |
-| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms       | Nothing. It is a cost in time, and not an error                                                  |
+| Limitation                                                                                | Declared to the user | On the record before this document                         | Measured by                                                                                               |
+| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/roadmaps/07-async-latency-semantics.md` | Nothing. The event simulation has no breaker                                                              |
+| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                            | Nothing                                                                                                   |
+| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                            | Nothing. The event simulation also retries with no delay                                                  |
+| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                            | Nothing. The event simulation has no consumer of a queue                                                  |
+| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                          | Nothing. The event simulation has one segment                                                             |
+| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1)                                                  |
+| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                            | Nothing isolates it. Few attempts time out in `stall-with-budget`                                         |
+| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                              | Nothing                                                                                                   |
+| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                    | Nothing. The event simulation has one segment                                                             |
+| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  | Nothing. The cache of the event simulation also absorbs reads only                                        |
+| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            | Nothing. The event simulation has no unawaited call                                                       |
+| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         | Nothing                                                                                                   |
+| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            | Nothing                                                                                                   |
+| `queueDepth` is read as two different queues                                              |                      | this document                                              | §9, `over-rate`. The p50 is 14% low                                                                       |
+| The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The event simulation counts its servers from the mean |
+| A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 | §9, `chain`, `chain-correlated`                                                                           |
+| Parallel calls to different targets wait for the slowest call, not the longest of them    |                      | this document (§3.4), found 2026-12-07                     | §9, `parallel-3`, `held-slots-parallel`                                                                   |
+| A fleet is N independent queues, never a pooled one                                       |                      | this document                                              | Nothing. The event simulation pools a fleet, and no design loads one                                      |
+| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                                 |
+| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              | Nothing. It is a label                                                                                    |
+| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms       | Nothing. It is a cost in time, and not an error                                                           |
 
 The last column gives what measures each limitation: rows of the error table in §9, another
 instrument, or nothing. A phase that works in the area of an unmeasured limitation adds a design to
-the referee. The product owner agreed this on 2026-12-06.
+the event simulation. The product owner agreed this on 2026-12-06.
 
 ---
 
@@ -785,11 +785,11 @@ signed off, not landed, so all but the last of these are still open.
 19. The stop rule ends a slow loop early — §4. It tests the change of one round, and near its
     limit a loop changes little in each round. `checkout.fan-out` at 6× reports the low end of a
     range that is 6% wide. Phase 56, number pass.
-20. Parallel calls to different targets wait for the slowest call, and not for the longest of
-    them — §3.4. The wait on three calls of the same service time is the wait on one call. The
-    hold time of the caller is then too short. A full thread pool answers 26% more than the
-    referee: the direction that is not safe. Found on 2026-12-07 with the thread pool ceiling of
-    Phase 56. The number pass of Phase 56 repairs it, with the wait of a caller (step 5 of
+20. Parallel calls to different targets wait for the slowest call, and not for the longest of them
+    — §3.4. The wait on three calls of the same service time is the wait on one call. The hold
+    time of the caller is then too short. A full thread pool answers 26% more than the event
+    simulation: the direction that is not safe. Found on 2026-12-07 with the thread pool ceiling
+    of Phase 56. The number pass of Phase 56 repairs it, with the wait of a caller (step 5 of
     `docs/evidence/scope-model-trust.md`). For calls in parallel, that wait takes the longest call
     of each request, and not the slowest quantile.
 21. A mean hold through a retried call comes from its p50 and its p99. Where half of the first
@@ -810,26 +810,27 @@ signed off, not landed, so all but the last of these are still open.
 
 ---
 
-## 9. What the referee measures
+## 9. What the event simulation measures
 
-The referee is a simulation with a clock, in `tests/referee/`. It runs small designs, and the
-solver solves the same designs. The table in §9.2 gives the error of the board against the
-referee, at the entry of each design. The referee is a test instrument, and it never answers for
-the solver (ADR-010). `docs/evidence/scope-model-trust.md` has the measurements behind the rows.
-The referee is also a model, so §9.4 gives the two checks of the referee itself.
+The event simulation is a simulation with a clock, in `tests/event-simulation/`. It runs small
+designs, and the solver solves the same designs. The table in §9.2 gives the error of the board
+against the event simulation, at the entry of each design. The event simulation is a test
+instrument, and it never answers for the solver (ADR-010). `docs/evidence/scope-model-trust.md`
+has the measurements behind the rows. The event simulation is also a model, so §9.4 gives the two
+checks of the event simulation itself.
 
-### 9.1 How the referee models a service
+### 9.1 How the event simulation models a service
 
 - A service has parallel servers for its own work, and a thread pool for the requests that it
   holds. The number of servers gives the rate that the registry states.
 - A request takes a thread, waits for a server, does its own work and frees the server. Then it
   makes its calls, and then it frees the thread.
-- A service time is log-normal through the p50 and the p99 that the solver resolves. The referee
-  takes its capacity figures from `resolveCapacity`, so the two answers start from the same
-  inputs.
+- A service time is log-normal through the p50 and the p99 that the solver resolves. The event
+  simulation takes its capacity figures from `resolveCapacity`, so the two answers start from the
+  same inputs.
 - Requests arrive as a Poisson process, from clients that do not wait for an answer.
 
-The referee has five assumptions:
+The event simulation has five assumptions:
 
 1. A target continues the work that a caller abandoned.
 2. A retry starts with no delay, because the model has no backoff (§7).
@@ -839,32 +840,33 @@ The referee has five assumptions:
    queue has `queueDepth` places for each replica, as the board has.
 5. A service has no shed threshold. It serves up to its full rate, and it refuses a request only
    when its thread pool and its queue are full. The board refuses above `shedAbove` (§2.4). So
-   above its rate, the board answers 5% to 10% less than the referee, and `over-rate` shows it.
+   above its rate, the board answers 5% to 10% less than the event simulation, and `over-rate`
+   shows it.
 
 `scope-model-trust.md` names the first three. Phase 57.5 found the fourth, when it gave each row
 of §7 a status. Phase 56 found the fifth.
 
-The referee counts an answer or a failure in the measured time when it happens there, and not by
-the arrival of its request. A count by arrival omits each request that is still in a service when
-the run ends, and those are answers. In `held-slots` they are 6% of the answers.
+The event simulation counts an answer or a failure in the measured time when it happens there, and
+not by the arrival of its request. A count by arrival omits each request that is still in a
+service when the run ends, and those are answers. In `held-slots` they are 6% of the answers.
 
-The referee does not test clients that wait for an answer, bursts of arrivals, or consumers of a
-queue. `docs/evidence/testbeds/bursty-arrivals.mjs` measures bursts for one node (§2.1). The
-designs of T4 to T6 load each target to a third of its rate or less. So those rows measure how the
-model composes calls, and not congestion.
+The event simulation does not test clients that wait for an answer, bursts of arrivals, or
+consumers of a queue. `docs/evidence/testbeds/bursty-arrivals.mjs` measures bursts for one node
+(§2.1). The designs of T4 to T6 load each target to a third of its rate or less. So those rows
+measure how the model composes calls, and not congestion.
 
 ### 9.2 The error table
 
-Each figure is the board less the referee, at the entry. A positive figure means that the board
-gives more than the referee. A `shared-store` design has two entries, `a` and `b`, and a row for
-each.
+Each figure is the board less the event simulation, at the entry. A positive figure means that the
+board gives more than the event simulation. A `shared-store` design has two entries, `a` and `b`,
+and a row for each.
 
 - **Answered** is the rate of answered requests, as a difference in percent.
 - **Errors** is the share of failed requests, as a difference in percentage points. On a small
   rate, a small change in the count gives a large difference in percent.
 - **p50** and **p99** are the latency at the entry, as a difference in percent.
-- A dash means that the referee measured nothing to compare with. In `stall`, the referee answers
-  no request after the stall.
+- A dash means that the event simulation measured nothing to compare with. In `stall`, the event
+  simulation answers no request after the stall.
 
 A design with a call that a share of the requests makes has two rows. One writes the call as
 a fan-out below 1, and one writes it as a share (T1).
@@ -903,25 +905,25 @@ a fan-out below 1, and one writes it as a share (T1).
 | `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |   −8% |  +32% |
 | `shared-store-quiet, b`        | The same, at `b`                                                           |       0% |  +0.01 |   −8% |  +32% |
 
-The largest error is `stall`, which is T7. The board answers from the calm start, and the
-referee stays in the storm after its stall. The row does not change. The recovery figure of §4
+The largest error is `stall`, which is T7. The board answers from the calm start, and the event
+simulation stays in the storm after its stall. The row does not change. The recovery figure of §4
 reports the storm instead, which closed item 18 of §8.
 
 The thread pool ceiling of Phase 56 repaired three rows. `held-slots` was T9, which is A3 of the
-product audit. The board answered 313% more than the referee there, and it now answers the same
-rate. In `back-pressure` and `over-rate`, the p50 and the p99 are now near those of the referee.
-The difference in the answered rate and in the errors of those two rows is the shed threshold of
-assumption 5, and it stays.
+product audit. The board answered 313% more than the event simulation there, and it now answers
+the same rate. In `back-pressure` and `over-rate`, the p50 and the p99 are now near those of the
+event simulation. The difference in the answered rate and in the errors of those two rows is the
+shed threshold of assumption 5, and it stays.
 
 `held-slots-parallel` is `held-slots` with three calls in parallel. It shows the error that the
 ceiling keeps, which is item 20 of §8. The board reads the wait on parallel calls as the wait on
-the slowest call (§3.4). A caller in the referee waits for the longest of the three calls. That
-wait is longer when the three calls have the same service time. The hold time of the board is then
-too short, and its ceiling is 26% too high.
+the slowest call (§3.4). A caller in the event simulation waits for the longest of the three
+calls. That wait is longer when the three calls have the same service time. The hold time of the
+board is then too short, and its ceiling is 26% too high.
 
-The row is the largest size of that error, because the work of each call in the referee is
-independent. When a slow request is slow at each service, the error is 0%. At a correlation of 0.5
-it is 18%.
+The row is the largest size of that error, because the work of each call in the event simulation
+is independent. When a slow request is slow at each service, the error is 0%. At a correlation of
+0.5 it is 18%.
 
 The error also increases with each level of parallel calls. On a tree where each service calls
 three services, the ceiling of the root is 17% too high with 40 services. With 121 services it is
@@ -932,60 +934,62 @@ The `shared-store` rows check the shared wait of Phase 56. Two callers with thre
 store, and the store has one queue. So a call from each caller waits the same time there. The
 board finds that wait, and each caller serves its threads over its own hold and the wait.
 
-- In each row where the store is at its rate, the board answers 10% less than the referee, with
-  up to 10 points more errors. That is the shed threshold of assumption 5: the board refuses
-  above 90% of the rate of the store, and the referee refuses nothing.
+- Where the store is at its rate, the board answers 10% less than the event simulation, with up to
+  10 points more errors. That is the shed threshold of assumption 5. The board refuses above 90%
+  of the rate of the store, and the event simulation refuses nothing.
 - The rate that the board serves at each caller, before the store refuses, is 0.07% below the
   exact answer in §9.4. That is the margin that a ceiling keeps below a step.
-- The p50 of each caller is within 4% of the referee, except `b` in `shared-store-narrow`, at
-  −14%. The board adds the wait, which is a mean, to both quantiles of a caller that it does not
-  hold back. The wait in the referee has a spread.
+- The p50 of each caller is within 4% of the event simulation, except `b` in
+  `shared-store-narrow`, at −14%. The board adds the wait, which is a mean, to both quantiles of a
+  caller that it does not hold back. The wait in the event simulation has a spread.
 - The p99 of `shared-store-quiet` is 32% high because the board adds the quantiles of a chain
   (T6), as `chain` shows. That also adds to the p99 of `b` in `narrow` and in `even`.
 
-The seed is 20261206, `REFEREE_SEED` in `tests/referee/simulate.ts`. The tolerance is 4 points for
-the answered rate, 0.5 for the errors, 2 for the p50 and 5 for the p99. Each tolerance is the
-largest spread of that figure over five seeds, plus half a step of the rounding in the table.
+The seed is 20261206, `EVENT_SIMULATION_SEED` in `tests/event-simulation/simulate.ts`. The
+tolerance is 4 points for the answered rate, 0.5 for the errors, 2 for the p50 and 5 for the p99.
+Each tolerance is the largest spread of that figure over five seeds, plus half a step of the
+rounding in the table.
 
 ### 9.3 How a row changes
 
-The tests in `tests/referee/` read this table, and run each design at the seed above. A solver
-change that moves a figure by more than its tolerance makes them fail. The row then changes in
-the same commit, with the sign-off of the product owner in the header of
+The tests in `tests/event-simulation/` read this table, and run each design at the seed above. A
+solver change that moves a figure by more than its tolerance makes them fail. The row then changes
+in the same commit, with the sign-off of the product owner in the header of
 `tests/solver-parity.test.ts`. The control rows must also stay inside the error that §2.3 states.
 
-`pnpm exec tsx docs/evidence/testbeds/model-trust/referee.ts` prints the detail behind each row:
-the rate that each service gets, and the timeline of a stall.
+`pnpm exec tsx docs/evidence/testbeds/model-trust/event-simulation.ts` prints the detail behind
+each row: the rate that each service gets, and the timeline of a stall.
 
-### 9.4 How the referee is checked
+### 9.4 How the event simulation is checked
 
 The rows of §9.2 compare two models. Where both make the same assumption, an agreement between
-them says nothing about a real system. So two checks test the referee against something that is
-not a model of its own.
+them says nothing about a real system. So two checks test the event simulation against something
+that is not a model of its own.
 
 **The operational laws.** Each run checks its own counts before it answers. Each request that
 arrives gets one result, or it is still open when the run ends. No more requests are open than
 the service holds. And Little's law joins the population of each service to the latencies that
 the run records (Denning and Buzen, 1978).
 
-These laws hold for each run of any system, so a break is a defect in how the referee counts.
-`checkOperationalLaws` in `tests/referee/simulate.ts` does the check. A latency that is 0.01 ms
-short on each request makes it fail.
+These laws hold for each run of any system, so a break is a defect in how the event simulation
+counts. `checkOperationalLaws` in `tests/event-simulation/simulate.ts` does the check. A latency
+that is 0.01 ms short on each request makes it fail.
 
-**An exact answer.** `tests/referee/product-form.test.ts` compares the referee with the exact rate
-of two full thread pools that share one store. Each full pool is a fixed population of requests.
-With exponential service times and one queue in order of arrival at each station, this network
-has a product form (Baskett, Chandy, Muntz and Palacios, 1975). So the rate of each caller is an
-exact sum over the states of the network. `tests/referee/product-form.ts` does the sum.
+**An exact answer.** `tests/event-simulation/product-form.test.ts` compares the event simulation
+with the exact rate of two full thread pools that share one store. Each full pool is a fixed
+population of requests. With exponential service times and one queue in order of arrival at each
+station, this network has a product form (Baskett, Chandy, Muntz and Palacios, 1975). So the rate
+of each caller is an exact sum over the states of the network.
+`tests/event-simulation/product-form.ts` does the sum.
 
-| Threads at `a` and `b` |        Exact rate | Referee, five seeds | Board, served | Board, answered |
-| ---------------------- | ----------------: | ------------------: | ------------: | --------------: |
-| 128 and 128            |         1,030 rps |               ±0.2% |        −0.07% |            −10% |
-| 32 and 128             | 412 and 1,648 rps |               ±0.2% |        −0.07% |            −10% |
-| 512 and 128            | 1,648 and 412 rps |               ±0.2% |        −0.07% |            −10% |
+| Threads at `a` and `b` |        Exact rate | Event simulation, five seeds | Board, served | Board, answered |
+| ---------------------- | ----------------: | ---------------------------: | ------------: | --------------: |
+| 128 and 128            |         1,030 rps |                        ±0.2% |        −0.07% |            −10% |
+| 32 and 128             | 412 and 1,648 rps |                        ±0.2% |        −0.07% |            −10% |
+| 512 and 128            | 1,648 and 412 rps |                        ±0.2% |        −0.07% |            −10% |
 
-The referee agrees with the exact rate within 0.2% in each case. With log-normal service times it
-agrees within 0.3%, so the shape of the service time does not move these rates.
+The event simulation agrees with the exact rate within 0.2% in each case. With log-normal service
+times it agrees within 0.3%, so the shape of the service time does not move these rates.
 
 The board serves 0.07% below the exact rate in each case, which is the margin that a ceiling
 keeps below a step. At 512 and 128 threads the shared wait is 285 ms against a limit of 299 ms

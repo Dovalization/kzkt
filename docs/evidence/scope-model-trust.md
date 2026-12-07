@@ -29,22 +29,22 @@ Each instrument is a script in `docs/evidence/testbeds/model-trust/`. Each print
 and none asserts. Each draw comes from a seeded generator, so a second run prints the same
 figures.
 
-| Script             | What it reads                                         | Command                                                             |
-| ------------------ | ----------------------------------------------------- | ------------------------------------------------------------------- |
-| `trace-probes.ts`  | The trace fixture of the demo, with times in ns       | `pnpm exec tsx docs/evidence/testbeds/model-trust/trace-probes.ts`  |
-| `referee.ts`       | 16 small designs, each simulated and each solved      | `pnpm exec tsx docs/evidence/testbeds/model-trust/referee.ts`       |
-| `steady-states.ts` | The load map of the solver, from two different starts | `pnpm exec tsx docs/evidence/testbeds/model-trust/steady-states.ts` |
+| Script                | What it reads                                         | Command                                                                |
+| --------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `trace-probes.ts`     | The trace fixture of the demo, with times in ns       | `pnpm exec tsx docs/evidence/testbeds/model-trust/trace-probes.ts`     |
+| `event-simulation.ts` | 16 small designs, each simulated and each solved      | `pnpm exec tsx docs/evidence/testbeds/model-trust/event-simulation.ts` |
+| `steady-states.ts`    | The load map of the solver, from two different starts | `pnpm exec tsx docs/evidence/testbeds/model-trust/steady-states.ts`    |
 
 **The trace fixture is one real system.** It is
 `tests/journeys/fixtures/otel-demo-traces.jsonl.gz`. It covers 32 seconds at 1.72 rps.
 `frontend-proxy` has 55 requests, and `frontend` has 48.
 
-**The referee is a simulation with a clock.** It is a test instrument, and it is not a part of
-the product. ADR-010 rules a simulation out as the solver. `tests/queueing-closed-form.test.ts`
-already uses a simulation of one node as its instrument, and the referee does the same for a
-small design.
+**The event simulation is a simulation with a clock.** It is a test instrument, and it is not a
+part of the product. ADR-010 rules a simulation out as the solver.
+`tests/queueing-closed-form.test.ts` already uses a simulation of one node as its instrument, and
+the event simulation does the same for a small design.
 
-The referee models a service as follows:
+The event simulation models a service as follows:
 
 - A service has parallel servers for its own work, and a thread pool for the requests that it
   holds.
@@ -54,14 +54,14 @@ The referee models a service as follows:
 - A caller that times out stops its wait. The target still does the work.
 - A retry starts at once, because the model has no backoff (`MODEL.md` §7).
 
-The referee takes its capacity figures from `resolveCapacity`, the function that the solver
-uses. So the two answers start from the same inputs.
+The event simulation takes its capacity figures from `resolveCapacity`, the function that the
+solver uses. So the two answers start from the same inputs.
 
-## The control: the referee agrees with the part that has a check
+## The control: the event simulation agrees with the part that has a check
 
-The congestion formula of one node already has a check (`MODEL.md` §2). The referee must agree
-with the solver there before its other figures mean anything. The table gives the difference
-of the board from the referee, for one App Server.
+The congestion formula of one node already has a check (`MODEL.md` §2). The event simulation must
+agree with the solver there before its other figures mean anything. The table gives the difference
+of the board from the event simulation, for one App Server.
 
 | Load, as a share of the rate | p50 | p99  |
 | ---------------------------- | --- | ---- |
@@ -70,7 +70,7 @@ of the board from the referee, for one App Server.
 | 90%                          | +2% | +10% |
 
 These figures are inside the error that `MODEL.md` §2.3 states. Four seeds move the p50 of the
-referee by 0.3% at most, and its p99 by 1.3% at most.
+event simulation by 0.3% at most, and its p99 by 1.3% at most.
 
 ## Three observations about the import
 
@@ -83,8 +83,8 @@ referee by 0.3% at most, and its p99 by 1.3% at most.
 - Cause: the import writes the call as a fan-out of 0.0833 that each request makes. The model
   computes the failure of a fan-out as `1 − (1 − r)^N`, and that is 1 when `r` is 1.
 - With the call as a share of 0.0833 and a fan-out of 1, the board gives 8.40% and 7.39%.
-- The referee agrees (`rare-call-dead`). It measures 10.0% where 1 request in 10 makes the
-  call. The board gives 100.0% for the fan-out, and 10.0% for the share.
+- The event simulation agrees (`rare-call-dead`). It measures 10.0% where 1 request in 10 makes
+  the call. The board gives 100.0% for the fan-out, and 10.0% for the share.
 
 **T2. The import takes the service time of each span, and not of each request.**
 
@@ -129,17 +129,18 @@ referee by 0.3% at most, and its p99 by 1.3% at most.
 
 - `MODEL.md` §3.4: a call adds its wait to a quantile `q` only when its reach is above `1 − q`.
   When it does, the model adds the same quantile `q` of the target.
-- Reproduction: `referee.ts`, `rare-call`. 1 request in 10 calls a slow service.
+- Reproduction: `event-simulation.ts`, `rare-call`. 1 request in 10 calls a slow service.
 
-| Figure | Referee | Board, the call as a fan-out | Board, the call as a share |
-| ------ | ------- | ---------------------------- | -------------------------- |
-| p50    | 13.0 ms | 52.0 ms (+301%)              | 12.0 ms (−8%)              |
-| p99    | 90.0 ms | 165 ms (+83%)                | 165 ms (+83%)              |
+| Figure | Event simulation | Board, the call as a fan-out | Board, the call as a share |
+| ------ | ---------------- | ---------------------------- | -------------------------- |
+| p50    | 13.0 ms          | 52.0 ms (+301%)              | 12.0 ms (−8%)              |
+| p99    | 90.0 ms          | 165 ms (+83%)                | 165 ms (+83%)              |
 
 - The p99 of all the requests is the p90 of the requests that make the call. The model adds the
   p99 of the target.
-- `referee.ts`, `cache`: an App Server, a cache that answers 85% itself, and an SQL Store. The
-  board gives a p99 of 81.0 ms, and the referee measures 49.3 ms (+64%). The p50 differs by −9%.
+- `event-simulation.ts`, `cache`: an App Server, a cache that answers 85% itself, and an SQL
+  Store. The board gives a p99 of 81.0 ms, and the event simulation measures 49.3 ms (+64%). The
+  p50 differs by −9%.
 - The model already moves a quantile in this way for a circuit breaker: `(q − f)/(1 − f)`
   (`MODEL.md` §3.4). `retry-wait.ts` already inverts a mixture.
 - §3.4 records that the reach gate is a step. It records no error for it.
@@ -157,7 +158,8 @@ referee by 0.3% at most, and its p99 by 1.3% at most.
 | `frontend`       | 0.54   | Some calls overlap. One route calls `product-catalog` 4 times |
 
 - For `recommendation`, own work plus the longest call gives 9.59 ms. The spans show 12.67 ms.
-- Reproduction: `referee.ts`. The table gives the difference of the board from the referee.
+- Reproduction: `event-simulation.ts`. The table gives the difference of the board from the event
+  simulation.
 
 | Design                                | p50  | p99  |
 | ------------------------------------- | ---- | ---- |
@@ -176,7 +178,7 @@ referee by 0.3% at most, and its p99 by 1.3% at most.
 
 **T6. A node adds its own quantile to the quantile of its wait.**
 
-- Reproduction: `referee.ts`, `chain`. Three App Servers in a chain, with one call each.
+- Reproduction: `event-simulation.ts`, `chain`. Three App Servers in a chain, with one call each.
 
 | Design                                             | p50  | p99  |
 | -------------------------------------------------- | ---- | ---- |
@@ -187,7 +189,7 @@ referee by 0.3% at most, and its p99 by 1.3% at most.
   sets that agreement to 0.8, and each node keeps its own p50 and p99.
 - The p99 is too high, which is the safe direction. The p50 is too low.
 - The error moves a failure figure. In `timeout-chain`, the first node stops its wait after
-  70 ms. The referee measures 1.06% of errors, and the board gives 3.12%.
+  70 ms. The event simulation measures 1.06% of errors, and the board gives 3.12%.
 - No part of a design says how much the work of a request agrees between nodes. A trace can
   measure it.
 
@@ -215,8 +217,8 @@ referee by 0.3% at most, and its p99 by 1.3% at most.
   its 3 attempts, and the SQL Store stays above its limit.
 - A retry budget of 0.1 removes the second state. In that range, the board shows the same
   figures for the two designs.
-- The second state is real in a system with a clock. In `referee.ts`, `stall`, the same design
-  runs at 2,000 rps, and the SQL Store starts no work from second 20 to second 22.
+- The second state is real in a system with a clock. In `event-simulation.ts`, `stall`, the same
+  design runs at 2,000 rps, and the SQL Store starts no work from second 20 to second 22.
 
 | Seconds  | No retry budget: answered | SQL Store offered | Retry budget 0.1: answered |
 | -------- | ------------------------- | ----------------- | -------------------------- |
@@ -247,14 +249,14 @@ referee by 0.3% at most, and its p99 by 1.3% at most.
 **T9. A full thread pool changes only the status. This is A3.**
 
 - `scope-product-audit.md` records it as A3, and Phase 56 holds its repair in its first pass.
-- The referee adds a measurement with a clock (`held-slots`). An App Server with 128 threads
-  calls a service that takes 1 s, at 500 rps.
+- The event simulation adds a measurement with a clock (`held-slots`). An App Server with 128
+  threads calls a service that takes 1 s, at 500 rps.
 
-| Figure   | Referee  | Board    |
-| -------- | -------- | -------- |
-| Answered | 114 rps  | 500 rps  |
-| Errors   | 76.8%    | 0.10%    |
-| p50      | 5,241 ms | 1,012 ms |
+| Figure   | Event simulation | Board    |
+| -------- | ---------------- | -------- |
+| Answered | 114 rps          | 500 rps  |
+| Errors   | 76.8%            | 0.10%    |
+| p50      | 5,241 ms         | 1,012 ms |
 
 - The repair makes the capacity of a node depend on the latency of the nodes that it calls.
   That is a new loop in the load map, and T7 is about such loops.
@@ -321,8 +323,8 @@ Two calls overlap when they share more than 1 ms.
 - A caller and the service that it calls give −0.09, from 5,434,715 pairs. That figure leans
   negative by construction. The own work of the caller is its time less the time of its calls.
   So an error in the time of a call moves the two apart.
-- The referee measured the chain of T6 at +51% at the p99 when the work is independent. So on
-  most real chains, the kept assumption of T6 errs high. That is the safe direction, and the
+- The event simulation measured the chain of T6 at +51% at the p99 when the work is independent.
+  So on most real chains, the kept assumption of T6 errs high. That is the safe direction, and the
   decision stays. If the decision opens again, a trace can measure the agreement.
 
 **What this source cannot show.** The release keeps 0.5% of the traces, and some traces lose
@@ -364,8 +366,8 @@ failure flag of the demo. The code of the demo shows what each flag does:
 
 **What this shows about the instruments.** A check of the model needs one of two instruments:
 
-- A controlled instrument, where each input is known. The referee is one. The server with a
-  known count of slots in `scope-queueing-discipline.md` is another.
+- A controlled instrument, where each input is known. The event simulation is one. The server with
+  a known count of slots in `scope-queueing-discipline.md` is another.
 - Production data at scale, where the structure is real. The call graphs of Alibaba are one.
 
 A demo on one machine is neither. It is too small to be real. Nobody knows its inputs, so it
@@ -380,8 +382,8 @@ and the backtest in `ROADMAP.md` wait for, for the reason above.
 - **One real system.** The fixture is 32 seconds of one demo. A second capture of the demo
   stopped early, and the section above gives the reason.
 - **No p99 from a real system.** No node of the fixture has 100 spans.
-- **The referee is also a model.** It has three assumptions. A target continues work that the
-  caller abandoned. A retry starts at once. A queue serves in order of arrival.
+- **The event simulation is also a model.** It has three assumptions. A target continues work that
+  the caller abandoned. A retry starts at once. A queue serves in order of arrival.
 - **Low load in the designs of T4 to T6.** Each target is at a third of its rate or less. So
   those errors come from how the model composes calls, and not from congestion.
 - **Not tested:** clients that wait for an answer before the next request, bursts of arrivals,
@@ -413,7 +415,7 @@ The product owner agreed each row on 2026-12-06. `ROADMAP.md` holds the sequence
 
 | Step | Work                                                                                 | Observations | Solver numbers move | Agreed place                                        |
 | ---- | ------------------------------------------------------------------------------------ | ------------ | ------------------- | --------------------------------------------------- |
-| 1    | The referee becomes a test, with an error table in `MODEL.md`                        | each         | No                  | Phase 57.5, before Phase 56                         |
+| 1    | The event simulation becomes a test, with an error table in `MODEL.md`               | each         | No                  | Phase 57.5, before Phase 56                         |
 | 2    | The import takes the own work of a request                                           | T2           | No                  | Phase 57.5                                          |
 | 3    | The import writes the share and the fan-out of a call apart, and marks a sequence    | T1, T5       | No                  | The number pass of Phase 56, with step 5            |
 | 4    | An observed figure holds its count of requests, and the inspector shows the interval | T3           | No                  | Phase 57.5. A format addition, in `@6`              |

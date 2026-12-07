@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { ERROR_FIGURES, measureErrorRows } from "./error-rows";
 import { REGIMES } from "./regimes";
-import { REFEREE_SEED } from "./simulate";
+import { EVENT_SIMULATION_SEED } from "./simulate";
 
 import type { ErrorFigure, ErrorRow } from "./error-rows";
 import type { RegimeSubject } from "./regimes";
@@ -16,7 +16,7 @@ import type { RegimeSubject } from "./regimes";
  */
 
 const MODEL_PATH = fileURLToPath(new URL("../../docs/reference/MODEL.md", import.meta.url));
-export const ERROR_TABLE_HEADING = "## 9. What the referee measures";
+export const ERROR_TABLE_HEADING = "## 9. What the event simulation measures";
 const NOT_COMPARABLE = "—";
 /** The longest design runs for 16 simulated minutes, which takes a few seconds. */
 const DESIGN_TIMEOUT_MS = 30_000;
@@ -102,7 +102,7 @@ export const testRegimesOf = (subject: RegimeSubject): void => {
       `${regime.name} matches its rows in MODEL.md §9`,
       () => {
         const table = readErrorTable();
-        measureErrorRows(regime, REFEREE_SEED).forEach((measured) => {
+        measureErrorRows(regime, EVENT_SIMULATION_SEED).forEach((measured) => {
           const stated = table.get(measured.design);
           if (!stated) throw new Error(`MODEL.md §9 has no row for ${measured.design}`);
           ERROR_FIGURES.forEach((figure) => expectFigureToMatch(measured, stated, figure));

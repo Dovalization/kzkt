@@ -1,7 +1,7 @@
 // Where would a ceiling from the thread pool bind, and by how much? The solver already counts the
 // requests that a node holds, and compares the count with `concurrency × replicas`. Today the
 // result is a status only. This probe reads the same count from the unchanged solver, and runs
-// the referee beside three closed forms. Nothing asserts.
+// the event simulation beside three closed forms. Nothing asserts.
 //
 //   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/census.ts
 //
@@ -28,11 +28,15 @@ import { toMean } from "kzkt/simulation/solver/lognormal";
 import { scaledReplicas } from "kzkt/simulation/solver/node";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
-import { solveOnBoard } from "../../../../tests/referee/board";
-import { refereeComponents, REGIMES, toNode } from "../../../../tests/referee/regimes";
-import { REFEREE_SEED, simulate } from "../../../../tests/referee/simulate";
+import { solveOnBoard } from "../../../../tests/event-simulation/board";
+import {
+  eventSimulationComponents,
+  REGIMES,
+  toNode,
+} from "../../../../tests/event-simulation/regimes";
+import { EVENT_SIMULATION_SEED, simulate } from "../../../../tests/event-simulation/simulate";
 
-import type { Regime } from "../../../../tests/referee/regimes";
+import type { Regime } from "../../../../tests/event-simulation/regimes";
 import type { Design } from "kzkt/design/design";
 import type { SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -214,16 +218,18 @@ console.log(
   `   The first rung with a node above its threads: ${[...census.firstRung].map(([name, rung]) => `${name.replace(/^(scenario|audit): /, "")} ${String(rung)}x`).join(", ")}.`,
 );
 
-// ── Part 3: the closed form beside the referee ──────────────────────────────────────────────
+// ── Part 3: the closed form beside the event simulation ─────────────────────────────────────
 
-console.log("\n3. The referee designs where a service holds more requests than its threads.");
+console.log(
+  "\n3. The event simulation designs where a service holds more requests than its threads.",
+);
 console.log("   'ceiling' is the closed form: the threads over the mean hold, and a full queue in");
 console.log("   front of the threads that drains at that rate.\n");
 REGIMES.forEach((regime) => {
   const entryService = regime.services[0];
   if (!entryService) return;
   const state = solveOnBoard(regime, "share")[entryService.id];
-  const capacity = refereeComponents.get(toNode(entryService).component)?.capacity;
+  const capacity = eventSimulationComponents.get(toNode(entryService).component)?.capacity;
   if (!state || !capacity?.concurrency) return;
   const threads =
     (entryService.params?.["concurrency"] ?? capacity.concurrency) * entryService.replicas;
@@ -231,7 +237,7 @@ REGIMES.forEach((regime) => {
   const held = (state.servedRps * holdMs) / 1000;
   if (held <= threads) return;
 
-  const measured = simulate(regime, REFEREE_SEED).get(entryService.id);
+  const measured = simulate(regime, EVENT_SIMULATION_SEED).get(entryService.id);
   if (!measured) return;
   const ceilingRps = threads / (holdMs / 1000);
   const queueWaitMs = (((capacity.queueDepth ?? 0) * entryService.replicas) / ceilingRps) * 1000;
@@ -250,10 +256,10 @@ REGIMES.forEach((regime) => {
   console.log(
     `   ${regime.name}: ${entryService.id} holds ${held.toFixed(0)} requests on ${String(threads)} threads, each for ${holdMs.toFixed(0)} ms.`,
   );
-  console.log("     figure            referee       board     ceiling");
-  rows.forEach(([name, referee, board, ceiling]) => {
+  console.log("     figure         event simulation       board     ceiling");
+  rows.forEach(([name, eventSimulation, board, ceiling]) => {
     console.log(
-      `     ${name.padEnd(14)} ${pad(referee.toPrecision(4), 10)} ${pad(board.toPrecision(4), 11)} ${pad(ceiling.toPrecision(4), 11)}`,
+      `     ${name.padEnd(14)} ${pad(eventSimulation.toPrecision(4), 16)} ${pad(board.toPrecision(4), 11)} ${pad(ceiling.toPrecision(4), 11)}`,
     );
   });
 });
@@ -293,13 +299,13 @@ console.log("   full, so api answers at that rate, and a request is in api for i
 console.log("   (queue and threads) over that rate.\n");
 [1500, 1900, 2100, 2400, 2800].forEach((rps) => {
   const regime = backPressure(rps);
-  const measured = simulate(regime, REFEREE_SEED);
+  const measured = simulate(regime, EVENT_SIMULATION_SEED);
   const board = solveOnBoard(regime, "share");
-  const refereeCaller = measured.get(CALLER.id);
-  const refereeCallee = measured.get(CALLEE.id);
+  const eventSimulationCaller = measured.get(CALLER.id);
+  const eventSimulationCallee = measured.get(CALLEE.id);
   const boardCaller = board[CALLER.id];
   const boardCallee = board[CALLEE.id];
-  if (!refereeCaller || !refereeCallee || !boardCaller || !boardCallee) return;
+  if (!eventSimulationCaller || !eventSimulationCallee || !boardCaller || !boardCallee) return;
 
   const line = (
     source: string,
@@ -309,10 +315,10 @@ console.log("   (queue and threads) over that rate.\n");
     calleeOfferedRps: number,
     calleeErrorRate: number,
   ): string =>
-    `${source.padEnd(12)} api answers ${pad(answeredRps.toFixed(0), 4)} rps, ${pad((errorRate * 100).toFixed(1), 4)}% errors, p50 ${pad(p50Ms.toFixed(0), 3)} ms. index is offered ${pad(calleeOfferedRps.toFixed(0), 4)} rps and refuses ${(calleeErrorRate * 100).toFixed(1)}%.`;
+    `${source.padEnd(16)} api answers ${pad(answeredRps.toFixed(0), 4)} rps, ${pad((errorRate * 100).toFixed(1), 4)}% errors, p50 ${pad(p50Ms.toFixed(0), 3)} ms. index is offered ${pad(calleeOfferedRps.toFixed(0), 4)} rps and refuses ${(calleeErrorRate * 100).toFixed(1)}%.`;
 
   console.log(
-    `   ${pad(rps, 4)} rps  ${line("referee", refereeCaller.answeredRps, refereeCaller.errorRate, refereeCaller.p50Ms, refereeCallee.offeredRps, refereeCallee.errorRate)}`,
+    `   ${pad(rps, 4)} rps  ${line("event simulation", eventSimulationCaller.answeredRps, eventSimulationCaller.errorRate, eventSimulationCaller.p50Ms, eventSimulationCallee.offeredRps, eventSimulationCallee.errorRate)}`,
   );
   console.log(
     `             ${line("board", boardCaller.offeredRps * (1 - boardCaller.errorRate), boardCaller.errorRate, boardCaller.latencyP50Ms, boardCallee.offeredRps, boardCallee.errorRate)}`,
@@ -328,7 +334,7 @@ console.log("   (queue and threads) over that rate.\n");
 console.log("\n5. One component with one replica, offered 120% of its rate. No calls.");
 console.log("   'places' is the closed form: the queue and the threads, over the rate.\n");
 console.log(
-  "   component             offered   referee: answers     p50     board: answers     p50     places: p50",
+  "   component             offered   event simulation: answers     p50     board: answers     p50     places: p50",
 );
 ["compute.app_server", "storage.sql", "storage.search", "storage.nosql"].forEach((componentId) => {
   const capacity = components.get(componentId)?.capacity;
@@ -345,12 +351,12 @@ console.log(
     seconds: 60,
     warmUpSeconds: 20,
   };
-  const measured = simulate(regime, REFEREE_SEED).get("only");
+  const measured = simulate(regime, EVENT_SIMULATION_SEED).get("only");
   const board = solveOnBoard(regime, "share")["only"];
   if (!measured || !board) return;
   const placesMs =
     (((capacity.queueDepth ?? 0) + (capacity.concurrency ?? 0)) / capacity.rpsPerReplica) * 1000;
   console.log(
-    `   ${componentId.padEnd(20)} ${pad(rps.toFixed(0), 8)} ${pad(measured.answeredRps.toFixed(0), 17)} ${pad(measured.p50Ms.toFixed(0), 5)} ms ${pad((board.offeredRps * (1 - board.errorRate)).toFixed(0), 15)} ${pad(board.latencyP50Ms.toFixed(0), 5)} ms ${pad(placesMs.toFixed(0), 11)} ms`,
+    `   ${componentId.padEnd(20)} ${pad(rps.toFixed(0), 8)} ${pad(measured.answeredRps.toFixed(0), 26)} ${pad(measured.p50Ms.toFixed(0), 5)} ms ${pad((board.offeredRps * (1 - board.errorRate)).toFixed(0), 15)} ${pad(board.latencyP50Ms.toFixed(0), 5)} ms ${pad(placesMs.toFixed(0), 11)} ms`,
   );
 });

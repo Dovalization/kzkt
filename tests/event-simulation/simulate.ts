@@ -1,11 +1,11 @@
 import { resolveCapacity } from "kzkt/simulation/solver";
 
-import { refereeComponents, regimeEntries, toNode } from "./regimes";
+import { eventSimulationComponents, regimeEntries, toNode } from "./regimes";
 
 import type { CallSpec, Regime, ServiceSpec } from "./regimes";
 
 /**
- * The referee: a seeded simulation with a clock, of the designs in
+ * The event simulation: a seeded simulation with a clock, of the designs in
  * `regimes.ts`. It is a test instrument and never answers for the solver
  * (ADR-010). `tests/queueing-closed-form.test.ts` does the same for one node.
  *
@@ -20,7 +20,7 @@ import type { CallSpec, Regime, ServiceSpec } from "./regimes";
  * answers: `checkOperationalLaws`.
  */
 
-export const REFEREE_SEED = 20261206;
+export const EVENT_SIMULATION_SEED = 20261206;
 
 const STANDARD_NORMAL_P99 = 2.3263478740408408;
 const MS_PER_SECOND = 1000;
@@ -115,7 +115,7 @@ const createRandom = (seed: number): (() => number) => {
 /**
  * What the operational laws compare for one service in one run. Denning and
  * Buzen: each law holds exactly for any run of any system, so a break is a
- * defect in how the referee counts, and never a property of the design.
+ * defect in how the event simulation counts, and never a property of the design.
  */
 export interface OperationalCounts {
   arrivals: number;
@@ -151,11 +151,11 @@ export const checkOperationalLaws = (serviceId: string, counts: OperationalCount
     );
 };
 
-/** What the registry and the params of a service resolve to, for the referee. */
+/** What the registry and the params of a service resolve to, for the event simulation. */
 export const serviceShape = (service: ServiceSpec) => {
   const capacity = resolveCapacity(
     toNode({ ...service, isDead: false }),
-    refereeComponents.get(service.component),
+    eventSimulationComponents.get(service.component),
   );
   const { p50, p99 } = capacity.serviceTimeMs;
   const logSpread = p99 > p50 ? Math.log(p99 / p50) / STANDARD_NORMAL_P99 : 0;

@@ -1,7 +1,7 @@
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
-import { isRareCall, refereeComponents, regimeEntries, toNode } from "./regimes";
+import { eventSimulationComponents, isRareCall, regimeEntries, toNode } from "./regimes";
 
 import type { CallSpec, Regime, ServiceSpec } from "./regimes";
 import type { Design, Edge } from "kzkt/design/design";
@@ -67,7 +67,7 @@ export const solveOnBoard = (
     {
       design: toDesign(regime, rareCallForm),
       workload: { ...createDefaultWorkload("client"), rps: regime.rps },
-      registryVersion: "referee",
+      registryVersion: "event-simulation",
     },
-    { components: refereeComponents },
+    { components: eventSimulationComponents },
   ).nodes;

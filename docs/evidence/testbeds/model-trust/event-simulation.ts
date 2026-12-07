@@ -1,30 +1,30 @@
-// The referee's report: each design, simulated and solved, side by side. Nothing asserts.
+// The event simulation's report: each design, simulated and solved, side by side. Nothing asserts.
 //
-//   pnpm exec tsx docs/evidence/testbeds/model-trust/referee.ts            each regime
-//   pnpm exec tsx docs/evidence/testbeds/model-trust/referee.ts stall      one regime, by name
-//   pnpm exec tsx docs/evidence/testbeds/model-trust/referee.ts chain 7    another seed
+//   pnpm exec tsx docs/evidence/testbeds/model-trust/event-simulation.ts          each regime
+//   pnpm exec tsx docs/evidence/testbeds/model-trust/event-simulation.ts stall    a regime by name
+//   pnpm exec tsx docs/evidence/testbeds/model-trust/event-simulation.ts chain 7  another seed
 //
 // `scope-model-trust.md` holds the results. The simulation and the designs moved into
-// `tests/referee/` at Phase 57.5, where the test suite holds their error in `MODEL.md` §9. This
-// file prints the detail that the table leaves out: each service's offered rate, both ways of
+// `tests/event-simulation/` at Phase 57.5, where the test suite holds their error in `MODEL.md` §9.
+// This file prints the detail that the table leaves out: each service's offered rate, both ways of
 // stating a rare call, and the timeline of a stall.
-import { solveOnBoard } from "../../../../tests/referee/board";
-import { hasRareCall, REGIMES } from "../../../../tests/referee/regimes";
-import { REFEREE_SEED, simulate } from "../../../../tests/referee/simulate";
+import { solveOnBoard } from "../../../../tests/event-simulation/board";
+import { hasRareCall, REGIMES } from "../../../../tests/event-simulation/regimes";
+import { EVENT_SIMULATION_SEED, simulate } from "../../../../tests/event-simulation/simulate";
 
 import type { NodeState } from "kzkt/simulation/output";
 
 const figure = (value: number): string =>
   value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2);
 const percent = (value: number): string => `${(value * 100).toFixed(value < 0.1 ? 2 : 1)}%`;
-const difference = (boardValue: number, referee: number): string => {
-  if (referee === 0) return boardValue === 0 ? "0%" : "n/a";
-  const rounded = Math.round((boardValue / referee - 1) * 100);
+const difference = (boardValue: number, eventSimulationValue: number): string => {
+  if (eventSimulationValue === 0) return boardValue === 0 ? "0%" : "n/a";
+  const rounded = Math.round((boardValue / eventSimulationValue - 1) * 100);
   return `${rounded > 0 ? "+" : ""}${String(rounded)}%`;
 };
 
 const only = process.argv[2];
-const seed = Number(process.argv[3] ?? REFEREE_SEED);
+const seed = Number(process.argv[3] ?? EVENT_SIMULATION_SEED);
 REGIMES.filter((regime) => only === undefined || regime.name.startsWith(only)).forEach((regime) => {
   const measured = simulate(regime, seed);
   const boards: [string, Readonly<Record<string, NodeState>>][] = hasRareCall(regime)
@@ -36,39 +36,39 @@ REGIMES.filter((regime) => only === undefined || regime.name.startsWith(only)).f
 
   console.log(`\n${regime.name}: ${regime.about} ${String(regime.rps)} rps.`);
   regime.services.forEach((spec, index) => {
-    const referee = measured.get(spec.id);
-    if (!referee) return;
+    const eventSimulation = measured.get(spec.id);
+    if (!eventSimulation) return;
     // The entry answers the question. The other services show where the load went.
     const isEntry = index === 0;
     const cells = (
       name: string,
-      refereeValue: number,
+      eventSimulationValue: number,
       read: (state: NodeState) => number,
       show: (value: number) => string,
     ): string =>
-      `  ${spec.id.padEnd(6)} ${name.padEnd(8)} referee ${show(refereeValue).padStart(8)}` +
+      `  ${spec.id.padEnd(6)} ${name.padEnd(8)} event simulation ${show(eventSimulationValue).padStart(8)}` +
       boards
         .map(([label, states]) => {
           const state = states[spec.id];
           return state
-            ? `   ${label} ${show(read(state)).padStart(8)} (${difference(read(state), refereeValue)})`
+            ? `   ${label} ${show(read(state)).padStart(8)} (${difference(read(state), eventSimulationValue)})`
             : "";
         })
         .join("");
 
-    console.log(cells("offered", referee.offeredRps, (state) => state.offeredRps, figure));
+    console.log(cells("offered", eventSimulation.offeredRps, (state) => state.offeredRps, figure));
     if (!isEntry) return;
     console.log(
       cells(
         "answered",
-        referee.answeredRps,
+        eventSimulation.answeredRps,
         (state) => state.offeredRps * (1 - state.errorRate),
         figure,
       ),
     );
-    console.log(cells("errors", referee.errorRate, (state) => state.errorRate, percent));
-    console.log(cells("p50 ms", referee.p50Ms, (state) => state.latencyP50Ms, figure));
-    console.log(cells("p99 ms", referee.p99Ms, (state) => state.latencyMs, figure));
+    console.log(cells("errors", eventSimulation.errorRate, (state) => state.errorRate, percent));
+    console.log(cells("p50 ms", eventSimulation.p50Ms, (state) => state.latencyP50Ms, figure));
+    console.log(cells("p99 ms", eventSimulation.p99Ms, (state) => state.latencyMs, figure));
   });
 
   if (regime.stall) {

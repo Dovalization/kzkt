@@ -595,7 +595,7 @@ Scope read in full: MODEL.md (848 lines), STE-TERMS.md (163), strategic-ddd.md (
   - objective (S:67): a p99, an error rate and so on. "JOURNEYS.md calls it a target".
   - partition (S:71): a part of an event stream. "The key-value store uses the word for a shard".
   - provenance (S:77): a default, an estimate, a vendor claim or a measurement.
-  - referee (S:82).
+  - event simulation (S:82).
   - request type (S:84): "MODEL.md calls it a segment".
   - retry budget (S:85): a fraction of the load with no retries.
   - rule (S:88): a check in the registry.

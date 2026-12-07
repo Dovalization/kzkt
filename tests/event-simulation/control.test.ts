@@ -7,7 +7,7 @@ import { REGIMES } from "./regimes";
 const STATED_P50_ERROR_PERCENT = 8;
 const STATED_P99_ERROR_PERCENT = 24;
 
-describe("the referee, on the control: one app server at 50%, 80% and 90% of its rate", () => {
+describe("the event simulation, on the control: one app server at 50%, 80% and 90% of its rate", () => {
   testRegimesOf("control");
 
   it("holds the error of the control within the error that MODEL.md §2.3 states", () => {

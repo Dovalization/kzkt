@@ -5,8 +5,8 @@
 //   pnpm exec tsx docs/evidence/testbeds/model-trust/steady-states.ts
 //
 // `scope-model-trust.md` holds the results. `MODEL.md` §4 says that nothing rules out a second
-// fixed point. This probe finds one. `referee.ts` shows the same design in a simulation with a
-// clock: after a stall of 2 seconds, it does not recover.
+// fixed point. This probe finds one. `event-simulation.ts` shows the same design in a simulation
+// with a clock: after a stall of 2 seconds, it does not recover.
 import { readFileSync } from "node:fs";
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";

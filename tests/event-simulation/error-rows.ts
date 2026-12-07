@@ -6,15 +6,15 @@ import type { RareCallForm } from "./board";
 import type { Regime } from "./regimes";
 
 /**
- * The error of the board against the referee, at each entry of one design: the
+ * The error of the board against the event simulation, at each entry of one design: the
  * figures that `docs/reference/MODEL.md` §9 holds, one row for each entry and
  * each way the design states its calls.
  */
 export interface ErrorRow {
   design: string;
-  /** The board's answered rate against the referee's, in percent. */
+  /** The board's answered rate against the event simulation's, in percent. */
   answeredPercent: number | undefined;
-  /** The board's error rate less the referee's, in percentage points. */
+  /** The board's error rate less the event simulation's, in percentage points. */
   errorPoints: number | undefined;
   p50Percent: number | undefined;
   p99Percent: number | undefined;
@@ -50,9 +50,9 @@ export const errorRowNamesOf = (regime: Regime): string[] =>
     entryIdsOf(regime).map((entryId) => rowNameOf(regime, form, entryId)),
   );
 
-/** Undefined where the referee measured nothing to compare with. */
-const percentDifference = (boardValue: number, refereeValue: number): number | undefined =>
-  refereeValue === 0 ? undefined : (boardValue / refereeValue - 1) * 100;
+/** Undefined where the event simulation measured nothing to compare with. */
+const percentDifference = (boardValue: number, eventSimulationValue: number): number | undefined =>
+  eventSimulationValue === 0 ? undefined : (boardValue / eventSimulationValue - 1) * 100;
 
 export const measureErrorRows = (regime: Regime, seed: number): ErrorRow[] => {
   const measuredById = simulate(regime, seed);

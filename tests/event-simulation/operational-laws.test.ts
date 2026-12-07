@@ -13,7 +13,7 @@ const consistent: OperationalCounts = {
   requestTimeMs: 52_000,
 };
 
-describe("the operational laws that each referee run checks", () => {
+describe("the operational laws that each run of the event simulation checks", () => {
   it("accept counts that keep all three", () => {
     expect(() => checkOperationalLaws("a", consistent)).not.toThrow();
   });

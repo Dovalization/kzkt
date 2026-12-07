@@ -16,8 +16,8 @@ The product audit found settings that say more than the model does
 made six solver changes of them, in two passes. On 2026-12-06 the product owner added the
 observations of `docs/evidence/scope-model-trust.md` to the phase.
 
-Phase 57.5 closed on the same day. It gave each sign-off its instrument: the referee, and the
-error table in `MODEL.md` §9. So this phase is the next one in `ROADMAP.md`.
+Phase 57.5 closed on the same day. It gave each sign-off its instrument: the event simulation, and
+the error table in `MODEL.md` §9. So this phase is the next one in `ROADMAP.md`.
 
 ## What the phase holds
 
@@ -39,7 +39,7 @@ A chain keeps adding the quantiles of its nodes (T6). `MODEL.md` §7 already sta
 57.5.
 
 Item 20 of `MODEL.md` §8 came from step 2. The board reads the wait on parallel calls as the wait
-on the slowest call. A full thread pool then answers 26% more than the referee.
+on the slowest call. A full thread pool then answers 26% more than the event simulation.
 
 This record plans the first pass. The second pass gets its own investigation and its own decisions
 in this file, when it starts.
@@ -56,7 +56,7 @@ in this file, when it starts.
 ## What the investigation found, before the first change
 
 The probe is `docs/evidence/testbeds/concurrency-ceiling/census.ts`. It reads the unchanged
-solver, and it runs the referee beside three closed forms. It asserts nothing.
+solver, and it runs the event simulation beside three closed forms. It asserts nothing.
 
 **The model already counts the requests that a node holds.** `inFlightAcrossSegments` in
 `node-state.ts` multiplies the served rate by the mean latency, which is Little's law (`MODEL.md`
@@ -114,43 +114,45 @@ them, the node holds more requests in its threads than it has threads. The ratio
 more solved nodes, the count is above the thread pool only because the latency holds the wait of a
 full queue. Each of the 58 is a node above its own rate. The registry note of the App Server says
 that its queue is the socket accept queue: a request waits there before a worker takes it. The
-referee has the queue in front of the thread pool too. So the hold of the ceiling does not include
-the wait in the queue.
+event simulation has the queue in front of the thread pool too. So the hold of the ceiling does
+not include the wait in the queue.
 
-**A full thread pool behind a slow call: a closed form agrees with the referee.** `held-slots` is
-an App Server with 128 threads that calls a service that takes 1 s, at 500 rps. The closed form is
-the thread pool over the mean hold, and a full queue in front that drains at that rate.
+**A full thread pool behind a slow call: a closed form agrees with the event simulation.**
+`held-slots` is an App Server with 128 threads that calls a service that takes 1 s, at 500 rps.
+The closed form is the thread pool over the mean hold, and a full queue in front that drains at
+that rate.
 
-| Figure   | Referee   | Board today | Closed form |
-| -------- | --------- | ----------- | ----------- |
-| Answered | 113.8 rps | 499.5 rps   | 120.7 rps   |
-| Errors   | 76.80%    | 0.10%       | 75.86%      |
-| p50      | 5,241 ms  | 1,012 ms    | 5,249 ms    |
-| p99      | 6,233 ms  | 2,045 ms    | 6,282 ms    |
+| Figure   | Event simulation | Board today | Closed form |
+| -------- | ---------------- | ----------- | ----------- |
+| Answered | 113.8 rps        | 499.5 rps   | 120.7 rps   |
+| Errors   | 76.80%           | 0.10%       | 75.86%      |
+| p50      | 5,241 ms         | 1,012 ms    | 5,249 ms    |
+| p99      | 6,233 ms         | 2,045 ms    | 6,282 ms    |
 
-The closed form is 6% above the referee on the answered rate, and the referee causes most of that
-difference. The referee counts an answer only when the request arrives in the measured 90 s and
-its answer comes before the run ends. At the end of the run, the 640 places of the App Server are
-full. Those 640 requests are 5.9% of the 10,242 answers and the 640 together.
+The closed form is 6% above the event simulation on the answered rate, and the event simulation
+causes most of that difference. The event simulation counts an answer only when the request
+arrives in the measured 90 s and its answer comes before the run ends. At the end of the run, the
+640 places of the App Server are full. Those 640 requests are 5.9% of the 10,242 answers and the
+640 together.
 
 **A caller in front of a store at its rate: the caller refuses, and the store refuses nothing.**
 One App Server calls one Search Index, which serves 2,000 rps. The call has no timeout and no
 retry. The table is for 2,400 rps at the entry. The probe also ran 2,100 rps and 2,800 rps, and
 the differences are the same size.
 
-| Figure                 | Referee   | Board today | Closed form |
-| ---------------------- | --------- | ----------- | ----------- |
-| The App Server answers | 1,963 rps | 1,799 rps   | 2,000 rps   |
-| Errors at the entry    | 18.0%     | 25.1%       | 16.7%       |
-| p50 at the entry       | 318 ms    | 539 ms      | 320 ms      |
-| The store is offered   | 1,979 rps | 2,400 rps   | 2,000 rps   |
-| The store refuses      | 0.0%      | 25.0%       | 0.0%        |
+| Figure                 | Event simulation | Board today | Closed form |
+| ---------------------- | ---------------- | ----------- | ----------- |
+| The App Server answers | 1,963 rps        | 1,799 rps   | 2,000 rps   |
+| Errors at the entry    | 18.0%            | 25.1%       | 16.7%       |
+| p50 at the entry       | 318 ms           | 539 ms      | 320 ms      |
+| The store is offered   | 1,979 rps        | 2,400 rps   | 2,000 rps   |
+| The store refuses      | 0.0%             | 25.0%       | 0.0%        |
 
-- In the referee, the 128 threads of the App Server all wait on the store. A new request waits in
-  the queue of the App Server, and the App Server refuses it when that queue is full. The store
-  gets only what 128 threads can send, so the queue of the store does not fill.
+- In the event simulation, the 128 threads of the App Server all wait on the store. A new request
+  waits in the queue of the App Server, and the App Server refuses it when that queue is full. The
+  store gets only what 128 threads can send, so the queue of the store does not fill.
 - The board of today sends each request to the store. The store refuses 25.0%, and its full queue
-  adds 512 ms. The p50 at the entry is then 70% above the referee.
+  adds 512 ms. The p50 at the entry is then 70% above the event simulation.
 - The closed form holds the store at its rate. The thread pool of the App Server is full, so the
   App Server answers at that rate. A request is in the App Server for its 640 places over that
   rate.
@@ -163,22 +165,22 @@ the rate is known, and the law gives the hold.
 **A node above its own rate: its thread pool fills too, and the board does not count that wait.**
 The probe offered one component 120% of its rate, with no calls.
 
-| Component    | Referee: answered | Referee: p50 | Board: answered | Board: p50 | Places over the rate |
-| ------------ | ----------------- | ------------ | --------------- | ---------- | -------------------- |
-| App Server   | 2,957 rps         | 212 ms       | 2,849 rps       | 183 ms     | 213 ms               |
-| SQL Store    | 3,970 rps         | 159 ms       | 3,600 rps       | 134 ms     | 160 ms               |
-| Search Index | 1,946 rps         | 578 ms       | 1,800 rps       | 527 ms     | 576 ms               |
-| NoSQL Store  | 11,856 rps        | 107 ms       | 10,799 rps      | 88 ms      | 107 ms               |
+| Component    | Event simulation: answered | Event simulation: p50 | Board: answered | Board: p50 | Places over the rate |
+| ------------ | -------------------------- | --------------------- | --------------- | ---------- | -------------------- |
+| App Server   | 2,957 rps                  | 212 ms                | 2,849 rps       | 183 ms     | 213 ms               |
+| SQL Store    | 3,970 rps                  | 159 ms                | 3,600 rps       | 134 ms     | 160 ms               |
+| Search Index | 1,946 rps                  | 578 ms                | 1,800 rps       | 527 ms     | 576 ms               |
+| NoSQL Store  | 11,856 rps                 | 107 ms                | 10,799 rps      | 88 ms      | 107 ms               |
 
-- The p50 of the board is 9% to 18% below the referee. That is the direction that is not safe. The
-  board adds the wait of the queue to the own work. In the referee, the requests that wait for a
-  server also fill the thread pool.
+- The p50 of the board is 9% to 18% below the event simulation. That is the direction that is not
+  safe. The board adds the wait of the queue to the own work. In the event simulation, the
+  requests that wait for a server also fill the thread pool.
 - `MODEL.md` §7 has this limitation as "`queueDepth` is read as two different queues", and nothing
   measured it until now.
-- The places over the rate agree with the referee within 1%.
-- The answered rate of the board is 4% to 9% below the referee. That difference is the shed
-  threshold (`MODEL.md` §2.4): the board refuses above 90% to 95% of the rate, and the referee has
-  no shed threshold.
+- The places over the rate agree with the event simulation within 1%.
+- The answered rate of the board is 4% to 9% below the event simulation. That difference is the
+  shed threshold (`MODEL.md` §2.4): the board refuses above 90% to 95% of the rate, and the event
+  simulation has no shed threshold.
 
 **The ceiling does not remove the second steady state of T7.** In the storm of the `stall` design,
 each request of the App Server makes 3 attempts of 40 ms and does 14 ms of own work. So a request
@@ -202,20 +204,21 @@ The investigation did not build the ceiling. So this paragraph is a reading of t
 design, and not a measurement. The review of 2026-09-14 named the risk: "the solve must still
 converge".
 
-**The referee has three defects, and one of them moves a row of today.**
+**The event simulation has three defects, and one of them moves a row of today.**
 
 - `error-rows.ts` computes the answered rate of the board as the served rate times the share with
   no error. The error share already holds each refusal, so the formula counts an entry that
   refuses two times. For the App Server at 3,600 rps it gives 2,255 rps, and the board answers
   2,849 rps. No entry in the table refuses today. With the ceiling, the entry of `held-slots`
   does.
-- The referee gives a fleet one queue of `queueDepth` places. The board gives a fleet `queueDepth`
-  places for each replica. Three designs in the table have a fleet, and step 1 checks that none of
-  them fills its queue.
-- The referee counts an answer by the arrival of its request, as the `held-slots` paragraph above
-  shows. A count by the time of the answer gives 120.9 rps. The row of `held-slots` then moves
-  from +339% to approximately +313% on the answered rate, and by approximately 1.1 points on the
-  errors. No other design in the table has a latency that is long against its run.
+- The event simulation gives a fleet one queue of `queueDepth` places. The board gives a fleet
+  `queueDepth` places for each replica. Three designs in the table have a fleet, and step 1 checks
+  that none of them fills its queue.
+- The event simulation counts an answer by the arrival of its request, as the `held-slots`
+  paragraph above shows. A count by the time of the answer gives 120.9 rps. The row of
+  `held-slots` then moves from +339% to approximately +313% on the answered rate, and by
+  approximately 1.1 points on the errors. No other design in the table has a latency that is long
+  against its run.
 
 ## Decisions
 
@@ -224,7 +227,7 @@ component. The three decisions below say how. Each one changes numbers, so each 
 product owner.
 
 **Decided on 2026-12-06: option A of each decision.** The product owner also named the two new
-designs of the referee: `back-pressure` and `over-rate`.
+designs of the event simulation: `back-pressure` and `over-rate`.
 
 ### Decision 1: one law for each node that refuses
 
@@ -255,14 +258,14 @@ Two results come from either option, and the product owner sees them before the 
 
 - **Option A, recommended: a thread pool is full at 100% of its threads.** `shedAbove` keeps its
   one meaning: the share of its rate where a component starts to refuse. For `held-slots`, the
-  closed form at 100% gives 120.7 rps. The referee gives 120.9 rps when the 640 requests in its
-  places count.
+  closed form at 100% gives 120.7 rps. The event simulation gives 120.9 rps when the 640 requests
+  in its places count.
 - **Option B: `shedAbove` also applies to the thread pool.** One rule covers the two limits. An
   App Server then answers 5% less from a full thread pool, which is 114.7 rps for `held-slots`.
 
-With either option, the board answers 4% to 9% less than the referee at a node above its rate.
-That is the stated choice of `MODEL.md` §2.4, and it stays. `MODEL.md` §9.1 gets it as an
-assumption of the referee, so each sign-off reads the answered rate with it.
+With either option, the board answers 4% to 9% less than the event simulation at a node above its
+rate. That is the stated choice of `MODEL.md` §2.4, and it stays. `MODEL.md` §9.1 gets it as an
+assumption of the event simulation, so each sign-off reads the answered rate with it.
 
 ### Decision 3: `queueing` keeps its one cause
 
@@ -335,11 +338,12 @@ release between them, because step 2 makes the rule `solve.retry-storm` quieter.
 ## Steps of the first pass
 
 0. ~~**This record.**~~ Done on 2026-12-06, when the product owner took decisions 1 to 3.
-1. ~~**The referee, before the solver.**~~ Done on 2026-12-06. The three defects go, and the row
-   of `held-slots` moves with the third. Two designs join the table, each with its errors of
-   today. They are `back-pressure`, the caller in front of a store at its rate, and `over-rate`,
-   one App Server above its rate. `MODEL.md` §7 names the second design as the measurement of the
-   two queues, and §9.1 gets the shed threshold as an assumption. The solver does not change.
+1. ~~**The event simulation, before the solver.**~~ Done on 2026-12-06. The three defects go, and
+   the row of `held-slots` moves with the third. Two designs join the table, each with its errors
+   of today. They are `back-pressure`, the caller in front of a store at its rate, and
+   `over-rate`, one App Server above its rate. `MODEL.md` §7 names the second design as the
+   measurement of the two queues, and §9.1 gets the shed threshold as an assumption. The solver
+   does not change.
 2. ~~**The ceiling, in the solver.**~~ Done on 2026-12-07. The law of decision 1, the derivation
    terms of the ceiling, the search that closes on a step, and the shared wait. The product owner
    signed off each number that moved. "What step 2 found" has the detail.
@@ -361,7 +365,7 @@ One report, from a script in `docs/evidence/testbeds/concurrency-ceiling/`:
 
 - For each design at each rung, each node that moves: its answered rate, errors, p50, p99 and
   status, before and after.
-- The error table of the referee, before and after.
+- The error table of the event simulation, before and after.
 - For each scenario: the first node that breaks and its rung, before and after.
 - The count of rounds for each solve, and the time of `pnpm bench`, before and after.
 - Each solve that does not settle, by name. A solve that settles today must settle after the
@@ -369,9 +373,9 @@ One report, from a script in `docs/evidence/testbeds/concurrency-ceiling/`:
 
 ## What step 1 found
 
-**Two of the three repairs moved no row.** The referee now gives a fleet a queue for each replica,
-and `error-rows.ts` computes the answered rate of the board from the offered rate. Each of the 17
-other rows stayed inside its tolerance.
+**Two of the three repairs moved no row.** The event simulation now gives a fleet a queue for each
+replica, and `error-rows.ts` computes the answered rate of the board from the offered rate. Each
+of the 17 other rows stayed inside its tolerance.
 
 **The count by the time of the result moved one row.** `held-slots` went from +339% to +313% on
 the answered rate, and from −76.70 to −75.61 on the errors. Its p50 and its p99 did not move.
@@ -392,21 +396,22 @@ the answered rate, and from −76.70 to −75.61 on the errors. Its p50 and its 
 | p50      | 0.8 points                     | 2         |
 | p99      | 0.4 points                     | 5         |
 
-**`MODEL.md` has the changes.** §9.1 has the shed threshold as the fifth assumption of the
-referee, and says how the referee counts a result. §7 names `over-rate` as the measurement of the
-two queues.
+**`MODEL.md` has the changes.** §9.1 has the shed threshold as the fifth assumption of the event
+simulation, and says how the event simulation counts a result. §7 names `over-rate` as the
+measurement of the two queues.
 
 **The 20 rows run in 12.7 s in one run.** Before the two new designs they ran in 8.7 s.
 
 ## What step 2 found
 
 **The ceiling repaired three rows of the error table.** `held-slots` answered 313% more than the
-referee, and now it answers the same. The p50 of `back-pressure` went from 70% high to 2% low, and
-the p50 of `over-rate` went from 14% low to 1% low. `MODEL.md` §1.7 gives the law.
+event simulation, and now it answers the same. The p50 of `back-pressure` went from 70% high to 2%
+low, and the p50 of `over-rate` went from 14% low to 1% low. `MODEL.md` §1.7 gives the law.
 
 **Calls in parallel are the largest error that it leaves.** In `held-slots-parallel`, a full pool
-with three calls in parallel answers 26% more than the referee. The board reads the wait on the
-calls as the wait on the slowest call. That is item 20 of `MODEL.md` §8, for the number pass.
+with three calls in parallel answers 26% more than the event simulation. The board reads the wait
+on the calls as the wait on the slowest call. That is item 20 of `MODEL.md` §8, for the number
+pass.
 
 **Two callers of one store needed the shared wait.** The search took the callers one at a time,
 so the first caller took the step. With one shared wait at the store, two full pools serve 0.07%
@@ -423,10 +428,10 @@ decided whether the shared wait ran, and a storm start took 39 rounds. Now a ste
 queue within 0.2% of filling, or else on the fullest full queue. The storm start takes 16 rounds.
 `MODEL.md` §1.7.
 
-**The referee got two checks of its own.** Each run checks its counts against the operational
-laws. An exact answer for two full pools that share a store checks its rates, and it agrees
-within 0.2%. Three defects put into its counts on purpose each failed a run. Forty-four relations
-that hold with no right answer check the shared wait. `MODEL.md` §9.4.
+**The event simulation got two checks of its own.** Each run checks its counts against the
+operational laws. An exact answer for two full pools that share a store checks its rates, and it
+agrees within 0.2%. Three defects put into its counts on purpose each failed a run. Forty-four
+relations that hold with no right answer check the shared wait. `MODEL.md` §9.4.
 
 These checks are stage 1 of a method to validate the model, which the product owner agreed on
 2026-12-07. Stage 2 is its own phase, before the number pass of this phase. `ROADMAP.md` has it.
@@ -541,7 +546,7 @@ each ceiling.
 pool. The other is an edge with 3 attempts. Step 2 builds no ceiling before a search settles the
 two cases.
 
-**The model gives these errors against the referee.**
+**The model gives these errors against the event simulation.**
 
 | Design          | Answered | Errors | p50   | p99   |
 | --------------- | -------- | ------ | ----- | ----- |
@@ -578,8 +583,8 @@ the fallback.
 and the rounds have no damping. With the damping of the solve, a storm start does not settle on 8
 of the 10 designs.
 
-**The referee agrees with the two starts.** In the stall design, the starts differ from 1,350 rps.
-The referee recovers at 1,300 rps, and it does not recover at 1,350 rps.
+**The event simulation agrees with the two starts.** In the stall design, the starts differ from
+1,350 rps. The event simulation recovers at 1,300 rps, and it does not recover at 1,350 rps.
 
 **The figure must tell a slow loop from a second steady state.** In `checkout.fan-out` at 6×, the
 two starts differ at the stop. They meet at 22,649 rps after 2,000 rounds. So the figure needs a
@@ -668,6 +673,6 @@ a replica.
 
 - ~~**How the search closes on a step with many full thread pools.**~~ Step 2 settled it. Each
   solve of the corpus settles, in 16 rounds at most.
-- **Whether the new rows of the referee need a fleet.** A design with a fleet above its rate tests
-  the queue for each replica, which no row tests today.
+- **Whether the new rows of the event simulation need a fleet.** A design with a fleet above its
+  rate tests the queue for each replica, which no row tests today.
 - **The second pass.**

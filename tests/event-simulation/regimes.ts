@@ -4,12 +4,12 @@ import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
- * The small designs that the referee runs. Each one is a service graph that the
+ * The small designs that the event simulation runs. Each one is a service graph that the
  * simulation runs and that the solver solves, so the two answers start from the
  * same inputs. `docs/reference/MODEL.md` §9 holds the error of each one.
  */
 
-export const DEAD_COMPONENT_ID = "referee.dead";
+export const DEAD_COMPONENT_ID = "event-simulation.dead";
 
 /** What a design checks. Each subject has a test file of its own, which keeps each file short. */
 export const REGIME_SUBJECTS = [
@@ -83,7 +83,7 @@ const registryComponents = loadComponentRegistry();
 const appServer = registryComponents.get("compute.app_server");
 if (!appServer) throw new Error("the registry has no compute.app_server");
 
-export const refereeComponents: ReadonlyMap<string, ComponentDefinition> = new Map([
+export const eventSimulationComponents: ReadonlyMap<string, ComponentDefinition> = new Map([
   ...registryComponents,
   [
     DEAD_COMPONENT_ID,
@@ -150,7 +150,7 @@ const threeTargets = [
 /**
  * a and b each call one SQL store, at a rate that a and b offer apart. The
  * store serves 2,060 rps so that its servers come out whole: 16, at its mean
- * of 7.77 ms. At 2,000 the referee rounds 15.5 servers up and serves 3% more
+ * of 7.77 ms. At 2,000 the event simulation rounds 15.5 servers up and serves 3% more
  * than the board.
  */
 export const sharedStoreRegime = (

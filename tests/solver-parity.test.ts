@@ -353,8 +353,8 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * ── Phase 56, step 2: a full thread pool caps what its node serves (signed off 2026-12-07) ──
  *
  * A node with a thread pool serves at most its threads over its mean hold, and
- * the hold includes the wait on everything it calls synchronously. Before
- * this, a pool full of waits served whatever it was offered: the referee's
+ * the hold includes the wait on everything it calls synchronously. Before this,
+ * a pool full of waits served whatever it was offered: the event simulation's
  * `held-slots` row read +313% answered, and is now −0.2%.
  *
  * Two cases here move, and they are the two where the api's pool fills. At 4×
@@ -375,8 +375,8 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * included, in 275 rounds where it took 583, and in 174 ms where it took 426.
  *
  * What it costs: the wait on parallel calls is the slowest call's, so a full
- * pool with three parallel calls answers 26% more than the referee. The number
- * pass repairs it.
+ * pool with three parallel calls answers 26% more than the event simulation.
+ * The number pass repairs it.
  *
  * ── Phase 56, step 2: the fixed point of a retried tree (signed off 2026-12-07) ──
  *
@@ -389,15 +389,15 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * the other one: the root at its ceiling (8933 rps on 51 nodes, 7124 rps on
  * 251), each node below it healthy, 5 or 6 rounds, the same answer at each rung.
  *
- * The product owner signed that off on the referee: 51 services with parallel
- * calls, 60 s at 10000 rps and 30 s at 20000 rps, show the root at its ceiling,
- * each child at 0.0–0.1% errors and no storm. That is one design, two seeds,
- * one segment and a client that does not retry. The referee's root answers
- * about 6800 rps where the figure here is 8933, and the sign-off does not
- * cover that level. The same sign-off covers what the change moves in the
- * registry corpus against the first build: 0.011 points of error rate at
- * most, and no status. No shipped design has two fixed points, which is why
- * the trees are pinned here.
+ * The product owner signed that off on the event simulation: 51 services with
+ * parallel calls, 60 s at 10000 rps and 30 s at 20000 rps, show the root at its
+ * ceiling, each child at 0.0–0.1% errors and no storm. That is one design, two
+ * seeds, one segment and a client that does not retry. The event simulation's
+ * root answers about 6800 rps where the figure here is 8933, and the sign-off
+ * does not cover that level. The same sign-off covers what the change moves in
+ * the registry corpus against the first build: 0.011 points of error rate at
+ * most, and no status. No shipped design has two fixed points, which is why the
+ * trees are pinned here.
  *
  * ── Phase 56, step 2: callers that share a store wait in one queue (signed off 2026-12-07) ──
  *
