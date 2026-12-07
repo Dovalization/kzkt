@@ -159,26 +159,11 @@ design committed in `kzkt/`.
 
 ## Licence
 
-**Two licences, and which one applies follows from the directory.** There is no
-manifest to consult and nothing to be told.
+**Apache-2.0, for every file.** See [`LICENSE`](./LICENSE). The engine in
+`packages/kzkt/` carries its own copy because it ships alone, as the CLI.
 
-| Directory        | Licence        | What it is                                                    |
-| ---------------- | -------------- | ------------------------------------------------------------- |
-| `packages/kzkt/` | **Apache-2.0** | The engine: solver, rules, registry schema and corpus, format |
-| everything else  | **AGPL-3.0**   | The app: routes, canvas, renderer, persistence                |
-
-The split is deliberate rather than a compromise. The engine ships as a CLI that
-runs in other people's CI, and a copyleft licence there lands the friction
-exactly on the thing adoption depends on — enterprises blanket-ban AGPL in a
-build pipeline. The app is the hosted product, where AGPL protects it.
-[`docs/evidence/git-native.md`](./docs/evidence/git-native.md) has the argument, including the two
-alternatives that were rejected.
-
-**A structural answer to a legal question.** The boundary could have been a
-build step that assembles the package from `src/` and a test that proves what
-ended up in it — which is enforceable where a directory is not. A directory
-anyone can point at was chosen anyway, because "is this file Apache or AGPL?" is
-a question a lawyer asks about a repository, not about a bundle.
+The app was AGPL-3.0 until 2026-12-07, when KZKT stopped being planned as a
+hosted product. ADR-041 has the decision, and ADR-016 the split it replaced.
 
 ## Running it
 
@@ -212,11 +197,11 @@ database it named.
 
 ## Architecture
 
-**Two trees, and the split is the licence.** The app depends on the package;
-nothing goes the other way, and an ESLint fence proves it.
+**Two trees: the engine the CLI ships, and the app.** The app depends on the
+package; nothing goes the other way, and an ESLint fence proves it.
 
 ```
-packages/kzkt/                                     ← Apache-2.0, imported as `kzkt/…`
+packages/kzkt/                                     ← the engine, imported as `kzkt/…`
   registry/      components/ rules/ scenarios/ — *.yaml, compiled at build time
   src/
     simulation/  solver, rules, workload, output — the core
@@ -224,7 +209,7 @@ packages/kzkt/                                     ← Apache-2.0, imported as `
     scenario/    scenarios, SLOs, attempts, the gate
     registry/    ComponentDefinition, Rule, loader
     cli/         check, fmt, version — the ONE place allowed to touch a disk
-src/                                               ← AGPL-3.0
+src/                                               ← the app
   app/           routes, layouts, server actions
   components/    ALL React, by feature
   board/         projection, camera, picking, geometry, interaction

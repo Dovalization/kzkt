@@ -425,13 +425,13 @@ subdomains and draws the context map; this is the shape on disk. There is no `se
 folder: Next _is_ the server, and `import "server-only"` marks that boundary better than a
 directory name.
 
-**Two trees, and the split is the licence.** Everything under `packages/kzkt/` is
-Apache-2.0 and everything else is AGPL-3.0, so which licence covers a file follows from
-where it is — see the README. The app depends on the package; nothing goes the other way,
-and the ESLint fence proves it.
+**Two trees: the engine the CLI ships, and the app.** Every file is Apache-2.0 (ADR-041,
+which superseded ADR-016's Apache/AGPL split on 2026-12-07). The package no longer marks a
+licence; it holds what must run with no app. The app depends on the package; nothing goes
+the other way, and the ESLint fence proves it.
 
 ```
-packages/kzkt/                                     ← Apache-2.0, imported as `kzkt/…`
+packages/kzkt/                                     ← the engine, imported as `kzkt/…`
   registry/      components/ rules/ scenarios/ — *.yaml, compiled at build time
   src/
     simulation/  solver/ rules/ workload output solve-diff critical-path
@@ -443,7 +443,7 @@ packages/kzkt/                                     ← Apache-2.0, imported as `
     cli/         check fmt version — the ONE place allowed to touch a disk
     primitives.ts  the shared kernel — Unit, NodeStatus, NumericValue, SchemaFileBase
 
-src/                                               ← AGPL-3.0
+src/                                               ← the app
   app/           routes, layouts, server actions   ← global CSS lives here, only here
                  scenes.ts    every route in one place — sceneHref
   components/    ALL React, by feature             ← ui/ canvas/ inspector/ scenarios/ designs/ auth/

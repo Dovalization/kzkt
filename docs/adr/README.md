@@ -40,7 +40,7 @@ Cite a record by its id — `ADR-007` — and never by its path. An id survives 
 
 **Never delete a superseded record, and never edit one into agreement.** It is the
 evidence that somebody asked the question before, and the reason the answer changed. This
-project reversed six decisions on the record. Each reversal is worth more than the
+project reversed seven decisions on the record. Each reversal is worth more than the
 decision it replaced.
 
 ## Frontmatter
@@ -99,7 +99,7 @@ of a default.
 | 013 | Context boundaries are enforced by the linter, not by discipline             | `accepted`              |
 | 014 | An escape hatch waits until the corpus needs one                             | `accepted`              |
 | 015 | The registry is YAML for its prose, and not as a moat                        | `accepted`              |
-| 016 | Open everything, split-licensed                                              | `accepted`              |
+| 016 | Open everything, split-licensed                                              | `superseded` by ADR-041 |
 | 017 | The funnel is visual, and the gate is the moat                               | `accepted`              |
 | 018 | A breaker is a rule, because a clockless model cannot say "now"              | `accepted`              |
 | 019 | The headline `system.p99` is a maximum over segments                         | `accepted`              |
@@ -124,3 +124,4 @@ of a default.
 | 038 | A card cannot be dropped on another, and the refusal keeps it in hand        | `accepted`              |
 | 039 | An end is yours or the board's, and a bend stays until you straighten it     | `accepted`              |
 | 040 | An import derives what its input shows, and marks each guess                 | `accepted`              |
+| 041 | One licence, Apache-2.0, for the whole repository                            | `accepted`              |

@@ -15,8 +15,9 @@ board geometry, and `lib/` was six unrelated things in twelve files.
 ## Bounded contexts
 
 **Four of them live in the package now.** Phase 22 moved Simulation, Design, Scenario and
-Registry under `packages/kzkt/`, which is where the licence boundary is (Apache-2.0 there,
-AGPL-3.0 everywhere else). The contexts did not change; their home did.
+Registry under `packages/kzkt/`, which was the licence boundary until ADR-041 put every file
+under Apache-2.0. It stays as the engine that the CLI ships. The contexts did not change;
+their home did.
 
 | Context          | Home                           | Responsibility                                                                              |
 | ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
