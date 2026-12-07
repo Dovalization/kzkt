@@ -489,6 +489,17 @@ and a full pool changes its status at many of them. The ladder runs in its own w
 board does not wait for it. The headroom panel does. The live solve is not slow: the slowest in
 the corpus, `checkout.fan-out` at 16×, takes 9 ms.
 
-**`pnpm bench` reports these steps as a gain.** Its trees have no full pool, so it never times the
-search. A bench tree with full pools would time it, and none exists yet. This is the lesson of the
-first pass again: a profile is of the design that it ran on.
+**`pnpm bench` reported these steps as a gain.** Its trees had no full pool, so it never timed the
+search. This is the lesson of the first pass again: a profile is of the design that it ran on.
+
+**The bench now times a full pool.** `fullPoolTree` gives each App Server 16 threads, where the
+registry gives 128. The calls of the root then wait for a free thread below it, and the pool of the
+root fills. Each round runs the search. The mean of one solve:
+
+| Bench     | Plain tree | A full thread pool |
+| --------- | ---------- | ------------------ |
+| 51 nodes  | 1.0 ms     | 6.2 ms             |
+| 251 nodes | 4.8 ms     | 32.2 ms            |
+
+At 251 nodes, the full pool costs 5.2 times what it costs at 51 nodes, for 4.9 times the nodes. So
+the search stays linear in the size of the design.

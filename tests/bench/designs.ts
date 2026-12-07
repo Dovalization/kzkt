@@ -92,6 +92,23 @@ export const retriedTree = (nodeCount: number): Design => {
   };
 };
 
+/**
+ * The same tree with 16 threads on each App Server, where the registry gives
+ * 128. The root's calls then wait for a free thread below it, the root's own
+ * pool fills, and each round runs the ceiling search, which the plain tree
+ * never enters. The App Servers stay healthy: the root caps what reaches them.
+ */
+export const fullPoolTree = (nodeCount: number): Design => {
+  const plain = tree(nodeCount);
+
+  return {
+    ...plain,
+    nodes: plain.nodes.map((node) =>
+      node.component === "compute.app_server" ? { ...node, params: { concurrency: 16 } } : node,
+    ),
+  };
+};
+
 /** Two segments, because one hides every per-segment cost in the solver. */
 export const benchWorkload: WorkloadInput = {
   rps: 5000,

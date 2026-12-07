@@ -5,7 +5,7 @@ import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { bench, describe } from "vitest";
 
-import { benchWorkload, retriedTree, tree } from "./designs";
+import { benchWorkload, fullPoolTree, retriedTree, tree } from "./designs";
 
 /**
  * Everything the board recomputes when the traffic slider moves.
@@ -33,7 +33,7 @@ import { benchWorkload, retriedTree, tree } from "./designs";
  *
  * 200 because p99 needs at least a hundred observations to be a percentile
  * rather than a max, and a hundred more is cheap: the slowest case here is about
- * 14ms, so the floor costs under three seconds and only binds where the default
+ * 32ms, so the floor costs under seven seconds and only binds where the default
  * was already failing.
  *
  * **Read the tail columns with suspicion even so.** Raising the floor revealed a
@@ -54,6 +54,7 @@ for (const size of [50, 250]) {
   const design = tree(size);
   const input = { design, workload: benchWorkload, registryVersion: "bench", trafficFactor: 1 };
   const retriedInput = { ...input, design: retriedTree(size) };
+  const fullPoolInput = { ...input, design: fullPoolTree(size) };
   const solution = solve(input, { components });
   const context = ruleContext(design, solution, components, benchWorkload);
 
@@ -70,6 +71,14 @@ for (const size of [50, 250]) {
       "solve, every edge retried",
       () => {
         solve(retriedInput, { components });
+      },
+      MIN_SAMPLES,
+    );
+
+    bench(
+      "solve, a full thread pool",
+      () => {
+        solve(fullPoolInput, { components });
       },
       MIN_SAMPLES,
     );
