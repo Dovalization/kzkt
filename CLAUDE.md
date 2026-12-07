@@ -197,6 +197,12 @@ disagreement, it's rework.
     reversing "the tool works signed out and offline" — see `ROADMAP.md`, "Reopened
     once, on the record".)_
 
+    **One public route is decided and unbuilt: a board that keeps nothing.** ADR-042
+    (2026-12-07) lets a visitor with no account edit a starter or a shared design, and a
+    reload discards it. It narrows this invariant rather than reversing it: the storage
+    test below still holds, because nothing is stored. Phase 62 builds it, as a third
+    scene, not as an `isSignedIn` flag.
+
     **v3, landed with Phase 36 (2026-08-26), and the arc is complete.** v1 was "no
     design data outside the browser", v2 "no Design data outside Postgres", and this
     is the text `docs/evidence/git-native.md` reserved for the phase that removed the last

@@ -109,7 +109,7 @@ of a default.
 | 023 | The edit history is session-only                                             | `superseded` by ADR-024 |
 | 024 | The edit history is persisted                                                | `accepted`              |
 | 025 | The name is KZKT, read as "Kaskat"                                           | `accepted`              |
-| 026 | A share link opens without an account, and forking needs one                 | `accepted`              |
+| 026 | A share link opens without an account, and forking needs one                 | `superseded` by ADR-042 |
 | 027 | A node arrives with `replicas: 1`, whatever it is                            | `accepted`              |
 | 028 | Git is the substrate, and a design is a file in the user's repository        | `accepted`              |
 | 029 | Git in the browser is not worth its cost                                     | `superseded` by ADR-030 |
@@ -125,3 +125,4 @@ of a default.
 | 039 | An end is yours or the board's, and a bend stays until you straighten it     | `accepted`              |
 | 040 | An import derives what its input shows, and marks each guess                 | `accepted`              |
 | 041 | One licence, Apache-2.0, for the whole repository                            | `accepted`              |
+| 042 | A public board that keeps nothing, with two ways in                          | `accepted`              |
