@@ -10,6 +10,7 @@ import { z } from "zod";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { LocalDesign } from "@/components/workspace/local-design";
 import { auth } from "@/shared/infra/auth";
+import { toCommitAuthor } from "@/workspace/commit-author";
 
 import type { Metadata } from "next";
 
@@ -55,15 +56,14 @@ export default async function LocalDesignPage({ params }: LocalDesignPageProps) 
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();
 
+  const author = toCommitAuthor(session.user);
+
   return (
     <LocalDesign
       workspaceId={session.user.id}
       repositoryId={parsed.data.repositoryId}
       design={parsed.data.design.join("/")}
-      author={{
-        name: session.user.name ?? "KZKT user",
-        email: session.user.email ?? "noreply@kzkt.dev",
-      }}
+      author={author}
       account={<AccountPanel />}
     />
   );

@@ -25,6 +25,7 @@ import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";
 import { connectionByHost } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
+import { toCommitAuthor } from "@/workspace/commit-author";
 import { toRepositoryId } from "@/workspace/repository";
 
 import type { GitProviderPort } from "@/git-provider/port";
@@ -169,10 +170,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
     );
   }
 
-  const author = {
-    name: session.user.name ?? "KZKT user",
-    email: session.user.email ?? "noreply@kzkt.dev",
-  };
+  const author = toCommitAuthor(session.user);
 
   /*
    * **A boundary per depth, rather than one route-level loading file.**

@@ -5,6 +5,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { ImportForm } from "@/components/designs/import-form";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { currentUser } from "@/shared/infra/auth";
+import { toCommitAuthor } from "@/workspace/commit-author";
 
 import type { Metadata } from "next";
 
@@ -30,6 +31,7 @@ export const metadata: Metadata = {
 export default async function ImportPage() {
   const user = await currentUser();
   if (!user?.id) redirect("/sign-in");
+  const author = toCommitAuthor(user);
 
   /*
    * `PageShell` like every other route, which it was not until 2026-09-04.
@@ -52,10 +54,7 @@ export default async function ImportPage() {
       />
 
       <div className="max-w-2xl">
-        <ImportForm
-          workspaceId={user.id}
-          author={{ name: user.name ?? "KZKT user", email: user.email ?? "noreply@kzkt.dev" }}
-        />
+        <ImportForm workspaceId={user.id} author={author} />
       </div>
     </PageShell>
   );
