@@ -21,12 +21,13 @@ reopen it is a new record that supersedes the old one. Never edit a record into 
 
 The direction, in the order it was decided:
 
-| ADR | Decision                                                                         |
-| --- | -------------------------------------------------------------------------------- |
-| 007 | Real systems, not interview practice                                             |
-| 028 | Git is the substrate, and a design is a file in the user's repository            |
-| 016 | Open everything, split-licensed: Apache-2.0 for the engine, AGPL-3.0 for the app |
-| 017 | The funnel is visual, and the gate is the moat                                   |
+| ADR | Decision                                                              |
+| --- | --------------------------------------------------------------------- |
+| 007 | Real systems, not interview practice                                  |
+| 028 | Git is the substrate, and a design is a file in the user's repository |
+| 017 | The funnel is visual, and the gate is the moat                        |
+| 041 | One licence, Apache-2.0, for the whole repository                     |
+| 042 | A public board that keeps nothing, with two ways in                   |
 
 The engine and the document:
 
@@ -42,17 +43,18 @@ The engine and the document:
 | 019 | The headline p99 is a maximum over segments                     |
 | 020 | Cost is dimensionless units, never a currency                   |
 
-The board, identity and the rest are 002, 003, 012, 021, 022, 025, 026, 027, 031 and 032.
+The board, identity and the rest are 002, 003, 012, 021, 022, 025, 027, 031 and 032.
 
-**Three decisions were reversed, and both halves of each are kept.** That is the point of
+**Four decisions were reversed, and both halves of each are kept.** That is the point of
 the record: a superseded ADR is the evidence the question was asked before, and the reason
 the answer changed.
 
-| Reversed                               | Superseded by | What changed                                  |
-| -------------------------------------- | ------------- | --------------------------------------------- |
-| 001 a server and an account            | 005           | Phase 1.5 added Postgres. Phase 36 removed it |
-| 023 the edit history is session-only   | 024           | It shipped with "revisit if it bites". It bit |
-| 029 git in the browser is not worth it | 030           | The sha turned out to be makeable             |
+| Reversed                               | Superseded by | What changed                                                        |
+| -------------------------------------- | ------------- | ------------------------------------------------------------------- |
+| 001 a server and an account            | 005           | Phase 1.5 added Postgres. Phase 36 removed it                       |
+| 023 the edit history is session-only   | 024           | It shipped with "revisit if it bites". It bit                       |
+| 029 git in the browser is not worth it | 030           | The sha turned out to be makeable                                   |
+| 016 open everything, split-licensed    | 041           | KZKT stopped being a hosted product, so AGPL had nothing to protect |
 
 Two more reversals have no superseded half, because the thing they reversed was never
 written as a record: 002 the square-on camera, and 006 the conditional sizing claim.
@@ -202,6 +204,16 @@ decomposition of phases 19 to 43.
   It runs in two parts. The glossary changes no code, and it starts when step 2 of Phase 56
   lands. The renames start after Phase 56 closes, because each step of Phase 56 changes the same
   files. Until the glossary exists, new code in the solver uses a word that its file already has.
+
+- **Phase 62 — a board anyone can run** (M). _(**Scoped and agreed 2026-12-07**,
+  `docs/roadmaps/62-a-board-anyone-can-run.md`, ADR-042.)_ A visitor with no account edits a
+  starter or a shared design on the real board, and a reload discards it. It starts after
+  Phase 59.
+
+- **Phase 63 — the repository opens** (M). _(**Scoped and agreed 2026-12-07**,
+  `docs/roadmaps/63-the-repository-opens.md`.)_ The readiness pass, and then the product owner
+  makes the repository public. It starts when Phases 56, 59, 55 and 62 close. Phases 58, 60
+  and 61 can follow it.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
@@ -558,11 +570,13 @@ are not mistaken for oversights.
   record first — the same way the pitched camera and local-only mode were — because it is a
   change to what the tool claims, not a feature added to what it claims today.
 
-- **Make the repository public, after the audit points** (raised 2026-09-14, in the review of
-  the product audit) — **parked.** ADR-016 decided to open everything under a split licence,
-  and the repository is still private. On 2026-09-14 the product owner decided to open it fully,
-  with no separate package for the CLI. The audit points come first. Then come a readiness pass
-  and a licence review. After both, the product owner changes the visibility.
+- ~~**Make the repository public, after the audit points**~~ (raised 2026-09-14, in the review of
+  the product audit) — **scheduled 2026-12-07 as Phase 63**, and the licence review is answered
+  by ADR-041. The entry stays as written, as the record. It was **parked.** ADR-016 decided to
+  open everything under a split licence, and the repository is still private. On 2026-09-14 the
+  product owner decided to open it fully, with no separate package for the CLI. The audit points
+  come first. Then come a readiness pass and a licence review. After both, the product owner
+  changes the visibility.
 
   **The readiness pass.** Each item is true on 2026-09-14.
 
