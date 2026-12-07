@@ -162,18 +162,27 @@ describe("designs at three times the corpus's size", () => {
     });
   });
 
-  it("reports a retry with no timeout as unsettled rather than as an answer", () => {
+  it("settles a retry with no timeout when a full pool is in front of it", () => {
     /*
-     * `commerce` retries `checkout -> payments` three times with no timeout. At
-     * 16x that is a storm, and the honest report is that the iteration ran out
-     * — `attemptMultiplier` is bounded by the attempt count, so a single edge
-     * cannot run away, but the load it feeds back reaches the cap.
+     * `commerce` retries `checkout -> payments` three times with no timeout.
+     * At 16x that was a storm, and the iteration ran out. It settles now:
+     * `checkout` calls `inventory` twice for each sale, `inventory` writes to
+     * `stock`, and `stock` is full at 2,000 writes a second. A full `stock`
+     * holds `checkout`'s threads, so `checkout` sends at most half of that,
+     * and `payments` never sees enough load to fail.
      *
-     * Asserted in the positive direction on purpose: if a solver change made
-     * this converge, the failure here is the notification that a fixed point
-     * now exists where none did.
+     * Asserted in the positive direction on purpose, as the storm was: if a
+     * solver change takes this fixed point away, the failure here says so.
      */
     const commerce = CANDIDATES.find((each) => each.name === "commerce");
-    expect(commerce && isSettled(at(commerce, 16))).toBe(false);
+    if (!commerce) throw new Error("the fixtures should include `commerce`");
+    const result = at(commerce, 16);
+    const checkout = result.nodes.checkout;
+
+    expect(isSettled(result)).toBe(true);
+    expect(checkout?.servedRps).toBeLessThan(1000);
+    expect(checkout?.servedRps).toBeLessThan(checkout?.offeredRps ?? 0);
+    expect(result.nodes.payments?.status).toBe("healthy");
+    expect(result.edges["checkout-payments"]?.amplification ?? 0).toBeLessThan(1.01);
   });
 });

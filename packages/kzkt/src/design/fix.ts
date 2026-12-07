@@ -1,11 +1,12 @@
 import { solve } from "kzkt/simulation/solver";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
-import { exceedance } from "kzkt/simulation/solver/lognormal";
+import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
   chargedForUtilisation,
   hasMeasuredServiceTime,
   nodeCongestion,
   nodeLatencyMs,
+  poolWaitMs,
   queuedServiceRatio,
   resolveCapacity,
   toCapacity,
@@ -215,6 +216,20 @@ const drainPlateauMs = (
   });
 
   return ((resolved.queueDepth * fleet.replicas * queuedRatio) / capacity.nominalRps) * 1000;
+};
+
+/**
+ * The mean time a request holds a thread at a node with no calls of its own,
+ * when its queue is full: its own work, not inflated, over the reads and the
+ * writes it serves. `meanHoldMs` in the walk, for that one case.
+ */
+const meanOwnHoldMs = (resolved: ResolvedCapacity, writeShare: number): number => {
+  const readMs = toMean(resolved.serviceTimeMs.p50, resolved.serviceTimeMs.p99);
+  const writeMs = resolved.writeServiceTimeMs
+    ? toMean(resolved.writeServiceTimeMs.p50, resolved.writeServiceTimeMs.p99)
+    : readMs;
+
+  return (1 - writeShare) * readMs + writeShare * writeMs;
 };
 
 /**
@@ -463,6 +478,13 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
   const threshold = predicateThreshold(predicateAt(rule, "timeoutRate"), "timeoutRate");
   const resolved = resolveCapacity(toNode, components.get(toNode.component));
   const writeShare = writeShareOf(context, toNode.id);
+  const ownHoldMs = meanOwnHoldMs(resolved, writeShare);
+
+  if (resolved.concurrency * 1000 < resolved.rpsPerReplica * ownHoldMs) {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — the thread pool of "${toNode.id}" fills before its rate, so a candidate's rate is not what it serves`,
+    );
+  }
 
   // `walkNode`'s own congestion multiplier and bounded-queue drain cap,
   // replayed for a candidate. `shedAbove` still applies: a shedding node's
@@ -487,8 +509,27 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
       shardCount: atShardCount,
     });
     const isQueueFull = charged >= effectiveRps;
-    const nodeP99 = nodeLatencyMs(resolved.serviceTimeMs.p99, congestion, drainMs, isQueueFull);
-    const nodeP50 = nodeLatencyMs(resolved.serviceTimeMs.p50, congestion, drainMs, isQueueFull);
+    const poolWait = isQueueFull
+      ? poolWaitMs(
+          resolved.concurrency * replicas,
+          toCapacity(replicas, withShards(resolved, atShardCount)).nominalRps,
+          ownHoldMs,
+        )
+      : 0;
+    const nodeP99 = nodeLatencyMs(
+      resolved.serviceTimeMs.p99,
+      congestion,
+      drainMs,
+      isQueueFull,
+      poolWait,
+    );
+    const nodeP50 = nodeLatencyMs(
+      resolved.serviceTimeMs.p50,
+      congestion,
+      drainMs,
+      isQueueFull,
+      poolWait,
+    );
 
     return exceedance(nodeP50, nodeP99, timeoutMs) < threshold;
   };

@@ -8,7 +8,7 @@ import {
   unreachedSegmentIds,
 } from "./design-index";
 import { edgeStates } from "./edge";
-import { type Flow, propagate } from "./graph";
+import { type Flow, propagate, type SolveStart } from "./graph";
 import { interpolateP95 } from "./lognormal";
 import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
 import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
@@ -45,14 +45,16 @@ import type {
 export interface SolveOptions {
   /** The registry, as an argument — the solver never loads it. */
   components: ReadonlyMap<string, ComponentDefinition>;
+  /** Not part of `SolveInput`, so a cache keyed on the input holds calm solves only. */
+  from?: SolveStart;
 }
 
-export function solve(input: SolveInput, { components }: SolveOptions): SolveResult {
+export function solve(input: SolveInput, { components, from = "calm" }: SolveOptions): SolveResult {
   const designIndex = buildDesignIndex(input.design, components, toWriteSegmentIds(input.workload));
   const entries = entryRates(input, designIndex);
   const unreached = unreachedSegmentIds(input, designIndex);
   const segmentIds = toSegmentIds(input);
-  const flow = propagate(designIndex, entries, segmentIds);
+  const flow = propagate(designIndex, entries, segmentIds, from);
 
   // Latency has to resolve across the whole graph before any node's status can
   // be decided, because a caller's occupancy depends on how long the services
@@ -138,6 +140,18 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
     return segmentId === undefined ? 0 : (latencyP50ByNodeSegment.get(nodeId)?.get(segmentId) ?? 0);
   };
 
+  const edges = edgeStates(input.design.edges, designIndex, flow);
+  const nodeCeiling = (nodeId: string) => {
+    const rps = flow.ceilings.get(nodeId);
+    const terms = flow.ceilingTerms.get(nodeId);
+    if (rps === undefined || terms === undefined) return {};
+
+    const heldOn = input.design.edges.find(
+      (edge) => edge.from.node === nodeId && edges[edge.id]?.holdsCallerPool === true,
+    );
+    return { ceiling: { rps, terms, heldOnEdgeId: heldOn?.id } };
+  };
+
   const nodes: Record<string, NodeState> = Object.fromEntries(
     [...settledNodes].map(([nodeId, settled]) => [
       nodeId,
@@ -150,11 +164,10 @@ export function solve(input: SolveInput, { components }: SolveOptions): SolveRes
         latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
         latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),
         contributors: contributorsTo(nodeId, designIndex, flow),
+        ...nodeCeiling(nodeId),
       }),
     ]),
   );
-
-  const edges = edgeStates(input.design.edges, designIndex, flow);
 
   return {
     outcome: flow.outcome,
@@ -477,7 +490,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       "Load grows on every pass and never settles. A loop feeds load back into itself and nothing on it has a capacity limit, or the design is deeper than the solve's pass limit.",
       "The figures on the board are the last pass, not an answer.",
       "Give a node in the loop a capacity limit, or break the loop. A loop between nodes with limits settles on its own, into shared saturation.",
-      "Load moves one hop per pass, so a chain longer than the pass limit runs out of passes before the load reaches its end.",
+      "Where a design has a loop, load moves one hop per pass, so a chain longer than the pass limit runs out of passes before the load reaches its end.",
     ].join("\n"),
     when: ({ flow }) => flow.outcome === "growing",
     subjects: divergentNode,

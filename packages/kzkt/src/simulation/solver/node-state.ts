@@ -11,6 +11,7 @@ import {
 
 import type { DesignIndex } from "./design-index";
 import type { Flow } from "./graph";
+import type { CeilingTerms } from "./walk";
 import type { NodeInstance } from "kzkt/design/design";
 import type { Archetype } from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
@@ -392,7 +393,50 @@ interface WalkedFacts {
   latencyBySegment: SegmentRates;
   latencyP50BySegment: SegmentRates;
   contributors: NonNullable<Derivation["contributors"]>;
+  /** Where the node's thread pool binds: the rate it lets through, and why. */
+  ceiling?: {
+    rps: number;
+    terms: CeilingTerms;
+    /** The first edge that holds this node's pool, which the pool wait comes from. */
+    heldOnEdgeId: string | undefined;
+  };
 }
+
+/**
+ * The share of the mean hold below which a pool wait is the precision of the
+ * ceiling search, not a wait. Searched ceilings leave 1e-5 ms where none is.
+ */
+const POOL_WAIT_SHARE = 1e-3;
+
+/** `ceiling = threads ÷ (meanHold + poolWait)`, with the pool wait only where it moves the number. */
+const ceilingDerivation = ({
+  rps,
+  terms,
+  heldOnEdgeId,
+}: NonNullable<WalkedFacts["ceiling"]>): Derivation => {
+  const hasPoolWait = terms.poolWaitMs > POOL_WAIT_SHARE * terms.meanHoldMs;
+
+  return {
+    equation: hasPoolWait
+      ? "ceiling = threads ÷ (meanHold + poolWait)"
+      : "ceiling = threads ÷ meanHold",
+    terms: [
+      { label: "threads", value: terms.threads, unit: "count" },
+      { label: "meanHold", value: terms.meanHoldMs, unit: "ms" },
+      ...(hasPoolWait
+        ? [
+            {
+              label: "poolWait",
+              value: terms.poolWaitMs,
+              unit: "ms" as const,
+              ...(heldOnEdgeId === undefined ? {} : { fromEdge: heldOnEdgeId }),
+            },
+          ]
+        : []),
+    ],
+    result: rps,
+  };
+};
 
 /**
  * Little's Law summed over segments: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
@@ -429,6 +473,7 @@ export const toNodeState = (
     latencyBySegment,
     latencyP50BySegment,
     contributors,
+    ceiling,
   }: WalkedFacts,
 ): NodeState => {
   // Little's Law, L = λW, on the SERVED rate and the MEAN wait.
@@ -508,5 +553,6 @@ export const toNodeState = (
         }
       : {}),
     trace: utilisationDerivation(settled, contributors),
+    ...(ceiling ? { ceilingTrace: ceilingDerivation(ceiling) } : {}),
   };
 };

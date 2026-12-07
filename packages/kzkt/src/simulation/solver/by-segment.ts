@@ -125,18 +125,25 @@ export function mergeBySegment<T>(
 export type SegmentRates = Map<string, number>;
 
 /** Every segment's rate in the map, summed to one number. */
-export const totalRate = (rates: SegmentRates): number =>
-  [...rates.values()].reduce((sum, rate) => sum + rate, 0);
+export const totalRate = (rates: SegmentRates): number => {
+  const total = { rps: 0 };
+  rates.forEach((rate) => {
+    total.rps += rate;
+  });
+  return total.rps;
+};
 
 /**
  * The write half of the same vector. Reads are the remainder, so a caller
  * wanting both takes this and `totalRate` rather than a second walk.
  */
-export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<string>): number =>
-  [...rates].reduce(
-    (sum, [segmentId, rate]) => (writeSegmentIds.has(segmentId) ? sum + rate : sum),
-    0,
-  );
+export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<string>): number => {
+  const total = { rps: 0 };
+  rates.forEach((rate, segmentId) => {
+    if (writeSegmentIds.has(segmentId)) total.rps += rate;
+  });
+  return total.rps;
+};
 
 /**
  * One node's per-segment rates, empty when the map does not mention it.
@@ -150,6 +157,9 @@ export const ratesAt = (byNode: ReadonlyMap<string, SegmentRates>, nodeId: strin
   byNode.get(nodeId) ?? new Map<string, number>();
 
 /** Every segment's rate at one node, summed. `0` for a node nothing reaches. */
+export const scaledBy = (rates: SegmentRates, factor: number): SegmentRates =>
+  new Map([...rates].map(([segmentId, rate]) => [segmentId, rate * factor]));
+
 export const totalRateAt = (byNode: ReadonlyMap<string, SegmentRates>, nodeId: string): number =>
   totalRate(ratesAt(byNode, nodeId));
 

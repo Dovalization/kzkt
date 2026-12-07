@@ -205,9 +205,11 @@ describe("saturation", () => {
     expect(shedding?.latencyMs).toBeCloseTo(20.1687, 3);
 
     // At capacity the queue genuinely fills, and the plateau is the number the
-    // contributor stated: 18ms plus 1,024 slots draining at 12,000 rps.
+    // contributor stated: 18ms plus 1,024 slots draining at 12,000 rps, plus the
+    // wait for one of its 256 places — 256 over 12,000 rps, less the 4.04ms
+    // mean of its own work.
     expect(atCapacity?.utilisation).toBe(1);
-    expect(atCapacity?.latencyMs).toBeCloseTo(103.3333, 3);
+    expect(atCapacity?.latencyMs).toBeCloseTo(120.6308, 3);
   });
 
   /**
@@ -311,8 +313,10 @@ describe("saturation", () => {
   it("leaves a component that declares no threshold shedding only at capacity", () => {
     // `shedAbove` defaults to 1, so the change reaches exactly the components
     // that opted into it. `traffic.client` declares none and is a source
-    // anyway; `compute.app_server` declares 0.95 and is under it here.
-    const api = solve(at(8), components).nodes.api;
+    // anyway; `compute.app_server` declares 0.95 and is under it here. The
+    // store has eight replicas so that the api's thread pool has room: a full
+    // pool serves less too, for a different reason.
+    const api = solve(at(8, chain({ api: 6, db: 8 })), components).nodes.api;
 
     expect(api?.utilisation).toBeLessThan(0.95);
     expect(api?.servedRps).toBeCloseTo(api?.offeredRps ?? -1, 6);
@@ -339,14 +343,15 @@ describe("saturation", () => {
 
   it("caps a saturated node's latency at its own queue's drain time", () => {
     // A bounded queue cannot hold more wait than it takes to drain: 18ms of
-    // service plus 1,024 declared slots at 12,000 rps. The same number at 4×
-    // and 8× is the point — past full, latency saturates and loss grows,
+    // service plus 1,024 declared slots at 12,000 rps, plus the wait for one of
+    // its 256 places, less the 4.0359ms mean of its own work. The same number
+    // at 4× and 8× is the point — past full, latency saturates and loss grows,
     // which is what a bounded queue does. The old plateau (66.7 × p99) was
     // the end of the display clamp, a number nothing declared.
     const at4 = solve(at(4), components).nodes.db?.latencyMs ?? 0;
     const at8 = solve(at(8), components).nodes.db?.latencyMs ?? 0;
 
-    expect(at4).toBeCloseTo(18 + (1024 / 12000) * 1000, 6);
+    expect(at4).toBeCloseTo(18 + (1024 / 12000) * 1000 + (256 / 12000) * 1000 - 4.0359, 3);
     expect(at8).toBeCloseTo(at4, 6);
   });
 
@@ -682,14 +687,12 @@ describe("backpressure", () => {
     // Little's Law summed over segments, `L = Σ λ_c W_c`, rather than the
     // total served rate against the worst segment's wait.
     //
-    // Both solves below put IDENTICAL load on the store and leave the app
-    // server serving the same 16,000 rps with the same worst-segment wait —
-    // a per-segment timeout truncates one segment's wait without touching
-    // what either segment costs the store, since `attempts: 1` makes the
-    // load multiplier exactly 1 whatever the failure rate. So the only thing
-    // that differs is the mix, and under the scalar form these two were
-    // equal: 16,000 charged the slow segment's wait, on the strength of
-    // 1,600 rps.
+    // The api below serves 16,000 rps on 640 threads, and its worst segment
+    // waits more than 100ms at the median. On the total rate that is more than
+    // 1,600 requests held, and the node would read full. Summed over segments
+    // it holds fewer than 640, because nine in ten of its requests carry a 5ms
+    // timeout on the store. With every request slow, the same node does fill
+    // its pool, and then it serves less: a full pool caps what its node serves.
     const base = chain(roomy, undefined, tightWorkers);
     const storeEdge = base.edges[1];
     if (!storeEdge) throw new Error("the chain should have an api → db edge");
@@ -721,17 +724,14 @@ describe("backpressure", () => {
       components,
     );
 
-    // Same store, same pressure on it, same served rate at the caller.
-    expect(mostlyFast.nodes.db?.offeredRps).toBeCloseTo(allSlow.nodes.db?.offeredRps ?? 0, 6);
-    expect(mostlyFast.nodes.api?.servedRps).toBeCloseTo(allSlow.nodes.api?.servedRps ?? 0, 6);
-    // And the same number on the node's face, because that one is the worst
-    // segment's and the slow segment is present in both.
-    expect(mostlyFast.nodes.api?.latencyMs).toBeCloseTo(allSlow.nodes.api?.latencyMs ?? 0, 6);
+    const mostlyFastApi = mostlyFast.nodes.api;
+    const allSlowApi = allSlow.nodes.api;
+    const heldOnTheTotalRate = ((mostlyFastApi?.latencyP50Ms ?? 0) * 16000) / 1000;
 
-    // The occupancy behind it is not the same, and that is the fix.
-    expect(mostlyFast.nodes.api?.queueDepth ?? 0).toBeLessThan(
-      (allSlow.nodes.api?.queueDepth ?? 0) / 2,
-    );
+    expect(mostlyFastApi?.servedRps).toBeCloseTo(16000, 6);
+    expect(heldOnTheTotalRate).toBeGreaterThan(640);
+    expect(mostlyFastApi?.queueDepth).toBe(0);
+    expect(allSlowApi?.servedRps).toBeLessThan(allSlowApi?.offeredRps ?? 0);
   });
 });
 
@@ -1003,12 +1003,13 @@ describe("the headline availability", () => {
   });
 
   it("collapses when a fanned-out dependency sheds", () => {
-    // Three queries per request into a store shedding over half of what it is
-    // offered: the request needs all three, so availability is the third
-    // power of one query's — the exposure fan-out actually buys.
+    // Three queries per request into a store that sheds 42% of what it is
+    // offered: the request needs all three, so a request the api starts
+    // succeeds with the third power of one query's chance, 0.2 — the exposure
+    // fan-out actually buys. The api's full pool refuses a fifth on top.
     const result = solve(at(4), components);
 
-    expect(result.system.errorRate).toBeGreaterThan(0.85);
+    expect(result.system.errorRate).toBeGreaterThan(0.8);
   });
 });
 
@@ -1088,22 +1089,24 @@ describe("a fleet that answers the traffic", () => {
     );
   });
 
-  it("buys latency and not one error, when the wall cannot grow", () => {
+  it("buys nothing when the wall is behind it", () => {
     /*
-     * The sentence this whole feature is for. `api` grows 6 → 8 and the p99
-     * falls by a quarter; `db` is one replica behind a fan-out of three, at
-     * 400% either way, and the error rate does not move by a thousandth.
+     * `api` grows 6 → 8 in front of `db`, one replica behind a fan-out of
+     * three. The extra threads let the api start more requests, and the store,
+     * at its rate either way, sheds more of them: the p99 does not move and
+     * the error rate rises by three points.
      *
-     * So the reading is "you can pay 24% more for 24% less latency and fix
-     * nothing", which is a decision somebody can act on — where the fixed
-     * fleet reported two saturated tiers and left the user to guess which
-     * one to touch.
+     * So the reading is "you can pay 24% more and make it worse", which says
+     * which tier to touch — where the fixed fleet reported two saturated tiers
+     * and left the user to guess.
      */
     const fixed = solve(at(8), components);
     const scaling = solve(at(8, withPolicy()), components);
 
-    expect(scaling.system.p99).toBeLessThan(fixed.system.p99);
-    expect(scaling.system.errorRate).toBeCloseTo(fixed.system.errorRate, 9);
+    expect(scaling.nodes.api?.replicas).toBe(8);
+    expect(scaling.system.p99).toBeCloseTo(fixed.system.p99, 3);
+    expect(scaling.system.errorRate).toBeGreaterThan(fixed.system.errorRate);
+    expect(scaling.system.costUnits).toBeGreaterThan(fixed.system.costUnits);
 
     expect(scaling.nodes.db?.replicas).toBe(1);
     expect(scaling.nodes.db?.status).toBe("saturated");
@@ -1111,20 +1114,21 @@ describe("a fleet that answers the traffic", () => {
 
   it("stops at the ceiling it was given", () => {
     // Seven, not the eight the load asks for — so the ceiling binds, and the
-    // latency it does not buy back is what a stated limit costs.
-    const base = chain({ api: 6, db: 1 });
-    const capped: Design = {
+    // latency it does not buy back is what a stated limit costs. The store has
+    // eight replicas, so the api is the tier that is short.
+    const base = chain({ api: 6, db: 8 });
+    const withCeiling = (maxReplicas: number): Design => ({
       ...base,
       nodes: base.nodes.map((node) =>
-        node.id === "api" ? { ...node, autoscale: { maxReplicas: 7 } } : node,
+        node.id === "api" ? { ...node, autoscale: { maxReplicas } } : node,
       ),
-    };
-    const result = solve(at(8, capped), components);
-    const uncapped = solve(at(8, withPolicy()), components);
+    });
+    const capped = solve(at(8, withCeiling(7)), components);
+    const uncapped = solve(at(8, withCeiling(60)), components);
 
-    expect(result.nodes.api?.replicas).toBe(7);
+    expect(capped.nodes.api?.replicas).toBe(7);
     expect(uncapped.nodes.api?.replicas).toBe(8);
-    expect(result.system.p99).toBeGreaterThan(uncapped.system.p99);
+    expect(capped.system.p99).toBeGreaterThan(uncapped.system.p99);
   });
 });
 
@@ -1388,9 +1392,122 @@ describe("a cycle", () => {
   });
 });
 
+describe("a solve from a storm", () => {
+  it("settles on the calm answer where nothing retries", () => {
+    // With no retry, a node's load does not depend on what fails below it, so
+    // a storm has nothing to hold it and the iteration comes down to the calm
+    // answer.
+    const calm = solve(at(8), components);
+    const storm = solve(at(8), { ...components, from: "storm" });
+
+    expect(isSettled(storm)).toBe(true);
+    expect(storm.nodes.db?.offeredRps).toBeCloseTo(calm.nodes.db?.offeredRps ?? 0, 3);
+  });
+
+  it("holds a retry storm that the calm start never reaches", () => {
+    // T7: three attempts of 40 ms into one SQL Store, at 2,000 rps. Calm, the
+    // store holds. From a storm, each call uses its three attempts.
+    const stalled: Design = {
+      schema: "sdc/design@1",
+      title: "Stall",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 4 },
+        { id: "db", component: "storage.sql", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        { ...edge("api-db", "api", "db"), timeoutMs: 40, retry: { attempts: 3 } },
+      ],
+    };
+    const input = { ...at(1, stalled), workload: { ...at(1).workload, rps: 2000 } };
+    const calm = solve(input, components);
+    const storm = solve(input, { ...components, from: "storm" });
+
+    expect(calm.nodes.db?.status).toBe("healthy");
+    expect(storm.nodes.db?.status).toBe("saturated");
+    expect(storm.nodes.db?.offeredRps).toBeCloseTo(6000, 0);
+  });
+});
+
+describe("the derivation of a ceiling", () => {
+  const pair = (callee: Design["nodes"][number], rps: number): SolveInput => ({
+    ...at(1, {
+      schema: "sdc/design@1",
+      title: "Pair",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 4 },
+        callee,
+      ],
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+    }),
+    workload: { ...createDefaultWorkload("client"), rps },
+  });
+  const rebuilt = (node: NodeState | undefined): number => {
+    const [threads = 0, meanHold = 0, poolWait = 0] = (node?.ceilingTrace?.terms ?? []).map(
+      (term) => term.value,
+    );
+    return (threads / (meanHold + poolWait)) * 1000;
+  };
+
+  it("names the call whose step holds the pool, with the wait for a thread", () => {
+    // At 9,000 rps the store is held just below its rate. Each request then
+    // waits for one of the api's 512 threads beyond its own hold.
+    const result = solve(
+      pair({ id: "db", component: "storage.sql", replicas: 2 }, 9000),
+      components,
+    );
+    const trace = result.nodes.api?.ceilingTrace;
+
+    expect(trace?.equation).toBe("ceiling = threads ÷ (meanHold + poolWait)");
+    expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "meanHold", "poolWait"]);
+    expect(trace?.terms[2]?.fromEdge).toBe("api-db");
+    expect(result.edges["api-db"]?.holdsCallerPool).toBe(true);
+    expect(rebuilt(result.nodes.api) / (trace?.result ?? 1)).toBeCloseTo(1, 6);
+  });
+
+  it("is threads over the mean hold where a slow call holds the pool", () => {
+    // 200 ms a request at a callee with room: the api's threads are all held,
+    // and no node it calls is full.
+    const result = solve(
+      pair(
+        {
+          id: "db",
+          component: "compute.app_server",
+          replicas: 20,
+          params: { serviceTimeP50Ms: 200 },
+        },
+        4000,
+      ),
+      components,
+    );
+    const trace = result.nodes.api?.ceilingTrace;
+
+    expect(trace?.equation).toBe("ceiling = threads ÷ meanHold");
+    expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "meanHold"]);
+    expect(rebuilt(result.nodes.api) / (trace?.result ?? 1)).toBeCloseTo(1, 2);
+  });
+
+  it("is absent where the pool has room", () => {
+    const result = solve(at(1), components);
+
+    expect(result.nodes.api?.ceilingTrace).toBeUndefined();
+    expect(result.edges["api-db"]?.holdsCallerPool).toBe(false);
+  });
+});
+
 describe("retries and timeouts", () => {
-  const withApiDbEdge = (patch: Partial<Edge>, mode: Edge["mode"] = "sync"): Design => ({
-    ...chain(),
+  // Three tests below give the api 2,048 threads a replica, so its pool never
+  // fills. A full pool caps what the api sends, and those three measure the
+  // retry and the timeout alone.
+  const wide = chain({ api: 6, db: 1 }, undefined, { concurrency: 2048 });
+  const withApiDbEdge = (
+    patch: Partial<Edge>,
+    mode: Edge["mode"] = "sync",
+    base: Design = chain(),
+  ): Design => ({
+    ...base,
     edges: [
       edge("client-api", "client", "api"),
       { ...edge("api-db", "api", "db", 3), mode, ...patch },
@@ -1401,9 +1518,9 @@ describe("retries and timeouts", () => {
     // At 8×, db is already saturated (see "saturation" above) — its own
     // shed rate is exactly the failure rate a retry policy on the edge into
     // it inherits, so retrying should visibly inflate what db is offered.
-    const withoutRetry = solve(at(8), components);
+    const withoutRetry = solve(at(8, wide), components);
     const withRetry = solve(
-      { ...at(8), design: withApiDbEdge({ retry: { attempts: 3 } }) },
+      { ...at(8), design: withApiDbEdge({ retry: { attempts: 3 } }, "sync", wide) },
       components,
     );
 
@@ -1541,7 +1658,7 @@ describe("retries and timeouts", () => {
    */
   it("amplifies load onto a saturated node when retries are declared", () => {
     const result = solve(
-      { ...at(8), design: withApiDbEdge({ retry: { attempts: 3 } }) },
+      { ...at(8), design: withApiDbEdge({ retry: { attempts: 3 } }, "sync", wide) },
       components,
     );
 
@@ -1570,8 +1687,11 @@ describe("retries and timeouts", () => {
     // step 5. Isolated from retry-driven load amplification on purpose — no
     // `retry` here, so `attempts` defaults to 1 and db sees identical load
     // either way; only the timeout's effect on the wait itself is measured.
-    const withTimeout = solve({ ...at(8), design: withApiDbEdge({ timeoutMs: 5 }) }, components);
-    const withoutTimeout = solve(at(8), components);
+    const withTimeout = solve(
+      { ...at(8), design: withApiDbEdge({ timeoutMs: 5 }, "sync", wide) },
+      components,
+    );
+    const withoutTimeout = solve(at(8, wide), components);
 
     expect(withTimeout.nodes.db?.offeredRps).toBeCloseTo(
       withoutTimeout.nodes.db?.offeredRps ?? 0,
@@ -2093,13 +2213,28 @@ describe("the error breakdown", () => {
     // own replicas are held fixed across both — only `db`'s capacity moves, from
     // comfortable to genuinely shedding at 8x — so api's own offered load and
     // utilisation are identical in both designs, and only what it inherits from
-    // `db` should change.
-    const comfortable = solve(at(8, chain({ api: 6, db: 6 })), components).nodes.api
-      ?.errorBreakdown;
-    const strained = solve(at(8, chain({ api: 6, db: 1 })), components).nodes.api?.errorBreakdown;
+    // `db` should change. The api has 2,048 threads a replica, so its pool never
+    // fills: a full pool's refusals are its own, and the next test is about them.
+    const wideWorkers = { concurrency: 2048 };
+    const comfortable = solve(at(8, chain({ api: 6, db: 6 }, undefined, wideWorkers)), components)
+      .nodes.api?.errorBreakdown;
+    const strained = solve(at(8, chain({ api: 6, db: 1 }, undefined, wideWorkers)), components)
+      .nodes.api?.errorBreakdown;
 
     expect(strained?.nodeRate).toBeCloseTo(comfortable?.nodeRate ?? -1, 6);
     expect(strained?.inheritedRate ?? 0).toBeGreaterThan(comfortable?.inheritedRate ?? 0);
+  });
+
+  it("counts a full pool's refusals as the node's own errors", () => {
+    // 768 threads, each held by a store at its rate: the api refuses what it
+    // cannot start, and the refusal is its own. Its own rate goes from 5 in
+    // 10,000 to more than half.
+    const comfortable = solve(at(8, chain({ api: 6, db: 6 })), components).nodes.api;
+    const strained = solve(at(8, chain({ api: 6, db: 1 })), components).nodes.api;
+
+    expect(comfortable?.errorBreakdown?.nodeRate).toBeCloseTo(0.0005, 6);
+    expect(strained?.servedRps).toBeLessThan(strained?.offeredRps ?? 0);
+    expect(strained?.errorBreakdown?.nodeRate ?? 0).toBeGreaterThan(0.5);
   });
 });
 
@@ -2457,12 +2592,13 @@ describe("traffic the design cannot carry", () => {
 
 describe("a graph deeper than the iteration budget", () => {
   /**
-   * Sixty-four passes is the cap, and load takes one pass per hop, so a chain
-   * longer than that runs out before it reaches the end. It is not a loop and
-   * nothing in it is over capacity — the finding used to claim both.
-   * scope-simulation-audit P2.
+   * Sixty-four passes is the cap. A design with no loop gets its load to every
+   * node in one pass. A design with a loop moves load one hop per pass, so a
+   * chain longer than the cap runs out before the load reaches its end. That
+   * chain is not a loop and nothing in it is over capacity — the finding used
+   * to claim both. scope-simulation-audit P2.
    */
-  const longChain = (hops: number): Design => ({
+  const longChain = (hops: number, beside: Pick<Design, "nodes" | "edges">): Design => ({
     schema: "sdc/design@1",
     title: "A long chain",
     nodes: [
@@ -2472,6 +2608,7 @@ describe("a graph deeper than the iteration budget", () => {
         component: "compute.app_server",
         replicas: 4,
       })),
+      ...beside.nodes,
     ],
     edges: [
       edge("client-s0", "client", "s0"),
@@ -2482,11 +2619,33 @@ describe("a graph deeper than the iteration budget", () => {
           `s${String(index + 1)}`,
         ),
       ),
+      ...beside.edges,
     ],
+  });
+  const nothing = { nodes: [], edges: [] };
+  /** Two services that pass half of each message back, so the loop settles by itself. */
+  const quietLoop: Pick<Design, "nodes" | "edges"> = {
+    nodes: [
+      { id: "a", component: "compute.app_server", replicas: 4 },
+      { id: "b", component: "compute.app_server", replicas: 4 },
+    ],
+    edges: [
+      edge("client-a", "client", "a"),
+      { ...edge("a-b", "a", "b"), mode: "async" },
+      { ...edge("b-a", "b", "a", 0.5), mode: "async" },
+    ],
+  };
+
+  it("settles a chain with no loop, and the load reaches its last hop", () => {
+    const result = solve(at(1, longChain(70, nothing)), components);
+
+    expect(isSettled(result)).toBe(true);
+    expect(result.nodes.s69?.offeredRps).toBeGreaterThan(0);
+    expect(result.nodes.s69?.offeredRps).toBeCloseTo(result.nodes.s0?.servedRps ?? 0, 6);
   });
 
   it("does not report a node under half load as over capacity", () => {
-    const result = solve(at(1, longChain(70)), components);
+    const result = solve(at(1, longChain(70, quietLoop)), components);
     const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
 
     expect(isSettled(result)).toBe(false);
@@ -2497,7 +2656,7 @@ describe("a graph deeper than the iteration budget", () => {
   });
 
   it("does not call a chain a loop", () => {
-    const finding = solve(at(1, longChain(70)), components).findings.find(
+    const finding = solve(at(1, longChain(70, quietLoop)), components).findings.find(
       (each) => each.ruleId === "solve.did-not-converge",
     );
 

@@ -4,6 +4,8 @@ import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
+import { benchWorkload, retriedTree } from "./bench/designs";
+
 import type { Design, Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState, SolveInput } from "kzkt/simulation/output";
@@ -348,6 +350,85 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * calls for at the close of step 5 — recorded once both moves had landed,
  * naming both, per the convention above: a design with no `fallback` and no
  * `openFraction` produces the numbers it always has, to the last digit.
+ *
+ * ── Phase 56, step 2: a full thread pool caps what its node serves (signed off 2026-12-07) ──
+ *
+ * A node with a thread pool serves at most its threads over its mean hold, and
+ * the hold includes the wait on everything it calls synchronously. Before
+ * this, a pool full of waits served whatever it was offered: the referee's
+ * `held-slots` row read +313% answered, and is now −0.2%.
+ *
+ * Two cases here move, and they are the two where the api's pool fills. At 4×
+ * the api is offered 8000 rps and serves 6202: its threads are held by the
+ * store's 103 ms, so it cannot start more. The store is offered 18607 rps where
+ * it was offered 24000, the client's p99 goes from 151 to 664 ms and its error
+ * rate to 85%. At 8× the api serves the same 6202 of 16000, at 92% errors. The
+ * store's latency goes from 103.3 to 120.6 ms: a full node's request waits for
+ * a free place, threads over rate less its mean own work (decision 1). 0.5× to
+ * 1.5× do not move, because no pool fills there.
+ *
+ * Across the registry corpus, the 10 shipped designs at 9 rungs: nothing moves
+ * at 1×, 53 of 90 solves move above it, at 372 node-rungs, with 106 status
+ * changes. Most are a store behind a full caller going from saturated to
+ * healthy or shedding, and the caller going to queueing. No design's first
+ * break changes its rung; checkout-sync's moves from Payments to the Checkout
+ * API in front of it. Every solve settles, two oscillating filler solves
+ * included, in 275 rounds where it took 583, and in 174 ms where it took 426.
+ *
+ * What it costs: the wait on parallel calls is the slowest call's, so a full
+ * pool with three parallel calls answers 26% more than the referee. The number
+ * pass repairs it.
+ *
+ * ── Phase 56, step 2: the fixed point of a retried tree (signed off 2026-12-07) ──
+ *
+ * A tree with three attempts and a 200 ms timeout on each call has more than
+ * one fixed point once a thread pool has a ceiling. The first build of step 2
+ * took the retry storm at 2× and above: on 51 nodes the root answered 4136 rps
+ * and its first child stood at its ceiling with 26% errors, in 26 rounds, and
+ * 251 nodes at 2× did not settle. The build that lands asks each node for its
+ * ceiling at the load its callers send under their own ceilings, and takes
+ * the other one: the root at its ceiling (8933 rps on 51 nodes, 7124 rps on
+ * 251), each node below it healthy, 5 or 6 rounds, the same answer at each rung.
+ *
+ * The product owner signed that off on the referee: 51 services with parallel
+ * calls, 60 s at 10000 rps and 30 s at 20000 rps, show the root at its ceiling,
+ * each child at 0.0–0.1% errors and no storm. That is one design, two seeds,
+ * one segment and a client that does not retry. The referee's root answers
+ * about 6800 rps where the figure here is 8933, and the sign-off does not
+ * cover that level. The same sign-off covers what the change moves in the
+ * registry corpus against the first build: 0.011 points of error rate at
+ * most, and no status. No shipped design has two fixed points, which is why
+ * the trees are pinned here.
+ *
+ * ── Phase 56, step 2: callers that share a store wait in one queue (signed off 2026-12-07) ──
+ *
+ * The search took the callers of a store one by one, so the first caller took
+ * the store's step and the next caller got what was left. Now each call to a
+ * store at its step waits the same time in its queue. That wait cannot pass
+ * the wait of the full queue: its drain time and the wait for a free thread.
+ * Two full pools that share one store then serve 0.07% below the exact
+ * closed-network rates, at 128/128, 512/128 and 32/128 threads. That is the
+ * margin a ceiling keeps below a step.
+ *
+ * A ceiling on a step now closes on a queue within the margin of filling. With
+ * no such queue, it closes on the fullest full queue. Before, it closed on the
+ * queue nearest its switch, at any distance. On `checkout.fan-out` at 16× that
+ * turned the shared wait on and off between rounds, and a storm start took 39
+ * rounds. It takes 16.
+ *
+ * Nothing in this file moves. In the registry corpus two designs move:
+ *
+ * - `checkout.fan-out` from 6×. The history cache waits in the ledger's queue
+ *   as orders does, so its p99 goes from 43 to 246 ms at 6× and to 296 ms at
+ *   8×. At 8× the client's p99 goes from 774 to 1399 ms, and the ledger goes
+ *   from shedding to saturated. Orders serves 6.4% less at 12× and 1.3% less
+ *   at 16×.
+ * - `checkout-queued` from 3×. Checkout serves 2970 rps where it served 2579,
+ *   and the worker serves 453 where it served 610. At 8× the gateway goes from
+ *   healthy to queueing.
+ *
+ * Every solve settles, in 640 rounds where it took 643, and in 16 at most where
+ * it took 33.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -511,28 +592,28 @@ describe("solver parity — the chain", () => {
       offeredRps: 8000,
       servedRps: 8000,
       utilisation: 0,
-      latencyMs: 151.05492216772825,
-      queueDepth: 852.972847169397,
+      latencyMs: 663.6216481611172,
+      queueDepth: 4946.2742365938575,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 8000,
-      servedRps: 8000,
+      servedRps: 6202.2214002052915,
       utilisation: 0.4444444444444444,
-      latencyMs: 151.05492216772825,
-      queueDepth: 84.97284716939703,
+      latencyMs: 663.6216481611172,
+      queueDepth: 3066.7359901858144,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 24000,
+      offeredRps: 18606.664200615873,
       servedRps: 10800,
-      utilisation: 2,
-      latencyMs: 103.33333333333333,
-      queueDepth: 700.1706511255645,
+      utilisation: 1.5505553500513227,
+      latencyMs: 120.63081073312094,
+      queueDepth: 886.6726339762733,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
-    assertEdgeBaseRps(result.edges, "api-db", 24000);
+    assertEdgeBaseRps(result.edges, "api-db", 18606.664200615873);
   });
 
   it("8×", () => {
@@ -543,28 +624,28 @@ describe("solver parity — the chain", () => {
       offeredRps: 16000,
       servedRps: 16000,
       utilisation: 0,
-      latencyMs: 155.42967292443737,
-      queueDepth: 1726.9009602639305,
+      latencyMs: 663.6216087848019,
+      queueDepth: 9892.547843441671,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 16000,
-      servedRps: 16000,
+      servedRps: 6202.221794661146,
       utilisation: 0.8888888888888888,
-      latencyMs: 155.42967292443737,
-      queueDepth: 958.9009602639305,
+      latencyMs: 663.6216087848019,
+      queueDepth: 3066.735989957628,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 48000,
+      offeredRps: 18606.66538398344,
       servedRps: 10800,
-      utilisation: 4,
-      latencyMs: 103.33333333333333,
-      queueDepth: 700.1706511255645,
+      utilisation: 1.5505554486652866,
+      latencyMs: 120.63081073312094,
+      queueDepth: 886.6726339762733,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
-    assertEdgeBaseRps(result.edges, "api-db", 48000);
+    assertEdgeBaseRps(result.edges, "api-db", 18606.66538398344);
   });
 });
 
@@ -784,4 +865,32 @@ describe("solver parity — an event stream at its declared throughput", () => {
       status: "healthy",
     });
   });
+});
+
+describe("solver parity — a retried tree past the ceiling of its root", () => {
+  it.each([
+    { nodeCount: 51, rootRps: 8933.28, firstChildRps: 8991.64 },
+    { nodeCount: 251, rootRps: 7124.07, firstChildRps: 7239.57 },
+  ])(
+    "holds the root of $nodeCount nodes at its ceiling and each rung at one answer",
+    ({ nodeCount, rootRps, firstChildRps }) => {
+      [2, 4, 8].forEach((trafficFactor) => {
+        const result = solve(
+          {
+            design: retriedTree(nodeCount),
+            workload: benchWorkload,
+            registryVersion: "test",
+            trafficFactor,
+          },
+          components,
+        );
+
+        expect(isSettled(result)).toBe(true);
+        expect(result.nodes.n0?.servedRps).toBeCloseTo(rootRps, 1);
+        expect(result.nodes.n1?.servedRps).toBeCloseTo(firstChildRps, 1);
+        expect(result.nodes.n1?.errorRate).toBeCloseTo(0.0005, 5);
+        expect(result.nodes.n1?.status).toBe("healthy");
+      });
+    },
+  );
 });

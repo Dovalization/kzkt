@@ -323,6 +323,15 @@ export interface NodeState {
    * the computation drift apart.
    */
   trace?: Derivation;
+  /**
+   * The working behind the rate a full thread pool lets through. Present only
+   * where the pool binds.
+   *
+   * `poolWait` is the wait for a thread beyond the mean hold, the same wait the
+   * node's latency includes. It is not zero where the ceiling sits on the step
+   * of a node it calls, and it names that call.
+   */
+  ceilingTrace?: Derivation;
 }
 
 export interface Derivation {
@@ -435,6 +444,15 @@ export interface EdgeState {
    * an answer the model does not have.
    */
   setsCallerWait?: { p50: boolean; p99: boolean };
+  /**
+   * Whether the caller's thread pool binds and this edge sets its wait at
+   * either track: the call that holds each of the caller's threads.
+   *
+   * Then the caller refuses requests before the node it calls does, so the
+   * node can be held just below its rate and read "shedding". This names the
+   * node the caller waits on.
+   */
+  holdsCallerPool: boolean;
 }
 
 /*

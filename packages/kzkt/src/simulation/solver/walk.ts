@@ -12,11 +12,11 @@ import {
   fanoutAmplifiedFailure,
   residualFailure,
 } from "./edge";
-import { TRACKS } from "./lognormal";
-import { scaledReplicas } from "./node";
-import { nodeCongestion, nodeLatencyMs } from "./node";
+import { toMean, TRACKS } from "./lognormal";
+import { knownCongestion, nodeLatencyMs, poolWaitMs, scaledReplicas } from "./node";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
+import type { Edge } from "kzkt/design/design";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
 
 /**
@@ -135,7 +135,7 @@ export interface CycleSeed {
   breakerRejectedRate: number;
 }
 
-interface RoundWalk {
+export interface RoundWalk {
   designIndex: DesignIndex;
   offered: ReadonlyMap<string, SegmentRates>;
   served: ReadonlyMap<string, SegmentRates>;
@@ -152,10 +152,20 @@ interface RoundWalk {
    * unbounded is reported as unbounded rather than as a floor.
    */
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
+  /**
+   * The nodes whose thread pool binds this round, at the rate it lets through.
+   * A node absent from it is held by its rate or by nothing.
+   */
+  ceilings: ReadonlyMap<string, number>;
   /** Shared across every node and segment in the round; see the note above. */
   memo: Map<string, WalkResult>;
   /** One node's own terms, derived once per round and read by every segment's walk. */
   nodeTerms: Map<string, NodeRoundTerms>;
+  /** What a node's callers wait for beyond it, per segment — see `walkDownstream`. */
+  downstream: Map<string, Downstream>;
+  /** The wait in a full node for a thread beyond the mean hold, once per node. */
+  poolWaits: Map<string, number>;
+  stepWaits: ReadonlyMap<string, number>;
 }
 
 /**
@@ -173,7 +183,12 @@ interface NodeRoundTerms {
   entry: DesignIndexEntry | undefined;
   congestion: number;
   drainMs: number;
-  isQueueFull: boolean;
+  /** Every place is full: the queue at the node's rate, or the thread pool at its ceiling. */
+  isFull: boolean;
+  /** The rate a full node works at: its fleet's rate, or its ceiling where that is lower. */
+  workRps: number;
+  /** The thread pool across the running fleet. `0` is a component with no pool. */
+  threads: number;
   nodeFailureRate: number;
 }
 
@@ -240,7 +255,12 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   // error on the same simulations ran **+96% to +1920%** — a factor of ten at
   // ρ = 0.9 on an app server. scope-queueing-discipline
   const congestion = entry
-    ? nodeCongestion(entry.resolved, utilisation, entry.hasMeasuredServiceTime)
+    ? knownCongestion(
+        entry.congestionByUtilisation,
+        entry.resolved,
+        utilisation,
+        entry.hasMeasuredServiceTime,
+      )
     : 1;
 
   // A bounded queue cannot hold more wait than its own drain time. At the
@@ -280,10 +300,9 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
         offeredTotal,
       )
     : 1;
-  const drainMs =
-    running && running.nominalRps > 0
-      ? ((queueSlots * queuedRatio) / running.nominalRps) * 1000
-      : Infinity;
+  const ceiling = round.ceilings.get(nodeId);
+  const workRps = Math.min(running?.nominalRps ?? 0, ceiling ?? Infinity);
+  const drainMs = workRps > 0 ? ((queueSlots * queuedRatio) / workRps) * 1000 : Infinity;
 
   /*
    * A full queue is STATED here rather than left to emerge, and it has to be.
@@ -323,71 +342,78 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
 
-  const terms: NodeRoundTerms = { entry, congestion, drainMs, isQueueFull, nodeFailureRate };
+  const terms: NodeRoundTerms = {
+    entry,
+    congestion,
+    drainMs,
+    isFull: isQueueFull || ceiling !== undefined,
+    workRps,
+    threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
+    nodeFailureRate,
+  };
   round.nodeTerms.set(nodeId, terms);
   return terms;
 };
 
-function walkNode(
+interface WalkedChild {
+  edge: Edge;
+  reach: number;
+  result: WalkResult;
+  edgeFailure: number;
+}
+
+interface Downstream {
+  children: readonly WalkedChild[];
+  downstreamMs: number;
+  downstreamP50Ms: number;
+  enteredCycle: boolean;
+}
+
+/**
+ * What a node waits for beyond itself, for one segment: each synchronous child
+ * walked, and the slowest of them per quantile. `seen` already holds the node.
+ *
+ * Its own function because two readers need it: the node's latency, and the
+ * mean hold of a full node, which reads every segment before any one is done.
+ */
+/** The call's step wait, where the walk does not already see its target's queue full. */
+const stepWaitOn = (round: RoundWalk, edge: Edge): number => {
+  const waitMs = round.stepWaits.get(edge.id);
+  return waitMs === undefined || nodeRoundTerms(round, edge.to.node).isFull ? 0 : waitMs;
+};
+
+/** `RoundState.stepWaits` as a round at this state reads them. */
+export const stepWaitsIn = (designIndex: DesignIndex, state: RoundState): Map<string, number> => {
+  const round = toRoundWalk(designIndex, state);
+  return new Map(
+    designIndex.edges.flatMap((edge): [string, number][] => {
+      const waitMs = stepWaitOn(round, edge);
+      return waitMs > 0 ? [[edge.id, waitMs]] : [];
+    }),
+  );
+};
+
+const withStepWait = (result: WalkResult, stepWaitMs: number): WalkResult =>
+  stepWaitMs > 0
+    ? {
+        ...result,
+        latencyMs: result.latencyMs + stepWaitMs,
+        latencyP50Ms: result.latencyP50Ms + stepWaitMs,
+      }
+    : result;
+
+function walkDownstream(
   round: RoundWalk,
   nodeId: string,
   segmentId: string,
-  visiting: ReadonlySet<string>,
-): WalkResult {
-  const { designIndex, memo } = round;
-
+  seen: ReadonlySet<string>,
+): Downstream {
   const memoKey = `${nodeId} ${segmentId}`;
-  const cached = memo.get(memoKey);
+  const cached = round.downstream.get(memoKey);
   if (cached) return cached;
 
-  const { entry, congestion, drainMs, isQueueFull, nodeFailureRate } = nodeRoundTerms(
-    round,
-    nodeId,
-  );
-
-  /*
-   * The service time for THIS segment, which is the node's default unless the
-   * component said a write costs more.
-   *
-   * Only the latency reads it. Everything that sizes the node — `parallelServers`,
-   * the congestion width, `Cs²` — stays on the default, because those are
-   * properties of a fleet and a fleet has one of each whatever mix it serves.
-   * The extra work a write does is charged to CAPACITY separately, through
-   * `writeServiceRatio` in `chargedLoad`.
-   */
-  const serviceTime =
-    (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
-    entry?.resolved.serviceTimeMs;
-  const serviceP99 = serviceTime?.p99 ?? 0;
-  const serviceP50 = serviceTime?.p50 ?? 0;
-  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isQueueFull);
-  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isQueueFull);
-
-  if (visiting.has(nodeId)) {
-    // The guard still stops the recursion — walking on would not terminate —
-    // but the wait beyond this node is no longer invented as zero. It is what
-    // the last round found, which is the same relationship `advanceRound` has
-    // to load: this round's answer is a function of the last one's.
-    const seed = round.previous?.get(nodeId)?.get(segmentId);
-    const downstreamMs = seed?.downstreamP99Ms ?? 0;
-    const inheritedRate = seed?.inheritedFailureRate ?? 0;
-
-    return {
-      latencyMs: nodeP99 + downstreamMs,
-      breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
-      latencyP50Ms: nodeP50 + (seed?.downstreamP50Ms ?? 0),
-      downstreamP50Ms: seed?.downstreamP50Ms ?? 0,
-      failureRate: combineFailures(nodeFailureRate, inheritedRate),
-      failureBreakdown: {
-        nodeRate: nodeFailureRate,
-        inheritedRate,
-        breakerRejectedRate: seed?.breakerRejectedRate ?? 0,
-      },
-      enteredCycle: true,
-    };
-  }
-
-  const seen = new Set(visiting).add(nodeId);
+  const { designIndex } = round;
+  const entry = designIndex.nodes.get(nodeId);
 
   // Each child's edge failure rate is computed once, up front, because both
   // halves of this node's answer need it: the wait, because it decides how many
@@ -395,7 +421,10 @@ function walkNode(
   // them. Deriving it twice would let latency and failure disagree about how
   // often the same call failed.
   const children = (designIndex.waitEligibleEdges.get(nodeId) ?? []).map((edge) => {
-    const result = walkNode(round, edge.to.node, segmentId, seen);
+    const result = withStepWait(
+      walkNode(round, edge.to.node, segmentId, seen),
+      stepWaitOn(round, edge),
+    );
     return {
       edge,
       // What fraction of this node's requests, for this segment, actually make
@@ -458,8 +487,262 @@ function walkNode(
   const waitOn = (q: number): number =>
     Math.max(0, ...waits.filter(({ reach }) => reach > 1 - q).map(({ waitMs }) => waitMs(q)));
 
-  const downstreamMs = waitOn(TRACKS.p99);
-  const downstreamP50Ms = waitOn(TRACKS.p50);
+  const downstream: Downstream = {
+    children,
+    downstreamMs: waitOn(TRACKS.p99),
+    downstreamP50Ms: waitOn(TRACKS.p50),
+    enteredCycle: children.some(({ result }) => result.enteredCycle),
+  };
+  if (!downstream.enteredCycle) round.downstream.set(memoKey, downstream);
+
+  return downstream;
+}
+
+/** The service time of one segment: the node's own, unless a write costs more. */
+const segmentServiceTime = (
+  designIndex: DesignIndex,
+  entry: DesignIndexEntry | undefined,
+  segmentId: string,
+): { p50: number; p99: number } | undefined =>
+  (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
+  entry?.resolved.serviceTimeMs;
+
+/**
+ * How long a request holds a thread at this node, on average over the traffic
+ * it serves: its own work and its wait on synchronous calls. A full node's own
+ * work is not inflated, as in `nodeLatencyMs`, and the wait in the queue in
+ * front is never in it.
+ *
+ * Walked from the node itself, so the answer does not depend on which path
+ * reached it.
+ */
+const meanHoldMs = (
+  round: RoundWalk,
+  nodeId: string,
+  terms: NodeRoundTerms,
+  rates: SegmentRates = ratesAt(round.served, nodeId),
+): number => {
+  const { designIndex } = round;
+  const seen = new Set([nodeId]);
+  const segmentHold = (segmentId: string): number => {
+    const serviceTime = segmentServiceTime(designIndex, terms.entry, segmentId);
+    const own = (serviceMs: number): number =>
+      terms.isFull ? serviceMs : nodeLatencyMs(serviceMs, terms.congestion, terms.drainMs, false);
+    const { downstreamMs, downstreamP50Ms } = walkDownstream(round, nodeId, segmentId, seen);
+
+    return toMean(
+      own(serviceTime?.p50 ?? 0) + downstreamP50Ms,
+      own(serviceTime?.p99 ?? 0) + downstreamMs,
+    );
+  };
+
+  const servedHere = [...rates].filter(([, rate]) => rate > 0);
+  const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
+  if (servedTotal <= 0) {
+    const serviceTime = terms.entry?.resolved.serviceTimeMs;
+    return toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
+  }
+
+  return (
+    servedHere.reduce((sum, [segmentId, rate]) => sum + rate * segmentHold(segmentId), 0) /
+    servedTotal
+  );
+};
+
+const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
+  const cached = round.poolWaits.get(nodeId);
+  if (cached !== undefined) return cached;
+
+  // A synchronous cycle of full nodes asks for this one again while its hold is
+  // still being walked. That re-entry reads no pool wait, as a cycle re-entry
+  // reads no downstream term of this round.
+  round.poolWaits.set(nodeId, 0);
+  const wait = poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
+  round.poolWaits.set(nodeId, wait);
+  return wait;
+};
+
+/**
+ * The load a round is walked at: what each node is offered and serves, which
+ * thread pools bind, and last round's answer for a cycle to re-enter.
+ */
+export interface RoundState {
+  offered: ReadonlyMap<string, SegmentRates>;
+  served: ReadonlyMap<string, SegmentRates>;
+  ceilings: ReadonlyMap<string, number>;
+  previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
+  /**
+   * The wait for each call, by edge, into a callee another caller's pool holds
+   * at its step, where this caller's pool has room for it. The walk below the
+   * step does not see it, and a full caller reads it from its own pool instead.
+   */
+  stepWaits?: ReadonlyMap<string, number>;
+}
+
+const NO_STEP_WAITS: ReadonlyMap<string, number> = new Map();
+
+const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk => ({
+  designIndex,
+  ...state,
+  memo: new Map<string, WalkResult>(),
+  nodeTerms: new Map<string, NodeRoundTerms>(),
+  downstream: new Map<string, Downstream>(),
+  poolWaits: new Map<string, number>(),
+  stepWaits: state.stepWaits ?? NO_STEP_WAITS,
+});
+
+/**
+ * A node's mean hold, in a round the caller describes — the reading the ceiling
+ * search asks for each rate it tries.
+ */
+export const meanHoldIn = (designIndex: DesignIndex, state: RoundState, nodeId: string): number => {
+  const round = toRoundWalk(designIndex, state);
+  return meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId));
+};
+
+/** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
+export const fullQueueWaitMsIn = (
+  designIndex: DesignIndex,
+  state: RoundState,
+  nodeId: string,
+): number => {
+  const round = toRoundWalk(designIndex, state);
+  const terms = nodeRoundTerms(round, nodeId);
+  return terms.drainMs + poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
+};
+
+/** The mean hold of each of these nodes in one round, all read from one walk. */
+export const meanHolds = (
+  designIndex: DesignIndex,
+  state: RoundState,
+  nodeIds: readonly string[],
+): number[] => {
+  const round = toRoundWalk(designIndex, state);
+  return nodeIds.map((nodeId) => meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId)));
+};
+
+/** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
+export interface CeilingTerms {
+  threads: number;
+  meanHoldMs: number;
+  poolWaitMs: number;
+}
+
+/** The terms of each of these nodes' ceilings in one round, all read from one walk. */
+export const ceilingTerms = (
+  designIndex: DesignIndex,
+  state: RoundState,
+  nodeIds: readonly string[],
+): Map<string, CeilingTerms> => {
+  const round = toRoundWalk(designIndex, state);
+
+  return new Map(
+    nodeIds.map((nodeId) => {
+      const terms = nodeRoundTerms(round, nodeId);
+      const meanHold = meanHoldMs(round, nodeId, terms);
+      return [
+        nodeId,
+        {
+          threads: terms.threads,
+          meanHoldMs: meanHold,
+          poolWaitMs: poolWaitMs(terms.threads, terms.workRps, meanHold),
+        },
+      ];
+    }),
+  );
+};
+
+/**
+ * Each node's mean hold over one walk: its own terms and rates read from
+ * `own`, and every node it waits on read from `shared`.
+ */
+export const meanHoldsIn = (
+  designIndex: DesignIndex,
+  shared: RoundState,
+  own: RoundState,
+  nodeIds: readonly string[],
+): Map<string, number> => {
+  const sharedRound = toRoundWalk(designIndex, shared);
+  const ownRound = toRoundWalk(designIndex, own);
+
+  return new Map(
+    nodeIds.map((nodeId) => [
+      nodeId,
+      meanHoldMs(
+        sharedRound,
+        nodeId,
+        nodeRoundTerms(ownRound, nodeId),
+        ratesAt(own.served, nodeId),
+      ),
+    ]),
+  );
+};
+
+function walkNode(
+  round: RoundWalk,
+  nodeId: string,
+  segmentId: string,
+  visiting: ReadonlySet<string>,
+): WalkResult {
+  const { designIndex, memo } = round;
+
+  const memoKey = `${nodeId} ${segmentId}`;
+  const cached = memo.get(memoKey);
+  if (cached) return cached;
+
+  const terms = nodeRoundTerms(round, nodeId);
+  const { entry, congestion, drainMs, isFull, nodeFailureRate } = terms;
+
+  /*
+   * The service time for THIS segment, which is the node's default unless the
+   * component said a write costs more.
+   *
+   * Only the latency reads it. Everything that sizes the node — `parallelServers`,
+   * the congestion width, `Cs²` — stays on the default, because those are
+   * properties of a fleet and a fleet has one of each whatever mix it serves.
+   * The extra work a write does is charged to CAPACITY separately, through
+   * `writeServiceRatio` in `chargedLoad`.
+   */
+  const serviceTime = segmentServiceTime(designIndex, entry, segmentId);
+  const serviceP99 = serviceTime?.p99 ?? 0;
+  const serviceP50 = serviceTime?.p50 ?? 0;
+  const poolWait = isFull ? nodePoolWait(round, nodeId, terms) : 0;
+  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait);
+  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait);
+
+  if (visiting.has(nodeId)) {
+    // The guard still stops the recursion — walking on would not terminate —
+    // but the wait beyond this node is no longer invented as zero. It is what
+    // the last round found, which is the same relationship `advanceRound` has
+    // to load: this round's answer is a function of the last one's.
+    const seed = round.previous?.get(nodeId)?.get(segmentId);
+    const downstreamMs = seed?.downstreamP99Ms ?? 0;
+    const inheritedRate = seed?.inheritedFailureRate ?? 0;
+
+    return {
+      latencyMs: nodeP99 + downstreamMs,
+      breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
+      latencyP50Ms: nodeP50 + (seed?.downstreamP50Ms ?? 0),
+      downstreamP50Ms: seed?.downstreamP50Ms ?? 0,
+      failureRate: combineFailures(nodeFailureRate, inheritedRate),
+      failureBreakdown: {
+        nodeRate: nodeFailureRate,
+        inheritedRate,
+        breakerRejectedRate: seed?.breakerRejectedRate ?? 0,
+      },
+      enteredCycle: true,
+    };
+  }
+
+  // With no synchronous cycle the walk never returns to a node on its path, and a copy of the
+  // path for each node is what made a deep chain cost the square of its depth.
+  const seen = designIndex.waitCycleNodeIds.size === 0 ? visiting : new Set(visiting).add(nodeId);
+  const { children, downstreamMs, downstreamP50Ms, enteredCycle } = walkDownstream(
+    round,
+    nodeId,
+    segmentId,
+    seen,
+  );
   const latencyMs = nodeP99 + downstreamMs;
   const latencyP50Ms = nodeP50 + downstreamP50Ms;
 
@@ -507,7 +790,7 @@ function walkNode(
   // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
   const inheritedFailureRate = combineFailures(...residuals);
   const failureRate = combineFailures(nodeFailureRate, inheritedFailureRate);
-  const hasEnteredCycle = children.some(({ result }) => result.enteredCycle);
+  const hasEnteredCycle = enteredCycle;
 
   const walkResult: WalkResult = {
     latencyMs,
@@ -581,19 +864,74 @@ const record = <T>(
 /** Every node, every segment, walked once — the derived facts one round produces. */
 export function resolveRoundFacts(
   designIndex: DesignIndex,
-  offered: ReadonlyMap<string, SegmentRates>,
-  served: ReadonlyMap<string, SegmentRates>,
+  state: RoundState,
   segmentIds: readonly string[],
-  previous?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
 ): RoundFacts {
-  const round: RoundWalk = {
-    designIndex,
-    offered,
-    served,
-    previous,
-    memo: new Map<string, WalkResult>(),
-    nodeTerms: new Map<string, NodeRoundTerms>(),
+  return roundFacts(toRoundWalk(designIndex, state), segmentIds);
+}
+
+/** The facts of one round, and the mean hold of each of `nodeIds` read from the same walk. */
+export function resolveRoundFactsAndHolds(
+  designIndex: DesignIndex,
+  state: RoundState,
+  segmentIds: readonly string[],
+  nodeIds: readonly string[],
+): { facts: RoundFacts; holds: number[]; walked: RoundWalk } {
+  const round = toRoundWalk(designIndex, state);
+  const facts = roundFacts(round, segmentIds);
+
+  return {
+    facts,
+    holds: nodeIds.map((nodeId) => meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId))),
+    walked: round,
   };
+}
+
+/**
+ * The facts of a round that differs from a walked one at `changedNodeIds` only,
+ * in what those nodes serve and in their ceilings.
+ *
+ * A node's answer reads its own load and the answers of the nodes it waits on,
+ * so the change reaches each changed node and each node that waits on one, and
+ * no other. Each other node keeps the answer of the walked round. Only for a
+ * design with no cycle: a node on a cycle also reads the round before.
+ */
+export function resolveRoundFactsAfterChange(
+  walked: RoundWalk,
+  state: RoundState,
+  segmentIds: readonly string[],
+  changedNodeIds: ReadonlySet<string>,
+): RoundFacts {
+  const { designIndex } = walked;
+  const round = toRoundWalk(designIndex, state);
+  const reached = new Set<string>();
+  designIndex.calleesFirst.forEach((nodeId) => {
+    const isReached =
+      changedNodeIds.has(nodeId) ||
+      (designIndex.waitEligibleEdges.get(nodeId) ?? []).some((edge) => reached.has(edge.to.node));
+    if (isReached) {
+      reached.add(nodeId);
+      return;
+    }
+
+    const terms = walked.nodeTerms.get(nodeId);
+    if (terms) round.nodeTerms.set(nodeId, terms);
+    const poolWait = walked.poolWaits.get(nodeId);
+    if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
+    segmentIds.forEach((segmentId) => {
+      const memoKey = `${nodeId} ${segmentId}`;
+      const result = walked.memo.get(memoKey);
+      if (result) round.memo.set(memoKey, result);
+      const downstream = walked.downstream.get(memoKey);
+      if (downstream) round.downstream.set(memoKey, downstream);
+    });
+  });
+
+  return roundFacts(round, segmentIds);
+}
+
+function roundFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts {
+  const { designIndex } = round;
   const latencyByNodeSegment = new Map<string, Map<string, number>>();
   const latencySplitByNodeSegment = new Map<string, Map<string, LatencySplit>>();
   const latencyP50ByNodeSegment = new Map<string, Map<string, number>>();

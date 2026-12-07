@@ -1,6 +1,6 @@
 import { resolveCapacity } from "kzkt/simulation/solver";
 
-import { refereeComponents, toNode } from "./regimes";
+import { refereeComponents, regimeEntries, toNode } from "./regimes";
 
 import type { CallSpec, Regime, ServiceSpec } from "./regimes";
 
@@ -15,6 +15,9 @@ import type { CallSpec, Regime, ServiceSpec } from "./regimes";
  * Service times are log-normal through the p50 and the p99 that the solver
  * resolves. A caller that times out stops waiting, and the target still does
  * the work. A retry starts at once, because the model has no backoff.
+ *
+ * Each run checks its own counts against the operational laws before it
+ * answers: `checkOperationalLaws`.
  */
 
 export const REFEREE_SEED = 20261206;
@@ -22,6 +25,8 @@ export const REFEREE_SEED = 20261206;
 const STANDARD_NORMAL_P99 = 2.3263478740408408;
 const MS_PER_SECOND = 1000;
 const TIMELINE_BUCKET_SECONDS = 5;
+/** Two sums of the same millions of times agree to this share, or one of them counts wrong. */
+const LITTLE_PRECISION = 1e-7;
 
 export interface Measured {
   offeredRps: number;
@@ -107,15 +112,71 @@ const createRandom = (seed: number): (() => number) => {
   };
 };
 
+/**
+ * What the operational laws compare for one service in one run. Denning and
+ * Buzen: each law holds exactly for any run of any system, so a break is a
+ * defect in how the referee counts, and never a property of the design.
+ */
+export interface OperationalCounts {
+  arrivals: number;
+  results: number;
+  /** The requests still in the service when the run ends. */
+  openAtEnd: number;
+  /** The most requests that the service holds at one time: its slots and its queue. */
+  mostHeld: number;
+  /** The population over the measured window, integrated from a count that each arrival raises and each result lowers. */
+  populationAreaMs: number;
+  /** The same integral from the time of each request: its recorded latency or its time to fail, cut to the window. */
+  requestTimeMs: number;
+}
+
+/**
+ * Throws where one service breaks a law: each request that arrives gets one
+ * result or is still open, no more are open than the service holds, and
+ * Little's law joins the population to the latencies that the run records.
+ */
+export const checkOperationalLaws = (serviceId: string, counts: OperationalCounts): void => {
+  if (counts.arrivals - counts.results !== counts.openAtEnd)
+    throw new Error(
+      `${serviceId}: ${String(counts.arrivals)} requests arrived and ${String(counts.results)} have a result, but ${String(counts.openAtEnd)} are open`,
+    );
+  if (counts.openAtEnd > counts.mostHeld)
+    throw new Error(
+      `${serviceId}: ${String(counts.openAtEnd)} requests are open at the end, and the service holds ${String(counts.mostHeld)}`,
+    );
+  const tolerance = LITTLE_PRECISION * Math.max(1, counts.populationAreaMs);
+  if (Math.abs(counts.populationAreaMs - counts.requestTimeMs) > tolerance)
+    throw new Error(
+      `${serviceId}: Little's law fails. The population integrates to ${counts.populationAreaMs.toFixed(3)} ms, and the requests' own times sum to ${counts.requestTimeMs.toFixed(3)} ms`,
+    );
+};
+
+/** What the registry and the params of a service resolve to, for the referee. */
+export const serviceShape = (service: ServiceSpec) => {
+  const capacity = resolveCapacity(
+    toNode({ ...service, isDead: false }),
+    refereeComponents.get(service.component),
+  );
+  const { p50, p99 } = capacity.serviceTimeMs;
+  const logSpread = p99 > p50 ? Math.log(p99 / p50) / STANDARD_NORMAL_P99 : 0;
+  const meanMs = p50 * Math.exp((logSpread * logSpread) / 2);
+
+  return {
+    // The servers that serve exactly the rate that the registry states.
+    servers:
+      Math.max(1, Math.round((capacity.rpsPerReplica * meanMs) / MS_PER_SECOND)) * service.replicas,
+    slots: capacity.concurrency > 0 ? capacity.concurrency * service.replicas : Infinity,
+    queueLimit: capacity.queueDepth * service.replicas,
+    meanMs,
+    logMedianMs: Math.log(p50),
+    logSpread,
+    baseErrorRate: capacity.baseErrorRate,
+  };
+};
+
 /** The live state of one service in a run. One object owns all of its mutation. */
-interface ServiceRun {
+interface ServiceRun extends ReturnType<typeof serviceShape> {
   spec: ServiceSpec;
-  servers: number;
-  slots: number;
-  queueLimit: number;
-  logMedianMs: number;
-  logSpread: number;
-  baseErrorRate: number;
   busyServers: number;
   waitingForServer: (() => void)[];
   inFlight: number;
@@ -127,40 +188,41 @@ interface ServiceRun {
   latenciesMs: number[];
   offeredBySecond: number[];
   answeredBySecond: number[];
+  arrivals: number;
+  results: number;
+  /** The arrival time of each request in the service, by its number. */
+  openArrivals: Map<number, number>;
+  population: number;
+  populationChangedAtMs: number;
+  populationAreaMs: number;
+  failedTimeMs: number;
+  /** For each result in the window, the part of its time before the window. */
+  timeBeforeWindowMs: number;
 }
 
-const toServiceRun = (service: ServiceSpec): ServiceRun => {
-  const capacity = resolveCapacity(
-    toNode({ ...service, isDead: false }),
-    refereeComponents.get(service.component),
-  );
-  const { p50, p99 } = capacity.serviceTimeMs;
-  const logSpread = p99 > p50 ? Math.log(p99 / p50) / STANDARD_NORMAL_P99 : 0;
-  const meanMs = p50 * Math.exp((logSpread * logSpread) / 2);
-
-  return {
-    spec: service,
-    // The servers that serve exactly the rate that the registry states.
-    servers:
-      Math.max(1, Math.round((capacity.rpsPerReplica * meanMs) / MS_PER_SECOND)) * service.replicas,
-    slots: capacity.concurrency > 0 ? capacity.concurrency * service.replicas : Infinity,
-    queueLimit: capacity.queueDepth * service.replicas,
-    logMedianMs: Math.log(p50),
-    logSpread,
-    baseErrorRate: capacity.baseErrorRate,
-    busyServers: 0,
-    waitingForServer: [],
-    inFlight: 0,
-    waitingForSlot: [],
-    stalledUntilMs: 0,
-    offered: 0,
-    answered: 0,
-    failed: 0,
-    latenciesMs: [],
-    offeredBySecond: [],
-    answeredBySecond: [],
-  };
-};
+const toServiceRun = (service: ServiceSpec): ServiceRun => ({
+  spec: service,
+  ...serviceShape(service),
+  busyServers: 0,
+  waitingForServer: [],
+  inFlight: 0,
+  waitingForSlot: [],
+  stalledUntilMs: 0,
+  offered: 0,
+  answered: 0,
+  failed: 0,
+  latenciesMs: [],
+  offeredBySecond: [],
+  answeredBySecond: [],
+  arrivals: 0,
+  results: 0,
+  openArrivals: new Map(),
+  population: 0,
+  populationChangedAtMs: 0,
+  populationAreaMs: 0,
+  failedTimeMs: 0,
+  timeBeforeWindowMs: 0,
+});
 
 const quantile = (values: readonly number[], probability: number): number =>
   [...values].sort((left, right) => left - right)[
@@ -198,6 +260,20 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
   const warmUpMs = regime.warmUpSeconds * MS_PER_SECOND;
   const endMs = regime.seconds * MS_PER_SECOND;
   const correlation = regime.correlation ?? 0;
+  const isExponential = regime.serviceTimes === "exponential";
+  if (isExponential && correlation > 0)
+    throw new Error(`${regime.name}: exponential service times take no correlation`);
+  const requests = { count: 0 };
+
+  /** Adds the population since its last change to the window's integral, then changes it. */
+  const changePopulation = (run: ServiceRun, change: number): void => {
+    const nowMs = clock.state.nowMs;
+    if (nowMs > warmUpMs)
+      run.populationAreaMs +=
+        run.population * (nowMs - Math.max(run.populationChangedAtMs, warmUpMs));
+    run.populationChangedAtMs = nowMs;
+    run.population += change;
+  };
 
   const countAt = (series: number[], atMs: number): void => {
     const second = Math.floor(atMs / MS_PER_SECOND);
@@ -209,8 +285,16 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
     const isMeasured = arrivedAtMs >= warmUpMs;
     if (isMeasured) run.offered += 1;
     countAt(run.offeredBySecond, arrivedAtMs);
+    const requestNumber = requests.count;
+    requests.count += 1;
+    run.arrivals += 1;
+    run.openArrivals.set(requestNumber, arrivedAtMs);
+    changePopulation(run, 1);
 
     const finish = (isAnswered: boolean): void => {
+      run.results += 1;
+      run.openArrivals.delete(requestNumber);
+      changePopulation(run, -1);
       if (isAnswered) countAt(run.answeredBySecond, arrivedAtMs);
       // By the time of the result and not of the arrival: a count by arrival omits each
       // request that is still in the service when the run ends, and those are all answers.
@@ -219,7 +303,11 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
         run.answered += 1;
         run.latenciesMs.push(clock.state.nowMs - arrivedAtMs);
       }
-      if (isResultMeasured && !isAnswered) run.failed += 1;
+      if (isResultMeasured && !isAnswered) {
+        run.failed += 1;
+        run.failedTimeMs += clock.state.nowMs - arrivedAtMs;
+      }
+      if (isResultMeasured && !isMeasured) run.timeBeforeWindowMs += warmUpMs - arrivedAtMs;
       done(isAnswered);
     };
 
@@ -231,9 +319,14 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
 
     const work = (): void => {
       const startsAtMs = Math.max(clock.state.nowMs, run.stalledUntilMs);
-      const deviate =
-        Math.sqrt(correlation) * shared + Math.sqrt(1 - correlation) * standardNormal();
-      clock.at(startsAtMs + Math.exp(run.logMedianMs + run.logSpread * deviate), () => {
+      const serviceMs = isExponential
+        ? -Math.log(1 - random()) * run.meanMs
+        : Math.exp(
+            run.logMedianMs +
+              run.logSpread *
+                (Math.sqrt(correlation) * shared + Math.sqrt(1 - correlation) * standardNormal()),
+          );
+      clock.at(startsAtMs + serviceMs, () => {
         run.busyServers -= 1;
         const next = run.waitingForServer.shift();
         if (next) {
@@ -323,9 +416,27 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
     );
   };
 
-  const entry = runs.get(regime.services[0]?.id ?? "");
-  if (!entry) throw new Error("a regime needs a service");
+  const entries = regimeEntries(regime).map(([serviceId, share]) => {
+    const run = runs.get(serviceId);
+    if (!run) throw new Error(`${regime.name}: no entry ${serviceId}`);
+    return { run, share };
+  });
+  const totalShare = entries.reduce((sum, { share }) => sum + share, 0);
+  const pickEntry = (): ServiceRun | undefined => {
+    if (entries.length === 1) return entries[0]?.run;
+    const draw = random() * totalShare;
+    const picked = entries.reduce<{ run?: ServiceRun; upTo: number }>(
+      (found, { run, share }) =>
+        found.run || draw >= found.upTo + share
+          ? { ...found, upTo: found.upTo + share }
+          : { run, upTo: found.upTo + share },
+      { upTo: 0 },
+    );
+    return picked.run ?? entries.at(-1)?.run;
+  };
   const arrive = (): void => {
+    const entry = pickEntry();
+    if (!entry) throw new Error("a regime needs a service");
     handle(entry, standardNormal(), () => undefined);
     clock.after((-Math.log(1 - random()) * MS_PER_SECOND) / regime.rps, arrive);
   };
@@ -341,6 +452,24 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
   }
 
   clock.runUntil(endMs);
+
+  runs.forEach((run, serviceId) => {
+    const openTimeMs = [...run.openArrivals.values()].reduce(
+      (sum, arrivedAtMs) => sum + endMs - Math.max(arrivedAtMs, warmUpMs),
+      0,
+    );
+    const answeredTimeMs = run.latenciesMs.reduce((sum, latencyMs) => sum + latencyMs, 0);
+    checkOperationalLaws(serviceId, {
+      arrivals: run.arrivals,
+      results: run.results,
+      openAtEnd: run.openArrivals.size,
+      mostHeld: run.slots + run.queueLimit,
+      populationAreaMs:
+        run.populationAreaMs +
+        run.population * (endMs - Math.max(run.populationChangedAtMs, warmUpMs)),
+      requestTimeMs: answeredTimeMs + run.failedTimeMs - run.timeBeforeWindowMs + openTimeMs,
+    });
+  });
 
   const measuredSeconds = regime.seconds - regime.warmUpSeconds;
   return new Map(

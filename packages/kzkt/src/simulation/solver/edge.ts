@@ -553,9 +553,11 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
       );
       // The caller waits on the TARGET's total latency and inherits its failure
       // rate, so both come from the far end of the edge.
+      const stepWaitMs = flow.stepWaits.get(edge.id) ?? 0;
       const target = {
-        p50Ms: ratesAt(flow.latencyP50ByNodeSegment, edge.to.node).get(segmentId) ?? 0,
-        p99Ms: ratesAt(flow.latencyByNodeSegment, edge.to.node).get(segmentId) ?? 0,
+        p50Ms:
+          (ratesAt(flow.latencyP50ByNodeSegment, edge.to.node).get(segmentId) ?? 0) + stepWaitMs,
+        p99Ms: (ratesAt(flow.latencyByNodeSegment, edge.to.node).get(segmentId) ?? 0) + stepWaitMs,
       };
       const targetFailure = ratesAt(flow.failureByNodeSegment, edge.to.node).get(segmentId) ?? 0;
       const failure = edgeFailureRate(edge, segmentId, target, targetFailure);
@@ -697,6 +699,7 @@ const toEdgeState = (
   edge: Edge,
   loads: readonly EdgeSegmentLoad[],
   critical: ReadonlySet<string>,
+  isCallerPoolBound: boolean,
 ): EdgeState => {
   const baseRps = loads.reduce((sum, load) => sum + load.baseRps, 0);
   const attemptedRps = loads.reduce((sum, load) => sum + load.attemptedRps, 0);
@@ -751,6 +754,8 @@ const toEdgeState = (
     amplification: baseRps > 0 ? attemptedRps / baseRps : 1,
     timeoutRate: attemptWeightedTimeoutRate(loads, attemptedRps),
     ...wait,
+    holdsCallerPool:
+      isCallerPoolBound && (wait.setsCallerWait?.p50 === true || wait.setsCallerWait?.p99 === true),
   };
 };
 
@@ -767,7 +772,15 @@ export const edgeStates = (
   const critical = criticalEdges(edges, loadsByEdge);
 
   return Object.fromEntries(
-    edges.map((edge) => [edge.id, toEdgeState(edge, loadsByEdge.get(edge.id) ?? [], critical)]),
+    edges.map((edge) => [
+      edge.id,
+      toEdgeState(
+        edge,
+        loadsByEdge.get(edge.id) ?? [],
+        critical,
+        flow.ceilings.has(edge.from.node),
+      ),
+    ]),
   );
 };
 

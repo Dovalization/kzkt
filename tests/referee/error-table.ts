@@ -18,6 +18,8 @@ import type { RegimeSubject } from "./regimes";
 const MODEL_PATH = fileURLToPath(new URL("../../docs/reference/MODEL.md", import.meta.url));
 export const ERROR_TABLE_HEADING = "## 9. What the referee measures";
 const NOT_COMPARABLE = "—";
+/** The longest design runs for 16 simulated minutes, which takes a few seconds. */
+const DESIGN_TIMEOUT_MS = 30_000;
 
 /**
  * The largest spread over five seeds, with half a step of the table's
@@ -96,13 +98,17 @@ const expectFigureToMatch = (measured: ErrorRow, stated: ErrorRow, figure: Error
 /** One test for each design of a subject: its measured error matches its rows in the table. */
 export const testRegimesOf = (subject: RegimeSubject): void => {
   REGIMES.filter((regime) => regime.subject === subject).forEach((regime) => {
-    it(`${regime.name} matches its rows in MODEL.md §9`, () => {
-      const table = readErrorTable();
-      measureErrorRows(regime, REFEREE_SEED).forEach((measured) => {
-        const stated = table.get(measured.design);
-        if (!stated) throw new Error(`MODEL.md §9 has no row for ${measured.design}`);
-        ERROR_FIGURES.forEach((figure) => expectFigureToMatch(measured, stated, figure));
-      });
-    });
+    it(
+      `${regime.name} matches its rows in MODEL.md §9`,
+      () => {
+        const table = readErrorTable();
+        measureErrorRows(regime, REFEREE_SEED).forEach((measured) => {
+          const stated = table.get(measured.design);
+          if (!stated) throw new Error(`MODEL.md §9 has no row for ${measured.design}`);
+          ERROR_FIGURES.forEach((figure) => expectFigureToMatch(measured, stated, figure));
+        });
+      },
+      DESIGN_TIMEOUT_MS,
+    );
   });
 };

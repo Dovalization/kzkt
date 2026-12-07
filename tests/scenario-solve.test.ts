@@ -456,14 +456,40 @@ describe("the region scenario's starter", () => {
     expect(crossing?.mode).toBe("sync");
   });
 
-  it("is over its budget at rest, and no amount of traffic is why", () => {
-    // A hop is a constant. The p99 is the same at 1x and at 4x, so a user who
-    // reaches for the traffic slider learns that this one is not about load.
+  it("is over its budget at rest, and traffic is not why", () => {
+    // A hop is a constant on the latency. The p99 is the same at 1x and at 2x,
+    // so a user who reaches for the traffic slider learns that this one is not
+    // about load.
     const rest = solveStarter("region.split", 1);
-    const busy = solveStarter("region.split", 4);
+    const busy = solveStarter("region.split", 2);
 
     expect(statuses(rest.slos)).toEqual({ p99: "fail", errorRate: "pass" });
     expect(busy.result.system.p99).toBeCloseTo(rest.result.system.p99, 0);
+  });
+
+  it("runs out of threads at 3x, because each call holds one for the hop", () => {
+    const scenario = scenarioOrThrow("region.split");
+    const design = createScenarioSeedDesign(scenario);
+    const inOneRegion = {
+      ...design,
+      edges: design.edges.map((edge) =>
+        edge.id === "api-ledger" ? { ...edge, networkMs: 0 } : edge,
+      ),
+    };
+    const solveAtThree = (each: typeof design) =>
+      solve(
+        { design: each, workload: scenario.workload, registryVersion: "test", trafficFactor: 3 },
+        { components: COMPONENTS },
+      );
+    const split = solveAtThree(design);
+    const local = solveAtThree(inOneRegion);
+    const splitApi = split.nodes.api;
+    const localApi = local.nodes.api;
+
+    expect(splitApi?.status).toBe("queueing");
+    expect(splitApi?.servedRps).toBeLessThan(splitApi?.offeredRps ?? 0);
+    expect(localApi?.status).toBe("healthy");
+    expect(localApi?.servedRps).toBeCloseTo(localApi?.offeredRps ?? 0, 6);
   });
 
   it("is met once the crossing stops being on the caller's clock", () => {

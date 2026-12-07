@@ -626,7 +626,7 @@ function isPredicateBooleanName(name: string): boolean {
   // `scales` but not `scale`: the bare imperative made `scaleAt` read as a
   // predicate, so `const scale = projector.scaleAt(p)` — a number — became a
   // boolean local with a bad name. Only the third-person form belongs here.
-  return /^(is|has|can|should|was|were|did|does|shows|show|allows|allow|enables|enable|scales)[A-Z]/.test(
+  return /^(is|has|can|should|was|were|did|does|shows|show|allows|allow|enables|enable|scales|waits)[A-Z]/.test(
     name,
   );
 }

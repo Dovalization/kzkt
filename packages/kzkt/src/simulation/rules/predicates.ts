@@ -288,6 +288,7 @@ export const matchesEdge = (
     ifStated(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     ifStated(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    ifStated(where.holdsCallerPool, (want) => state?.holdsCallerPool === want) &&
     ifStated(
       where.crossesGroup,
       (tag) => toGroup(edge.from.node, tag, groups) !== toGroup(edge.to.node, tag, groups),

@@ -111,7 +111,7 @@ describe("headroom through the worker", () => {
     act(() => {
       tap.store
         ?.getState()
-        .dispatch({ op: "setReplicas", nodeId: "records", replicas: 16 }, "spread wide");
+        .dispatch({ op: "setReplicas", nodeId: "orders", replicas: 16 }, "spread wide");
     });
 
     // The edit reaches the live solve first. Headroom ladders the SOLVED

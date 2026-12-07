@@ -242,6 +242,29 @@ per segment, because pairing the total rate with the worst segment's wait charge
 trickle's wait to all the traffic. The mean comes from the fitted pair (§4.1). The card's
 `queueDepth` is in-flight beyond the thread pool, capped by the declared queue.
 
+### 1.7 The thread pool ceiling
+
+**A node with a thread pool serves at most its threads over the time that each request holds a
+thread** _(Phase 56, step 2)_. The hold is the own work of the node and the wait on each
+synchronous call that it makes. Before this, a pool full of waits served all of its load, and
+`held-slots` answered 313% more than the referee (§9.2).
+
+| Choice                                                                                 | Reason                                                                                              | Where                               |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `ceiling = threads ÷ (meanHold + poolWait)`, `threads = concurrency × replicas`        | Little's law on the pool: a thread serves one request for the time that it holds it                 | `node-state.ts` `ceilingDerivation` |
+| The mean hold comes from the p50 and the p99 of each path through the node             | the walk carries two quantiles and no mean. §8 item 21 gives the cost                               | `walk.ts` `meanHoldMs`              |
+| `poolWait = threads ÷ rate − meanHold`, in a full node only                            | a request in a full node waits for a free thread, and the latency of the node includes it           | `node.ts` `poolWaitMs`              |
+| Each round finds each ceiling inside itself, from the offered rates of the round       | a search across rounds did not settle with an edge that retries                                     | `ceiling.ts`                        |
+| A node gets the load that its callers send under their own ceilings                    | a retried tree has two fixed points, and this takes the one without the storm                       | `ceiling.ts`                        |
+| A ceiling on a step stops 0.1% below it, `STEP_MARGIN`                                 | at the step the queue of a callee fills and the hold jumps. Below it, the pool keeps up             | `ceiling-search.ts`                 |
+| A step closes on a callee queue within 0.2% of filling, else on the fullest full queue | a jump in the hold can come from no queue (§8 item 21). The nearest queue at any distance was wrong | `ceiling.ts`                        |
+| The inspector shows the derivation under "Why it serves less"                          | the user can argue with a figure only when its terms show. The pool wait selects its call           | `derivation-panel.tsx`              |
+
+The step rule changed on 2026-12-07. On `checkout.fan-out` at 16×, the root of orders sat on a
+jump in its hold. The precision of the search then decided its step. It closed on the history
+cache, which was 3.7% full, or on the full ledger. The shared wait of §4 ran only with the
+ledger, so it went on and off between rounds, and a storm start took 39 rounds. It takes 16.
+
 ---
 
 ## 2. Congestion
@@ -577,6 +600,18 @@ call uses its 3 attempts. The solve starts at the least state and reports only t
 simulation with a clock goes to the second state after a stall of 2 s, and it stays there.
 `docs/evidence/scope-model-trust.md` T7. Phase 56 reports the rate up to which a design recovers.
 
+**Callers that share a store wait in one queue** _(Phase 56, step 2)_. The round finds the
+ceilings of the callers one at a time. So the first caller of a store took its step, and the next
+caller got what was left. Now two or more callers with a thread pool can share a node at its
+step. There, each call waits the same time `w` in its queue. Each caller serves
+`min(ask, threads ÷ (hold + calls × w))`, and `w` puts the load of the step on the node.
+
+The wait cannot pass the wait of the full queue, which is its drain time and the wait for a free
+thread. A caller that the shared wait does not hold back still waits in the queue. So the walk
+adds `w` to each of its calls to the node, the step wait, except where it already reads the queue
+as full. Two full pools that share one store then serve 0.07% below the exact rates of §9.4.
+`shared-wait.ts`.
+
 **The cap classifies and the message asserts a cause.** A 70-node acyclic chain reports
 `growing`, "nothing in this loop has a capacity ceiling", and names a node at 17% as
 over-capacity — because the classifier accepts any positive score. Listed as a fix that moves
@@ -686,6 +721,7 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 | `queueDepth` is read as two different queues                                              |                      | this document                                              | §9, `over-rate`. The p50 is 14% low                                                              |
 | The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The referee counts its servers from the mean |
 | A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 | §9, `chain`, `chain-correlated`                                                                  |
+| Parallel calls to different targets wait for the slowest call, not the longest of them    |                      | this document (§3.4), found 2026-12-07                     | §9, `parallel-3`, `held-slots-parallel`                                                          |
 | A fleet is N independent queues, never a pooled one                                       |                      | this document                                              | Nothing. The referee pools a fleet, and no design loads one                                      |
 | The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                        |
 | `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              | Nothing. It is a label                                                                           |
@@ -738,8 +774,26 @@ signed off, not landed, so all but the last of these are still open.
 19. The stop rule ends a slow loop early — §4. It tests the change of one round, and near its
     limit a loop changes little in each round. `checkout.fan-out` at 6× reports the low end of a
     range that is 6% wide. Phase 56, number pass.
+20. Parallel calls to different targets wait for the slowest call, and not for the longest of
+    them — §3.4. The wait on three calls of the same service time is the wait on one call. The
+    hold time of the caller is then too short. A full thread pool answers 26% more than the
+    referee: the direction that is not safe. Found on 2026-12-07 with the thread pool ceiling of
+    Phase 56. The number pass of Phase 56 repairs it, with the wait of a caller (step 5 of
+    `docs/evidence/scope-model-trust.md`). For calls in parallel, that wait takes the longest call
+    of each request, and not the slowest quantile.
+21. A mean hold through a retried call comes from its p50 and its p99. Where half of the first
+    attempts fail, the p50 moves to the next attempt and the hold jumps, but a true mean changes
+    smoothly. A thread pool ceiling can stop on the jump. On `checkout.fan-out` from 8× to 16×
+    the ledger refuses half of its calls. There the hold of orders changes by 18% within 0.02% of
+    its rate. Found on 2026-12-07, and open: the repair needs a mean in the walk.
+22. The shared wait counts each call of a caller to the shared node, as if the calls run in
+    sequence. Calls in parallel wait together, so for them the hold is too long and the ceiling
+    is too low. That is the safe direction. No row measures it. Open.
+23. A caller that the shared wait does not hold back gets the wait, which is a mean, on both of
+    its quantiles. The wait in a queue has a spread. In `shared-store-narrow` the p50 of `b` is
+    14% low, the direction that is not safe. Open.
 
-    Items 16 to 18 have rows in the error table of §9. Item 19 comes from
+    Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. The chain error of T6 is not here: it
     errs high at the p99, and §7 states it as a kept assumption.
 
@@ -751,6 +805,7 @@ The referee is a simulation with a clock, in `tests/referee/`. It runs small des
 solver solves the same designs. The table in §9.2 gives the error of the board against the
 referee, at the entry of each design. The referee is a test instrument, and it never answers for
 the solver (ADR-010). `docs/evidence/scope-model-trust.md` has the measurements behind the rows.
+The referee is also a model, so §9.4 gives the two checks of the referee itself.
 
 ### 9.1 How the referee models a service
 
@@ -763,7 +818,7 @@ the solver (ADR-010). `docs/evidence/scope-model-trust.md` has the measurements 
   inputs.
 - Requests arrive as a Poisson process, from clients that do not wait for an answer.
 
-The referee has four assumptions:
+The referee has five assumptions:
 
 1. A target continues the work that a caller abandoned.
 2. A retry starts with no delay, because the model has no backoff (§7).
@@ -790,7 +845,8 @@ model composes calls, and not congestion.
 ### 9.2 The error table
 
 Each figure is the board less the referee, at the entry. A positive figure means that the board
-gives more than the referee.
+gives more than the referee. A `shared-store` design has two entries, `a` and `b`, and a row for
+each.
 
 - **Answered** is the rate of answered requests, as a difference in percent.
 - **Errors** is the share of failed requests, as a difference in percentage points. On a small
@@ -819,19 +875,60 @@ a fan-out below 1, and one writes it as a share (T1).
 | `rare-call-dead, as a fan-out` | The same, and the target fails each call (T1)                              |    −100% | +89.99 | +333% | +265% |
 | `rare-call-dead, as a share`   | The same, written as a share                                               |       0% |  +0.04 |    0% | +265% |
 | `cache`                        | A cache that answers 85% in front of a store (T4)                          |       0% |  +0.01 |   −9% |  +64% |
-| `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |    +313% | −75.61 |  −81% |  −67% |
-| `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |  +70% |  +63% |
-| `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |  −14% |  −13% |
+| `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |       0% |  +0.15 |    0% |   +1% |
+| `held-slots-parallel`          | The same, with three calls in parallel                                     |     +26% |  −4.77 |  −21% |  −17% |
+| `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |   −2% |   +9% |
+| `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |   −1% |   −1% |
 | `stall`                        | A stall of 2 s, with 3 attempts and no retry budget (T7)                   |        — | −99.95 |     — |     — |
 | `stall-with-budget`            | The same, with a retry budget of 0.1                                       |       0% |  −0.02 |   −8% |  +29% |
+| `shared-store-wide, a`         | Two callers share one store at its rate. `a` has 512 threads and `b` 128   |     −10% |  +9.90 |   −2% |   +4% |
+| `shared-store-wide, b`         | The same, at `b`                                                           |     −10% |  +6.57 |    0% |   −8% |
+| `shared-store-narrow, a`       | The same, with 32 threads at `a`                                           |      −9% |  +7.04 |   −1% |   −1% |
+| `shared-store-narrow, b`       | The same, at `b`                                                           |     −10% |  +9.90 |  −14% |  +45% |
+| `shared-store-even, a`         | The same, with 128 threads at each                                         |     −10% |  +7.69 |    0% |   −1% |
+| `shared-store-even, b`         | The same, at `b`                                                           |     −10% |  +9.90 |   −4% |  +17% |
+| `shared-store-saturated, a`    | Both callers offer 3,000 rps, and both thread pools stay full              |     −10% |  +3.44 |    0% |   +3% |
+| `shared-store-saturated, b`    | The same, at `b`                                                           |     −10% |  +3.44 |    0% |   +3% |
+| `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |   −8% |  +32% |
+| `shared-store-quiet, b`        | The same, at `b`                                                           |       0% |  +0.01 |   −8% |  +32% |
 
-The two largest errors are known defects. `held-slots` is T9, which is A3 of the product audit.
-`stall` is T7, which is item 18 of §8. Phase 56 repairs both, and their rows change then.
+The largest error is a known defect. `stall` is T7, which is item 18 of §8.
 
-`back-pressure` and `over-rate` joined the table in Phase 56, before its first solver change. In
-`back-pressure`, the referee refuses at the caller and the board refuses at the store. The thread
-pool ceiling of Phase 56 repairs the p50 and the p99 of the two rows. The difference in the
-answered rate and in the errors is the shed threshold of assumption 5, and it stays.
+The thread pool ceiling of Phase 56 repaired three rows. `held-slots` was T9, which is A3 of the
+product audit. The board answered 313% more than the referee there, and it now answers the same
+rate. In `back-pressure` and `over-rate`, the p50 and the p99 are now near those of the referee.
+The difference in the answered rate and in the errors of those two rows is the shed threshold of
+assumption 5, and it stays.
+
+`held-slots-parallel` is `held-slots` with three calls in parallel. It shows the error that the
+ceiling keeps, which is item 20 of §8. The board reads the wait on parallel calls as the wait on
+the slowest call (§3.4). A caller in the referee waits for the longest of the three calls. That
+wait is longer when the three calls have the same service time. The hold time of the board is then
+too short, and its ceiling is 26% too high.
+
+The row is the largest size of that error, because the work of each call in the referee is
+independent. When a slow request is slow at each service, the error is 0%. At a correlation of 0.5
+it is 18%.
+
+The error also increases with each level of parallel calls. On a tree where each service calls
+three services, the ceiling of the root is 17% too high with 40 services. With 121 services it is
+45% too high. With one call for each service, it is 5% too low with 5 services.
+`pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/parallel-wait.ts` prints these figures.
+
+The `shared-store` rows check the shared wait of Phase 56. Two callers with thread pools call one
+store, and the store has one queue. So a call from each caller waits the same time there. The
+board finds that wait, and each caller serves its threads over its own hold and the wait.
+
+- In each row where the store is at its rate, the board answers 10% less than the referee, with
+  up to 10 points more errors. That is the shed threshold of assumption 5: the board refuses
+  above 90% of the rate of the store, and the referee refuses nothing.
+- The rate that the board serves at each caller, before the store refuses, is 0.07% below the
+  exact answer in §9.4. That is the margin that a ceiling keeps below a step.
+- The p50 of each caller is within 4% of the referee, except `b` in `shared-store-narrow`, at
+  −14%. The board adds the wait, which is a mean, to both quantiles of a caller that it does not
+  hold back. The wait in the referee has a spread.
+- The p99 of `shared-store-quiet` is 32% high because the board adds the quantiles of a chain
+  (T6), as `chain` shows. That also adds to the p99 of `b` in `narrow` and in `even`.
 
 The seed is 20261206, `REFEREE_SEED` in `tests/referee/simulate.ts`. The tolerance is 4 points for
 the answered rate, 0.5 for the errors, 2 for the p50 and 5 for the p99. Each tolerance is the
@@ -846,3 +943,38 @@ the same commit, with the sign-off of the product owner in the header of
 
 `pnpm exec tsx docs/evidence/testbeds/model-trust/referee.ts` prints the detail behind each row:
 the rate that each service gets, and the timeline of a stall.
+
+### 9.4 How the referee is checked
+
+The rows of §9.2 compare two models. Where both make the same assumption, an agreement between
+them says nothing about a real system. So two checks test the referee against something that is
+not a model of its own.
+
+**The operational laws.** Each run checks its own counts before it answers. Each request that
+arrives gets one result, or it is still open when the run ends. No more requests are open than
+the service holds. And Little's law joins the population of each service to the latencies that
+the run records (Denning and Buzen, 1978).
+
+These laws hold for each run of any system, so a break is a defect in how the referee counts.
+`checkOperationalLaws` in `tests/referee/simulate.ts` does the check. A latency that is 0.01 ms
+short on each request makes it fail.
+
+**An exact answer.** `tests/referee/product-form.test.ts` compares the referee with the exact rate
+of two full thread pools that share one store. Each full pool is a fixed population of requests.
+With exponential service times and one queue in order of arrival at each station, this network
+has a product form (Baskett, Chandy, Muntz and Palacios, 1975). So the rate of each caller is an
+exact sum over the states of the network. `tests/referee/product-form.ts` does the sum.
+
+| Threads at `a` and `b` |        Exact rate | Referee, five seeds | Board, served | Board, answered |
+| ---------------------- | ----------------: | ------------------: | ------------: | --------------: |
+| 128 and 128            |         1,030 rps |               ±0.2% |        −0.07% |            −10% |
+| 32 and 128             | 412 and 1,648 rps |               ±0.2% |        −0.07% |            −10% |
+| 512 and 128            | 1,648 and 412 rps |               ±0.2% |        −0.07% |            −10% |
+
+The referee agrees with the exact rate within 0.2% in each case. With log-normal service times it
+agrees within 0.3%, so the shape of the service time does not move these rates.
+
+The board serves 0.07% below the exact rate in each case, which is the margin that a ceiling
+keeps below a step. At 512 and 128 threads the shared wait is 285 ms against a limit of 299 ms
+for the full queue of the store. The limit is its drain time and the wait for a free thread. The
+answered rate is 10% low in all three cases, which is assumption 5.

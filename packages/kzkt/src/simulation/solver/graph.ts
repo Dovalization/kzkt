@@ -1,15 +1,11 @@
 import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } from "./by-segment";
-import { capacityAt, servedRates } from "./design-index";
-import {
-  attemptMultiplier,
-  edgeAttempts,
-  edgeContribution,
-  edgeFailureRate,
-  edgeRetryBudget,
-} from "./edge";
-import { type CycleSeed, resolveRoundFacts, type RoundFacts } from "./walk";
+import { edgeLoad, firstAttemptLoads, nextLoads, serveRound } from "./ceiling";
+import { capacityAt } from "./design-index";
+import { ceilingTerms, stepWaitsIn } from "./walk";
 
+import type { CeilingSearchRoot } from "./ceiling-search";
 import type { DesignIndex } from "./design-index";
+import type { CeilingTerms, CycleSeed, RoundFacts } from "./walk";
 import type { Divergence, ErrorBreakdown, LatencySplit, SolveStatus } from "kzkt/simulation/output";
 
 /**
@@ -70,10 +66,22 @@ export function advanceRound(
   entries: ReadonlyMap<string, SegmentRates>,
   segmentIds: readonly string[],
   previousSeeds?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
-): { offered: Map<string, SegmentRates>; facts: RoundFacts } {
-  const served = servedRates(offered, designIndex);
-  const facts = resolveRoundFacts(designIndex, offered, served, segmentIds, previousSeeds);
-  const { latencyByNodeSegment, latencyP50ByNodeSegment, failureByNodeSegment } = facts;
+  startAt?: ReadonlyMap<string, CeilingSearchRoot>,
+): {
+  offered: Map<string, SegmentRates>;
+  facts: RoundFacts;
+  ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
+} {
+  const {
+    served,
+    ceilings,
+    facts,
+    ceilingSearchRoots,
+    next: known,
+  } = serveRound(designIndex, offered, entries, segmentIds, previousSeeds, startAt);
+
+  const swept = known ?? nextLoads(designIndex, entries, ceilings, facts);
+  if (swept) return { offered: swept, facts, ceilingSearchRoots };
 
   const next = new Map<string, SegmentRates>(
     [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
@@ -84,39 +92,13 @@ export function advanceRound(
     const target = next.get(edge.to.node);
     if (!sourceServed || !target) return;
 
-    const sourceEntry = designIndex.nodes.get(edge.from.node);
-
     sourceServed.forEach((rate, segmentId) => {
-      const base = edgeContribution(
-        edge,
-        segmentId,
-        rate,
-        sourceEntry?.component,
-        sourceEntry?.resolved,
-        designIndex.writeSegmentIds.has(segmentId),
-      );
-      if (base === 0) return;
-
-      const target99 = latencyByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
-      const target50 = latencyP50ByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
-      const targetFailure = failureByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
-      const failure = edgeFailureRate(
-        edge,
-        segmentId,
-        { p50Ms: target50, p99Ms: target99 },
-        targetFailure,
-      );
-      const multiplier = attemptMultiplier(
-        failure,
-        edgeAttempts(edge, segmentId),
-        edgeRetryBudget(edge, segmentId),
-      );
-
-      addSegmentRate(target, segmentId, base * multiplier);
+      const load = edgeLoad(edge, segmentId, rate, designIndex, facts);
+      if (load !== 0) addSegmentRate(target, segmentId, load);
     });
   });
 
-  return { offered: next, facts };
+  return { offered: next, facts, ceilingSearchRoots };
 }
 
 /**
@@ -253,6 +235,12 @@ interface SettleState {
    * settling" would understate a cycle that never ends.
    */
   readonly loadSettledLastRound: boolean;
+  /** Rounds in a row with no sign flip, toward the next time the damping eases. */
+  readonly calmRounds: number;
+  /** Whether any round flipped, which is what the cap reads as oscillation. */
+  readonly hasOscillated: boolean;
+  /** The roots of the last round's ceiling searches, where this round's searches start. */
+  readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
 }
 
 const INITIAL_SETTLE_STATE: SettleState = {
@@ -260,6 +248,9 @@ const INITIAL_SETTLE_STATE: SettleState = {
   previousDelta: undefined,
   previousFacts: undefined,
   loadSettledLastRound: false,
+  calmRounds: 0,
+  hasOscillated: false,
+  previousCeilingSearchRoots: new Map(),
 };
 
 /**
@@ -276,23 +267,52 @@ const INITIAL_SETTLE_STATE: SettleState = {
 export const isOscillating = (
   previous: ReadonlyMap<string, SegmentRates> | undefined,
   current: ReadonlyMap<string, SegmentRates>,
-): boolean =>
-  previous !== undefined &&
-  [...current].some(([nodeId, deltas]) =>
+  offered?: ReadonlyMap<string, SegmentRates>,
+): boolean => {
+  if (previous === undefined) return false;
+  const relativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
+    offered === undefined
+      ? Infinity
+      : Math.abs(delta) / Math.max(offered.get(nodeId)?.get(segmentId) ?? 0, CONVERGENCE_FLOOR_RPS);
+  const largest = Math.max(
+    0,
+    ...[...current].flatMap(([nodeId, deltas]) =>
+      [...deltas].map(([segmentId, delta]) => relativeDelta(nodeId, segmentId, delta)),
+    ),
+  );
+  const counts = Math.max(RELATIVE_CONVERGENCE_EPSILON, FLIP_SHARE * largest);
+
+  return [...current].some(([nodeId, deltas]) =>
     [...deltas].some(([segmentId, delta]) => {
       const previousValue = previous.get(nodeId)?.get(segmentId) ?? 0;
-      return previousValue !== 0 && delta !== 0 && Math.sign(delta) !== Math.sign(previousValue);
+      return (
+        relativeDelta(nodeId, segmentId, delta) >= counts &&
+        previousValue !== 0 &&
+        delta !== 0 &&
+        Math.sign(delta) !== Math.sign(previousValue)
+      );
     }),
   );
+};
+
+/** The share of the round's largest residual below which a sign flip does not damp. */
+const FLIP_SHARE = 0.1;
+
+const nextAlpha = (current: number, oscillating: boolean, calmRounds: number): number => {
+  if (oscillating) return Math.max(0.125, current === 1 ? 0.5 : current / 2);
+  return calmRounds >= CALM_ROUNDS_TO_EASE ? Math.min(1, current * 2) : current;
+};
 
 /**
- * `0.5` is the right first value for a reason worth stating: the damped
- * eigenvalue is `1 + α(λ−1)`, a clean period-2 alternation is `λ = −1`, and
- * `α = 0.5` maps that to exactly 0. Halves again on persistent oscillation,
- * floored at `0.125` so damping can never fully stall the iteration.
+ * How many rounds in a row with no flip double the damping back toward `1`.
+ *
+ * A thread-pool ceiling makes the map non-monotone: once a pool binds, more
+ * load downstream means less served upstream, so the first rounds flip while
+ * the ceilings appear. Without easing, α stays at its floor for the rest of the
+ * solve, and a tail that would close in a few rounds closes by an eighth of the
+ * gap each round.
  */
-const nextAlpha = (current: number, oscillating: boolean): number =>
-  oscillating ? Math.max(0.125, current === 1 ? 0.5 : current / 2) : current;
+const CALM_ROUNDS_TO_EASE = 1;
 
 /**
  * `after − before` per segment, over the union of both maps' keys — every
@@ -367,21 +387,21 @@ const GROWTH_THRESHOLD_RATIO = 0.01;
 /**
  * Which of the three ways an iteration can fail to settle within budget.
  *
- * `alpha < 1` first: damping only ever engages on a detected sign flip, so if
- * it is still active at the cap the iteration was oscillating, whether or not
- * it also happens to be trending in one direction. Otherwise, compare the
- * final round's movement against the current total — still growing by more
- * than `GROWTH_THRESHOLD_RATIO` is `growing`; anything smaller is `unfinished`,
- * a design that is basically flat but has not yet crossed the (deliberately
- * strict) relative-epsilon threshold.
+ * A flip first: an iteration that flipped at any round is `oscillating`,
+ * whether or not it also trends in one direction. Damping eases back after a
+ * calm round, so whether it is still on at the cap no longer says whether the
+ * iteration flipped. Otherwise, compare the final round's movement against the
+ * current total — still growing by more than `GROWTH_THRESHOLD_RATIO` is
+ * `growing`; anything smaller is `unfinished`, a design that is basically flat
+ * but has not yet crossed the (deliberately strict) relative-epsilon threshold.
  */
 export const classifyStalledOutcome = (
-  alpha: number,
+  hasOscillated: boolean,
   offered: ReadonlyMap<string, SegmentRates>,
   previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
   nodeIds: readonly string[],
 ): Exclude<SolveStatus, "settled"> => {
-  if (alpha < 1) return "oscillating";
+  if (hasOscillated) return "oscillating";
 
   const totalOffered = nodeIds.reduce((sum, nodeId) => sum + totalRateAt(offered, nodeId), 0);
   // Net per node — the growth question is about load still arriving, and a
@@ -500,6 +520,12 @@ export interface Settled {
 /** The fixed point, plus everything derived from it in one post-settle walk. */
 export interface Flow extends Settled {
   served: Map<string, SegmentRates>;
+  /** The nodes whose thread pool binds at the settled load, at the rate each one lets through. */
+  ceilings: ReadonlyMap<string, number>;
+  /** What each node in `ceilings` holds a thread for, read from the settled walk. */
+  ceilingTerms: ReadonlyMap<string, CeilingTerms>;
+  /** `RoundState.stepWaits`, as the settled round set them. */
+  stepWaits: ReadonlyMap<string, number>;
   latencyByNodeSegment: Map<string, Map<string, number>>;
   latencySplitByNodeSegment: Map<string, Map<string, LatencySplit>>;
   latencyP50ByNodeSegment: Map<string, Map<string, number>>;
@@ -521,6 +547,7 @@ export interface Flow extends Settled {
 interface SettleResult {
   settled: Settled;
   seeds: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
+  ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
 }
 
 const settle = (
@@ -534,7 +561,12 @@ const settle = (
   const nodeIds = [...designIndex.nodes.keys()];
 
   if (iteration >= MAX_ITERATIONS) {
-    const outcome = classifyStalledOutcome(state.alpha, offered, state.previousDelta, nodeIds);
+    const outcome = classifyStalledOutcome(
+      state.hasOscillated,
+      offered,
+      state.previousDelta,
+      nodeIds,
+    );
     const divergence = divergenceAt(designIndex, offered, state.previousDelta);
 
     return {
@@ -551,19 +583,27 @@ const settle = (
         ...(divergence ? { divergence } : {}),
       },
       seeds: state.previousFacts?.cycleSeeds,
+      ceilingSearchRoots: state.previousCeilingSearchRoots,
     };
   }
 
-  const { offered: undamped, facts } = advanceRound(
+  const {
+    offered: undamped,
+    facts,
+    ceilingSearchRoots,
+  } = advanceRound(
     offered,
     designIndex,
     entries,
     segmentIds,
     state.previousFacts?.cycleSeeds,
+    state.previousCeilingSearchRoots,
   );
   const undampedDelta = toUndampedDelta(offered, undamped, nodeIds);
-  const wasOscillating = isOscillating(state.previousDelta, undampedDelta);
-  const alpha = nextAlpha(state.alpha, wasOscillating);
+  const wasOscillating = isOscillating(state.previousDelta, undampedDelta, offered);
+  const alpha = nextAlpha(state.alpha, wasOscillating, state.calmRounds);
+  const calmRounds =
+    wasOscillating || state.calmRounds >= CALM_ROUNDS_TO_EASE ? 0 : state.calmRounds + 1;
   const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, segmentIds);
 
   // Converged means the RESIDUAL is small — offered against F(offered), not
@@ -586,56 +626,84 @@ const settle = (
           unsettledCycleNodeIds: [],
         },
         seeds: facts.cycleSeeds,
+        ceilingSearchRoots,
       }
     : settle(designIndex, entries, segmentIds, next, iteration + 1, {
         alpha,
         previousDelta: undampedDelta,
         previousFacts: facts,
         loadSettledLastRound: hasSettledLoad,
+        calmRounds,
+        hasOscillated: state.hasOscillated || wasOscillating,
+        previousCeilingSearchRoots: ceilingSearchRoots,
       });
 };
+
+/** How many times its load of the calm start each node is offered when the solve starts from a storm. */
+const STORM_FACTOR = 20;
+
+/**
+ * Where the iteration starts. The calm start is the least load, and the solve
+ * settles on the least fixed point. A storm starts above every fixed point, so
+ * a solve from there settles on the highest one, which a design with a retry
+ * loop can hold after a stall ends.
+ */
+export type SolveStart = "calm" | "storm";
 
 export function propagate(
   designIndex: DesignIndex,
   entries: Map<string, SegmentRates>,
   segmentIds: readonly string[],
+  from: SolveStart = "calm",
 ): Flow {
-  const start = new Map<string, SegmentRates>(
-    [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
-  );
+  const calm =
+    firstAttemptLoads(designIndex, entries) ??
+    new Map<string, SegmentRates>(
+      [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+    );
+  const start =
+    from === "calm"
+      ? calm
+      : new Map(
+          [...calm].map(([nodeId, rates]): [string, SegmentRates] => [
+            nodeId,
+            new Map([...rates].map(([segmentId, rate]) => [segmentId, rate * STORM_FACTOR])),
+          ]),
+        );
 
-  const { settled: result, seeds } = settle(
-    designIndex,
-    entries,
-    segmentIds,
-    start,
-    0,
-    INITIAL_SETTLE_STATE,
-  );
-  const served = servedRates(result.offered, designIndex);
   const {
-    latencyByNodeSegment,
-    latencySplitByNodeSegment,
-    latencyP50ByNodeSegment,
-    failureByNodeSegment,
-    failureBreakdownByNodeSegment,
-    cycleNodeIds,
+    settled: result,
+    seeds,
+    ceilingSearchRoots,
+  } = settle(designIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
+  const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
+  const {
+    served,
+    ceilings,
+    stepWaits,
+    facts: {
+      latencyByNodeSegment,
+      latencySplitByNodeSegment,
+      latencyP50ByNodeSegment,
+      failureByNodeSegment,
+      failureBreakdownByNodeSegment,
+      cycleNodeIds,
+    },
     // The settled seeds, so a re-entry in this last walk reads what the
     // iteration converged on rather than the zero it started from — UNLESS it
     // never converged, in which case the seeds are a multiple of the iteration
     // cap rather than an answer, and one trip round the loop is the honest
     // floor to report beside a finding that says the wait is unbounded.
-  } = resolveRoundFacts(
-    designIndex,
-    result.offered,
-    served,
-    segmentIds,
-    result.unsettledCycleNodeIds.length > 0 ? undefined : seeds,
-  );
+  } = serveRound(designIndex, result.offered, entries, segmentIds, previous, ceilingSearchRoots);
+
+  const settledState = { offered: result.offered, served, ceilings, previous, stepWaits };
 
   return {
     ...result,
     served,
+    ceilings,
+    ceilingTerms: ceilingTerms(designIndex, settledState, [...ceilings.keys()]),
+    stepWaits: stepWaitsIn(designIndex, settledState),
     latencyByNodeSegment,
     latencySplitByNodeSegment,
     latencyP50ByNodeSegment,

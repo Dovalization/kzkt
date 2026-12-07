@@ -549,7 +549,12 @@ describe("matchesEdge", () => {
   it("reads amplification off the solved edge", () => {
     // Solver output, so it needs a solve behind it — an edge nobody retries
     // sits at exactly 1, and one retrying into a full store climbs past it.
-    const retrying = design(CHAIN.nodes, [
+    // The api has 2,048 threads a replica here: with its default 128, a full
+    // store fills the api's pool, the api sends less, and less of it fails.
+    const wideApi = CHAIN.nodes.map((node) =>
+      node.id === "api" ? { ...node, params: { concurrency: 2048 } } : node,
+    );
+    const retrying = design(wideApi, [
       edge("client-api", "client", "api"),
       edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
     ]);
@@ -560,6 +565,41 @@ describe("matchesEdge", () => {
     ).toBe(true);
     expect(match("api-db", { edge: { amplification: { gt: 1.5 } } })).toBe(false);
     expect(match("api-db", { edge: { amplification: 1 } })).toBe(true);
+  });
+
+  it("reads whether the call holds its caller's pool", () => {
+    // At 9,000 rps the app's 512 threads are all held on the store, so the app
+    // refuses first. With 2,048 threads a replica its pool never binds.
+    const pairWith = (api: NodeInstance): Design =>
+      design(
+        [
+          { id: "client", component: "traffic.client", replicas: 1 },
+          api,
+          { id: "db", component: "storage.sql", replicas: 2 },
+        ],
+        [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+      );
+    const reads: WorkloadInput = {
+      rps: 9000,
+      segments: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
+    };
+    const held = pairWith({ id: "api", component: "compute.app_server", replicas: 4 });
+    const wide = pairWith({
+      id: "api",
+      component: "compute.app_server",
+      replicas: 4,
+      params: { concurrency: 2048 },
+    });
+    const holds = (subject: Design, edgeId: string): boolean =>
+      matchesEdge(
+        edgeIn(subject, edgeId),
+        { edge: { holdsCallerPool: true } },
+        contextFor(subject, 1, reads),
+      );
+
+    expect(holds(held, "api-db")).toBe(true);
+    expect(holds(held, "client-api")).toBe(false);
+    expect(holds(wide, "api-db")).toBe(false);
   });
 
   it("reads the timeout rate off the solved edge", () => {
@@ -574,17 +614,16 @@ describe("matchesEdge", () => {
      * waits forever never gives up. That second case is invariant 6, not a
      * missing value.
      *
-     * 90ms rather than the 40ms this used to declare, and the reason is worth
-     * knowing: a saturated store's wait is now its queue's drain time at BOTH
-     * quantiles — everyone in a full queue waits the whole queue — so its p50
-     * and p99 sit together at 88 and 103ms. They used to straddle, 30 against
-     * 103, because the p50 took the congestion branch while the p99 took the
-     * drain branch. A timeout has to cut between them to leave a rate that is
-     * neither 0 nor 1, and 40ms now expires on every attempt.
+     * 105ms, and the reason is worth knowing: a saturated store's wait is its
+     * queue's drain time at BOTH quantiles — everyone in a full queue waits the
+     * whole queue — plus the wait for one of its places, so its p50 and p99
+     * sit together at 106 and 121ms. A timeout has to cut between them to
+     * leave a rate that is neither 0 nor 1. 40ms was the first value here, and
+     * then 90ms, and each now expires on every attempt.
      */
     const tight = design(CHAIN.nodes, [
       edge("client-api", "client", "api"),
-      edge("api-db", "api", "db", { fanout: 3, timeoutMs: 90 }),
+      edge("api-db", "api", "db", { fanout: 3, timeoutMs: 105 }),
     ]);
     const losing = contextFor(tight, 8);
 

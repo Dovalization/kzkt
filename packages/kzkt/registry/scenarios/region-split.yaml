@@ -27,13 +27,13 @@ requirements:
 # has been over since March, so being over at rest IS the premise. Turning the
 # slider up is the second half of the exercise rather than the whole of it.
 #
-# WHY THE HOP CANNOT BE THE THING THAT GIVES WAY, which is what this scenario
-# had to be designed around. `networkMs` is a constant: it shifts the whole
-# latency curve up by 70ms and never changes which rung saturates. Measured
-# both ways at every rung — with the hop and with it priced at zero, the
-# failure arrives at 6x either way and only the constant differs. So a scenario
-# where geography is the problem has to be one where the TAX is the problem,
-# and that means a budget the tax alone breaks.
+# WHAT THE HOP COSTS, which is what this scenario was designed around. It costs
+# twice. `networkMs` is a constant on the latency: it shifts the whole curve up
+# by 70ms, so at rest the TAX is the problem, and that means a budget the tax
+# alone breaks. It also holds a thread of the Orders API for those 70ms on
+# every call, and a full thread pool limits what a node serves. Measured both
+# ways: with the hop the API's pool fills at 3x, and with it priced at zero the
+# design holds to 4x. The slider is where the second cost shows.
 starter:
   nodes:
     # In the primary group on purpose, and it is the one modelling choice here
@@ -128,17 +128,17 @@ workload:
       kind: write
       rate: { share: 0.05 }
 
-# Measured against the starter above, 2026-09-04.
+# Measured against the starter above, 2026-12-07.
 #
 #   1x     153ms  0.09%   over budget, everything green
-#   3x     153ms  0.09%   api `queueing` at 50% — blocked, not busy
-#   4x     153ms  0.09%   api `queueing` at 67%
-#   6x     324ms  5.09%   api saturated, and now the errors go too
+#   2x     153ms  0.09%   the same, because a hop is a constant
+#   3x     499ms  1.54%   api `queueing`: every thread holds a 70ms round trip
+#   4x     499ms  26.2%   api `queueing`, and now the errors go too
+#   6x     499ms  50.8%   api saturated
 #
-# The p99 does not move for four rungs, because a hop is a constant. What the
-# slider adds is the second finding: the API tier runs out of connections long
-# before it runs out of throughput, since every worker is holding a 70ms round
-# trip open.
+# The p99 does not move for two rungs. What the slider adds is the second
+# finding: the API tier runs out of threads long before it runs out of
+# throughput, since every worker is holding a 70ms round trip open.
 #
 # THE REPAIRS, MEASURED AT REST, and the pair that fails is the point:
 #
@@ -147,10 +147,12 @@ workload:
 #   serve reads from the cache   153 -> 153ms  no change — writes still cross
 #   twice the API tier           153 -> 153ms  no change, and 44% more bill
 #
-# Both reflexes fail. Buying machines does nothing because the servers are
-# waiting rather than working, and moving the reads local does nothing because
-# `system.p99` is a maximum over segments and the writes still make the trip.
-# What works is not paying for the crossing on the caller's clock.
+# Both reflexes fail at rest. Buying machines does nothing for the p99 because
+# the servers are waiting rather than working, and moving the reads local does
+# nothing because `system.p99` is a maximum over segments and the writes still
+# make the trip. What works is not paying for the crossing on the caller's
+# clock. Each of the four holds to 4x, the two that fail included: each takes
+# work off the API's threads, and that is the second finding, not the first.
 slos:
   - metric: p99
     op: "<="

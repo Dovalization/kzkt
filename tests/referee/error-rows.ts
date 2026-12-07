@@ -1,14 +1,14 @@
 import { solveOnBoard } from "./board";
-import { hasRareCall } from "./regimes";
+import { hasRareCall, regimeEntries } from "./regimes";
 import { simulate } from "./simulate";
 
 import type { RareCallForm } from "./board";
 import type { Regime } from "./regimes";
 
 /**
- * The error of the board against the referee, at the entry of one design: the
- * figures that `docs/reference/MODEL.md` §9 holds, one row for each way the
- * design states its calls.
+ * The error of the board against the referee, at each entry of one design: the
+ * figures that `docs/reference/MODEL.md` §9 holds, one row for each entry and
+ * each way the design states its calls.
  */
 export interface ErrorRow {
   design: string;
@@ -36,31 +36,41 @@ const RARE_CALL_FORM_NAMES: Record<RareCallForm, string> = {
 const rareCallFormsOf = (regime: Regime): RareCallForm[] =>
   hasRareCall(regime) ? ["fanout", "share"] : ["fanout"];
 
-const rowNameOf = (regime: Regime, form: RareCallForm): string =>
-  hasRareCall(regime) ? `${regime.name}, ${RARE_CALL_FORM_NAMES[form]}` : regime.name;
+const entryIdsOf = (regime: Regime): string[] => regimeEntries(regime).map(([entryId]) => entryId);
+
+const rowNameOf = (regime: Regime, form: RareCallForm, entryId: string): string =>
+  [
+    regime.name,
+    ...(hasRareCall(regime) ? [RARE_CALL_FORM_NAMES[form]] : []),
+    ...(regime.entryShares === undefined ? [] : [entryId]),
+  ].join(", ");
 
 export const errorRowNamesOf = (regime: Regime): string[] =>
-  rareCallFormsOf(regime).map((form) => rowNameOf(regime, form));
+  rareCallFormsOf(regime).flatMap((form) =>
+    entryIdsOf(regime).map((entryId) => rowNameOf(regime, form, entryId)),
+  );
 
 /** Undefined where the referee measured nothing to compare with. */
 const percentDifference = (boardValue: number, refereeValue: number): number | undefined =>
   refereeValue === 0 ? undefined : (boardValue / refereeValue - 1) * 100;
 
 export const measureErrorRows = (regime: Regime, seed: number): ErrorRow[] => {
-  const entryId = regime.services[0]?.id ?? "";
-  const measured = simulate(regime, seed).get(entryId);
-  if (!measured) throw new Error(`${regime.name}: the referee measured no entry`);
+  const measuredById = simulate(regime, seed);
 
-  return rareCallFormsOf(regime).map((form) => {
-    const state = solveOnBoard(regime, form)[entryId];
-    if (!state) throw new Error(`${regime.name}: the board has no entry`);
-    const boardAnsweredRps = state.offeredRps * (1 - state.errorRate);
-    return {
-      design: rowNameOf(regime, form),
-      answeredPercent: percentDifference(boardAnsweredRps, measured.answeredRps),
-      errorPoints: (state.errorRate - measured.errorRate) * 100,
-      p50Percent: percentDifference(state.latencyP50Ms, measured.p50Ms),
-      p99Percent: percentDifference(state.latencyMs, measured.p99Ms),
-    };
+  return rareCallFormsOf(regime).flatMap((form) => {
+    const boardById = solveOnBoard(regime, form);
+    return entryIdsOf(regime).map((entryId) => {
+      const measured = measuredById.get(entryId);
+      const state = boardById[entryId];
+      if (!measured || !state) throw new Error(`${regime.name}: no figures for ${entryId}`);
+      const boardAnsweredRps = state.offeredRps * (1 - state.errorRate);
+      return {
+        design: rowNameOf(regime, form, entryId),
+        answeredPercent: percentDifference(boardAnsweredRps, measured.answeredRps),
+        errorPoints: (state.errorRate - measured.errorRate) * 100,
+        p50Percent: percentDifference(state.latencyP50Ms, measured.p50Ms),
+        p99Percent: percentDifference(state.latencyMs, measured.p99Ms),
+      };
+    });
   });
 };

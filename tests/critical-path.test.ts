@@ -33,6 +33,7 @@ const state = (setsP99: boolean): EdgeState => ({
   baseRps: 1,
   amplification: 1,
   timeoutRate: 0,
+  holdsCallerPool: false,
   callerWaitMs: { p50: 1, p99: 1 },
   setsCallerWait: { p50: setsP99, p99: setsP99 },
 });

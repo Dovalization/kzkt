@@ -46,6 +46,8 @@ export interface DesignIndexEntry {
    * scanning the component's params on every walk.
    */
   hasMeasuredServiceTime: boolean;
+  /** The congestion of this node at each utilisation the solve has asked about. */
+  congestionByUtilisation: Map<number, number>;
 }
 
 export interface DesignIndex {
@@ -75,7 +77,79 @@ export interface DesignIndex {
    * solver (invariant 10).
    */
   writeSegmentIds: ReadonlySet<string>;
+  /** Every node after each node that sends it load, or nothing where the edges form a cycle. */
+  callersFirst: readonly string[] | undefined;
+  /** Each node after every node it waits on. */
+  calleesFirst: readonly string[];
+  /** The nodes that wait on themselves through a synchronous cycle. */
+  waitCycleNodeIds: ReadonlySet<string>;
+  /**
+   * The nodes that are plainly the only source of load for every node they wait
+   * on: each of those nodes, at any depth, has one edge into it.
+   */
+  subtreeOwnerNodeIds: ReadonlySet<string>;
 }
+
+type Graph = Pick<DesignIndex, "nodes" | "waitEligibleEdges" | "incomingEdges">;
+
+const toCallersFirst = ({ nodes, incomingEdges }: Graph): string[] | undefined => {
+  const order: string[] = [];
+  const done = new Set<string>();
+  const open = new Set<string>();
+  const visit = (nodeId: string): boolean => {
+    if (done.has(nodeId)) return true;
+    if (open.has(nodeId)) return false;
+    open.add(nodeId);
+    const isAcyclic = (incomingEdges.get(nodeId) ?? []).every((edge) => visit(edge.from.node));
+    open.delete(nodeId);
+    done.add(nodeId);
+    order.push(nodeId);
+    return isAcyclic;
+  };
+
+  return [...nodes.keys()].every(visit) ? order : undefined;
+};
+
+const toCalleesFirst = ({ nodes, waitEligibleEdges }: Graph): string[] => {
+  const order: string[] = [];
+  const visited = new Set<string>();
+  const visit = (nodeId: string): void => {
+    if (visited.has(nodeId)) return;
+    visited.add(nodeId);
+    (waitEligibleEdges.get(nodeId) ?? []).forEach((edge) => visit(edge.to.node));
+    order.push(nodeId);
+  };
+  nodes.forEach((_entry, nodeId) => visit(nodeId));
+
+  return order;
+};
+
+const toSubtreeOwnerNodeIds = (
+  { waitEligibleEdges, incomingEdges }: Graph,
+  calleesFirst: readonly string[],
+): Set<string> => {
+  const owners = new Set<string>();
+  calleesFirst.forEach((nodeId) => {
+    const isSubtreeOwner = (waitEligibleEdges.get(nodeId) ?? []).every(
+      (edge) => owners.has(edge.to.node) && incomingEdges.get(edge.to.node)?.length === 1,
+    );
+    if (isSubtreeOwner) owners.add(nodeId);
+  });
+
+  return owners;
+};
+
+const toWaitCycleNodeIds = ({ nodes, waitEligibleEdges }: Graph): Set<string> => {
+  const reaches = (fromId: string, targetId: string, visited: Set<string>): boolean =>
+    (waitEligibleEdges.get(fromId) ?? []).some((edge) => {
+      if (edge.to.node === targetId) return true;
+      if (visited.has(edge.to.node)) return false;
+      visited.add(edge.to.node);
+      return reaches(edge.to.node, targetId, visited);
+    });
+
+  return new Set([...nodes.keys()].filter((nodeId) => reaches(nodeId, nodeId, new Set())));
+};
 
 export function buildDesignIndex(
   design: Design,
@@ -95,6 +169,7 @@ export function buildDesignIndex(
           resolved,
           capacity,
           hasMeasuredServiceTime: hasMeasuredServiceTime(node, component),
+          congestionByUtilisation: new Map<number, number>(),
         },
       ];
     }),
@@ -114,7 +189,19 @@ export function buildDesignIndex(
     return byTarget;
   }, new Map<string, Edge[]>());
 
-  return { nodes, edges: design.edges, waitEligibleEdges, incomingEdges, writeSegmentIds };
+  const graph = { nodes, waitEligibleEdges, incomingEdges };
+  const callersFirst = toCallersFirst(graph);
+  const calleesFirst = toCalleesFirst(graph);
+
+  return {
+    ...graph,
+    edges: design.edges,
+    writeSegmentIds,
+    callersFirst,
+    calleesFirst,
+    waitCycleNodeIds: callersFirst ? new Set<string>() : toWaitCycleNodeIds(graph),
+    subtreeOwnerNodeIds: toSubtreeOwnerNodeIds(graph, calleesFirst),
+  };
 }
 
 /**
@@ -280,20 +367,29 @@ export const capacityAt = (entry: DesignIndexEntry, offeredRps: number): Capacit
     ? entry.capacity
     : toCapacity(scaledReplicas(entry.node, entry.resolved, offeredRps), entry.resolved);
 
+/** What one node serves of the rates it is offered, held by its rate alone. */
+export const servedAt = (
+  designIndex: DesignIndex,
+  nodeId: string,
+  rates: SegmentRates,
+): SegmentRates => {
+  const fraction = servedFraction(
+    designIndex.nodes.get(nodeId),
+    rates,
+    designIndex.writeSegmentIds,
+  );
+
+  return new Map([...rates].map(([id, rate]) => [id, rate * fraction]));
+};
+
 export const servedRates = (
   offered: ReadonlyMap<string, SegmentRates>,
   designIndex: DesignIndex,
 ): Map<string, SegmentRates> =>
   new Map(
-    [...offered.entries()].map(([nodeId, rates]) => {
-      const fraction = servedFraction(
-        designIndex.nodes.get(nodeId),
-        rates,
-        designIndex.writeSegmentIds,
-      );
-
-      return [nodeId, new Map([...rates].map(([id, rate]) => [id, rate * fraction]))] as const;
-    }),
+    [...offered.entries()].map(
+      ([nodeId, rates]) => [nodeId, servedAt(designIndex, nodeId, rates)] as const,
+    ),
   );
 
 /**

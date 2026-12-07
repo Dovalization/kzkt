@@ -517,7 +517,8 @@ describe("PR003 — boolean local names", () => {
       `
 export function rateOf(share: number): number {
   const scalesWithTraffic = share > 0;
-  return scalesWithTraffic ? share : 0;
+  const waitsOnlyOnIdle = share < 1;
+  return scalesWithTraffic && waitsOnlyOnIdle ? share : 0;
 }
 `.trim(),
     );

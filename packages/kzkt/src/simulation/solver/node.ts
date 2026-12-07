@@ -517,6 +517,20 @@ export function scaledReplicas(
   return Math.min(Math.max(needed, node.replicas), Math.max(policy.maxReplicas, node.replicas));
 }
 
+/** The offered rate above which an autoscaled fleet adds its next replica: never, at its maximum. */
+export function nextScaleAt(
+  node: NodeInstance,
+  resolved: ResolvedCapacity,
+  offeredRps: number,
+): number {
+  const policy = node.autoscale;
+  if (!policy) return Infinity;
+  const replicas = scaledReplicas(node, resolved, offeredRps);
+  if (replicas >= Math.max(policy.maxReplicas, node.replicas)) return Infinity;
+
+  return replicas * resolved.rpsPerReplica * (policy.targetUtilisation ?? DEFAULT_AUTOSCALE_TARGET);
+}
+
 /**
  * What one write costs, measured in reads, once replication is counted.
  *
@@ -710,7 +724,7 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
  * agreed. This one was caught by a fixture that did not: the breaker's fix
  * proposed one replica for a design that fires AT one replica.
  *
- * `isQueueFull` has to be passed rather than inferred, because congestion
+ * `isFull` has to be passed rather than inferred, because congestion
  * cannot say it. Congestion runs on the SERVED rate, which `shedAbove` holds
  * below one by construction, so a node at any overload reports the utilisation
  * of the traffic it admitted. Shedding is the observable that means the queue
@@ -720,16 +734,33 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
  * the p50 and the p99 land together there — they used to straddle, one taking
  * the congestion branch and the other the drain branch, which was two models
  * in one expression.
+ *
+ * A full thread pool is the same state reached by the other limit, so it takes
+ * the same branch, and `poolWait` is the rest of the time a thread is held.
  */
 export const nodeLatencyMs = (
   serviceMs: number,
   congestion: number,
   drainMs: number,
-  isQueueFull: boolean,
+  isFull: boolean,
+  poolWait = 0,
 ): number =>
-  isQueueFull && Number.isFinite(drainMs)
-    ? serviceMs + drainMs
+  isFull && Number.isFinite(drainMs)
+    ? serviceMs + drainMs + poolWait
     : Math.min(serviceMs * congestion, serviceMs + drainMs);
+
+/**
+ * How long a request in a full node holds a thread beyond the work it does.
+ *
+ * Little's law on the thread pool: when each thread is busy, a request holds
+ * one for `threads ÷ workRps`. A node held by its rate holds them longer than
+ * its mean hold, because the threads outnumber what the rate lets through. A
+ * node held by its pool holds them for the mean hold exactly, so the wait is
+ * zero, except where the ceiling sits on a callee's step: there the difference
+ * is the part of that callee's queue the walk below the step does not see.
+ */
+export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number): number =>
+  threads > 0 && workRps > 0 ? Math.max(0, (threads / workRps) * 1000 - meanHoldMs) : 0;
 
 /**
  * How much of a component's service time is spent on the resource that queues.
@@ -788,6 +819,30 @@ export const nodeCongestion = (
   );
 
   return 1 + contendedShare(capacity) * (inflation - 1);
+};
+
+/**
+ * `nodeCongestion`, worked out once for each utilisation a solve asks about.
+ *
+ * One solve asks for a node's congestion in each walk and in each trial of a
+ * ceiling search, and the Erlang recursion behind it runs once for each server.
+ * A node past its rate asks at the same clamped utilisation each time, and a
+ * node under a ceiling serves the same rate in each trial. `known` is that
+ * node's answers, kept by the index of one solve.
+ */
+export const knownCongestion = (
+  known: Map<number, number>,
+  capacity: ResolvedCapacity,
+  utilisation: number,
+  isMeasured: boolean,
+): number => {
+  const loaded = Math.min(Math.max(utilisation, 0), MAX_UTILISATION_FOR_LATENCY);
+  const cached = known.get(loaded);
+  if (cached !== undefined) return cached;
+
+  const congestion = nodeCongestion(capacity, loaded, isMeasured);
+  known.set(loaded, congestion);
+  return congestion;
 };
 
 /** `Cs² = 1`: what a queueing formula assumes when nobody has measured. */

@@ -80,6 +80,13 @@ const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Finding[] =>
   return evaluateRules([rule], ruleContext(design, solution, COMPONENTS, input.workload));
 };
 
+/**
+ * 2,048 threads a replica, so the api's pool never fills. With its default 128
+ * a full store holds the api's threads, the api sends the store less, and the
+ * store is not the node that fails.
+ */
+const WIDE_POOL = { concurrency: 2048 };
+
 describe("resolveFix", () => {
   it("spof.single-instance-store: bumps replicas to 2, the boundary past eq:1", () => {
     const rule = ruleFor("spof.single-instance-store");
@@ -496,7 +503,7 @@ describe("resolveFix", () => {
       title: "Timing out, sharded downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "api", component: "compute.app_server", replicas: 6, params: WIDE_POOL },
         { id: "db", component: "storage.nosql", replicas: 4 },
       ],
       edges: [
@@ -795,7 +802,7 @@ describe("resolveFix", () => {
       title: "Retry storm, sharded downstream",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "api", component: "compute.app_server", replicas: 6, params: WIDE_POOL },
         { id: "db", component: "storage.nosql", replicas: 1 },
       ],
       edges: [

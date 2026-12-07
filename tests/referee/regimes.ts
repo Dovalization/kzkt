@@ -12,7 +12,14 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 export const DEAD_COMPONENT_ID = "referee.dead";
 
 /** What a design checks. Each subject has a test file of its own, which keeps each file short. */
-export const REGIME_SUBJECTS = ["control", "composition", "fan-out", "shares", "limits"] as const;
+export const REGIME_SUBJECTS = [
+  "control",
+  "composition",
+  "fan-out",
+  "shares",
+  "limits",
+  "shared-store",
+] as const;
 export type RegimeSubject = (typeof REGIME_SUBJECTS)[number];
 
 export interface CallSpec {
@@ -50,9 +57,17 @@ export interface Regime {
   name: string;
   subject: RegimeSubject;
   about: string;
-  /** The first service is the entry, and its figures are the ones the table holds. */
+  /** Without `entryShares`, the first service is the only entry. The table holds the figures of each entry. */
   services: ServiceSpec[];
   rps: number;
+  /** The services that the traffic arrives at, and the share of `rps` that each one gets. */
+  entryShares?: Readonly<Record<string, number>>;
+  /**
+   * Exponential service times with the mean of the log-normal ones. Only the
+   * check against the exact answer uses them, because that answer holds for
+   * exponential service times and no others.
+   */
+  serviceTimes?: "log-normal" | "exponential";
   seconds: number;
   warmUpSeconds: number;
   stall?: Stall;
@@ -83,6 +98,12 @@ export const toNode = (service: ServiceSpec): NodeInstance => ({
   label: service.id,
   ...(service.params === undefined ? {} : { params: service.params }),
 });
+
+/** Each entry of a regime, and the share of its traffic that arrives there. */
+export const regimeEntries = (regime: Regime): [string, number][] =>
+  regime.entryShares === undefined
+    ? [[regime.services[0]?.id ?? "", 1]]
+    : Object.entries(regime.entryShares);
 
 /** A call that only a share of the requests makes, which a design can state two ways. */
 export const isRareCall = (call: CallSpec): boolean =>
@@ -125,6 +146,32 @@ const threeTargets = [
   service("c", [], { params: timed(20, 60) }),
   service("d", [], { params: timed(30, 90) }),
 ];
+
+/**
+ * a and b each call one SQL store, at a rate that a and b offer apart. The
+ * store serves 2,060 rps so that its servers come out whole: 16, at its mean
+ * of 7.77 ms. At 2,000 the referee rounds 15.5 servers up and serves 3% more
+ * than the board.
+ */
+export const sharedStoreRegime = (
+  name: string,
+  about: string,
+  [aRps, bRps]: [number, number],
+  [aThreads, bThreads]: [number, number],
+): Regime => ({
+  name,
+  subject: "shared-store",
+  about,
+  services: [
+    service("a", [call("db")], { params: { concurrency: aThreads } }),
+    service("b", [call("db")], { params: { concurrency: bThreads } }),
+    service("db", [], { component: "storage.sql", params: { rpsPerReplica: 2060 } }),
+  ],
+  rps: aRps + bRps,
+  entryShares: { a: aRps / (aRps + bRps), b: bRps / (aRps + bRps) },
+  seconds: 330,
+  warmUpSeconds: 30,
+});
 
 const stall = (retryBudget?: number): Regime => ({
   name: retryBudget === undefined ? "stall" : "stall-with-budget",
@@ -264,6 +311,18 @@ export const REGIMES: readonly Regime[] = [
     warmUpSeconds: 30,
   },
   {
+    name: "held-slots-parallel",
+    subject: "limits",
+    about: "a has 128 request slots, and each request waits 1 s for b, c and d at the same time.",
+    services: [
+      service("a", [call("b"), call("c"), call("d")], { callOrder: "parallel" }),
+      ...["b", "c", "d"].map((id) => service(id, [], { replicas: 8, params: timed(1000, 2000) })),
+    ],
+    rps: 500,
+    seconds: 120,
+    warmUpSeconds: 30,
+  },
+  {
     name: "back-pressure",
     subject: "limits",
     about:
@@ -284,4 +343,37 @@ export const REGIMES: readonly Regime[] = [
   },
   stall(),
   stall(0.1),
+  {
+    ...sharedStoreRegime(
+      "shared-store-wide",
+      "a offers 1,500 rps on 512 threads, b 900 on 128, and the store serves 2,060. The wide pool of a takes most of the store. It runs for 960 s, because b is near the edge of its pool and its errors vary from seed to seed.",
+      [1500, 900],
+      [512, 128],
+    ),
+    seconds: 960,
+  },
+  sharedStoreRegime(
+    "shared-store-narrow",
+    "The same with 32 threads at a. The narrow pool of a refuses, and b gets what it asks.",
+    [1500, 900],
+    [32, 128],
+  ),
+  sharedStoreRegime(
+    "shared-store-even",
+    "The same with 128 threads at each.",
+    [1500, 900],
+    [128, 128],
+  ),
+  sharedStoreRegime(
+    "shared-store-saturated",
+    "a and b each offer 3,000 rps on 128 threads. Both pools stay full.",
+    [3000, 3000],
+    [128, 128],
+  ),
+  sharedStoreRegime(
+    "shared-store-quiet",
+    "a offers 600 rps and b 500, below the rate of the store. No caller waits.",
+    [600, 500],
+    [128, 128],
+  ),
 ];

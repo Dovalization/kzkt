@@ -20,7 +20,7 @@ const NO_WRITE_SEGMENTS: ReadonlySet<string> = new Set();
 describe("classifyStalledOutcome", () => {
   const nodeIds = ["a", "b"];
 
-  it("reports oscillating whenever damping is still engaged, regardless of the trend", () => {
+  it("reports oscillating whenever the iteration flipped, regardless of the trend", () => {
     const offered = new Map([
       ["a", new Map([["default", 100]])],
       ["b", new Map([["default", 100]])],
@@ -30,11 +30,10 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 0.0001]])],
     ]);
 
-    expect(classifyStalledOutcome(0.5, offered, previousDelta, nodeIds)).toBe("oscillating");
-    expect(classifyStalledOutcome(0.125, offered, previousDelta, nodeIds)).toBe("oscillating");
+    expect(classifyStalledOutcome(true, offered, previousDelta, nodeIds)).toBe("oscillating");
   });
 
-  it("reports growing when undamped and still moving by more than the threshold", () => {
+  it("reports growing when it never flipped and still moves by more than the threshold", () => {
     const offered = new Map([
       ["a", new Map([["default", 1000]])],
       ["b", new Map([["default", 1000]])],
@@ -45,10 +44,10 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 0]])],
     ]);
 
-    expect(classifyStalledOutcome(1, offered, previousDelta, nodeIds)).toBe("growing");
+    expect(classifyStalledOutcome(false, offered, previousDelta, nodeIds)).toBe("growing");
   });
 
-  it("reports unfinished when undamped and nearly flat", () => {
+  it("reports unfinished when it never flipped and is nearly flat", () => {
     const offered = new Map([
       ["a", new Map([["default", 1000]])],
       ["b", new Map([["default", 1000]])],
@@ -59,12 +58,12 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 0]])],
     ]);
 
-    expect(classifyStalledOutcome(1, offered, previousDelta, nodeIds)).toBe("unfinished");
+    expect(classifyStalledOutcome(false, offered, previousDelta, nodeIds)).toBe("unfinished");
   });
 
   it("reports unfinished rather than growing when there is no delta history at all", () => {
     const offered = new Map([["a", new Map([["default", 1000]])]]);
-    expect(classifyStalledOutcome(1, offered, undefined, ["a"])).toBe("unfinished");
+    expect(classifyStalledOutcome(false, offered, undefined, ["a"])).toBe("unfinished");
   });
 });
 

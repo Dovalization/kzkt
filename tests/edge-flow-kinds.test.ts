@@ -26,6 +26,7 @@ const stateWith = (bySegment: SegmentRates | undefined): EdgeState => ({
     : {}),
   amplification: 1,
   timeoutRate: 0,
+  holdsCallerPool: false,
 });
 
 const WRITES = new Set(["writes"]);
@@ -108,7 +109,13 @@ describe("the tracks an edge draws", () => {
     // The single-segment case: the edge's own headline IS the one track's
     // health, because there is nothing to average over.
     const tracks = flowTracks(
-      { attemptedRps: 100, baseRps: 80, amplification: 1.25, timeoutRate: 0.4 },
+      {
+        attemptedRps: 100,
+        baseRps: 80,
+        amplification: 1.25,
+        timeoutRate: 0.4,
+        holdsCallerPool: false,
+      },
       WRITES,
     );
 
@@ -145,6 +152,7 @@ describe("the tracks an edge draws", () => {
       baseRps: 1000,
       amplification: 1,
       timeoutRate: 0,
+      holdsCallerPool: false,
       bySegment: {
         default: { attemptedRps: 750, baseRps: 750, timeoutRate: 0.2 },
         analytics: { attemptedRps: 250, baseRps: 250, timeoutRate: 0.6 },
@@ -162,6 +170,7 @@ describe("the tracks an edge draws", () => {
       baseRps: 1000,
       amplification: 1.4,
       timeoutRate: 0,
+      holdsCallerPool: false,
       bySegment: {
         default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
         writes: { attemptedRps: 900, baseRps: 500, timeoutRate: 0 },
@@ -180,6 +189,7 @@ describe("the tracks an edge draws", () => {
       baseRps: 500,
       amplification: 1,
       timeoutRate: 0,
+      holdsCallerPool: false,
       bySegment: {
         default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
         writes: { attemptedRps: 0, baseRps: 0, timeoutRate: 0 },

@@ -429,10 +429,33 @@ const CASES: RuleCase[] = [
     ruleId: "solve.retry-storm",
     // A retry budget is the real answer and this model has no term for one, so
     // the repair the model can actually show is the other one the rule names.
+    //
+    // The api has 2,048 threads a replica in both. With its default 128, a
+    // full store holds the api's threads and the api sends the store less, so
+    // the retries never multiply.
     repair: "give the downstream service room so the retries stop landing on a full node",
-    trips: { design: chain(6, 1, { retry: { attempts: 3 } }), trafficFactor: 8 },
+    trips: {
+      design: design(
+        [CLIENT, { ...api(6), params: { concurrency: 2048 } }, store(1)],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
+        ],
+      ),
+      trafficFactor: 8,
+    },
     repaired: {
-      design: chain(6, ROOMY_STORE.replicas, { retry: { attempts: 3 } }, ROOMY_STORE.params),
+      design: design(
+        [
+          CLIENT,
+          { ...api(6), params: { concurrency: 2048 } },
+          store(ROOMY_STORE.replicas, ROOMY_STORE.params),
+        ],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
+        ],
+      ),
       trafficFactor: 8,
     },
   },
@@ -887,6 +910,17 @@ describe("what the rules deliberately do not say", () => {
 
   it("sync.no-timeout: nothing until the downstream service is actually saturated", () => {
     expect(firedOn(chain(6, 1), 1)).not.toContain("sync.no-timeout-into-saturated");
+  });
+
+  it("sync.no-timeout: fires on a saturated node behind a caller whose pool never binds", () => {
+    // 2,048 threads a replica on the api, so it sends the store all of its
+    // traffic and the store saturates.
+    const wideCaller = design(
+      [CLIENT, { ...api(6), params: { concurrency: 2048 } }, store(1)],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+    );
+
+    expect(firedOn(wideCaller, 8)).toContain("sync.no-timeout-into-saturated");
   });
 
   it("sync.no-timeout: nothing when the caller bounds its own wait", () => {

@@ -26,6 +26,10 @@ import { servesLess } from "@/components/canvas/fix-preview";
  * measurement that settles it: p99 IMPROVES here, which is exactly what a
  * timeout is for, so "worse on every headline" would have missed the case
  * entirely.
+ *
+ * 16x rather than 8x: at 8x the orders service's threads fill first, so it
+ * sends the ledger less than the ledger can serve, and the ledger sheds a tenth
+ * of its load rather than being saturated.
  */
 const components = loadComponentRegistry();
 const rules = loadRuleRegistry();
@@ -39,7 +43,7 @@ const saturatedCheckout = () => {
     design,
     workload: scenario.workload,
     registryVersion: "test",
-    trafficFactor: 8,
+    trafficFactor: 16,
   } as const;
 
   return { scenario, design, input, solution: solve(input, { components }) };
@@ -54,7 +58,7 @@ describe("a fix that clears its finding and serves less", () => {
       ruleContext(design, solution, components, input.workload),
     );
     const finding = findings.find((each) => each.ruleId === "sync.no-timeout-into-saturated");
-    expect(finding, "the starter at 8x should be waiting on something saturated").toBeDefined();
+    expect(finding, "the starter at 16x should be waiting on something saturated").toBeDefined();
     if (!finding) return;
 
     const rule = rules.find((each) => each.id === finding.ruleId);

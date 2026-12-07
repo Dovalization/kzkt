@@ -1,7 +1,7 @@
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
-import { isRareCall, refereeComponents, toNode } from "./regimes";
+import { isRareCall, refereeComponents, regimeEntries, toNode } from "./regimes";
 
 import type { CallSpec, Regime, ServiceSpec } from "./regimes";
 import type { Design, Edge } from "kzkt/design/design";
@@ -44,13 +44,14 @@ const toDesign = (regime: Regime, rareCallForm: RareCallForm): Design => ({
     ...regime.services.map(toNode),
   ],
   edges: [
-    {
-      id: "client->entry",
+    ...regimeEntries(regime).map(([entryId, share]): Edge => ({
+      id: `client->${entryId}`,
       from: { node: "client" },
-      to: { node: regime.services[0]?.id ?? "" },
+      to: { node: entryId },
       mode: "sync",
       fanout: forDefaultSegment(1),
-    },
+      ...(regime.entryShares === undefined ? {} : { share: forDefaultSegment(share) }),
+    })),
     ...regime.services.flatMap((service) =>
       service.calls.map((call) => toEdge(service, call, rareCallForm)),
     ),

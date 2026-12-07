@@ -169,9 +169,12 @@ describe("a write that costs more than a read", () => {
 
   it("stretches a full queue's drain by how much longer its writes take", () => {
     // 512 slots at 1,000 a second is 512ms of reads. Half the queue is writes
-    // at three times the service, so the average slot costs twice a read.
-    expect(fullQueueWaitMs(1)).toBeCloseTo(512, 6);
-    expect(fullQueueWaitMs(1, { p50: 30, p99: 120 })).toBeCloseTo(1024, 6);
+    // at three times the service, so the average slot costs twice a read:
+    // 1,024ms. A full store's request also waits for one of its 256 places,
+    // 256ms less the mean of its own work: 11.94ms for a read, and 23.89ms
+    // when half of the requests are writes.
+    expect(fullQueueWaitMs(1)).toBeCloseTo(512 + 256 - 11.9429, 3);
+    expect(fullQueueWaitMs(1, { p50: 30, p99: 120 })).toBeCloseTo(1024 + 256 - 23.8859, 3);
   });
 
   it("leaves the drain alone when the only charge is replication", () => {
@@ -186,8 +189,9 @@ describe("a write that costs more than a read", () => {
     // What replication DOES change is which requests one machine's queue is
     // made of: every write, and a quarter of the reads. Four fifths of the
     // slots are writes at three times the service — 1 + 2 × 0.8 = 2.6 reads
-    // each — where the offered mix alone would have said half of them.
-    expect(fullQueueWaitMs(4, { p50: 30, p99: 120 })).toBeCloseTo(512 * 2.6, 6);
+    // each — where the offered mix alone would have said half of them. The
+    // wait for a place is the one above, on the offered mix.
+    expect(fullQueueWaitMs(4, { p50: 30, p99: 120 })).toBeCloseTo(512 * 2.6 + 256 - 23.8859, 3);
   });
 
   it("reports the latency of the segments that reach a node, not of every segment walked", () => {
