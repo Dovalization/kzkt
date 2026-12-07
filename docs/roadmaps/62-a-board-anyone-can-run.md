@@ -1,0 +1,71 @@
+# Phase 62 — a board anyone can run
+
+**Status:** scoped 2026-12-07, not started. It comes after Phase 59 and before Phase 63.
+
+**Goal:** a visitor with no account opens a design on the real board, changes it and turns the
+traffic up. The route stores nothing. ADR-042 holds the decision.
+
+## Why now
+
+On 2026-12-07 the product owner decided that KZKT is a showcase and a tool (ADR-041). Phase 63
+opens the repository. Today a reader who follows a link from the repository meets the sign-in
+page. This phase removes that wall for one route, before the repository opens.
+
+## What the product owner decided
+
+| Subject                   | Decision                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| What a visitor can do     | Edit the design, change the traffic, read the inspector, apply fixes, and undo  |
+| Where a design comes from | A starter from the registry, or a design in the URL (the share link of ADR-026) |
+| What the route keeps      | Nothing. A reload returns the design to its start                               |
+| How a visitor keeps work  | A download of the design file. After sign-in, the import flow opens it          |
+| What stays out            | Save, git, import, a persisted edit history, and the grading of a scenario      |
+
+The product owner chose this option from three. A board with no edits cannot show the result
+that sells the tool. A scenario attempt with grading adds a verdict that a visitor does not need.
+
+## What the code has today
+
+- **The gate.** `src/proxy-exemptions.ts` lets `/`, the link-preview image and `/sign-in`
+  through with no session. Each other route needs one.
+- **The scene.** `CanvasScene` in `src/app/scenes.ts` has two variants. A `"scenario"` scene
+  holds an `accountId`, and `DesignProvider` reads and writes the attempt with it. A `"design"`
+  scene opens a design in a workspace.
+- **The scenario route.** `src/app/scenarios/[id]/page.tsx` sends a visitor with no account
+  to `/sign-in`. Phase 26 made it do that, and removed the `isSignedIn` flag from each provider.
+
+The third scene is the seam. It keeps nothing, so no provider needs a flag to know that.
+
+## Steps
+
+0. **The investigation.** List each provider and component below `Workspace` that needs a
+   session or a store. Measure the share link: the URL length for each starter and for a design
+   of 250 nodes. Confirm that the solve worker and the registry need no session.
+1. **The third scene.** Add a `CanvasScene` variant that keeps nothing, and a path in
+   `DesignProvider` that does not read or write.
+2. **The route.** Add the route and its exemption, with a case in
+   `tests/proxy-exemptions.test.ts`.
+3. **The warning and the download.** The board tells the visitor that a reload discards the
+   work. A control downloads the design file.
+4. **The share link.** Encode the design into the URL, and decode it on the route.
+5. **The links.** The menu and the README link to the route.
+6. **The journey.** A Playwright test opens the route with no session. It edits the design,
+   turns the traffic up, reloads, and finds the design at its start.
+
+## Done when
+
+- A visitor with no session opens a starter on the board, and edits it.
+- After a visit, the browser holds no design data. `expectEmptyWorkspace` checks it.
+- Each other route still refuses a visitor with no session.
+- A share link opens the design that made it. A test does the round trip on each starter.
+- The board says that a reload discards the work, before the visitor loses any.
+
+## Questions for step 0
+
+- **The route name.** The recommendation is `/try/<starter-id>`, and `/try` for a share link.
+- **The fragment or the query.** The recommendation is the fragment. A browser does not send the
+  fragment to the server, so the design never reaches a KZKT server. Invariant 12 says that no
+  design data is on a KZKT server.
+- **Which starters the menu shows.**
+- **The overlap with Phase 59.** That phase is the first hour of a user. A visitor on this route
+  meets the same palette and zoom. Phase 59 lands first, so this phase uses what it built.
