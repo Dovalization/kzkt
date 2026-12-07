@@ -119,18 +119,18 @@ more.
 
 ### Time
 
-| Term              | Standard term                    | Meaning                                                                                                                   | In code                                            | On screen                          | Unit |
-| ----------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------- | ---- |
-| latency           | Same, response time              | The time from when a request arrives at a node to when the node answers it                                                | `latencyP50Ms`, `latencyP99Ms`                     | "p99"                              | ms   |
-| p50, p99          | percentiles                      | The latency that 50% or 99% of the requests are faster than                                                               | the suffixes `P50Ms` and `P99Ms`                   | "p50", "p99"                       | ms   |
-| own work          | service time plus queueing delay | The service time of the node itself. In a node that is not full, the stretch factor stretches it                          | `ownWorkMeanMs`                                    | the term `ownWork`                 | ms   |
-| call wait         | blocked time                     | The time that a request waits on its sync calls, while it keeps its thread                                                | `callWaitP50Ms`, `callWaitP99Ms`, `callWaitMeanMs` | "call wait"                        | ms   |
-| holding time      | Same                             | The time that a request keeps a thread for its own work and its calls: own work plus call wait                            | `holdingTimeMeanMs`                                | the terms `ownWork` and `callWait` | ms   |
-| pool wait         | —                                | In a full node, the rest of the time that a request keeps a thread: threads ÷ service rate, less the holding time         | `poolWaitMeanMs`                                   | the term `poolWait`                | ms   |
-| drain             | drain time                       | The time that a full queue takes to empty at the service rate. The queue holds the queue capacity of each running replica | `drainMs`                                          | —                                  | ms   |
-| network time      | network latency                  | The time that one call spends on the network, inside its timeout. Absent means zero                                       | the key `networkMs`                                | "network"                          | ms   |
-| timeout           | Same                             | How long a caller waits on a call before it stops                                                                         | `timeoutMs`                                        | "Timeout (ms)"                     | ms   |
-| latency objective | service level objective          | The latency that a chain of calls must stay under                                                                         | —                                                  | —                                  | ms   |
+| Term              | Standard term                    | Meaning                                                                                                                 | In code                                            | On screen                          | Unit |
+| ----------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------- | ---- |
+| latency           | Same, response time              | The time from when a request arrives at a node to when the node answers it                                              | `latencyP50Ms`, `latencyP99Ms`                     | "p99"                              | ms   |
+| p50, p99          | percentiles                      | The latency that 50% or 99% of the requests are faster than                                                             | the suffixes `P50Ms` and `P99Ms`                   | "p50", "p99"                       | ms   |
+| own work          | service time plus queueing delay | The service time of the node itself. In a node that is not full, the stretch factor stretches it                        | `ownWorkMeanMs`                                    | the term `ownWork`                 | ms   |
+| call wait         | blocked time                     | The time that a request waits on its sync calls, while it keeps its thread                                              | `callWaitP50Ms`, `callWaitP99Ms`, `callWaitMeanMs` | "call wait"                        | ms   |
+| holding time      | Same                             | The time that a request keeps a thread for its own work and its calls: own work plus call wait                          | `holdingTimeMeanMs`                                | the terms `ownWork` and `callWait` | ms   |
+| pool wait         | —                                | In a full node, the rest of the time that a request keeps a thread: threads ÷ service rate, less the holding time       | `poolWaitMeanMs`                                   | the term `poolWait`                | ms   |
+| drain             | drain time                       | The time that a full queue takes to empty at the service rate. A request in the queue waits this long for a free thread | `drainMs`                                          | —                                  | ms   |
+| network time      | network latency                  | The time that one call spends on the network, inside its timeout. Absent means zero                                     | the key `networkMs`                                | "network"                          | ms   |
+| timeout           | Same                             | How long a caller waits on a call before it stops                                                                       | `timeoutMs`                                        | "Timeout (ms)"                     | ms   |
+| latency objective | service level objective          | The latency that a chain of calls must stay under                                                                       | —                                                  | —                                  | ms   |
 
 A latency is the holding time, which is own work and call wait. In a full node, it is also the
 drain and the pool wait.
@@ -239,7 +239,7 @@ drain and the pool wait.
 | "latency budget", in the text of a component                    | "latency objective"                                                           | 6    |
 | a value that changes its name on the way into a function        | the name that it has where it is made                                         | 4    |
 
-Steps 4 and 5 start after Phase 56 closes, because Phase 56 changes the same files. The names
+A file that Phase 56 still changes keeps its names until Phase 56 closes. The names
 that this table leaves open come from an interview at their step.
 
 **This table does not hold each number that has no kind.** The check of step 3 finds them, and
@@ -280,10 +280,10 @@ These keys follow the rules already: `timeoutMs`, `networkMs`, `serviceTimeP50Ms
   row of the words to avoid. Step 6 corrects the row.
 - **The workload dialog has the accessible name "WorkloadInput".** The same replacement changed
   `aria-label="Workload"` in `traffic-control.tsx`. A screen reader says the name of a type.
-- **Two documents give pool wait two meanings.** `MODEL.md` says that a request in a full node
-  waits for a free thread. The comment on `poolWaitMs` in `node.ts` says that the request keeps
-  its thread for that time. The formula is the same in both. The row above follows the code, and
-  the product owner decides which sentence is correct.
+- **Two documents gave pool wait two meanings.** `MODEL.md` said that a request in a full node
+  waits for a free thread. The comment on `poolWaitMs` said that the request keeps its thread.
+  The product owner chose the comment on 2026-12-07: the wait for a free thread is the drain.
+  `MODEL.md` changed.
 - **A comment gives the wrong formula for utilisation.** `node-figures.ts` says that the figure
   is the offered rate over the rate of the fleet. The solver divides the charged rate by the
   capacity.

@@ -218,12 +218,14 @@ decomposition of phases 19 to 43.
 
   The phase writes one glossary, `docs/reference/GLOSSARY.md`, with a section for each bounded
   context, and a check that keeps it. Then it changes the names, one thing in each commit. No
-  figure moves: the parity test and the sign-off harness of Phase 56 are the check. The rule ids
-  and the keys of a design file keep their names.
+  figure moves: the parity test and the sign-off harness of Phase 56 are the check. Fourteen keys
+  of the design file and two families of rule ids change too, in one format version with one
+  migration.
 
-  The Simulation section is written. Each other context starts with a scout pass. The renames in
-  the solver start after Phase 56 closes, because each step of Phase 56 changes the same files.
-  Until then, new code in the solver takes its names from the glossary.
+  The glossary has its Simulation section. Each other context starts with a scout pass, by
+  read-only Sonnet agents, all seven at once. The checks of step 3 can start now. A file that
+  Phase 56 still changes keeps its names until Phase 56 closes: the solver, the solve output and
+  the node card. Until then, new code in the solver takes its names from the glossary.
 
 - **Phase 62 — a board anyone can run** (M). _(**Scoped and agreed 2026-12-07**,
   `docs/roadmaps/62-a-board-anyone-can-run.md`, ADR-042.)_ A visitor with no account edits a

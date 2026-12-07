@@ -2,8 +2,8 @@
 
 **Status:** started 2026-12-07, when step 2 of Phase 56 landed. The product owner took the four
 decisions of step 1 on the same day, and the standard terms below. `docs/reference/GLOSSARY.md`
-has its Simulation section. The seven other sections of step 2 wait for their scout passes. Steps
-3 to 6 start after Phase 56 closes.
+has its Simulation section. The seven other sections of step 2 wait for their scout passes. Step
+3 can start now, and a file that Phase 56 still changes keeps its names until Phase 56 closes.
 
 **Goal:** each thing has one name in the code, in the documents and on the screen. One glossary
 holds the names, and a check keeps them.
@@ -21,7 +21,7 @@ The first three rows come from the scope note. The other four are the decisions 
 
 | Subject                    | Decision                                                                                                                                                                     |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The place in the sequence  | Steps 1 and 2 start when step 2 of Phase 56 lands. Steps 3 to 6 start after Phase 56 closes                                                                                  |
+| The place in the sequence  | Steps 1 and 2 start when step 2 of Phase 56 lands. Steps 3 to 6 start after Phase 56 closes. The open questions below narrowed this to the files that Phase 56 changes       |
 | How far the renames go     | Rings 1 and 2 of the scope note. The rule ids and the keys of a design file keep their names. The reviews below reversed this for the keys and the rule ids                  |
 | The name of the phase      | One name for each thing                                                                                                                                                      |
 | The home of the glossary   | A new document, `docs/reference/GLOSSARY.md`, with one section for each context. `strategic-ddd.md` and `MODEL.md` point to it                                               |
@@ -170,6 +170,16 @@ product owner asked for the fix at once. The label is "Capacity per replica" now
 said "throughput" for capacity, and they changed with it. They are the inspector reading of the
 same figure, the meaning of the status `queueing`, and four sentences of the registry.
 
+## What the open questions decided
+
+The product owner took three of the open questions on 2026-12-07.
+
+| Question                                    | Decision                                                                                                                                                                |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which sentence about pool wait is correct   | The comment on `poolWaitMs`: a request in a full node keeps its thread for that time. The wait for a free thread is the drain. `MODEL.md` changed, and no figure moved  |
+| How the scouts of the other contexts run    | Read-only Sonnet agents, one for each context, all seven at once. A check in the code confirms each claim before it goes into the glossary                              |
+| Whether the renames outside Simulation wait | Only a file that Phase 56 still changes waits: the solver, the solve output and the node card. Step 3 can start now, and so can the renames of a context with a section |
+
 ## Steps
 
 1. ~~**The decisions.**~~ Done on 2026-12-07.
@@ -206,21 +216,12 @@ writes 108 solves to a file, and the file is the same before and after each rena
 
 ## Still open
 
-- **Whether renames outside Simulation wait for Phase 56.** The reason for the wait is that each
-  step of Phase 56 changes the files of the solver. That reason does not hold for the other
-  contexts.
 - **How call wait is made, so that no figure moves.** The solver makes the mean hold from the
   p50 and the p99 of each path through the node. The mean of a sum is not the sum of the means of
   its parts from their own quantiles. One way is to make call wait the mean hold less own work, so
   that the two terms add to the old figure. The product owner decides this at step 5.
-- **Which sentence about pool wait is correct.** `MODEL.md` says that a request in a full node
-  waits for a free thread. The comment on `poolWaitMs` says that the request keeps its thread for
-  that time. The formula is the same, and the glossary follows the code until the product owner
-  decides.
 - **Whether four labels fit the node face.** "call wait", "in flight", "skew penalty" and
   "utilisation" are longer than the labels that they replace. Step 6 checks each one on the board.
   The face row has 150 units after its glyph.
-- **How the scouts of the other contexts run.** How many, on which model, and in what order. A
-  scout pass costs time from the session limit.
 - **How the rule of kinds reaches the board.** A position, a width and a zoom are numbers, and
   the Board section of the glossary decides their unit words.

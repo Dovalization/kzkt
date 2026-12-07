@@ -252,16 +252,16 @@ thread** _(Phase 56, step 2)_. The hold is the own work of the node and the wait
 synchronous call that it makes. Before this, a pool full of waits served all of its load, and
 `held-slots` answered 313% more than the event simulation (§9.2).
 
-| Choice                                                                                 | Reason                                                                                              | Where                               |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `ceiling = threads ÷ (meanHold + poolWait)`, `threads = concurrency × replicas`        | Little's law on the pool: a thread serves one request for the time that it holds it                 | `node-state.ts` `ceilingDerivation` |
-| The mean hold comes from the p50 and the p99 of each path through the node             | the walk carries two quantiles and no mean. §8 item 21 gives the cost                               | `walk.ts` `meanHoldMs`              |
-| `poolWait = threads ÷ rate − meanHold`, in a full node only                            | a request in a full node waits for a free thread, and the latency of the node includes it           | `node.ts` `poolWaitMs`              |
-| Each round finds each ceiling inside itself, from the offered rates of the round       | a search across rounds did not settle with an edge that retries                                     | `ceiling.ts`                        |
-| A node gets the load that its callers send under their own ceilings                    | a retried tree has two fixed points, and this takes the one without the storm                       | `ceiling.ts`                        |
-| A ceiling on a step stops 0.1% below it, `STEP_MARGIN`                                 | at the step the queue of a callee fills and the hold jumps. Below it, the pool keeps up             | `ceiling-search.ts`                 |
-| A step closes on a callee queue within 0.2% of filling, else on the fullest full queue | a jump in the hold can come from no queue (§8 item 21). The nearest queue at any distance was wrong | `ceiling.ts`                        |
-| The inspector shows the derivation under "Why it serves less"                          | the user can argue with a figure only when its terms show. The pool wait selects its call           | `derivation-panel.tsx`              |
+| Choice                                                                                 | Reason                                                                                                                                    | Where                               |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `ceiling = threads ÷ (meanHold + poolWait)`, `threads = concurrency × replicas`        | Little's law on the pool: a thread serves one request for the time that it holds it                                                       | `node-state.ts` `ceilingDerivation` |
+| The mean hold comes from the p50 and the p99 of each path through the node             | the walk carries two quantiles and no mean. §8 item 21 gives the cost                                                                     | `walk.ts` `meanHoldMs`              |
+| `poolWait = threads ÷ rate − meanHold`, in a full node only                            | a request in a full node keeps its thread for that time, and the latency of the node includes it. The wait for a free thread is the drain | `node.ts` `poolWaitMs`              |
+| Each round finds each ceiling inside itself, from the offered rates of the round       | a search across rounds did not settle with an edge that retries                                                                           | `ceiling.ts`                        |
+| A node gets the load that its callers send under their own ceilings                    | a retried tree has two fixed points, and this takes the one without the storm                                                             | `ceiling.ts`                        |
+| A ceiling on a step stops 0.1% below it, `STEP_MARGIN`                                 | at the step the queue of a callee fills and the hold jumps. Below it, the pool keeps up                                                   | `ceiling-search.ts`                 |
+| A step closes on a callee queue within 0.2% of filling, else on the fullest full queue | a jump in the hold can come from no queue (§8 item 21). The nearest queue at any distance was wrong                                       | `ceiling.ts`                        |
+| The inspector shows the derivation under "Why it serves less"                          | the user can argue with a figure only when its terms show. The pool wait selects its call                                                 | `derivation-panel.tsx`              |
 
 The step rule changed on 2026-12-07. On `checkout.fan-out` at 16×, the root of orders sat on a
 jump in its hold. The precision of the search then decided its step. It closed on the history
@@ -996,5 +996,5 @@ times it agrees within 0.3%, so the shape of the service time does not move thes
 
 The board serves 0.07% below the exact rate in each case, which is the margin that a ceiling
 keeps below a step. At 512 and 128 threads the shared wait is 285 ms against a limit of 299 ms
-for the full queue of the store. The limit is its drain time and the wait for a free thread. The
+for the full queue of the store. The limit is its drain time and its pool wait. The
 answered rate is 10% low in all three cases, which is assumption 5.
