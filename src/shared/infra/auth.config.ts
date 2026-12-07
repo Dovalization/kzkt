@@ -1,6 +1,7 @@
 import GitHub from "next-auth/providers/github";
 
-import { CONNECT_SCOPES } from "@/git-provider/config";
+import { CONNECT_SCOPES, toGitProviderClient } from "@/git-provider/config";
+import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { toSsoConfig } from "@/shared/infra/sso";
 
@@ -19,29 +20,50 @@ import type { NextAuthConfig } from "next-auth";
  *
  * **This is where "an account is required" (invariant 12, reversed
  * 2026-08-07, Phase 9) is actually enforced.** `env.ts` keeps
- * these three fields optional in its own parsed type because that module is
+ * these fields optional in its own parsed type because that module is
  * also imported from Client Components, where they always read as `undefined`
  * regardless of what is configured — this file is never bundled to the
- * client, and both `proxy.ts` and `auth.ts` import it, so the throw below
- * fires on every request and every server action rather than being deferred
+ * client, and both `proxy.ts` and `auth.ts` import it, so the throws below
+ * fire on every request and every server action rather than being deferred
  * to whichever one runs first.
  *
- * `DATABASE_URL` was a fourth, and it went with the database at Phase 36.
- * Requiring it now would refuse to start over a variable nothing reads.
+ * The GitHub pair is optional where the developer sign-in is armed, so a
+ * clone runs with `AUTH_SECRET` and `DEV_SIGN_IN=1` alone. That sign-in only
+ * exists in development, so production still requires the pair.
  */
-const { AUTH_SECRET, AUTH_GITHUB_ID, AUTH_GITHUB_SECRET } = env;
+if (!env.AUTH_SECRET) {
+  throw new Error("Auth is required: set AUTH_SECRET. See .env.example.");
+}
 
-if (!AUTH_SECRET || !AUTH_GITHUB_ID || !AUTH_GITHUB_SECRET) {
+const githubClient = toGitProviderClient(env, "github");
+
+if (!githubClient && !devSignInEnabled(env)) {
   throw new Error(
-    "Auth is required: set AUTH_SECRET, AUTH_GITHUB_ID, and AUTH_GITHUB_SECRET. See .env.example.",
+    "Auth is required: set AUTH_GITHUB_ID and AUTH_GITHUB_SECRET, or DEV_SIGN_IN=1 in local development. See .env.example.",
   );
 }
 
 /**
- * GitHub only. The email provider is added in `auth.ts` instead, because it
- * needs an adapter and this config deliberately has none — see the comment on
- * it there.
+ * A GitHub **App**'s client credentials, not an OAuth App's — same OAuth
+ * endpoints, different consent model. An OAuth App that writes to a private
+ * repository needs the `repo` scope, which grants access to every
+ * repository the user can reach; an App is installed per repository and the
+ * user chooses which. Phase 29 has the argument.
+ *
+ * The scopes asked for here are about IDENTITY. What the App may do to a
+ * repository is declared on the App itself and granted at installation,
+ * which is the whole reason this list is as short as it is.
  */
+const githubProviders = githubClient
+  ? [
+      GitHub({
+        clientId: githubClient.clientId,
+        clientSecret: githubClient.clientSecret,
+        authorization: { params: { scope: CONNECT_SCOPES.github } },
+      }),
+    ]
+  : [];
+
 /**
  * Present only when a deployment configures it, which is the whole of how this
  * stays out of an individual's way: no issuer, no provider, no button.
@@ -74,22 +96,6 @@ const ssoProviders = (() => {
 })();
 
 export default {
-  providers: [
-    /**
-     * A GitHub **App**'s client credentials, not an OAuth App's — same OAuth
-     * endpoints, different consent model. An OAuth App that writes to a private
-     * repository needs the `repo` scope, which grants access to every
-     * repository the user can reach; an App is installed per repository and the
-     * user chooses which. Phase 29 has the argument.
-     *
-     * The scopes asked for here are about IDENTITY. What the App may do to a
-     * repository is declared on the App itself and granted at installation,
-     * which is the whole reason this list is as short as it is.
-     */
-    GitHub({
-      authorization: { params: { scope: CONNECT_SCOPES.github } },
-    }),
-    ...ssoProviders,
-  ],
+  providers: [...githubProviders, ...ssoProviders],
   pages: { signIn: "/sign-in" },
 } satisfies NextAuthConfig;

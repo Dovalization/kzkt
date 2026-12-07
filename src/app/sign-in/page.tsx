@@ -6,6 +6,7 @@ import { signInWithGitHub, signInWithSso } from "@/app/actions";
 import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
 import { Button } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { toGitProviderClient } from "@/git-provider/config";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { toSsoConfig } from "@/shared/infra/sso";
@@ -41,13 +42,15 @@ interface SignInPageProps {
  * wherever they were headed — bound into the form action below so signing in
  * lands back there instead of always at `/`.
  *
- * No "auth unconfigured" branch: `auth.config.ts` throws at import if it
- * isn't, so this route existing at all means it is.
+ * No "auth unconfigured" branch: `auth.config.ts` throws at import unless
+ * GitHub is configured or the developer sign-in is armed, so this page always
+ * offers one of the two.
  */
 export default async function SignInPage({ searchParams }: SignInPageProps) {
   const parsed = SignInSearchParams.safeParse(await searchParams);
   const callbackUrl = parsed.success ? parsed.data.callbackUrl : undefined;
   const sso = toSsoConfig(env);
+  const isGitHubConfigured = toGitProviderClient(env, "github") !== undefined;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">
@@ -58,12 +61,14 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         </p>
       </div>
 
-      <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
-        <Button type="submit" className="w-full">
-          <GitProviderMark gitProvider="github" data-icon="inline-start" />
-          Continue with GitHub
-        </Button>
-      </form>
+      {isGitHubConfigured && (
+        <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
+          <Button type="submit" className="w-full">
+            <GitProviderMark gitProvider="github" data-icon="inline-start" />
+            Continue with GitHub
+          </Button>
+        </form>
+      )}
 
       {/* Only on a deployment that configured one. An individual never learns
           that single sign-on is a thing this app has. */}

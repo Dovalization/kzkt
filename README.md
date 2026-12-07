@@ -194,9 +194,10 @@ installed. `pnpm dev:up` and `compose.yaml` are gone rather than kept as a
 convenience — a container nothing reads is a thing a new contributor starts,
 waits for, and learns nothing from.
 
-Auth needs a GitHub App — copy `.env.example` to `.env.local` and fill it in
-**completely or not at all**; setting some of it is the one thing that fails,
-loudly, at boot.
+Copy `.env.example` to `.env.local` and set `AUTH_SECRET`. With
+`DEV_SIGN_IN=1`, which the example already sets, that is enough to sign in
+locally as any address. A GitHub App is needed only to sign in with GitHub or
+push to a repository there, and a deployment always needs one.
 
 ```bash
 pnpm check               # format, lint, typecheck, test, style rules, build
