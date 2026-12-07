@@ -41,8 +41,15 @@ jobs:
     # The version must track `playwright` in package.json. A mismatch is not a
     # build error: the package looks for a browser build the image does not
     # carry, and fails at the first story instead.
+    #
+    # `--ipc=host` because a container's shared memory is 64 MB by default, and
+    # Chromium runs out of it and crashes partway through the story suite: a
+    # "Failed to fetch dynamically imported module" or "Cannot connect to the
+    # iframe" at a different file on each run. Playwright's Docker guide
+    # recommends the flag for Chromium.
     container:
       image: mcr.microsoft.com/playwright:v1.62.1-noble
+      options: --ipc=host
 
     env:
       # None of these authenticate anything here — they exist because
