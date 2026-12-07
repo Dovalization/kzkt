@@ -1,0 +1,4 @@
+# The story suite, which CI does not run (ADR-043). It renders every story in
+# headless Chromium with axe at "error", in about half a minute. It needs a
+# Playwright browser on disk: `pnpm exec playwright install chromium`.
+pnpm test:stories

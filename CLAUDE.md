@@ -543,8 +543,10 @@ and this one needs a Playwright browser on disk — a test that silently skips i
 worse than one that is honestly absent. It is the only one left; `db` was the
 other and went with the database at Phase 36. Axe runs with it at `test: "error"`,
 so a violation fails the suite — it started at `"todo"` and was tightened once the
-backlog it found was cleared (`ROADMAP.md`). `.github/workflows/check.yml` runs
-`pnpm check` plus the story suite.
+backlog it found was cleared (`ROADMAP.md`). It runs before each push, in
+`.husky/pre-push`, and not in CI: on the 2-vCPU runner the browser lost its
+connection to the suite's server partway through (ADR-043).
+`.github/workflows/check.yml` runs `pnpm check`.
 
 **Every journey also runs as a test.** `pnpm test:journeys` runs Playwright
 (`playwright.config.ts`) against the dev server, signed in with the developer

@@ -126,3 +126,4 @@ of a default.
 | 040 | An import derives what its input shows, and marks each guess                 | `accepted`              |
 | 041 | One licence, Apache-2.0, for the whole repository                            | `accepted`              |
 | 042 | A public board that keeps nothing, with two ways in                          | `accepted`              |
+| 043 | The story suite runs on the Mac, before each push, and not in CI             | `accepted`              |

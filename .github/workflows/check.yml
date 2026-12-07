@@ -6,13 +6,9 @@
 # itself drifts from the script the moment either changes, and then green
 # means two different things depending on where you ran it.
 #
-# The one suite `check` deliberately leaves out runs here as its own step:
-# `test:stories` needs a browser on disk, which is exactly why `pnpm test`
-# allow-lists `node` and `dom` and stays runnable with nothing but Node.
-#
-# There were two. `test:db` ran against a real Postgres service container and
-# went with Phase 35 — designs left the table, so `tests/db/**` matched nothing
-# and a project whose glob matches nothing enforces nothing.
+# The story suite does not run here. On this runner the browser lost its
+# connection to the suite's server partway through, so the suite runs on the
+# Mac before each push instead (`.husky/pre-push`, ADR-043).
 name: check
 
 on:
@@ -33,24 +29,6 @@ jobs:
     # timeout so much as a licence for a hung step to burn a day of minutes.
     timeout-minutes: 30
 
-    # Playwright's own image, pinned to the exact version in the lockfile.
-    # Browsers and their system libraries are baked in, which removes the
-    # `playwright install --with-deps` step entirely — and with it the apt call
-    # that hung this workflow for sixteen minutes on its first real run.
-    #
-    # The version must track `playwright` in package.json. A mismatch is not a
-    # build error: the package looks for a browser build the image does not
-    # carry, and fails at the first story instead.
-    #
-    # `--ipc=host` because a container's shared memory is 64 MB by default, and
-    # Chromium runs out of it and crashes partway through the story suite: a
-    # "Failed to fetch dynamically imported module" or "Cannot connect to the
-    # iframe" at a different file on each run. Playwright's Docker guide
-    # recommends the flag for Chromium.
-    container:
-      image: mcr.microsoft.com/playwright:v1.62.1-noble
-      options: --ipc=host
-
     env:
       # None of these authenticate anything here — they exist because
       # `auth.config.ts` throws without them, which is what makes a missing
@@ -59,12 +37,6 @@ jobs:
       AUTH_SECRET: this-is-not-a-secret-it-only-has-to-be-long-enough
       AUTH_GITHUB_ID: ci
       AUTH_GITHUB_SECRET: ci
-      # Where a failing story can be opened. The app serves Storybook at
-      # `/storybook`, so this is that deployment's URL plus that path — set as
-      # a repository variable rather than hardcoded, because it does not exist
-      # until the app is deployed. Unset, the link falls back to localhost,
-      # which is right on a laptop and useless here.
-      SB_URL: ${{ vars.SB_URL }}
 
     steps:
       - uses: actions/checkout@v5
@@ -82,6 +54,3 @@ jobs:
 
       - name: Check
         run: pnpm check
-
-      - name: Story suite
-        run: pnpm test:stories

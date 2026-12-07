@@ -192,8 +192,9 @@ pnpm test:stories        # every story rendered in Chromium, with axe
 
 `test:stories` is deliberately outside `pnpm check` — it needs a Playwright
 browser on disk, and a test that silently skips is worse than one that is
-honestly absent. CI runs both. `test:db` was the other one and went with the
-database it named.
+honestly absent. CI runs `pnpm check`; `test:stories` runs before each push, in
+`.husky/pre-push`, and not in CI (ADR-043). `test:db` was the other one and went
+with the database it named.
 
 ## Architecture
 
