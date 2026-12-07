@@ -433,3 +433,28 @@ for that property first failed on its own fixture — halving a single SQL prima
 no rung, because a write is charged to every replica and the two cancel, which
 `writeCostMultiplier`'s docstring says — and the fixture spreads the records store to sixteen
 copies instead.
+
+## A third pass, 2026-12-06: the Erlang recursion built an array for each call
+
+Step 2 of Phase 56 put a search inside each round, and the search walks each node many times. A
+profile of that build put 46% of the self time in `node.ts`, and most of it was one function.
+
+`erlangBlockingProbability` built an array with one entry for each parallel server, and then
+reduced it. The function is now a loop over one object. The operations and their order did not
+change, so each result is the same number.
+
+- Each figure of the 90 corpus solves is bit-identical: ten designs at the nine rungs of the
+  ladder. The suite passes with no test changed.
+- The 90 solves took 426 ms before and 163 ms after, on the solver without step 2.
+- `pnpm bench`, mean of one solve:
+
+| Bench                         | Before  | After   |
+| ----------------------------- | ------- | ------- |
+| 51 nodes                      | 2.15 ms | 1.76 ms |
+| 51 nodes, every edge retried  | 3.18 ms | 2.83 ms |
+| 251 nodes                     | 11.1 ms | 9.22 ms |
+| 251 nodes, every edge retried | 17.7 ms | 15.9 ms |
+
+The corpus gains 2.6 times and the bench gains 10% to 18%. Nothing measured the cause of that
+difference. The first pass found no hotspot on the bench tree, and this cost was in the corpus the
+whole time. A profile is of the design that it ran on.

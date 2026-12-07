@@ -685,11 +685,17 @@ const MAX_UTILISATION_FOR_LATENCY = 0.985;
  * algebraically identical, uses no factorial, and is stable for any `servers`
  * a machine could plausibly hold.
  */
-const erlangBlockingProbability = (servers: number, offeredLoad: number): number =>
-  Array.from({ length: servers }, (_, index) => index + 1).reduce(
-    (blocking, occupied) => (offeredLoad * blocking) / (occupied + offeredLoad * blocking),
-    1,
-  );
+const erlangBlockingProbability = (servers: number, offeredLoad: number): number => {
+  // A loop over one object, not a reduce over an array of `servers` entries: the array was most of
+  // the cost of this function, and each walk calls it for each node.
+  const recursion = { occupied: 0, blocking: 1 };
+  while (recursion.occupied < servers) {
+    recursion.occupied += 1;
+    recursion.blocking =
+      (offeredLoad * recursion.blocking) / (recursion.occupied + offeredLoad * recursion.blocking);
+  }
+  return recursion.blocking;
+};
 
 /**
  * A node's own latency at one quantile: its service time, plus whatever its
