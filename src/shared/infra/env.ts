@@ -30,8 +30,7 @@ import { z } from "zod";
  *
  * Note for deploys: because `auth.config.ts` throws, a Vercel Preview build
  * fails until the Preview environment has the same variables as Production.
- * axm hit exactly that, and it reads as a broken build rather than a missing
- * secret.
+ * It reads as a broken build rather than a missing secret.
  */
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

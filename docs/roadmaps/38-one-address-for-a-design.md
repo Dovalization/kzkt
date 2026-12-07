@@ -21,7 +21,7 @@ Three route families answer the same question and none of them says so.
 
 ```
 /workspace/<repositoryId>?design=orders-write-path
-/repositories/design/github/github.com/Dovalization/test-kzkt-repo?design=systems/checkout
+/repositories/design/github/github.com/acme/designs?design=systems/checkout
 /import
 ```
 
@@ -54,8 +54,8 @@ out to be **no, and the reason is a property worth naming: every prefix of a des
 page.**
 
 ```
-/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout   a design
-/designs/github.com/Dovalization/test-kzkt-repo                      its repository
+/designs/github.com/acme/designs/-/systems/checkout                  a design
+/designs/github.com/acme/designs                                     its repository
 /designs/github.com                                                  that server's repositories
 /designs                                                             this browser, and every server
 ```
@@ -306,7 +306,7 @@ The round trip verified in a browser: create a branch and the URL gains `?branch
 main and it loses it; `?branch=does-not-exist` toasts, strips the query and opens main; the
 design list carries the remembered branch on one link and leaves the others clean.
 
-**Verified against a real repository**, `Dovalization/test-kzkt-repo`, which is what turned up both
+**Verified against a real repository**, a private test one, which is what turned up both
 defects above: the header names the repository and links out, `main` is deletable there while its
 actual default is not, switching to `sale-prep-2026` writes the query and a reload holds it, and
 `?branch=no-such-branch` strips the query, toasts and opens the default.
@@ -410,7 +410,7 @@ Three route families answered the same question and none of them said so.
 
 ```
 /workspace/<repositoryId>?design=orders-write-path
-/repositories/design/github/github.com/Dovalization/test-kzkt-repo?design=systems/checkout
+/repositories/design/github/github.com/acme/designs?design=systems/checkout
 /import
 ```
 
@@ -443,8 +443,8 @@ The plan had `/designs/repositories/<host>/<projectPath>/-/<design>`. Asked whet
 earned its place, the answer was no — and finding out why produced the property the whole scheme
 now rests on.
 
-**Every prefix of a design's URL is a page.** `/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout a design
-/designs/github.com/Dovalization/test-kzkt-repo its repository /designs/github.com that
+**Every prefix of a design's URL is a page.** `/designs/github.com/acme/designs/-/systems/checkout a design
+/designs/github.com/acme/designs its repository /designs/github.com that
 server's repositories /designs this browser, and every server`
 
 A `repositories/` segment sat in the middle of that chain and broke it.
@@ -522,7 +522,7 @@ twice and writes one fact as two segments. Both put the design's identity in a q
 repository's is in the path.
 
 **A design in a repository is addressed the way GitLab addresses one** —
-`/designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout`. The separator is not a
+`/designs/github.com/acme/designs/-/systems/checkout`. The separator is not a
 preference: Next requires a catch-all to be a route's last segment, and a project path and a
 design name both nest, so two variable-length paths cannot both be route segments. That is the
 same constraint that put `?design=` there at Phase 30. `/-/` is the convention this audience has

@@ -22,9 +22,8 @@ import tseslint from "typescript-eslint";
  * and because that way it fails closed: a new file in a context is fenced by
  * default and has to earn its way out.
  *
- * The reference implementation this project borrows its structure from lets its
- * document reach the renderer, and as a result cannot be mutated headlessly.
- * That is the failure this config exists to prevent.
+ * A document that reaches its renderer cannot be mutated headlessly. That is
+ * the failure this config exists to prevent.
  *
  * A glob that matches nothing enforces nothing, silently. Every glob here
  * matches real files, each was checked as its context was created by adding a

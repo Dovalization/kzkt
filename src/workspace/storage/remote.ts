@@ -51,7 +51,7 @@ const webHttp = async () => (await import("isomorphic-git/http/web")).default;
  * Clone a repository into the workspace.
  *
  * **Not shallow, which is a measurement rather than a preference.** Depth 1 of
- * `test-kzkt-repo` came back at 853 ms / 36 KB and the full clone at 750 ms /
+ * the test repository came back at 853 ms / 36 KB and the full clone at 750 ms /
  * 64 KB — the shallow one was SLOWER, because at this size round trips dominate
  * bytes. A designs repository costs about 0.44 KB per commit, so the full
  * history is affordable for two decades of use, and taking it removes the

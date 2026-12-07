@@ -15,7 +15,7 @@ import type { RepositoryHome } from "@/app/scenes";
  * **The repository's OWN default, not the string `main`.** It was `main`
  * outright, which is true for every local repository — `initRepository` starts
  * them there — and false for any remote whose default is something else.
- * `test-kzkt-repo` defaults to `sale-prep-2026`, so switching to its `main`
+ * The test repository defaults to `sale-prep-2026`, so switching to its `main`
  * stripped the query, and the stripped URL reopened at `sale-prep-2026`: the
  * address named one branch and the canvas drew another.
  */

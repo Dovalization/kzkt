@@ -189,7 +189,7 @@ The triage agreed the first three. The investigation gave the others.
   four audit designs and option W, at 0×, 1× and 4×. One finding changed:
   `cache.on-write-path` on option R, which is gone at all three.
 - **Option R is a testbed now.** `home-feed-fan-out-on-read.design.yaml` is the head of the
-  `fan-out-on-read` branch in `Dovalization/kzkt-audit`, as the audit sized it.
+  `fan-out-on-read` branch in the private audit repository, as the audit sized it.
 - **A node is in the nearest tagged group that holds it.** The walk reads `children` and
   `parent`, and a visited set stops a cycle. The nearest group wins, so a trust zone inside a
   trust zone is still a boundary.

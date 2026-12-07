@@ -32,7 +32,7 @@ target.
 
 - **The driver was career, not product.** A browser-only canvas demonstrates frontend and
   architecture reasoning. It demonstrates no backend, no auth and no data layer. The
-  project also inherited Vite from the another project reference rather than choosing it.
+  project also inherited Vite from the reference canvas it started from, rather than choosing it.
 - **It cost the differentiated bet a weekend.** Phase 1's question stayed unanswered while
   this landed. Decided with that understood.
 - **The account requirement stayed out of the way.** Had the migration required a login to

@@ -93,7 +93,7 @@ export const ADDRESS_SEPARATOR = "-";
  *
  * ```
  * github.com                                  a host
- * github.com/Dovalization/test-kzkt-repo      a repository
+ * github.com/acme/designs                     a repository
  * github.com/Dovalization/repo/-/systems/checkout   a design
  * ```
  *

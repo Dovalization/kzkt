@@ -1,7 +1,7 @@
 # Phase 12 — Apply a rule's fix, for the rules that can prove it
 
 **Goal:** let a Rule finding carry a fix that previews as a diff and applies as a real
-`Command` on confirm — another project can only print "add a replica" as a sentence; this project's own
+`Command` on confirm — a competing tool can only print "add a replica" as a sentence; this project's own
 document model can offer to do it and show the recomputed result before committing.
 Deliberately narrower than "auto-fix everything": scoped to the rules whose fix can be
 _proven_ to clear the finding by pure predicate logic against the rule's own `match`
@@ -10,8 +10,8 @@ capacity fixes — is out of scope here, named for its own future phase rather t
 half-built.
 
 **Entry gate: not from "Not scheduled."** Surfaced across three parts of the same
-conversation on 2026-08-08: the another project competitive walkthrough that found this project already
-has the machinery another project doesn't (`docs/roadmaps/11-a-richer-registry.md` flagged it and deferred it on
+conversation on 2026-08-08: the competitive walkthrough that found this project already
+has the machinery the competitor doesn't (`docs/roadmaps/11-a-richer-registry.md` flagged it and deferred it on
 purpose), a direct investigation into that machinery, and a full audit of the 13 shipped
 rules that this phase's scope turned out to depend on.
 

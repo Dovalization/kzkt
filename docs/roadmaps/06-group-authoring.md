@@ -70,7 +70,7 @@ even a disabled stub.
 
 **The visual vocabulary this was originally imagined with no longer fits the camera, and
 that got fixed this session rather than carried forward wrong.** CLAUDE.md's aesthetic line
-used to say "tilted group planes" — another project-era copy from when the board had a pitched
+used to say "tilted group planes" — copy from the era when the board had a pitched
 camera and a real vanishing point, where a tilted floor plane was a literal elevated
 surface. The square-on camera reversal (2026-08-03) made that inexpressible on its own
 terms: _"Extruded faces are not expressible — from directly above there is no side to

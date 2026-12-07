@@ -117,7 +117,7 @@ export interface RemoteHome {
    * exists to close. Omitting `?branch=` means the default, and `main` was
    * hardcoded as that everywhere — true for every local repository, since
    * `initRepository` starts them there, and false for any remote whose default
-   * is something else. `test-kzkt-repo` defaults to `sale-prep-2026`: switching
+   * is something else. The test repository defaults to `sale-prep-2026`: switching
    * to its `main` stripped the query, and the stripped URL reopened at
    * `sale-prep-2026`, so the address named one branch and the canvas drew
    * another. It also protected the wrong branch from deletion.

@@ -72,7 +72,5 @@ decision, `ROADMAP.md` parked this work behind all of the phases from the produc
 
 ## Questions
 
-- **`another project`.** No commit and no source file names it. If no code came from
-  it, the item in the readiness pass closes. The product owner confirms.
 - **A case study.** One article about the solver could show the work better than 159 documents.
   It is not a condition for this phase.

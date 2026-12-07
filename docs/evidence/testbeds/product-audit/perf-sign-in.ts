@@ -10,19 +10,21 @@
 // Nothing attaches to that window during the sign-in. After it, this script attaches, checks that
 // the session reaches the repository, saves the session and closes the window:
 //
-//   pnpm exec tsx docs/evidence/testbeds/product-audit/perf-sign-in.ts <storage-state.json> [production origin]
+//   pnpm exec tsx docs/evidence/testbeds/product-audit/perf-sign-in.ts <storage-state.json> <owner/repository> [production origin]
 //
 // The production build runs on another port and reads the same cookie, because a cookie belongs to
 // the host and not to the port, and both servers read the same AUTH_SECRET. With a production
 // origin, the script also opens the designs page there with the saved session.
 import { chromium, type Page } from "playwright";
 
-const [statePath, productionOrigin] = process.argv.slice(2);
-if (!statePath) throw new Error("usage: perf-sign-in.ts <storage-state.json> [production origin]");
+const [statePath, repositoryName, productionOrigin] = process.argv.slice(2);
+if (!statePath || !repositoryName)
+  throw new Error(
+    "usage: perf-sign-in.ts <storage-state.json> <owner/repository> [production origin]",
+  );
 
 const debuggingEndpoint = "http://localhost:9333";
 const devOrigin = "http://localhost:3000";
-const repositoryName = "Dovalization/kzkt-audit";
 
 // The list of repositories arrives after a request to GitHub, so this waits for the page text and
 // not for one element.

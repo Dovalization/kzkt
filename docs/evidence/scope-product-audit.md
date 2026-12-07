@@ -49,7 +49,7 @@ triage, so it has no candidate phase. "Observations after the audit" holds it.
 
 The product owner chose the repository at step 2, not at step 5. A design file enters the app
 only through a repository with a remote, so the audit needed one early. The repository is
-`Dovalization/kzkt-audit`, private, made on 2026-09-11. The filler design opens on the board
+private, made on 2026-09-11, and this note calls it the audit repository. The filler design opens on the board
 from there.
 
 ## Why now
@@ -57,13 +57,11 @@ from there.
 Phase 52 closed on 2026-09-10, and no work is in progress. Each audit before this one examined
 one layer of the product:
 
-| Note                              | Dated      | What it examined                                    |
-| --------------------------------- | ---------- | --------------------------------------------------- |
-| `scope-simulation-audit.md`       | 2026-09-01 | The solver, read against its own reasoning          |
-| `scope-competitor-hands-on.md`    | 2026-09-02 | One three-tier design, built in two products        |
-| `scope-competitor-replication.md` | 2026-09-03 | Twelve competitor examples, rebuilt on the registry |
-| `scope-board-ux.md`               | 2026-09-07 | The layout of cards                                 |
-| `scope-edge-model.md`             | 2026-09-10 | The layout of edges                                 |
+| Note                        | Dated      | What it examined                           |
+| --------------------------- | ---------- | ------------------------------------------ |
+| `scope-simulation-audit.md` | 2026-09-01 | The solver, read against its own reasoning |
+| `scope-board-ux.md`         | 2026-09-07 | The layout of cards                        |
+| `scope-edge-model.md`       | 2026-09-10 | The layout of edges                        |
 
 No audit followed a user from a goal to a decision. That path crosses every layer, and a defect
 can live between two layers that each pass their own audit. Phase 40 is the evidence: 1,748
@@ -570,7 +568,7 @@ exists for. The headline errors are 0.0%, and the cost is 40.5 units.
 `breaker.would-be-tripping` does not fire on the filler, because its breaker edge times out
 less than 20% of the time. The checkout pair and probe R cover that rule.
 
-**On the board, the filler agrees with the CLI.** It opens from `Dovalization/kzkt-audit`, and
+**On the board, the filler agrees with the CLI.** It opens from the audit repository, and
 its Issues panel shows the same 13 findings from the same 9 rules as `kzkt check`. So for one
 design, the check and the board give the same result, which R5.2 asks for. The board check also
 found four observations:
@@ -813,7 +811,7 @@ found four observations:
 
 **A22. A group panel draws around nodes that are not its members.**
 
-- Reproduction: open `filler` from `Dovalization/kzkt-audit`, arrange it, and fit the board.
+- Reproduction: open `filler` from the audit repository, arrange it, and fit the board.
   `screens/filler-arranged.jpg`.
 - Expected: the acceptance of Phase 6 says that the members of a group read as belonging to it.
 - Saw: a panel is the box around its members, and arrange places cards by flow, not by group.
@@ -919,7 +917,7 @@ answer, and that the board says so.
 
 ### The feed pair: option W on the board matches the prediction
 
-The audit built option W by hand, in `Dovalization/kzkt-audit` as
+The audit built option W by hand, in the audit repository as
 `home-feed-fan-out-on-write.design.yaml`. It used the palette, the pull from a port and the
 inspector, and it typed no file. The app committed and pushed the design as `0654f43`.
 `testbeds/product-audit/solve-design-file.ts` solves the same file with no board.
@@ -1012,7 +1010,7 @@ So the audit predicts that both options hold the peak, and that option Q answers
 times faster. Option Q moves load onto the orders store, which gives way one rung earlier.
 
 The two options are files, `checkout-sync.design.yaml` and `checkout-queued.design.yaml`. They are
-in `Dovalization/kzkt-audit` and in `docs/evidence/testbeds/product-audit/`.
+in the audit repository and in `docs/evidence/testbeds/product-audit/`.
 
 ### The checkout pair: on the board, and the one figure the prediction got wrong
 
@@ -1176,7 +1174,7 @@ again in the same step.
 
 **A30. The new-design dialog describes the file format from before `@2`.**
 
-- Reproduction: "New design" in `Dovalization/kzkt-audit`. `screens/new-design-dialog.png`.
+- Reproduction: "New design" in the audit repository. `screens/new-design-dialog.png`.
 - Saw: "Committed to main as home-feed-fan-out-on-write.design.yaml, beside its layout and
   workload." From `@2`, the layout and the workload are inside that one file (`FORMAT.md` §1).
 
@@ -1259,13 +1257,13 @@ again in the same step.
 
 **A39. A design that another person pushed is not in the app until a design opens and syncs.**
 
-- Reproduction: push a design to `Dovalization/kzkt-audit` from outside the app, here `d088f7f`
+- Reproduction: push a design to the audit repository from outside the app, here `d088f7f`
   with the two checkout files. Open the repository in the app, and open the link to one of them.
   `screens/sync-took-newer-version.jpg`.
 - Expected: R1.3 says that a link to a design opens it for each member of the team who can read
   the repository.
 - Saw: the repository page lists only the two older designs. The link to `checkout-sync` says
-  "Dovalization/kzkt-audit has no design called checkout-sync on this branch". It suggests that the design is on another branch, or that the link is old. The repository page has no control
+  "<repository> has no design called checkout-sync on this branch". It suggests that the design is on another branch, or that the link is old. The repository page has no control
   to fetch. The audit opened another design and pressed "Check main against the repository",
   which said "Took the repository's newer version". After that, the link worked.
 
@@ -1846,7 +1844,7 @@ ends.**
 
 ## Step 5: the reviewer, on the checkout design
 
-The reviewer works on `checkout-sync` in `Dovalization/kzkt-audit`. On 2026-09-12 the product owner
+The reviewer works on `checkout-sync` in the audit repository. On 2026-09-12 the product owner
 approved two pushes to that repository. The first is a branch and one pull request for R3, and the
 second is one commit to `main` for R4. The GitHub connection of the app expired during the step,
 and the product owner connected it again. The code and the CLI settle most stories, and the board
@@ -1881,7 +1879,7 @@ payments-on-4-replicas" committed and pushed. A toast then asked "Open a pull re
 with the button "Open".
 
 The button opens the form of GitHub, at the address that `propose.ts` makes. The form had the
-title "Scaled to 4" and no description (A68). Pull request #1 of `kzkt-audit` got no check and no
+title "Scaled to 4" and no description (A68). Pull request #1 of the audit repository got no check and no
 comment, because the repository has no workflow (`screens/review-pull-request.jpg`).
 
 **R4, two changes to one figure.** The audit set Payments from 2 replicas to 4 on `main`, and did
@@ -1926,7 +1924,7 @@ Each of the 18 stories of the reviewer has a result: 1 holds, 10 are partial and
 | R4.2  | fails   | Each answer is a whole version: take theirs, replay mine onto theirs, or keep mine. No answer takes one side for each part. Replay commits at once, with no solve to see first (`conflict-resolution.ts`). While the copy holds uncommitted work, the only enabled answer pushes a new branch (A65) |
 | R4.3  | fails   | A change on the remote opens the conflict dialog whenever this copy has work of its own, even a change to layout alone. The dialog then says that the two sides are independent, and still asks (`repository-binding.ts`, `conflict-dialog.tsx`). The audit did not push a change to layout alone   |
 | R5.1  | fails   | No file holds a target (A45). `kzkt.config.yaml` holds `failOn`, `ignore` and `gateProfiles`                                                                                                                                                                                                        |
-| R5.2  | partial | In the KZKT repository, `design.yml` runs `kzkt check` on each pull request, with no account and no network. `kzkt-audit` has no workflow, so its pull request got no check. A team cannot get the gate, because the starter template does not exist and `kzkt` is not on npm (A63)                 |
+| R5.2  | partial | In the KZKT repository, `design.yml` runs `kzkt check` on each pull request, with no account and no network. The audit repository has no workflow, so its pull request got no check. A team cannot get the gate, because the starter template does not exist and `kzkt` is not on npm (A63)         |
 | R5.3  | partial | The failure names the rule, the file, the line and the reason. It names no target, no figure and no limit, and it does not say how to see the failure on the board                                                                                                                                  |
 | R5.4  | partial | `ignore` stops the gate from failing on a rule, and a rule name with a mistake fails the check. The acceptance covers the whole repository, and it has no reason (A46)                                                                                                                              |
 | R6.1  | fails   | `owners` is a field of a node, in the file only. No control shows it, sets it or filters by it                                                                                                                                                                                                      |
@@ -1971,7 +1969,7 @@ Each of the 18 stories of the reviewer has a result: 1 holds, 10 are partial and
 **A65. While the copy holds uncommitted work, the conflict dialog does not close, and its only
 enabled answer pushes.**
 
-- Reproduction: `checkout-sync` on `main` in `kzkt-audit`. Set Payments to 4 replicas, and do not
+- Reproduction: `checkout-sync` on `main` in the audit repository. Set Payments to 4 replicas, and do not
   commit. From a clone, push a commit to `main` that sets Payments to 3. Then press "Check main
   against the repository" in the git panel. `screens/review-conflict-dialog.jpg`.
 - Expected: R4.2 says that the reviewer chooses a version. The dialog says "Commit your changes to
@@ -2267,7 +2265,7 @@ designs to `testbeds/product-audit/stress/`. They are a tree of 25, 100, 250, 50
 a chain of 20 calls, and one service that calls 50 stores. The last two are a loop of 5 services
 that retry, and a tree of 25 nodes with 20 request types. The tree is the one that `pnpm bench`
 times, with 216 units between rows, because a card is 192 units high. The product owner approved
-a push of the nine designs to the branch `perf-stress` of `kzkt-audit`, and `8f9f236` holds them.
+a push of the nine designs to the branch `perf-stress` of the audit repository, and `8f9f236` holds them.
 
 **The demo stopped.** The 27 containers of the demo used approximately 28% of the CPU, so the audit
 stopped them before any measurement. `docker compose -p opentelemetry-demo start` starts them again.
@@ -2808,7 +2806,7 @@ phase 57, because the review kept re-import in scope. D2.4 and D2.5 rest on limi
 4. **The operator's journeys**, on the OpenTelemetry demo, which runs on this machine. Done on
    2026-09-12, except O6.1, which step 7 measures.
 5. **The reviewer's journeys**, on a checkout design in a repository. A push to GitHub needs the
-   product owner's approval first. The product owner approved two pushes to `kzkt-audit`. Done on
+   product owner's approval first. The product owner approved two pushes to the audit repository. Done on
    2026-09-12.
 6. **The pass with no knowledge of the code**, on D1 to D3. Done on 2026-09-12.
 7. **Performance**, on the stress designs and on the demo. Parked on 2026-09-13. The Playwright
@@ -2833,7 +2831,7 @@ phase 57, because the review kept re-import in scope. D2.4 and D2.5 rest on limi
 
 ## Still open
 
-- **Two copies of each audit design.** `Dovalization/kzkt-audit` holds the designs that the
+- **Two copies of each audit design.** The audit repository holds the designs that the
   app opens, and `docs/evidence/testbeds/product-audit/` holds their source. A change to one
   copy goes to the other in the same step. The GitHub App `kzkt-dev` has access to the
   repository from 2026-09-11.

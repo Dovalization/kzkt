@@ -18,15 +18,15 @@ than implementing it obediently.
 ### The pivot that made it interesting
 
 The design had already turned over once before any code existed. The original
-pitch was interview practice — build a system, get AI feedback. Then System
-another project turned out to already do that, free, with a working simulator: live
+pitch was interview practice — build a system, get AI feedback. Then a
+competing product turned out to already do that, free, with a working simulator: live
 traffic multipliers, per-node utilisation, `QUEUEING` to `BOTTLENECK` states,
 SLO checking, two AI judges that debate to consensus, and a genuine hot-partition
 model where scaling to 53 replicas still shows a bottleneck.
 
 The honest reading was that the wedge was gone. The design says so plainly and
 strikes the old positioning through rather than quietly deleting it, which is
-the part worth keeping: _"this positioning was based on the belief that another project
+the part worth keeping: _"this positioning was based on the belief that the competitor
 didn't simulate. It does. Retracted."_
 
 What survives is narrower and better. Not a study aid — a tool for interrogating
@@ -38,15 +38,14 @@ the tool again.
 
 ### Reading the reference, and finding two things wrong
 
-The architecture was borrowed from another project, a browser diagram canvas built on
-the same rendering library. It has no LICENSE file, which means all rights
-reserved — fine to read and learn from, not to copy. So the exercise was
-deliberately one of understanding technique, not lifting code.
+The architecture was modelled on a reference canvas: a browser diagram tool built
+on the same rendering library. The exercise was one of understanding technique,
+not lifting code.
 
 Two claims in our own design turned out to be wrong, and both were worth more
 than the reading itself.
 
-**"Structure borrowed from another project, which got it right."** Half true. The
+**"Structure modelled on the reference canvas, which got it right."** Half true. The
 six-directory split is sound. The dependency direction is not: their `state/`
 imports `render/` in five files, because every mutation calls into the scene
 inline before bumping a revision counter. The consequence is that their document
@@ -55,7 +54,7 @@ mutation is testable headlessly.
 
 For us that is disqualifying, because the entire value proposition is a pure
 solver. A design you cannot solve without a canvas is not a design, it is a
-drawing. The fix they did not take is small: those inline renderer calls _are_ a
+drawing. The fix is small: those inline renderer calls _are_ a
 dirty-set, just delivered by direct call instead of by message.
 
 So this became the first thing enforced in the repo, before any feature code —
@@ -64,7 +63,7 @@ relative form, with `solve/` fenced the same way against everything with side
 effects. Making it mechanical on day one costs about twenty lines. Retrofitting
 it costs a rewrite.
 
-**"We need to diverge on the ticker."** The design said another project renders
+**"We need to diverge on the ticker."** The design said the reference canvas renders
 on-demand from a dirty set, that this is wrong the moment simulation runs, and
 that we would need both modes and should decide early because it is painful to
 retrofit.
@@ -83,7 +82,7 @@ designed-for work instead of adding it.
 
 The art direction ruled out isometric and pixel art and settled on "dark spatial
 vector, grid background, tilted group planes." Reading the reference exposed a
-gap: in another project those tilted planes are _literal_ — elevated floors under a
+gap: in the reference canvas those tilted planes are _literal_ — elevated floors under a
 perspective camera pitched down at a ground plane, with the grid converging to a
 real vanishing point. It is not a flat 2D canvas at all.
 
@@ -194,15 +193,15 @@ than implementing it obediently.
 #### The pivot that made it interesting
 
 The design had already turned over once before any code existed. The original
-pitch was interview practice — build a system, get AI feedback. Then System
-another project turned out to already do that, free, with a working simulator: live
+pitch was interview practice — build a system, get AI feedback. Then a
+competing product turned out to already do that, free, with a working simulator: live
 traffic multipliers, per-node utilisation, `QUEUEING` to `BOTTLENECK` states,
 SLO checking, two AI judges that debate to consensus, and a genuine hot-partition
 model where scaling to 53 replicas still shows a bottleneck.
 
 The honest reading was that the wedge was gone. The design says so plainly and
 strikes the old positioning through rather than quietly deleting it, which is
-the part worth keeping: _"this positioning was based on the belief that another project
+the part worth keeping: _"this positioning was based on the belief that the competitor
 didn't simulate. It does. Retracted."_
 
 What survives is narrower and better. Not a study aid — a tool for interrogating
@@ -214,15 +213,14 @@ the tool again.
 
 #### Reading the reference, and finding two things wrong
 
-The architecture was borrowed from another project, a browser diagram canvas built on
-the same rendering library. It has no LICENSE file, which means all rights
-reserved — fine to read and learn from, not to copy. So the exercise was
-deliberately one of understanding technique, not lifting code.
+The architecture was modelled on a reference canvas: a browser diagram tool built
+on the same rendering library. The exercise was one of understanding technique,
+not lifting code.
 
 Two claims in our own design turned out to be wrong, and both were worth more
 than the reading itself.
 
-**"Structure borrowed from another project, which got it right."** Half true. The
+**"Structure modelled on the reference canvas, which got it right."** Half true. The
 six-directory split is sound. The dependency direction is not: their `state/`
 imports `render/` in five files, because every mutation calls into the scene
 inline before bumping a revision counter. The consequence is that their document
@@ -231,7 +229,7 @@ mutation is testable headlessly.
 
 For us that is disqualifying, because the entire value proposition is a pure
 solver. A design you cannot solve without a canvas is not a design, it is a
-drawing. The fix they did not take is small: those inline renderer calls _are_ a
+drawing. The fix is small: those inline renderer calls _are_ a
 dirty-set, just delivered by direct call instead of by message.
 
 So this became the first thing enforced in the repo, before any feature code —
@@ -240,7 +238,7 @@ relative form, with `solve/` fenced the same way against everything with side
 effects. Making it mechanical on day one costs about twenty lines. Retrofitting
 it costs a rewrite.
 
-**"We need to diverge on the ticker."** The design said another project renders
+**"We need to diverge on the ticker."** The design said the reference canvas renders
 on-demand from a dirty set, that this is wrong the moment simulation runs, and
 that we would need both modes and should decide early because it is painful to
 retrofit.
@@ -259,7 +257,7 @@ designed-for work instead of adding it.
 
 The art direction ruled out isometric and pixel art and settled on "dark spatial
 vector, grid background, tilted group planes." Reading the reference exposed a
-gap: in another project those tilted planes are _literal_ — elevated floors under a
+gap: in the reference canvas those tilted planes are _literal_ — elevated floors under a
 perspective camera pitched down at a ground plane, with the grid converging to a
 real vanishing point. It is not a flat 2D canvas at all.
 

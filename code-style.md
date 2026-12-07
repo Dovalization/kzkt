@@ -2,7 +2,7 @@
 
 This is the working style contract for `kzkt`. It captures frontend, TypeScript, Next.js, and architecture preferences that are too specific for the formatter alone.
 
-Inherited from `arch-type`, which this project succeeds. The Next.js, Server Action and Tailwind conventions below were written for a stack this repo only adopted in Phase 1.5 — they are binding now rather than aspirational.
+Inherited from an earlier project. The Next.js, Server Action and Tailwind conventions below were written for a stack this repo only adopted in Phase 1.5 — they are binding now rather than aspirational.
 
 Rules are written as defaults for new code. Existing code can be migrated when touched unless the rule protects correctness, security, architecture boundaries, or runtime behavior.
 
@@ -1389,9 +1389,9 @@ Test names should state behavior, not implementation.
 Test helpers should use domain verbs:
 
 ```ts
-skipTutorial(page);
-confirmSelection(page);
-selectStrongDesignKataOption(page);
+openStarter(page, "checkout");
+selectNode(page, "api");
+setTraffic(page, 2);
 ```
 
 Fixtures should be small and realistic.
@@ -1475,13 +1475,13 @@ Do not imply a rule is automated when it is only a review preference.
 Use `pnpm check:style-rules --family RC` to run one family while iterating, and
 `--quiet` to print only failures — which is what the pre-commit hook does.
 
-Ported from arch-type. Two families changed on the way in, and the reasoning is
+Ported from an earlier project. Two families changed on the way in, and the reasoning is
 the point rather than the bookkeeping:
 
-- **`CT` was dropped.** It checked that arch-type's badge and module catalogs
+- **`CT` was dropped.** It checked that the earlier project's badge and module catalogs
   stayed in sync. There is no analogue here, and a rule that matches nothing is
   worse than no rule — it reads as coverage.
-- **`BD` was rewritten.** arch-type fenced Studio and Supabase. The boundary
+- **`BD` was rewritten.** The original fenced Studio and Supabase. The boundary
   that matters here is the server/client one, and it is worth a script
   specifically because ESLint cannot express it: whether importing `@/render` is
   a mistake depends on whether the importing file carries `"use client"`, which

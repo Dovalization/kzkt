@@ -22,14 +22,10 @@ describe("an address survives the round trip", () => {
     const address = {
       kind: "repository",
       host: "github.com",
-      projectPath: "Dovalization/test-kzkt-repo",
+      projectPath: "acme/designs",
     } as const;
 
-    expect(designAddressSegments(address)).toEqual([
-      "github.com",
-      "Dovalization",
-      "test-kzkt-repo",
-    ]);
+    expect(designAddressSegments(address)).toEqual(["github.com", "acme", "designs"]);
     expect(roundTrips(address)).toEqual(address);
   });
 
@@ -37,14 +33,14 @@ describe("an address survives the round trip", () => {
     const address = {
       kind: "design",
       host: "github.com",
-      projectPath: "Dovalization/test-kzkt-repo",
+      projectPath: "acme/designs",
       design: "systems/checkout",
     } as const;
 
     expect(designAddressSegments(address)).toEqual([
       "github.com",
-      "Dovalization",
-      "test-kzkt-repo",
+      "acme",
+      "designs",
       "-",
       "systems",
       "checkout",

@@ -477,8 +477,7 @@ every node of **five** starters — **113** are refused today because a card is 
 and the rule refuses **2 more**, both on `checkout.fan-out` as authored. That is **0.8%**.
 
 The earlier figure said 272 directions, 108 refused and 3 more, over six starters. Three
-corrections. `collab.live-room` ships no starter, so there are five, which is also why
-`scope-competitor-hands-on.md` could not fail it at any load. The laid board's third refusal
+corrections. `collab.live-room` ships no starter, so there are five. The laid board's third refusal
 does not exist: `layeredLayout` moves a card onto that spot, so the CARD test already refuses
 it and the rule adds nothing. And the baseline was 113 rather than 108, because every testbed
 that builds a starter `Design` was dropping `starter.routes` — see below.

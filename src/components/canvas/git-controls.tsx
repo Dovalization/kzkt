@@ -500,7 +500,7 @@ function GitSummary({
       {/*
         The repository names itself, when it has a name.
 
-        `Repository` above `Dovalization/test-kzkt-repo` is a label above the
+        `Repository` above `acme/designs` is a label above the
         thing it labels — the heading said the category and the value sat beside
         it in the corner reserved for state, which is not what a project path
         is. So the path IS the title when there is one, and the word only

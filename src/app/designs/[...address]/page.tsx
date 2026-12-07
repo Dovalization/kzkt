@@ -37,8 +37,8 @@ import type { Metadata } from "next";
  *
  * ```
  * /designs/github.com                                              a host
- * /designs/github.com/Dovalization/test-kzkt-repo                  a repository
- * /designs/github.com/Dovalization/test-kzkt-repo/-/systems/checkout   a design
+ * /designs/github.com/acme/designs                                 a repository
+ * /designs/github.com/acme/designs/-/systems/checkout                  a design
  * ```
  *
  * **One route because every prefix of a design's URL is a page.** Dropping the
@@ -348,7 +348,7 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
       {/*
         The mark carries the host, the way the canvas popover does it — a line
         reading `github.com` under a name already spelling
-        `Dovalization/test-kzkt-repo` said the same thing twice.
+        `acme/designs` said the same thing twice.
       */}
       <PageHeading
         back={{

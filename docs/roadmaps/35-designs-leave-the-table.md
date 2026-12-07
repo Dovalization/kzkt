@@ -12,7 +12,7 @@ survives a reload with no row anywhere, New design and Import both land in a loc
 **Entry gate: one thing outstanding, and it is done.** `docs/roadmaps/34-out-of-postgres.md` made the
 migration's own check a prerequisite of THIS phase rather than of Phase 37 — the source cannot
 be deleted before somebody has read the destination on the board. `KZKT realtime path` is on
-`Dovalization/test-kzkt-repo` with its 52 commits, and it opens.
+a private test repository with its 52 commits, and it opens.
 
 **The biggest remaining L, and Phase 27 already shrank it.** Sharing was roughly a third of the
 reads this phase has to answer for, and every one of those answers was _gone_ — which is why it

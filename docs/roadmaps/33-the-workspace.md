@@ -492,7 +492,7 @@ written for — two commits both saying "Add design: X" reads as the same thing 
 wrong thing for two phases. `tests/git-provider/github-adapter.test.ts` covers how a commit
 finds its parent, with the client mocked at the seam the port already has.
 
-Verified end to end afterwards: a local design published to `Dovalization/test-kzkt-repo`
+Verified end to end afterwards: a local design published to a private test repository
 arrives as `Add design: Search read path`, authored as the user.
 
 ## Done when

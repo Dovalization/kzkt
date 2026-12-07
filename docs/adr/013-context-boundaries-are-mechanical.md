@@ -15,9 +15,8 @@ tags:
 ## Context
 
 A layered codebase states its boundaries in a document and trusts everybody to honour them.
-The reference implementation this project borrows its structure from does exactly that. As
-a result its document reaches its renderer, so nothing can mutate it headlessly or test it
-without Pixi.
+A boundary held that way lets the document reach its renderer, and then nothing can mutate
+the document headlessly or test it without Pixi.
 
 A boundary nothing checks is a boundary that holds until somebody is in a hurry.
 
@@ -45,11 +44,11 @@ ESLint enforces it, over packages as well as folders.
 
 ## Alternatives considered
 
-| Option                                   | Why it lost                                                             |
-| ---------------------------------------- | ----------------------------------------------------------------------- |
-| State the boundaries in a document       | The reference implementation did, and its document reaches its renderer |
-| A `domain/` folder marking the pure side | Fails open. Anything outside it is silently unguarded                   |
-| Separate packages per context            | Real enforcement, and a build graph for a codebase one person edits     |
+| Option                                   | Why it lost                                                            |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| State the boundaries in a document       | A document does not stop an import, so the renderer is one import away |
+| A `domain/` folder marking the pure side | Fails open. Anything outside it is silently unguarded                  |
+| Separate packages per context            | Real enforcement, and a build graph for a codebase one person edits    |
 
 ## References
 

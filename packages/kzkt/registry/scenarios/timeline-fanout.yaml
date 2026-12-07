@@ -45,7 +45,7 @@ starter:
     # first. On this registry `compute.app_server` is weaker per replica than
     # four of six stores, so an under-provisioned tier here would saturate ahead
     # of the fan-out group and hide the entire lesson behind a red node on the
-    # read path. scope-competitor-replication §2.
+    # read path.
     - id: api
       label: Timeline API
       component: compute.app_server

@@ -70,7 +70,7 @@ export const requestEntrySpans = (spans: readonly OtelSpan[]): OtelSpan[] => {
  * A `client` or `producer` span is a call the service MADE: its duration is
  * the far end plus the wire. A 600-span export where `checkout-api` emitted one
  * server span and three client spans per trace reported a p50 of 4.3ms against
- * a true 18ms when those counted as own work. scope-competitor-hands-on §18.
+ * a true 18ms when those counted as own work.
  */
 const isCall = (span: OtelSpan): boolean => span.kind === "client" || span.kind === "producer";
 

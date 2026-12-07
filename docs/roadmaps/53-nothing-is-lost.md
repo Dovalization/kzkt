@@ -166,7 +166,7 @@ the reset stays and the dialog stays open.
   failure instead of a bug that reproduces once a week.
 - **No journey can reach the conflict dialog.** The journeys run on local designs, and a
   conflict needs a remote. The binding tests cover the three answers. The browser
-  check of step 9 walked the dialog by hand against `kzkt-audit`, with three pushes from a
+  check of step 9 walked the dialog by hand against the private audit repository, with three pushes from a
   clone. R4.2 and R4.3 hold on that walk, and `JOURNEYS.md` §6 says so.
 - **The browser check found two more defects.** A second press of the sync control said
   "Already up to date" while the dialog reopened, because `sync` answered "refused" only

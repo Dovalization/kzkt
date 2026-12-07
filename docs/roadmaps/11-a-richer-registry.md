@@ -9,15 +9,15 @@ the engine at all. Everything here is either a new `ComponentDef` mapped onto an
 archetype, an import-table correction, or one rule expressed entirely in data.
 
 **Entry gate: not from "Not scheduled."** Picked directly out of a live competitive
-walkthrough of another project (`another project`, `docs/evidence/design-doc.md` §2) on
-2026-08-07 — not a backlog item, a finding. another project's canvas palette carries 44 named
+walkthrough of a competing simulator on
+2026-08-07 — not a backlog item, a finding. Its canvas palette carries 44 named
 component types across 9 categories against this registry's 8. Read closely, almost none
 of that is engine breadth: most of it is a handful of archetypes wearing different icons,
 default numbers and `caveats` text, plus at least two categories (Observability, Network)
 that are near-certainly decorative — boxes with no capacity math, there so a diagram reads
 like a real system design answer. That distinction is what this phase is scoped around:
 take the registry-content depth that earns its place, leave the decoration, and turn the
-one genuinely load-bearing idea underneath another project's "Network" category into a rule instead of
+one genuinely load-bearing idea underneath its "Network" category into a rule instead of
 a static box, since this project already has the machinery to make that a finding rather
 than a picture.
 
@@ -83,7 +83,7 @@ match:
 
 No new predicate, no new tag, no schema migration — a fourth YAML file next to
 `spof.replicas-share-deployment` and `ownership.crosses-into-datastore`. This is also the
-honest answer to what another project's decorative "VPC / Subnet / NAT Gateway / Service Mesh" category
+honest answer to what the competitor's decorative "VPC / Subnet / NAT Gateway / Service Mesh" category
 is actually gesturing at: not a box on the canvas, a fact about which edges cross a
 boundary someone already named. A static VPC node the solver ignores is strictly less
 useful than this, and cost is not the reason to prefer it.
@@ -92,7 +92,7 @@ useful than this, and cost is not the reason to prefer it.
 
 ## Candidate components
 
-Not a port of another project's 44. Each candidate below has to clear a bar: it either **fixes an
+Not a port of the competitor's 44. Each candidate below has to clear a bar: it either **fixes an
 existing miscategorization**, or **is inferable from a real import signal** (a container
 image, an OTel semantic-convention value) with a `caveats` genuinely distinct from every
 existing component sharing its archetype. Reskins that clear neither bar stay out — see
@@ -228,11 +228,11 @@ from 909.
 - **An eighth archetype.** Invariant 9 stays; every candidate above maps onto one of the
   seven that already exist.
 - **A decorative component class.** No component ships with zero effect on `solve()`.
-  another project's Observability category (Metrics, Logs, Tracing, Alerting, Health Check) and the
+  The competitor's Observability category (Metrics, Logs, Tracing, Alerting, Health Check) and the
   rest of its Network category beyond the trust-zone idea already absorbed into step 3's
   rule are not becoming inert boxes here.
 - **AI & Agents** (LLM Gateway, Orchestrator, Tool Registry, Memory Fabric, Safety Mesh).
-  another project chasing the current system-design-interview trend is not evidence a real imported
+  The competitor chasing the current system-design-interview trend is not evidence a real imported
   system needs these archetype-compatible components yet. Revisit if an actual import ever
   produces an unmapped node that is obviously one of these — driven by a real skip report,
   not by matching a competitor's catalog.
@@ -274,9 +274,9 @@ Written as the phase happened, absorbed whole.
 ### Phase 11 — A richer registry, and the first free rule
 
 Not picked from a backlog. Came out of live competitor research the same day Phase 10
-closed — a walkthrough of another project's actual product rather than the Phase 0
+closed — a walkthrough of a competing simulator's actual product rather than the Phase 0
 notes about it, prompted by "anything worth stealing" turning into "what about the rest
-of another project's components." Their canvas palette carries 44 named component types across 9
+of its components." Their canvas palette carries 44 named component types across 9
 categories against this registry's 8, and the honest read mattered more than the count:
 almost none of that 44 is engine breadth. Most of it is a handful of archetypes wearing
 different icons and default numbers, and at least two whole categories — Observability,
@@ -358,11 +358,11 @@ is closed.
 The phase as the roadmap recorded it, absorbed whole.
 
 **Closed 2026-08-07.** Not picked from "Not scheduled" — this one came out of a live
-competitive walkthrough of another project on 2026-08-07, the same day Phase 10 closed.
-another project's canvas palette carries 44 named component types against this registry's 8; read closely,
+competitive walkthrough of a competing simulator on 2026-08-07, the same day Phase 10 closed.
+Its canvas palette carries 44 named component types against this registry's 8; read closely,
 almost none of that is engine breadth, and at least two of its categories are decorative —
 boxes with no capacity math. The phase took the registry-content depth that actually earned its
-place and turned the one load-bearing idea in another project's decorative "Network" category into a rule
+place and turned the one load-bearing idea in its decorative "Network" category into a rule
 instead of a static box.
 
 | Step                                              | State                 |

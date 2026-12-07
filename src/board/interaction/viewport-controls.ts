@@ -47,10 +47,9 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
  * Deliberately the only module that knows about DOM events. Everything it
  * calls — the camera moves, the hit tests, the reducer — is a pure function of
  * its arguments, so the hard parts are testable without a pointer and this file
- * stays a translation layer rather than a place logic accumulates. The
- * reference implementation put all of it in one 1500-line controller that also
- * mutated the document and called the renderer; that is the shape being
- * avoided, not the behaviour.
+ * stays a translation layer rather than a place logic accumulates. The shape
+ * being avoided is one controller that holds all of it and also mutates the
+ * document and calls the renderer.
  */
 
 /** Below this a drag is a click. Without it every click runs a zero-area marquee. */

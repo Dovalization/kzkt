@@ -10,8 +10,7 @@ had to disown when the instrument turned out to be the flaw.
 **Kept rather than discarded** for three reasons. A measurement nobody can find is a
 measurement somebody repeats. A wrong prediction is worth more than a right one, because it
 says which reasoning to distrust. And several of these are irreproducible without the work:
-forty million production calls, a saturation testbed, and a competitor's engine read
-line by line.
+forty million production calls and a saturation testbed.
 
 Two records here were named for what they concluded rather than what they measured.
 `browser-git.md` and `real-git.md` are a supersession pair, and their DECISIONS are ADR-029
@@ -43,43 +42,38 @@ read from. The names map like this:
 Newest first. **Came of it** says what the note changed, because a note that changed nothing
 is still evidence and should say so plainly rather than read as a plan.
 
-| Note                              | Dated      | What it measured                                                                             | What came of it                                                               |
-| --------------------------------- | ---------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `scope-vocabulary.md`             | 2026-12-07 | The names in the solver: five read-only scouts, and a check of each claim                    | Phase 61, agreed 2026-12-07                                                   |
-| `scope-model-trust.md`            | 2026-12-06 | The model beside one real trace, a simulation of 16 designs, and 11 million production calls | Phase 57.5, and four additions to Phase 56, agreed 2026-12-06                 |
-| `scope-product-audit.md`          | 2026-09-11 | Nineteen components and nineteen rules against real products. The audit is parked at step 7  | `reference/JOURNEYS.md` and 86 observations. `testbeds/product-audit/`        |
-| `scope-arrange-overlap.md`        | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced                         | The shift built the same day, `5870959`. `testbeds/arrange-overlap.ts`        |
-| `scope-edge-model.md`             | 2026-09-10 | The rules over the router, audited against the stories; draw.io read                         | Phase 52 built it the same day, ADR-039. Nine more found, all fixed           |
-| `scope-node-placement.md`         | 2026-09-07 | Three couplings in how a card is placed and picked                                           | Nothing built. Reproduced by `testbeds/node-stability.ts`                     |
-| `scope-edge-placement.md`         | 2026-09-07 | The five decisions that place an edge, and what each costs                                   | Nothing built. Reproduced by `testbeds/route-stability.ts`                    |
-| `scope-board-ux.md`               | 2026-09-07 | The board's placement work, decomposed into one seam and three builds                        | Phases 48 and 51, closed; §4b is open                                         |
-| `scope-slot-control.md`           | 2026-09-06 | Whether manual slot control has a subject in the corpus                                      | Four repairs landed the same day; five decisions left                         |
-| `scope-layered-layout.md`         | 2026-09-05 | Three patches against one unsatisfiable separation constraint                                | The layout half built the same day; the routing half not                      |
-| `scope-solve-cache.md`            | 2026-09-03 | What the solve cache's capacity actually buys                                                | Nothing built. The dominant sequence needs a capacity of 1                    |
-| `scope-solver-performance.md`     | 2026-09-03 | A profiling pass, and two optimisations measured as not worth keeping                        | The Newton search and the mixture-lobe start                                  |
-| `scope-corpus-retune.md`          | 2026-09-03 | What a deferred number would cost, then the pass itself                                      | The retune landed; the rule is in `ROADMAP.md`                                |
-| `scope-competitor-replication.md` | 2026-09-03 | Twelve competitor examples rebuilt on our own registry                                       | Ten reproduce. One defect found in `cache.on-write-path`                      |
-| `scope-competitor-hands-on.md`    | 2026-09-02 | Both products opened and used, side by side                                                  | Three defects of ours, two retractions; `reference/positioning.md`            |
-| `scope-archetype-candidates.md`   | 2026-09-02 | A competitor's 33 component kinds against our seven archetypes                               | Four fields recommended; `serverless` the only eighth-archetype candidate     |
-| `scope-competitor-engine.md`      | 2026-09-02 | A competitor's engine on its own terms, no comparison                                        | Nothing built. Their determinism discipline is the part worth copying         |
-| `scope-competitor-model.md`       | 2026-09-02 | A competitor's engine in `reference/MODEL.md`'s own shape                                    | Nothing built. The convergences are the strongest evidence either project has |
-| `scope-literature-assessment.md`  | 2026-09-02 | The model put to outside research, twice                                                     | Nothing contradicted. One citation in three was invented                      |
-| `scope-simulation-audit.md`       | 2026-09-01 | The whole simulator read against its own reasoning                                           | `reference/MODEL.md` §8; seventeen decisions, some still open                 |
-| `scope-queueing-discipline.md`    | 2026-09-01 | A saturation testbed where ρ is exact by construction                                        | `reference/MODEL.md` §2 — Kingman on Erlang-C replaced M/M/1                  |
-| `scope-alibaba-traces.md`         | 2026-09-01 | Forty million production calls                                                               | The `Cs²` floor, and a 5× headline struck by its own author                   |
-| `scope-p50-reopened.md`           | 2026-08-31 | The p50's error surface across the shape range                                               | Four options proposed, none built                                             |
-| `scope-sharding.md`               | 2026-08-31 | Why `cache.on-write-path` overclaimed, followed to `toCapacity`                              | Nothing built                                                                 |
-| `scope-discover.md`               | 2026-08-31 | Whether the picture the strategy rests on is reachable                                       | Nothing built. Names an `openGraph` gap earlier in the funnel                 |
-| `scope-solver-opportunities.md`   | 2026-08-30 | An audit's ten conclusions read back against the code                                        | Reordered twice. Found `RetryPolicy.budget` read by nothing                   |
-| `scope-format-versions.md`        | 2026-08-30 | Whether the registry migration item names the right file                                     | `CliConfig` became a `z.strictObject` in `c520cec`                            |
-| `scope-browser-storage.md`        | 2026-08-26 | Seven claims about code that now exists                                                      | Four were wrong; the file records why                                         |
-| `scope-deploy.md`                 | 2026-08-19 | Arc slice 10 — the deploy junction                                                           | Nothing. Still under "Not scheduled" in `ROADMAP.md`                          |
-| `scope-gitlab.md`                 | 2026-08-19 | Arc slice 9 — the GitLab adapter                                                             | Phase 43, sized L and built as S                                              |
-| `scope-prs.md`                    | 2026-08-19 | Arc slice 8 — PRs in the product                                                             | Phase 40                                                                      |
-| `scope-repo-editing.md`           | 2026-08-19 | Arc slice 7 — repo-backed editing                                                            | Phases 32–33, and ADR-035                                                     |
-| `scope-repo-connect.md`           | 2026-08-19 | Arc slice 6 — repo connect and drafts                                                        | Phases 30–31. **Superseded in part** by Phase 30                              |
-| `scope-demolition-2.md`           | 2026-08-19 | Arc slice 5 — Postgres out                                                                   | Phases 34–36                                                                  |
-| `scope-demolition-1.md`           | 2026-08-19 | Arc slices 1–4, read for what could land independently                                       | Phases 20–23                                                                  |
+| Note                             | Dated      | What it measured                                                                             | What came of it                                                        |
+| -------------------------------- | ---------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `scope-vocabulary.md`            | 2026-12-07 | The names in the solver: five read-only scouts, and a check of each claim                    | Phase 61, agreed 2026-12-07                                            |
+| `scope-model-trust.md`           | 2026-12-06 | The model beside one real trace, a simulation of 16 designs, and 11 million production calls | Phase 57.5, and four additions to Phase 56, agreed 2026-12-06          |
+| `scope-product-audit.md`         | 2026-09-11 | Nineteen components and nineteen rules against real products. The audit is parked at step 7  | `reference/JOURNEYS.md` and 86 observations. `testbeds/product-audit/` |
+| `scope-arrange-overlap.md`       | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced                         | The shift built the same day, `5870959`. `testbeds/arrange-overlap.ts` |
+| `scope-edge-model.md`            | 2026-09-10 | The rules over the router, audited against the stories; draw.io read                         | Phase 52 built it the same day, ADR-039. Nine more found, all fixed    |
+| `scope-node-placement.md`        | 2026-09-07 | Three couplings in how a card is placed and picked                                           | Nothing built. Reproduced by `testbeds/node-stability.ts`              |
+| `scope-edge-placement.md`        | 2026-09-07 | The five decisions that place an edge, and what each costs                                   | Nothing built. Reproduced by `testbeds/route-stability.ts`             |
+| `scope-board-ux.md`              | 2026-09-07 | The board's placement work, decomposed into one seam and three builds                        | Phases 48 and 51, closed; §4b is open                                  |
+| `scope-slot-control.md`          | 2026-09-06 | Whether manual slot control has a subject in the corpus                                      | Four repairs landed the same day; five decisions left                  |
+| `scope-layered-layout.md`        | 2026-09-05 | Three patches against one unsatisfiable separation constraint                                | The layout half built the same day; the routing half not               |
+| `scope-solve-cache.md`           | 2026-09-03 | What the solve cache's capacity actually buys                                                | Nothing built. The dominant sequence needs a capacity of 1             |
+| `scope-solver-performance.md`    | 2026-09-03 | A profiling pass, and two optimisations measured as not worth keeping                        | The Newton search and the mixture-lobe start                           |
+| `scope-corpus-retune.md`         | 2026-09-03 | What a deferred number would cost, then the pass itself                                      | The retune landed; the rule is in `ROADMAP.md`                         |
+| `scope-literature-assessment.md` | 2026-09-02 | The model put to outside research, twice                                                     | Nothing contradicted. One citation in three was invented               |
+| `scope-simulation-audit.md`      | 2026-09-01 | The whole simulator read against its own reasoning                                           | `reference/MODEL.md` §8; seventeen decisions, some still open          |
+| `scope-queueing-discipline.md`   | 2026-09-01 | A saturation testbed where ρ is exact by construction                                        | `reference/MODEL.md` §2 — Kingman on Erlang-C replaced M/M/1           |
+| `scope-alibaba-traces.md`        | 2026-09-01 | Forty million production calls                                                               | The `Cs²` floor, and a 5× headline struck by its own author            |
+| `scope-p50-reopened.md`          | 2026-08-31 | The p50's error surface across the shape range                                               | Four options proposed, none built                                      |
+| `scope-sharding.md`              | 2026-08-31 | Why `cache.on-write-path` overclaimed, followed to `toCapacity`                              | Nothing built                                                          |
+| `scope-discover.md`              | 2026-08-31 | Whether the picture the strategy rests on is reachable                                       | Nothing built. Names an `openGraph` gap earlier in the funnel          |
+| `scope-solver-opportunities.md`  | 2026-08-30 | An audit's ten conclusions read back against the code                                        | Reordered twice. Found `RetryPolicy.budget` read by nothing            |
+| `scope-format-versions.md`       | 2026-08-30 | Whether the registry migration item names the right file                                     | `CliConfig` became a `z.strictObject` in `c520cec`                     |
+| `scope-browser-storage.md`       | 2026-08-26 | Seven claims about code that now exists                                                      | Four were wrong; the file records why                                  |
+| `scope-deploy.md`                | 2026-08-19 | Arc slice 10 — the deploy junction                                                           | Nothing. Still under "Not scheduled" in `ROADMAP.md`                   |
+| `scope-gitlab.md`                | 2026-08-19 | Arc slice 9 — the GitLab adapter                                                             | Phase 43, sized L and built as S                                       |
+| `scope-prs.md`                   | 2026-08-19 | Arc slice 8 — PRs in the product                                                             | Phase 40                                                               |
+| `scope-repo-editing.md`          | 2026-08-19 | Arc slice 7 — repo-backed editing                                                            | Phases 32–33, and ADR-035                                              |
+| `scope-repo-connect.md`          | 2026-08-19 | Arc slice 6 — repo connect and drafts                                                        | Phases 30–31. **Superseded in part** by Phase 30                       |
+| `scope-demolition-2.md`          | 2026-08-19 | Arc slice 5 — Postgres out                                                                   | Phases 34–36                                                           |
+| `scope-demolition-1.md`          | 2026-08-19 | Arc slices 1–4, read for what could land independently                                       | Phases 20–23                                                           |
 
 Four records here are not scoping notes and are indexed separately, because each was
 superseded by something that now holds its decisions.
@@ -215,71 +209,6 @@ landed: a node that read `shedding` while serving every request, found by openin
 1,926 tests had passed over it, and pinned at exactly its own threshold by any upstream of the
 same size.
 
-**`scope-archetype-candidates.md` — a competitor's component registry read
-against our archetypes, to decide what is worth taking.** Dated 2026-09-02. Invariant 9 makes this a
-narrow question — not "is this component interesting" but which of four things it needs: nothing, a
-field, an eighth archetype, or a new output dimension. Two thirds of their 33 kinds are numbers on
-an archetype we already have. Kept for the four fields it recommends and the one archetype it
-argues for. **Per-segment service time is the best value in the list**, because our own solver
-already concedes the gap in writing — `design-index.ts:184`, that an autoscaler "cannot see that a
-write costs more than a read" — and `bySegment` is a primitive four edge fields already use.
-**`serverless` is the only candidate for an eighth archetype**, on the bar invariant 9 sets: its
-service time is bimodal and the mix depends on arrival rate, so no fixed number can state it. The
-note also records what was declined and why, of which **staleness is the one worth wanting** —
-replication lag and index lag are real design questions, and they need a new output dimension rather
-than an archetype, because our model measures rate, latency, error and cost and has nowhere to put
-an answer about visibility.
-
-**`scope-competitor-engine.md` — a competitor's engine audited on its own
-terms, with no comparison in it at all.** Dated 2026-09-02. `scope-competitor-model.md` reads their
-engine against ours choice by choice, which is the right shape for deciding what to argue about and
-the wrong shape for answering "how do they model things" — a reader after the second question has to
-subtract us from every paragraph. This one answers it directly, in `docs/reference/MODEL.md`'s sections, and
-it closes the gaps that document's §9 admitted: the five `behaviour-*.ts` modules, the heap, and
-every test file. Kept for three things. **The archetype system**, which is the largest part of their
-engine and the easiest to underestimate — 33 node kinds, each carrying a mechanism no other kind has,
-against a stated bar that a component whose only identity is its default sliders is a re-skinned
-service. **The determinism discipline**, which constrains almost every archetype and is held
-consistently enough to be worth copying as a practice: unconditional RNG draws so replay never
-depends on a slider, controllers that draw no randomness at all, and "has enough time passed"
-always asked of absolute simulated timestamps. And **the gap between the model and its
-presentation**: nearly every limitation is documented honestly at the line that causes it, and none
-of them reaches a reader who has not opened the source — including a p99 taken from at most 512
-strided samples, sitting under a README promising nothing is approximated.
-
-**`scope-competitor-hands-on.md` — both products opened and used, side by
-side.** Dated 2026-09-02, and it exists because `CLAUDE.md` says to — _"where the only witness to a
-value is the running product, budget for looking at it."_ The same three-tier system built in each,
-then every surface exercised. Kept for what only using it could find. **Three defects of ours**: a
-fix preview that clears its finding and leaves the system 100% failing, a camera with no recovery —
-scroll pans rather than zooms, there is no fit control, and the board can be scrolled empty with no
-way back but a reload — and `collab.live-room`, which could not be FAILED at any load, since a lone
-entry node reports its whole workload served at 0ms and every SLO metric asks how the served traffic
-fared. **Two retractions**, and both came from checking a claim against this repository's own
-record. `checkout.fan-out` showing four of its eight nodes was a restored attempt, not a framing bug,
-and the store was one query away the whole time. And "scenarios pass on arrival" is not a defect at
-all: `docs/roadmaps/04.5-the-submission-gate.md` tabulates what each starter _holds to_ and gives the reason — a first
-draft that failed its own p99 at 1× "makes 'it has held for a year' a lie". The method failures are
-worth more than the findings were. And **what the comparison actually
-settled**: their vocabulary and content win, ours wins interrogation and reproducible grading, and
-neither half of theirs needs a discrete-event simulator. §15 is the reset that came out of it.
-
-**`scope-competitor-model.md` — a competitor's engine audited in our own
-document's shape.** Dated 2026-09-02. `another project` is MIT, ten days old, 943 stars, and
-does what this project does with a discrete-event simulator instead of a closed form — so its
-engine is read here the way `docs/reference/MODEL.md` reads ours, choice by choice, to find out what the
-other answer to the same question looks like. Kept for three things. The convergences, which are
-the strongest evidence either project has that a choice is right: the slowest child sets the wait,
-a retry is real load on its target, arrivals are Poisson, and a breaker needs a minimum sample
-count before it may trip — that last one arrived at three ways, by our argument in a rebuttal, by
-their code, and by four production libraries in the literature pass. The divergences that are
-**not** about discrete-event versus closed form and are therefore the ones worth arguing about:
-capacity as a slot count rather than a rate, a mean rather than a median service time, declared
-rather than derived variability, and loss at a full queue rather than at a declared threshold —
-theirs is physics where ours is a claim. And the two things their engine has that ours
-structurally cannot: abandoned work still holding a slot, which is what makes a retry storm
-compound, and a per-request key that lets a whole chain agree which record it touched.
-
 **`scope-literature-assessment.md` — the model put to the outside, and the
 answer read back against the code.** Dated 2026-09-02. A dossier built from `docs/reference/MODEL.md`, the
 audit and the queueing note — the maths with its formulas, the declared limitations, the known
@@ -307,40 +236,6 @@ inaccurate at exactly the quantiles we read. And it turned the breaker item into
 again — four production libraries (Hystrix, Resilience4j, Envoy, Polly) all carry both an
 evaluation window and a minimum-volume guard, for the reason the challenge argued, while nothing
 published derives the open fraction that way. A report worth arguing with twice.
-
-**`scope-competitor-replication.md` — a competitor's example gallery rebuilt
-on our own registry, lesson by lesson.** Dated 2026-09-03. The three earlier another project notes read
-their code, read their engine and used both products; none ran their CONTENT through our solver.
-All twelve of their examples are built here and asked one question each — does the lesson
-reproduce, and at what multiple. Ten do. **The one that does not is their flagship**: on a plain
-three-tier read path our `storage.sql` never passes 71% at any load, because `compute.app_server`
-at 3,000 rps per replica saturates first and sheds everything above — and it is weaker than four
-of our six stores, so **every database lesson in their gallery needs the app tier over-provisioned
-before it can be told at all.** Theirs is calibrated so the store is always the weak point; ours so
-the compute tier is, which is a real consequence of describing a Postgres rather than a teaching
-prop. **Where we win is the hot key**: replicas 2 through 8 of an eight-shard store serve an
-identical 13,091 rps, exactly as the inspector's own help text promises, with a `Skew ×6.6` row and
-`datastore.hot-partition` naming it — a plateau that is exact rather than simulated. Also records
-the two that are out of reach and why (autoscaling's transient, replica staleness), the retry-storm
-timeout that reaches 100% errors, and one defect: **`cache.on-write-path` fires on a write segment
-declared at share 0**, nagging about a configuration with no consequence.
-
-**Extended the same day with their five reconstructions and a cross-engine comparison.** The
-reconstructions are their strongest content — a real system each, a cited source, and a specific
-failure at a specific multiple, which is what makes them checkable. **Twitter/X lands its multiple
-exactly**: at 2× the fanout group saturates and the headline p99 and error rate do not move at
-all, so reads stay green while timelines go stale and the only thing that says otherwise is
-`async.silent-loss` — the rule `scope-competitor-hands-on.md` said we shipped with no design
-demonstrating it. Netflix reproduces all four of its sub-claims and WhatsApp all three, with a
-0.0% error rate at every rung beside a delivery backlog in the thousands. Spotify gives the
-amplitude and not the rhythm (six milliseconds between the two steady states; "every 20s" needs a
-clock we do not have), and Stripe's gateway sheds at 8× rather than 4× because on our numbers the
-unsharded ledger gives way first. **§7 is the engines compared rather than the content**: their own
-database preset, 6 servers at a 30ms mean with `serviceCv 0.7`, run as a virtual-clock M/G/c with
-gamma service against our closed form on the identical queue — agreement within 2% to ρ = 0.7, and
-every error above it an overstatement, because our variability floor computes with `Cs² = 1` where
-their preset declares 0.49. Also records what the first pass got wrong: four of the five
-reconstructions were sized broken at 1×, which tests the sizing rather than the claim.
 
 **`scope-corpus-retune.md` — what a deferred number would have cost, measured
 before deferring it — and then the pass itself, later the same day.** Dated 2026-09-03. The second

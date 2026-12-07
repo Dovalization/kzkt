@@ -13,11 +13,11 @@ still true. What changed is the phrase "within this architecture".
 
 Both findings reproduce exactly.
 
-**Smart-HTTP is not CORS-readable.** Against `Dovalization/test-kzkt-repo`, authenticated, with an
+**Smart-HTTP is not CORS-readable.** Against a private test repository, authenticated, with an
 `Origin` header:
 
 ```
-GET https://github.com/Dovalization/test-kzkt-repo.git/info/refs?service=git-upload-pack
+GET https://github.com/acme/designs.git/info/refs?service=git-upload-pack
 → HTTP/2 200
   content-type: application/x-git-upload-pack-advertisement
   (no access-control-* headers of any kind)
@@ -90,7 +90,7 @@ branch was deleted after measuring.
 
 ### A designs repository does not get big enough to matter
 
-`test-kzkt-repo` is 64 KB, and one small repository proves nothing about scale. So the shape was
+The test repository is 64 KB, and one small repository proves nothing about scale. So the shape was
 modelled directly — a design-sized YAML edited once per commit, packed:
 
 | Commits | Packed |

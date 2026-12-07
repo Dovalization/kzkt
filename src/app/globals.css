@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Dark spatial vector. Token scale carried over from arch-type, whose Swiss
+ * Dark spatial vector. Token scale carried over from an earlier project, whose Swiss
  * dark-by-default direction arrived independently at a compatible place —
  * grid-driven, typographically rigorous, restrained enough that the running
  * simulation is the only alive thing on screen.
@@ -297,7 +297,7 @@
 }
 
 /*
- * The two-layer indirection is arch-type's and worth keeping: `:root` holds raw
+ * The two-layer indirection is worth keeping: `:root` holds raw
  * values, `@theme inline` exposes them to Tailwind. Retheming touches only the
  * block above, and nothing here has to change.
  */

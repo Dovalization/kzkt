@@ -64,7 +64,7 @@ sharper when the disclaimer went, not weaker.
 | the context folders                                            | **Canonical for the schema.** Each context owns its types; there is no barrel.                                                            |
 | `docs/reference/SCHEMA.md`                                     | How the schema works and why. Read before changing the types.                                                                             |
 | `docs/reference/FORMAT.md`                                     | **The file format, normatively.** Public API — read before changing what a file says.                                                     |
-| `docs/evidence/design-doc.md`                                  | **Superseded.** The original design doc, 30 July. Its decisions are ADRs; its landscape is `reference/positioning.md`.                    |
+| `docs/evidence/design-doc.md`                                  | **Superseded.** The original design doc, 30 July. Its decisions are ADRs.                                                                 |
 | `docs/reference/UI.md`                                         | **Canonical for the visual language.** Art direction, surfaces, colour, motion, and the references behind them.                           |
 | `docs/reference/PLACEMENT.md`                                  | **Canonical for what the board should DO when you place things.** User stories for node and edge layout; §9 is where today differs.       |
 | `docs/reference/JOURNEYS.md`                                   | **Canonical for what a user must be able to do.** Three personas and their journeys, as numbered stories; §6 is where today differs.      |
@@ -127,7 +127,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md`      | Phase 51 in detail — the edge default is fixed, and a selected edge says which ends are. Closed.                                          |
 | `docs/roadmaps/52-yours-or-the-boards.md`                      | Phase 52 in detail — an end is yours or the board's, and a bend stays until you straighten it. Closed.                                    |
 | `docs/reference/MODEL.md`                                      | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver.                 |
-| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 33, and says what came of each. |
+| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 34, and says what came of each. |
 | `packages/kzkt/registry/`                                      | Real files that parse. Keep them valid — they're the test corpus.                                                                         |
 | `code-style.md`                                                | TypeScript, React and Next conventions. Binding, not aspirational.                                                                        |
 | `docs/reference/pixi-notes.md`                                 | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                          |
@@ -630,9 +630,8 @@ nothing can install is a rule that reads as enforced and is not.
 no solve, no registry load, no second opinion about anything decided upstream. That was a
 convention held by comments until the contexts made it a rule.
 
-Do not "temporarily" disable these. The reference implementation this project borrows its
-structure from lets its document reach the renderer, and as a result cannot be mutated
-headlessly or tested without Pixi.
+Do not "temporarily" disable these. A document that reaches its renderer cannot be mutated
+headlessly or tested without Pixi, and the fence is the only thing that stops that.
 
 Two boundaries ESLint structurally cannot see live in `scripts/check-code-style.ts`
 instead, because they depend on file _content_ rather than paths: a server component
@@ -701,21 +700,6 @@ matches nothing enforces nothing, silently.
 - Do not build a discrete-event simulation as the solver. Closed-form propagation plus a fixed
   point. The referee in `tests/` is one, and it is a test instrument: it measures the solver's
   error and never answers for it (ADR-010, `docs/roadmaps/57.5-a-figure-you-can-check.md`)
-- **`another project` may be read AND borrowed from — the author gave permission**,
-  recorded 2026-08-29. This line used to be a flat "do not copy", on the correct reading that
-  a repository with no LICENSE is all rights reserved by default: public visibility on GitHub
-  grants viewing and forking within GitHub, not a licence to copy into another project, and
-  building something non-competing is not a defence either. **The permission is what changes
-  it, not the repository being public** — worth spelling out so nobody re-derives the old rule
-  from the missing LICENSE and blocks on it, and so nobody generalises this to the next
-  unlicensed repository, where the permission does not exist.
-
-  Two things that stay true regardless. Borrowed code still gets **reimplemented against our
-  own types and invariants** — not because of the licence but because this codebase's fences,
-  purity rules and command model are the reason its parts compose. And the durable fix is a
-  LICENSE file on their side, or the permission in writing on ours; a verbal grant is worth
-  exactly as much as the memory of whoever heard it.
-
 - **Do not remove the only thing that can contradict a visual channel.** The traffic
   animation ran BACKWARDS — target to source — for 698 commits, from `f22b073` on
   2026-07-31 until Phase 45. It survived because the one mark that states an edge's

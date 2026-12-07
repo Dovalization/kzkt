@@ -36,7 +36,7 @@ const basePath = process.env.NODE_ENV === "production" ? '<base href="/storybook
 
 const config: StorybookConfig = {
   // `src/stories/`, not colocated with each component — the same convention
-  // arch-type uses, and the glob still matches it since it is under `src/`.
+  // an earlier project used, and the glob still matches it since it is under `src/`.
   // Keeps a story free to cover a component through its real public props
   // rather than reaching into implementation detail a colocated file might
   // be tempted to.

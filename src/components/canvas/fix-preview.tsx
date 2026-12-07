@@ -38,7 +38,7 @@ import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { ReactElement } from "react";
 
 /**
- * another project can only print "add a replica" as a sentence. This is the answer this
+ * A competing tool can only print "add a replica" as a sentence. This is the answer this
  * project's own document model can give instead: preview the recomputed
  * result, then apply it as the real `Command` the rule's own `fix`
  * resolves to — Phase 12.

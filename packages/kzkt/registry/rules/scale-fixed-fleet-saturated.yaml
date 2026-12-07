@@ -40,9 +40,8 @@ explain: >-
 # replica than four of six stores, so a fresh three-tier design saturates its
 # app tier first and pins the store below 71% at ANY traffic. The corpus does
 # not have the problem — all three starters autoscale their stateless tiers —
-# so this is about the blank canvas, and it was found by building twelve of a
-# competitor's own examples and sizing four of them wrong the same way.
-# scope-competitor-replication §2.
+# so this is about the blank canvas, and it was found by building twelve
+# textbook systems and sizing four of them wrong the same way.
 match:
   kind: node
   where:

@@ -11,7 +11,7 @@ puts a base on `diverged`, `toChangeset` turns two documents into `Command`s (sc
 `changesetFrom`), `replayOnto` derives its edits from the base and falls back to the session log
 without one, and `isDisjoint` is step 4's second provable sentence. Everything below stands.
 
-**Built 2026-08-27**, and verified against a real divergence on `Dovalization/test-kzkt-repo`:
+**Built 2026-08-27**, and verified against a real divergence on a private test repository:
 the remote moved twice, a local commit was rejected, sync opened the dialog, and replay produced
 `Replay 2 edits onto the remote's version` on top of the fast-forward. All six decisions below
 survived the build.
@@ -219,7 +219,7 @@ dialog is the wrong default and the sentence is the whole feature.
 this is a fifth section rather than a rewrite, because nothing in the shape is wrong — the
 constraint it was derived from is.
 
-**Verified against a real divergence on `Dovalization/test-kzkt-repo`**, twice. The first
+**Verified against a real divergence on a private test repository**, twice. The first
 walkthrough is the one the phase exists for: an edit, a local commit, a rejected push, a
 **reload**, and then a sync — the case where the third answer used to disappear. The dialog said
 _"You both started from `e2a266e`"_, offered the replay, and the commit it pushed —
@@ -480,7 +480,7 @@ elements throughout. That is why `isDisjoint` takes designs rather than two key 
 
 The mechanism was green — including a binding test with a real IndexedDB clone, real git objects
 and a real merge base, whose two halves each die under mutation. So the walkthrough on
-`Dovalization/test-kzkt-repo` was for the parts a test cannot see.
+a private test repository was for the parts a test cannot see.
 
 It worked on the first try, which was not the interesting outcome. An edit, a local commit, a
 rejected push, a **reload**, a sync: the dialog said _"You both started from `e2a266e`"_, offered
