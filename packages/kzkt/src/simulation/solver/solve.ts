@@ -9,7 +9,7 @@ import {
 } from "./design-index";
 import { edgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart } from "./graph";
-import { interpolateP95 } from "./lognormal";
+import { interpolateP95, toMean } from "./lognormal";
 import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
 import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
 
@@ -146,10 +146,19 @@ export function solve(input: SolveInput, { components, from = "calm" }: SolveOpt
     const terms = flow.ceilingTerms.get(nodeId);
     if (rps === undefined || terms === undefined) return {};
 
-    const heldOn = input.design.edges.find(
-      (edge) => edge.from.node === nodeId && edges[edge.id]?.holdsCallerPool === true,
-    );
-    return { ceiling: { rps, terms, heldOnEdgeId: heldOn?.id } };
+    const waitedOn = input.design.edges
+      .flatMap((edge) => {
+        const state = edges[edge.id];
+        if (edge.from.node !== nodeId || state?.holdsCallerPool !== true) return [];
+
+        const wait = state.callerWaitMs ?? { p50: 0, p99: 0 };
+        return [{ edgeId: edge.id, threadsHeld: state.attemptedRps * toMean(wait.p50, wait.p99) }];
+      })
+      .reduce<{ edgeId: string; threadsHeld: number } | undefined>(
+        (most, each) => (most && most.threadsHeld >= each.threadsHeld ? most : each),
+        undefined,
+      );
+    return { ceiling: { rps, terms, waitedOnEdgeId: waitedOn?.edgeId } };
   };
 
   const nodes: Record<string, NodeState> = Object.fromEntries(

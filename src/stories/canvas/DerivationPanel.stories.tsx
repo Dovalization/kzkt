@@ -109,7 +109,8 @@ export const ATermThatIsAGuess: Story = {
 
 /**
  * The rate a full thread pool lets through, where it binds. The pool wait names
- * the call that holds the threads, and selects it.
+ * the call that holds the most threads, and selects it: the ledger write, not
+ * the history read that comes first in the file.
  */
 export const ThreadPoolCeiling: Story = {
   args: {
@@ -122,7 +123,7 @@ export const ThreadPoolCeiling: Story = {
 
     await expect(canvas.getByText("Why it serves less")).toBeInTheDocument();
     await expect(
-      canvas.getByRole("button", { name: /poolWait · Checkout API/ }),
+      canvas.getByRole("button", { name: /poolWait · record the sale/ }),
     ).toBeInTheDocument();
   },
 };

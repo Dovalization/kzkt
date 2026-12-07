@@ -327,11 +327,18 @@ export interface NodeState {
    * The working behind the rate a full thread pool lets through. Present only
    * where the pool binds.
    *
-   * `poolWait` is the wait for a thread beyond the mean hold, the same wait the
-   * node's latency includes. It is not zero where the ceiling sits on the step
-   * of a node it calls, and it names that call.
+   * `poolWait` is the time a request keeps its thread beyond the mean hold,
+   * and the node's latency includes it. It is not zero where the ceiling sits
+   * on the step of a node it calls, and it names `waitedOnEdgeId`.
    */
   ceilingTrace?: Derivation;
+  /**
+   * The call that holds the most of a full pool's threads: the largest rate
+   * times mean wait among the edges that hold it. Present only where the pool
+   * binds. The face names its target, because a full pool refuses requests
+   * while the node it waits on reads healthy.
+   */
+  waitedOnEdgeId?: string;
 }
 
 export interface Derivation {

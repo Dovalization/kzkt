@@ -377,6 +377,21 @@ describe("the checkout scenario's starter", () => {
     // design at 4x. This is the cliff a retry storm puts in.
     expect(result.system.errorRate).toBeGreaterThan(0.5);
   });
+
+  it("names the ledger as the call its full pool waits on", () => {
+    // Both calls of `orders` hold its pool at 12x: `orders-history` at p99
+    // only, `orders-ledger` at p50 and p99. The ledger holds the most threads.
+    // `orders-history` comes first in the file, and it was the name the card
+    // and the pool-wait row gave.
+    const { result } = solveStarter("checkout.fan-out", 12);
+    const orders = result.nodes.orders;
+    const poolWait = orders?.ceilingTrace?.terms.find((term) => term.label === "poolWait");
+
+    expect(orders?.status).toBe("queueing");
+    expect(result.edges["orders-history"]?.holdsCallerPool).toBe(true);
+    expect(orders?.waitedOnEdgeId).toBe("orders-ledger");
+    expect(poolWait?.fromEdge).toBe("orders-ledger");
+  });
 });
 
 describe("the timeline scenario's starter", () => {

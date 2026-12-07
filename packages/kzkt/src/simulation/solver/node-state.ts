@@ -397,8 +397,8 @@ interface WalkedFacts {
   ceiling?: {
     rps: number;
     terms: CeilingTerms;
-    /** The first edge that holds this node's pool, which the pool wait comes from. */
-    heldOnEdgeId: string | undefined;
+    /** The edge whose call holds the most of this node's threads. */
+    waitedOnEdgeId: string | undefined;
   };
 }
 
@@ -412,7 +412,7 @@ const POOL_WAIT_SHARE = 1e-3;
 const ceilingDerivation = ({
   rps,
   terms,
-  heldOnEdgeId,
+  waitedOnEdgeId,
 }: NonNullable<WalkedFacts["ceiling"]>): Derivation => {
   const hasPoolWait = terms.poolWaitMs > POOL_WAIT_SHARE * terms.meanHoldMs;
 
@@ -429,7 +429,7 @@ const ceilingDerivation = ({
               label: "poolWait",
               value: terms.poolWaitMs,
               unit: "ms" as const,
-              ...(heldOnEdgeId === undefined ? {} : { fromEdge: heldOnEdgeId }),
+              ...(waitedOnEdgeId === undefined ? {} : { fromEdge: waitedOnEdgeId }),
             },
           ]
         : []),
@@ -554,5 +554,6 @@ export const toNodeState = (
       : {}),
     trace: utilisationDerivation(settled, contributors),
     ...(ceiling ? { ceilingTrace: ceilingDerivation(ceiling) } : {}),
+    ...(ceiling?.waitedOnEdgeId === undefined ? {} : { waitedOnEdgeId: ceiling.waitedOnEdgeId }),
   };
 };
