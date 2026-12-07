@@ -45,7 +45,7 @@ params:
       all cacheable the way a datastore's read pattern often is.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1
@@ -93,7 +93,7 @@ capacity:
       tier: rule_of_thumb
       note: >-
         One edge point of presence rather than one machine — a CDN's whole
-        premise is aggregate throughput no single origin server could match.
+        premise is aggregate capacity no single origin server could match.
         Generic across providers on purpose, this is a reasoning tool, not a
         sizing tool.
     serviceTimeMs:

@@ -73,7 +73,7 @@ params:
       flatter than a generic shape.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

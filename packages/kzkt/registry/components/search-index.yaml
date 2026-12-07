@@ -38,7 +38,7 @@ params:
     help: >-
       How many shards the index is cut into. Queries are not bounded by it —
       every replica holding a shard can answer from it — but indexing is: each
-      shard has one writer, so this is the ceiling on write throughput.
+      shard has one writer, so this limits the capacity for writes.
 
   - key: keySkew
     label: Key skew
@@ -53,7 +53,7 @@ params:
       split — a hot document ID or a hot facet value, not a hot write key.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1
@@ -153,7 +153,7 @@ capacity:
     concurrency:
       tier: rule_of_thumb
       note: >-
-        Headroom over what the stated throughput requires. Little's Law puts the
+        Room to spare over what the stated capacity requires. Little's Law puts the
         floor at `rpsPerReplica × serviceTimeMs.p50` — 2000 × 15ms is 30 slots —
         and 128 is about four times that, which is where `compute.app_server`
         and `storage.vector` also sit. Elasticsearch sizes its search thread

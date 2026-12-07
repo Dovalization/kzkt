@@ -74,7 +74,7 @@ params:
       connection, since policy evaluation costs real work per request.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

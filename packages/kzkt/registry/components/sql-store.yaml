@@ -29,7 +29,7 @@ ports:
 
 params:
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1
@@ -135,7 +135,7 @@ capacity:
         answer to raising it is a connection pooler rather than a bigger number.
         128 is that default rounded to the model's own grid. A relational store
         is the clearest case of the field's meaning: a connection is held for
-        the whole transaction, so slots run out long before throughput does.
+        the whole transaction, so slots run out long before capacity does.
     costUnits:
       tier: vendor_claim
       url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json

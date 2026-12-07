@@ -83,7 +83,7 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
 
         {capacity.rpsPerReplica !== undefined && (
           <Reading
-            label={capitaliseLabel("throughput")}
+            label={capitaliseLabel("capacity")}
             value={`${formatRps(capacity.rpsPerReplica)} rps`}
             mark={<SoftTier component={component} field="rpsPerReplica" />}
           />

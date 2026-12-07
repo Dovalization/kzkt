@@ -284,7 +284,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   idle: "No traffic reaches this node, so nothing here is being exercised.",
   healthy: "Inside every limit it declares.",
   queueing:
-    "Work is waiting. In-flight requests exceed this node's concurrency, so latency grows even though throughput still has room.",
+    "Work is waiting. In-flight requests exceed this node's concurrency, so latency grows even though the node has spare capacity.",
   shedding: "Past its shedAbove threshold, so it is refusing some requests to protect the rest.",
   saturated: "Offered more than it can serve. Latency has plateaued and what grows now is loss.",
   down: "No replicas, so nothing here can serve at all.",

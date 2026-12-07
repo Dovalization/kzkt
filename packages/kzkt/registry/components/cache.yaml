@@ -40,7 +40,7 @@ params:
       datastore behind it take the difference.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

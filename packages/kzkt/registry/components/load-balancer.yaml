@@ -68,7 +68,7 @@ params:
       ceiling when the pool behind it is slow.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

@@ -31,7 +31,7 @@ ports:
 
 params:
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

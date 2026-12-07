@@ -56,7 +56,7 @@ params:
       same way a hot document id does.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

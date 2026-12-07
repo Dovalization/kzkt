@@ -55,7 +55,7 @@ params:
       all of it, and only the machines holding THAT partition can serve it.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

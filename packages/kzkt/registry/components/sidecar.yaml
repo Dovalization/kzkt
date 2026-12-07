@@ -49,7 +49,7 @@ params:
       one on each of them shows.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1

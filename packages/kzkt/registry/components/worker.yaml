@@ -71,7 +71,7 @@ params:
     help: Max in-flight jobs per replica.
 
   - key: rpsPerReplica
-    label: Throughput per replica
+    label: Capacity per replica
     kind: number
     unit: rps
     min: 1
