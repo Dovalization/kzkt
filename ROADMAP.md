@@ -189,6 +189,20 @@ decomposition of phases 19 to 43.
   9. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design with
      no layout opens readable.
 
+- **Phase 61 — one name for each thing** (L). _(**Scoped and agreed 2026-12-07**,
+  `docs/evidence/scope-vocabulary.md`.)_ The solver has two names or more for one thing in 12
+  places, and 7 words that have several meanings. Three documents define terms, and none holds
+  the nouns of the solver.
+
+  The phase writes one glossary for the simulation context, and a check that keeps it. Then it
+  changes the names inside the solver and in the output of a solve, one thing in each commit. No
+  figure moves: the parity test and the sign-off harness of Phase 56 are the check. The rule ids
+  and the keys of a design file keep their names.
+
+  It runs in two parts. The glossary changes no code, and it starts when step 2 of Phase 56
+  lands. The renames start after Phase 56 closes, because each step of Phase 56 changes the same
+  files. Until the glossary exists, new code in the solver uses a word that its file already has.
+
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
   choice. The browser check and the work after it found nine defects. All nine are fixed.
