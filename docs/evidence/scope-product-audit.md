@@ -1220,7 +1220,6 @@ again in the same step.
 **A35. The draft commit message lists changes that the parent commit already has.**
 
 - Reproduction: commit option W on `main`, make a branch, change it, and open the commit form.
-  `screens/commit-draft-96-changes.png`.
 - Expected: the message describes the change in the commit, which R3 asks a reviewer to read.
 - Saw: the first commit on the branch, `8a9fee2`, is "59 changes". Its body starts with "added Load
   Balancer" and the other 40 changes that `main` already has as `0654f43`. The next commit,
@@ -1880,7 +1879,7 @@ with the button "Open".
 
 The button opens the form of GitHub, at the address that `propose.ts` makes. The form had the
 title "Scaled to 4" and no description (A68). Pull request #1 of the audit repository got no check and no
-comment, because the repository has no workflow (`screens/review-pull-request.jpg`).
+comment, because the repository has no workflow.
 
 **R4, two changes to one figure.** The audit set Payments from 2 replicas to 4 on `main`, and did
 not commit. From a clone, it pushed `333c182` to `main`, which sets Payments to 3, as a teammate
@@ -2010,7 +2009,7 @@ enabled answer pushes.**
 **A68. The pull request from the board has no description, and its title does not name the node.**
 
 - Reproduction: on `checkout-sync`, make a branch in the git panel. Set Payments to 4 replicas,
-  commit, and click "Open" in the toast. `screens/review-pull-request.jpg`.
+  commit, and click "Open" in the toast.
 - Expected: the goal of R3 is a pull request with a description that a reviewer can use.
 - Saw: the branch dialog gave the name "update-design". The commit form gave the message "Scaled to
   4", and the form of GitHub used it as the title, with no description. The pull request gives no
@@ -2247,7 +2246,7 @@ slider.**
 **A80. The new-design dialog marks the chosen place with a tint only, and warns in red that the
 browser may clear the design.**
 
-- Reproduction: `/designs`, "New design". `screens/fresh-new-design-dialog.jpg`.
+- Reproduction: `/designs`, "New design".
 - Expected: the chosen place is clear at a glance, and a warning says what the user can do.
 - Saw: the chosen place has a light tint, with no border and no check (`new-design.tsx`). The pass
   zoomed in to be sure. Under "This browser", red text says "This browser refused the storage
