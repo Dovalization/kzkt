@@ -6,6 +6,9 @@ evidence lives, so that a number on the board can be traced to a decision rather
 line that happened to compile. Where a choice is known to be wrong, it says so and points at
 `docs/evidence/scope-simulation-audit.md`, which is the record of the audit that found it.
 
+**`docs/reference/GLOSSARY.md` defines the terms of this document.** Where the code and the
+glossary use different names, the glossary gives the step of Phase 61 that changes the code.
+
 The rule this document serves is the one in `CLAUDE.md`: **do not let the UI imply more than
 the model says.** A reader who cannot find a number's derivation here should treat the number
 as unexplained, and that is a defect in this file rather than in the reader.

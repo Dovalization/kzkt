@@ -13,6 +13,10 @@ The product owner agreed the place, the reach and the name of that phase on 2026
 section "What the product owner agreed" records each decision, and `ROADMAP.md` holds the
 sequence.
 
+The product owner decided each item of "Still open" on the same day.
+`docs/roadmaps/61-one-name-for-each-thing.md` records the decisions, and it changed the reach to
+each bounded context.
+
 ## Why now
 
 Step 2 of Phase 56 added `ceiling.ts`, which has 1,195 lines. On 2026-12-07 a naming interview

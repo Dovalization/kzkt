@@ -210,19 +210,20 @@ decomposition of phases 19 to 43.
   10. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design
       with no layout opens readable.
 
-- **Phase 61 — one name for each thing** (L). _(**Scoped and agreed 2026-12-07**,
-  `docs/evidence/scope-vocabulary.md`.)_ The solver has two names or more for one thing in 12
-  places, and 7 words that have several meanings. Three documents define terms, and none holds
-  the nouns of the solver.
+- **Phase 61 — one name for each thing** (XL). _(**Scoped and agreed 2026-12-07**,
+  `docs/evidence/scope-vocabulary.md`. **Started 2026-12-07**,
+  `docs/roadmaps/61-one-name-for-each-thing.md`.)_ The solver has two names or more for one thing
+  in 12 places, and 7 words that have several meanings. Three documents define terms, and none
+  holds the nouns of the solver.
 
-  The phase writes one glossary for the simulation context, and a check that keeps it. Then it
-  changes the names inside the solver and in the output of a solve, one thing in each commit. No
+  The phase writes one glossary, `docs/reference/GLOSSARY.md`, with a section for each bounded
+  context, and a check that keeps it. Then it changes the names, one thing in each commit. No
   figure moves: the parity test and the sign-off harness of Phase 56 are the check. The rule ids
   and the keys of a design file keep their names.
 
-  It runs in two parts. The glossary changes no code, and it starts when step 2 of Phase 56
-  lands. The renames start after Phase 56 closes, because each step of Phase 56 changes the same
-  files. Until the glossary exists, new code in the solver uses a word that its file already has.
+  The Simulation section is written. Each other context starts with a scout pass. The renames in
+  the solver start after Phase 56 closes, because each step of Phase 56 changes the same files.
+  Until then, new code in the solver takes its names from the glossary.
 
 - **Phase 62 — a board anyone can run** (M). _(**Scoped and agreed 2026-12-07**,
   `docs/roadmaps/62-a-board-anyone-can-run.md`, ADR-042.)_ A visitor with no account edits a
