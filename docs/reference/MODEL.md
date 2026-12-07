@@ -114,7 +114,7 @@ offered ──► servedFraction: refuse (offered − effectiveRps × shedAbove)
 | ----------------- | ---------------------------------------------------------------------------------------- |
 | `rpsPerReplica`   | every ρ; the default `c`                                                                 |
 | `serviceTimeMs`   | the default `c` (median); the latency pair; occupancy (mean)                             |
-| `concurrency`     | `inFlightRatio` and the `queueing` status; the card's queue figure; the realtime ceiling |
+| `concurrency`     | `inFlightRatio` and the `queueing` status; the thread-pool ceiling; the realtime ceiling |
 | `queueDepth`      | the drain plateau at a full queue; the cap on the card's queue figure                    |
 | `shedAbove`       | the served ceiling, and so the shed rate                                                 |
 | `parallelServers` | congestion width only                                                                    |
@@ -161,11 +161,15 @@ more than it can see a hot partition.
 | Status      | Condition                                          | Word on the legend |
 | ----------- | -------------------------------------------------- | ------------------ |
 | `down`      | has a ceiling and zero replicas                    | Down               |
-| `idle`      | offered nothing                                    | Nothing moving     |
-| `healthy`   | no ceiling at all (a source), or none of the below | Keeping up         |
-| `saturated` | ρ ≥ 1                                              | Losing requests    |
-| `shedding`  | ρ > `shedAbove`                                    | Refusing new work  |
-| `queueing`  | in-flight ≥ `concurrency × replicas`               | Waiting            |
+| `idle`      | offered nothing                                    | Idle               |
+| `healthy`   | no ceiling at all (a source), or none of the below | Healthy            |
+| `saturated` | ρ ≥ 1                                              | Saturated          |
+| `shedding`  | ρ > `shedAbove`                                    | Shedding           |
+| `queueing`  | in-flight ≥ `concurrency × replicas`               | Pool exhausted     |
+
+The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
+that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share
+refused.
 
 **Strictly above, because `servedFraction` is.** The served rate is capped at `effectiveRps ×
 shedAbove`, so a node sitting exactly on its threshold serves everything it was offered. Read

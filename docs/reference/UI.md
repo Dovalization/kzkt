@@ -175,10 +175,11 @@ That colour rule replaced a predicate reading `row.label === "usage"` — the pa
 a second time, in one place only, which coloured a saturated node's usage and said nothing
 about a queueing node's backlog.
 
-Only two of the six statuses have a partner figure: `saturated` pairs with usage and
-`queueing` with the backlog, both of which `statusReading` already computes. `shedding`,
-`failing`, `down` and `idle` have nothing to pair with — and pairing `failing` with errors
-would reverse a decision that deliberately moved errors out of the body. **Those four are
+Only one of the six statuses has a partner figure: `saturated` pairs with usage. `queueing`
+paired with the backlog until Phase 56 step 3. A full pool refuses requests now, so its badge
+shows the share refused, as the badge of `shedding` does. The backlog stays in the inspector.
+`shedding`, `failing`, `down` and `idle` have nothing to pair with — and pairing `failing` with
+errors would reverse a decision that deliberately moved errors out of the body. **Those four are
 left to the badge row** _(decided 2026-09-07)_, which is where `down` and `failing` already
 draw, so the face keeps three figures on every card in every state. The cost is that the
 card's own words go quiet exactly when the node is in the worst trouble, and the marks below
@@ -189,11 +190,17 @@ already does, so an unsharded store shows two figures rather than a dash.
 
 | Kind           | Figures                                             |
 | -------------- | --------------------------------------------------- |
-| service, proxy | usage · p99 · waiting                               |
+| service, proxy | usage · p99 · waiting, or waits on at a full pool   |
 | cache          | hit rate · usage · p99                              |
 | datastore      | usage · p99 · skew, and skew only when sharded      |
 | queue, stream  | backlog · drain · p99; a stream swaps drain for lag |
 | client         | p99, and room to spare — no capacity, so no meter   |
+
+**At a full pool, "waits on" takes the place of "waiting"** _(Phase 56 step 3, 2026-12-07)_. It
+names the node at the end of the waited-on call, which holds the most threads. The time is in
+the p99 row and in the inspector. A full pool refuses requests while the node it waits on can
+read healthy, so the name tells the user where to look. A name longer than 10 characters is cut
+with an ellipsis: that is what fits beside the label, measured on the board.
 
 **Four category hues, not fifteen and not seven.** Kind colour only works if it is never
 mistaken for health, so the category hues sit at lower chroma than any status mark and none

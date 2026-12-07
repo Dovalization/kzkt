@@ -2,8 +2,7 @@
 
 **Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
 took each recommendation. Steps 0 and 1 are done. On the same day, the product owner put steps 4
-and 5 before step 2, and step 6 after it. Steps 4 and 5 are done, and so is the look at the
-running app. Step 2 is next, and the product owner took its two decisions too.
+and 5 before step 2, and step 6 after it. Steps 2 to 6 are done, and step 7 is next.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -327,9 +326,19 @@ release between them, because step 2 makes the rule `solve.retry-storm` quieter.
 | When it shows            | Only below the first break. The figure states that it assumes clients that do not wait for an answer                                                                                    |
 | The rule of the storm    | No change in step 6. The figure shows the storm                                                                                                                                         |
 
+### The decisions of step 3
+
+**Decided on 2026-12-07, on the recommendation of each.**
+
+| Decision         | Taken                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| The word         | "pool exhausted" on the card and the legend, "Pool exhausted" in the inspector. The status in the code stays `queueing` until Phase 61    |
+| The badge        | Orange, the level of `shedding`. Its figure is the share refused. The backlog stays in the inspector                                      |
+| The card         | A row "waits on" takes the place of "waiting", with the name of the node that holds the most threads. A long name ends in an ellipsis     |
+| The solve output | `NodeState.waitedOnEdgeId`, the call that holds the most threads of a full pool. The card and the pool-wait row of the derivation read it |
+
 ### Decisions that wait for their step
 
-- The legend word and the meaning of `queueing`, with previews (step 3).
 - A setting for a hard limit. The recommendation is none: a provider is a node with one replica
   and a stated throughput. Autoscale can still grow such a node, and a rule can advise more
   replicas.
@@ -347,9 +356,10 @@ release between them, because step 2 makes the rule `solve.retry-storm` quieter.
 2. ~~**The ceiling, in the solver.**~~ Done on 2026-12-07. The law of decision 1, the derivation
    terms of the ceiling, the search that closes on a step, and the shared wait. The product owner
    signed off each number that moved. "What step 2 found" has the detail.
-3. **The card and the rule.** The words of decision 3. The card of a node with a full thread pool
-   names the node that it waits on. `service.blocked-not-busy` is read against the new numbers.
-   Its wrong sentence (A4) left the rule in `8f90d893`.
+3. ~~**The card and the rule.**~~ Done on 2026-12-07. The words of decision 3. The card of a node
+   with a full thread pool names the node that it waits on. `service.blocked-not-busy` is read
+   against the new numbers. Its wrong sentence (A4) left the rule in `8f90d893`. "What step 3
+   found" has the detail.
 4. ~~**The settings.**~~ Done on 2026-12-06. Throughput and error rate on each component, and a
    service time on each store (A1). The service-time field accepts the range of the solver (A62).
    No number moves.
@@ -444,6 +454,42 @@ These checks are stage 1 of a method to validate the model, which the product ow
 - A mean hold jumps through a retried call.
 - The shared wait counts calls in parallel as calls in sequence.
 - A caller gets the mean of the wait on both of its quantiles.
+
+## What step 3 found
+
+**The pool-wait row named the wrong call.** It took the first call in the file that holds the
+pool. In `checkout.fan-out` at 12×, `orders-history` holds the pool at p99 only, with a wait of 1
+ms at p50 and 300 ms at p99. `orders-ledger` holds it at p50 and p99, with 297 ms and 884 ms. The
+row named the history. Now the solve takes the call with the most threads held: its attempted rate
+times its mean wait, by Little's law.
+
+A test on the starter fails on the old choice. A story had the wrong name as its expected value.
+
+**A full pool always refuses on the shipped starters.** From 1× to 16×, each `queueing` node
+has a ceiling and refuses 1.8% to 67% of its requests. So the status always comes with loss, and
+the badge of `shedding` fits it.
+
+**The question to the product owner had a wrong premise.** It said that the backlog counts
+refused requests. `queueDepth` counts the requests in the queue that wait for a free thread. The
+decision for the share refused does not change.
+
+**The rule fires on 17 of the 18 full pools.** Their utilisation is 0.19 to 0.70. The one that it
+misses is the gateway of `region.split` at 8×, at 0.80, which is busy as well as blocked. Its
+match does not change. Its text now says threads, not workers. It says that the node refuses
+requests, and that the card names the node that it waits on.
+
+**The look at the running app found what no test asked.** A name of 12 characters ran into the
+label of the row. Ten characters fit, measured on the board. A space before the ellipsis goes.
+
+**Amber left the status ramp.** `--status-queueing` was amber, and it was also the amber of a
+warn finding, a degraded track, a branch ahead or behind, and a changed file. Those now read
+`--warning`. A full pool paints with `--status-shedding`.
+
+**Two small repairs came with the step.** The traffic dialog had the type name "WorkloadInput"
+as its accessible name, and now it has "Traffic". A comment said that utilisation is the offered
+rate over the rate of the fleet. It is the charged rate over the capacity.
+
+**No figure moved.** The parity test passes with no change.
 
 ## What step 4 found
 

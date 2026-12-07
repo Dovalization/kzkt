@@ -219,14 +219,37 @@ describe("what a card says when something is wrong", () => {
     }
   });
 
-  it("takes the backlog row on a queue, not the usage one", () => {
-    // The other pairing, and the reason the rule is a table rather than a special case
-    // for `usage`: what a status IS in numbers depends on the status.
+  it("pairs a full pool with no row, because its figure is on the badge", () => {
     const rows = bodyRows(state({ status: "queueing", queueDepth: 4200 }), "queue");
 
-    expect(rows.map((row) => row.label)).toContain("queueing");
-    expect(rows.map((row) => row.label)).toContain("usage");
-    expect(rows.map((row) => row.label)).not.toContain("backlog");
+    expect(rows.map((row) => row.status)).not.toContain("queueing");
+    expect(rows.map((row) => row.label)).toContain("backlog");
+  });
+
+  it("names the node a full pool waits on, in the waiting row's place", () => {
+    const full = state({ status: "queueing", utilisation: 0.64 });
+    const rows = bodyRows(full, "service", undefined, "Ledger");
+
+    expect(rows.map((row) => row.label)).toContain("waits on");
+    expect(rows.map((row) => row.label)).not.toContain("waiting");
+    expect(rows.find((row) => row.label === "waits on")?.value).toBe("Ledger");
+  });
+
+  it("cuts a long waited-on name to the width of the row", () => {
+    const rows = bodyRows(
+      state({ status: "queueing" }),
+      "service",
+      undefined,
+      "orders-history-replica",
+    );
+
+    expect(rows.find((row) => row.label === "waits on")?.value).toBe("orders-hi…");
+  });
+
+  it("drops the space before the ellipsis", () => {
+    const rows = bodyRows(state({ status: "queueing" }), "service", undefined, "Checkout API");
+
+    expect(rows.find((row) => row.label === "waits on")?.value).toBe("Checkout…");
   });
 
   it("marks a failing node whose status is still healthy", () => {
@@ -257,23 +280,28 @@ describe("what a card says when something is wrong", () => {
     expect(badge?.value).toBeDefined();
   });
 
-  it("carries the queue depth on the queueing badge itself", () => {
-    // Same reasoning as `shedding`/`shed`: `queueing`'s own `inFlightRatio >= 1`
-    // trigger is the exact point `queueDepth` turns positive, so a separate
-    // `queued` badge doubled a word that already said it.
-    const queueing = state({ status: "queueing", utilisation: 0.75, queueDepth: 12 });
-    const [badge] = statusBadges(queueing);
+  it("carries the share refused on a full pool's badge, as shedding does", () => {
+    // A full pool refuses what does not fit, so its figure is the loss and its
+    // level is shedding's. The backlog it holds stays in the inspector.
+    const full = state({
+      status: "queueing",
+      utilisation: 0.64,
+      queueDepth: 12,
+      offeredRps: 2000,
+      servedRps: 1500,
+    });
+    const groups = statusBadgeGroups(full);
+    const [badge] = statusBadges(full);
 
-    expect(badge?.label).toBe("queueing");
-    expect(badge?.value).toBeDefined();
+    expect(badge?.label).toBe("pool exhausted");
+    expect(badge?.value).toBe("25%");
+    expect(groups[0]?.level).toBe("refused");
   });
 
-  it("leaves the queueing badge bare when nothing is actually queued", () => {
-    // `queueing` also fires from utilisation alone, at 70%, with no in-flight
-    // backlog behind it — that case has no number to carry.
-    const [badge] = statusBadges(state({ status: "queueing", utilisation: 0.75 }));
+  it("leaves a full pool's badge bare when it refuses nothing", () => {
+    const [badge] = statusBadges(state({ status: "queueing", utilisation: 0.75, queueDepth: 12 }));
 
-    expect(badge?.label).toBe("queueing");
+    expect(badge?.label).toBe("pool exhausted");
     expect(badge?.value).toBeUndefined();
   });
 
@@ -391,12 +419,13 @@ describe("badge groups", () => {
     // The deliberate half. They are different KINDS of claim — one graded, one
     // measured — and a user triaging a node wants everything at a level
     // together. The glyphs still say which is which inside the run.
-    const queueing = state({ status: "queueing", queueDepth: 340, utilisation: 0.95 });
-    const groups = statusBadgeGroups(queueing, warnFinding);
-    const waiting = groups.find((group) => group.level === "waiting");
+    const errorFinding: Finding = { ...warnFinding, severity: "error" };
+    const failing = state({ status: "saturated", errorRate: 0.4 });
+    const groups = statusBadgeGroups(failing, errorFinding);
+    const lost = groups.find((group) => group.level === "lost");
 
-    expect(waiting?.badges.map((badge) => badge.label)).toContain("One instance holding state");
-    expect(waiting?.badges.length).toBeGreaterThan(1);
+    expect(lost?.badges.map((badge) => badge.label)).toContain("One instance holding state");
+    expect(lost?.badges.length).toBeGreaterThan(1);
   });
 
   it("orders the runs worst first", () => {

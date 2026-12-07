@@ -37,7 +37,7 @@ import {
   renderReplicaStacks,
 } from "./graph-layer";
 import { highlightedNodeIds, renderGroups } from "./group-layer";
-import { type NodeLabels, renderLabels } from "./node-labels";
+import { getNodeName, type NodeLabels, renderLabels } from "./node-labels";
 import { themeColour, waitForTheme } from "./theme";
 import {
   asyncIcon,
@@ -929,6 +929,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         renderable.state,
         renderable.component?.archetype,
         renderable.component?.capacity.shedAbove,
+        renderable.waitedOn && getNodeName(renderable.waitedOn),
       ).flatMap((row, index) => {
         const slot = layout.rows[index];
         const icon = rowIcon(row);

@@ -1,3 +1,4 @@
+import { edgeById, nodeById } from "kzkt/design/lookup";
 import { Container, Graphics } from "pixi.js";
 
 import { type DetailTier } from "@/board/detail-tier";
@@ -86,6 +87,8 @@ export interface RenderableNode {
    * store and holds no state, which is what keeps it drivable from a fixture.
    */
   state: NodeState | undefined;
+  /** The node a full pool waits on, which the card names. */
+  waitedOn?: Pick<RenderableNode, "id" | "label" | "component">;
 }
 
 /**
@@ -107,18 +110,34 @@ export const renderableNodes = (
 ): RenderableNode[] => {
   return (
     placedNodes(design)
-      .map(({ node, position }) => ({
-        id: node.id,
-        position,
-        label: node.label,
-        component: components.get(node.component),
-        // The SETTLED count, so a card never shows four while the solver ran
-        // forty-eight. Falls back to the declared one before a solve exists.
-        replicas: solution?.nodes[node.id]?.replicas ?? node.replicas,
-        autoscales: node.autoscale !== undefined,
-        depth: projector.depthAt(position),
-        state: solution?.nodes[node.id],
-      }))
+      .map(({ node, position }) => {
+        const state = solution?.nodes[node.id];
+        const waitedOnEdge =
+          state?.waitedOnEdgeId === undefined ? undefined : edgeById(design, state.waitedOnEdgeId);
+        const waitedOn = waitedOnEdge && nodeById(design, waitedOnEdge.to.node);
+
+        return {
+          id: node.id,
+          position,
+          label: node.label,
+          component: components.get(node.component),
+          // The SETTLED count, so a card never shows four while the solver ran
+          // forty-eight. Falls back to the declared one before a solve exists.
+          replicas: solution?.nodes[node.id]?.replicas ?? node.replicas,
+          autoscales: node.autoscale !== undefined,
+          depth: projector.depthAt(position),
+          state,
+          ...(waitedOn
+            ? {
+                waitedOn: {
+                  id: waitedOn.id,
+                  label: waitedOn.label,
+                  component: components.get(waitedOn.component),
+                },
+              }
+            : {}),
+        };
+      })
       // Behind the camera, so there is nothing to draw and `project` would put it
       // on the wrong side of the vanishing point.
       .filter((renderable) => renderable.depth > 0)

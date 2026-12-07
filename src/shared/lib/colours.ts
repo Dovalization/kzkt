@@ -116,9 +116,10 @@ export const mixColour = (from: number, to: number, amount: number): number => {
 /**
  * One colour per status, and the ramp is the point.
  *
- * Green through amber to red is the one encoding a user does not have to be
+ * Green through orange to red is the one encoding a user does not have to be
  * taught, which matters more here than palette harmony: the whole milestone is
- * whether a database going red is legible at a glance. `down` breaks the ramp
+ * whether a database going red is legible at a glance. A full pool takes the
+ * shedding orange, because it refuses what does not fit. `down` breaks the ramp
  * deliberately — it is not the far end of "busy", it is a different kind of
  * thing, and colouring it darkest red would read as merely worse than
  * saturated.
@@ -138,7 +139,7 @@ export const STATUS_COLOUR = {
    */
   idle: "status-idle",
   healthy: "status-healthy",
-  queueing: "warning",
+  queueing: "status-shedding",
   shedding: "status-shedding",
   saturated: "status-saturated",
   down: "status-down",

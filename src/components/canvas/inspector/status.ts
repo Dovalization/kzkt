@@ -14,7 +14,7 @@ import type { NodeStatus } from "kzkt/primitives";
 export const STATUS_LABEL: Record<NodeStatus, string> = {
   idle: "Idle",
   healthy: "Healthy",
-  queueing: "Queueing",
+  queueing: "Pool exhausted",
   saturated: "Saturated",
   shedding: "Shedding",
   down: "Down",
@@ -23,7 +23,7 @@ export const STATUS_LABEL: Record<NodeStatus, string> = {
 export const STATUS_VERB: Record<NodeStatus, string> = {
   idle: "goes idle",
   healthy: "stays healthy",
-  queueing: "starts queueing",
+  queueing: "exhausts its thread pool",
   saturated: "saturates",
   shedding: "starts shedding",
   down: "goes down",

@@ -49,11 +49,11 @@ export const StatusExplained: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /legend/i }));
 
-    const queueing = await screen.findByRole("button", { name: /queueing/i });
-    await userEvent.click(queueing);
+    const poolExhausted = await screen.findByRole("button", { name: /pool exhausted/i });
+    await userEvent.click(poolExhausted);
 
-    await expect(queueing).toHaveAttribute("aria-expanded", "true");
-    await expect(await screen.findByText(/in-flight requests exceed/i)).toBeVisible();
+    await expect(poolExhausted).toHaveAttribute("aria-expanded", "true");
+    await expect(await screen.findByText(/refuses the requests that do not fit/i)).toBeVisible();
   },
 };
 

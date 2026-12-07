@@ -57,10 +57,9 @@ export const formatIfAbove = (
 ): string | undefined => (value >= floor ? format(value) : undefined);
 
 const USAGE: Figure = {
-  // The same division the meter above already draws — `2.0k / 18k rps` is
-  // `utilisation = offered / (replicas × rpsPerReplica)` — read as a percentage
-  // instead of a multiple. `1` is exactly at capacity, so this reads past 100%
-  // routinely, which is the point: that is what saturated actually looks like.
+  // The charged rate over the capacity, as a percentage: a write counts at its
+  // write cost on a replicated store, and a hot shard lowers the capacity. `1`
+  // is exactly at capacity, so this reads past 100% routinely.
   label: "usage",
   read: (state, shedAbove) =>
     state.utilisation > 0 ? formatUtilisation(state.utilisation, shedAbove) : undefined,
@@ -117,6 +116,14 @@ const WAITING: Figure = {
   label: "waiting",
   read: (state) => formatIfAbove(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
 };
+
+/** What fits beside "waits on" in a body row at the row's type size, measured on the board. */
+const MAX_WAITED_ON_CHARACTER_COUNT = 10;
+
+const formatWaitedOnName = (name: string): string =>
+  name.length > MAX_WAITED_ON_CHARACTER_COUNT
+    ? `${name.slice(0, MAX_WAITED_ON_CHARACTER_COUNT - 1).trimEnd()}…`
+    : name;
 
 /**
  * The marks under the card: what is wrong here, one mark each.
@@ -293,8 +300,9 @@ export const ROWS = 4;
  * response `healthy` is luminance 157 and `saturated` is 154, so hue alone is three
  * apart, and the word is what makes the state readable rather than merely present.
  *
- * **Four of the six pair with nothing, and that is a decision rather than a gap**
- * _(2026-09-07)_. `shedding`, `failing` and `down` have no figure that IS them, and
+ * **Five of the six pair with nothing, and that is a decision rather than a gap**
+ * _(2026-09-07)_. `queueing` lost its pair when its figure became the share refused
+ * on the badge. `shedding`, `failing` and `down` have no figure that IS them, and
  * pairing `failing` with errors would reverse the move that took the error rows out of
  * the body — `errors 84%` sat two rows under a status of `failing` and one row above a
  * badge saying the same thing, which is one fact stated three ways. `idle` and `healthy`
@@ -311,7 +319,7 @@ export const ROWS = 4;
  */
 const STATUS_SHARES: Record<NodeStatus, string | undefined> = {
   saturated: "usage",
-  queueing: "backlog",
+  queueing: undefined,
   shedding: undefined,
   down: undefined,
   idle: undefined,
@@ -332,6 +340,8 @@ export const bodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
   shedAbove?: number,
+  /** The name of the node a full pool waits on, which takes the `waiting` row. */
+  waitedOnName?: string,
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
   // property of the document rather than of a run, and `stepperLayout` is pinned to row
@@ -342,6 +352,9 @@ export const bodyRows = (
   const shared = STATUS_SHARES[state.status];
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
+    if (figure === WAITING && waitedOnName !== undefined)
+      return [{ label: "waits on", value: formatWaitedOnName(waitedOnName) }];
+
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
 

@@ -252,16 +252,16 @@
   /*
    * ── The status ramp ──────────────────────────────────────────
    *
-   * Five tokens for the six positions the solver assigns: `queueing` paints
-   * with `--warning`, the chrome's amber. They had
+   * Five tokens for the six positions the solver assigns: a full pool refuses as
+   * a shedding node does, so `queueing` paints with `--status-shedding`. They had
    * no CSS token at all except `queueing`, which is why the frame imported the
    * CANVAS palette to colour a word and converted it inline -- and why
    * `blast-radius` collapsed four of these into one `--destructive`, since that
    * was the only red a class could reach.
    *
-   * Three of the six ARE the chrome's colours rather than approximations of
-   * them: a saturated node and a destructive control are one red, an amber node
-   * and a warning are one amber, an idle node and a muted label are one grey.
+   * Two of them ARE the chrome's colours rather than approximations of them: a
+   * saturated node and a destructive control are one red, and an idle node and a
+   * muted label are one grey.
    */
   --status-idle: var(--muted-foreground);
   --status-healthy: #34d399;

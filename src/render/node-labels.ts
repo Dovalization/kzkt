@@ -207,26 +207,14 @@ export const renderLabels = (
       everyText(labels).forEach((text) => {
         text.visible = false;
       });
-      place(
-        labels.name,
-        nameAnchor(position),
-        renderable.label ?? renderable.component?.name ?? renderable.id,
-      );
+      place(labels.name, nameAnchor(position), getNodeName(renderable));
       return;
     }
 
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsise machinery this replaced existed only because the name had to stop short
     // of the count, and the count is not up here any more.
-    // The node's own name wins over its component's: without it every
-    // `traffic.client` on a board reads "Client", and a design with a mobile
-    // and a web front door cannot be told apart. The id is the last resort, for
-    // a node naming a component the registry does not have.
-    place(
-      labels.name,
-      nameAnchor(position),
-      renderable.label ?? renderable.component?.name ?? renderable.id,
-    );
+    place(labels.name, nameAnchor(position), getNodeName(renderable));
 
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
@@ -273,6 +261,7 @@ export const renderLabels = (
       state,
       renderable.component?.archetype,
       renderable.component?.capacity.shedAbove,
+      renderable.waitedOn && getNodeName(renderable.waitedOn),
     );
 
     /*
@@ -318,6 +307,14 @@ export const renderLabels = (
     });
   });
 };
+
+/**
+ * The node's own name, else its component's, else its id. Its own name wins: without it a
+ * board with a mobile and a web client reads "Client" twice. The id is the last resort,
+ * for a node naming a component the registry does not have.
+ */
+export const getNodeName = (node: Pick<RenderableNode, "id" | "label" | "component">): string =>
+  node.label ?? node.component?.name ?? node.id;
 
 /** Every pooled `Text`, for adding and destroying them as one set. */
 const everyText = (labels: NodeLabels): Text[] => [

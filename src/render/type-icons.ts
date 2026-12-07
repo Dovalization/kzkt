@@ -427,6 +427,8 @@ export const FIGURE_ICON: Record<string, IconNode> = {
   // as another rate.
   held: Plug2 as IconNode,
   waiting: Clock as IconNode,
+  // The row that takes `waiting`'s place on a full pool, so it keeps the same mark.
+  "waits on": Clock as IconNode,
   "hit rate": Target as IconNode,
   skew: Scale as IconNode,
   errors: X as IconNode,

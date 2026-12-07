@@ -113,7 +113,7 @@ const BADGE_LEVELS: readonly BadgeLevel[] = ["down", "lost", "refused", "waiting
 const STATUS_MEANING: Record<keyof typeof STATUS_COLOUR, string> = {
   idle: "nothing arriving",
   healthy: "keeping up",
-  queueing: "requests waiting",
+  queueing: "pool full, requests refused",
   shedding: "requests refused",
   saturated: "requests lost",
   down: "not a worse busy",

@@ -1,10 +1,4 @@
-import {
-  ERROR_FLOOR,
-  formatErrorRate,
-  formatRps,
-  isFailing,
-  shedFraction,
-} from "@/shared/lib/format";
+import { ERROR_FLOOR, formatErrorRate, isFailing, shedFraction } from "@/shared/lib/format";
 
 import { type CardRow, FAULT_MARKS, formatIfAbove } from "./node-figures";
 
@@ -25,35 +19,11 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * thing the renderer inferred from a label.
  */
 
-/**
- * The figure that used to be a separate `shed`/`queued` mark, now carried on the
- * status badge itself.
- *
- * Both were dropped as marks of their own because neither was a second fact: `shed` is
- * already folded into `errorRate` — `combineFailures(baseErrorRate, shedRate)` in
- * `solver/edge.ts` — and `queued` overlaps `queueing`'s own `inFlightRatio >= 1` trigger,
- * the exact point `queueDepth` turns positive. The number was real, just doubling a
- * word that already said it; putting it ON that word rather than beside it keeps the
- * number without the second badge.
- *
- * That pairing was broken between this being written and 2026-09-01, and nothing here
- * had to change to repair it. `toStatus` also fired `queueing` on `utilisation >= 0.7`,
- * a branch with no accept queue behind it, so the badge drew the word with no number
- * under it — and `STATUS_MEANING` had gone on saying "throughput still has room", which
- * is the opposite of what that branch fired on. The copy was right and the solver was
- * wrong; the branch is gone. scope-simulation-audit N6.
- *
- * A source never reaches either status — `toStatus` returns `healthy` for any node
- * with no capacity before it can check `queueing` or `shedding` — so this needs no
- * archetype guard against `toQueueDepth`'s in-flight-count wart; the status it would
- * attach to cannot occur.
- */
-const statusReading = (state: NodeState): string | undefined => {
-  if (state.status === "shedding")
-    return formatIfAbove(shedFraction(state), ERROR_FLOOR, formatErrorRate);
-  if (state.status === "queueing") return formatIfAbove(state.queueDepth, 1, formatRps);
-  return undefined;
-};
+/** A full pool refuses what does not fit, as a shedding node does, so both show the share refused. */
+const statusReading = (state: NodeState): string | undefined =>
+  state.status === "shedding" || state.status === "queueing"
+    ? formatIfAbove(shedFraction(state), ERROR_FLOOR, formatErrorRate)
+    : undefined;
 
 /**
  * The status, for the status badge row. It is no longer a body ROW.
@@ -169,7 +139,7 @@ const LEVEL_BY_STATUS: Record<NodeStatus, BadgeLevel> = {
   down: "down",
   saturated: "lost",
   shedding: "refused",
-  queueing: "waiting",
+  queueing: "refused",
   idle: "quiet",
   healthy: "quiet",
 };
@@ -284,7 +254,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   idle: "No traffic reaches this node, so nothing here is being exercised.",
   healthy: "Inside every limit it declares.",
   queueing:
-    "Work is waiting. In-flight requests exceed this node's concurrency, so latency grows even though the node has spare capacity.",
+    "Every thread is busy or waiting on a call, so it refuses the requests that do not fit. The card names the node its threads wait on.",
   shedding: "Past its shedAbove threshold, so it is refusing some requests to protect the rest.",
   saturated: "Offered more than it can serve. Latency has plateaued and what grows now is loss.",
   down: "No replicas, so nothing here can serve at all.",
@@ -320,7 +290,7 @@ const statusWord = (state: NodeState): string =>
 const STATUS_WORD: Record<NodeStatus, string> = {
   idle: "no traffic",
   healthy: "healthy",
-  queueing: "queueing",
+  queueing: "pool exhausted",
   shedding: "shedding",
   saturated: "saturated",
   down: "down",
