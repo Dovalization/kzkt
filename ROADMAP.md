@@ -177,19 +177,36 @@ decomposition of phases 19 to 43.
        figure, and no figure moves. The figure states that it assumes clients that do not wait for
        an answer.
      - The number pass also fixes how a caller waits. A call that a share of the requests makes
-       is a share (T1, T4), and calls in sequence add (T5). The import writes the share in the
+       is a share (T1, T4), and calls in sequence add (T5). Calls in parallel wait for the
+       longest call of each request (`MODEL.md` §8, item 20). The import writes the share in the
        same pass, so the board never shows a median that is too low.
      - A chain keeps adding the quantiles of its nodes, and `MODEL.md` states it (T6).
      - The stop rule of the solve holds a slow loop until it settles (T8).
      - The referee of Phase 57.5 gives each sign-off its error, beside the figures before and after.
-  6. **Phase 55 — the board keeps up** (L). Cached routes, dashes with no new geometry, and a pan
+     - Phase 56.5 comes between the two passes. The number pass starts when it closes.
+  6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
+     a method to validate the model.)_ No real system is available to check the model against.
+     So the phase checks it in each way that needs none. Stage 1 landed with step 2 of Phase 56.
+     This phase holds:
+     - The method, written down. `MODEL.md` gives each kind of figure its strongest check, and
+       the level of agreement that each check claims. The claim of a single-digit error then
+       cites it.
+     - Relations that hold with no right answer, across the whole solver, on the designs of
+       `tests/bench/designs.ts`. No new dependency.
+     - Erlang-C against the referee, with nothing else between them.
+     - Clients in the referee that wait for an answer, to size the error of clients that do not.
+     - The test of the Alibaba traces that the own time of a request does not change with its
+       count of calls. Its download of 213 MB needs a new approval.
+     - A list of the patterns that real systems show, from the Alibaba traces, the summary data
+       of Meta (ATC '23) and incident reports.
+  7. **Phase 55 — the board keeps up** (L). Cached routes, dashes with no new geometry, and a pan
      that moves the world. The target is 250 nodes on a typical laptop.
-  7. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
+  8. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
      objectives and accepted risks in the design file.
-  8. **Phase 59 — the first hour** (M). The palette, the zoom and the request types that a first
+  9. **Phase 59 — the first hour** (M). The palette, the zoom and the request types that a first
      user finds with no help.
-  9. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design with
-     no layout opens readable.
+  10. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design
+      with no layout opens readable.
 
 - **Phase 61 — one name for each thing** (L). _(**Scoped and agreed 2026-12-07**,
   `docs/evidence/scope-vocabulary.md`.)_ The solver has two names or more for one thing in 12
@@ -271,6 +288,14 @@ are not mistaken for oversights.
   next. A backtest fits a design to a capture at one load, predicts a second load, and publishes
   the error. Each has a trigger and no date. The range is ready when the number pass of Phase 56
   has landed. The backtest is ready when a second capture of a real system exists.
+
+  Stage 3 of the method of Phase 56.5 joins it. It takes the inputs and their ranges from the
+  Alibaba traces. It also searches for published measurements that state each input, for a fixed
+  time.
+
+- **The copy of the inspector, read as a whole** _(raised 2026-12-07)_. The headings "Why" and
+  "Why it serves less" came one at a time. The product owner wants to read the words of the
+  whole inspector again, and possibly to group its panels.
 
 - ~~**`diffDesigns` is blind to `setTitle`.**~~ — **fixed 2026-08-19.** Renaming a design
   produced an empty diff, so the panel printed "this is the same design" — the one answer
