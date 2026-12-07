@@ -15,7 +15,7 @@ const CHANGE_MARK: Record<ChangeKind, string> = {
 
 const CHANGE_TONE: Record<ChangeKind, string> = {
   added: "text-status-healthy",
-  modified: "text-status-queueing",
+  modified: "text-warning",
   deleted: "text-destructive",
 };
 

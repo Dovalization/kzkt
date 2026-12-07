@@ -172,10 +172,7 @@ function IssueCounts() {
         className={cn("size-3.5", errors > 0 && TEXT_TONE["status-saturated"])}
       />
       {errors}
-      <TriangleAlert
-        aria-hidden
-        className={cn("ml-1 size-3.5", others > 0 && TEXT_TONE["status-queueing"])}
-      />
+      <TriangleAlert aria-hidden className={cn("ml-1 size-3.5", others > 0 && TEXT_TONE.warning)} />
       {others}
     </StatusItem>
   );

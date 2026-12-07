@@ -47,7 +47,7 @@ import type { Severity } from "kzkt/registry/rule";
 export type Tone =
   | "status-idle"
   | "status-healthy"
-  | "status-queueing"
+  | "warning"
   | "status-shedding"
   | "status-saturated"
   | "status-down";
@@ -55,7 +55,7 @@ export type Tone =
 export const TEXT_TONE: Record<Tone, string> = {
   "status-idle": "text-status-idle",
   "status-healthy": "text-status-healthy",
-  "status-queueing": "text-status-queueing",
+  warning: "text-warning",
   "status-shedding": "text-status-shedding",
   "status-saturated": "text-status-saturated",
   "status-down": "text-status-down",
@@ -64,7 +64,7 @@ export const TEXT_TONE: Record<Tone, string> = {
 export const BACKGROUND_TONE: Record<Tone, string> = {
   "status-idle": "bg-status-idle",
   "status-healthy": "bg-status-healthy",
-  "status-queueing": "bg-status-queueing",
+  warning: "bg-warning",
   "status-shedding": "bg-status-shedding",
   "status-saturated": "bg-status-saturated",
   "status-down": "bg-status-down",
@@ -73,7 +73,7 @@ export const BACKGROUND_TONE: Record<Tone, string> = {
 export const BORDER_TONE: Record<Tone, string> = {
   "status-idle": "border-status-idle",
   "status-healthy": "border-status-healthy",
-  "status-queueing": "border-status-queueing",
+  warning: "border-warning",
   "status-shedding": "border-status-shedding",
   "status-saturated": "border-status-saturated",
   "status-down": "border-status-down",
@@ -88,7 +88,7 @@ export const BORDER_TONE: Record<Tone, string> = {
 export const RING_TONE: Record<Tone, string> = {
   "status-idle": "ring-status-idle",
   "status-healthy": "ring-status-healthy",
-  "status-queueing": "ring-status-queueing",
+  warning: "ring-warning",
   "status-shedding": "ring-status-shedding",
   "status-saturated": "ring-status-saturated",
   "status-down": "ring-status-down",
@@ -138,7 +138,7 @@ export const STATUS_COLOUR = {
    */
   idle: "status-idle",
   healthy: "status-healthy",
-  queueing: "status-queueing",
+  queueing: "warning",
   shedding: "status-shedding",
   saturated: "status-saturated",
   down: "status-down",
@@ -194,8 +194,8 @@ export const CATEGORY_COLOUR = {
  * line underneath — the same salience argument that moved amplification's
  * opacity onto its own ramp.
  *
- * Taken from `STATUS_COLOUR` rather than invented, so an amber node and an amber
- * track are one colour. There is no neutral: a track is drawn only when traffic
+ * Its red is the saturated node's red, and its amber is the chrome's `--warning`,
+ * the amber of a warn finding. There is no neutral: a track is drawn only when traffic
  * is moving on it, so "nothing flowing" is already "no track".
  */
 /**
@@ -216,7 +216,7 @@ export const isQuietStatus = (status: NodeStatus): boolean =>
 
 export const TRACK_COLOUR = {
   healthy: STATUS_COLOUR.healthy,
-  degraded: STATUS_COLOUR.queueing,
+  degraded: "warning",
   failing: STATUS_COLOUR.saturated,
 } as const satisfies Record<string, Tone>;
 
@@ -244,7 +244,7 @@ export const TRACK_COLOUR = {
  */
 export const SEVERITY_COLOUR: Record<Severity, Tone> = {
   error: STATUS_COLOUR.saturated,
-  warn: STATUS_COLOUR.queueing,
+  warn: "warning",
   info: STATUS_COLOUR.idle,
 };
 
@@ -271,6 +271,6 @@ export const BADGE_LEVEL_COLOUR: Record<BadgeLevel, Tone> = {
   down: STATUS_COLOUR.down,
   lost: STATUS_COLOUR.saturated,
   refused: STATUS_COLOUR.shedding,
-  waiting: STATUS_COLOUR.queueing,
+  waiting: "warning",
   quiet: STATUS_COLOUR.idle,
 };

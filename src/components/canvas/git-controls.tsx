@@ -129,9 +129,9 @@ const refusedBecause = (
 const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   saved: "status-idle",
   uncommitted: undefined,
-  unpushed: "status-queueing",
+  unpushed: "warning",
   pushing: undefined,
-  behind: "status-queueing",
+  behind: "warning",
   conflicted: "status-saturated",
   unreachable: "status-saturated",
   absent: "status-saturated",
@@ -536,9 +536,7 @@ function GitSummary({
                   by the time it matters — so it takes the tone only once there
                   is something here that exists nowhere else. ADR-007
                 */
-                unpushed > 0 || changes.length > 0
-                  ? TEXT_TONE["status-queueing"]
-                  : "text-muted-foreground",
+                unpushed > 0 || changes.length > 0 ? TEXT_TONE.warning : "text-muted-foreground",
               )}
             >
               <HardDrive aria-hidden className="size-3.5" />
@@ -923,7 +921,7 @@ export function SyncItem() {
 
   return (
     <StatusItem
-      className={cn("gap-0.5", unpushed > 0 && TEXT_TONE["status-queueing"])}
+      className={cn("gap-0.5", unpushed > 0 && TEXT_TONE.warning)}
       onClick={onSync}
       aria-label={isSyncing ? "Syncing…" : label}
       title={isSyncing ? "Syncing…" : label}

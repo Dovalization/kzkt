@@ -183,7 +183,7 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
           }}
           className={cn(
             "pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border focus-ring",
-            BORDER_TONE[STATUS_COLOUR.queueing],
+            BORDER_TONE.warning,
           )}
         />
       )}

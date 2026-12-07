@@ -67,7 +67,7 @@ export const Kinds: Story = {
           <WeaveSwatch />
           <span className="text-sm">Healthy</span>
         </div>
-        <div className="flex items-center gap-3 text-status-queueing">
+        <div className="flex items-center gap-3 text-warning">
           <WeaveSwatch />
           <span className="text-sm">Degraded</span>
         </div>

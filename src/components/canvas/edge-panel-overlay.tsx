@@ -320,7 +320,7 @@ function Declaration({ rows }: { rows: EdgeDeclarationRow[] }) {
 const TONE_RANK: Record<Tone, number> = {
   "status-idle": 0,
   "status-healthy": 0,
-  "status-queueing": 2,
+  warning: 2,
   "status-shedding": 3,
   "status-saturated": 4,
   "status-down": 5,

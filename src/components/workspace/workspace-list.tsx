@@ -215,9 +215,7 @@ export function RepositoryRow({ repository, onForget, workspaceId, href }: Repos
       badges={
         <>
           {unpushed > 0 && (
-            <span
-              className={`flex items-center gap-1 font-mono text-sm ${TEXT_TONE["status-queueing"]}`}
-            >
+            <span className={`flex items-center gap-1 font-mono text-sm ${TEXT_TONE.warning}`}>
               <ArrowUp aria-hidden className="size-3.5" />
               {unpushed}
             </span>

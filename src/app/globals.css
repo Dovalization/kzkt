@@ -118,10 +118,9 @@
    * since the findings strip landed, which made it the only status colour in
    * the app not coming from a token.
    *
-   * A warning in the sidebar and an amber node on the board are one colour
-   * rather than two approximations of one: `--status-queueing` reads from here.
-   * The header above defers status colours until "there is a solver to drive
-   * them" — there is now.
+   * A warning in the sidebar, a warn finding and a degraded track are one
+   * colour rather than approximations of one. The header above defers status
+   * colours until "there is a solver to drive them" — there is now.
    */
   --warning: #fbbf24;
   --warning-foreground: var(--background);
@@ -253,7 +252,8 @@
   /*
    * ── The status ramp ──────────────────────────────────────────
    *
-   * Six positions the solver assigns and both halves of the app read. They had
+   * Five tokens for the six positions the solver assigns: `queueing` paints
+   * with `--warning`, the chrome's amber. They had
    * no CSS token at all except `queueing`, which is why the frame imported the
    * CANVAS palette to colour a word and converted it inline -- and why
    * `blast-radius` collapsed four of these into one `--destructive`, since that
@@ -265,7 +265,6 @@
    */
   --status-idle: var(--muted-foreground);
   --status-healthy: #34d399;
-  --status-queueing: var(--warning);
   --status-shedding: #fb923c;
   --status-saturated: var(--destructive);
   --status-down: #8b5cf6;
@@ -346,7 +345,6 @@
    */
   --color-status-idle: var(--status-idle);
   --color-status-healthy: var(--status-healthy);
-  --color-status-queueing: var(--status-queueing);
   --color-status-shedding: var(--status-shedding);
   --color-status-saturated: var(--status-saturated);
   --color-status-down: var(--status-down);
