@@ -6,10 +6,8 @@
  * who has not signed in.
  *
  * The next one is already decided and unbuilt: a share link has to work for a
- * recipient with no account, because decoding a `ShareBundle` is a pure
- * client-side operation with no database read — viewing is public and FORKING
- * is the action that needs a session (`CLAUDE.md`, resolved 2026-08-07).
- * Marketing and docs pages would join it.
+ * recipient with no account — viewing is public and FORKING is the action that
+ * needs a session (ADR-026). Marketing and docs pages would join it.
  *
  * So this is a list that grows, and the rule it encodes is not "two special
  * cases" — it is **the app's own work needs an account; describing that work
