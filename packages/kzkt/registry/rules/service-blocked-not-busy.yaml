@@ -4,32 +4,30 @@ severity: warn
 title: Blocked, not busy
 
 message: >-
-  This node has throughput to spare, but its workers are all waiting on calls
-  downstream. It is blocked, not busy.
+  Each thread of this node waits on a call, so it refuses requests while it
+  has spare capacity. It is blocked, not busy.
 
 explain: >-
-  This node has throughput to spare, but every worker holds a synchronous
-  call open downstream. It runs out of concurrency long before capacity.
+  This node has spare capacity, but each of its threads holds a synchronous
+  call open. Its thread pool is full before its capacity is, and it refuses the
+  requests that do not fit.
 
-  The number to read is not this node's usage. It is what this node waits on.
+  Do not read the utilisation of this node. Read the node it waits on, which
+  its card names.
 
-  While the node it calls has room, more workers help: add replicas, or raise
-  Concurrency per replica. When the node it calls is saturated, give that node
-  room first, because more workers only queue behind it.
+  While that node has room, more threads help: add replicas, or let each
+  replica hold more requests at the same time. When that node is at its
+  capacity, give it room first, because more threads only wait behind it.
 
-# `toStatus` marks a node `queueing` on `inFlightRatio >= 1` and nothing else
-# now, so the status alone already IS the concurrency-bound case — the job the
-# old `utilisation < 0.5` was doing. What the bound still has to do is keep the
-# MESSAGE true: "not busy" is a lie about a node that is blocked AND at 89% of
-# its own ceiling, where both constraints are nearly binding.
+# `toStatus` marks a node `queueing` on `inFlightRatio >= 1` and nothing else,
+# so the status alone IS the case of a full thread pool. The bound keeps the
+# MESSAGE true: "not busy" is false about a node at 89% of its capacity.
 #
-# So it is a claim about throughput headroom rather than a margin below an
-# ambiguity line, and 0.5 was too tight for the claim it was making. This rule
-# had never fired on a shipped scenario: every genuinely blocked node in the
-# corpus sits between 57% and 67%, inside the old margin. At 0.7 it fires on
-# `checkout`'s orders, `feed`'s feed and `ingest`'s ingest — blocked, with a
-# third of their throughput unused, and saying nothing until now.
-# scope-simulation-audit N6.
+# Measured on 2026-12-07, after the thread-pool ceiling: on the shipped starters
+# from 1x to 16x, the rule fires on 17 of the 18 full pools, at a utilisation
+# from 0.19 to 0.70. The one it misses is `region.split`'s gateway at 8x, at
+# 0.80, which is busy as well as blocked.
+#
 # `archetype: [service, proxy]` because both model bounded `concurrency` the
 # same way — a proxy holding synchronous calls open exhibits the identical
 # symptom a service does. This rule shipped in Phase 3 against `service`
