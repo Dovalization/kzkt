@@ -388,7 +388,7 @@ describe("the timeline scenario's starter", () => {
    * together, `ingest` fails its error budget at 2x. Here the delivery fleet is
    * over its ceiling from 2x and both objectives report met until 3x, so a
    * user watching the header has a full octave of a system that is fine and
-   * is not. scope-competitor-replication §6.
+   * is not.
    */
   it("arrives with the fan-out already declared, and nothing wrong yet", () => {
     // The premise has to be in the starter: a user cannot notice a consumer

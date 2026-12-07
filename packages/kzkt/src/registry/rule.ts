@@ -126,7 +126,6 @@ export const NodePredicate = z.object({
      * anything behind it can. Measured: with a fixed app tier in front of it a
      * `storage.sql` never passes 71% at any load; with the same tier
      * autoscaling it reaches 500%.
-     * scope-competitor-replication §2.
      */
     autoscales: z.boolean().optional(),
 

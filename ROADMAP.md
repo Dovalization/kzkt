@@ -610,8 +610,6 @@ are not mistaken for oversights.
   - `SECURITY.md` does not exist, and the git proxy is "a security surface" (ADR-030).
   - Each commit names the author's personal email, and that email becomes public with the
     history.
-  - If any code came from `another project`, the permission to use it must be in
-    writing first.
   - The screenshots in `docs/evidence/` must hold nothing private.
   - No workflow uses `pull_request_target`, so no secret reaches a pull request from a fork.
 

@@ -4,18 +4,18 @@ import process from "node:process";
 import ts from "typescript";
 
 /**
- * The project-specific style checker, ported from arch-type.
+ * The project-specific style checker, ported from an earlier project.
  *
  * It covers the rules in `code-style.md` that are too semantic for stock
  * ESLint — shapes and conventions rather than syntax. ESLint keeps everything
  * it can already express: import boundaries, no `let`, no `any`, no non-null
  * assertions, type-only imports, import order.
  *
- * arch-type's `CT` family (badge and module catalogs) has no analogue here and
- * was dropped rather than carried as dead code. `BD` was rewritten: arch-type
- * fenced Studio and Supabase, whereas the boundary that matters here is the
- * server/client one that ESLint structurally cannot see, because it depends on
- * whether a file carries a `"use client"` directive.
+ * The earlier project's `CT` family (badge and module catalogs) has no analogue
+ * here and was dropped rather than carried as dead code. `BD` was rewritten: the
+ * original fenced Studio and Supabase, whereas the boundary that matters here is
+ * the server/client one that ESLint structurally cannot see, because it depends
+ * on whether a file carries a `"use client"` directive.
  *
  * ---
  *
@@ -1487,7 +1487,7 @@ function accessibilityFindings(file: SourceFile): Finding[] {
 }
 
 /**
- * arch-type pinned this to two known files. Generalised here: any module that
+ * The earlier project pinned this to two known files. Generalised here: any module that
  * imports a `.json` file has taken in data the type system will happily lie
  * about — `resolveJsonModule` infers a structure from today's file contents and
  * asserts it as truth. Zod at that boundary is the only thing that makes the

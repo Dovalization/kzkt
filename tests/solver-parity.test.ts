@@ -57,7 +57,6 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * instance is under twice a plain one of the same size rather than three times,
  * and managed Redis costs MORE than the app server whose reads it absorbs
  * rather than less, because what is being rented is memory.
- * scope-competitor-replication §9
  *
  * **The corpus retune (2026-09-03): `storage.sql` declares a write at twice a
  * read, and `checkout.fan-out`'s mix flips to 35% orders. Nothing here moved**
