@@ -77,13 +77,15 @@ edge            a connection, and where the failure model lives
 group           a typed grouping — deployment, trust zone, ownership, logical
 design          the document: nodes, edges, groups
 scene           a screen you are on — the menu, a scenario, a design
-workload        rps and traffic segments, deliberately not part of the design
-traffic segment read, write, batch, analytics — an open set
+workload        rps and request classes, deliberately not part of the design
+request class   read, write, batch, analytics — an open set
 solve           the pure function from design to result
 finding         something the solver or a rule noticed
 derivation      the equation behind a number, emitted per node
 scenario        a problem statement with a workload and SLOs
 ```
+
+`docs/reference/GLOSSARY.md` is the authority for a term. Its rules say how a name holds a unit, a kind and a statistic. Where this list and the glossary differ, the glossary is correct.
 
 `component` means a `ComponentDefinition`, never a React component — say "React component" when that is what is meant, because this file is full of both.
 
@@ -153,23 +155,7 @@ toDesignDocument(design)   fromDesignDocument(doc)   // ✓ leads: a conversion 
 capacityFrom(spec)         reasonFor(outcome)        // ✗ trails: promises a noun, names none
 ```
 
-So, by what the function is:
-
-| Kind                         | Shape                     | Example                                                 |
-| ---------------------------- | ------------------------- | ------------------------------------------------------- |
-| **Conversion** — X becomes Y | preposition LEADS         | `toCapacity(spec)`, `fromDesignDocument(doc)`           |
-| **Projection** — a part of X | no preposition            | `nodeLayer(node)`, `endpoints(connection)`              |
-| **Query that does I/O**      | verb LEADS                | `readCommits(…)`, `openRepository(…)`, `listChanges(…)` |
-| **Predicate**                | `is`/`has`/`can`/`should` | `hasUnpushedCommits`                                    |
-
-The verb on an I/O query is not decoration: it frees the plain noun for the caller's
-variable, which a bare noun does not. `const commits = await commits(…)` cannot be written,
-and renaming the query moves that collision rather than removing it — `log` became `commits`
-and `commit` immediately had to write `const pending = await changes(…)` instead.
-
-**Pure geometry keeps its bare nouns** — `nodeBounds(node)`, `portAnchors(node)`. They
-collide by the same test and callers almost never want the noun as a variable, so the cost
-is theoretical where the I/O cost is real.
+So a conversion leads with `to` or `from`, and each other function leads with a verb. The next section gives the verbs.
 
 **Universal abbreviations are HTTP, API, URL, id, `Props`, `Ref` and `Config`** — the last
 three settled as either React's own vocabulary or near-universal. Everything else is spelled
@@ -194,6 +180,44 @@ keeps**, which is why the omissions were measured rather than guessed.
 
 The rest is a review question, and the reason this section exists is that asking it late
 costs a rename every time.
+
+### Lead With A Verb
+
+**Each function name starts with a verb, and each verb in the table has one meaning.** The product owner decided this on 2026-12-07, for Phase 61. A verb leaves the plain noun free for the caller's variable:
+
+```ts
+// ✗ The function takes the noun, so the caller writes a vaguer name.
+const wait = poolWaitMs(threads, workRps, meanHoldMs);
+
+// ✓ The caller keeps the noun.
+const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTimeMeanMs);
+```
+
+| Verb                         | Meaning                                                                                                 | Example                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `compute`                    | A figure from its inputs, with no I/O                                                                   | `computePoolWaitMeanMs(…)`, `computeNodeBounds(position)` |
+| `get`                        | A part of a value that is already there, with no I/O and no arithmetic                                  | `getNodeLayer(node)`                                      |
+| `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`                  |
+| `build`                      | A new plain value. The same inputs give an equal value                                                  | `buildDesignIndex(…)`, `buildDefaultWorkload(…)`          |
+| `parse`                      | Serialised text to a typed value                                                                        | `parseDesignText(…)`                                      |
+| `format`                     | One value to a string for the screen                                                                    | `formatRps(…)`                                            |
+| `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                                          |
+| `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`                    |
+| `fetch`                      | The network                                                                                             | `fetchRemote(…)`                                          |
+| `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`             |
+| `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                                      |
+| `use`                        | A React hook                                                                                            | `useHeadroom()`                                           |
+| `handle`                     | A local event adapter                                                                                   | `handleSelect`                                            |
+
+**`create` and `build` differ in what comes back.** Call the function twice with the same inputs. Two equal values mean `build`. Two separate things, such as two stores, two branches or two clients, mean `create`. So `create` makes a thing that lives on after the call: state that changes, a resource to release, or a record that lasts. The product owner decided this on 2026-12-07.
+
+**Other verbs name a domain operation, and stay:** `solve`, `snap`, `merge`, `resolve`, `forget`. A verb that the table gives a meaning has no other meaning. `writeServiceRatio` computes a ratio for writes, and it reads as a write to storage.
+
+**A boundary keeps the verbs of its library:** the POSIX names in `filesystem.ts`, and the names of `isomorphic-git`.
+
+**This reverses "pure geometry keeps its bare nouns"**, settled on 2026-08-25. That rule found the collision with the caller's variable only theoretical outside I/O. The solver showed that it is real: `const wait = poolWaitMs(…)`.
+
+**When it applies.** A new file follows this section. A change inside an existing file follows the pattern of that file until Phase 61 renames it. The check of Phase 61 step 3 lists each name that breaks the rule on the day that it lands. The list only gets shorter: a rename takes a name off it, and no change adds one.
 
 ### Match Case To Layer
 
@@ -273,6 +297,19 @@ Two shapes were tried and rejected, and the reasoning is the useful part. **Leng
 
 Enforcement: Test/script-enforced, `CS015`.
 
+### Split A Function That A Boolean Switches
+
+**A boolean parameter that chooses between two formulas makes two functions.** The product owner decided this on 2026-12-07, for Phase 61.
+
+```ts
+// Two latencies behind one flag: one for a full node, one for a node that is not full.
+nodeLatencyMs(serviceMs, congestion, drainMs, isFull, poolWait);
+```
+
+Each caller knows which latency it wants, so it calls that function by its name. A boolean that is data, as `isMeasured` is on a record, or that a function only passes on, is not a flag.
+
+Enforcement: review, until the check of Phase 61 step 3.
+
 ### Name Complex Conditions
 
 Name complex booleans before JSX or branching.
@@ -282,6 +319,8 @@ const shouldShowPrescription = step === "diagnosis" && diagnosisCorrect;
 ```
 
 Avoid placing multi-clause conditions directly in JSX.
+
+The rule covers JSX and each branch, in each file. PR004 checks only JSX today, at three terms or more. Phase 61 step 3 widens it to each `if`, `while` and ternary in each file, and puts the 62 conditions that break it today on its legacy list. A `return` stays out, because the name of its function names the condition.
 
 ## TypeScript
 
@@ -1154,14 +1193,14 @@ Non-essential or looping animation should be subtle and compatible with reduced-
 
 Name domain rules, thresholds, timers, delays, cache durations, retry counts, and external limits as constants.
 
-Unit-bearing constants must include the unit:
+Unit-bearing constants must include the unit. Each other number, constants included, ends in its kind: `docs/reference/GLOSSARY.md`, "A number states its unit or its kind".
 
 ```txt
 AUTO_DISMISS_MS
 TAGLINE_INTERVAL_MS
 REVEAL_DURATION_SECONDS
 MAX_UPLOAD_BYTES
-RESULT_LIMIT
+MAX_RESULT_COUNT
 OPACITY_PERCENT
 ```
 
@@ -1455,10 +1494,13 @@ Do not imply a rule is automated when it is only a review preference.
 | Magic timer/threshold literals       | Test/script-enforced | `CS009`                            |
 | Extensible branch registries         | Test/script-enforced | `CS010`                            |
 | React state/effect ergonomics        | Test/script-enforced | `ST002`, `ST003`, `ST004`          |
+| A verb at the start of each function | Review               | Phase 61 step 3 adds a check       |
+| A unit or a kind on each number      | Review               | Phase 61 step 3 adds a check       |
+| No boolean that switches a formula   | Review               | Phase 61 step 3 adds a check       |
 
 ### Code-Style Rule Catalog
 
-`pnpm check:style-rules` is the project-specific Oracle-style checker. It covers rules that are too semantic for stock ESLint:
+`pnpm check:style-rules` is the project-specific style checker. It covers rules that are too semantic for stock ESLint:
 
 | Family | Scope                                                                                                                 |
 | ------ | --------------------------------------------------------------------------------------------------------------------- |
