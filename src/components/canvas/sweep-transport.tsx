@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { HeadroomMarks, useBreakingPoints } from "./headroom";
+import { HeadroomMarks, useLadderReading } from "./headroom";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 
@@ -37,12 +37,15 @@ export function SweepTransport() {
 
   // By the time a ramp is running somebody has asked, so computing the marks
   // here volunteers nothing that was not already on screen.
-  const points = useBreakingPoints(sweep !== undefined);
+  const reading = useLadderReading(sweep !== undefined);
 
   if (!sweep) return null;
 
   const { stopSweep, restartSweep, setSweepLoop } = interaction.getState();
   const progress = Math.min(1, Math.max(0, trafficFactor / sweep.to));
+  const markedPoints = reading?.points ?? [];
+  const recoversUpTo = reading?.recoversUpTo;
+  const hasMarks = markedPoints.length > 0 || recoversUpTo !== undefined;
   const loopLabel = sweep.loop ? "Stop looping" : "Loop the sweep";
   /*
    * Always two decimals, and never trimmed. The slider moves in quarters, so
@@ -115,7 +118,9 @@ export function SweepTransport() {
           marks — so the fill crossing one is the moment the board changes. */}
       <div className="relative h-1 min-w-24 flex-1 rounded-full bg-border">
         <div className="h-full rounded-full bg-primary" style={fill} />
-        {points && points.length > 0 && <HeadroomMarks points={points} max={sweep.to} />}
+        {hasMarks && (
+          <HeadroomMarks points={markedPoints} recoversUpTo={recoversUpTo} max={sweep.to} />
+        )}
       </div>
 
       {/* The multiplier alone, as a badge — it is the one thing on this row

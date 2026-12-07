@@ -5,6 +5,7 @@ import {
   breakingPoints,
   breakingPointsAlongLadder,
   highestHoldingRate,
+  readLadder,
   TRAFFIC_LADDER,
   TRAFFIC_STEP,
 } from "kzkt/simulation/traffic-sweep";
@@ -231,6 +232,55 @@ describe("breakingPointsAlongLadder", () => {
       const rung = onRungs.find((each) => each.nodeId === point.nodeId);
       expect(point.atTrafficFactor).toBeLessThanOrEqual(rung?.atTrafficFactor ?? Infinity);
     });
+  });
+});
+
+describe("readLadder", () => {
+  /**
+   * The design of T7: three attempts of 40 ms into one SQL Store. From a storm,
+   * each call uses its three attempts and the store stays above its rate from
+   * 1,500 rps. From the calm start, the store holds to 3,500 rps.
+   */
+  const stall = (retry: Edge["retry"]): Design =>
+    design(
+      [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 4 },
+        { id: "db", component: "storage.sql", replicas: 1 },
+      ],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { timeoutMs: 40, retry })],
+    );
+  const read = (subject: Design) =>
+    readLadder(
+      {
+        design: subject,
+        workload: { ...createDefaultWorkload("client"), rps: 1000 },
+        registryVersion: "test",
+      },
+      REGISTRY,
+    );
+
+  it("finds the most traffic a retry loop recovers from, below the first break", () => {
+    const { points, recoversUpTo } = read(stall({ attempts: 3 }));
+
+    expect(points[0]?.nodeId).toBe("db");
+    expect(points[0]?.atTrafficFactor).toBe(3.75);
+    expect(recoversUpTo).toBe(1.25);
+  });
+
+  it("says nothing when a retry budget lets the design recover at each level", () => {
+    // T7 again: a budget of 0.1 removes the second state.
+    expect(read(stall({ attempts: 3, budget: 0.1 })).recoversUpTo).toBeUndefined();
+  });
+
+  it("gives the same breaking points as the ladder alone", () => {
+    const input = {
+      design: CHAIN,
+      workload: createDefaultWorkload("client"),
+      registryVersion: "test",
+    };
+
+    expect(readLadder(input, REGISTRY).points).toEqual(breakingPointsAlongLadder(input, REGISTRY));
   });
 });
 

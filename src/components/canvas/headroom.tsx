@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 
 import {
   type BreakingPoint,
-  breakingPointsAlongLadder,
   type LadderInput,
+  type LadderReading,
+  readLadder,
   TRAFFIC_LADDER,
 } from "kzkt/simulation/traffic-sweep";
 
 import { Button } from "@/components/ui/button";
-import { BACKGROUND_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { cn } from "@/shared/utils/cn";
@@ -59,6 +60,8 @@ const SWEEP_HOLD_MS = 900;
 export interface Headroom {
   /** Absent until answered. Empty means nothing gives way anywhere on the ladder. */
   points: BreakingPoint[] | undefined;
+  /** `LadderReading.recoversUpTo`. Absent until answered, and where each level recovers. */
+  recoversUpTo: number | undefined;
   /** Asked and not yet answered is the one state the button has to say something about. */
   hasAsked: boolean;
   ask: () => void;
@@ -99,7 +102,7 @@ interface HeadroomBarProps {
  * a second `hasAsked` in a second component would answer "no" to a question
  * already answered.
  */
-export function useBreakingPoints(enabled: boolean): BreakingPoint[] | undefined {
+export function useLadderReading(enabled: boolean): LadderReading | undefined {
   const { design, workload, registryVersion } = useSolveInput();
 
   /*
@@ -120,7 +123,7 @@ export function useBreakingPoints(enabled: boolean): BreakingPoint[] | undefined
   );
   const { isInline, latest, ask } = useSolveWorker(enabled);
   const inline = useMemo(
-    () => (enabled && isInline ? breakingPointsAlongLadder(input, components) : undefined),
+    () => (enabled && isInline ? readLadder(input, components) : undefined),
     [enabled, isInline, input],
   );
 
@@ -130,14 +133,16 @@ export function useBreakingPoints(enabled: boolean): BreakingPoint[] | undefined
 
   if (!enabled) return undefined;
 
-  return inline ?? (latest?.answer.kind === "ladder" ? latest.answer.points : undefined);
+  return inline ?? (latest?.answer.kind === "ladder" ? latest.answer.reading : undefined);
 }
 
 export function useHeadroom(): Headroom {
   const [hasAsked, setHasAsked] = useState(false);
+  const reading = useLadderReading(hasAsked);
 
   return {
-    points: useBreakingPoints(hasAsked),
+    points: reading?.points,
+    recoversUpTo: reading?.recoversUpTo,
     hasAsked,
     ask: () => {
       setHasAsked(true);
@@ -147,6 +152,7 @@ export function useHeadroom(): Headroom {
 
 interface HeadroomMarksProps {
   points: readonly BreakingPoint[];
+  recoversUpTo: number | undefined;
   /** The slider's own maximum, so a mark lands where the thumb would. */
   max: number;
 }
@@ -159,12 +165,28 @@ interface HeadroomMarksProps {
  * than something asserted. Absolutely positioned over the track, so the range
  * input keeps its own behaviour and nothing here has to reimplement dragging.
  */
-export function HeadroomMarks({ points, max }: HeadroomMarksProps) {
+export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps) {
   const interaction = useInteractionStore();
   const { design } = useSolveInput();
+  const recoveryLabel = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
 
   return (
     <div className="pointer-events-none absolute inset-0">
+      {recoversUpTo !== undefined && recoversUpTo > 0 && (
+        <button
+          type="button"
+          aria-label={recoveryLabel}
+          title={recoveryLabel}
+          style={{ left: `${((recoversUpTo / max) * 100).toString()}%` }}
+          onClick={() => {
+            interaction.getState().setTrafficFactor(recoversUpTo);
+          }}
+          className={cn(
+            "pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border focus-ring",
+            BORDER_TONE[STATUS_COLOUR.queueing],
+          )}
+        />
+      )}
       {points.map((point) => {
         const tone = STATUS_COLOUR[point.status];
         const named = nodeLabel(point.nodeId, design, components);
@@ -206,7 +228,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
   const { design } = useSolveInput();
   const interaction = useInteractionStore();
   const isSweeping = useInteraction((state) => state.sweep !== undefined);
-  const { points } = headroom;
+  const { points, recoversUpTo } = headroom;
   const ceiling = TRAFFIC_LADDER[TRAFFIC_LADDER.length - 1] ?? 1;
 
   if (points === undefined) {
@@ -237,6 +259,8 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
       : holdsTo > 0
         ? `Holds to ${formatFactor(holdsTo)}, gives way at ${formatFactor(firstBreak)}`
         : `Gives way at ${formatFactor(firstBreak)}`;
+  const recovery = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
+  const reading = recovery === undefined ? summary : `${summary}. ${recovery}`;
 
   // A client is a source, never a bottleneck — its own caveat says so — so
   // listing one as holding is a row that could never have said anything else.
@@ -280,7 +304,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground">{summary}</span>
+        <span className="text-sm text-muted-foreground">{reading}</span>
 
         <Button variant="ghost" size="sm" disabled={isSweeping} onClick={play}>
           {isSweeping ? "Running…" : "▶ Play"}
@@ -325,6 +349,8 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
       <p className="text-sm leading-relaxed text-muted-foreground-subtle">
         Turning up user traffic only. A segment with an absolute rate — a nightly batch — holds
         still, here and on the slider.
+        {recovery !== undefined &&
+          " The storm figure assumes clients that keep sending without waiting for an answer."}
       </p>
     </div>
   );
@@ -360,3 +386,8 @@ function HeadroomBar({ label, detail, fraction, tone, value, isQuiet = false }: 
 }
 
 const formatFactor = (factor: number): string => `${factor.toString()}×`;
+
+const recoverySentence = (recoversUpTo: number): string =>
+  recoversUpTo > 0
+    ? `Recovers from a storm up to ${formatFactor(recoversUpTo)}.`
+    : "Does not recover from a storm at any traffic.";

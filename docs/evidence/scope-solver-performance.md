@@ -458,3 +458,37 @@ change, so each result is the same number.
 The corpus gains 2.6 times and the bench gains 10% to 18%. Nothing measured the cause of that
 difference. The first pass found no hotspot on the bench tree, and this cost was in the corpus the
 whole time. A profile is of the design that it ran on.
+
+## A fourth pass, 2026-12-07: what steps 2 and 6 cost
+
+Steps 2 and 6 of Phase 56 landed together. This pass compares the committed solver, which has
+neither step, with the solver that has both. The two trees ran on one machine, one after the
+other, in two interleaved rounds. Each figure is the median of nine passes, after two passes to
+warm up.
+
+| Measure                                   | Without the steps | With the steps |
+| ----------------------------------------- | ----------------- | -------------- |
+| 90 corpus solves                          | 102 ms            | 136 ms         |
+| Rounds in those 90 solves                 | 583               | 284            |
+| 51 nodes, 20 solves                       | 30.2 ms           | 19.8 ms        |
+| 51 nodes, every edge retried, 20 solves   | 60.3 ms           | 52.0 ms        |
+| 251 nodes, 20 solves                      | 170 ms            | 94 ms          |
+| 251 nodes, every edge retried, 20 solves  | 339 ms            | 269 ms         |
+| The headroom ladder of `checkout.fan-out` | 12 ms             | 187 ms         |
+
+**The bench trees got faster, and the cause is the start.** The calm start now begins at the load
+of each first attempt, swept down the graph. A design with no cycle and no full pool then settles
+in one or two rounds, where it took six or seven. No node of a bench tree is full.
+
+**The corpus is a third slower.** It has full pools, and each round runs the ceiling search, which
+walks a full node many times. The rounds fall by half and each round costs more.
+
+**The ladder of `checkout.fan-out` takes 16 times as long.** The storm solves of step 6 add 9 ms,
+and the rest is the search for breaks above 4.25× traffic. A solve at those steps takes 3 to 9 ms,
+and a full pool changes its status at many of them. The ladder runs in its own worker, so the
+board does not wait for it. The headroom panel does. The live solve is not slow: the slowest in
+the corpus, `checkout.fan-out` at 16×, takes 9 ms.
+
+**`pnpm bench` reports these steps as a gain.** Its trees have no full pool, so it never times the
+search. A bench tree with full pools would time it, and none exists yet. This is the lesson of the
+first pass again: a profile is of the design that it ran on.

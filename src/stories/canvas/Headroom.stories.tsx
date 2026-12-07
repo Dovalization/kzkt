@@ -1,3 +1,5 @@
+import { expect } from "storybook/test";
+
 import { HeadroomPanel, useHeadroom } from "@/components/canvas/headroom";
 
 import { canvasHarness, designScene } from "./harness";
@@ -52,5 +54,52 @@ export const Unasked: Story = {};
 export const Answered: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+  },
+};
+
+/**
+ * A retry loop that holds a storm. Three attempts of 40 ms into an SQL Store:
+ * calm, the store holds to 2.75×. After a stall, each call uses its three
+ * attempts, and from 1.25× the store stays above its rate when the stall ends.
+ */
+export const RecoversFromAStorm: Story = {
+  decorators: [
+    canvasHarness({
+      scene: designScene({
+        title: "Retries into one store",
+        nodes: [
+          { id: "client", component: "traffic.client", replicas: 1 },
+          { id: "api", component: "compute.app_server", replicas: 4 },
+          { id: "db", component: "storage.sql", replicas: 2 },
+        ],
+        edges: [
+          {
+            id: "client-api",
+            from: { node: "client" },
+            to: { node: "api" },
+            mode: "sync",
+            fanout: 1,
+          },
+          {
+            id: "api-db",
+            from: { node: "api" },
+            to: { node: "db" },
+            mode: "sync",
+            fanout: 1,
+            timeoutMs: 40,
+            retry: { attempts: 3 },
+          },
+        ],
+        groups: [],
+      }),
+      className: "w-96 border border-border bg-card p-4",
+    }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+
+    await expect(
+      await canvas.findByText(/gives way at 3×\. Recovers from a storm up to 1×\./),
+    ).toBeVisible();
   },
 };

@@ -74,6 +74,8 @@ export function TrafficControl() {
     ...(simple ? [split] : []),
     ...(isRateAssumed ? ["rate assumed"] : []),
   ].join(", ");
+  const headroomPoints = headroom.points ?? [];
+  const hasHeadroomMarks = headroomPoints.length > 0 || headroom.recoversUpTo !== undefined;
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -140,8 +142,12 @@ export function TrafficControl() {
                 }}
                 className="h-1 w-full cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
               />
-              {headroom.points && headroom.points.length > 0 && (
-                <HeadroomMarks points={headroom.points} max={TRAFFIC.max} />
+              {hasHeadroomMarks && (
+                <HeadroomMarks
+                  points={headroomPoints}
+                  recoversUpTo={headroom.recoversUpTo}
+                  max={TRAFFIC.max}
+                />
               )}
             </span>
           </label>

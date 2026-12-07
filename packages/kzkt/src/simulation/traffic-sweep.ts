@@ -5,6 +5,7 @@ import { solve } from "./solver";
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { SolveStart } from "kzkt/simulation/solver/graph";
 
 /**
  * Which node gives way first as traffic climbs a fixed set of rungs — a
@@ -122,11 +123,27 @@ const stepsBetween = (below: number, rung: number): number[] => {
 export const breakingPointsAlongLadder = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
-): BreakingPoint[] => {
-  const solveAt = (trafficFactor: number) => ({
-    trafficFactor,
-    solution: solve({ ...input, trafficFactor }, { components }),
-  });
+): BreakingPoint[] => pointsAlong(solvedAt(input, components, "calm"));
+
+/** The solve of each traffic level, once each, from one start. */
+const solvedAt = (
+  input: LadderInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  from: SolveStart,
+): ((trafficFactor: number) => SolveResult) => {
+  const solved = new Map<number, SolveResult>();
+
+  return (trafficFactor) => {
+    const known = solved.get(trafficFactor);
+    if (known) return known;
+    const solution = solve({ ...input, trafficFactor }, { components, from });
+    solved.set(trafficFactor, solution);
+    return solution;
+  };
+};
+
+const pointsAlong = (calmAt: (trafficFactor: number) => SolveResult): BreakingPoint[] => {
+  const solveAt = (trafficFactor: number) => ({ trafficFactor, solution: calmAt(trafficFactor) });
   const rungs = TRAFFIC_LADDER.map(solveAt);
   const rungsWhereSomethingBreaks = new Set(
     breakingPoints(rungs).map((point) => point.atTrafficFactor),
@@ -136,6 +153,61 @@ export const breakingPointsAlongLadder = (
   ).map(solveAt);
 
   return breakingPoints([...rungs, ...between]);
+};
+
+/** The share of a node's load by which a solve from a storm can differ and still be the calm answer. */
+const SAME_ANSWER = 0.01;
+
+/** Both solves settle, and the one from a storm offers each node what the calm one does. */
+const settlesOnCalm = (calm: SolveResult, storm: SolveResult): boolean =>
+  isSettled(calm) &&
+  isSettled(storm) &&
+  Object.entries(calm.nodes).every(([nodeId, state]) => {
+    const fromStorm = storm.nodes[nodeId]?.offeredRps ?? 0;
+    return Math.abs(fromStorm - state.offeredRps) <= SAME_ANSWER * Math.max(state.offeredRps, 1);
+  });
+
+export interface LadderReading {
+  points: BreakingPoint[];
+  /**
+   * The most traffic below the first break at which a solve from a storm
+   * settles on the calm answer, to the slider's step. Zero where no level does.
+   * Absent where each level below the first break recovers.
+   */
+  recoversUpTo: number | undefined;
+}
+
+/**
+ * The breaking points, and up to which traffic the design recovers from a storm
+ * by itself.
+ *
+ * Each rung below the first break is solved a second time from a storm. At the
+ * first rung where that solve does not settle on the calm answer, the steps
+ * between it and the rung below are searched, as for a break. The search takes
+ * the first level that does not recover, so a level above it that recovers
+ * again is not reported. The solve offers each node its load whatever happens
+ * to the requests, so the figure assumes clients that do not wait for an answer.
+ */
+export const readLadder = (
+  input: LadderInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): LadderReading => {
+  const calmAt = solvedAt(input, components, "calm");
+  const stormAt = solvedAt(input, components, "storm");
+  const points = pointsAlong(calmAt);
+  const firstBreak = points[0]?.atTrafficFactor ?? Infinity;
+  const recovers = (trafficFactor: number): boolean =>
+    settlesOnCalm(calmAt(trafficFactor), stormAt(trafficFactor));
+
+  const failingRung = TRAFFIC_LADDER.find((rung) => rung < firstBreak && !recovers(rung));
+  if (failingRung === undefined) return { points, recoversUpTo: undefined };
+
+  const rungBelow = TRAFFIC_LADDER[TRAFFIC_LADDER.indexOf(failingRung) - 1] ?? 0;
+  const firstFailing =
+    stepsBetween(rungBelow, failingRung).find((trafficFactor) => !recovers(trafficFactor)) ??
+    failingRung;
+
+  return { points, recoversUpTo: Math.max(0, firstFailing - TRAFFIC_STEP) };
 };
 
 /**

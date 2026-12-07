@@ -598,7 +598,7 @@ than a proof; they are now evidence about the narrower claim.
 and a 40 ms timeout. From 1,400 rps to 3,400 rps, the map has a second steady state where each
 call uses its 3 attempts. The solve starts at the least state and reports only the first. A
 simulation with a clock goes to the second state after a stall of 2 s, and it stays there.
-`docs/evidence/scope-model-trust.md` T7. Phase 56 reports the rate up to which a design recovers.
+`docs/evidence/scope-model-trust.md` T7. The recovery figure below reports it.
 
 **Callers that share a store wait in one queue** _(Phase 56, step 2)_. The round finds the
 ceilings of the callers one at a time. So the first caller of a store took its step, and the next
@@ -611,6 +611,17 @@ thread. A caller that the shared wait does not hold back still waits in the queu
 adds `w` to each of its calls to the node, the step wait, except where it already reads the queue
 as full. Two full pools that share one store then serve 0.07% below the exact rates of §9.4.
 `shared-wait.ts`.
+
+**The recovery figure** _(Phase 56, step 6)_. Each rung below the first break gets a second
+solve, from a storm: each node starts at 20 times its load from the calm start. A rung recovers
+where both solves settle and the storm offers each node its calm load within 1%. At the first
+rung that does not recover, the ladder searches the steps of the slider below it, as for a break.
+
+The headroom panel then says "Recovers from a storm up to 3×", and a mark on the slider shows the
+level. Where no level recovers, it says "Does not recover from a storm at any traffic." The
+figure does not report a level above the first failure that recovers again. The solve offers each
+node its load whatever happens to the requests, so the figure assumes clients that do not wait for
+an answer. `traffic-sweep.ts` `readLadder`.
 
 **The cap classifies and the message asserts a cause.** A 70-node acyclic chain reports
 `growing`, "nothing in this loop has a capacity ceiling", and names a node at 17% as
@@ -770,7 +781,7 @@ signed off, not landed, so all but the last of these are still open.
 17. Calls in sequence are read as parallel — §3.4. The slowest call sets the wait, and no edge can
     say that calls run in sequence. For three calls in sequence the p50 is 48% low, and for ten
     calls 74% low: the direction that is not safe. Phase 56, number pass.
-18. A second steady state is not reported — §4. Phase 56, first pass, as a new figure.
+18. ~~A second steady state is not reported.~~ **Fixed** — §4, the recovery figure.
 19. The stop rule ends a slow loop early — §4. It tests the change of one round, and near its
     limit a loop changes little in each round. `checkout.fan-out` at 6× reports the low end of a
     range that is 6% wide. Phase 56, number pass.
@@ -892,7 +903,9 @@ a fan-out below 1, and one writes it as a share (T1).
 | `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |   −8% |  +32% |
 | `shared-store-quiet, b`        | The same, at `b`                                                           |       0% |  +0.01 |   −8% |  +32% |
 
-The largest error is a known defect. `stall` is T7, which is item 18 of §8.
+The largest error is `stall`, which is T7. The board answers from the calm start, and the
+referee stays in the storm after its stall. The row does not change. The recovery figure of §4
+reports the storm instead, which closed item 18 of §8.
 
 The thread pool ceiling of Phase 56 repaired three rows. `held-slots` was T9, which is A3 of the
 product audit. The board answered 313% more than the referee there, and it now answers the same

@@ -32,10 +32,14 @@ error table in `MODEL.md` §9. So this phase is the next one in `ROADMAP.md`.
 | 2    | A full queue refuses the overflow and adds its wait                                | A8               | Yes                 |
 | 2    | Each component names its own unit for a replica                                    | A6, A7, A10, A21 | Yes                 |
 | 2    | A call that a share of the requests makes is a share, and calls in sequence add    | T1, T4, T5       | Yes                 |
+| 2    | Calls in parallel wait for the longest call of each request                        | §8, item 20      | Yes                 |
 | 2    | The stop rule holds a slow loop until it settles                                   | T8               | Yes                 |
 
 A chain keeps adding the quantiles of its nodes (T6). `MODEL.md` §7 already states it, from Phase
 57.5.
+
+Item 20 of `MODEL.md` §8 came from step 2. The board reads the wait on parallel calls as the wait
+on the slowest call. A full thread pool then answers 26% more than the referee.
 
 This record plans the first pass. The second pass gets its own investigation and its own decisions
 in this file, when it starts.
@@ -303,8 +307,22 @@ no number. Step 6 uses the rounds that step 2 changes.
 | Decision                      | Taken                                                                                                                                         |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | When a queue is full          | At the full rate of the node, as today. From the shed threshold, the p50 of `back-pressure` is 9% high. At the full rate it is 2% low         |
-| Two callers of one full store | One common wait at the store. Each caller serves its threads over its own work and that wait. For one caller, this is the search of the round |
+| Two callers of one full store | One shared wait at the store. Each caller serves its threads over its own work and that wait. For one caller, this is the search of the round |
 | The search                    | The round solves each ceiling inside itself, from the offered rates of that round                                                             |
+
+### The decisions of step 6
+
+**Decided on 2026-12-07, on the recommendation of each.** Step 6 ships with step 2, with no
+release between them, because step 2 makes the rule `solve.retry-storm` quieter.
+
+| Decision                 | Taken                                                                                                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What the figure measures | Each rung is solved a second time, from a storm: each node starts at 20 times its load of the calm start. The figure is the highest traffic where that solve settles on the calm answer |
+| How fine the figure is   | The search between two rungs goes to one slider step, as for the first break                                                                                                            |
+| The name                 | "Recovers up to 3×"                                                                                                                                                                     |
+| The place                | The headroom panel: "Holds to 4×, gives way at 4.25×. Recovers from a storm up to 3×." A mark on the traffic slider, beside the marks of the breaks                                     |
+| When it shows            | Only below the first break. The figure states that it assumes clients that do not wait for an answer                                                                                    |
+| The rule of the storm    | No change in step 6. The figure shows the storm                                                                                                                                         |
 
 ### Decisions that wait for their step
 
@@ -312,7 +330,6 @@ no number. Step 6 uses the rounds that step 2 changes.
 - A setting for a hard limit. The recommendation is none: a provider is a node with one replica
   and a stated throughput. Autoscale can still grow such a node, and a rule can advise more
   replicas.
-- The definition, the name and the place of the recovery figure of T7 (step 6).
 - Each decision of the second pass.
 
 ## Steps of the first pass
@@ -323,9 +340,9 @@ no number. Step 6 uses the rounds that step 2 changes.
    today. They are `back-pressure`, the caller in front of a store at its rate, and `over-rate`,
    one App Server above its rate. `MODEL.md` §7 names the second design as the measurement of the
    two queues, and §9.1 gets the shed threshold as an assumption. The solver does not change.
-2. **The ceiling, in the solver.** The law of decision 1, the derivation terms of the ceiling, and
-   the search that closes on a step. Then the sign-off below. After the sign-off: the header of
-   `tests/solver-parity.test.ts`, `MODEL.md`, the error table, and the scenarios of the corpus.
+2. ~~**The ceiling, in the solver.**~~ Done on 2026-12-07. The law of decision 1, the derivation
+   terms of the ceiling, the search that closes on a step, and the shared wait. The product owner
+   signed off each number that moved. "What step 2 found" has the detail.
 3. **The card and the rule.** The words of decision 3. The card of a node with a full thread pool
    names the node that it waits on. `service.blocked-not-busy` is read against the new numbers.
    Its wrong sentence (A4) left the rule in `8f90d893`.
@@ -334,8 +351,8 @@ no number. Step 6 uses the rounds that step 2 changes.
    No number moves.
 5. ~~**The edge inspector.**~~ Done on 2026-12-06. `awaited`, the circuit breaker and the fallback
    (A13).
-6. **The recovery figure.** The solve also starts from a storm, and the board reports up to which
-   rate the design recovers by itself (T7).
+6. ~~**The recovery figure.**~~ Done on 2026-12-07, in the same landing as step 2. The solve also
+   starts from a storm, and the board reports up to which rate the design recovers by itself (T7).
 7. **The first pass closes.** The record of the second pass starts in this file.
 
 ## What the sign-off of step 2 gets
@@ -380,6 +397,48 @@ referee, and says how the referee counts a result. §7 names `over-rate` as the 
 two queues.
 
 **The 20 rows run in 12.7 s in one run.** Before the two new designs they ran in 8.7 s.
+
+## What step 2 found
+
+**The ceiling repaired three rows of the error table.** `held-slots` answered 313% more than the
+referee, and now it answers the same. The p50 of `back-pressure` went from 70% high to 2% low, and
+the p50 of `over-rate` went from 14% low to 1% low. `MODEL.md` §1.7 gives the law.
+
+**Calls in parallel are the largest error that it leaves.** In `held-slots-parallel`, a full pool
+with three calls in parallel answers 26% more than the referee. The board reads the wait on the
+calls as the wait on the slowest call. That is item 20 of `MODEL.md` §8, for the number pass.
+
+**Two callers of one store needed the shared wait.** The search took the callers one at a time,
+so the first caller took the step. With one shared wait at the store, two full pools serve 0.07%
+below the exact closed-network rates. Five designs with two callers joined the error table.
+`MODEL.md` §4 and §9 give the detail.
+
+**The first limit on the shared wait was too low.** It stopped the wait at the drain time of the
+full queue. At 512 and 128 threads, the callers then served 13% too much. The limit now also
+holds the wait for a free thread, and the callers serve the exact rates. With no limit,
+`checkout.fan-out` oscillates at 16×.
+
+**A ceiling closed on the wrong step.** On `checkout.fan-out` at 16×, the precision of the search
+decided whether the shared wait ran, and a storm start took 39 rounds. Now a step closes on a
+queue within 0.2% of filling, or else on the fullest full queue. The storm start takes 16 rounds.
+`MODEL.md` §1.7.
+
+**The referee got two checks of its own.** Each run checks its counts against the operational
+laws. An exact answer for two full pools that share a store checks its rates, and it agrees
+within 0.2%. Three defects put into its counts on purpose each failed a run. Forty-four relations
+that hold with no right answer check the shared wait. `MODEL.md` §9.4.
+
+These checks are stage 1 of a method to validate the model, which the product owner agreed on
+2026-12-07. Stage 2 is its own phase, before the number pass of this phase. `ROADMAP.md` has it.
+
+**Each number that moved has the sign-off of the product owner.** The header of
+`tests/solver-parity.test.ts` has three entries for step 2.
+
+**Three defects stay open.** They are items 21 to 23 of `MODEL.md` §8:
+
+- A mean hold jumps through a retried call.
+- The shared wait counts calls in parallel as calls in sequence.
+- A caller gets the mean of the wait on both of its quantiles.
 
 ## What step 4 found
 
@@ -446,6 +505,15 @@ cannot trip. The hover now names the open share where a design states one.
 
 **Backoff and jitter stay in the file only**, as the review decided. They add no delay in the
 model.
+
+## What step 6 found
+
+**Each shipped design recovers at each level below its first break.** So no starter shows the
+figure. The design of T7, with 3 attempts and no retry budget, recovers up to 1.25×. With a retry
+budget of 0.1 it recovers at each level. `tests/traffic-sweep.test.ts` holds both.
+
+**The two starts agree on each rung of the corpus, within 1%.** That holds once the step rule of
+step 2 changed. Before it, `checkout.fan-out` at 16× gave a different answer from each start.
 
 ## What the investigations found for the first pass
 
@@ -547,7 +615,7 @@ the stop rule needs no ceiling test.
 step.
 
 **Two callers that share a full store need one rule.** If the round solves one caller after the
-other, the split depends on the order. One common wait at the store gives each caller its threads
+other, the split depends on the order. One shared wait at the store gives each caller its threads
 over its own hold. For one caller, that rule is the search above.
 
 **The choice about a full queue does not change the rounds.** It changes where each case settles.
@@ -598,9 +666,8 @@ a replica.
 
 ## What this record does not settle
 
-- **How the search closes on a step in a design with many full thread pools.** The investigation
-  has the answer for one caller and one store. Step 2 builds the search and the report shows
-  whether each solve of the corpus settles.
+- ~~**How the search closes on a step with many full thread pools.**~~ Step 2 settled it. Each
+  solve of the corpus settles, in 16 rounds at most.
 - **Whether the new rows of the referee need a fleet.** A design with a fleet above its rate tests
   the queue for each replica, which no row tests today.
 - **The second pass.**
