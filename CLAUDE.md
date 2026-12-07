@@ -698,8 +698,9 @@ matches nothing enforces nothing, silently.
   meter, status in words, five numbers — with no click to reveal them. A popover and a
   toggling card were both built and both removed; `node-geometry.ts` records why
 - Do not build a discrete-event simulation as the solver. Closed-form propagation plus a fixed
-  point. The referee in `tests/` is one, and it is a test instrument: it measures the solver's
-  error and never answers for it (ADR-010, `docs/roadmaps/57.5-a-figure-you-can-check.md`)
+  point. The event simulation in `tests/event-simulation/` is one, and it is a test instrument:
+  it measures the solver's error and never answers for it (ADR-010,
+  `docs/roadmaps/57.5-a-figure-you-can-check.md`)
 - **Do not remove the only thing that can contradict a visual channel.** The traffic
   animation ran BACKWARDS — target to source — for 698 commits, from `f22b073` on
   2026-07-31 until Phase 45. It survived because the one mark that states an edge's
