@@ -1,0 +1,170 @@
+diff --git a/packages/kzkt/src/simulation/solver/ceiling.ts b/packages/kzkt/src/simulation/solver/ceiling.ts
+index 7f3e8f53..974e07ab 100644
+--- a/packages/kzkt/src/simulation/solver/ceiling.ts
++++ b/packages/kzkt/src/simulation/solver/ceiling.ts
+@@ -696,8 +696,9 @@ function solveCeilings(
+           0,
+         ),
+       walked: { offered: rateState.offered, served, ceilings, previous: rateState.previous },
+-    }).forEach(({ rps, waitMs, edges }, nodeId) => {
++    }).forEach(({ rps, waitMs, edges, isFull }, nodeId) => {
+       const isBound = rps < (askAt(nodeId) ?? 0) * (1 - SAME_RATE);
++      if (isBound && isFull && designIndex.searchAnswersFullNode) return;
+       setCeiling(nodeId, isBound ? rps : undefined);
+       if (!isBound && waitMs > 0) edges.forEach((edge) => stepWaits.set(edge.id, waitMs));
+     });
+diff --git a/packages/kzkt/src/simulation/solver/design-index.ts b/packages/kzkt/src/simulation/solver/design-index.ts
+index e83465a4..3f33b311 100644
+--- a/packages/kzkt/src/simulation/solver/design-index.ts
++++ b/packages/kzkt/src/simulation/solver/design-index.ts
+@@ -59,6 +59,11 @@ export type RetriedWaits = Map<
+ export interface DesignIndex {
+   nodes: ReadonlyMap<string, DesignIndexEntry>;
+   edges: readonly Edge[];
++  /**
++   * A caller that a full shared node holds back keeps the ceiling of its own
++   * search. Set for the last pass of a solve that did not settle. `MODEL.md` §8 item 32.
++   */
++  searchAnswersFullNode?: boolean;
+   /**
+    * The post-order walk's recursion set, grouped by source: every edge
+    * eligible to set the CALLER's wait — every `sync` edge, plus an `async`
+diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
+index 20c32824..f0c2d839 100644
+--- a/packages/kzkt/src/simulation/solver/graph.ts
++++ b/packages/kzkt/src/simulation/solver/graph.ts
+@@ -713,15 +713,14 @@ const settle = (
+ };
+ 
+ /**
+- * `settle`, and once more from where it stopped where the first pass ended
+- * `oscillating` with a scaler that rose and then fell. The second pass holds
+- * that scaler's most replicas as its floor.
++ * `settle`, and up to two passes more where the first pass ended `oscillating`.
++ * The first holds the most replicas of each scaler that rose and then fell as
++ * its floor, from where the solve stopped. The last starts again on the
++ * declared fleet, and a caller that a full shared node holds back keeps the
++ * ceiling of its search.
+  *
+- * One more pass and no more. A scaler can rise and fall on the way to an
+- * oscillation that no step of a fleet causes, and a floor does not settle that
+- * solve (`MODEL.md` §8 item 31). Its answer is then the first pass, on the
+- * declared fleet, so the floor is kept only where it is what settles the solve.
+- * `iterations` counts both passes.
++ * A pass is kept only where it settles the solve, and the answer is else the
++ * first pass. `iterations` counts each pass. `MODEL.md` §8 items 30 and 32.
+  */
+ const settleWithFloors = (
+   declaredIndex: DesignIndex,
+@@ -730,25 +729,40 @@ const settleWithFloors = (
+   start: Map<string, SegmentRates>,
+ ): SettleResult & { designIndex: DesignIndex } => {
+   const declared = settle(declaredIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
+-  if (declared.straddledFloors.size === 0) return { ...declared, designIndex: declaredIndex };
++  if (declared.settled.outcome !== "oscillating")
++    return { ...declared, designIndex: declaredIndex };
+ 
+   const flooredIndex = withScaleFloors(declaredIndex, declared.straddledFloors);
+-  const floored = settle(
+-    flooredIndex,
+-    entries,
+-    segmentIds,
+-    declared.settled.offered,
+-    0,
+-    INITIAL_SETTLE_STATE,
+-  );
+-  const iterations = declared.settled.iterations + floored.settled.iterations;
++  const floored =
++    declared.straddledFloors.size === 0
++      ? undefined
++      : settle(
++          flooredIndex,
++          entries,
++          segmentIds,
++          declared.settled.offered,
++          0,
++          INITIAL_SETTLE_STATE,
++        );
++  const flooredIterations = declared.settled.iterations + (floored?.settled.iterations ?? 0);
++  if (floored?.settled.outcome === "settled") {
++    return {
++      ...floored,
++      settled: {
++        ...floored.settled,
++        iterations: flooredIterations,
++        scaleFloors: declared.straddledFloors,
++      },
++      designIndex: flooredIndex,
++    };
++  }
+ 
+-  return floored.settled.outcome === "settled"
+-    ? {
+-        ...floored,
+-        settled: { ...floored.settled, iterations, scaleFloors: declared.straddledFloors },
+-        designIndex: flooredIndex,
+-      }
++  const searchedIndex = { ...declaredIndex, searchAnswersFullNode: true };
++  const searched = settle(searchedIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
++  const iterations = flooredIterations + searched.settled.iterations;
++
++  return searched.settled.outcome === "settled"
++    ? { ...searched, settled: { ...searched.settled, iterations }, designIndex: searchedIndex }
+     : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
+ };
+ 
+diff --git a/packages/kzkt/src/simulation/solver/shared-wait.ts b/packages/kzkt/src/simulation/solver/shared-wait.ts
+index 10d01b0a..1e1c2e6b 100644
+--- a/packages/kzkt/src/simulation/solver/shared-wait.ts
++++ b/packages/kzkt/src/simulation/solver/shared-wait.ts
+@@ -39,7 +39,7 @@ export const splitAtSharedWait = (
+   callers: readonly StepCaller[],
+   stepLoad: number,
+   maxWaitMs: number,
+-): { waitMs: number; rates: Map<string, number> } => {
++): { waitMs: number; rates: Map<string, number>; isFull: boolean } => {
+   const loadAt = (waitMs: number): number =>
+     callers.reduce((sum, caller) => sum + caller.callsPerRequest * servedAtWait(caller, waitMs), 0);
+   const target = Math.max(0, stepLoad);
+@@ -60,6 +60,7 @@ export const splitAtSharedWait = (
+   return {
+     waitMs,
+     rates: new Map(callers.map((caller) => [caller.nodeId, servedAtWait(caller, waitMs)])),
++    isFull: loadAt(maxWaitMs) > target,
+   };
+ };
+ 
+@@ -68,6 +69,8 @@ export interface SharedWait {
+   rps: number;
+   waitMs: number;
+   edges: readonly Edge[];
++  /** The callers fill the node at the wait of its full queue, so it refuses the rest. */
++  isFull: boolean;
+ }
+ 
+ /** What one pass of the round knows, for the callers of each node a ceiling stepped on. */
+@@ -194,13 +197,18 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
+     if (stepLoad <= 0) return rates;
+     // Each call the callers hold waits in the node's queue, so the wait cannot
+     // pass that of its full queue: past that the node refuses the rest.
+-    const { waitMs, rates: split } = splitAtSharedWait(
+-      callers,
+-      stepLoad,
+-      fullQueueWaitMsIn(designIndex, belowStep, sharedId),
+-    );
++    const {
++      waitMs,
++      rates: split,
++      isFull,
++    } = splitAtSharedWait(callers, stepLoad, fullQueueWaitMsIn(designIndex, belowStep, sharedId));
+     split.forEach((rps, nodeId) =>
+-      rates.set(nodeId, { rps, waitMs, edges: edges.filter((edge) => edge.from.node === nodeId) }),
++      rates.set(nodeId, {
++        rps,
++        waitMs,
++        edges: edges.filter((edge) => edge.from.node === nodeId),
++        isFull,
++      }),
+     );
+     return rates;
+   }, new Map<string, SharedWait>());

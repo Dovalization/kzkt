@@ -1290,8 +1290,8 @@ settle before or after.
 With no shortcut, 69 of the 18,144 solves of the sweep do not settle. All of them are in
 `checkout.fan-out`, where `orders` and `history` call the ledger. A pass after the ceiling search
 shares a full store between its callers. Each of the 69 settles where one of the two does not call
-the ledger. `MODEL.md` §8 item 32 has the mechanism, and `shared-store-step.ts` shows it. A
-repair is not designed.
+the ledger. `MODEL.md` §8 item 32 has the mechanism, and `shared-store-step.ts` shows it. The
+section on the two repairs has what was measured.
 
 ### The prototype in the sweep
 
@@ -1352,6 +1352,56 @@ The five rows of the error table do not move, and the two first breaks stay. In 
 harness, `ingest.write-path` at 3× and at 4× moves back to the figures of `main`. At 3× the gateway
 serves 17,446 rps, where the prototype gave 14,044. Each other figure of the harness moves by
 0.02% or less. In the sweep, 730 solves that settled before the repair settle on other figures.
+
+### Two repairs of the pass at a full store
+
+A trace of item 32 gave the cause in two parts. The pass finds one wait at the node that the
+callers share. That wait has a limit, which is the wait of the full queue. At the limit the pass
+has no wait to find. It gives each caller its threads over its hold and the limit. The search
+answers the same question, with a hold that it reads at the loads that the rate of the caller
+sends.
+
+Take the edge at 4 replicas at 22×, with no retry and no scaler on the mailer. `orders` has 1,664
+threads. The search closes at 8,886 rps, where the hold is 187 ms. The pass reads the hold at the
+loads of the round. With the limit, it gets 116 ms in one round and 214 ms in the next. So it
+gives 14,389 rps and 7,791 rps in turn.
+
+This step measured three changes to `main`, and none is on `main`. In the first, the pass reads
+each hold at the loads that the rates of the search send. Each of the 69 solves still does not
+settle.
+
+In the second, the wide form, a caller that a full node holds back keeps the ceiling of its
+search. In the third, the narrow form, that rule applies in a last pass and not before. A solve
+that ends `oscillating` solves again from its start with the rule, after the pass of item 30 where
+a scaler rose and fell. The pass stays only if it settles.
+
+| Check                                                       | The wide form                  | The narrow form |
+| ----------------------------------------------------------- | ------------------------------ | --------------- |
+| Solves of the sweep that do not settle, where `main` has 69 | 11, and 10 settle on `main`    | 1               |
+| Solves that settle on `main` and get other figures          | 2,914, and 295 change a status | 0               |
+| Node-rungs of the sign-off harness that move                | 37                             | 0               |
+| Rounds of the sweep, where `main` takes 101,788             | 83,824                         | 102,814         |
+| Tests of the suite that fail                                | 2                              | 1               |
+
+The wide form moves `checkout.fan-out` as shipped at 68 of the 96 levels of the sweep, from 7.25×.
+At 8× the p99 of the client falls from 1,399 ms to 974 ms, and the ledger changes from
+`saturated` to `shedding`. At 12× `orders` serves 5,640 rps, where `main` gives 5,277. No measurement
+says which figures are right. Five designs of the `shared-store` regime, with pools that fill the
+queue of the store, ran in the event simulation for one seed each. `main` and the wide form agree
+within 1% on each figure there.
+
+With the narrow form, 68 of the 69 settle, in 78 rounds or in 142 to 145. Each has the figures
+that the wide form gives it. With the edge at 8 replicas, `orders` serves 6,994 rps at 21×, 7,050
+rps from 21.25× to 22.75×, and 7,206 rps at 23×. With `orders` at 8 replicas it serves 5,649 rps at
+4.75×, which is 1.3% above its rate at 5×. The solve that stays has the ledger at 16 replicas at
+4.25×. It ends `unfinished`, so it gets no pass more, and its cause is not known.
+
+The test that fails with the narrow form is `solves once more and no more where a floor does not
+settle the solve`. Its design is the edge at 4 replicas at 22×, which now settles in 142 rounds.
+The suite has no other design that oscillates after each pass. On the prototype of the pool limit,
+the narrow form gives the same result: 68 solves settle, and no settled solve moves.
+`full-node-last-pass.patch` in `docs/evidence/testbeds/model-trust/` is the narrow form, and it
+applies to `main`.
 
 ### What the shape of the service time does to the limit
 
@@ -1419,7 +1469,9 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   each node is in the prototype and saves 14% of the rounds, which is not enough. The next
   experiment is a secant step with α clamped to 1 or less.
 - **Item 32 of `MODEL.md` §8.** The pass that shares a full store between its callers leaves 69
-  solves of the sweep with no steady state. A repair is not designed.
+  solves of the sweep with no steady state. Two repairs are measured. The narrow form settles 68
+  of them and moves no settled solve. The wide form moves 2,914 settled solves, and no row of the
+  event simulation says which figures at a full shared node are right. The product owner decides.
 - **A test of the wait at the limit of a pool.** The prototype has no test that the wait for a
   thread is finite at each arrival rate, and that it is 0 at the limit. It gets one before it
   lands. The sign-off of the prototype takes the sweep and `starter-levels.ts` too.
