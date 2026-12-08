@@ -65,8 +65,26 @@ The limit allows about 23 ns more for each call, on the mean of the two function
 ## 4. Decisions that wait
 
 - **Whether to build the cheaper first stage**, or to accept a cost above 10%, or to stop.
-- **Whether the retried edge calls `exp` and `log` too often.** The calls come from the retry
-  mixture. Fewer calls lower the cost of any implementation.
+- **Whether to compute each value once at its source first.** That change gives the same bits, so
+  it needs no sign-off, and it lowers the cost of any implementation. The evidence is below.
+
+**The same arguments come back many times.** A count by caller, on the retried tree at 251 nodes:
+
+| Traffic | Calls in one solve | Distinct arguments | Added cost of the correctly rounded functions |
+| ------- | -----------------: | -----------------: | --------------------------------------------: |
+| 1×      |             68,954 |              3,983 |                         4.8 ms of 16 ms (30%) |
+| 4×      |            804,382 |             61,436 |                         60 ms of 138 ms (43%) |
+
+Each value goes through `exp` or `log` 13 to 17 times. Three callers give most of the repeats:
+
+- `toSigma` in `lognormal.ts` calls `log` 5,520 times for 77 distinct arguments at 1×. It depends
+  only on the p50 and the p99 of a call, so each edge can keep its own.
+- `exceedance` calls `log` and `normalCdf` 5,520 times each, for 118 distinct arguments.
+- The search in `retry-wait.ts` calls `exp` 15,534 times for 1,229 distinct arguments. The
+  Newton steps of one fit go through the same components again.
+
+The cost at 4× is the larger problem, because the ladder solves at high rates. Nobody measured how
+far a computation at the source lowers the cost.
 
 ## 5. A design for `pow`
 

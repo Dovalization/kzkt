@@ -3,7 +3,7 @@
  * path alone, the calls in one solve of two bench trees, and the time of that solve.
  * `docs/evidence/scope-correctly-rounded.md` §3.
  *
- *   pnpm exec tsx docs/evidence/testbeds/correctly-rounded/cost.ts
+ *   FACTOR=4 pnpm exec tsx docs/evidence/testbeds/correctly-rounded/cost.ts   (FACTOR defaults to 1)
  */
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
@@ -47,12 +47,17 @@ Math.log = (x: number) => {
   return mathLog(x);
 };
 for (const [name, design] of [
-  ["retried 251 @1", retriedTree(251)],
-  ["fullPool 251 @1", fullPoolTree(251)],
+  ["retried 251 @factor", retriedTree(251)],
+  ["fullPool 251 @factor", fullPoolTree(251)],
 ] as const) {
   counts.exp = counts.log = 0;
   solve(
-    { design, workload: benchWorkload, registryVersion: "x", trafficFactor: 1 },
+    {
+      design,
+      workload: benchWorkload,
+      registryVersion: "x",
+      trafficFactor: Number(process.env.FACTOR ?? 1),
+    },
     { components: COMPONENT_REGISTRY },
   );
   const extra = (counts.exp * (tE - tMathE) + counts.log * (tL - tMathL)) / 1e6;
@@ -63,12 +68,17 @@ for (const [name, design] of [
 Math.exp = mathExp;
 Math.log = mathLog;
 for (const [name, design] of [
-  ["retried 251 @1", retriedTree(251)],
-  ["fullPool 251 @1", fullPoolTree(251)],
+  ["retried 251 @factor", retriedTree(251)],
+  ["fullPool 251 @factor", fullPoolTree(251)],
 ] as const) {
   const run = () =>
     solve(
-      { design, workload: benchWorkload, registryVersion: "x", trafficFactor: 1 },
+      {
+        design,
+        workload: benchWorkload,
+        registryVersion: "x",
+        trafficFactor: Number(process.env.FACTOR ?? 1),
+      },
       { components: COMPONENT_REGISTRY },
     );
   for (let i = 0; i < 5; i++) run();
