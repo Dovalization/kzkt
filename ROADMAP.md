@@ -186,6 +186,9 @@ decomposition of phases 19 to 43.
      - The event simulation of Phase 57.5 gives each sign-off its error, beside the figures before
        and after.
      - Phase 56.5 comes between the two passes. The number pass starts when it closes.
+     - On 2026-12-07 the product owner took the decisions of the number pass, and the record has
+       each one. The pass also repairs items 24 to 28 of `MODEL.md` §8. The depth of a queue and
+       the cost of a write become settings.
   6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
      a method to validate the model.)_ No real system is available to check the model against.
      So the phase checks it in each way that needs none. Stage 1 landed with step 2 of Phase 56.
@@ -260,6 +263,20 @@ decomposition of phases 19 to 43.
   The server runs the package on the machine of the user, and no KZKT server is in the path. It
   starts after the CLI release of Phase 63.
 
+- **Phase 66 — a limit that a node states** (M). _(Agreed 2026-12-07. No record yet.)_ A node can
+  state a rate limit. It admits requests up to the limit, refuses the others at once, and adds no
+  wait. An API Gateway, a Load Balancer, a Sidecar and a node that stands for a provider get the
+  setting, for each request class.
+
+  A node at its rate is not a limit: it holds a queue, and each request waits in it. So a design
+  with a limit reads worse than the real system today (`JOURNEYS.md` D1.6). The phase starts after
+  the number pass of Phase 56, because it uses the law of that phase for a node that refuses.
+
+- **Phase 67 — a measured figure says where and when** (S). _(Agreed 2026-12-07. No record yet.)_
+  A figure with the source `measured` can hold a date and a short text for its place. The
+  inspector shows the age of the figure (`JOURNEYS.md` O2.1). It is an addition to the file
+  format, and no solver number moves. It starts after Phase 56.
+
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
   choice. The browser check and the work after it found nine defects. All nine are fixed.
@@ -320,6 +337,12 @@ are not mistaken for oversights.
   Stage 3 of the method of Phase 56.5 joins it. It takes the inputs and their ranges from the
   Alibaba traces. It also searches for published measurements that state each input, for a fixed
   time.
+
+- **A model of writes that slow each other** _(decided 2026-12-07,
+  `docs/roadmaps/56-components-behave-like-the-product-they-name.md`)_. A store has no lock. A
+  write is charged to each copy of its partition, and it can have its own service time. A model
+  of contention needs a figure that few teams measure. The trigger is a team with measured
+  figures that shows an incorrect write latency near the ceiling.
 
 - **The copy of the inspector, read as a whole** _(raised 2026-12-07)_. The headings "Why" and
   "Why it serves less" came one at a time. The product owner wants to read the words of the

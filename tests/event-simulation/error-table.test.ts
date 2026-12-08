@@ -11,7 +11,7 @@ import {
 import { REGIME_SUBJECTS, REGIMES } from "./regimes";
 
 const LIMITATIONS_HEADING = "## 7. Limitations, all in one place";
-const LIMITATION_COUNT = 21;
+const LIMITATION_COUNT = 22;
 /** A status that starts with this names rows of the error table. */
 const ERROR_TABLE_REFERENCE = "§9";
 

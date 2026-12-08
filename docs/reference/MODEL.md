@@ -749,6 +749,7 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 | A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  | Nothing. The cache of the event simulation also absorbs reads only                                        |
 | Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            | Nothing. The event simulation has no unawaited call                                                       |
 | Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         | Nothing                                                                                                   |
+| Writes do not slow each other: no lock, past the charge of a write to each copy           |                      | the Phase 56 record, decided 2026-12-07                    | Nothing. The event simulation has no lock                                                                 |
 | Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            | Nothing                                                                                                   |
 | `queueDepth` is read as two different queues                                              |                      | this document                                              | §9, `over-rate`. The p50 is 14% low                                                                       |
 | The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The event simulation counts its servers from the mean |
@@ -831,7 +832,7 @@ signed off, not landed, so all but the last of these are still open.
     133 rps. At 75% of that rate, the board refuses 9.6% with a p50 of 5,707 ms. The event
     simulation refuses nothing, with a p50 of 34 ms. Each shipped component has at least 2.56
     times as many threads as servers, so only a user who states a real count of workers reaches
-    it. Found on 2026-12-07, and the second pass repairs it with the unit of a replica.
+    it. Found on 2026-12-07, and the second pass repairs it with items 25, 26 and 28.
 25. A node with no queue shows no congestion — §2. A node with 36 threads, about 4 servers and no
     queue shows its unloaded latency at each load. At 75% and 90% of its rate, §2 gives an
     inflation of 1.76 and 3.72. The threads above the servers wait for a server, and the board
@@ -849,7 +850,8 @@ signed off, not landed, so all but the last of these are still open.
     of the six starters and in all four designs of the product audit. The estimate finds no case
     below 3× traffic, and it cannot judge a caller that fans out. The caller is nearly always a
     gateway in front of a full service. On the synchronous path of `ingest.write-path` at 3×, the
-    board refuses 3.1% at the gateway and the event simulation none. Found on 2026-12-07. Open.
+    board refuses 3.1% at the gateway and the event simulation none. Found on 2026-12-07, and
+    the second pass repairs it with item 24.
 27. A timeout behind a cache fires too little — §3.5. The wait of a cache has two modes, the hits
     and the misses. The walk carries one p50 and one p99, and reads the timeout rate from one
     log-normal through the two. Take a CDN with a hit rate of 0.9, in front of an origin at 200%
@@ -857,13 +859,13 @@ signed off, not landed, so all but the last of these are still open.
     that it serves times out, which is 4.8% of the requests. The log-normal through the p50 and
     the p99 of the CDN, 1.0 ms and 3,237 ms, puts 1.4% above the timeout. The board times out
     1.4%. The board fails 6.6% of the requests and the event simulation 10.1%, the direction that
-    is not safe. Found on 2026-12-07. Open.
+    is not safe. Found on 2026-12-07, and the second pass repairs it with item 16.
 28. A thread pool adds no wait below its ceiling — §1.7. A request that finds each thread busy
     waits for one, and the board adds that wait only in a full pool. Take a caller with 15 threads
     and a mean hold of 44 ms, which calls a target with room to spare. With 90% of its threads in
     use, the board gives a p50 of 38 ms and the event simulation 50 ms, so the board is 24% low.
     With 95% in use, it is 42% low. The p99 is low too near the ceiling, but the error of T6 hides
-    a part of it. Found on 2026-12-07. Open.
+    a part of it. Found on 2026-12-07, and the second pass repairs it with item 24.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from

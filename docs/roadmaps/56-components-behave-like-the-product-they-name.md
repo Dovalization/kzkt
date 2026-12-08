@@ -34,6 +34,12 @@ the error table in `MODEL.md` §9. So this phase is the next one in `ROADMAP.md`
 | 2    | A call that a share of the requests makes is a share, and calls in sequence add    | T1, T4, T5       | Yes                 |
 | 2    | Calls in parallel wait for the longest call of each request                        | §8, item 20      | Yes                 |
 | 2    | The stop rule holds a slow loop until it settles                                   | T8               | Yes                 |
+| 2    | The hold counts a wait one time, and a node with no queue shows congestion         | §8, items 24–26  | Yes                 |
+| 2    | A thread pool adds its wait below its ceiling                                      | §8, item 28      | Yes                 |
+| 2    | A timeout behind a cache fires for each miss that is late                          | §8, item 27      | Yes                 |
+| 2    | The depth of a queue and the cost of a write are settings                          | A8               | No                  |
+| 2    | The rule of the circuit breaker reads each call that fails                         | —                | No                  |
+| 2    | The text of the meter names the cause when the fill is above its ratio             | —                | No                  |
 
 A chain keeps adding the quantiles of its nodes (T6). `MODEL.md` §7 already states it, from Phase
 57.5.
@@ -338,12 +344,48 @@ release between them, because step 2 makes the rule `solve.retry-storm` quieter.
 | The card         | A row "waits on" takes the place of "waiting", with the name of the node that holds the most threads. A long name ends in an ellipsis     |
 | The solve output | `NodeState.waitedOnEdgeId`, the call that holds the most threads of a full pool. The card and the pool-wait row of the derivation read it |
 
+### The decisions of the second pass
+
+**Decided on 2026-12-07.** The product owner took each recommendation but one. The values of
+`callOrder` keep the words of the event simulation, where the recommendation was `sequential`.
+
+| Decision                        | Taken                                                                                                                                                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The defects of the ceiling      | The pass repairs items 24, 25, 26 and 28 of `MODEL.md` §8 as one repair of the hold. Item 27 goes with item 16, in the step of the mixture                                                                                                |
+| The stop rule                   | The solve estimates how far a loop still has to go, from the ratio of its last two changes. It stops when that distance is below the tolerance                                                                                            |
+| A full queue                    | The Message Queue and the Pub/Sub Topic fill. The drain rate is the rate that the consumers serve. The queue refuses the overflow, and a message waits for the depth over the drain rate                                                  |
+| The Event Stream                | It is a log, so it refuses nothing. Its consumers fall behind, and the loss stays on them, as today                                                                                                                                       |
+| The depth of a queue            | "Max depth" becomes a setting on each component that has a queue. No default changes                                                                                                                                                      |
+| How a design states a sequence  | One field on the caller: `callOrder`, with the values `sequence` and `parallel`. Absent means parallel, as today                                                                                                                          |
+| The unit of a replica           | Each component names its unit in the registry, and the card shows it. A write is charged to each replica only where a replica is a copy. A quota does not grow with its replicas. The single-instance rules do not fire on a managed unit |
+| The cost of a write             | It becomes a setting on each store. It lands with the unit of a replica                                                                                                                                                                   |
+| The rule of the circuit breaker | `breaker.would-be-tripping` reads each call that fails: a timeout, a refusal or an error. It compares that share with the threshold of the edge, or with 20% when the edge has none                                                       |
+| The text of the meter           | Where the fill is above the ratio of the text, the text names the cause: "· writes" or "· hot shard"                                                                                                                                      |
+| A hard limit                    | A node can state a rate limit. Phase 66 builds it, and the recommendation of no setting goes                                                                                                                                              |
+
+**No option of the stop rule has a measurement.** The pass measures the new rule on the 90 solves
+of the ladder before the sign-off.
+
+**The model gets no lock for writes.** A write is already charged to each copy of its partition,
+and a component can give a write its own service time. A model of writes that slow each other
+needs a figure that few teams measure. `MODEL.md` §7 states the limit. The trigger for such a
+model is a team with measured figures that shows an incorrect write latency near the ceiling.
+
+**Two changes wait for a repair.** The text of the meter depends on the write charge, so it lands
+with the unit of a replica. The share of failed calls on an edge is low until item 26 is
+repaired. So the rule of the circuit breaker lands after the hold.
+
+**A rate limit is not a node at its rate.** A node at its rate holds its places, and each request
+waits for its places over the rate. A real limit refuses the excess at once and adds no wait. So
+a node with a stated throughput does not stand for a limit.
+
 ### Decisions that wait for their step
 
-- A setting for a hard limit. The recommendation is none: a provider is a node with one replica
-  and a stated throughput. Autoscale can still grow such a node, and a rule can advise more
-  replicas.
-- Each decision of the second pass.
+- The names of three settings: the unit of a replica and its values, the cost of a write, and the
+  rate limit. Each gets an interview, and a row in `docs/reference/GLOSSARY.md` with its code.
+  `callOrder` gets its row when the field lands.
+- The drain rate of a topic that has two or more consumers.
+- A short form of the cause on the meter, if "· hot shard" does not fit the face.
 
 ## Steps of the first pass
 
@@ -758,14 +800,18 @@ its threads over the mean hold. With the mean of the longest of the three calls,
 is 128 ÷ 1.3338 s = 96.0 rps. The event simulation answers 95.8 rps. The board serves 120.8 rps,
 because its hold has the mean of one call, 1,045.4 ms.
 
-**The decisions of the second pass are next.** They are the stop rule, the drain rate of a queue,
-how a design states a sequence, and the unit of a replica. Items 24 and 25 of `MODEL.md` §8 now
-wait on the unit of a replica too. Each asks how the threads of a node relate to its servers.
+**The product owner took the decisions of the second pass on 2026-12-07.** "The decisions of the
+second pass" has each one. They were the stop rule, the drain rate of a queue, how a design states
+a sequence, and the unit of a replica.
 
-**Three more defects came after the first pass closed.** They are items 26 to 28 of `MODEL.md` §8,
-and each one is open. A full target makes its caller refuse, a timeout behind a cache fires too
-little, and a thread pool adds no wait below its ceiling. Items 26 and 28 are in the ceiling of
-step 2, as items 24 and 25 are. The product owner decides which of them the second pass takes.
+**Three more defects came after the first pass closed.** They are items 26 to 28 of `MODEL.md` §8.
+A full target makes its caller refuse, a timeout behind a cache fires too little, and a thread
+pool adds no wait below its ceiling. Items 26 and 28 are in the ceiling of step 2, as items 24 and
+25 are. The second pass repairs those four as one repair of the hold, and item 27 with item 16.
+
+**Item 26 shows in the shipped designs.** `item-26-reach.ts` estimates its reach. It alone makes a
+caller refuse in four of the six starters and in all four designs of the product audit. The
+estimate finds no case below 3× traffic.
 
 ## Done when
 
@@ -785,6 +831,6 @@ step 2, as items 24 and 25 are. The product owner decides which of them the seco
   solve of the corpus settles, in 16 rounds at most.
 - **Whether the new rows of the event simulation need a fleet.** A design with a fleet above its
   rate tests the queue for each replica, which no row tests today.
-- **The second pass.** Its four decisions wait on the product owner. Items 24 and 25 of `MODEL.md`
-  §8 wait on one of them, the unit of a replica. Items 26 to 28 wait on the product owner, who
-  decides which of them the second pass takes.
+- ~~**The second pass.**~~ The product owner took its decisions on 2026-12-07.
+- **Whether one repair of the hold covers items 24, 25, 26 and 28.** The decision assumes it. The
+  investigation of the second pass must show it before the step starts.
