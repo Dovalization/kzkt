@@ -1252,6 +1252,34 @@ settle the solve, and that took 192 rounds. On 2026-12-08 the product owner sign
 pass and no more. A floor stays only where that pass settles the solve. The 32 solves of that
 design give the figures that they gave before the repair, in 128 rounds or less.
 
+### The cause of item 31
+
+The scaler is not the cause of item 31. A shortcut of the ceiling search clears a pool that waits
+on a store that sheds. That pool then serves more than its threads let through. `MODEL.md` §8
+item 31 has the mechanism. With no scaler on `orders`, the solve settles on that answer. With the
+scaler, the shortcut clears `orders` and the search holds the edge, and the solve does not
+settle.
+
+`one-edit-sweep.ts` solves 189 designs at 96 traffic levels, and each design is one edit of a
+starter. That is 18,144 solves. Two repairs give the answer of the full search on each of them:
+
+| Solver                                                     | Bench trees |
+| ---------------------------------------------------------- | ----------- |
+| The shortcut of today                                      | 1,375 ms    |
+| The shortcut, with each node at the rate that it can serve | 1,524 ms    |
+| No shortcut                                                | 1,214 ms    |
+
+Each repair moves no figure of the same-figures snapshot, of the sign-off harness or of the 1,552
+adversarial solves. Each one moves the same 125 solves of the sweep, all in `checkout.fan-out`:
+
+- 96 solves settle before and after, on other figures.
+- 27 solves settle that did not.
+- 1 solve does not settle that did, and 1 does not settle before or after.
+
+With no shortcut the solver has 196 lines less. One test of the headroom changes: `orders` breaks
+at 6.25× in place of 7×. The test of the cap takes another design, because its design then
+settles. The repair is not on `main`. It moves figures, so it waits for the product owner.
+
 ### What the shape of the service time does to the limit
 
 `service-shape.ts` runs the node of `held-threads` with 10 threads past the limit of its pool. The
@@ -1317,8 +1345,11 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
 - **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
   each node is in the prototype and saves 14% of the rounds, which is not enough. The next
   experiment is a secant step with α clamped to 1 or less.
-- **Item 31 of `MODEL.md` §8.** Where the scaler of `orders` changes the map is not known, and the
-  headroom reads a break from a solve that does not settle.
+- **Item 31 of `MODEL.md` §8.** The cause is a shortcut of the ceiling search. The repair removes
+  the shortcut, and it waits for the product owner. The prototype takes its sign-off figures again
+  after that.
+- **The solves of the sweep that do not settle with no shortcut.** There are 69, and 66 have more
+  replicas on the edge of `checkout.fan-out`, from 21.25× to 24×. Their cause is not known.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.

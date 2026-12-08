@@ -1,15 +1,25 @@
-// A design that does not settle while one of its nodes has a scaler, although no fleet moves.
-// Nothing asserts.
+// A pool that serves more than its threads let through, and the solve that does not settle
+// because of it. Nothing asserts.
 //
 //   pnpm exec tsx docs/evidence/testbeds/model-trust/pool-on-a-scaler.ts
 //
 // The design is `checkout.fan-out` with `orders` at 16 replicas, which is one edit of the starter.
-// Each row is that design with some of its three scalers removed. A node with no scaler keeps the
-// replicas that the row names. The columns give the traffic levels where the solve does not
-// settle, and the status of `orders` at each of them. `MODEL.md` §8 item 31.
+// `MODEL.md` §8 item 31.
+//
+// Part 1 gives that design with some of its three scalers removed. A node with no scaler keeps
+// the replicas that the row names. The lines give the traffic levels where the solve does not
+// settle, and the status of `orders` at each of them.
+// Part 2 gives `orders` with no scaler, where each solve settles. It reads the mean hold of
+// `orders` from the settled round, and it gives the rate that the threads let through at that
+// hold. Where the solver serves more than that rate, the answer breaks the pool limit.
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildDesignIndex, entryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
+import { propagate } from "kzkt/simulation/solver/graph";
+import { scaledReplicas } from "kzkt/simulation/solver/node";
 import { solve } from "kzkt/simulation/solver/solve";
+import { meanHoldIn } from "kzkt/simulation/solver/walk";
+import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
 
@@ -54,7 +64,7 @@ const report = (name: string, design: Design): void => {
   unsettled.forEach((line) => console.log(`   ${line}`));
 };
 
-console.log("The traffic levels where the solve does not settle.\n");
+console.log("1. The traffic levels where the solve does not settle.\n");
 report("The starter, with orders at 4 replicas", starter);
 report("Orders at 16, each scaler as declared", edited);
 report("Orders with no scaler, at 16", withFixedFleets({ orders: 16 }));
@@ -63,4 +73,44 @@ report("The mailer with no scaler, at 8", withFixedFleets({ mailer: 8 }));
 report(
   "No scaler: edge 2, orders 16, mailer 8",
   withFixedFleets({ edge: 2, orders: 16, mailer: 8 }),
+);
+
+const fixedOrders = withFixedFleets({ orders: 16 });
+const index = buildDesignIndex(fixedOrders, components, toWriteSegmentIds(scenario.workload));
+const orders = index.nodes.get("orders");
+if (!orders) throw new Error("the starter no longer carries orders");
+
+console.log(
+  "\n2. Orders with no scaler, at 16: what it serves and what its threads let through.\n",
+);
+console.log("   level  outcome   served   hold ms  threads  threads let through");
+TRAFFIC_LEVELS.filter((trafficFactor) => trafficFactor >= 5.5 && trafficFactor <= 10).forEach(
+  (trafficFactor) => {
+    const input = {
+      design: fixedOrders,
+      workload: scenario.workload,
+      registryVersion: "probe",
+      trafficFactor,
+    };
+    const flow = propagate(index, entryRates(input, index), toSegmentIds(input));
+    const servedRps = [...(flow.served.get("orders")?.values() ?? [])].reduce(
+      (sum, rate) => sum + rate,
+      0,
+    );
+    const offeredRps = [...(flow.offered.get("orders")?.values() ?? [])].reduce(
+      (sum, rate) => sum + rate,
+      0,
+    );
+    const holdMs = meanHoldIn(
+      index,
+      { offered: flow.offered, served: flow.served, ceilings: flow.ceilings, previous: undefined },
+      "orders",
+    );
+    const threads =
+      orders.resolved.concurrency * scaledReplicas(orders.node, orders.resolved, offeredRps);
+    const letThrough = (threads * 1000) / holdMs;
+    console.log(
+      `   ${`${String(trafficFactor)}×`.padStart(5)}  ${flow.outcome.padEnd(8)} ${servedRps.toFixed(0).padStart(7)}  ${holdMs.toFixed(1).padStart(8)}  ${String(threads).padStart(7)}  ${letThrough.toFixed(0).padStart(8)}${servedRps > letThrough * 1.001 ? "  more than the pool lets through" : ""}`,
+    );
+  },
 );

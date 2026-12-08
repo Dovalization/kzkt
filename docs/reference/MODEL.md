@@ -905,19 +905,7 @@ signed off, not landed, so all but the last of these are still open.
     load is then a fixed point. From about 2,670 to 2,750 rps the solve ran to its cap of 64 rounds and reported `oscillating`. It showed the figures of the round where it stopped. A scaler with no
     lower threshold to scale in also adds and removes the replica in turn. A scaler with one
     keeps the second replica. Found on 2026-12-08. **Decided on 2026-12-08:** the solve keeps the larger fleet, as a scaler with a lower threshold does. A solve that ends `oscillating` with a scaler that rose and then fell solves once more from where it stopped. The most replicas of that scaler are then its floor. The floor stays only if that pass settles. Only a solve that does not settle can change. **It landed on 2026-12-08.** The design settles with the store healthy on two replicas. A sweep at three timeouts from 0.3× to 4× settles all 58 solves that ended `oscillating`. Three solves still end `unfinished`: the load climbs slowly, with no step. A solve that oscillates for a different cause takes one pass of 64 rounds more and keeps its figures. Item 31 is one.
-31. A node with a scaler can leave a design with no steady state while its fleet stays — §4. Take
-    `checkout.fan-out` with `orders` at 16 replicas, which is one edit of the starter. From 6.25×
-    to 8× the solve ends `oscillating`, at 7 of 20 traffic levels. At 6.75×, no fleet changes its
-    size after the third round. The load of the ledger then moves between about 5,150 and 6,800 rps
-    from one round to the next, with the damping at its floor. At some levels the solve stops with
-    `orders` healthy, and at others with its pool full. With no scaler on `orders`, at the same 16 replicas, each
-    level settles. With no scaler on the edge or on the mailer, the 7 levels stay. So the scaler of
-    `orders` is necessary, although its fleet stays at 16. Where the scaler changes the map is
-    not known. `ceiling.ts` treats a node with a scaler differently in two places. The larger fleet
-    of item 30 does not settle these levels. The headroom reads the break of each node from its
-    status at each level, and it does not read the outcome of the solve. So in this design `orders`
-    breaks at 6.75× or at 7×, by the round where the solve stops. The first break is the ledger at
-    4.25×, from a solve that settles. The starter settles at each level. Found on 2026-12-08.
+31. A pool can serve more than its threads let through, where a node that it waits on sheds — §1.7. Take `checkout.fan-out` with `orders` at 16 replicas and no scaler. Each solve settles. From 6.25× to 8×, `orders` serves each request that it gets, as much as 9,600 rps. The settled round gives it a mean hold of 368 to 501 ms. Its 2,048 threads let through 4,090 to 5,563 rps at that hold. The cause is a shortcut in `ceiling.ts`. Before a round searches for a ceiling, one walk at the highest loads of the round clears each pool that keeps up there. That walk gives each node the rate that its callers send as the rate that it serves. A store that sheds then serves each call in that walk, so the walk has no failures and no retries. At 6.75× the walk of the round reads a hold of 485 ms for `orders`, and the shortcut reads 190 ms for it. The shortcut does not clear a node that waits on a node with a scaler. So with the scaler of the starter on `orders`, the round searches for the ceiling of the edge, and the shortcut clears `orders`. The two do not agree, and the solve ends `oscillating` while no fleet moves. That is 7 of the 20 levels of `pool-on-a-scaler.ts`, from 6.25× to 8×. The larger fleet of item 30 does not settle them. This item first gave the scaler as the cause. The headroom reads the break of each node from its status at each level, and it does not read the outcome of the solve. So with the scaler, `orders` breaks at 6.75× or at 7×, by the round where the solve stops. `one-edit-sweep.ts` gives the reach. It solves 189 designs, each one edit of a starter, at 96 traffic levels. Of 18,144 solves, 125 differ from a solve with no shortcut, and 96 of those settle on the two sides. All 125 are in `checkout.fan-out`, and no starter is one of them. With no shortcut, `orders` holds 7,206 rps from 6.25×, and the headroom reads its break there. The same-figures snapshot and the sign-off harness do not move, and the bench trees solve 12% faster. With no shortcut, 69 of the 18,144 solves do not settle, where 95 do not settle today. In 66 of them the edge has more replicas, from 21.25× to 24×, and their cause is not known. **Not decided.** Found on 2026-12-08.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
@@ -927,7 +915,7 @@ signed off, not landed, so all but the last of these are still open.
     `item-26-reach.ts`, beside `full-target.ts`. Item 29 comes from `pnpm check:engines`, and
     `docs/evidence/testbeds/same-figures/math-functions.ts` finds the two functions. The chain
     error of T6 is not here: it errs high at the p99, and §7 states it as a kept assumption. Item 30 comes from `docs/evidence/testbeds/model-trust/autoscale-step.ts`, and item 31 comes
-    from `pool-on-a-scaler.ts` in the same folder.
+    from `pool-on-a-scaler.ts` and `one-edit-sweep.ts` in the same folder.
 
 ---
 
