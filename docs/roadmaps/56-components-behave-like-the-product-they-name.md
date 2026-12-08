@@ -1276,9 +1276,21 @@ adversarial solves. Each one moves the same 125 solves of the sweep, all in `che
 - 27 solves settle that did not.
 - 1 solve does not settle that did, and 1 does not settle before or after.
 
-With no shortcut the solver has 196 lines less. One test of the headroom changes: `orders` breaks
-at 6.25× in place of 7×. The test of the cap takes another design, because its design then
-settles. The repair is not on `main`. It moves figures, so it waits for the product owner.
+The product owner chose no shortcut on 2026-12-08, and it landed on `main` that day. The solver
+has 196 lines less. One test of the headroom changed: `orders` breaks at 6.25× in place of 7×. The
+test of the cap took another design, because its design now settles.
+
+The prototype then took its figures again with no shortcut. No figure of its sign-off harness or
+of its same-figures snapshot moves. Its 108 solves take 462 rounds as before, in 8.9 s in place of
+10.1 s.
+
+### The solves that still do not settle
+
+With no shortcut, 69 of the 18,144 solves of the sweep do not settle. All of them are in
+`checkout.fan-out`, where `orders` and `history` call the ledger. A pass after the ceiling search
+shares a full store between its callers. Each of the 69 settles where one of the two does not call
+the ledger. `MODEL.md` §8 item 32 has the mechanism, and `shared-store-step.ts` shows it. A
+repair is not designed.
 
 ### What the shape of the service time does to the limit
 
@@ -1345,11 +1357,8 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
 - **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
   each node is in the prototype and saves 14% of the rounds, which is not enough. The next
   experiment is a secant step with α clamped to 1 or less.
-- **Item 31 of `MODEL.md` §8.** The cause is a shortcut of the ceiling search. The repair removes
-  the shortcut, and it waits for the product owner. The prototype takes its sign-off figures again
-  after that.
-- **The solves of the sweep that do not settle with no shortcut.** There are 69, and 66 have more
-  replicas on the edge of `checkout.fan-out`, from 21.25× to 24×. Their cause is not known.
+- **Item 32 of `MODEL.md` §8.** The pass that shares a full store between its callers leaves 69
+  solves of the sweep with no steady state. A repair is not designed.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.

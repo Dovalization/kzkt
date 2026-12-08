@@ -1,10 +1,11 @@
-// A pool that serves more than its threads let through, and the solve that does not settle
+// A pool that served more than its threads let through, and the solve that did not settle
 // because of it. Nothing asserts.
 //
 //   pnpm exec tsx docs/evidence/testbeds/model-trust/pool-on-a-scaler.ts
 //
 // The design is `checkout.fan-out` with `orders` at 16 replicas, which is one edit of the starter.
-// `MODEL.md` §8 item 31.
+// `MODEL.md` §8 item 31. A shortcut of the ceiling search was the cause. It went on 2026-12-08, so
+// each level of part 1 now settles, and no line of part 2 is above the rate of its threads.
 //
 // Part 1 gives that design with some of its three scalers removed. A node with no scaler keeps
 // the replicas that the row names. The lines give the traffic levels where the solve does not
