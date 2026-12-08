@@ -41,7 +41,8 @@ to an old generation.
 - **The caller does put the reading back together.** That was the cost the old reason named. It
   is one function in the engine, and the pool only moves solves and summaries.
 - **The wall time falls with the count of cores.** `docs/evidence/scope-solver-speed.md` §4 gives
-  2 to 3 times in Node for four workers. The figure in a browser is not measured.
+  2 to 3 times in Node for four workers. In Chromium, four workers give 1.5 to 2.3 times, and six
+  give no more (§6 of the same note).
 - **An edit no longer waits for a whole ladder.** A new generation drops the queue of the old one.
   Each worker finishes the rung it holds, so the new ladder waits for at most one rung.
 - **A rung replies with a summary, not a solve.** The summary holds the outcome, and the status,

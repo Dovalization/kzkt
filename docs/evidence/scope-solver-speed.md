@@ -236,5 +236,19 @@ result. So the cost of the key is not the cause. The shared `exp` becomes worth 
 
 **Item 2 is built** (ADR-045). `planLadder` gives the next batch of solves, and a pool of up to
 four workers runs them. The ladders of the snapshot are the same to the last bit. In Chromium,
-the board starts four workers on a machine of eight cores, and none fails. The wall time in a
-browser is not measured.
+the board starts four workers on a machine of eight cores, and none fails.
+
+**The wall time in a browser**, measured by `testbeds/ladder-pool/run.ts` in headless Chromium on
+the same machine. Each figure is the median of five ladders, in milliseconds. Each pool gave the
+same reading as the thread.
+
+| Design                       | One thread | 1 worker | 2 workers | 4 workers | 6 workers |
+| ---------------------------- | ---------: | -------: | --------: | --------: | --------: |
+| `checkout.fan-out`           |        109 |      114 |        73 |        56 |        69 |
+| 51 nodes, each edge retried  |        156 |      154 |        88 |        76 |        90 |
+| 251 nodes, each edge retried |        748 |      742 |       452 |       327 |       334 |
+| 51 nodes, a full thread pool |         56 |       54 |        40 |        36 |        39 |
+
+Four workers make a ladder 1.5 to 2.3 times faster. One worker costs the same as the thread, so
+the messages cost almost nothing. Six workers are not faster than four, because a batch holds
+at most nine solves and the slowest solve sets its time. That agrees with the limit of four.
