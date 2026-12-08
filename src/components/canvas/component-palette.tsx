@@ -7,6 +7,8 @@ import { defaultFilter } from "cmdk";
 import { edgeById, nodeById } from "kzkt/design/lookup";
 import { Star } from "lucide-react";
 
+import { isClearSpot } from "@/board/clearance";
+import { resolvePositions } from "@/board/layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -300,14 +302,22 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * The ordinary category listing is the honest answer there.
    */
   /*
-   * Where the node goes, when the question already carried an answer.
-   *
-   * Only a CLICK on a port dot sets it — a drag from the same dot does not, its
-   * answer being wherever the pointer was let go. It changes what choosing a row
-   * DOES, so the footer has to say so too, or the palette promises a step it
+   * Where the node goes when a CLICK on a port dot asked: the side is the direction. It changes
+   * what choosing a row DOES, so the footer has to say so too, or the palette promises a step it
    * will not take. `grow-node.ts`.
    */
   const landsWhereAsked = pulledEdge?.landsAt;
+
+  /*
+   * The point the opening named: the end of a pull, a double-click, or "Add node". The card lands
+   * there when a carry click there would land it, and a carry starts there when it would not.
+   * ADR-044.
+   */
+  const pointedAt = useInteraction((state) => state.paletteTarget);
+  const isPointedAtClear =
+    pointedAt !== undefined &&
+    isClearSpot(resolvePositions(designStore.getState().design), pointedAt);
+  const landsAt = landsWhereAsked ?? (isPointedAtClear ? pointedAt : undefined);
 
   const asksWhatFollows = askingEnd && askingEnd.repoints?.end !== "from";
   const source =
@@ -425,28 +435,23 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * Nothing is written to the document until the click that commits it, so
    * choosing the wrong row costs a keystroke rather than an undo.
    *
-   * It starts at the CAMERA FOCUS rather than under the pointer. Somebody who
-   * armed this from the keyboard has not touched the mouse, and a ghost that
-   * appeared wherever the cursor was resting would put the node somewhere they
-   * never looked. The first pointer MOVE takes it from there.
+   * It starts at the point the opening named, or else at the CAMERA FOCUS rather than under the
+   * pointer. Somebody who armed this from the keyboard has not touched the mouse, and a ghost
+   * that appeared wherever the cursor was resting would put the node somewhere they never
+   * looked. The first pointer MOVE takes it from there.
    */
   const carry = (component: ComponentDefinition) => {
     const { camera, setGesture, setPaletteOpen, setMode } = interaction.getState();
 
     /*
-     * A clicked dot already decided where, so there is nothing left to aim.
-     *
-     * The only path that skips the carry, and the reason the click is worth
-     * having: a drag asks the palette what to reach and then makes you place the
-     * answer, where a click asked for a node in a direction and the direction IS
-     * the position. Arming a ghost here would hand back the job the click
-     * existed to remove. `grow-node.ts`.
+     * The opening already decided where, so there is nothing left to aim. Arming a ghost here
+     * would hand back the job the pull, the click or the double-click already did. ADR-044.
      */
-    if (landsWhereAsked && askingEnd) {
+    if (landsAt) {
       setMode("layout");
       setPaletteOpen(false);
       setGesture({ kind: "idle" });
-      onPlace(component.id, landsWhereAsked, askingEnd, undefined);
+      onPlace(component.id, landsAt, askingEnd, undefined);
       return;
     }
 
@@ -464,7 +469,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     setGesture({
       kind: "node",
       component: component.id,
-      at: { x: camera.focusX, y: camera.focusY },
+      at: pointedAt ?? { x: camera.focusX, y: camera.focusY },
       // The end that asked the question comes along, so positioning the node
       // drags the connection with it.
       from: askingEnd,
@@ -614,7 +619,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>⏎</Kbd> {landsWhereAsked ? "add" : "position"} <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd>{" "}
+        <Kbd>⏎</Kbd> {landsAt ? "add" : "position"} <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd>{" "}
         {STARRED.toLowerCase()}
       </p>
     </Command>

@@ -2,7 +2,7 @@ import { nodeById } from "kzkt/design/lookup";
 import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
-import { crowdedBy } from "@/board/clearance";
+import { isClearSpot } from "@/board/clearance";
 import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { candidateNodeAt } from "@/board/edge-slots";
@@ -55,16 +55,6 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
 /** Below this a drag is a click. Without it every click runs a zero-area marquee. */
 const MOVE_THRESHOLD = 4;
 
-/**
- * The id a card being placed is judged under, before it has one.
- *
- * `crowdedBy` keys its landing map by node id and a card from the palette has
- * none yet. Any id absent from the board works — what matters is that it is not
- * a node, so the rule judges it absolutely rather than grandfathering it against
- * a position it has never occupied.
- */
-const PLACING = "__placing__";
-
 export interface ViewportControlsOptions {
   host: HTMLElement;
   interaction: InteractionStore;
@@ -98,9 +88,12 @@ export interface ViewportControlsOptions {
    * node resolves to the one before it.
    */
   nodeFindings: () => ReadonlyMap<string, Finding>;
-  /** Called when an edge is let go over empty board, and wants a target. */
-  onEdgeReleased: () => void;
-  /** Called on a double-click on bare board, with the world point under it (A44). */
+  /**
+   * Called when an edge is let go over empty board, and wants a target. `at` is the snapped
+   * point it was let go at, where the answer lands when there is room (ADR-044).
+   */
+  onEdgeReleased: (at: Point | undefined) => void;
+  /** Called on a double-click on bare board, with the snapped point under it (A44). */
   onBareBoardDoubleClicked: (at: Point) => void;
   /**
    * Called when a held component is put down, with the world point it landed
@@ -366,15 +359,14 @@ export function attachViewportControls({
        * splice can never obey the rule by finding a gap — its two neighbours
        * move apart instead, which is item 7.
        *
-       * The card has no origin, so `crowdedBy` judges it absolutely. Refusing
+       * The card has no origin, so `isClearSpot` judges it absolutely. Refusing
        * does NOT end the gesture: the ghost stays under the cursor and the next
        * click can put it somewhere with room.
        */
-      const crowded = onto
-        ? []
-        : crowdedBy(resolvePositions(design.getState().design), new Map([[PLACING, at]]));
+      const isClear =
+        onto !== undefined || isClearSpot(resolvePositions(design.getState().design), at);
 
-      if (crowded.length > 0) {
+      if (!isClear) {
         onRefused("No room there — that card would sit on another. Try a clearer spot.");
         return;
       }
@@ -558,7 +550,8 @@ export function attachViewportControls({
     const point = localPoint(event);
     const currentDesign = design.getState().design;
     const hit = pickAt(currentDesign, components, projector(), point, showing());
-    const { selection, setSelection } = interaction.getState();
+    const { selection, setSelection, setContextMenuAt } = interaction.getState();
+    setContextMenuAt(snappedGround(point));
 
     // The bracket counts as a target, so a right-click in the GAP between two
     // selected nodes is still about the selection rather than about the board.
@@ -712,7 +705,7 @@ export function attachViewportControls({
       );
       if (lands) {
         interaction.getState().setGesture({ ...gesture, landsAt: lands });
-        onEdgeReleased();
+        onEdgeReleased(undefined);
         return;
       }
     }
@@ -747,7 +740,7 @@ export function attachViewportControls({
       return;
     }
 
-    onEdgeReleased();
+    onEdgeReleased(snappedGround(point));
   };
 
   /**
@@ -772,7 +765,7 @@ export function attachViewportControls({
      * drawn under the dialog.
      */
     if (!target) {
-      onEdgeReleased();
+      onEdgeReleased(snappedGround(point));
       return;
     }
 
@@ -967,8 +960,8 @@ export function attachViewportControls({
     const point = localPoint(event);
     if (pickAt(design.getState().design, components, projector(), point, showing())) return;
 
-    const world = projector().unprojectGround(point);
-    if (world) onBareBoardDoubleClicked(world);
+    const at = snappedGround(point);
+    if (at) onBareBoardDoubleClicked(at);
   };
 
   host.addEventListener("pointerdown", onPointerDown);

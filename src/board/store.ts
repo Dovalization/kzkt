@@ -323,6 +323,14 @@ export interface InteractionState {
    * answers it, because the middle needs the viewport.
    */
   zoomRequest: { ratio: number; count: number };
+  /**
+   * The snapped board point the open palette was asked for: the end of a pull, a double-click,
+   * or "Add node". The chosen card lands there when there is room, and a carry starts there
+   * when there is not (ADR-044). Absent when the palette opened from the keyboard or the toolbar.
+   */
+  paletteTarget: Point | undefined;
+  /** The snapped board point of the last right-click, which "Add node" asks the palette for. */
+  contextMenuAt: Point | undefined;
   selection: Selection;
   /**
    * The one node offering its ports while a line is in the air.
@@ -429,6 +437,7 @@ export interface InteractionState {
   requestFraming: () => void;
   /** Ask the board to zoom about its middle by `ratio`. See `zoomRequest`. */
   requestZoom: (ratio: number) => void;
+  setContextMenuAt: (at: Point | undefined) => void;
   setTrafficFactor: (factor: number) => void;
   /**
    * Ramp the traffic up and come back, so the board can be the readout.
@@ -457,7 +466,8 @@ export interface InteractionState {
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
-  setPaletteOpen: (open: boolean) => void;
+  /** Open or close the palette. `target` is the board point it was asked for. See `paletteTarget`. */
+  setPaletteOpen: (open: boolean, target?: Point) => void;
   setPreviewedComponent: (componentId: string | undefined) => void;
 }
 
@@ -530,6 +540,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       camera,
       framingRequest: 0,
       zoomRequest: { ratio: 1, count: 0 },
+      paletteTarget: undefined,
+      contextMenuAt: undefined,
       selection: EMPTY_SELECTION,
       candidateNode: undefined,
       mode: "layout",
@@ -550,6 +562,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setCamera: (next) => set({ camera: next }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
       requestZoom: (ratio) => set({ zoomRequest: { ratio, count: get().zoomRequest.count + 1 } }),
+      setContextMenuAt: (at) => set({ contextMenuAt: at }),
       setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
 
       sweepTraffic: (options) => {
@@ -611,9 +624,10 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
        * abandonment. Only a `connect` still standing is a question nobody
        * answered.
        */
-      setPaletteOpen: (open) =>
+      setPaletteOpen: (open, target) =>
         set({
           isPaletteOpen: open,
+          paletteTarget: open ? target : undefined,
           ...(!open && get().gesture.kind === "newEdge" ? { gesture: IDLE } : {}),
         }),
 

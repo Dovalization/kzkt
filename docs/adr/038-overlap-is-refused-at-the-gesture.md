@@ -73,6 +73,8 @@ selection lands.
 
 ## References
 
+- Superseded in part by ADR-044. An opening of the palette that names a point lands the card
+  at that point when there is room. Each other placement from the palette is still a carry.
 - `docs/roadmaps/49-a-card-you-cannot-drop-on-another.md` — the phase record.
 - `docs/reference/PLACEMENT.md` — N4 and its four refinements state it as user stories, and §11
   decision 1 records the alternatives at the time they were live.

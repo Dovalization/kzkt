@@ -1,7 +1,7 @@
 import { SCENARIOS } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { clearanceBetween, crowdedBy, MARGIN, spliceRoom } from "@/board/clearance";
+import { clearanceBetween, crowdedBy, isClearSpot, MARGIN, spliceRoom } from "@/board/clearance";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeExtent } from "@/board/node-frame";
@@ -125,6 +125,12 @@ describe("a card that has never been anywhere", () => {
 
     expect(crowdedBy(board, new Map([["fresh", at(580, 0)]]))).toHaveLength(1);
     expect(crowdedBy(board, new Map([["fresh", at(0, 0)]]))).toEqual([]);
+  });
+  it("has room where a carry click would land it, which is what a pointed opening asks", () => {
+    const board = positions({ b: at(600, 0) });
+
+    expect(isClearSpot(board, at(580, 0))).toBe(false);
+    expect(isClearSpot(board, at(0, 0))).toBe(true);
   });
 });
 

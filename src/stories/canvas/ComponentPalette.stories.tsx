@@ -1,14 +1,19 @@
-import { expect, screen, waitFor, within } from "storybook/test";
+import { useEffect } from "react";
 
+import { expect, fn, screen, waitFor, within } from "storybook/test";
+
+import { resolvePositions } from "@/board/layout";
 import { ComponentPalette } from "@/components/canvas/component-palette";
-import { useDesign } from "@/components/canvas/design-provider";
+import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
 import { Inspector } from "@/components/canvas/inspector";
-import { useInteraction } from "@/components/canvas/interaction-provider";
+import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
 import { components } from "@/components/canvas/registry";
 
 import { boardHost, canvasHarness, NODE } from "./harness";
 
+import type { Point } from "@/board/projection";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Design } from "kzkt/design/design";
 
 /**
  * The catalogue, over the middle of the board, on Cmd/Ctrl+Shift+P.
@@ -454,5 +459,91 @@ export const ArmedFromAPort: Story = {
       if (!(group instanceof HTMLElement)) throw new Error("a heading should sit in its group");
       await expect(within(group).getAllByRole("option").length).toBeGreaterThan(0);
     }
+  },
+};
+
+/** Far from every card of the starter, so a card fits there. */
+const CLEAR_POINT = { x: 4800, y: 4800 };
+const atClearPoint = (): Point => CLEAR_POINT;
+const atOrders = (design: Design): Point =>
+  resolvePositions(design).get(NODE.orders) ?? CLEAR_POINT;
+
+/** Opens the palette for a board point, as a pull end, a double-click or "Add node" does. */
+function OpenPaletteAt({ at }: { at: (design: Design) => Point }) {
+  const interaction = useInteractionStore();
+  const designStore = useDesignStore();
+  useEffect(() => {
+    interaction.getState().setPaletteOpen(true, at(designStore.getState().design));
+  }, [interaction, designStore, at]);
+  return null;
+}
+
+const formatPoint = (point: Point): string => `${String(point.x)},${String(point.y)}`;
+
+function OrdersAt() {
+  const ordersAt = useDesign((state) => formatPoint(atOrders(state.design)));
+  return <p data-testid="orders-at">{ordersAt}</p>;
+}
+
+function HeldAt() {
+  const gesture = useInteraction((state) => state.gesture);
+  const heldAt = gesture.kind === "node" ? formatPoint(gesture.at) : "";
+  return <p data-testid="held-at">{heldAt}</p>;
+}
+
+/** A point with room: the chosen card lands there, with no carry (ADR-044). */
+export const LandsWherePointed: Story = {
+  decorators: [boardHost(), canvasHarness()],
+  args: { onPlace: fn() },
+  render: (args) => (
+    <>
+      <OpenPaletteAt at={atClearPoint} />
+      <ComponentPalette onPlace={args.onPlace} />
+      <BoardGesture />
+    </>
+  ),
+  play: async ({ args, canvas, userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "queue",
+    );
+    await userEvent.keyboard("{Enter}");
+
+    await expect(args.onPlace).toHaveBeenCalledWith(
+      "queue.broker",
+      CLEAR_POINT,
+      undefined,
+      undefined,
+    );
+    await expect(canvas.getByTestId("gesture")).toHaveTextContent("idle");
+  },
+};
+
+/** A point with no room: the carry starts there, and the next click places the card. */
+export const CarriesFromAPointWithNoRoom: Story = {
+  decorators: [boardHost(), canvasHarness()],
+  args: { onPlace: fn() },
+  render: (args) => (
+    <>
+      <OpenPaletteAt at={atOrders} />
+      <ComponentPalette onPlace={args.onPlace} />
+      <HeldAt />
+      <OrdersAt />
+    </>
+  ),
+  play: async ({ args, canvas, userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "queue",
+    );
+    await userEvent.keyboard("{Enter}");
+
+    const ordersAt = canvas.getByTestId("orders-at").textContent;
+    await waitFor(() => expect(canvas.getByTestId("held-at")).toHaveTextContent(ordersAt));
+    await expect(args.onPlace).not.toHaveBeenCalled();
   },
 };

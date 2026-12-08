@@ -139,7 +139,8 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
 
   /** Show the catalogue, with the cursor already in its search field. */
   const addNode = () => {
-    interaction.getState().setPaletteOpen(true);
+    const { contextMenuAt, setPaletteOpen } = interaction.getState();
+    setPaletteOpen(true, contextMenuAt);
   };
 
   /** The one item for bare board, and the only one here that is not an edit. */

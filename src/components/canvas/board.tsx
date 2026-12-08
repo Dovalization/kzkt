@@ -819,13 +819,13 @@ export function Board() {
       edgeMarks: () => edgeMarksRef.current,
       // The badge row's length depends on it, and the pointer counts those marks.
       nodeFindings: () => nodeFindingsRef.current,
-      onEdgeReleased: () => {
+      onEdgeReleased: (at) => {
         // The edge is asking what it should reach, and the palette answers. The
         // gesture is left standing, so the dangling line stays drawn under it.
-        interaction.getState().setPaletteOpen(true);
+        interaction.getState().setPaletteOpen(true, at);
       },
-      onBareBoardDoubleClicked: () => {
-        interaction.getState().setPaletteOpen(true);
+      onBareBoardDoubleClicked: (at) => {
+        interaction.getState().setPaletteOpen(true, at);
       },
       onPlaced: placeHeld,
       /*
