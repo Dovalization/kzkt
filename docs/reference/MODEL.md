@@ -874,8 +874,11 @@ signed off, not landed, so all but the last of these are still open.
     No status and no value that is not a number differs. The check has 75 inputs: each scenario
     of the corpus, and three bench trees at 13, 40 and 251 nodes, each at five traffic factors.
     The repair is one implementation of `exp` and `log` that uses only the four exact operations,
-    so each engine computes the same bits. It moves each figure in its last bits, so it waits
-    for the product owner. Found on 2026-12-08.
+    so each engine computes the same bits. Found on 2026-12-08. **Decided on 2026-12-08:** a port
+    of fdlibm's `exp` and `log`, from its upstream source. A lint rule forbids the built-in functions
+    in the solver. The build decides between a port of `pow` and a rewrite of the five calls that use
+    `**`. The repair moves each figure in its last bits, so it lands in the second pass of Phase 56.
+    Then `pnpm check:engines` must find no difference.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
