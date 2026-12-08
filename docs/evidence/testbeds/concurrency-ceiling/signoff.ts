@@ -7,6 +7,10 @@
 //
 // The retried trees are here because they have more than one fixed point past the ceiling of
 // their root, and no shipped design does: a change that picks the other one moves nothing else.
+//
+// The rungs are the nine of the headroom ladder, and the traffic slider takes 64 positions. A
+// design can lose its steady state between two rungs, and this file does not show that. Run
+// `model-trust/one-edit-sweep.ts` and `model-trust/starter-levels.ts` with it.
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";

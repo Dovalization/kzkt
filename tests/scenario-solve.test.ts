@@ -4,6 +4,7 @@ import { gradeSlos } from "kzkt/scenario/slo";
 import { isSettled } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { interpolateP95 } from "kzkt/simulation/solver/lognormal";
+import { TRAFFIC_LADDER, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import { toSegmentEntryRates } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -536,5 +537,34 @@ describe("the region scenario's starter", () => {
       p99: "pass",
       errorRate: "pass",
     });
+  });
+});
+
+describe("every starter the corpus ships", () => {
+  it("settles at each position the traffic slider takes", () => {
+    // The headroom ladder solves nine rungs, and a user can drag the slider to
+    // any of these. A starter lost its steady state at 10× and at 12.25× in a
+    // prototype that every rung passed.
+    const topRung = Math.max(...TRAFFIC_LADDER);
+    const positions = Array.from(
+      { length: Math.round(topRung / TRAFFIC_STEP) },
+      (_, index) => (index + 1) * TRAFFIC_STEP,
+    );
+    const unsettled = [...loadScenarioRegistry().values()].flatMap((scenario) => {
+      const design = createScenarioSeedDesign(scenario);
+
+      return positions
+        .filter((trafficFactor) => {
+          const result = solve(
+            { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
+            { components: COMPONENTS },
+          );
+
+          return !isSettled(result);
+        })
+        .map((trafficFactor) => `${scenario.id} at ${String(trafficFactor)}×`);
+    });
+
+    expect(unsettled).toEqual([]);
   });
 });

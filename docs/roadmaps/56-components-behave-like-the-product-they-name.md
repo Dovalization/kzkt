@@ -1313,6 +1313,15 @@ search gives `cdn` a ceiling of 37,176 rps. That ceiling sends the edge 16,870 r
 load the search gives `cdn` no ceiling. At 9.75× and at 10.25× the search gives `cdn` no ceiling,
 and the solve settles in 2 rounds. The mechanism is not known.
 
+The harness did not show these solves, because it solves the 9 rungs of the headroom ladder. The
+traffic slider takes 64 positions, from 0.25× to 16×. `starter-levels.ts` solves each starter at
+2,400 levels, from 0.01× to 24×. On the prototype, `feed.read-path` does not settle in five bands
+from 8.87× to 13.43×. Each band is 0.02× to 0.12× wide, and the slider takes two of those levels.
+On `main`, each starter settles at each of the 2,400 levels.
+
+A test in `tests/scenario-solve.test.ts` now solves each starter at each position of the slider.
+It passes on `main`, and it fails on the prototype at 10× and at 12.25×.
+
 ### What the shape of the service time does to the limit
 
 `service-shape.ts` runs the node of `held-threads` with 10 threads past the limit of its pool. The
@@ -1382,7 +1391,8 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   solves of the sweep with no steady state. A repair is not designed.
 - **The solves that only the prototype leaves unsettled.** The sweep has 181, and two are
   `feed.read-path` as shipped. The wait for a thread is the cause, and its mechanism is not known.
-  The sign-off harness does not show them, so the sign-off of the prototype takes the sweep too.
+  The sign-off harness does not show them, so the sign-off of the prototype takes the sweep and
+  `starter-levels.ts` too.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.
