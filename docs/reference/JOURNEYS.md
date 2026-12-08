@@ -730,7 +730,7 @@ A row that waits on more than one phase says which of them landed, for example "
 | D1.5  | partial | A9, A21, A33                   | 56, 59                                                    |
 | D1.6  | partial | A1                             | 56 step 4 landed, 66                                      |
 | D2.1  | partial | A23, A71                       | 54 landed, 59                                             |
-| D2.2  | partial | A23, A29, A70, A71             | 54 landed, 59                                             |
+| D2.2  | holds   | A23, A29, A70, A71             | 54 landed, 59 landed                                      |
 | D2.3  | holds   | A25                            | 54, landed                                                |
 | D2.4  | partial | —                              | known limit                                               |
 | D2.5  | fails   | —                              | known limit                                               |

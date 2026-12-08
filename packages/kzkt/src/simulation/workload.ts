@@ -267,6 +267,32 @@ export const withoutRpsSource = (workload: WorkloadInput): WorkloadInput => {
 export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput =>
   rps === workload.rps ? workload : { ...withoutRpsSource(workload), rps };
 
+/**
+ * The workload with one more class, which takes 1/(n+1) of the traffic that the n classes with a
+ * share carry. Each of them keeps its ratio to the others, so the headline rate does not move
+ * (A70). A class with a fixed rate does not change. With no class on a share, the new one takes
+ * all of the headline rate.
+ */
+export const withSegmentAdded = (
+  workload: WorkloadInput,
+  added: Omit<TrafficSegment, "rate">,
+): WorkloadInput => {
+  const shares = workload.segments.flatMap((segment) =>
+    "share" in segment.rate ? [segment.rate.share] : [],
+  );
+  const shareTotal = shares.length === 0 ? 1 : shares.reduce((total, share) => total + share, 0);
+  const keptFraction = shares.length / (shares.length + 1);
+  const scaled = workload.segments.map((segment) =>
+    "share" in segment.rate
+      ? { ...segment, rate: { share: segment.rate.share * keptFraction } }
+      : segment,
+  );
+  return {
+    ...workload,
+    segments: [...scaled, { ...added, rate: { share: shareTotal / (shares.length + 1) } }],
+  };
+};
+
 /** A workload's read/write split, when its segments reduce to exactly that. */
 export interface SimpleWorkload {
   source: string;

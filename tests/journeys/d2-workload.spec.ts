@@ -69,7 +69,6 @@ test("D2.2: one request type takes a path that another does not", async ({ page 
 });
 
 test("D2.2: a new request type takes a share of the same traffic", async ({ page }) => {
-  test.fail(true, "A70: a new request type adds half the traffic again as reads");
   await openTrafficPanel(page);
   await page.getByRole("button", { name: "Customize traffic segments" }).click();
   await page.getByRole("button", { name: "Add a segment" }).click();
@@ -78,4 +77,10 @@ test("D2.2: a new request type takes a share of the same traffic", async ({ page
   const { shares = [] } = (await workloadShares(page)) ?? {};
   const totalShare = shares.reduce((total, { share }) => total + (share ?? 0), 0);
   expect(totalShare).toBeCloseTo(1);
+
+  // It starts on the paths of the first class, Checkout, which alone calls the payments service.
+  await expect(page.getByText("Its edge settings start as a copy of Checkout.")).toBeVisible();
+  await selectEdge(page, "checkout-payments");
+  const carries = page.getByRole("group", { name: "Carries" });
+  await expect(carries.getByRole("checkbox", { name: "New segment" })).toBeChecked();
 });

@@ -1,11 +1,13 @@
 "use client";
 import { useId, useState } from "react";
 
+import { copySegmentOnEdges, removeSegmentFromEdges } from "kzkt/design/segment-commands";
 import {
   readWriteSegmentsFrom,
   toSimpleWorkload,
   withoutRpsSource,
   withRps,
+  withSegmentAdded,
 } from "kzkt/simulation/workload";
 import { ChevronDown, X } from "lucide-react";
 
@@ -107,6 +109,8 @@ export function WorkloadPanel() {
   const nodes = useDesign((state) => state.design.nodes);
   // Only meaningful once the shape stops being simple — see `useAdvanced` below.
   const [userWantsAdvanced, setUserWantsAdvanced] = useState(false);
+  // Which new class copied its edge settings from which, said under its row until the next add.
+  const [copiedFrom, setCopiedFrom] = useState<{ segmentId: string; label: string }>();
 
   const sourceOptions = nodes.map((node) => ({
     id: node.id,
@@ -145,7 +149,14 @@ export function WorkloadPanel() {
   };
 
   const removeSegmentAt = (index: number) => {
+    const removed = workload.segments[index];
     commit({ ...workload, segments: workload.segments.filter((_, at) => at !== index) });
+    if (!removed) return;
+
+    const removals = removeSegmentFromEdges(store.getState().design, removed.id);
+    if (removals.length === 0) return;
+    const label = `removed ${removed.label} from the edges`;
+    store.getState().dispatch({ op: "batch", label, commands: removals }, label);
   };
 
   const addSegment = () => {
@@ -156,18 +167,20 @@ export function WorkloadPanel() {
     const source = nodes[0]?.id;
     if (!source) return;
 
-    commit({
-      ...workload,
-      segments: [
-        ...workload.segments,
-        {
-          id: mintSegmentId(workload.segments),
-          label: "New segment",
-          source,
-          rate: { share: 0.5 },
-        },
-      ],
-    });
+    const id = mintSegmentId(workload.segments);
+    const label = "New segment";
+    commit(withSegmentAdded(workload, { id, label, source }));
+
+    // The new class starts on the paths of the first, with its settings. The workload is outside
+    // undo (invariant 4), so the copy is one command of its own: undo takes the copy back and
+    // keeps the class.
+    const first = workload.segments[0];
+    if (!first) return;
+    setCopiedFrom({ segmentId: id, label: first.label });
+    const copies = copySegmentOnEdges(store.getState().design, first.id, id);
+    if (copies.length === 0) return;
+    const copyLabel = `copied the edge settings of ${first.label} to ${label}`;
+    store.getState().dispatch({ op: "batch", label: copyLabel, commands: copies }, copyLabel);
   };
 
   return (
@@ -177,14 +190,20 @@ export function WorkloadPanel() {
       {useAdvanced ? (
         <>
           {workload.segments.map((trafficSegment, index) => (
-            <SegmentRow
-              key={trafficSegment.id}
-              trafficSegment={trafficSegment}
-              index={index}
-              sourceOptions={sourceOptions}
-              onChange={setSegmentAt}
-              onRemove={removeSegmentAt}
-            />
+            <div key={trafficSegment.id} className="flex flex-col gap-1">
+              <SegmentRow
+                trafficSegment={trafficSegment}
+                index={index}
+                sourceOptions={sourceOptions}
+                onChange={setSegmentAt}
+                onRemove={removeSegmentAt}
+              />
+              {copiedFrom?.segmentId === trafficSegment.id && (
+                <p className="text-sm text-muted-foreground">
+                  Its edge settings start as a copy of {copiedFrom.label}.
+                </p>
+              )}
+            </div>
           ))}
 
           {workload.segments.length === 0 && (

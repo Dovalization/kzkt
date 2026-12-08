@@ -9,6 +9,7 @@ import {
   toSimpleWorkload,
   withoutRpsSource,
   withRps,
+  withSegmentAdded,
 } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -231,6 +232,42 @@ describe("the segments a rule can see", () => {
 
   it("defaults an unstated kind to read, the same way the solver does", () => {
     expect(toActiveSegmentKinds(parked).get("reads")).toBe("read");
+  });
+});
+
+describe("withSegmentAdded (A70)", () => {
+  const twoClasses: WorkloadInput = {
+    rps: 1000,
+    segments: [
+      { id: "checkout", label: "Checkout", source: "client", rate: { share: 0.75 } },
+      { id: "status", label: "Order status", source: "client", rate: { share: 0.25 } },
+      { id: "batch", label: "Batch", source: "worker", rate: { rps: 40 } },
+    ],
+  };
+  const added = { id: "segment-1", label: "New segment", source: "client" };
+
+  it("takes a third of the shared traffic, and the others keep their ratio", () => {
+    const shares = withSegmentAdded(twoClasses, added).segments.map((segment) => segment.rate);
+
+    expect(shares).toEqual([{ share: 0.5 }, { share: 0.25 / 1.5 }, { rps: 40 }, { share: 1 / 3 }]);
+  });
+
+  it("leaves the total share where it was, so the headline rate does not move", () => {
+    const total = withSegmentAdded(twoClasses, added).segments.reduce(
+      (sum, segment) => sum + ("share" in segment.rate ? segment.rate.share : 0),
+      0,
+    );
+
+    expect(total).toBeCloseTo(1);
+  });
+
+  it("takes the whole headline rate when no class is on a share", () => {
+    const onlyFixed: WorkloadInput = {
+      rps: 100,
+      segments: [{ id: "batch", label: "Batch", source: "worker", rate: { rps: 40 } }],
+    };
+
+    expect(withSegmentAdded(onlyFixed, added).segments.at(-1)?.rate).toEqual({ share: 1 });
   });
 });
 
