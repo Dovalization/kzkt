@@ -634,6 +634,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         position: loop.phantom,
         component: undefined,
         replicas: 1,
+        nominalRps: 0,
         state: undefined,
         autoscales: false,
         label: "",

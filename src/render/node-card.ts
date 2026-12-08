@@ -98,7 +98,7 @@ interface CardContext {
 export const drawCard = (
   graphics: Graphics,
   projector: Projector,
-  { position, component, state }: RenderableNode,
+  { position, component, state, nominalRps }: RenderableNode,
   { selected, isStepperShown, finding, tier }: CardContext,
 ): void => {
   graphics.clear();
@@ -164,7 +164,7 @@ export const drawCard = (
   }
 
   if (state) {
-    renderUtilisationBar(graphics, projector, position, state, component, scale);
+    renderUtilisationBar(graphics, projector, position, state, component, nominalRps, scale);
     if (drawsFigures(tier)) {
       renderStatusBadges(graphics, projector, position, state, scale, finding);
     }
@@ -448,10 +448,11 @@ const renderUtilisationBar = (
   position: Point,
   state: NodeState,
   component: ComponentDefinition | undefined,
+  nominalRps: number,
   scale: number,
 ): void => {
   const shedAbove = component?.capacity.shedAbove;
-  if ((component?.capacity.rpsPerReplica ?? 0) <= 0) return;
+  if (nominalRps <= 0) return;
 
   const track = utilisationBarBounds(position);
 

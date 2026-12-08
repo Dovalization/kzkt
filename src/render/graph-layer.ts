@@ -1,4 +1,5 @@
 import { edgeById, nodeById } from "kzkt/design/lookup";
+import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { Container, Graphics } from "pixi.js";
 
 import { type DetailTier } from "@/board/detail-tier";
@@ -73,6 +74,12 @@ export interface RenderableNode {
    */
   replicas: number;
   /**
+   * The nominal capacity of that fleet: its replicas times the rate the node
+   * states, its own setting over the registry's. `0` where the component states
+   * no rate, or takes it from its concurrency.
+   */
+  nominalRps: number;
+  /**
    * Whether that count is a reading rather than the design's own number.
    *
    * The card offers a stepper on exactly one row, and on an autoscaled node the
@@ -115,15 +122,21 @@ export const renderableNodes = (
         const waitedOnEdge =
           state?.waitedOnEdgeId === undefined ? undefined : edgeById(design, state.waitedOnEdgeId);
         const waitedOn = waitedOnEdge && nodeById(design, waitedOnEdge.to.node);
+        const component = components.get(node.component);
+        // The SETTLED count, so a card never shows four while the solver ran
+        // forty-eight. Falls back to the declared one before a solve exists.
+        const replicas = state?.replicas ?? node.replicas;
+        const capacity = component && resolveCapacity(node, component);
+        const nominalRps =
+          capacity && !capacity.ceilingFromConcurrency ? capacity.rpsPerReplica * replicas : 0;
 
         return {
           id: node.id,
           position,
           label: node.label,
-          component: components.get(node.component),
-          // The SETTLED count, so a card never shows four while the solver ran
-          // forty-eight. Falls back to the declared one before a solve exists.
-          replicas: solution?.nodes[node.id]?.replicas ?? node.replicas,
+          component,
+          replicas,
+          nominalRps,
           autoscales: node.autoscale !== undefined,
           depth: projector.depthAt(position),
           state,

@@ -224,7 +224,8 @@ export const renderLabels = (
     const layout = cardBodyLayout(position);
 
     /*
-     * `used / total` on the meter, where `total` is `replicas × rpsPerReplica`.
+     * `used / total` on the meter, where `total` is the nominal capacity:
+     * `replicas × rpsPerReplica`, with the node's own setting for the rate.
      * This is what a bare percentage could never say: it names what the fraction
      * is OF, so pressing `+` visibly raises the denominator rather than only
      * shrinking the fill.
@@ -232,13 +233,13 @@ export const renderLabels = (
      * Suppressed for a node with no throughput ceiling — a client has no total, so
      * `2.0k / 0` would be a claim rather than a reading.
      */
-    const capacity = (renderable.component?.capacity.rpsPerReplica ?? 0) * renderable.replicas;
+    const { nominalRps } = renderable;
     place(
       labels.meter,
       meterReadingAnchor(position),
       state
-        ? capacity > 0
-          ? `${formatRps(state.offeredRps)} / ${formatRps(capacity)} rps`
+        ? nominalRps > 0
+          ? `${formatRps(state.offeredRps)} / ${formatRps(nominalRps)} rps`
           : // No ceiling, so no denominator and no track — `renderUtilisationBar` returns
             // before drawing one. The rate alone rather than an empty band: a source's
             // throughput is a real fact with nowhere else to go, and it is the only

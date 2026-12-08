@@ -44,6 +44,7 @@ export const toGhost = (
     label: undefined,
     component,
     replicas: 1,
+    nominalRps: component.capacity.rpsPerReplica ?? 0,
     autoscales: false,
     depth,
     state: undefined,
