@@ -65,26 +65,27 @@ The limit allows about 23 ns more for each call, on the mean of the two function
 ## 4. Decisions that wait
 
 - **Whether to build the cheaper first stage**, or to accept a cost above 10%, or to stop.
-- **Whether to compute each value once at its source first.** That change gives the same bits, so
-  it needs no sign-off, and it lowers the cost of any implementation. The evidence is below.
+- **Which design sets the limit.** The bench tree is the worst case, and the corpus pays about
+  nothing. The evidence is below.
 
-**The same arguments come back many times.** A count by caller, on the retried tree at 251 nodes:
+**The cost depends on the share of retried edges.** Each retried edge inverts a mixture, and that
+search makes most of the calls. On the retried tree at 251 nodes, every edge is retried:
 
-| Traffic | Calls in one solve | Distinct arguments | Added cost of the correctly rounded functions |
-| ------- | -----------------: | -----------------: | --------------------------------------------: |
-| 1×      |             68,954 |              3,983 |                         4.8 ms of 16 ms (30%) |
-| 4×      |            804,382 |             61,436 |                         60 ms of 138 ms (43%) |
+| Traffic | Calls in one solve | Added cost of the correctly rounded functions |
+| ------- | -----------------: | --------------------------------------------: |
+| 1×      |             68,954 |                         4.8 ms of 16 ms (30%) |
+| 4×      |            804,382 |                         60 ms of 138 ms (43%) |
 
-Each value goes through `exp` or `log` 13 to 17 times. Three callers give most of the repeats:
+On the scenarios of the corpus, a solve makes 27 to 253 calls. With the correctly rounded functions
+a solve changes by −10% to +16%, which is inside the noise of solves of 17 to 836 µs.
 
-- `toSigma` in `lognormal.ts` calls `log` 5,520 times for 77 distinct arguments at 1×. It depends
-  only on the p50 and the p99 of a call, so each edge can keep its own.
-- `exceedance` calls `log` and `normalCdf` 5,520 times each, for 118 distinct arguments.
-- The search in `retry-wait.ts` calls `exp` 15,534 times for 1,229 distinct arguments. The
-  Newton steps of one fit go through the same components again.
+**The repeated arguments are mostly from the bench tree, and they are not a remedy.** The retried
+tree makes only 3,983 distinct calls at 1×, and 61,436 at 4×. But the tree has only two components. Each node has the same replicas and each edge the same retry, so many edges make the same calls. The
+corpus scenarios repeat an argument 1.6 to 7 times, from the rounds of the fixed point. A
+computation at the source would mostly make the bench faster, and not a real design. An earlier
+version of this section, on the same day, gave the repeats as a remedy.
 
-The cost at 4× is the larger problem, because the ladder solves at high rates. Nobody measured how
-far a computation at the source lowers the cost.
+`testbeds/correctly-rounded/callers.ts` counts the calls by caller.
 
 ## 5. A design for `pow`
 
