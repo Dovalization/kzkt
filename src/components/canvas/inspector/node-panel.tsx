@@ -362,8 +362,24 @@ function FleetField({ node }: FleetFieldProps) {
 
   const holdPlaceholder = `${Math.round(DEFAULT_AUTOSCALE_TARGET * 100).toString()}%`;
 
-  // The card changes the count. This row is where its source shows.
-  const replicasText = `×${node.replicas.toString()}`;
+  // Typed here or stepped on the card: both write the same command, and the
+  // buffer follows the card's steps.
+  const replicas = useTextBuffer(node.replicas.toString());
+  const commitReplicas = (raw: string): void => {
+    replicas.setText(raw);
+    const count = Number.parseInt(raw, 10);
+    if (!Number.isInteger(count) || count < 1 || count === node.replicas) return;
+
+    store
+      .getState()
+      .dispatch(
+        { op: "setReplicas", nodeId: node.id, replicas: count },
+        `scaled to ${String(count)}`,
+        {
+          coalesceKey: `replicas:${node.id}`,
+        },
+      );
+  };
   const replicasSource = node.provenance?.replicas?.source;
   const confirmReplicas = (): void => {
     store
@@ -425,7 +441,19 @@ function FleetField({ node }: FleetFieldProps) {
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm text-muted-foreground">Fleet</legend>
 
-      <Reading label="Replicas" value={replicasText} mark={replicasMark} />
+      <div className="flex flex-col gap-1">
+        <span className="flex items-center gap-1 text-sm text-muted-foreground">
+          Replicas {replicasMark}
+        </span>
+        <Input
+          aria-label="Replicas"
+          inputMode="numeric"
+          value={replicas.text}
+          onChange={(event) => {
+            commitReplicas(event.target.value);
+          }}
+        />
+      </div>
 
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />

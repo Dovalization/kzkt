@@ -125,9 +125,7 @@ export function Workspace({ account, scene, provenance, readOnly = false }: Work
               `min-h-0` is still what lets it shrink below its content instead
               of growing the panel.
             */}
-              <SidebarContent className="min-h-0 overflow-y-auto">
-                <Inspector />
-              </SidebarContent>
+              <InspectorScroll />
             </Sidebar>
 
             <BottomPanel />
@@ -136,6 +134,24 @@ export function Workspace({ account, scene, provenance, readOnly = false }: Work
         </BottomPanelProvider>
       </SelectionDrivenSidebar>
     </CanvasProviders>
+  );
+}
+
+/**
+ * Keyed on what the inspector describes, so a new subject opens at its top and
+ * not at the scroll of the last one (A32).
+ */
+function InspectorScroll() {
+  const subjectKey = useInteraction(
+    (state) =>
+      state.previewedComponent ??
+      [...state.selection.nodes, ...state.selection.edges, ...state.selection.groups].join(","),
+  );
+
+  return (
+    <SidebarContent key={subjectKey} className="min-h-0 overflow-y-auto">
+      <Inspector />
+    </SidebarContent>
   );
 }
 
@@ -165,12 +181,15 @@ function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
    * it is the one thing the user is looking at while the palette is open, and
    * a panel that stayed shut through it would put a component's caveats behind
    * a control nobody opens mid-flow.
+   *
+   * A card in hand is NOT a subject. The panel is 360 px over the right of the
+   * board, so a carry that opened it would cover the place the card is aimed
+   * at (A77). The placed node becomes the selection, and that opens it.
    */
   const hasSubject = useInteraction(
     (state) =>
       state.selection.nodes.size + state.selection.edges.size + state.selection.groups.size > 0 ||
-      state.previewedComponent !== undefined ||
-      state.gesture.kind === "node",
+      state.previewedComponent !== undefined,
   );
   // Closed on arrival: nothing is selected, so there is nothing to show, and an
   // empty panel over a quarter of the board is worse than no panel.

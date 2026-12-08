@@ -158,12 +158,24 @@ describe("the component of a node, in the inspector (A54)", () => {
     const user = userEvent.setup();
     open();
 
-    expect(screen.getByText("×3")).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Replicas" })).toHaveValue("3");
 
     await user.click(screen.getByRole("button", { name: "Source of Replicas: assumed" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
 
     expect(written().node.provenance).toEqual({ component: { source: "assumed" } });
+  });
+
+  it("writes a typed replica count, and ignores a half-typed one", async () => {
+    const user = userEvent.setup();
+    open();
+    const field = screen.getByRole("textbox", { name: "Replicas" });
+
+    await user.clear(field);
+    expect(written().node.replicas).toBe(3);
+
+    await user.type(field, "5");
+    expect(written().node.replicas).toBe(5);
   });
 
   it("shows no mark for a component and a replica count that the design states", () => {
