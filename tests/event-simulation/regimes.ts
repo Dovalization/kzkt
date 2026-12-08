@@ -148,6 +148,12 @@ const timed = (p50Ms: number, p99Ms: number): Record<string, number> => ({
 });
 
 const quietLoad = { rps: 300, seconds: 330, warmUpSeconds: 30 };
+/**
+ * 4 servers at a mean service time of 30 ms. The designs with them run for 900 s, because the
+ * p99 near the rate changes by 20% from seed to seed in a short run.
+ */
+const fourServers = { ...timed(25.7, 93.5), rpsPerReplica: 400 / 3 };
+const poolRun = { seconds: 900, warmUpSeconds: 100 };
 /** For a fan-out of 10: the target then gets 1,000 rps, a third of its rate. */
 const fanOutLoad = { rps: 100, seconds: 630, warmUpSeconds: 30 };
 const threeCalls = [call("b"), call("c"), call("d")];
@@ -350,6 +356,70 @@ export const REGIMES: readonly Regime[] = [
     rps: 3600,
     seconds: 90,
     warmUpSeconds: 30,
+  },
+  {
+    name: "narrow-pool",
+    subject: "limits",
+    about: "One service with 4 servers and 4 threads, at 75% of its rate. Item 24 of MODEL.md §8.",
+    services: [service("a", [], { params: { ...fourServers, concurrency: 4 } })],
+    rps: 100,
+    ...poolRun,
+  },
+  {
+    name: "narrow-pool-12",
+    subject: "limits",
+    about: "The same with 12 threads, at 90% of its rate.",
+    services: [service("a", [], { params: { ...fourServers, concurrency: 12 } })],
+    rps: 120,
+    ...poolRun,
+  },
+  {
+    name: "short-queue",
+    subject: "limits",
+    about: "4 servers, 8 threads and no queue, at 90% of its rate. Item 25 of MODEL.md §8.",
+    services: [
+      service("a", [], {
+        component: NO_QUEUE_COMPONENT_ID,
+        params: { ...fourServers, concurrency: 8 },
+      }),
+    ],
+    rps: 120,
+    ...poolRun,
+  },
+  {
+    name: "held-threads",
+    subject: "limits",
+    about:
+      "a has 4 servers and 10 threads, and each request then waits 52 ms for b. At 80% of the rate of a.",
+    services: [
+      service("a", [call("b")], { params: { ...fourServers, concurrency: 10 } }),
+      service("b", [], { replicas: 4, params: timed(50, 100) }),
+    ],
+    rps: 320 / 3,
+    ...poolRun,
+  },
+  {
+    name: "held-threads-over",
+    subject: "limits",
+    about: "The same, at 90% of the rate of a. The threads of a are then too few.",
+    services: [
+      service("a", [call("b")], { params: { ...fourServers, concurrency: 10 } }),
+      service("b", [], { replicas: 4, params: timed(50, 100) }),
+    ],
+    rps: 120,
+    ...poolRun,
+  },
+  {
+    name: "pool-wait",
+    subject: "limits",
+    about:
+      "a has 15 threads and more servers than threads, and calls b. At 90% of its threads. Item 28 of MODEL.md §8.",
+    services: [
+      service("a", [call("b")], { params: { concurrency: 15 } }),
+      service("b", [], { params: timed(25.7, 93.5) }),
+    ],
+    rps: 306,
+    ...poolRun,
   },
   stall(),
   stall(0.1),

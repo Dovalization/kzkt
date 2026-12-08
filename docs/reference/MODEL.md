@@ -968,39 +968,45 @@ and a row for each.
 A design with a call that a share of the requests makes has two rows. One writes the call as
 a fan-out below 1, and one writes it as a share (T1).
 
-| Design                         | What it checks                                                             | Answered | Errors |   p50 |   p99 |
-| ------------------------------ | -------------------------------------------------------------------------- | -------: | -----: | ----: | ----: |
-| `control-1500`                 | One App Server at 50% of its rate: the congestion formula (§2.3)           |       0% |  −0.01 |    0% |   −1% |
-| `control-2400`                 | The same, at 80%                                                           |       0% |  −0.01 |    0% |   +1% |
-| `control-2700`                 | The same, at 90%                                                           |       0% |  −0.01 |   +2% |  +10% |
-| `chain`                        | A chain of three: the board adds the quantiles (T6)                        |      +1% |  −0.01 |  −10% |  +51% |
-| `chain-correlated`             | The same, when a slow request is slow at each service                      |       0% |   0.00 |   −2% |   +7% |
-| `timeout-chain`                | The same, with a timeout of 70 ms and no retry                             |      −2% |  +2.06 |   −9% |  +39% |
-| `parallel-3`                   | Three calls in parallel                                                    |      +1% |  +0.02 |  −12% |  +22% |
-| `sequence-3`                   | Three calls in sequence (T5)                                               |       0% |   0.00 |  −48% |  −13% |
-| `parallel-x10`                 | A fan-out of 10, in parallel                                               |       0% |  −0.01 |   −5% |  +27% |
-| `sequence-x10`                 | A fan-out of 10, in sequence (T5)                                          |       0% |  −0.06 |  −74% |  −51% |
-| `rare-call, as a fan-out`      | 1 request in 10 calls a slow service, written as a fan-out of 0.1 (T1, T4) |       0% |  +0.01 | +301% |  +83% |
-| `rare-call, as a share`        | The same, written as a share of 0.1                                        |       0% |  +0.01 |   −8% |  +83% |
-| `rare-call-dead, as a fan-out` | The same, and the target fails each call (T1)                              |    −100% | +89.99 | +333% | +265% |
-| `rare-call-dead, as a share`   | The same, written as a share                                               |       0% |  +0.04 |    0% | +265% |
-| `cache`                        | A cache that answers 85% in front of a store (T4)                          |       0% |  +0.01 |   −9% |  +64% |
-| `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |       0% |  +0.15 |    0% |   +1% |
-| `held-slots-parallel`          | The same, with three calls in parallel                                     |     +26% |  −4.77 |  −21% |  −17% |
-| `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |   −2% |   +9% |
-| `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |   −1% |   −1% |
-| `stall`                        | A stall of 2 s, with 3 attempts and no retry budget (T7)                   |        — | −99.95 |     — |     — |
-| `stall-with-budget`            | The same, with a retry budget of 0.1                                       |       0% |  −0.02 |   −8% |  +29% |
-| `shared-store-wide, a`         | Two callers share one store at its rate. `a` has 512 threads and `b` 128   |     −10% |  +9.90 |   −2% |   +4% |
-| `shared-store-wide, b`         | The same, at `b`                                                           |     −10% |  +6.57 |    0% |   −8% |
-| `shared-store-narrow, a`       | The same, with 32 threads at `a`                                           |      −9% |  +7.04 |   −1% |   −1% |
-| `shared-store-narrow, b`       | The same, at `b`                                                           |     −10% |  +9.90 |  −14% |  +45% |
-| `shared-store-even, a`         | The same, with 128 threads at each                                         |     −10% |  +7.69 |    0% |   −1% |
-| `shared-store-even, b`         | The same, at `b`                                                           |     −10% |  +9.90 |   −4% |  +17% |
-| `shared-store-saturated, a`    | Both callers offer 3,000 rps, and both thread pools stay full              |     −10% |  +3.44 |    0% |   +3% |
-| `shared-store-saturated, b`    | The same, at `b`                                                           |     −10% |  +3.44 |    0% |   +3% |
-| `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |   −8% |  +32% |
-| `shared-store-quiet, b`        | The same, at `b`                                                           |       0% |  +0.01 |   −8% |  +32% |
+| Design                         | What it checks                                                             | Answered | Errors |     p50 |    p99 |
+| ------------------------------ | -------------------------------------------------------------------------- | -------: | -----: | ------: | -----: |
+| `control-1500`                 | One App Server at 50% of its rate: the congestion formula (§2.3)           |       0% |  −0.01 |      0% |    −1% |
+| `control-2400`                 | The same, at 80%                                                           |       0% |  −0.01 |      0% |    +1% |
+| `control-2700`                 | The same, at 90%                                                           |       0% |  −0.01 |     +2% |   +10% |
+| `chain`                        | A chain of three: the board adds the quantiles (T6)                        |      +1% |  −0.01 |    −10% |   +51% |
+| `chain-correlated`             | The same, when a slow request is slow at each service                      |       0% |   0.00 |     −2% |    +7% |
+| `timeout-chain`                | The same, with a timeout of 70 ms and no retry                             |      −2% |  +2.06 |     −9% |   +39% |
+| `parallel-3`                   | Three calls in parallel                                                    |      +1% |  +0.02 |    −12% |   +22% |
+| `sequence-3`                   | Three calls in sequence (T5)                                               |       0% |   0.00 |    −48% |   −13% |
+| `parallel-x10`                 | A fan-out of 10, in parallel                                               |       0% |  −0.01 |     −5% |   +27% |
+| `sequence-x10`                 | A fan-out of 10, in sequence (T5)                                          |       0% |  −0.06 |    −74% |   −51% |
+| `rare-call, as a fan-out`      | 1 request in 10 calls a slow service, written as a fan-out of 0.1 (T1, T4) |       0% |  +0.01 |   +301% |   +83% |
+| `rare-call, as a share`        | The same, written as a share of 0.1                                        |       0% |  +0.01 |     −8% |   +83% |
+| `rare-call-dead, as a fan-out` | The same, and the target fails each call (T1)                              |    −100% | +89.99 |   +333% |  +265% |
+| `rare-call-dead, as a share`   | The same, written as a share                                               |       0% |  +0.04 |      0% |  +265% |
+| `cache`                        | A cache that answers 85% in front of a store (T4)                          |       0% |  +0.01 |     −9% |   +64% |
+| `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |       0% |  +0.15 |      0% |    +1% |
+| `held-slots-parallel`          | The same, with three calls in parallel                                     |     +26% |  −4.77 |    −21% |   −17% |
+| `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |     −2% |    +9% |
+| `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |     −1% |    −1% |
+| `narrow-pool`                  | 4 servers and 4 threads, at 75% of the rate (item 24 of §8)                |     −10% |  +9.62 | +16209% | +4406% |
+| `narrow-pool-12`               | The same with 12 threads, at 90%                                           |      −2% |  +1.29 |  +7269% | +1346% |
+| `short-queue`                  | 4 servers, 8 threads and no queue, at 90% (item 25 of §8)                  |      +8% |  −7.30 |    −28% |   −14% |
+| `held-threads`                 | 4 servers and 10 threads, then a call of 52 ms, at 80% (item 24 of §8)     |      −9% |  +8.38 |  +4183% |  +859% |
+| `held-threads-over`            | The same, at 90%: the threads are too few                                  |     −14% | +13.70 |    +19% |   +16% |
+| `pool-wait`                    | 15 threads and more servers, at 90% of the threads (item 28 of §8)         |       0% |  +0.01 |    −25% |    −1% |
+| `stall`                        | A stall of 2 s, with 3 attempts and no retry budget (T7)                   |        — | −99.95 |       — |      — |
+| `stall-with-budget`            | The same, with a retry budget of 0.1                                       |       0% |  −0.02 |     −8% |   +29% |
+| `shared-store-wide, a`         | Two callers share one store at its rate. `a` has 512 threads and `b` 128   |     −10% |  +9.90 |     −2% |    +4% |
+| `shared-store-wide, b`         | The same, at `b`                                                           |     −10% |  +6.57 |      0% |    −8% |
+| `shared-store-narrow, a`       | The same, with 32 threads at `a`                                           |      −9% |  +7.04 |     −1% |    −1% |
+| `shared-store-narrow, b`       | The same, at `b`                                                           |     −10% |  +9.90 |    −14% |   +45% |
+| `shared-store-even, a`         | The same, with 128 threads at each                                         |     −10% |  +7.69 |      0% |    −1% |
+| `shared-store-even, b`         | The same, at `b`                                                           |     −10% |  +9.90 |     −4% |   +17% |
+| `shared-store-saturated, a`    | Both callers offer 3,000 rps, and both thread pools stay full              |     −10% |  +3.44 |      0% |    +3% |
+| `shared-store-saturated, b`    | The same, at `b`                                                           |     −10% |  +3.44 |      0% |    +3% |
+| `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |     −8% |   +32% |
+| `shared-store-quiet, b`        | The same, at `b`                                                           |       0% |  +0.01 |     −8% |   +32% |
 
 The largest error is `stall`, which is T7. The board answers from the calm start, and the event
 simulation stays in the storm after its stall. The row does not change. The recovery figure of §4
@@ -1026,6 +1032,21 @@ The error also increases with each level of parallel calls. On a tree where each
 three services, the ceiling of the root is 17% too high with 40 services. With 121 services it is
 45% too high. With one call for each service, it is 5% too low with 5 services.
 `pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/parallel-wait.ts` prints these figures.
+
+Six rows show items 24, 25 and 28 of §8 before their repair. The service in each has few servers
+or few threads.
+
+- In `narrow-pool`, `narrow-pool-12` and `held-threads`, the board refuses requests, and its p50 is
+  4 to 6 seconds. The event simulation refuses 0.1% there, and its p50 is 35 to 125 ms.
+- In `held-threads-over` the threads are too few for the load. The event simulation refuses 5.0%,
+  and the board refuses 18.7%.
+- In `short-queue` the event simulation refuses 7.3%, and the board refuses nothing.
+- In `pool-wait` the p50 of the board is 25% low, because the board adds no wait for a thread
+  below a full pool.
+
+Each of the six runs for 900 s. Near the rate, the p99 of a run of 120 s changes by 20% from seed
+to seed. `thread-sweep.ts` and `held-threads.ts` in `docs/evidence/testbeds/concurrency-ceiling/`
+print the mean of five seeds for each design.
 
 The `shared-store` rows check the shared wait of Phase 56. Two callers with thread pools call one
 store, and the store has one queue. So a call from each caller waits the same time there. The
