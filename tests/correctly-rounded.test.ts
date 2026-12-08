@@ -151,6 +151,28 @@ describe("correctly rounded pow", () => {
     expect(missed).toEqual([]);
   });
 
+  it("agrees with the exact path on whole exponents, exact powers and midpoints included", () => {
+    const expected = (base: number, exponent: number): number =>
+      exactPowerForTests(base, exponent) ?? exactPathForTests.pow(base, exponent);
+    const seededBases = seeded(5000, (unit) => 10 ** (-3 + 6 * unit));
+    const seededPairs = seededBases.map((base, index): [number, number] => [
+      base,
+      3 + (index % 58),
+    ]);
+    const nearOne = seeded(2000, (unit) => 1 + (unit - 0.5) / 64).map(
+      (base, index): [number, number] => [base, 3 + ((index * 37) % 1022)],
+    );
+    const exactBases = [2, 3, 5, 7, 10, 0.5, 1.5, 2.5, 0.75, 0.1, 3 / 1024];
+    const exactPairs = exactBases.flatMap((base) =>
+      [...Array(46).keys()].map((index): [number, number] => [base, 1 + index]),
+    );
+    const missed = [...seededPairs, ...nearOne, ...exactPairs].filter(
+      ([base, exponent]) => !Object.is(pow(base, exponent), expected(base, exponent)),
+    );
+    expect(exactPowerForTests(3, 34)).toBeDefined();
+    expect(missed).toEqual([]);
+  });
+
   it("gives the special values of the ** operator", () => {
     const specials: [number, number][] = [
       [Number.NaN, 0],

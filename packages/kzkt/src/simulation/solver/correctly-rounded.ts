@@ -283,7 +283,53 @@ const isOddInteger = (y: number): boolean =>
   Number.isInteger(y) && Math.abs(y) < TWO_TO_53 && y % 2 !== 0;
 
 /** `|x|^y` for a finite `x` that is not 0 or 1, and a finite `y` that is not 0. */
+/**
+ * The relative error the whole-number route of `pow` claims. Each double-double product errs by
+ * under 2^-103, and repeated squaring doubles what each square carries, so `x^n` errs by under
+ * `n · 2^-103`: 2^-93 at the limit.
+ */
+const INTEGER_POWER_ERROR = powerOfTwo(-80);
+const INTEGER_POWER_LIMIT = 1024;
+/** Inside these, every product and its low part stay normal, and the split cannot overflow. */
+const INTEGER_POWER_LOWEST = powerOfTwo(-900);
+const INTEGER_POWER_HIGHEST = powerOfTwo(990);
+
+const multiplyInto = (
+  target: { high: number; low: number },
+  factor: { high: number; low: number },
+): void => {
+  setPair(target.high, target.low);
+  multiplyIntoPair(factor.high, factor.low);
+  target.high = pair.high;
+  target.low = pair.low;
+};
+
+/**
+ * `base^exponent` by repeated squaring, for a whole exponent from 3 to the limit. Every partial
+ * product lies between `base` and the result, so a result inside the range proves that each one
+ * was. Undefined when the rounding is not certain, an exact midpoint included.
+ */
+const integerPowerFast = (base: number, exponent: number): number | undefined => {
+  const result = { high: 1, low: 0 };
+  const square = { high: base, low: 0 };
+  const remaining = { bits: exponent };
+  while (remaining.bits > 0) {
+    if (remaining.bits % 2 === 1) multiplyInto(result, square);
+    remaining.bits = Math.floor(remaining.bits / 2);
+    if (remaining.bits > 0) multiplyInto(square, square);
+  }
+  const isInRange = result.high > INTEGER_POWER_LOWEST && result.high < INTEGER_POWER_HIGHEST;
+  return isInRange ? roundedIfCertain(result.high, result.low, INTEGER_POWER_ERROR) : undefined;
+};
+
 const powOfMagnitude = (base: number, y: number): number => {
+  if (y === 1) return base;
+  // One multiplication is correctly rounded already, subnormal and overflowing results included.
+  if (y === 2) return base * base;
+  const isSmallWhole = Number.isInteger(y) && y > 2 && y <= INTEGER_POWER_LIMIT;
+  const whole = isSmallWhole ? integerPowerFast(base, y) : undefined;
+  if (whole !== undefined) return whole;
+
   if (!logPair(base)) return exactPow(base, y);
   const logLow = pair.low;
   twoProduct(y, pair.high);
