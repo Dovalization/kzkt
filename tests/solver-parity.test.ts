@@ -490,6 +490,31 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * the figures they gave before the rule, in 128 rounds at most. The 58 solves
  * of the sweep still settle, in 67 rounds at most. Nothing in this file, the
  * same-figures snapshot, the sign-off harness or the adversarial solves moves.
+ *
+ * ── Phase 56: the ceiling search has no shortcut (signed off 2026-12-08) ──
+ *
+ * Before a round searched for a ceiling, one walk at the highest loads of the
+ * round cleared each pool that kept up there. That walk gave each node the
+ * rate its callers send as the rate it serves, so a store that sheds had no
+ * failures in it and the hold of its caller lost the retries. A pool it
+ * cleared then served more than its threads let through. The walk is gone,
+ * and each pool takes the search. MODEL.md §8 item 31.
+ *
+ * `checkout.fan-out` with `orders` at 16 replicas and no scaler settled with
+ * `orders` at up to 9,600 rps, from 6.25× to 8×, where 2,048 threads at the
+ * settled hold let through 4,090 to 5,563. It now holds 7,206 rps from 6.25×.
+ * With the scaler of the starter that design ended `oscillating` at those
+ * levels, which the note above gives to the scaler. It now settles on the
+ * same figures as the fixed fleet, and the headroom reads the break of
+ * `orders` at 6.25× in place of 7×.
+ *
+ * Nothing in this file, the same-figures snapshot, the sign-off harness or
+ * the adversarial solves moves. `one-edit-sweep.ts` solves 189 designs, each
+ * one edit of a starter, at 96 traffic levels. Of its 18,144 solves 125 move,
+ * all in `checkout.fan-out`: 96 settle before and after on other figures, 27
+ * settle that did not, one stops settling (`orders` at 8 replicas with no
+ * scaler, at 4.75×) and one settles on neither side. The solves that do not
+ * settle go from 95 to 69. The bench trees solve 12% faster.
  */
 
 const REGISTRY = loadComponentRegistry();

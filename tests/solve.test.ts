@@ -1171,25 +1171,56 @@ describe("a fleet that answers the traffic", () => {
 
   it("solves once more and no more where a floor does not settle the solve", () => {
     /*
-     * `checkout.fan-out` with `orders` at 16 replicas oscillates at 7.25×, and
-     * a fleet rises and falls on the way. A floor does not settle that solve,
-     * so it stops after the one more pass. Before the cap it went on to a
-     * third. MODEL.md §8 item 31.
+     * `checkout.fan-out` with `edge` at 4 replicas oscillates at 22×, and a
+     * fleet rises and falls on the way. A floor does not settle that solve, so
+     * it stops after the one more pass. Before the cap it went on to a third.
      */
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
     const seed = createScenarioSeedDesign(scenario);
     const design: Design = {
       ...seed,
-      nodes: seed.nodes.map((node) => (node.id === "orders" ? { ...node, replicas: 16 } : node)),
+      nodes: seed.nodes.map((node) => (node.id === "edge" ? { ...node, replicas: 4 } : node)),
     };
     const result = solve(
-      { design, workload: scenario.workload, registryVersion: "test", trafficFactor: 7.25 },
+      { design, workload: scenario.workload, registryVersion: "test", trafficFactor: 22 },
       components,
     );
 
     expect(result.outcome).toBe("oscillating");
     expect(result.iterations).toBe(2 * 64);
+  });
+
+  it("gives a scaler that adds no replica the answer of a fixed fleet", () => {
+    /*
+     * `checkout.fan-out` with `orders` at 16 replicas, at 6.75×. The pool of
+     * `orders` waits on two stores that shed, and it lets through less than it
+     * is offered. MODEL.md §8 item 31.
+     */
+    const scenario = loadScenarioRegistry().get("checkout.fan-out");
+    if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
+    const seed = createScenarioSeedDesign(scenario);
+    const withOrders = (orders: (node: Design["nodes"][number]) => Design["nodes"][number]) =>
+      solve(
+        {
+          design: {
+            ...seed,
+            nodes: seed.nodes.map((node) => (node.id === "orders" ? orders(node) : node)),
+          },
+          workload: scenario.workload,
+          registryVersion: "test",
+          trafficFactor: 6.75,
+        },
+        components,
+      );
+    const scaled = withOrders((node) => ({ ...node, replicas: 16 }));
+    const fixed = withOrders(({ autoscale: _autoscale, ...node }) => ({ ...node, replicas: 16 }));
+
+    expect(scaled.outcome).toBe("settled");
+    expect(fixed.outcome).toBe("settled");
+    expect(scaled.nodes.orders?.replicas).toBe(16);
+    expect(scaled.nodes.orders?.servedRps).toBe(fixed.nodes.orders?.servedRps);
+    expect(scaled.nodes.orders?.servedRps).toBeLessThan(scaled.nodes.orders?.offeredRps ?? 0);
   });
 });
 

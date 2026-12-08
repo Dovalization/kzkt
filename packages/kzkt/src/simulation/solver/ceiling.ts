@@ -29,7 +29,6 @@ import {
   type CycleSeed,
   meanHoldIn,
   meanHolds,
-  meanHoldsIn,
   resolveRoundFacts,
   resolveRoundFactsAfterChange,
   resolveRoundFactsAndHolds,
@@ -56,10 +55,7 @@ const NO_CEILINGS: ReadonlyMap<string, number> = new Map();
 /** Two sums of one rate differ by less than this share of it. */
 const SAME_RATE = 1e-12;
 
-/**
- * The share of a pool's rate at the bounds that a certain check leaves unused.
- * A hold at the bounds was measured up to 0.35% short of the trial's.
- */
+/** The share of its rate a pool has to spare, in the round's own walk, for the round to ask it for no ceiling. */
 const CERTAINTY_MARGIN = 0.05;
 /**
  * The share of its rate a pool has to spare, in a trial of one of its callers,
@@ -135,7 +131,6 @@ export function serveRound(
     rateState,
     rateFacts,
     startAt,
-    canCertifyAnyPool(designIndex, pooled, withRoom),
   );
   if (ceilings.size === 0 && stepWaits.size === 0)
     return { served: rateServed, ceilings, facts: rateFacts, ceilingSearchRoots, stepWaits };
@@ -219,28 +214,6 @@ const isEveryNodeClearOfSteps = (designIndex: DesignIndex, rateState: RateState)
 
     return rate <= 0 || load >= rate || load <= rate * (1 - 4 * STEP_MARGIN);
   });
-
-/**
- * Whether a walk at the upper bounds can clear a node: one pool with room that
- * waits on pools with room only. A hold at the bounds is at least the hold of
- * the round's own walk, so no other node passes there.
- */
-const canCertifyAnyPool = (
-  designIndex: DesignIndex,
-  pooled: readonly string[],
-  withRoom: ReadonlySet<string>,
-): boolean => {
-  const isPooled = new Set(pooled);
-  const clear = new Set<string>();
-  designIndex.calleesFirst.forEach((nodeId) => {
-    const waitsOnlyOnClear = (designIndex.waitEligibleEdges.get(nodeId) ?? []).every((edge) =>
-      clear.has(edge.to.node),
-    );
-    if (waitsOnlyOnClear && (!isPooled.has(nodeId) || withRoom.has(nodeId))) clear.add(nodeId);
-  });
-
-  return pooled.some((nodeId) => clear.has(nodeId));
-};
 
 /**
  * The load one edge carries into its target for one segment: what its source
@@ -384,119 +357,6 @@ export const nextLoads = (
     edgeLoad(edge, segmentId, sourceRate, designIndex, facts),
   );
 
-/**
- * For each node, a total rate that no question of this round asks it about.
- *
- * Each node's load is what its callers send when each of them serves as much
- * as any trial lets it, and edge load is linear in the rate its source serves.
- * Nothing where the edges form a cycle, because a bound then needs the bound it
- * feeds.
- */
-const upperAsks = (
-  designIndex: DesignIndex,
-  entries: ReadonlyMap<string, SegmentRates>,
-  rateState: RateState,
-  edgeMultiplier: (edge: Edge, segmentId: string) => number,
-): UpperBounds | undefined => {
-  const order = designIndex.callersFirst;
-  if (!order) return undefined;
-
-  const reach = new Map<string, SegmentRates>();
-  const asks = new Map<string, number>();
-  const offered = new Map<string, SegmentRates>();
-  const own = new Map<string, SegmentRates>();
-  order.forEach((nodeId) => {
-    const sent = new Map(entries.get(nodeId) ?? []);
-    (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
-      ratesAt(reach, edge.from.node).forEach((rate, segmentId) => {
-        const base = edgeBase(edge, segmentId, rate, designIndex);
-        if (base !== 0) addSegmentRate(sent, segmentId, base * edgeMultiplier(edge, segmentId));
-      });
-    });
-    const servedHere = ratesAt(rateState.served, nodeId);
-    const offeredHere = ratesAt(rateState.offered, nodeId);
-    const ask = Math.max(totalRate(servedHere), totalRate(sent));
-    const offeredTotal = totalRate(offeredHere);
-    const raised = (rates: SegmentRates, by: SegmentRates): SegmentRates => {
-      const highest = new Map(rates);
-      by.forEach((rate, segmentId) => {
-        highest.set(segmentId, Math.max(highest.get(segmentId) ?? 0, rate));
-      });
-      return highest;
-    };
-    const ownRates = offeredTotal > 0 ? scaledBy(offeredHere, ask / offeredTotal) : new Map();
-    reach.set(nodeId, raised(raised(sent, servedHere), ownRates));
-    offered.set(nodeId, raised(sent, offeredHere));
-    own.set(nodeId, ownRates);
-    asks.set(nodeId, ask);
-  });
-
-  return { asks, offered, served: reach, own };
-};
-
-/**
- * What no trial of a round exceeds: each node's total ask, the rates it is
- * offered and serves, and the rates it serves in its own check at that ask.
- */
-interface UpperBounds {
-  asks: ReadonlyMap<string, number>;
-  offered: ReadonlyMap<string, SegmentRates>;
-  served: ReadonlyMap<string, SegmentRates>;
-  own: ReadonlyMap<string, SegmentRates>;
-}
-
-/**
- * The nodes whose check at their ask keeps up for certain, each with the excess
- * it has there, read from one walk at the upper bounds instead of one trial each.
- *
- * A hold does not shorten with more load, which the search assumes too, so a
- * hold at the bounds is at least the hold of any trial. That holds only where no
- * node waited on can get a ceiling, and where none autoscales: more replicas
- * would lower its congestion as its load grows.
- */
-const certified = (
-  designIndex: DesignIndex,
-  rateState: RateState,
-  bounds: UpperBounds,
-  candidates: readonly string[],
-): Map<string, number> => {
-  const holds = meanHoldsIn(
-    designIndex,
-    {
-      offered: bounds.offered,
-      served: bounds.served,
-      ceilings: NO_CEILINGS,
-      previous: rateState.previous,
-    },
-    { offered: rateState.offered, served: bounds.own, ceilings: NO_CEILINGS, previous: undefined },
-    candidates,
-  );
-  const isCandidate = new Set(candidates);
-  const keepsUp = new Map<string, number>();
-  const clear = new Map<string, boolean>();
-  designIndex.calleesFirst.forEach((nodeId) => {
-    const waitsOnlyOnClear = (designIndex.waitEligibleEdges.get(nodeId) ?? []).every(
-      (edge) =>
-        clear.get(edge.to.node) === true &&
-        designIndex.nodes.get(edge.to.node)?.node.autoscale === undefined,
-    );
-    const entry = designIndex.nodes.get(nodeId);
-    const holdMs = holds.get(nodeId);
-    const ask = bounds.asks.get(nodeId) ?? 0;
-    const capacityRps =
-      entry && holdMs !== undefined && holdMs > 0
-        ? (entry.resolved.concurrency *
-            scaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId))) /
-          (holdMs / 1000)
-        : 0;
-    const excess = capacityRps * (1 - CERTAINTY_MARGIN) - ask;
-    if (isCandidate.has(nodeId) && waitsOnlyOnClear && excess >= 0) keepsUp.set(nodeId, excess);
-    clear.set(nodeId, waitsOnlyOnClear && (!isCandidate.has(nodeId) || keepsUp.has(nodeId)));
-  });
-
-  return keepsUp;
-};
-
 interface RateState {
   offered: ReadonlyMap<string, SegmentRates>;
   served: ReadonlyMap<string, SegmentRates>;
@@ -521,7 +381,6 @@ function solveCeilings(
   rateState: RateState,
   rateFacts: RoundFacts,
   startAt: ReadonlyMap<string, CeilingSearchRoot>,
-  canCertify: boolean,
 ): {
   ceilings: Map<string, number>;
   served: Map<string, SegmentRates>;
@@ -544,22 +403,10 @@ function solveCeilings(
     return multiplier;
   };
   const cycling = designIndex.waitCycleNodeIds;
-  const bounds = canCertify
-    ? upperAsks(designIndex, entries, rateState, edgeMultiplier)
-    : undefined;
-  const asks = bounds?.asks;
   const hasPoolToCheck = (nodeId: string): boolean =>
     hasThreadPool(designIndex, nodeId) &&
     !cycling.has(nodeId) &&
     totalRateAt(rateState.offered, nodeId) > 0;
-  const certain = bounds
-    ? certified(
-        designIndex,
-        rateState,
-        bounds,
-        [...designIndex.nodes.keys()].filter(hasPoolToCheck),
-      )
-    : new Map<string, number>();
 
   const settled = new Map<string, SegmentRates>();
   const reached = new Map<string, SegmentRates>();
@@ -700,15 +547,7 @@ function solveCeilings(
   const nodeSearch = (nodeId: string): PoolSearch => {
     const known = searches.get(nodeId);
     if (known) return known;
-    const certainExcess = certain.get(nodeId);
-    const certainAsk = asks?.get(nodeId);
-    const search: PoolSearch = {
-      excess: nodeExcess(nodeId),
-      clearTo: 0,
-      ...(certainExcess !== undefined && certainAsk !== undefined
-        ? { keepsUp: { rps: certainAsk, excess: certainExcess }, clearTo: certainAsk }
-        : {}),
-    };
+    const search: PoolSearch = { excess: nodeExcess(nodeId), clearTo: 0 };
     searches.set(nodeId, search);
     return search;
   };

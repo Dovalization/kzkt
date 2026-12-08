@@ -521,12 +521,7 @@ const segmentServiceTime = (
  * Walked from the node itself, so the answer does not depend on which path
  * reached it.
  */
-const meanHoldMs = (
-  round: RoundWalk,
-  nodeId: string,
-  terms: NodeRoundTerms,
-  rates: SegmentRates = ratesAt(round.served, nodeId),
-): number => {
+const meanHoldMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
   const { designIndex } = round;
   const seen = new Set([nodeId]);
   const segmentHold = (segmentId: string): number => {
@@ -541,7 +536,7 @@ const meanHoldMs = (
     );
   };
 
-  const servedHere = [...rates].filter(([, rate]) => rate > 0);
+  const servedHere = [...ratesAt(round.served, nodeId)].filter(([, rate]) => rate > 0);
   const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
   if (servedTotal <= 0) {
     const serviceTime = terms.entry?.resolved.serviceTimeMs;
@@ -654,32 +649,6 @@ export const ceilingTerms = (
         },
       ];
     }),
-  );
-};
-
-/**
- * Each node's mean hold over one walk: its own terms and rates read from
- * `own`, and every node it waits on read from `shared`.
- */
-export const meanHoldsIn = (
-  designIndex: DesignIndex,
-  shared: RoundState,
-  own: RoundState,
-  nodeIds: readonly string[],
-): Map<string, number> => {
-  const sharedRound = toRoundWalk(designIndex, shared);
-  const ownRound = toRoundWalk(designIndex, own);
-
-  return new Map(
-    nodeIds.map((nodeId) => [
-      nodeId,
-      meanHoldMs(
-        sharedRound,
-        nodeId,
-        nodeRoundTerms(ownRound, nodeId),
-        ratesAt(own.served, nodeId),
-      ),
-    ]),
   );
 };
 
