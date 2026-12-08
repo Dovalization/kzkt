@@ -1261,3 +1261,30 @@ percent. The table above shows where that holds today, and where it does not.
 
 Each of these errors has an item in §8 or a row in §7. The second pass of Phase 56 repairs some
 of them. When a repair lands, the row above changes in the same commit.
+
+### 10.5 The patterns of real systems
+
+A pattern is a behaviour that real systems show, from a source that is independent of the model.
+A pattern checks the behaviour of the model, and not the size of a figure. Phase 56.5 collected 34
+patterns from the Alibaba traces, the Meta paper of ATC '23, and incident reports.
+`docs/evidence/scope-patterns.md` has each pattern, its source and its evidence.
+
+| Kind                      | Patterns | The model shows it | Partly |  No |
+| ------------------------- | -------: | -----------------: | -----: | --: |
+| The shape of a call graph |        9 |                  3 |      4 |   2 |
+| The behaviour under load  |       24 |                  8 |     12 |   4 |
+
+One pattern of the shape, that fleets run far from their rate, is an input and gets no verdict.
+
+- **The model shows the storm that outlives its trigger, with the figures of the source.** Bronson
+  and others (HotOS 2021) give a store of 300 rps and one retry after 1 s, and a system that
+  recovers only below 150 rps. The recovery figure gives the same boundary: the storm start
+  recovers at 145 rps, and not at 150. The calm state collapses at 272 rps and not at 300, because
+  the store sheds from 90% of its rate (§10.2). A retry budget of 0.1 removes the stuck state.
+- **Each "partly" is a pattern that turns on time.** The model gives the state after the event,
+  and not its course. That is the cost of a model with no clock (§7).
+- **Two patterns of the shape are wrong in direction, and both are known.** Calls in sequence are
+  read as parallel (item 17 of §8), and own time does not grow with the count of calls (§7).
+- **The model states a design by averages.** Real graphs vary from one request to the next. One
+  service at Alibaba takes a median of 24 shapes, and the most common holds 44% of its traces. A
+  mean carries the load and not the tail.

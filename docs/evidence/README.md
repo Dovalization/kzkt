@@ -42,39 +42,40 @@ read from. The names map like this:
 Newest first. **Came of it** says what the note changed, because a note that changed nothing
 is still evidence and should say so plainly rather than read as a plan.
 
-| Note                             | Dated      | What it measured                                                                             | What came of it                                                        |
-| -------------------------------- | ---------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `scope-solver-speed.md`          | 2026-12-08 | Three ways to a faster solver: a fit cache, the ladder on workers, and a flat layout         | Nothing built. The flat layout is 1.4 to 2.3 times, and not 12         |
-| `scope-vocabulary.md`            | 2026-12-07 | The names in the solver: five read-only scouts, and a check of each claim                    | Phase 61, agreed 2026-12-07                                            |
-| `scope-model-trust.md`           | 2026-12-06 | The model beside one real trace, a simulation of 16 designs, and 11 million production calls | Phase 57.5, and four additions to Phase 56, agreed 2026-12-06          |
-| `scope-product-audit.md`         | 2026-09-11 | Nineteen components and nineteen rules against real products. The audit is parked at step 7  | `reference/JOURNEYS.md` and 86 observations. `testbeds/product-audit/` |
-| `scope-arrange-overlap.md`       | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced                         | The shift built the same day, `5870959`. `testbeds/arrange-overlap.ts` |
-| `scope-edge-model.md`            | 2026-09-10 | The rules over the router, audited against the stories; draw.io read                         | Phase 52 built it the same day, ADR-039. Nine more found, all fixed    |
-| `scope-node-placement.md`        | 2026-09-07 | Three couplings in how a card is placed and picked                                           | Nothing built. Reproduced by `testbeds/node-stability.ts`              |
-| `scope-edge-placement.md`        | 2026-09-07 | The five decisions that place an edge, and what each costs                                   | Nothing built. Reproduced by `testbeds/route-stability.ts`             |
-| `scope-board-ux.md`              | 2026-09-07 | The board's placement work, decomposed into one seam and three builds                        | Phases 48 and 51, closed; §4b is open                                  |
-| `scope-slot-control.md`          | 2026-09-06 | Whether manual slot control has a subject in the corpus                                      | Four repairs landed the same day; five decisions left                  |
-| `scope-layered-layout.md`        | 2026-09-05 | Three patches against one unsatisfiable separation constraint                                | The layout half built the same day; the routing half not               |
-| `scope-solve-cache.md`           | 2026-09-03 | What the solve cache's capacity actually buys                                                | Nothing built. The dominant sequence needs a capacity of 1             |
-| `scope-solver-performance.md`    | 2026-09-03 | A profiling pass, and two optimisations measured as not worth keeping                        | The Newton search and the mixture-lobe start                           |
-| `scope-corpus-retune.md`         | 2026-09-03 | What a deferred number would cost, then the pass itself                                      | The retune landed; the rule is in `ROADMAP.md`                         |
-| `scope-literature-assessment.md` | 2026-09-02 | The model put to outside research, twice                                                     | Nothing contradicted. One citation in three was invented               |
-| `scope-simulation-audit.md`      | 2026-09-01 | The whole simulator read against its own reasoning                                           | `reference/MODEL.md` §8; seventeen decisions, some still open          |
-| `scope-queueing-discipline.md`   | 2026-09-01 | A saturation testbed where ρ is exact by construction                                        | `reference/MODEL.md` §2 — Kingman on Erlang-C replaced M/M/1           |
-| `scope-alibaba-traces.md`        | 2026-09-01 | Forty million production calls                                                               | The `Cs²` floor, and a 5× headline struck by its own author            |
-| `scope-p50-reopened.md`          | 2026-08-31 | The p50's error surface across the shape range                                               | Four options proposed, none built                                      |
-| `scope-sharding.md`              | 2026-08-31 | Why `cache.on-write-path` overclaimed, followed to `toCapacity`                              | Nothing built                                                          |
-| `scope-discover.md`              | 2026-08-31 | Whether the picture the strategy rests on is reachable                                       | Nothing built. Names an `openGraph` gap earlier in the funnel          |
-| `scope-solver-opportunities.md`  | 2026-08-30 | An audit's ten conclusions read back against the code                                        | Reordered twice. Found `RetryPolicy.budget` read by nothing            |
-| `scope-format-versions.md`       | 2026-08-30 | Whether the registry migration item names the right file                                     | `CliConfig` became a `z.strictObject` in `c520cec`                     |
-| `scope-browser-storage.md`       | 2026-08-26 | Seven claims about code that now exists                                                      | Four were wrong; the file records why                                  |
-| `scope-deploy.md`                | 2026-08-19 | Arc slice 10 — the deploy junction                                                           | Nothing. Still under "Not scheduled" in `ROADMAP.md`                   |
-| `scope-gitlab.md`                | 2026-08-19 | Arc slice 9 — the GitLab adapter                                                             | Phase 43, sized L and built as S                                       |
-| `scope-prs.md`                   | 2026-08-19 | Arc slice 8 — PRs in the product                                                             | Phase 40                                                               |
-| `scope-repo-editing.md`          | 2026-08-19 | Arc slice 7 — repo-backed editing                                                            | Phases 32–33, and ADR-035                                              |
-| `scope-repo-connect.md`          | 2026-08-19 | Arc slice 6 — repo connect and drafts                                                        | Phases 30–31. **Superseded in part** by Phase 30                       |
-| `scope-demolition-2.md`          | 2026-08-19 | Arc slice 5 — Postgres out                                                                   | Phases 34–36                                                           |
-| `scope-demolition-1.md`          | 2026-08-19 | Arc slices 1–4, read for what could land independently                                       | Phases 20–23                                                           |
+| Note                             | Dated      | What it measured                                                                             | What came of it                                                                |
+| -------------------------------- | ---------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `scope-patterns.md`              | 2026-12-08 | 34 patterns of real systems, from Alibaba, Meta and incident reports, against the model      | `reference/MODEL.md` §10.5. The retry storm matches its source to the boundary |
+| `scope-solver-speed.md`          | 2026-12-08 | Three ways to a faster solver: a fit cache, the ladder on workers, and a flat layout         | Nothing built. The flat layout is 1.4 to 2.3 times, and not 12                 |
+| `scope-vocabulary.md`            | 2026-12-07 | The names in the solver: five read-only scouts, and a check of each claim                    | Phase 61, agreed 2026-12-07                                                    |
+| `scope-model-trust.md`           | 2026-12-06 | The model beside one real trace, a simulation of 16 designs, and 11 million production calls | Phase 57.5, and four additions to Phase 56, agreed 2026-12-06                  |
+| `scope-product-audit.md`         | 2026-09-11 | Nineteen components and nineteen rules against real products. The audit is parked at step 7  | `reference/JOURNEYS.md` and 86 observations. `testbeds/product-audit/`         |
+| `scope-arrange-overlap.md`       | 2026-09-10 | How often arrange crowds a card outside it, and three repairs priced                         | The shift built the same day, `5870959`. `testbeds/arrange-overlap.ts`         |
+| `scope-edge-model.md`            | 2026-09-10 | The rules over the router, audited against the stories; draw.io read                         | Phase 52 built it the same day, ADR-039. Nine more found, all fixed            |
+| `scope-node-placement.md`        | 2026-09-07 | Three couplings in how a card is placed and picked                                           | Nothing built. Reproduced by `testbeds/node-stability.ts`                      |
+| `scope-edge-placement.md`        | 2026-09-07 | The five decisions that place an edge, and what each costs                                   | Nothing built. Reproduced by `testbeds/route-stability.ts`                     |
+| `scope-board-ux.md`              | 2026-09-07 | The board's placement work, decomposed into one seam and three builds                        | Phases 48 and 51, closed; §4b is open                                          |
+| `scope-slot-control.md`          | 2026-09-06 | Whether manual slot control has a subject in the corpus                                      | Four repairs landed the same day; five decisions left                          |
+| `scope-layered-layout.md`        | 2026-09-05 | Three patches against one unsatisfiable separation constraint                                | The layout half built the same day; the routing half not                       |
+| `scope-solve-cache.md`           | 2026-09-03 | What the solve cache's capacity actually buys                                                | Nothing built. The dominant sequence needs a capacity of 1                     |
+| `scope-solver-performance.md`    | 2026-09-03 | A profiling pass, and two optimisations measured as not worth keeping                        | The Newton search and the mixture-lobe start                                   |
+| `scope-corpus-retune.md`         | 2026-09-03 | What a deferred number would cost, then the pass itself                                      | The retune landed; the rule is in `ROADMAP.md`                                 |
+| `scope-literature-assessment.md` | 2026-09-02 | The model put to outside research, twice                                                     | Nothing contradicted. One citation in three was invented                       |
+| `scope-simulation-audit.md`      | 2026-09-01 | The whole simulator read against its own reasoning                                           | `reference/MODEL.md` §8; seventeen decisions, some still open                  |
+| `scope-queueing-discipline.md`   | 2026-09-01 | A saturation testbed where ρ is exact by construction                                        | `reference/MODEL.md` §2 — Kingman on Erlang-C replaced M/M/1                   |
+| `scope-alibaba-traces.md`        | 2026-09-01 | Forty million production calls                                                               | The `Cs²` floor, and a 5× headline struck by its own author                    |
+| `scope-p50-reopened.md`          | 2026-08-31 | The p50's error surface across the shape range                                               | Four options proposed, none built                                              |
+| `scope-sharding.md`              | 2026-08-31 | Why `cache.on-write-path` overclaimed, followed to `toCapacity`                              | Nothing built                                                                  |
+| `scope-discover.md`              | 2026-08-31 | Whether the picture the strategy rests on is reachable                                       | Nothing built. Names an `openGraph` gap earlier in the funnel                  |
+| `scope-solver-opportunities.md`  | 2026-08-30 | An audit's ten conclusions read back against the code                                        | Reordered twice. Found `RetryPolicy.budget` read by nothing                    |
+| `scope-format-versions.md`       | 2026-08-30 | Whether the registry migration item names the right file                                     | `CliConfig` became a `z.strictObject` in `c520cec`                             |
+| `scope-browser-storage.md`       | 2026-08-26 | Seven claims about code that now exists                                                      | Four were wrong; the file records why                                          |
+| `scope-deploy.md`                | 2026-08-19 | Arc slice 10 — the deploy junction                                                           | Nothing. Still under "Not scheduled" in `ROADMAP.md`                           |
+| `scope-gitlab.md`                | 2026-08-19 | Arc slice 9 — the GitLab adapter                                                             | Phase 43, sized L and built as S                                               |
+| `scope-prs.md`                   | 2026-08-19 | Arc slice 8 — PRs in the product                                                             | Phase 40                                                                       |
+| `scope-repo-editing.md`          | 2026-08-19 | Arc slice 7 — repo-backed editing                                                            | Phases 32–33, and ADR-035                                                      |
+| `scope-repo-connect.md`          | 2026-08-19 | Arc slice 6 — repo connect and drafts                                                        | Phases 30–31. **Superseded in part** by Phase 30                               |
+| `scope-demolition-2.md`          | 2026-08-19 | Arc slice 5 — Postgres out                                                                   | Phases 34–36                                                                   |
+| `scope-demolition-1.md`          | 2026-08-19 | Arc slices 1–4, read for what could land independently                                       | Phases 20–23                                                                   |
 
 Four records here are not scoping notes and are indexed separately, because each was
 superseded by something that now holds its decisions.
@@ -389,3 +390,9 @@ came from a small loop with no `exp`, no `log` and no ceiling search, so the rea
 2.3 times. And a flat layout does not cost the `Derivation`, because the solver already builds it
 after the fixed point ends. It also found that the bench times only 1× traffic, where the ladder
 costs most at higher rates.
+
+**`scope-patterns.md` — the patterns of real systems, and which ones the model shows.** Dated
+2026-12-08, step 7 of Phase 56.5. Kept for the one pattern that came with figures: the retry storm
+of Bronson and others recovers below 150 rps, and the recovery figure gives the same boundary. It
+also records the patterns that the model cannot express, which are most of what incident reports
+describe.

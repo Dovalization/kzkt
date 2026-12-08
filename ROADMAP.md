@@ -191,7 +191,8 @@ decomposition of phases 19 to 43.
        the cost of a write become settings.
   6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
      a method to validate the model. **Started 2026-12-07**,
-     `docs/roadmaps/56.5-checks-that-need-no-real-system.md`, with its decisions taken.)_ No real system is available to check the model against.
+     `docs/roadmaps/56.5-checks-that-need-no-real-system.md`, with its decisions taken. **Steps 0 to 7
+     built 2026-12-08.** It closes when the engines check moves to the second pass of Phase 56.)_ No real system is available to check the model against.
      So the phase checks it in each way that needs none. Stage 1 landed with step 2 of Phase 56.
      This phase holds:
      - The method, written down. `MODEL.md` gives each kind of figure its strongest check, and

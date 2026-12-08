@@ -129,7 +129,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md`      | Phase 51 in detail — the edge default is fixed, and a selected edge says which ends are. Closed.                                          |
 | `docs/roadmaps/52-yours-or-the-boards.md`                      | Phase 52 in detail — an end is yours or the board's, and a bend stays until you straighten it. Closed.                                    |
 | `docs/reference/MODEL.md`                                      | **Canonical for what the solver models, and why.** Every choice, its reason, its limits. Read before touching the solver.                 |
-| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 35, and says what came of each. |
+| `docs/evidence/`                                               | Working notes — evidence, and the measurements that changed a plan. Not decisions. Its README indexes all 36, and says what came of each. |
 | `packages/kzkt/registry/`                                      | Real files that parse. Keep them valid — they're the test corpus.                                                                         |
 | `code-style.md`                                                | TypeScript, React and Next conventions. Binding, not aspirational.                                                                        |
 | `docs/reference/pixi-notes.md`                                 | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                          |
