@@ -1215,12 +1215,42 @@ takes the next value with no damping. On the 108 solves of the sign-off harness:
 | Prototype | 535 rounds, 12.2 s  | 462 rounds, 8.8 s   |
 | `main`    | 363 rounds, 1.8 s   | 358 rounds, 1.7 s   |
 
-The 251-node retried tree takes 102 rounds in place of 149, and the 51-node tree 65 in place of 84. Figures move by 3.7 × 10⁻⁵ of their value or less, which is inside the stop rule. No status
+The 251-node retried tree takes 102 rounds in place of 149, and the 51-node tree 65 in place of 84. Figures move by 3.7 × 10⁻⁵ of their value or less, which is inside the stop rule. _(Wrong for a
+solve outside the sign-off harness. See "What damping for each node moves".)_ No status
 and no outcome changes. The first breaks, the recovery figures and the two steady states of T7 do
 not change. Two shapes that autoscale give the same rounds and figures on 1,552 solves. The
 classifier reads `hasOscillated` and not α, so it does not change.
 
 One of those shapes found item 30 of `MODEL.md` §8. It is on `main` too, so it is not a cost of the prototype. The product owner chose the larger fleet, and the repair landed on `main` on 2026-12-08. Only a solve that does not settle can change, so the figures above stay valid.
+
+### What damping for each node moves
+
+The figure of 3.7 × 10⁻⁵ above came from the sign-off harness only. The same-figures snapshot has
+180 solves, and 7 of them do not settle. On those 180 solves:
+
+- **A solve that settles** moves by 7.5 × 10⁻⁴ of a value or less with the prototype. On `main` the
+  largest move is 5.3 × 10⁻⁴ of a value. No status changes.
+- **A solve that does not settle** stops on other figures. The 13-node retried tree oscillates
+  from 4× with each damping, and its error rates differ by as much as 38% between the two.
+  `scope-solver-performance.md` already records that the retried tree oscillates at 4× and at 8×.
+- **A segment that does not reach a node** has no row there, on a node that never damps. One α for
+  the solve gave each node a row of zeros for it when the damping was on.
+- **On `main`, a storm start of a retried tree takes more rounds.** The 251-node tree takes 12 in
+  place of 8. The sign-off harness has no such solve, and its rounds go from 363 to 358.
+- **One test of the headroom moves.** It reads the break of `orders` from a solve that does not
+  settle, which is item 31 of `MODEL.md` §8. The break goes from 7× to 6.75×.
+
+A second run of the sign-off harness gave the prototype 535 rounds in 12.6 s, and 462 rounds in
+10.2 s with an α for each node. The prototype keeps the α for each node, and
+`per-node-damping.patch` is now the diff of `graph.ts` in the prototype. It does not close the
+cost. The prototype still takes about six times the 1.8 s of `main`.
+
+### The larger fleet takes one more pass
+
+The repair of item 30 solved again for each new floor. In the design of item 31, a floor does not
+settle the solve, and that took 192 rounds. On 2026-12-08 the product owner signed off one more
+pass and no more. A floor stays only where that pass settles the solve. The 32 solves of that
+design give the figures that they gave before the repair, in 128 rounds or less.
 
 ### What the shape of the service time does to the limit
 
@@ -1284,9 +1314,11 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
 - **The form of the wait below the limit.** The flow-equivalent server gives a mean. It adds that
   mean to each quantile, so the p50 near a limit is high. The quantile form is measured against the
   exponential event simulation.
-- **The cost of the wait for a thread.** The retried trees take four times as many rounds. The next
-  experiment gives each node its own α, with the flip rule of today. A secant step with α clamped to
-  1 or less comes only if that does not save enough.
+- **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
+  each node is in the prototype and saves 14% of the rounds, which is not enough. The next
+  experiment is a secant step with α clamped to 1 or less.
+- **Item 31 of `MODEL.md` §8.** Where the scaler of `orders` changes the map is not known, and the
+  headroom reads a break from a solve that does not settle.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.
