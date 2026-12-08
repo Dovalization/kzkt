@@ -1,8 +1,8 @@
 diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
-index 20c32824..4bda76d9 100644
+index 240c1805..bb33e9b3 100644
 --- a/packages/kzkt/src/simulation/solver/graph.ts
 +++ b/packages/kzkt/src/simulation/solver/graph.ts
-@@ -197,8 +197,10 @@ const latencyHasSettled = (
+@@ -199,8 +199,10 @@ const latencyHasSettled = (
   * Damping state, threaded through the recursion so detection history and the
   * current factor ride along without growing `settle`'s parameter list.
   *
@@ -15,7 +15,7 @@ index 20c32824..4bda76d9 100644
   * is non-decreasing, so started from the minimum state a design that never
   * oscillates reaches a non-decreasing, convergent sequence on its own —
   * damping exists for the non-monotonicity this model was built with:
-@@ -209,13 +211,11 @@ const latencyHasSettled = (
+@@ -211,13 +213,11 @@ const latencyHasSettled = (
   * It is no longer the only one. Autoscaling (`capacityAt`) makes
   * `effectiveRps` a `ceil` step in offered load, so shedding and the walk's ρ
   * are sawtooth in it — negative feedback with a discontinuity, which does not
@@ -32,7 +32,7 @@ index 20c32824..4bda76d9 100644
    readonly previousDelta: ReadonlyMap<string, SegmentRates> | undefined;
    /**
     * The last round's walked answer, which the next round's cycle re-entries
-@@ -236,8 +236,8 @@ interface SettleState {
+@@ -238,8 +238,8 @@ interface SettleState {
     * settling" would understate a cycle that never ends.
     */
    readonly loadSettledLastRound: boolean;
@@ -43,7 +43,7 @@ index 20c32824..4bda76d9 100644
    /** Whether any round flipped, which is what the cap reads as oscillation. */
    readonly hasOscillated: boolean;
    /** The roots of the last round's ceiling searches, where this round's searches start. */
-@@ -247,11 +247,11 @@ interface SettleState {
+@@ -251,11 +251,11 @@ interface SettleState {
  }
  
  const INITIAL_SETTLE_STATE: SettleState = {
@@ -57,7 +57,7 @@ index 20c32824..4bda76d9 100644
    hasOscillated: false,
    previousCeilingSearchRoots: new Map(),
    replicaHistory: [],
-@@ -331,8 +331,15 @@ export const isOscillating = (
+@@ -336,8 +336,15 @@ export const isOscillating = (
    previous: ReadonlyMap<string, SegmentRates> | undefined,
    current: ReadonlyMap<string, SegmentRates>,
    offered?: ReadonlyMap<string, SegmentRates>,
@@ -75,7 +75,7 @@ index 20c32824..4bda76d9 100644
    const relativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
      offered === undefined
        ? Infinity
-@@ -345,16 +352,20 @@ export const isOscillating = (
+@@ -350,16 +357,20 @@ export const isOscillating = (
    );
    const counts = Math.max(RELATIVE_CONVERGENCE_EPSILON, FLIP_SHARE * largest);
  
@@ -106,7 +106,7 @@ index 20c32824..4bda76d9 100644
    );
  };
  
-@@ -409,26 +420,29 @@ const toUndampedDelta = (
+@@ -414,26 +425,29 @@ const toUndampedDelta = (
    );
  
  /**
@@ -144,7 +144,7 @@ index 20c32824..4bda76d9 100644
        const damped: SegmentRates = new Map(
          segmentIds.map((segmentId) => {
            const beforeValue = before.get(segmentId) ?? 0;
-@@ -670,11 +684,27 @@ const settle = (
+@@ -679,11 +693,27 @@ const settle = (
      state.previousCeilingSearchRoots,
    );
    const undampedDelta = toUndampedDelta(offered, undamped, nodeIds);
@@ -177,7 +177,7 @@ index 20c32824..4bda76d9 100644
  
    // Converged means the RESIDUAL is small — offered against F(offered), not
    // against the damped step. See the note on the epsilon above.
-@@ -701,12 +731,12 @@ const settle = (
+@@ -711,12 +741,12 @@ const settle = (
          ceilingSearchRoots,
        }
      : settle(designIndex, entries, segmentIds, next, iteration + 1, {
@@ -192,4 +192,4 @@ index 20c32824..4bda76d9 100644
 +        hasOscillated: state.hasOscillated || flipped.size > 0,
          previousCeilingSearchRoots: ceilingSearchRoots,
          replicaHistory: [...state.replicaHistory, replicasAt(designIndex, offered)],
-       });
+         hasCallerHeldAtFullNode: state.hasCallerHeldAtFullNode || hasCallerHeldAtFullNode,

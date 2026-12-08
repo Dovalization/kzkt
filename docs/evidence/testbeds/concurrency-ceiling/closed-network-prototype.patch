@@ -1,5 +1,5 @@
 diff --git a/packages/kzkt/src/simulation/solver/design-index.ts b/packages/kzkt/src/simulation/solver/design-index.ts
-index e83465a4..48d6af5a 100644
+index 4af2e6d6..17d1f7a8 100644
 --- a/packages/kzkt/src/simulation/solver/design-index.ts
 +++ b/packages/kzkt/src/simulation/solver/design-index.ts
 @@ -8,6 +8,7 @@ import {
@@ -10,7 +10,7 @@ index e83465a4..48d6af5a 100644
    toCapacity,
    writeChargeMultiplier,
    writeCostMultiplier,
-@@ -298,7 +299,8 @@ const servedFraction = (
+@@ -305,7 +306,8 @@ const servedFraction = (
    // Proportional: a node under pressure drops segments evenly rather than
    // choosing between them. Picking which segment to sacrifice is a real
    // feature (priority shedding) and a different one.
@@ -276,7 +276,7 @@ index 0d9a9e55..286c800c 100644
    return 1 + contendedShare(capacity) * (inflation - 1);
  };
 diff --git a/packages/kzkt/src/simulation/solver/shared-wait.ts b/packages/kzkt/src/simulation/solver/shared-wait.ts
-index 10d01b0a..1bb009ff 100644
+index 49d70b49..0c09a349 100644
 --- a/packages/kzkt/src/simulation/solver/shared-wait.ts
 +++ b/packages/kzkt/src/simulation/solver/shared-wait.ts
 @@ -1,7 +1,14 @@
@@ -326,7 +326,7 @@ index 10d01b0a..1bb009ff 100644
  
  /**
   * Each caller's rate where each call to the node they share waits the same
-@@ -162,6 +179,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
+@@ -165,6 +182,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
  
      const belowStep = heldBelowStep(pass, sharedId);
      const holds = meanHolds(designIndex, belowStep, callerIds);
@@ -334,7 +334,7 @@ index 10d01b0a..1bb009ff 100644
      const loads = callerIds.map((nodeId) => {
        const servedRates = settled.get(nodeId) ?? new Map<string, number>();
        return edges
-@@ -179,6 +197,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
+@@ -182,6 +200,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
            holdMs: holds[index] ?? 0,
            callsPerRequest: (loads[index] ?? 0) / servedRps,
            askRps,
