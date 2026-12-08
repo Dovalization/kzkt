@@ -158,3 +158,57 @@ near underflow and near 1 included. None differed. In the band of the solver's o
 The import of OpenTelemetry traces calls `Math.log` and `Math.log1p`
 (`design/otel-import/observed.ts`). An import in the CLI and one in a browser can then write
 different values into a design. That is outside item 29, which is about the solver.
+
+## 6. The wiring, on the branch `correctly-rounded-wiring`
+
+The branch replaces each `Math.exp`, `Math.log` and `**` in the solver with the correctly rounded function. A lint rule forbids the built-in functions in `packages/kzkt/src/simulation/`. The
+rule names each engine-dependent function of `Math`, so a new one needs a correctly rounded version
+first. `pnpm check:engines` then finds no difference in Chromium, WebKit or Firefox, on 75 inputs.
+
+### 6.1 The figures that move
+
+The snapshot of `scripts/same-figures/snapshot.ts` holds 195 outputs. Against `main`:
+
+| Measure                                    |      Value |
+| ------------------------------------------ | ---------: |
+| Numbers that move                          |     55,335 |
+| Moves above 10⁻¹⁵, relative                |      1,749 |
+| Moves above 10⁻⁹, relative                 |         36 |
+| Largest move, relative                     | 2.0 × 10⁻⁹ |
+| Statuses, strings and shapes that change   |          0 |
+| Breaking points and recovery figures moved |          0 |
+
+Only `checkout.fan-out` and the retried bench trees move. The other five scenarios and the plain
+and full-pool trees give the same bits as before. Inside the ladders, eight utilisations move, by
+at most 2 × 10⁻¹⁴.
+
+### 6.2 One test found a difference between engines on `main`
+
+`tests/edge.test.ts` asks for the median wait behind a `shed` fallback, on a target whose p50 and
+p99 are equal. The answer is 0, because half the callers fail fast. With the correctly rounded
+functions the solver gave 200 ms.
+
+The cause is already on the main branch. A pair with equal quantiles has no spread. For such a pair, `attemptMoments` computed the variance as the mean square less the square of the mean. The true value is zero, but the subtraction leaves a rounding remainder.
+With the last bits of fdlibm the remainder is 0, so the mixture is a staircase and the search finds 0. With correctly rounded bits the remainder is 2^-52 of the mean squared. That makes a component with a σ of 1.5 × 10⁻⁸. The Newton search stops on that component, at 200 ms, where it should not. Chromium's `Math.exp` and
+`Math.log` are correctly rounded, so `main` gives 200 ms in Chromium and 0 in Node.
+
+The branch makes an attempt on a zero-width pair a constant, `min(p50, cap)`, with no variance. That
+moves no number in the snapshot.
+
+**What is still open.** The search accepts a small Newton step as converged, even where the residual is not small. The search relies on a CDF that rises wherever a component is
+continuous. Suppose that a real narrow component sits beside a point mass, and the level asked for falls on the tread of that mass. Then the search stops at the wrong edge of the tread. No design in the corpus has one.
+
+### 6.3 The cost, with `pow`
+
+§3 and §4 counted `exp` and `log` only. The solver also calls `pow`, and the correctly rounded `pow`
+costs 188 ns where `**` costs 17 ns. The median of seven runs, on the same machine as §3:
+
+| Design                      |    `main` |    Branch |      Change |
+| --------------------------- | --------: | --------: | ----------: |
+| Corpus scenarios, 1× and 4× | 19–829 µs | 19–864 µs | −5% to +22% |
+| `checkout.fan-out`, 4×      |    236 µs |    289 µs |        +22% |
+| Plain tree, 251 nodes       |    4.7 ms |    5.5 ms |        +16% |
+| Retried tree, 251 nodes     |   12.3 ms |   22.0 ms |        +79% |
+| Full-pool tree, 251 nodes   |   33.2 ms |   40.8 ms |        +23% |
+
+So the corpus does not pay "about nothing", as §4 says. That figure left out `pow`.

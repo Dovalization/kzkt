@@ -428,6 +428,19 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * Every solve settles, in 640 rounds where it took 643, and in 16 at most where
  * it took 33.
+ *
+ * ── Correctly rounded exp, log and pow (branch `correctly-rounded-wiring`, NOT signed off) ──
+ *
+ * The solver calls the functions of `correctly-rounded.ts` in place of
+ * `Math.exp`, `Math.log` and `**`, so each engine gives the same bits. Nothing
+ * in this file moves. In the same-figures snapshot 55,335 numbers move, in
+ * `checkout.fan-out` and the retried bench trees only. The largest move is
+ * 2 × 10⁻⁹ relative, and no status, breaking point or recovery figure moves.
+ *
+ * An attempt on a pair with equal quantiles is a constant now. Its variance
+ * was a rounding remainder that differed between engines, and in Chromium it
+ * gave a median of 200 ms behind a shed fallback where the answer is 0. That
+ * moves no number in the snapshot. scope-correctly-rounded §6
  */
 
 const REGISTRY = loadComponentRegistry();

@@ -77,6 +77,40 @@ const fence = (
   ],
 });
 
+const NO_LET = {
+  selector: "VariableDeclaration[kind='let']",
+  message:
+    "Use const and immutable flow. If mutation is genuinely required, isolate it behind a const-owned object or helper.",
+};
+
+/** Each engine rounds these differently, so the same design gives different bits in each. */
+const ENGINE_DEPENDENT_MATH = [
+  "exp",
+  "expm1",
+  "log",
+  "log1p",
+  "log2",
+  "log10",
+  "pow",
+  "cbrt",
+  "hypot",
+  "sin",
+  "cos",
+  "tan",
+  "asin",
+  "acos",
+  "atan",
+  "atan2",
+  "sinh",
+  "cosh",
+  "tanh",
+  "asinh",
+  "acosh",
+  "atanh",
+];
+const CORRECTLY_ROUNDED_MESSAGE =
+  "Use `exp`, `log` or `pow` from `solver/correctly-rounded.ts`: the built-in functions round differently in each engine, so the CLI and the board would disagree (MODEL.md §8, item 29). Any other function needs a correctly rounded one there first.";
+
 export default defineConfig([
   globalIgnores([
     ".next/**",
@@ -151,11 +185,7 @@ export default defineConfig([
       "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }],
       "no-restricted-syntax": [
         "error",
-        {
-          selector: "VariableDeclaration[kind='let']",
-          message:
-            "Use const and immutable flow. If mutation is genuinely required, isolate it behind a const-owned object or helper.",
-        },
+        NO_LET,
         /*
          * A thing that navigates is an anchor, whatever it looks like.
          *
@@ -330,5 +360,27 @@ export default defineConfig([
       "packages/kzkt/src/**/*.ts",
     ],
     rules: { "@typescript-eslint/no-explicit-any": "error" },
+  },
+  {
+    // The solver's figures are the same bits in every engine. Only the four basic operations
+    // and `Math.sqrt` are rounded the same everywhere.
+    files: ["packages/kzkt/src/simulation/**/*.ts"],
+    ignores: ["packages/kzkt/src/simulation/solver/correctly-rounded.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        ...ENGINE_DEPENDENT_MATH.map((property) => ({
+          object: "Math",
+          property,
+          message: CORRECTLY_ROUNDED_MESSAGE,
+        })),
+      ],
+      "no-restricted-syntax": [
+        "error",
+        NO_LET,
+        { selector: "BinaryExpression[operator='**']", message: CORRECTLY_ROUNDED_MESSAGE },
+        { selector: "AssignmentExpression[operator='**=']", message: CORRECTLY_ROUNDED_MESSAGE },
+      ],
+    },
   },
 ]);

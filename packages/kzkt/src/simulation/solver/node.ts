@@ -1,5 +1,6 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
+import { exp, pow } from "./correctly-rounded";
 import { toSigma } from "./lognormal";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -925,7 +926,7 @@ export const serviceTimeVariability = (
   if (serviceTimeMs.p50 <= 0 || serviceTimeMs.p99 < serviceTimeMs.p50) {
     return EXPONENTIAL_VARIABILITY;
   }
-  const declared = Math.exp(toSigma(serviceTimeMs.p50, serviceTimeMs.p99) ** 2) - 1;
+  const declared = exp(pow(toSigma(serviceTimeMs.p50, serviceTimeMs.p99), 2)) - 1;
 
   return isMeasured ? declared : Math.max(declared, EXPONENTIAL_VARIABILITY);
 };

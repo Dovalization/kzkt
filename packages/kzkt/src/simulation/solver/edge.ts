@@ -1,4 +1,5 @@
 import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
+import { pow } from "./correctly-rounded";
 import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { fitRetriedWait, isRetried } from "./retry-wait";
 
@@ -139,7 +140,7 @@ function unbudgetedMultiplier(probability: number, attemptBudget: number): numbe
   // rather than dividing two numbers that are both approaching nothing.
   if (probability >= 1 - EPSILON) return attemptBudget;
 
-  return (1 - probability ** attemptBudget) / (1 - probability);
+  return (1 - pow(probability, attemptBudget)) / (1 - probability);
 }
 
 /**
@@ -163,7 +164,7 @@ export function residualFailure(
 ): number {
   const probability = clampRate(failureRate);
   const attemptBudget = Math.max(1, Math.floor(attempts));
-  const spent = probability ** attemptBudget;
+  const spent = pow(probability, attemptBudget);
 
   const permitted = retriedFraction(
     unbudgetedMultiplier(probability, Math.floor(attempts)),
@@ -186,7 +187,7 @@ export function residualFailure(
  * is the identity, so a design with no fan-out is unaffected.
  */
 export const fanoutAmplifiedFailure = (residual: number, fanout: number): number =>
-  1 - (1 - residual) ** fanout;
+  1 - pow(1 - residual, fanout);
 
 /**
  * What of `residualFailure` a fallback keeps back from the caller.
@@ -499,7 +500,7 @@ export const edgeWaitByQuantile = (
       return timeoutMs === undefined ? singleWaitMs : Math.min(singleWaitMs, timeoutMs);
     }
 
-    return retried(surviving ** (1 / parallel));
+    return retried(pow(surviving, 1 / parallel));
   };
 };
 

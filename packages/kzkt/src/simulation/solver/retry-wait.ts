@@ -1,3 +1,4 @@
+import { exp, log, pow } from "./correctly-rounded";
 import {
   clampRate,
   normalCdf,
@@ -87,7 +88,7 @@ const attemptMoments = (attempt: {
 }): { mean: number; variance: number } => {
   const { p50Ms, p99Ms, networkMs, timeoutMs } = attempt;
   const sigma = toSigma(p50Ms, p99Ms);
-  const median = Math.log(p50Ms);
+  const median = log(p50Ms);
   /*
    * The timeout bounds the round trip, so the cap on the SERVICE's own draw is
    * what the wire leaves of it — and the network cost then goes back on the
@@ -102,15 +103,18 @@ const attemptMoments = (attempt: {
   if (timeoutMs !== undefined && timeoutMs <= networkMs) return { mean: timeoutMs, variance: 0 };
 
   const cap = timeoutMs === undefined ? Infinity : timeoutMs - networkMs;
+  // A zero-width pair is a constant, not a log-normal: the moments below would leave a rounding
+  // remainder as its variance, and that remainder differs between engines.
+  if (sigma === 0) return { mean: networkMs + Math.min(p50Ms, cap), variance: 0 };
   const isCapped = Number.isFinite(cap);
 
   const below = (shift: number): number =>
-    isCapped ? normalCdf((Math.log(cap) - median - shift * sigma * sigma) / sigma) : 1;
-  const beyond = isCapped ? 1 - normalCdf((Math.log(cap) - median) / sigma) : 0;
+    isCapped ? normalCdf((log(cap) - median - shift * sigma * sigma) / sigma) : 1;
+  const beyond = isCapped ? 1 - normalCdf((log(cap) - median) / sigma) : 0;
 
-  const mean = Math.exp(median + (sigma * sigma) / 2) * below(1) + (isCapped ? cap * beyond : 0);
+  const mean = exp(median + (sigma * sigma) / 2) * below(1) + (isCapped ? cap * beyond : 0);
   const secondMoment =
-    Math.exp(2 * median + 2 * sigma * sigma) * below(2) + (isCapped ? cap * cap * beyond : 0);
+    exp(2 * median + 2 * sigma * sigma) * below(2) + (isCapped ? cap * cap * beyond : 0);
 
   return { mean: networkMs + mean, variance: Math.max(0, secondMoment - mean * mean) };
 };
@@ -139,15 +143,15 @@ const attemptCounts = (
     count === 0
       ? 0
       : count < attempts
-        ? failureRate ** (count - 1) * (1 - failureRate)
-        : failureRate ** (attempts - 1),
+        ? pow(failureRate, count - 1) * (1 - failureRate)
+        : pow(failureRate, attempts - 1),
   );
   if (!hasShedFallback) return counts;
 
   // The doomed final attempt, moved down a slot rather than scaled out of the
   // total. `p^B` is exactly `residualFailure` at this budget, which is what
   // keeps the wait agreeing with the outcome it is derived from.
-  const doomed = failureRate ** attempts;
+  const doomed = pow(failureRate, attempts);
   counts[attempts] = (counts[attempts] ?? 0) - doomed;
   counts[attempts - 1] = (counts[attempts - 1] ?? 0) + doomed;
 
@@ -199,8 +203,8 @@ interface FittedComponent {
 const fitComponent = (probability: number, mean: number, variance: number): FittedComponent => {
   if (variance <= 0) return { probability, pointMass: mean, median: 0, sigma: 0 };
 
-  const sigma = Math.sqrt(Math.log(1 + variance / (mean * mean)));
-  const median = Math.log(mean) - (sigma * sigma) / 2;
+  const sigma = Math.sqrt(log(1 + variance / (mean * mean)));
+  const median = log(mean) - (sigma * sigma) / 2;
 
   return { probability, pointMass: undefined, median, sigma };
 };
@@ -212,7 +216,7 @@ const mixtureAt = (
   components: readonly FittedComponent[],
   wait: number,
 ): { below: number; density: number } => {
-  const logWait = Math.log(wait);
+  const logWait = log(wait);
 
   return components.reduce(
     (sum, each) => {
@@ -223,7 +227,7 @@ const mixtureAt = (
         };
       }
       const z = (logWait - each.median) / each.sigma;
-      const gaussian = Math.exp((-z * z) / 2);
+      const gaussian = exp((-z * z) / 2);
       return {
         below: sum.below + each.probability * normalCdfFromGaussian(z, gaussian),
         density: sum.density + (each.probability * gaussian) / (SQRT_TWO_PI * each.sigma * wait),
@@ -262,7 +266,7 @@ const seedWait = (heaviest: FittedComponent, quantile: number): number | undefin
     return heaviest.pointMass > 0 ? heaviest.pointMass : undefined;
   }
 
-  return Math.exp(heaviest.median + heaviest.sigma * normalQuantile(quantile));
+  return exp(heaviest.median + heaviest.sigma * normalQuantile(quantile));
 };
 
 interface Search {
@@ -302,7 +306,7 @@ const solveLevel = (
   quantile: number,
   ceiling: number,
 ): number => {
-  const tolerance = ceiling / 2 ** BISECTION_STEPS;
+  const tolerance = ceiling / pow(2, BISECTION_STEPS);
 
   const step = (search: Search): number => {
     const { below, density } = mixtureAt(components, search.at);

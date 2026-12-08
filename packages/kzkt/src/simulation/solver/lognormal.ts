@@ -1,3 +1,5 @@
+import { exp, log, pow } from "./correctly-rounded";
+
 /**
  * One latency distribution, fitted to the two quantiles the walk carries.
  *
@@ -44,7 +46,7 @@ export const clampRate = (rate: number): number =>
  * an `erf` dependency because the engine is dependency-free by design.
  */
 export function normalCdf(z: number): number {
-  return normalCdfFromGaussian(z, Math.exp((-z * z) / 2));
+  return normalCdfFromGaussian(z, exp((-z * z) / 2));
 }
 
 /**
@@ -94,14 +96,14 @@ export function normalQuantile(probability: number): number {
   const P_LOW = 0.02425;
 
   if (probability < P_LOW) {
-    const q = Math.sqrt(-2 * Math.log(probability));
+    const q = Math.sqrt(-2 * log(probability));
     return (
       (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
       ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
     );
   }
   if (probability > 1 - P_LOW) {
-    const q = Math.sqrt(-2 * Math.log(1 - probability));
+    const q = Math.sqrt(-2 * log(1 - probability));
     return (
       -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
       ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
@@ -138,7 +140,7 @@ export const TRACKS = { p50: 0.5, p99: 0.99 } as const;
 export type Track = keyof typeof TRACKS;
 
 /** `p99 = mean × ln(100)` for an exponential — the fallback tail's calibration. */
-const P99_OVER_MEAN_EXPONENTIAL = Math.log(100);
+const P99_OVER_MEAN_EXPONENTIAL = log(100);
 
 const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 > p50;
 
@@ -160,9 +162,9 @@ const isWellFormedPair = (p50: number, p99: number): boolean => p50 > 0 && p99 >
  * deterministic service look variable.
  */
 const NEAR_DETERMINISTIC_RATIO = 1.05;
-const NEAR_DETERMINISTIC_SIGMA = Math.log(NEAR_DETERMINISTIC_RATIO) / Z99;
+const NEAR_DETERMINISTIC_SIGMA = log(NEAR_DETERMINISTIC_RATIO) / Z99;
 
-export const toSigma = (p50: number, p99: number): number => Math.log(p99 / p50) / Z99;
+export const toSigma = (p50: number, p99: number): number => log(p99 / p50) / Z99;
 
 /**
  * Any quantile of the fitted pair — `m·exp(z_q·σ)`.
@@ -196,7 +198,7 @@ export const quantileAt = (p50: number, p99: number, quantile: number): number =
   if (quantile <= 0) return 0;
   if (quantile >= 1) return Infinity;
 
-  return p50 * (p99 / p50) ** (normalQuantile(quantile) / Z99);
+  return p50 * pow(p99 / p50, normalQuantile(quantile) / Z99);
 };
 
 /**
@@ -222,7 +224,7 @@ export function toMean(p50: number, p99: number): number {
   if (p99 <= p50) return p50;
 
   const sigma = toSigma(p50, p99);
-  return p50 * Math.exp((sigma * sigma) / 2);
+  return p50 * exp((sigma * sigma) / 2);
 }
 
 /**
@@ -257,13 +259,13 @@ export function exceedance(p50: number, p99: number, thresholdMs: number): numbe
   if (p99 <= 0) return 0;
   if (thresholdMs <= 0) return 1;
   if (p50 > 0 && p99 === p50) {
-    return normalCdf(-Math.log(thresholdMs / p50) / NEAR_DETERMINISTIC_SIGMA);
+    return normalCdf(-log(thresholdMs / p50) / NEAR_DETERMINISTIC_SIGMA);
   }
   if (!isWellFormedPair(p50, p99)) {
-    return Math.exp((-thresholdMs * P99_OVER_MEAN_EXPONENTIAL) / p99);
+    return exp((-thresholdMs * P99_OVER_MEAN_EXPONENTIAL) / p99);
   }
 
-  return normalCdf(-Math.log(thresholdMs / p50) / toSigma(p50, p99));
+  return normalCdf(-log(thresholdMs / p50) / toSigma(p50, p99));
 }
 
 /**
@@ -304,8 +306,8 @@ export function maxOfN(
   if (parallelCalls <= 1 || single <= 0) return single;
   if (p99 <= p50) return single;
 
-  const level = quantile ** (1 / parallelCalls);
-  if (p50 <= 0) return single * (Math.log(1 - level) / Math.log(1 - quantile));
+  const level = pow(quantile, 1 / parallelCalls);
+  if (p50 <= 0) return single * (log(1 - level) / log(1 - quantile));
 
-  return p50 * Math.exp(toSigma(p50, p99) * normalQuantile(level));
+  return p50 * exp(toSigma(p50, p99) * normalQuantile(level));
 }
