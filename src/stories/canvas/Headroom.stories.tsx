@@ -1,6 +1,7 @@
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { HeadroomPanel, useHeadroom } from "@/components/canvas/headroom";
+import { useInteraction } from "@/components/canvas/interaction-provider";
 
 import { canvasHarness, designScene } from "./harness";
 
@@ -101,5 +102,35 @@ export const RecoversFromAStorm: Story = {
     await expect(
       await canvas.findByText(/gives way at 3×\. Recovers from a storm up to 1×\./),
     ).toBeVisible();
+  },
+};
+
+function TrafficReading() {
+  const trafficFactor = useInteraction((state) => state.trafficFactor);
+  return <output aria-label="traffic">{trafficFactor}</output>;
+}
+
+/** A row that gives way takes the traffic slider to its multiplier, so the board shows it (A78). */
+export const ARowMovesTheSlider: Story = {
+  render: () => (
+    <>
+      <HeadroomStory />
+      <TrafficReading />
+    </>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+
+    const rows = await waitFor(() => {
+      const found = canvas.getAllByRole("button", { name: /\d×$/ });
+      if (found.length === 0) throw new Error("a node should give way on the starter");
+      return found;
+    });
+    const firstRow = rows[0];
+    if (!firstRow) throw new Error("a node should give way on the starter");
+    const factor = /([\d.]+)×$/.exec(firstRow.textContent)?.[1];
+
+    await userEvent.click(firstRow);
+    await expect(canvas.getByLabelText("traffic")).toHaveTextContent(factor ?? "");
   },
 };

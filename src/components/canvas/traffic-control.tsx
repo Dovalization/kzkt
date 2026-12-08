@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatRps } from "@/shared/lib/format";
+import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "./design-provider";
 import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
@@ -129,7 +130,7 @@ export function TrafficControl() {
             {/* Positioned, so the headroom marks can sit in the track's own
                 coordinates rather than reimplementing the range input to draw
                 inside it. */}
-            <span className="relative block">
+            <span className={cn("relative block", hasHeadroomMarks && "mb-4")}>
               <input
                 type="range"
                 min={TRAFFIC.min}

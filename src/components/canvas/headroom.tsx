@@ -57,6 +57,25 @@ import { useSolveWorker } from "./use-solve-worker";
 const SWEEP_MS = 5000;
 const SWEEP_HOLD_MS = 900;
 
+/**
+ * The share of the track that a tick label needs. The panel is 384 px wide and the track 352 px,
+ * and a label such as "1.5×" takes about 30 px of that.
+ */
+const TICK_LABEL_SHARE = 0.1;
+
+/**
+ * The multipliers whose tick shows a label, from left to right. A label that would cover the last
+ * one shown does not show, and two ticks at one multiplier share one label (A78).
+ */
+export const shownTickLabels = (factors: readonly number[], max: number): number[] =>
+  [...new Set(factors)]
+    .sort((left, right) => left - right)
+    .reduce<number[]>((shown, factor) => {
+      const last = shown.at(-1);
+      const isClear = last === undefined || (factor - last) / max >= TICK_LABEL_SHARE;
+      return isClear ? [...shown, factor] : shown;
+    }, []);
+
 export interface Headroom {
   /** Absent until answered. Empty means nothing gives way anywhere on the ladder. */
   points: BreakingPoint[] | undefined;
@@ -92,6 +111,8 @@ interface HeadroomBarProps {
   value: string;
   /** A node that never gives way — drawn as the ground the others read against. */
   isQuiet?: boolean;
+  /** Moves the traffic slider to where the row gives way (A78). Absent on a row that holds. */
+  onSelect?: () => void;
 }
 
 /**
@@ -169,9 +190,24 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
   const interaction = useInteractionStore();
   const { design } = useSolveInput();
   const recoveryLabel = recoversUpTo === undefined ? undefined : recoverySentence(recoversUpTo);
+  const recoveryFactors = recoversUpTo !== undefined && recoversUpTo > 0 ? [recoversUpTo] : [];
+  const tickLabels = shownTickLabels(
+    [...points.map((point) => point.atTrafficFactor), ...recoveryFactors],
+    max,
+  );
 
   return (
     <div className="pointer-events-none absolute inset-0">
+      {tickLabels.map((factor) => (
+        <span
+          key={factor}
+          aria-hidden="true"
+          style={{ left: `${((factor / max) * 100).toString()}%` }}
+          className="absolute top-full mt-1 -translate-x-1/2 font-mono text-xs text-muted-foreground"
+        >
+          {formatFactor(factor)}
+        </span>
+      ))}
       {recoversUpTo !== undefined && recoversUpTo > 0 && (
         <button
           type="button"
@@ -329,6 +365,9 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
               fraction={point.atTrafficFactor / ceiling}
               tone={STATUS_COLOUR[point.status]}
               value={formatFactor(point.atTrafficFactor)}
+              onSelect={() => {
+                interaction.getState().setTrafficFactor(point.atTrafficFactor);
+              }}
             />
           );
         })}
@@ -356,9 +395,17 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
   );
 }
 
-function HeadroomBar({ label, detail, fraction, tone, value, isQuiet = false }: HeadroomBarProps) {
-  return (
-    <div className="flex flex-col gap-1">
+function HeadroomBar({
+  label,
+  detail,
+  fraction,
+  tone,
+  value,
+  isQuiet = false,
+  onSelect,
+}: HeadroomBarProps) {
+  const content = (
+    <>
       <div className="flex items-baseline justify-between gap-2 text-sm">
         <span
           className={cn("min-w-0 truncate", isQuiet ? "text-muted-foreground" : "text-foreground")}
@@ -381,7 +428,19 @@ function HeadroomBar({ label, detail, fraction, tone, value, isQuiet = false }: 
           style={{ width: `${(Math.min(1, fraction) * 100).toString()}%` }}
         />
       </div>
-    </div>
+    </>
+  );
+
+  if (onSelect === undefined) return <div className="flex flex-col gap-1">{content}</div>;
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className="-mx-1 flex flex-col gap-1 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
+    >
+      {content}
+    </button>
   );
 }
 
