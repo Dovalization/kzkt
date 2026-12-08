@@ -188,7 +188,8 @@ decomposition of phases 19 to 43.
      - Phase 56.5 comes between the two passes. The number pass starts when it closes. It closed
        on 2026-12-08, and it moved one line of its "Done when" to the number pass: the CLI and
        the board give the same output, with correctly rounded `exp`, `log` and `pow`
-       (`MODEL.md` §8, item 29).
+       (`MODEL.md` §8, item 29). That line landed on 2026-12-08, and `pnpm check:engines` finds no
+       difference.
      - On 2026-12-07 the product owner took the decisions of the number pass, and the record has
        each one. The pass also repairs items 24 to 28 of `MODEL.md` §8. The depth of a queue and
        the cost of a write become settings.

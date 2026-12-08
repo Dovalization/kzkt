@@ -429,7 +429,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * Every solve settles, in 640 rounds where it took 643, and in 16 at most where
  * it took 33.
  *
- * ── Correctly rounded exp, log and pow (branch `correctly-rounded-wiring`, NOT signed off) ──
+ * ── Correctly rounded exp, log and pow (signed off 2026-12-08) ──
  *
  * The solver calls the functions of `correctly-rounded.ts` in place of
  * `Math.exp`, `Math.log` and `**`, so each engine gives the same bits. Nothing

@@ -888,8 +888,7 @@ signed off, not landed, so all but the last of these are still open.
     engines give the same `pow` today, and none rounds it correctly: 24 of 20,000 results are one
     bit off. So the correctly rounded `pow` moves 0.1% of `pow` results in each engine. That is the known
     cost of one rule for all three functions. The repair moves each figure in its last
-    bits, so it lands in the second pass of Phase 56.
-    Then `pnpm check:engines` must find no difference.
+    bits. **It landed on 2026-12-08**, and `pnpm check:engines` finds no difference.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from

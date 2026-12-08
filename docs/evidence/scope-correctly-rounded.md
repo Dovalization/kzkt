@@ -1,7 +1,7 @@
 # Correctly rounded `exp`, `log` and `pow`
 
-**Date:** 2026-12-08. **Status:** `exp`, `log` and `pow` are built. The branch
-`correctly-rounded-wiring` wires them (§6), and its figure moves wait for sign-off. The cost is 21%
+**Date:** 2026-12-08. **Status:** `exp`, `log` and `pow` are built and wired (§6). The product
+owner signed off the figure moves on 2026-12-08. The cost is 21%
 where every edge of a large design retries, and −3% to +9% on the corpus (§6.4).
 
 `MODEL.md` §8, item 29, decided on correctly rounded `exp`, `log` and `pow`, so that each engine
@@ -160,7 +160,7 @@ The import of OpenTelemetry traces calls `Math.log` and `Math.log1p`
 (`design/otel-import/observed.ts`). An import in the CLI and one in a browser can then write
 different values into a design. That is outside item 29, which is about the solver.
 
-## 6. The wiring, on the branch `correctly-rounded-wiring`
+## 6. The wiring
 
 The branch replaces each `Math.exp`, `Math.log` and `**` in the solver with the correctly rounded function. A lint rule forbids the built-in functions in `packages/kzkt/src/simulation/`. The
 rule names each engine-dependent function of `Math`, so a new one needs a correctly rounded version
