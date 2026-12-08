@@ -504,7 +504,7 @@ export const edgeWaitByQuantile = (
 };
 
 /** The child under `key`, made on first use. */
-const childOf = <Key, Value>(map: Map<Key, Value>, key: Key, make: () => Value): Value => {
+const readOrMakeChild = <Key, Value>(map: Map<Key, Value>, key: Key, make: () => Value): Value => {
   const found = map.get(key);
   if (found !== undefined) return found;
   const made = make();
@@ -516,7 +516,7 @@ const childOf = <Key, Value>(map: Map<Key, Value>, key: Key, make: () => Value):
 const keptByLevel = (read: (level: number) => number): ((level: number) => number) => {
   const waitByLevel = new Map<number, number>();
   return (level) =>
-    Object.is(level, -0) ? read(level) : childOf(waitByLevel, level, () => read(level));
+    Object.is(level, -0) ? read(level) : readOrMakeChild(waitByLevel, level, () => read(level));
 };
 
 /**
@@ -535,10 +535,14 @@ const knownRetriedWait = (
   );
   if (hasNegativeZero) return fit();
 
-  const byP50 = childOf(retriedWaits, `${call.edgeId}\u0000${call.segmentId}`, () => new Map());
-  const byP99 = childOf(byP50, target.p50Ms, () => new Map());
-  const byFailure = childOf(byP99, target.p99Ms, () => new Map());
-  return childOf(byFailure, failureRate, () => keptByLevel(fit()));
+  const byP50 = readOrMakeChild(
+    retriedWaits,
+    `${call.edgeId}\u0000${call.segmentId}`,
+    () => new Map(),
+  );
+  const byP99 = readOrMakeChild(byP50, target.p50Ms, () => new Map());
+  const byFailure = readOrMakeChild(byP99, target.p99Ms, () => new Map());
+  return readOrMakeChild(byFailure, failureRate, () => keptByLevel(fit()));
 };
 
 /** `edgeWaitByQuantile` read at one level, for a caller that needs one. */
