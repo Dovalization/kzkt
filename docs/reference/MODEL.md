@@ -1062,3 +1062,57 @@ The board serves 0.07% below the exact rate in each case, which is the margin th
 keeps below a step. At 512 and 128 threads the shared wait is 285 ms against a limit of 299 ms
 for the full queue of the store. The limit is its drain time and its pool wait. The
 answered rate is 10% low in all three cases, which is assumption 5.
+
+## 10. How each figure is checked
+
+No real system is available to check the model against. So each figure rests on the strongest
+check that needs no real system. Phase 56.5 wrote this section, and each step of that phase adds
+to it (`docs/roadmaps/56.5-checks-that-need-no-real-system.md`).
+
+### 10.1 Four kinds of check
+
+The kinds are in order, the strongest first. Each claims a different level of agreement. The
+levels come from the docking of two models (Axtell, Axelrod, Epstein and Cohen, 1996).
+
+| Kind                   | What agrees                                                                   | Level of agreement                                  | What it cannot show                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Exact                  | The figure and a closed form, or a law that holds for each run of any system  | The same number, within a stated margin             | A case that the closed form does not describe                                        |
+| The event simulation   | The figure and a second model with a clock (§9)                               | The same distribution, within the tolerance of §9.2 | An assumption that the two models share (§9.4), or a design that is not in the table |
+| A metamorphic relation | The change in a figure and a known direction, for a known change to the input | The same order, and no size                         | Whether the size is correct                                                          |
+| Production data        | An input, or a figure in the healthy regime, and the Alibaba traces           | The same shape, for a fleet far from saturation     | A figure in overload (`scope-alibaba-traces.md` §5)                                  |
+
+An agreement at one level is not evidence at a higher level. A figure that the event simulation
+checks is not exact. A relation that holds says nothing about the size of the figure.
+
+### 10.2 The strongest check of each figure
+
+| Figure                                              | Strongest check today                                                                      | Known error                                                                          | Where                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------- |
+| The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07%                                                                               | §9.4                   |
+| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate, from the shed threshold (assumption 5 of §9.1)           | §9.2                   |
+| The error share                                     | The event simulation                                                                       | Up to 10 points high at a node at its rate. Item 26 of §8                            | §9.2                   |
+| The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9 and wide parallelism               | §2.3                   |
+| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 10% high at ρ = 0.9                                                              | §9.2, the control rows |
+| The p50 and the p99 of a path                       | The event simulation                                                                       | Up to +51% on the p99 of a chain (T6), and −48% on the p50 of calls in sequence (T5) | §9.2                   |
+| The break point of the headroom panel               | None of its own. It reads the answered rate and the error share, so it has their error     | —                                                                                    | §4                     |
+| The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer                                    | §4, §9.2 `stall`       |
+| Utilisation and status                              | Arithmetic on the stated rate. Its error is the error of that rate                         | —                                                                                    | §1.4, §1.5             |
+| `costUnits`                                         | Arithmetic. Three weights are a published price, and nothing compares a figure with a bill | —                                                                                    | §5.1                   |
+
+The product form of §9.4 assumes exponential service and one queue in order of arrival at each
+station. The event simulation agrees with it within 0.2%, and within 0.3% for log-normal service.
+
+### 10.3 What the claim of a single-digit error rests on
+
+`CLAUDE.md` says that with measured figures the arithmetic runs at a single-digit error in
+percent. The table above shows where that holds today, and where it does not.
+
+- **It holds** for the served rate at a full thread pool, and for the congestion of one node up
+  to ρ = 0.8.
+- **It does not hold** for three kinds of figure:
+  - the p99 of a node at ρ = 0.9 or above
+  - the quantiles of a path
+  - the answered rate and the error share of a node at its rate.
+
+Each of these errors has an item in §8 or a row in §7. The second pass of Phase 56 repairs some
+of them. When a repair lands, the row above changes in the same commit.

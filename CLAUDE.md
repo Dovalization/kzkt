@@ -14,7 +14,8 @@ runs something, not a study aid.
 ratios, orderings, what gives way first — and none of those need an accurate absolute. Supply
 measured figures and the same arithmetic sizes: the maths runs at single-digit percent error,
 and the `rule_of_thumb` defaults were always the limit. `provenance` on a node's params is how
-a figure says which it rests on, so the claim is per-figure rather than a mode.
+a figure says which it rests on, so the claim is per-figure rather than a mode. `docs/reference/MODEL.md`
+§10 says which figures the single-digit error holds for today, and which it does not.
 
 _(Reversed from "a reasoning tool, not a sizing tool" on 2026-08-31 — see `ROADMAP.md`,
 ADR-006, which has the evidence that it had already stopped being
