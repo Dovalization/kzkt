@@ -1478,14 +1478,53 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   spread over five seeds. Near the limit of a pool, one seed does not keep inside it. The p99 of `held-threads` goes from −28.7% to +5.3% over six seeds. A flag on the design marks these rows,
   and `MODEL.md` §9 names them. Each other row keeps one seed and its figures.
 
+### Four forms of the wait in the p50 and the p99
+
+`wait-form.ts` measures how the quantiles read the wait for a thread below the limit of a pool. It
+needs `wait-form.patch`, which applies to the prototype and puts four forms behind a switch. The
+form `mean` is the prototype. The testbed runs `held-threads` and `pool-wait` at shares of a rate,
+against the exponential event simulation, with five seeds of 900 s.
+
+The board reads the declared log-normal for a service time, and the exponential event simulation
+draws exponential work. So the p50 of the board is 5% to 11% high with no wait at all. The table
+gives the rise of each quantile above its value at a tenth of the rate, which leaves that out.
+
+| Form                  | What the p50 gets                       | The p50     | Rise of the p50 | Rise of the p99 |
+| --------------------- | --------------------------------------- | ----------- | --------------- | --------------- |
+| `mean`, the prototype | The mean wait                           | +5% to +37% | +7% to +54%     | −63% to +92%    |
+| `ln2`                 | ln 2 of the mean wait                   | −1% to +12% | −23% to +12%    | As `mean`       |
+| `median`              | The median of the wait                  | −14% to +5% | −100% to 0%     | As `mean`       |
+| `mixture`             | A quantile of the latency with the wait | +5% to +14% | +2% to +17%     | +1% to +150%    |
+
+- **`median` is the quantile form of the decision above, and it does not hold.** The wait is 0 for
+  a request that finds a free thread. Where fewer than half of the requests wait, the median of
+  the wait is 0, but the wait still moves the median of the latency. The estimate of 196 ms at 0.8
+  of the rate was wrong. The form gives 181 ms there, which is +5%. At 0.7 it gives 85 ms, where
+  the event simulation gives 92 ms.
+- **`ln2` is one constant.** It is the median of an exponential wait with the mean of the
+  prototype. The rise is 23% low at the most, which is 2.2 ms or less in these designs.
+- **`mixture` gives no figure below the event simulation in these eight designs.** It reads each
+  quantile from the sum of two parts. One part is a log-normal through the p50 and the p99 with no
+  wait. The other part is the wait: 0 with the chance of a free thread, and else exponential. The
+  patch finds a quantile by halving, over 400 parts of the log-normal. That is too slow for the
+  solver, and a form that the solver can afford is not written.
+- **The p99 of the prototype is low near a limit.** The prototype adds the mean wait to the p99.
+  In `held-threads` the rise is then 34% to 63% low from 0.75 of the rate. In `pool-wait` it is
+  22% to 54% low. With
+  log-normal work the p99 of the prototype was 7% low at 0.8 of the rate. The limit of the pool is
+  2% higher with that work, so the wait is shorter.
+- **`narrow-pool-12` has no call, and no form changes it.** Its rows show the congestion factor
+  alone. The rise of its p50 is between 6% low and 24% high.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
   stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
   share of the traffic for each segment. No candidate has a p99.
 - **The form of the wait below the limit.** The flow-equivalent server gives a mean. It adds that
-  mean to each quantile, so the p50 near a limit is high. The quantile form is measured against the
-  exponential event simulation.
+  mean to each quantile, so the p50 near a limit is high. Four forms are measured against the
+  exponential event simulation, and the product owner decides which form the prototype takes. The
+  p99 of the prototype near a limit is a part of that decision.
 - **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
   each node is in the prototype and saves 14% of the rounds, which is not enough. The next
   experiment is a secant step with α clamped to 1 or less.
