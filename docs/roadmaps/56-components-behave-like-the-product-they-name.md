@@ -1353,6 +1353,11 @@ harness, `ingest.write-path` at 3× and at 4× moves back to the figures of `mai
 serves 17,446 rps, where the prototype gave 14,044. Each other figure of the harness moves by
 0.02% or less. In the sweep, 730 solves that settled before the repair settle on other figures.
 
+The patch of the prototype now has a test of the formula, `tests/pool-wait.test.ts`. It takes 288
+pools, with a queue and with none. At the limit of each pool and above it, the wait is 0. Below the
+limit the wait is finite and not negative, and it does not fall while the arrivals rise. The first
+check fails on the formula as it was before the repair.
+
 ### Two repairs of the pass at a full store
 
 A trace of item 32 gave the cause in two parts. The pass finds one wait at the node that the
@@ -1390,10 +1395,11 @@ says which figures are right. Five designs of the `shared-store` regime, with po
 queue of the store, ran in the event simulation for one seed each. `main` and the wide form agree
 within 1% on each figure there.
 
-One of the five has pools of 2,048 and 512 threads, and each caller asks 3,000 rps. The board
-answers 1,189 rps and 664 rps, in each form and on the prototype of the pool limit. The event
-simulation answers 1,027 rps and 1,030 rps. That is item 26: the hold of the narrow pool counts
-each refused call at the wait of the full queue.
+One of the five has pools of 2,048 and 512 threads, and each caller asks 3,000 rps. On `main` the
+board answers 1,193 rps and 660 rps. The narrow form and the prototype of the pool limit answer the
+same, and the wide form answers 1,189 rps and 664 rps. The event simulation answers 1,027 rps and
+1,030 rps. That is item 26: the hold of the narrow pool counts each refused call at the wait of the
+full queue.
 
 With the narrow form, 68 of the 69 settle, in 78 rounds or in 142 to 145. Each has the figures
 that the wide form gives it. With the edge at 8 replicas, `orders` serves 6,994 rps at 21×, 7,050
@@ -1488,9 +1494,8 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   when the hold of item 26 is repaired.
 - **The solve of the sweep that ends `unfinished`.** It has the ledger at 16 replicas at 4.25×,
   and its cause is not known.
-- **A test of the wait at the limit of a pool.** The prototype has no test that the wait for a
-  thread is finite at each arrival rate, and that it is 0 at the limit. It gets one before it
-  lands. The sign-off of the prototype takes the sweep and `starter-levels.ts` too.
+- **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
+  the harness.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.

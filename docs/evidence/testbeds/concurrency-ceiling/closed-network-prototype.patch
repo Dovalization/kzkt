@@ -585,3 +585,81 @@ index 7ed6235e..1a624db9 100644
  
    if (visiting.has(nodeId)) {
      // The guard still stops the recursion — walking on would not terminate —
+diff --git a/tests/pool-wait.test.ts b/tests/pool-wait.test.ts
+new file mode 100644
+index 00000000..310bffb6
+--- /dev/null
++++ b/tests/pool-wait.test.ts
+@@ -0,0 +1,72 @@
++import { closedPoolRps, poolWaitBelowLimitMs } from "kzkt/simulation/solver/node";
++import { describe, expect, it } from "vitest";
++
++const THREADS = [1, 15, 128, 1024];
++const SERVERS = [1, 20, 587];
++const OWN_MS = [8.5, 30];
++const CALL_MS = [0, 52, 2000];
++/** No queue, a short queue, a queue long enough to overflow a sum of its places, and no limit. */
++const QUEUE_DEPTHS = [0, 128, 100_000, Infinity];
++const SHARES_BELOW_THE_LIMIT = [0.1, 0.5, 0.9, 0.99, 0.999999];
++const SHARES_FROM_THE_LIMIT = [1, 1.000001, 1.5, 20, 1000];
++/** Two sums of the same weights differ by this much in their last bits. */
++const ROUNDING_MS = 1e-9;
++
++interface Pool {
++  threads: number;
++  servers: number;
++  ownMs: number;
++  callMs: number;
++  queueDepth: number;
++}
++
++const POOLS: Pool[] = THREADS.flatMap((threads) =>
++  SERVERS.flatMap((servers) =>
++    OWN_MS.flatMap((ownMs) =>
++      CALL_MS.flatMap((callMs) =>
++        QUEUE_DEPTHS.map((queueDepth) => ({ threads, servers, ownMs, callMs, queueDepth })),
++      ),
++    ),
++  ),
++);
++
++const limitRpsOf = ({ threads, servers, ownMs, callMs }: Pool): number =>
++  closedPoolRps(threads, servers, ownMs, callMs);
++
++const waitsAt = (pool: Pool, sharesOfLimit: readonly number[]): number[] =>
++  sharesOfLimit.map((share) =>
++    poolWaitBelowLimitMs(
++      pool.threads,
++      pool.servers,
++      pool.ownMs,
++      pool.callMs,
++      limitRpsOf(pool) * share,
++      pool.queueDepth,
++    ),
++  );
++
++describe("poolWaitBelowLimitMs", () => {
++  it("is 0 at the limit of the pool and above it, with a queue and with none", () => {
++    const waits = POOLS.flatMap((pool) => waitsAt(pool, SHARES_FROM_THE_LIMIT));
++
++    expect(waits.filter((waitMs) => waitMs !== 0)).toEqual([]);
++  });
++
++  it("is a finite wait, and not a negative one, at each arrival rate below the limit", () => {
++    const waits = POOLS.flatMap((pool) => waitsAt(pool, SHARES_BELOW_THE_LIMIT));
++
++    expect(waits.filter((waitMs) => !Number.isFinite(waitMs) || waitMs < 0)).toEqual([]);
++    expect(waits.some((waitMs) => waitMs > 0)).toBe(true);
++  });
++
++  it("does not fall while the arrivals rise to the limit", () => {
++    const falls = POOLS.flatMap((pool) => {
++      const waits = waitsAt(pool, SHARES_BELOW_THE_LIMIT);
++      return waits.filter(
++        (waitMs, index) => index > 0 && waitMs < (waits[index - 1] ?? 0) - ROUNDING_MS,
++      );
++    });
++
++    expect(falls).toEqual([]);
++  });
++});
