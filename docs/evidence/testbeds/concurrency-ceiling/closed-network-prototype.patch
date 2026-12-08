@@ -343,7 +343,7 @@ index 10d01b0a..1bb009ff 100644
        ];
      });
 diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
-index 4544fbc1..3d83fbf4 100644
+index 7ed6235e..1a624db9 100644
 --- a/packages/kzkt/src/simulation/solver/walk.ts
 +++ b/packages/kzkt/src/simulation/solver/walk.ts
 @@ -13,7 +13,16 @@ import {
@@ -375,7 +375,7 @@ index 4544fbc1..3d83fbf4 100644
    const queuedRatio = entry
      ? queuedServiceRatioAt(
          entry,
-@@ -512,48 +523,111 @@ const segmentServiceTime = (
+@@ -512,43 +523,102 @@ const segmentServiceTime = (
    (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
    entry?.resolved.serviceTimeMs;
  
@@ -388,7 +388,7 @@ index 4544fbc1..3d83fbf4 100644
 - * Walked from the node itself, so the answer does not depend on which path
 - * reached it.
 - */
--const meanHoldMs = (
+-const meanHoldMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
 +/** One replica's pool as a closed network: its threads, its servers, its own work and its calls. */
 +export interface PoolStation {
 +  threads: number;
@@ -400,11 +400,9 @@ index 4544fbc1..3d83fbf4 100644
 +}
 +
 +const holdParts = (
-   round: RoundWalk,
-   nodeId: string,
-   terms: NodeRoundTerms,
-   rates: SegmentRates = ratesAt(round.served, nodeId),
--): number => {
++  round: RoundWalk,
++  nodeId: string,
++  terms: NodeRoundTerms,
 +): { holdMs: number; effectiveHoldMs: number; station?: PoolStation } => {
    const { designIndex } = round;
    const seen = new Set([nodeId]);
@@ -429,7 +427,7 @@ index 4544fbc1..3d83fbf4 100644
 +    };
    };
  
-   const servedHere = [...rates].filter(([, rate]) => rate > 0);
+   const servedHere = [...ratesAt(round.served, nodeId)].filter(([, rate]) => rate > 0);
    const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
 -  if (servedTotal <= 0) {
 -    const serviceTime = terms.entry?.resolved.serviceTimeMs;
@@ -487,29 +485,21 @@ index 4544fbc1..3d83fbf4 100644
 + * Walked from the node itself, so the answer does not depend on which path
 + * reached it.
 + */
-+const meanHoldMs = (
-+  round: RoundWalk,
-+  nodeId: string,
-+  terms: NodeRoundTerms,
-+  rates?: SegmentRates,
-+): number => holdParts(round, nodeId, terms, rates).holdMs;
++const meanHoldMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number =>
++  holdParts(round, nodeId, terms).holdMs;
 +
 +/**
 + * The hold that a node's pool lets through at its limit: `threads ÷` the most
 + * that its closed network serves, which counts the wait for a server inside
 + * the threads.
 + */
-+const effectiveHoldMs = (
-+  round: RoundWalk,
-+  nodeId: string,
-+  terms: NodeRoundTerms,
-+  rates?: SegmentRates,
-+): number => holdParts(round, nodeId, terms, rates).effectiveHoldMs;
++const effectiveHoldMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number =>
++  holdParts(round, nodeId, terms).effectiveHoldMs;
 +
  const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
    const cached = round.poolWaits.get(nodeId);
    if (cached !== undefined) return cached;
-@@ -562,11 +636,35 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
+@@ -557,11 +627,35 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
    // still being walked. That re-entry reads no pool wait, as a cycle re-entry
    // reads no downstream term of this round.
    round.poolWaits.set(nodeId, 0);
@@ -546,7 +536,7 @@ index 4544fbc1..3d83fbf4 100644
  /**
   * The load a round is walked at: what each node is offered and serves, which
   * thread pools bind, and last round's answer for a cycle to re-enter.
-@@ -602,7 +700,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+@@ -597,7 +691,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
   */
  export const meanHoldIn = (designIndex: DesignIndex, state: RoundState, nodeId: string): number => {
    const round = toRoundWalk(designIndex, state);
@@ -555,7 +545,7 @@ index 4544fbc1..3d83fbf4 100644
  };
  
  /** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
-@@ -616,6 +714,16 @@ export const fullQueueWaitMsIn = (
+@@ -611,6 +705,16 @@ export const fullQueueWaitMsIn = (
    return terms.drainMs + poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
  };
  
@@ -572,7 +562,7 @@ index 4544fbc1..3d83fbf4 100644
  /** The mean hold of each of these nodes in one round, all read from one walk. */
  export const meanHolds = (
    designIndex: DesignIndex,
-@@ -623,7 +731,7 @@ export const meanHolds = (
+@@ -618,7 +722,7 @@ export const meanHolds = (
    nodeIds: readonly string[],
  ): number[] => {
    const round = toRoundWalk(designIndex, state);
@@ -581,16 +571,7 @@ index 4544fbc1..3d83fbf4 100644
  };
  
  /** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
-@@ -673,7 +781,7 @@ export const meanHoldsIn = (
-   return new Map(
-     nodeIds.map((nodeId) => [
-       nodeId,
--      meanHoldMs(
-+      effectiveHoldMs(
-         sharedRound,
-         nodeId,
-         nodeRoundTerms(ownRound, nodeId),
-@@ -711,9 +819,10 @@ function walkNode(
+@@ -680,9 +784,10 @@ function walkNode(
    const serviceTime = segmentServiceTime(designIndex, entry, segmentId);
    const serviceP99 = serviceTime?.p99 ?? 0;
    const serviceP50 = serviceTime?.p50 ?? 0;

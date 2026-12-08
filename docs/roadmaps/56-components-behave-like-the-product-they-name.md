@@ -1126,7 +1126,7 @@ a call, it still refuses with 16 threads.
 ### The third prototype
 
 The third prototype is `docs/evidence/testbeds/concurrency-ceiling/closed-network-prototype.patch`.
-It applies to `main` at `f48c71bf`, and nothing in it is on `main`. It has four parts:
+It applies to `main` at `ca5f43c2`, and nothing in it is on `main`. It has four parts:
 
 1. **The limit of a pool is a closed network.** A replica has `threads` requests, `servers` for
    their own work, and a delay for their calls. The ceiling search reads `threads ÷` the limit of
@@ -1282,7 +1282,8 @@ test of the cap took another design, because its design now settles.
 
 The prototype then took its figures again with no shortcut. No figure of its sign-off harness or
 of its same-figures snapshot moves. Its 108 solves take 462 rounds as before, in 8.9 s in place of
-10.1 s.
+10.1 s. In the sweep, 3 of its 18,144 solves differ. One settles on other figures, and two do not
+settle before or after.
 
 ### The solves that still do not settle
 
@@ -1291,6 +1292,26 @@ With no shortcut, 69 of the 18,144 solves of the sweep do not settle. All of the
 shares a full store between its callers. Each of the 69 settles where one of the two does not call
 the ledger. `MODEL.md` §8 item 32 has the mechanism, and `shared-store-step.ts` shows it. A
 repair is not designed.
+
+### The prototype in the sweep
+
+The sign-off harness solves 12 designs at 9 traffic levels, and each of those solves settles on
+the prototype. The sweep is wider, and on the prototype 250 of its 18,144 solves do not settle.
+`main` has 69 of them, and 181 are only on the prototype. The shortcut did not make them, because
+the prototype with the shortcut has 250 too. The α for each node did not make them, because the
+prototype with the damping of `main` has the same 250. So the wait for a thread is the cause.
+
+| Starter             | Solves | Where                                                                                                |
+| ------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `feed.read-path`    | 111    | `posts` at 16 or 32 replicas has 60, from 10.75× to 24×. Of the other 51, 45 are at 10× or at 12.25× |
+| `ingest.write-path` | 48     | `events` at 2 to 16 replicas has 47, from 4.25× to 12.25×                                            |
+| `checkout.fan-out`  | 22     | `orders` at 16 replicas, with its scaler and with none, from 7× to 9.5×                              |
+
+One starter as shipped is in them: `feed.read-path` at 10× and at 12.25×. A walk of its rounds at
+10× with no damping shows a cycle of two rounds. In the round where the edge gets 17,200 rps, the
+search gives `cdn` a ceiling of 37,176 rps. That ceiling sends the edge 16,870 rps, and at that
+load the search gives `cdn` no ceiling. At 9.75× and at 10.25× the search gives `cdn` no ceiling,
+and the solve settles in 2 rounds. The mechanism is not known.
 
 ### What the shape of the service time does to the limit
 
@@ -1359,6 +1380,9 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   experiment is a secant step with α clamped to 1 or less.
 - **Item 32 of `MODEL.md` §8.** The pass that shares a full store between its callers leaves 69
   solves of the sweep with no steady state. A repair is not designed.
+- **The solves that only the prototype leaves unsettled.** The sweep has 181, and two are
+  `feed.read-path` as shipped. The wait for a thread is the cause, and its mechanism is not known.
+  The sign-off harness does not show them, so the sign-off of the prototype takes the sweep too.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.
