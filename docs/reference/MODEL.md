@@ -367,7 +367,8 @@ The p50 understatement was the first number in the model known to err in the uns
 The figures above are for exponential service at the true count of servers. On the corpus as
 shipped, two choices push the other way. The variability floor (§2.1) overstates the congestion of
 a tight service. The count of servers comes from the median service time (§1.1), which is below
-the mean, so the board reads fewer servers. Nothing measured the net error on the corpus.
+the mean, so the board reads fewer servers. Nothing measured the net error on the corpus. §9.5
+measures the count alone, for exponential service.
 
 A quantile-of-sum reading — the fitted service distribution convolved with the
 two-point-exponential M/M/c wait — would be right in both regimes, and was **measured and
@@ -735,30 +736,30 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 
 ## 7. Limitations, all in one place
 
-| Limitation                                                                                | Declared to the user | On the record before this document                         | Measured by                                                                                               |
-| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/roadmaps/07-async-latency-semantics.md` | Nothing. The event simulation has no breaker                                                              |
-| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                            | Nothing                                                                                                   |
-| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                            | Nothing. The event simulation also retries with no delay                                                  |
-| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                            | Nothing. The event simulation has no consumer of a queue                                                  |
-| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                          | Nothing. The event simulation has one segment                                                             |
-| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1)                                                  |
-| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                            | Nothing isolates it. Few attempts time out in `stall-with-budget`                                         |
-| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                              | Nothing                                                                                                   |
-| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                    | Nothing. The event simulation has one segment                                                             |
-| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  | Nothing. The cache of the event simulation also absorbs reads only                                        |
-| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            | Nothing. The event simulation has no unawaited call                                                       |
-| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         | Nothing                                                                                                   |
-| Writes do not slow each other: no lock, past the charge of a write to each copy           |                      | the Phase 56 record, decided 2026-12-07                    | Nothing. The event simulation has no lock                                                                 |
-| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            | Nothing                                                                                                   |
-| `queueDepth` is read as two different queues                                              |                      | this document                                              | §9, `over-rate`. The p50 is 14% low                                                                       |
-| The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The event simulation counts its servers from the mean |
-| A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 | §9, `chain`, `chain-correlated`                                                                           |
-| Parallel calls to different targets wait for the slowest call, not the longest of them    |                      | this document (§3.4), found 2026-12-07                     | §9, `parallel-3`, `held-slots-parallel`                                                                   |
-| A fleet is N independent queues, never a pooled one                                       |                      | this document                                              | Nothing. The event simulation pools a fleet, and no design loads one                                      |
-| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                                 |
-| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              | Nothing. It is a label                                                                                    |
-| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms       | Nothing. It is a cost in time, and not an error                                                           |
+| Limitation                                                                                | Declared to the user | On the record before this document                         | Measured by                                                                                                                              |
+| ----------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| No clock, no discrete events; a breaker cannot trip, open or recover                      | `toModelLimits`      | `CLAUDE.md`, `docs/roadmaps/07-async-latency-semantics.md` | Nothing. The event simulation has no breaker                                                                                             |
+| A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                            | Nothing                                                                                                                                  |
+| Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                            | Nothing. The event simulation also retries with no delay                                                                                 |
+| Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                            | Nothing. The event simulation has no consumer of a queue                                                                                 |
+| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                          | Nothing. The event simulation has one segment                                                                                            |
+| Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1)                                                                                 |
+| Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                            | Nothing isolates it. Few attempts time out in `stall-with-budget`                                                                        |
+| A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                              | Nothing                                                                                                                                  |
+| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                    | Nothing. The event simulation has one segment                                                                                            |
+| A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                  | Nothing. The cache of the event simulation also absorbs reads only                                                                       |
+| Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                            | Nothing. The event simulation has no unawaited call                                                                                      |
+| Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                         | Nothing                                                                                                                                  |
+| Writes do not slow each other: no lock, past the charge of a write to each copy           |                      | the Phase 56 record, decided 2026-12-07                    | Nothing. The event simulation has no lock                                                                                                |
+| Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                            | Nothing                                                                                                                                  |
+| `queueDepth` is read as two different queues                                              |                      | this document                                              | §9, `over-rate`. The p50 is 14% low                                                                                                      |
+| The derived `c` is a median count                                                         |                      | this document                                              | §9, `control-1500`, `control-2400`, `control-2700`. The event simulation counts its servers from the mean. §9.5, for exponential service |
+| A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                 | §9, `chain`, `chain-correlated`                                                                                                          |
+| Parallel calls to different targets wait for the slowest call, not the longest of them    |                      | this document (§3.4), found 2026-12-07                     | §9, `parallel-3`, `held-slots-parallel`                                                                                                  |
+| A fleet is N independent queues, never a pooled one                                       |                      | this document                                              | Nothing. The event simulation pools a fleet, and no design loads one                                                                     |
+| The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                            | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                                                                |
+| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                              | Nothing. It is a label                                                                                                                   |
+| A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms       | Nothing. It is a cost in time, and not an error                                                                                          |
 
 The last column gives what measures each limitation: rows of the error table in §9, another
 instrument, or nothing. A phase that works in the area of an unmeasured limitation adds a design to
@@ -883,8 +884,8 @@ The event simulation is a simulation with a clock, in `tests/event-simulation/`.
 designs, and the solver solves the same designs. The table in §9.2 gives the error of the board
 against the event simulation, at the entry of each design. The event simulation is a test
 instrument, and it never answers for the solver (ADR-010). `docs/evidence/scope-model-trust.md`
-has the measurements behind the rows. The event simulation is also a model, so §9.4 gives the two
-checks of the event simulation itself.
+has the measurements behind the rows. The event simulation is also a model, so §9.4 and §9.5 give the
+three checks of the event simulation itself.
 
 ### 9.1 How the event simulation models a service
 
@@ -1031,7 +1032,7 @@ each row: the rate that each service gets, and the timeline of a stall.
 
 The rows of §9.2 compare two models. Where both make the same assumption, an agreement between
 them says nothing about a real system. So two checks test the event simulation against something
-that is not a model of its own.
+that is not a model of its own, and §9.5 gives a third.
 
 **The operational laws.** Each run checks its own counts before it answers. Each request that
 arrives gets one result, or it is still open when the run ends. No more requests are open than
@@ -1063,6 +1064,53 @@ keeps below a step. At 512 and 128 threads the shared wait is 285 ms against a l
 for the full queue of the store. The limit is its drain time and its pool wait. The
 answered rate is 10% low in all three cases, which is assumption 5.
 
+### 9.5 The congestion formula against exact M/M/c
+
+One node with exponential service, a mean of 10 ms and no thread pool has an exact answer: M/M/c.
+`docs/evidence/testbeds/erlang-c/against-the-event-simulation.ts` compares three figures with it.
+
+- **The event simulation**, against M/M/c at its own mean and count of servers. It draws
+  exponential times with the mean of the log-normal through the stated pair, 9.66 ms here.
+- **The board**, as it ships. It counts its servers at the median service time (§7), so a node
+  stated at 4 servers has 3 on the board.
+- **The formula of §2.1 at the true count of servers.**
+
+Each figure is the error against the exact quantile, in percent.
+
+| Servers | Load | Event simulation p50 |    p99 | Board p50 |    p99 | Formula p50 |    p99 |
+| ------: | ---: | -------------------: | -----: | --------: | -----: | ----------: | -----: |
+|       1 |  0.5 |                +0.6% | +12.3% |     +0.0% |  +0.0% |       +0.0% |  +0.0% |
+|       1 |  0.7 |                +2.2% |  +1.8% |     +0.0% |  +0.0% |       +0.0% |  +0.0% |
+|       1 |  0.8 |               -11.7% | -17.3% |     +0.0% |  +0.0% |       +0.0% |  +0.0% |
+|       1 |  0.9 |                -4.8% | -17.6% |     +0.0% |  +0.0% |       +0.0% |  +0.0% |
+|       4 |  0.5 |                -2.8% |  -0.6% |     +2.4% | +11.9% |       -3.8% |  +5.1% |
+|       4 |  0.7 |                -0.9% |  +0.1% |     +4.3% | +29.7% |       -8.5% | +13.8% |
+|       4 |  0.8 |                +3.0% |  -1.2% |     +7.0% | +38.9% |      -10.1% | +16.6% |
+|       4 |  0.9 |               +10.8% |  -2.4% |    +14.5% | +40.6% |       -8.7% | +12.1% |
+|      16 |  0.5 |                +0.6% |  +0.5% |     +0.3% |  +0.5% |       -0.1% |  +0.1% |
+|      16 |  0.7 |                +0.5% |  -0.1% |     +1.5% |  +5.3% |       -1.8% |  +2.0% |
+|      16 |  0.8 |                +2.2% |  +2.1% |     +1.7% | +14.4% |       -5.3% |  +6.5% |
+|      16 |  0.9 |                +2.0% |  -4.3% |     +2.5% | +39.3% |      -11.9% | +19.7% |
+|      64 |  0.5 |                -0.4% |  +0.1% |     +0.0% |  +0.0% |       -0.0% |  +0.0% |
+|      64 |  0.7 |                +0.2% |  -0.1% |     +0.1% |  +0.1% |       -0.0% |  +0.0% |
+|      64 |  0.8 |                +0.0% |  -0.3% |     +0.5% |  +1.1% |       -0.2% |  +0.3% |
+|      64 |  0.9 |                +0.2% |  +0.2% |     +0.9% |  +7.6% |       -2.9% |  +3.6% |
+
+**The event simulation agrees with M/M/c.** From 4 servers, its error is within 4%, except for
+one p50 of 11%. A node with one server has a rate of 100 rps, so a run of 100 s holds few independent
+samples. Over five seeds, the error at one server changes sign, and the p99 moves by up to 30%.
+Over eight runs of 1,000 s at 16 servers and ρ = 0.9, the mean error of the p99 is −0.9%.
+`tests/event-simulation/erlang-c.test.ts` holds the rows at 16 and 64 servers and ρ = 0.9. Its
+tolerance is 6% on the p50 and 8% on the p99.
+
+**The formula is exact at one server, and errs as §2.3 says at more.** At 16 servers and
+ρ = 0.9, the p50 is 12% low and the p99 20% high.
+
+**The board adds the error of its count.** At 4 servers and ρ = 0.8, its p99 is 39% high. The formula at the true count is 17% high there. At 64 servers the board is
+within 8%. The count changes with the shape of the service time. For a log-normal service with
+the spread of the App Server, the median is 15% below the mean. For exponential service it is 31%
+below.
+
 ## 10. How each figure is checked
 
 No real system is available to check the model against. So each figure rests on the strongest
@@ -1086,18 +1134,18 @@ checks is not exact. A relation that holds says nothing about the size of the fi
 
 ### 10.2 The strongest check of each figure
 
-| Figure                                              | Strongest check today                                                                      | Known error                                                                          | Where                  |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------- |
-| The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07%                                                                               | §9.4                   |
-| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate, from the shed threshold (assumption 5 of §9.1)           | §9.2                   |
-| The error share                                     | The event simulation                                                                       | Up to 10 points high at a node at its rate. Item 26 of §8                            | §9.2                   |
-| The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9 and wide parallelism               | §2.3                   |
-| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 10% high at ρ = 0.9                                                              | §9.2, the control rows |
-| The p50 and the p99 of a path                       | The event simulation                                                                       | Up to +51% on the p99 of a chain (T6), and −48% on the p50 of calls in sequence (T5) | §9.2                   |
-| The break point of the headroom panel               | None of its own. It reads the answered rate and the error share, so it has their error     | —                                                                                    | §4                     |
-| The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer                                    | §4, §9.2 `stall`       |
-| Utilisation and status                              | Arithmetic on the stated rate. Its error is the error of that rate                         | —                                                                                    | §1.4, §1.5             |
-| `costUnits`                                         | Arithmetic. Three weights are a published price, and nothing compares a figure with a bill | —                                                                                    | §5.1                   |
+| Figure                                              | Strongest check today                                                                      | Known error                                                                                                                                     | Where                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07%                                                                                                                                          | §9.4                   |
+| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate, from the shed threshold (assumption 5 of §9.1)                                                                      | §9.2                   |
+| The error share                                     | The event simulation                                                                       | Up to 10 points high at a node at its rate. Item 26 of §8                                                                                       | §9.2                   |
+| The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | With the true count of servers: p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9. The board reads fewer servers, and its p99 is up to 41% high | §2.3, §9.5             |
+| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 10% high at ρ = 0.9                                                                                                                         | §9.2, the control rows |
+| The p50 and the p99 of a path                       | The event simulation                                                                       | Up to +51% on the p99 of a chain (T6), and −48% on the p50 of calls in sequence (T5)                                                            | §9.2                   |
+| The break point of the headroom panel               | None of its own. It reads the answered rate and the error share, so it has their error     | —                                                                                                                                               | §4                     |
+| The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer                                                                                               | §4, §9.2 `stall`       |
+| Utilisation and status                              | Arithmetic on the stated rate. Its error is the error of that rate                         | —                                                                                                                                               | §1.4, §1.5             |
+| `costUnits`                                         | Arithmetic. Three weights are a published price, and nothing compares a figure with a bill | —                                                                                                                                               | §5.1                   |
 
 The product form of §9.4 assumes exponential service and one queue in order of arrival at each
 station. The event simulation agrees with it within 0.2%, and within 0.3% for log-normal service.
@@ -1111,7 +1159,8 @@ nodes, and checks two kinds of relation on each.
   another order of nodes and edges, a layout, and a node that nothing calls. Also a segment split
   into two equal halves, and a segment with no traffic. Each holds within a relative error of
   10⁻⁹.
-- **More traffic never lowers the error share, the p50 or the p99.** Each holds from 0.5× to 16×.
+- **More traffic never lowers the error share, the p50 or the p99.** Each holds from 0.5× to
+  16×.
 
 Three relations are not in the file, because a real system breaks them too:
 
@@ -1135,10 +1184,10 @@ The two tests are expected failures, so the suite tells the day that the repair 
 `CLAUDE.md` says that with measured figures the arithmetic runs at a single-digit error in
 percent. The table above shows where that holds today, and where it does not.
 
-- **It holds** for the served rate at a full thread pool, and for the congestion of one node up
-  to ρ = 0.8.
+- **It holds** for the served rate at a full thread pool. It also holds for the congestion of one
+  node with 64 servers, up to ρ = 0.9.
 - **It does not hold** for three kinds of figure:
-  - the p99 of a node at ρ = 0.9 or above
+  - the p99 of a node with few servers. With 16 servers it is 14% high at ρ = 0.8 (§9.5)
   - the quantiles of a path
   - the answered rate and the error share of a node at its rate.
 
