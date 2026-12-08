@@ -35,9 +35,9 @@ _(Phase 46, 2026-08-31 — `docs/roadmaps/46-the-three-numbers-the-sizing-claim.
   old number was right and the missing thing was the mode. Absent is still fixed.
 - ~~`p50` is overstated by the M/M/1 factor.~~ **The M/M/1 factor is gone** _(2026-09-01,
   `bee2fab`)_. Congestion is Kingman on Erlang-C — `1 + waitRatio(c, ρ) × (Ca² + Cs²)/2` —
-  where `c` is the parallelism every component already implied (`rpsPerReplica × p50`, 15 to
-  200 across the registry) and `Cs²` is derived from the declared tail but floored at
-  exponential unless the pair was measured. At one server it IS `1/(1−ρ)`; at the width the
+  where `c` is the parallelism every component already implied (`rpsPerReplica ×` the mean
+  service time, 20 to 587 across the registry) and `Cs²` is derived from the declared tail but
+  floored at exponential unless the pair was measured. At one server it IS `1/(1−ρ)`; at the width the
   registry declares, the old factor's p99 error ran +96% to +1920% and the replacement's runs
   −2% to +40%. `docs/reference/MODEL.md` §2 is canonical for it; `docs/evidence/scope-queueing-discipline.md`
   is how it was arrived at, three rescues of the single-server reading measured away on the way.

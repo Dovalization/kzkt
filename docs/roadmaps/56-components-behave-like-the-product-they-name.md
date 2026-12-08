@@ -1097,6 +1097,28 @@ at 0.96 and 265 ms at 1.00.
 - **`queueing` where requests wait for a thread.** The status then shows before the loss. It needs
   a threshold that no measurement gives, and it has two causes.
 
+### What the product owner decided later on 2026-12-08
+
+- **The product owner signed off the count of servers from the mean, and it is on `main`.** It is
+  the trial patch, with two more changes. The two Little's Law checks of the registry read the
+  mean too, so a component can declare the count that it gets by default. The diff test plants a
+  lower rate on the ledger. `orders` autoscales, so no change to its replicas moves a printed
+  figure.
+
+### What the count of servers changed
+
+On `main` the error table changes in 11 rows. Six move by more than the tolerance, and no figure
+moves away from the event simulation by more than 0.73 of a point. The figures of the snapshot are
+those of the trial.
+
+The board now counts its servers as the event simulation does. In `MODEL.md` §9.5 its figures are
+those of the formula at 4 servers, and within 3 points of them at 16 and 64 servers. So the board
+now shows the error of the formula alone. At 4 servers its p50 is 4% to 10% low, which is the
+direction that is not safe. The median count hid that error, because it overstated congestion.
+
+At 90% of the rate, the board refuses with 8 threads for 4 servers, where it refused with 12. With
+a call, it still refuses with 16 threads.
+
 ### What is still open
 
 - **The limit of a pool:** the closed network or the smooth minimum. The hold of a node has parts

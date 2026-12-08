@@ -201,7 +201,7 @@ describe("a malformed component", () => {
 
   it("rejects concurrency that cannot sustain the throughput beside it", () => {
     /*
-     * Little's Law between two fields that read as independent. `rps x p50` is
+     * Little's Law between two fields that read as independent. `rps x mean` is
      * how many requests a replica holds at its stated throughput, and declaring
      * fewer slots than that makes the throughput unreachable — with no error,
      * just a node that reports `queueing` at half load because `inFlightRatio`
@@ -209,8 +209,8 @@ describe("a malformed component", () => {
      *
      * The fixture carries the number an earlier draft nearly shipped for
      * `storage.search`, on the reasonable grounds that Elasticsearch sizes its
-     * search pool at about 25. Every shipped component clears this by 2.6x to
-     * 82x; what the check defends against is the next plausible number.
+     * search pool at about 25. Every shipped component clears this by 2.1x to
+     * 129x; what the check defends against is the next plausible number.
      */
     expect(() => parseBroken("concurrency-below-littles-law.yaml")).toThrow(
       /capacity\.concurrency[\s\S]*25 slots cannot sustain 2000 rps/,

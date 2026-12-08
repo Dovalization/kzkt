@@ -1,7 +1,7 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { exp, pow } from "./correctly-rounded";
-import { toSigma } from "./lognormal";
+import { toMean, toSigma } from "./lognormal";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type {
@@ -73,11 +73,11 @@ export interface ResolvedCapacity {
   /**
    * How many requests are served at once by the resource that queues.
    *
-   * Resolved rather than defaulted: absent, it is `rpsPerReplica × p50`, the
-   * count a replica holds at saturation — so the contended share works out to
-   * exactly 1 and the whole service time queues, which is what every component
-   * but the two single-threaded ones does. `0` means no throughput ceiling at
-   * all, and is a client.
+   * Resolved rather than defaulted: absent, it is `rpsPerReplica ×` the mean
+   * service time, the count a replica needs to serve its rate — so the
+   * contended share is 1 and the whole service time queues, which is what every
+   * component but the two single-threaded ones does. `0` means no throughput
+   * ceiling at all, and is a client.
    */
   parallelServers: number;
   /** `1` means it never sheds early: nothing is refused until capacity is gone. */
@@ -200,6 +200,17 @@ const rateFromConcurrency = (capacity: DeclaredCapacity): number | undefined => 
 };
 
 /**
+ * The servers that a replica needs to serve its rate: `rate × mean service time`. A rate that
+ * comes from the threads keeps the threads as its count.
+ */
+const serversAtRate = (capacity: DeclaredCapacity, derivedRate: number | undefined): number => {
+  const { p50 = 0, p99 = 0 } = capacity.serviceTimeMs ?? {};
+  if (capacity.rpsPerReplica === undefined) return ((derivedRate ?? 0) * p50) / 1000;
+
+  return (capacity.rpsPerReplica * toMean(p50, p99)) / 1000;
+};
+
+/**
  * Every default the solver used to restate at its call sites, in one list.
  *
  * The clamps live here too, and they are the last line rather than the only
@@ -237,9 +248,7 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
       p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.writeServiceTimeMs.p99),
     },
     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
-    parallelServers:
-      capacity.parallelServers ??
-      ((capacity.rpsPerReplica ?? derivedRate ?? 0) * (capacity.serviceTimeMs?.p50 ?? 0)) / 1000,
+    parallelServers: capacity.parallelServers ?? serversAtRate(capacity, derivedRate),
     queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
     shedAbove: capacity.shedAbove ?? 1,
     baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
@@ -766,10 +775,9 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
 /**
  * How much of a component's service time is spent on the resource that queues.
  *
- * `rpsPerReplica × p50` is how many requests a replica holds at saturation, so
- * absent a declaration that count IS the parallelism and the whole of
- * `serviceTimeMs` is contended — the share is 1, which is what every component
- * but two returns.
+ * Absent a declaration, the servers are the count that the rate needs, which
+ * is at least `rpsPerReplica × p50`. The whole of `serviceTimeMs` is then
+ * contended — the share is 1, which is what every component but two returns.
  *
  * A component that declares FEWER servers than it holds in flight is saying
  * the rest of its latency happens somewhere uncontended. Redis holds 50

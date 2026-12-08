@@ -52,31 +52,31 @@ The registry states capacity **per replica**: a throughput ceiling, a service-ti
 p99), an admission ceiling, a bounded queue, a shed threshold, a base error rate, a cost weight,
 and for the two archetypes that need them a hit rate and a sharding block. `component.ts`.
 
-| Choice                                                                                                              | Reason                                                                                                                                                                                   | Where                                                             |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| A design's `params` are sparse and only what the user touched                                                       | invariant 3; a resolved default written into a design is a claim the user did not make                                                                                                   | `CLAUDE.md`                                                       |
-| Params fold in **registry-declared** order, not object-key order                                                    | determinism (invariant 1); key order is an accident of construction                                                                                                                      | `node.ts` `declaredOverrides`                                     |
-| Every default is decided once, in `withSolverDefaults`                                                              | `?? 0` at each call site put a modelling decision in four places that could drift                                                                                                        | `node.ts` `ResolvedCapacity`                                      |
-| Overriding only the p50 **scales** the p99 to keep the registry ratio; a stated p99 **replaces** it                 | tuning a component's own work shifts the curve; a measurement is not a correction to an assumption                                                                                       | `node.ts` `resolveServiceTime`                                    |
-| A p99 below the p50 is clamped to the p50 rather than refused                                                       | invariant 6, always simulable; a component shipping such a pair fails at load instead                                                                                                    | `node.ts` `resolveServiceTime`, `component.ts`                    |
-| Every numeric field is clamped to `SOLVER_FIELD_DOMAIN` after resolution                                            | the clamp and the registry check read one table; when they were two, `keySkew` authored as a 1–20 ratio pinned to 1 and cost a component 92% of its throughput                           | `node.ts` `withSolverDefaults`                                    |
-| `rpsPerReplica` absent derives from `concurrency / p50` (Little's Law)                                              | a socket server's ceiling is how many it holds and for how long, not a rate anyone measures; reached only by `compute.realtime`                                                          | `node.ts` `rateFromConcurrency`                                   |
-| `parallelServers` absent resolves to `rpsPerReplica × p50 / 1000`                                                   | Little's Law at capacity: the count held at saturation is the parallelism, and the whole service time then queues; eleven of thirteen components take this path                          | `node.ts`, `component.ts`, `scope-queueing-discipline.md` §2, §14 |
-| Two Little's Law checks at load: `concurrency ≥ rps × p50` and `parallelServers ≤ rps × p50`                        | a component that cannot hold what it claims to serve reports `queueing` at half load; a component declaring idle servers at its own capacity would inflate more service time than exists | `component.ts` `superRefine`                                      |
-| Each component has a setting for its throughput and its own error rate, and each store has one for its service time | a measured figure replaces the figure of the registry. With no value in a design, no number moves                                                                                        | the registry files                                                |
-| The default of a setting is the capacity that it affects                                                            | an empty field shows the default, so the two must be the same figure                                                                                                                     | `component.ts` `superRefine`                                      |
-| Text params never reach the solver                                                                                  | invariant 10; keeps LLM plausibility out of the numbers                                                                                                                                  | `node.ts` `declaredOverrides`                                     |
+| Choice                                                                                                              | Reason                                                                                                                                                                                                                                                                                          | Where                                                                             |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A design's `params` are sparse and only what the user touched                                                       | invariant 3; a resolved default written into a design is a claim the user did not make                                                                                                                                                                                                          | `CLAUDE.md`                                                                       |
+| Params fold in **registry-declared** order, not object-key order                                                    | determinism (invariant 1); key order is an accident of construction                                                                                                                                                                                                                             | `node.ts` `declaredOverrides`                                                     |
+| Every default is decided once, in `withSolverDefaults`                                                              | `?? 0` at each call site put a modelling decision in four places that could drift                                                                                                                                                                                                               | `node.ts` `ResolvedCapacity`                                                      |
+| Overriding only the p50 **scales** the p99 to keep the registry ratio; a stated p99 **replaces** it                 | tuning a component's own work shifts the curve; a measurement is not a correction to an assumption                                                                                                                                                                                              | `node.ts` `resolveServiceTime`                                                    |
+| A p99 below the p50 is clamped to the p50 rather than refused                                                       | invariant 6, always simulable; a component shipping such a pair fails at load instead                                                                                                                                                                                                           | `node.ts` `resolveServiceTime`, `component.ts`                                    |
+| Every numeric field is clamped to `SOLVER_FIELD_DOMAIN` after resolution                                            | the clamp and the registry check read one table; when they were two, `keySkew` authored as a 1–20 ratio pinned to 1 and cost a component 92% of its throughput                                                                                                                                  | `node.ts` `withSolverDefaults`                                                    |
+| `rpsPerReplica` absent derives from `concurrency / p50` (Little's Law)                                              | a socket server's ceiling is how many it holds and for how long, not a rate anyone measures; reached only by `compute.realtime`                                                                                                                                                                 | `node.ts` `rateFromConcurrency`                                                   |
+| `parallelServers` absent resolves to `rpsPerReplica ×` the mean service time `/ 1000`                               | Little's Law at capacity: the count held at saturation is the parallelism, and the whole service time then queues. The mean comes from the log-normal fit of the pair. A rate that comes from the threads keeps the threads as its count. Each component that declares no count takes this path | `node.ts` `serversAtRate`, `component.ts`, `scope-queueing-discipline.md` §2, §14 |
+| Two Little's Law checks at load: `concurrency ≥ rps × mean` and `parallelServers ≤ rps × mean`                      | a component that cannot hold what it claims to serve reports `queueing` at half load; a component declaring idle servers at its own capacity would inflate more service time than exists                                                                                                        | `component.ts` `superRefine`                                                      |
+| Each component has a setting for its throughput and its own error rate, and each store has one for its service time | a measured figure replaces the figure of the registry. With no value in a design, no number moves                                                                                                                                                                                               | the registry files                                                                |
+| The default of a setting is the capacity that it affects                                                            | an empty field shows the default, so the two must be the same figure                                                                                                                                                                                                                            | `component.ts` `superRefine`                                                      |
+| Text params never reach the solver                                                                                  | invariant 10; keeps LLM plausibility out of the numbers                                                                                                                                                                                                                                         | `node.ts` `declaredOverrides`                                                     |
 
 **On the SQL Store, the service time moves the reads only.** No setting moves `writeServiceTimeMs`.
 The Realtime Server and Cold Storage have no throughput setting, because a stated rate stops the
 rate that comes from their concurrency.
 
-**Both Little's Law checks and the derived `c` use the median where the law wants the mean.**
-The mean of a log-normal pair is `p50 × exp(σ²/2)`, 14–35% above the median across the corpus,
-so the derived parallelism is understated by that much and congestion overstated by 0.6 to 13
-points at ρ = 0.9 (`storage.vector` the widest). Self-consistent — both checks and the default
-use the same median — and in the safe direction. Moving it to the mean is a solver number move
-and is listed in the audit.
+**Both Little's Law checks and the derived `c` use the mean, which is what the law wants.** The
+mean of a log-normal pair is `p50 × exp(σ²/2)`, 14–35% above the median across the corpus. Until
+2026-12-08 all three used the median, so the board read 14–35% fewer servers than the event
+simulation. That overstated congestion by 0.6 to 13 points at ρ = 0.9 (§9.5). The share of
+`contendedShare` (§2) still divides by `rps × p50`. So the two components that declare a count,
+the Redis cache and the key-value store, did not move.
 
 ### 1.2 What a fleet can absorb
 
@@ -365,10 +365,9 @@ The p50 understatement was the first number in the model known to err in the uns
 §8 now lists others, in items 17, 20 and 23.
 
 The figures above are for exponential service at the true count of servers. On the corpus as
-shipped, two choices push the other way. The variability floor (§2.1) overstates the congestion of
-a tight service. The count of servers comes from the median service time (§1.1), which is below
-the mean, so the board reads fewer servers. Nothing measured the net error on the corpus. §9.5
-measures the count alone, for exponential service.
+shipped, the variability floor (§2.1) pushes the other way: it overstates the congestion of a
+tight service. Nothing measured the net error on the corpus. The count of servers comes from the
+mean service time (§1.1), as in the event simulation, so it adds no error of its own (§9.5).
 
 A quantile-of-sum reading — the fitted service distribution convolved with the
 two-point-exponential M/M/c wait — would be right in both regimes, and was **measured and
@@ -753,7 +752,6 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 | Writes do not slow each other: no lock, past the charge of a write to each copy           |                      | the Phase 56 record, decided 2026-12-07                      | Nothing. The event simulation has no lock                                                                                                                                   |
 | Cost is a dimensionless weight; one user rate converts it                                 |                      | `docs/roadmaps/05-fallbacks.md`                              | Nothing                                                                                                                                                                     |
 | `queueDepth` is read as two different queues                                              |                      | this document                                                | §9, `over-rate`. The p50 is 14% low                                                                                                                                         |
-| The derived `c` is a median count                                                         |                      | this document                                                | §9, `control-1500`, `control-2400`, `control-2700`. The event simulation counts its servers from the mean. §9.5, for exponential service                                    |
 | A chain adds the quantiles of its nodes: exact only when a slow request is slow at each   |                      | `scope-model-trust.md` T6, kept 2026-12-06                   | §9, `chain`, `chain-correlated`                                                                                                                                             |
 | Parallel calls to different targets wait for the slowest call, not the longest of them    |                      | this document (§3.4), found 2026-12-07                       | §9, `parallel-3`, `held-slots-parallel`                                                                                                                                     |
 | A fleet is N independent queues, never a pooled one                                       |                      | this document                                                | Nothing. The event simulation pools a fleet, and no design loads one                                                                                                        |
@@ -827,16 +825,16 @@ signed off, not landed, so all but the last of these are still open.
     is too low. That is the safe direction. No row measures it. Open.
 23. A caller that the shared wait does not hold back gets the wait, which is a mean, on both of
     its quantiles. The wait in a queue has a spread. In `shared-store-narrow` the p50 of `b` is
-    14% low, the direction that is not safe. Open.
+    13% low, the direction that is not safe. Open.
 24. A thread pool with no more threads than servers refuses below its rate — §1.7. Below its
     ceiling, the hold of a node includes its wait for a server, but that wait comes before a
     request gets a thread. So the ceiling is too low, and the full queue gives each request its
     drain time. An App Server with 4 threads and a mean service time of 30 ms has 4 servers at
-    133 rps. At 75% of that rate, the board refuses 9.6% with a p50 of 5,707 ms. The event
-    simulation refuses nothing, with a p50 of 34 ms. Each shipped component has at least 2.56
+    133 rps. At 75% of that rate, the board refuses 4.6% with a p50 of 5,404 ms. The event
+    simulation refuses nothing, with a p50 of 35 ms. Each shipped component has at least 2.09
     times as many threads as servers, so only a user who states a real count of workers reaches
     it. Found on 2026-12-07, and the second pass repairs it with items 25, 26 and 28. A check
-    on 2026-12-08 found that it reaches further. At 90% of the rate, the board refuses with 12
+    on 2026-12-08 found that it reaches further. At 90% of the rate, the board refuses with 8
     threads for 4 servers. Where the node also makes a call, it refuses with 16 threads. The
     testbeds `thread-sweep.ts` and `held-threads.ts` have the figures.
 25. A node with no queue shows no congestion — §2. A node with 36 threads, about 4 servers and no
@@ -972,9 +970,9 @@ a fan-out below 1, and one writes it as a share (T1).
 | ------------------------------ | -------------------------------------------------------------------------- | -------: | -----: | ------: | -----: |
 | `control-1500`                 | One App Server at 50% of its rate: the congestion formula (§2.3)           |       0% |  −0.01 |      0% |    −1% |
 | `control-2400`                 | The same, at 80%                                                           |       0% |  −0.01 |      0% |    +1% |
-| `control-2700`                 | The same, at 90%                                                           |       0% |  −0.01 |     +2% |   +10% |
+| `control-2700`                 | The same, at 90%                                                           |       0% |  −0.01 |      0% |    +7% |
 | `chain`                        | A chain of three: the board adds the quantiles (T6)                        |      +1% |  −0.01 |    −10% |   +51% |
-| `chain-correlated`             | The same, when a slow request is slow at each service                      |       0% |   0.00 |     −2% |    +7% |
+| `chain-correlated`             | The same, when a slow request is slow at each service                      |       0% |  +0.01 |     −2% |    +7% |
 | `timeout-chain`                | The same, with a timeout of 70 ms and no retry                             |      −2% |  +2.06 |     −9% |   +39% |
 | `parallel-3`                   | Three calls in parallel                                                    |      +1% |  +0.02 |    −12% |   +22% |
 | `sequence-3`                   | Three calls in sequence (T5)                                               |       0% |   0.00 |    −48% |   −13% |
@@ -983,26 +981,26 @@ a fan-out below 1, and one writes it as a share (T1).
 | `rare-call, as a fan-out`      | 1 request in 10 calls a slow service, written as a fan-out of 0.1 (T1, T4) |       0% |  +0.01 |   +301% |   +83% |
 | `rare-call, as a share`        | The same, written as a share of 0.1                                        |       0% |  +0.01 |     −8% |   +83% |
 | `rare-call-dead, as a fan-out` | The same, and the target fails each call (T1)                              |    −100% | +89.99 |   +333% |  +265% |
-| `rare-call-dead, as a share`   | The same, written as a share                                               |       0% |  +0.04 |      0% |  +265% |
+| `rare-call-dead, as a share`   | The same, written as a share                                               |       0% |  +0.03 |      0% |  +265% |
 | `cache`                        | A cache that answers 85% in front of a store (T4)                          |       0% |  +0.01 |     −9% |   +64% |
 | `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |       0% |  +0.15 |      0% |    +1% |
 | `held-slots-parallel`          | The same, with three calls in parallel                                     |     +26% |  −4.77 |    −21% |   −17% |
-| `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |     −2% |    +9% |
+| `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |     −2% |    +8% |
 | `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |     −1% |    −1% |
-| `narrow-pool`                  | 4 servers and 4 threads, at 75% of the rate (item 24 of §8)                |     −10% |  +9.62 | +16209% | +4406% |
-| `narrow-pool-12`               | The same with 12 threads, at 90%                                           |      −2% |  +1.29 |  +7269% | +1346% |
+| `narrow-pool`                  | 4 servers and 4 threads, at 75% of the rate (item 24 of §8)                |      −5% |  +4.58 | +15348% | +4171% |
+| `narrow-pool-12`               | The same with 12 threads, at 90%                                           |      −1% |   0.00 |    +27% |   −11% |
 | `short-queue`                  | 4 servers, 8 threads and no queue, at 90% (item 25 of §8)                  |      +8% |  −7.30 |    −28% |   −14% |
-| `held-threads`                 | 4 servers and 10 threads, then a call of 52 ms, at 80% (item 24 of §8)     |      −9% |  +8.38 |  +4183% |  +859% |
-| `held-threads-over`            | The same, at 90%: the threads are too few                                  |     −14% | +13.70 |    +19% |   +16% |
+| `held-threads`                 | 4 servers and 10 threads, then a call of 52 ms, at 80% (item 24 of §8)     |      −5% |  +4.92 |  +4027% |  +825% |
+| `held-threads-over`            | The same, at 90%: the threads are too few                                  |     −11% | +10.61 |    +15% |   +12% |
 | `pool-wait`                    | 15 threads and more servers, at 90% of the threads (item 28 of §8)         |       0% |  +0.01 |    −25% |    −1% |
 | `stall`                        | A stall of 2 s, with 3 attempts and no retry budget (T7)                   |        — | −99.95 |       — |      — |
 | `stall-with-budget`            | The same, with a retry budget of 0.1                                       |       0% |  −0.02 |     −8% |   +29% |
-| `shared-store-wide, a`         | Two callers share one store at its rate. `a` has 512 threads and `b` 128   |     −10% |  +9.90 |     −2% |    +4% |
+| `shared-store-wide, a`         | Two callers share one store at its rate. `a` has 512 threads and `b` 128   |     −10% |  +9.90 |     −2% |    +3% |
 | `shared-store-wide, b`         | The same, at `b`                                                           |     −10% |  +6.57 |      0% |    −8% |
 | `shared-store-narrow, a`       | The same, with 32 threads at `a`                                           |      −9% |  +7.04 |     −1% |    −1% |
-| `shared-store-narrow, b`       | The same, at `b`                                                           |     −10% |  +9.90 |    −14% |   +45% |
+| `shared-store-narrow, b`       | The same, at `b`                                                           |     −10% |  +9.90 |    −13% |   +39% |
 | `shared-store-even, a`         | The same, with 128 threads at each                                         |     −10% |  +7.69 |      0% |    −1% |
-| `shared-store-even, b`         | The same, at `b`                                                           |     −10% |  +9.90 |     −4% |   +17% |
+| `shared-store-even, b`         | The same, at `b`                                                           |     −10% |  +9.90 |     −4% |   +14% |
 | `shared-store-saturated, a`    | Both callers offer 3,000 rps, and both thread pools stay full              |     −10% |  +3.44 |      0% |    +3% |
 | `shared-store-saturated, b`    | The same, at `b`                                                           |     −10% |  +3.44 |      0% |    +3% |
 | `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |     −8% |   +32% |
@@ -1036,10 +1034,12 @@ three services, the ceiling of the root is 17% too high with 40 services. With 1
 Six rows show items 24, 25 and 28 of §8 before their repair. The service in each has few servers
 or few threads.
 
-- In `narrow-pool`, `narrow-pool-12` and `held-threads`, the board refuses requests, and its p50 is
-  4 to 6 seconds. The event simulation refuses 0.1% there, and its p50 is 35 to 125 ms.
+- In `narrow-pool` and `held-threads`, the board refuses 4.6% and 5.0%, and its p50 is more than
+  5 seconds. The event simulation refuses 0.1% there, and its p50 is 35 and 125 ms.
+- In `narrow-pool-12` the board refuses nothing, and its p50 of 76 ms is 27% above that of the
+  event simulation. It refused 1.3% until the board counted its servers from the mean (§1.1).
 - In `held-threads-over` the threads are too few for the load. The event simulation refuses 5.0%,
-  and the board refuses 18.7%.
+  and the board refuses 15.6%.
 - In `short-queue` the event simulation refuses 7.3%, and the board refuses nothing.
 - In `pool-wait` the p50 of the board is 25% low, because the board adds no wait for a thread
   below a full pool.
@@ -1058,7 +1058,7 @@ board finds that wait, and each caller serves its threads over its own hold and 
 - The rate that the board serves at each caller, before the store refuses, is 0.07% below the
   exact answer in §9.4. That is the margin that a ceiling keeps below a step.
 - The p50 of each caller is within 4% of the event simulation, except `b` in
-  `shared-store-narrow`, at −14%. The board adds the wait, which is a mean, to both quantiles of a
+  `shared-store-narrow`, at −13%. The board adds the wait, which is a mean, to both quantiles of a
   caller that it does not hold back. The wait in the event simulation has a spread.
 - The p99 of `shared-store-quiet` is 32% high because the board adds the quantiles of a chain
   (T6), as `chain` shows. That also adds to the p99 of `b` in `narrow` and in `even`.
@@ -1121,8 +1121,8 @@ One node with exponential service, a mean of 10 ms and no thread pool has an exa
 
 - **The event simulation**, against M/M/c at its own mean and count of servers. It draws
   exponential times with the mean of the log-normal through the stated pair, 9.66 ms here.
-- **The board**, as it ships. It counts its servers at the median service time (§7), so a node
-  stated at 4 servers has 3 on the board.
+- **The board**, as it ships. It counts its servers at the mean service time (§1.1), as the
+  event simulation does.
 - **The formula of §2.1 at the true count of servers.**
 
 Each figure is the error against the exact quantile, in percent.
@@ -1133,18 +1133,18 @@ Each figure is the error against the exact quantile, in percent.
 |       1 |  0.7 |                +2.2% |  +1.8% |     +0.0% |  +0.0% |       +0.0% |  +0.0% |
 |       1 |  0.8 |               -11.7% | -17.3% |     +0.0% |  +0.0% |       +0.0% |  +0.0% |
 |       1 |  0.9 |                -4.8% | -17.6% |     +0.0% |  +0.0% |       +0.0% |  +0.0% |
-|       4 |  0.5 |                -2.8% |  -0.6% |     +2.4% | +11.9% |       -3.8% |  +5.1% |
-|       4 |  0.7 |                -0.9% |  +0.1% |     +4.3% | +29.7% |       -8.5% | +13.8% |
-|       4 |  0.8 |                +3.0% |  -1.2% |     +7.0% | +38.9% |      -10.1% | +16.6% |
-|       4 |  0.9 |               +10.8% |  -2.4% |    +14.5% | +40.6% |       -8.7% | +12.1% |
-|      16 |  0.5 |                +0.6% |  +0.5% |     +0.3% |  +0.5% |       -0.1% |  +0.1% |
-|      16 |  0.7 |                +0.5% |  -0.1% |     +1.5% |  +5.3% |       -1.8% |  +2.0% |
-|      16 |  0.8 |                +2.2% |  +2.1% |     +1.7% | +14.4% |       -5.3% |  +6.5% |
-|      16 |  0.9 |                +2.0% |  -4.3% |     +2.5% | +39.3% |      -11.9% | +19.7% |
+|       4 |  0.5 |                -2.8% |  -0.6% |     -3.8% |  +5.1% |       -3.8% |  +5.1% |
+|       4 |  0.7 |                -0.9% |  +0.1% |     -8.5% | +13.8% |       -8.5% | +13.8% |
+|       4 |  0.8 |                +3.0% |  -1.2% |    -10.1% | +16.6% |      -10.1% | +16.6% |
+|       4 |  0.9 |               +10.8% |  -2.4% |     -8.7% | +12.1% |       -8.7% | +12.1% |
+|      16 |  0.5 |                +0.6% |  +0.5% |     -0.0% |  +0.1% |       -0.1% |  +0.1% |
+|      16 |  0.7 |                +0.5% |  -0.1% |     -1.3% |  +2.4% |       -1.8% |  +2.0% |
+|      16 |  0.8 |                +2.2% |  +2.1% |     -4.4% |  +7.6% |       -5.3% |  +6.5% |
+|      16 |  0.9 |                +2.0% |  -4.3% |     -9.9% | +22.5% |      -11.9% | +19.7% |
 |      64 |  0.5 |                -0.4% |  +0.1% |     +0.0% |  +0.0% |       -0.0% |  +0.0% |
-|      64 |  0.7 |                +0.2% |  -0.1% |     +0.1% |  +0.1% |       -0.0% |  +0.0% |
-|      64 |  0.8 |                +0.0% |  -0.3% |     +0.5% |  +1.1% |       -0.2% |  +0.3% |
-|      64 |  0.9 |                +0.2% |  +0.2% |     +0.9% |  +7.6% |       -2.9% |  +3.6% |
+|      64 |  0.7 |                +0.2% |  -0.1% |     -0.0% |  +0.0% |       -0.0% |  +0.0% |
+|      64 |  0.8 |                +0.0% |  -0.3% |     -0.2% |  +0.4% |       -0.2% |  +0.3% |
+|      64 |  0.9 |                +0.2% |  +0.2% |     -2.6% |  +3.9% |       -2.9% |  +3.6% |
 
 **The event simulation agrees with M/M/c.** From 4 servers, its error is within 4%, except for
 one p50 of 11%. A node with one server has a rate of 100 rps, so a run of 100 s holds few independent
@@ -1156,10 +1156,12 @@ tolerance is 6% on the p50 and 8% on the p99.
 **The formula is exact at one server, and errs as §2.3 says at more.** At 16 servers and
 ρ = 0.9, the p50 is 12% low and the p99 20% high.
 
-**The board adds the error of its count.** At 4 servers and ρ = 0.8, its p99 is 39% high. The formula at the true count is 17% high there. At 64 servers the board is
-within 8%. The count changes with the shape of the service time. For a log-normal service with
-the spread of the App Server, the median is 15% below the mean. For exponential service it is 31%
-below.
+**The board errs as the formula does.** Its figures are those of the formula at 4 servers, and
+within 3 points of them at 16 and 64 servers. Until 2026-12-08 the board counted its
+servers at the median service time, so a node stated at 4 servers had 3 on the board. At 4 servers
+and ρ = 0.8, its p99 was then 39% high, where the formula is 17% high. For a log-normal service
+with the spread of the App Server, the median is 15% below the mean. For exponential service it is
+31% below.
 
 ### 9.6 Clients that wait for an answer
 

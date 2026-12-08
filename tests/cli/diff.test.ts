@@ -51,10 +51,20 @@ afterEach(() => {
 
 const diff = (...argv: string[]) => run(["diff", join("..", "base"), ...argv], write);
 
+/*
+ * A capacity change that moves a figure. `orders` autoscales, so a change to its
+ * replicas moves nothing at this load; the ledger has a fixed fleet.
+ */
+const slowerLedger = (text: string) =>
+  text.replace(
+    "label: Order ledger\n    replicas: 2",
+    "label: Order ledger\n    params:\n      rpsPerReplica: 800\n    replicas: 2",
+  );
+
 describe("kzkt diff", () => {
   it("never fails a build, because it has no verdict to reach", () => {
     plant("base");
-    plant("head", (text) => text.replace("replicas: 4", "replicas: 2"));
+    plant("head", slowerLedger);
 
     // `check` is the command with an exit code that means something. This one
     // exists to be readable on a pull request that already passed.
@@ -63,7 +73,7 @@ describe("kzkt diff", () => {
 
   it("reports what a capacity change did to the numbers", () => {
     plant("base");
-    plant("head", (text) => text.replace("replicas: 4", "replicas: 2"));
+    plant("head", slowerLedger);
 
     diff("--format=human");
 
@@ -128,7 +138,7 @@ describe("kzkt diff", () => {
 
   it("renders a comment body under GITHUB_ACTIONS", () => {
     plant("base");
-    plant("head", (text) => text.replace("replicas: 4", "replicas: 2"));
+    plant("head", slowerLedger);
 
     diff("--format=markdown");
 

@@ -403,10 +403,11 @@ describe("the share of service time that actually queues", () => {
 
   it("leaves every ordinary component undamped, so this changes nothing for them", () => {
     /*
-     * `parallelServers` absent resolves to `rpsPerReplica × p50` — the count
-     * held at saturation — so the contended share is exactly 1 and
-     * `nodeCongestion` reduces to `parallelQueueingFactor`. Eleven of thirteen
-     * components take this path and must be untouched by the carve-out.
+     * `parallelServers` absent resolves to `rpsPerReplica ×` the mean service
+     * time — the count held at saturation — so the contended share is 1 and
+     * `nodeCongestion` reduces to `parallelQueueingFactor`. Every component
+     * that declares no count takes this path and must be untouched by the
+     * carve-out.
      */
     const undamped = ["compute.app_server", "storage.sql", "storage.nosql", "cache.cdn"];
 

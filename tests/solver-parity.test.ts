@@ -441,6 +441,28 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * was a rounding remainder that differed between engines, and in Chromium it
  * gave a median of 200 ms behind a shed fallback where the answer is 0. That
  * moves no number in the snapshot. scope-correctly-rounded §6
+ *
+ * ── Phase 56: servers counted from the mean service time (signed off 2026-12-08) ──
+ *
+ * A component that declares no `parallelServers` counts its servers as its
+ * rate times the mean of its service time, where it counted them at the
+ * median. The event simulation counts them from the mean. A rate that comes
+ * from the threads keeps the threads as its count, and `contendedShare` still
+ * divides by the median count, so the Redis cache and the key-value store do
+ * not move. Both Little's Law checks of the registry read the mean as well.
+ *
+ * In this file the db of the chain moves the most: 18.13 → 18.06 ms at 1.5×,
+ * 0.44%. The retried trees settle at 8957 rps on 51 nodes and 7125 rps on 251,
+ * where they settled at 8933 and 7124. In the error table of MODEL.md §9, 11
+ * rows change and 6 move by more than their tolerance. No figure moves away
+ * from the event simulation by more than 0.73 of a point. `narrow-pool-12`
+ * stops refusing, and its p50 goes from 4,419 ms to 76, where the event
+ * simulation measures 60. Item 24 of §8 stays open.
+ *
+ * In the same-figures snapshot 7,358 of 520,527 values move by more than 1%,
+ * and no status moves. Each latency that moves falls, by 1.1% to 6.3%. In the
+ * retried bench trees 18 error rates rise by 2% or less, and 3 solves take
+ * more rounds.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -540,15 +562,15 @@ describe("solver parity — the chain", () => {
       offeredRps: 2000,
       servedRps: 2000,
       utilisation: 0,
-      latencyMs: 69.2245134839856,
-      queueDepth: 41.92818084478457,
+      latencyMs: 69.22435380337065,
+      queueDepth: 41.92809037916811,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 2000,
       servedRps: 2000,
       utilisation: 0.1111111111111111,
-      latencyMs: 69.2245134839856,
+      latencyMs: 69.22435380337065,
       queueDepth: 0,
       status: "healthy",
     });
@@ -556,7 +578,7 @@ describe("solver parity — the chain", () => {
       offeredRps: 6000,
       servedRps: 6000,
       utilisation: 0.5,
-      latencyMs: 18.000126765714672,
+      latencyMs: 18.000008114361236,
       queueDepth: 0,
       status: "healthy",
     });
@@ -572,15 +594,15 @@ describe("solver parity — the chain", () => {
       offeredRps: 3000,
       servedRps: 3000,
       utilisation: 0,
-      latencyMs: 69.40602101214608,
-      queueDepth: 63.046518447428085,
+      latencyMs: 69.29996780243825,
+      queueDepth: 62.956393214427436,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 3000,
       servedRps: 3000,
       utilisation: 0.16666666666666666,
-      latencyMs: 69.40602101214608,
+      latencyMs: 69.29996780243825,
       queueDepth: 0,
       status: "healthy",
     });
@@ -588,7 +610,7 @@ describe("solver parity — the chain", () => {
       offeredRps: 9000,
       servedRps: 9000,
       utilisation: 0.75,
-      latencyMs: 18.134996698932525,
+      latencyMs: 18.056193414816466,
       queueDepth: 0,
       status: "healthy",
     });
@@ -604,20 +626,20 @@ describe("solver parity — the chain", () => {
       offeredRps: 8000,
       servedRps: 8000,
       utilisation: 0,
-      latencyMs: 663.6216481611172,
-      queueDepth: 4946.2742365938575,
+      latencyMs: 663.6216139043304,
+      queueDepth: 4946.273962659186,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 8000,
-      servedRps: 6202.2214002052915,
+      servedRps: 6202.221743375797,
       utilisation: 0.4444444444444444,
-      latencyMs: 663.6216481611172,
+      latencyMs: 663.6216139043304,
       queueDepth: 3066.7359901858144,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 18606.664200615873,
+      offeredRps: 18606.66523012739,
       servedRps: 10800,
       utilisation: 1.5505553500513227,
       latencyMs: 120.63081073312094,
@@ -625,7 +647,7 @@ describe("solver parity — the chain", () => {
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
-    assertEdgeBaseRps(result.edges, "api-db", 18606.664200615873);
+    assertEdgeBaseRps(result.edges, "api-db", 18606.66523012739);
   });
 
   it("8×", () => {
@@ -636,20 +658,20 @@ describe("solver parity — the chain", () => {
       offeredRps: 16000,
       servedRps: 16000,
       utilisation: 0,
-      latencyMs: 663.6216087848019,
-      queueDepth: 9892.547843441671,
+      latencyMs: 663.6216075175557,
+      queueDepth: 9892.547823174582,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 16000,
-      servedRps: 6202.221794661146,
+      servedRps: 6202.221807355902,
       utilisation: 0.8888888888888888,
-      latencyMs: 663.6216087848019,
+      latencyMs: 663.6216075175557,
       queueDepth: 3066.735989957628,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 18606.66538398344,
+      offeredRps: 18606.665422067705,
       servedRps: 10800,
       utilisation: 1.5505554486652866,
       latencyMs: 120.63081073312094,
@@ -657,7 +679,7 @@ describe("solver parity — the chain", () => {
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
-    assertEdgeBaseRps(result.edges, "api-db", 18606.66538398344);
+    assertEdgeBaseRps(result.edges, "api-db", 18606.665422067705);
   });
 });
 
@@ -881,8 +903,8 @@ describe("solver parity — an event stream at its declared throughput", () => {
 
 describe("solver parity — a retried tree past the ceiling of its root", () => {
   it.each([
-    { nodeCount: 51, rootRps: 8933.28, firstChildRps: 8991.64 },
-    { nodeCount: 251, rootRps: 7124.07, firstChildRps: 7239.57 },
+    { nodeCount: 51, rootRps: 8956.93, firstChildRps: 9014.78 },
+    { nodeCount: 251, rootRps: 7125.25, firstChildRps: 7240.69 },
   ])(
     "holds the root of $nodeCount nodes at its ceiling and each rung at one answer",
     ({ nodeCount, rootRps, firstChildRps }) => {

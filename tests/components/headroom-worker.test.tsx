@@ -186,8 +186,8 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
     expect(poolWorkers()).toHaveLength(2);
 
     // The old ladder runs until a worker holds its rung at 6×. Before the edit, `orders` breaks at
-    // 4.25 and so is broken at 6×; after it, `orders` holds to 6.25. An old reply at 6× that the
-    // new ladder kept would move `orders` back below 6.
+    // 4.25 and so is broken at 6×; after it, `orders` holds to 7. An old reply at 6× that the new
+    // ladder kept would move `orders` back below 6.
     const isOldSix = (request: SolveRequest) =>
       request.kind === "rung" && request.from === "calm" && request.input.trafficFactor === 6;
     const holdOldSix = (): { worker: StandInWorker; request: SolveRequest } => {
@@ -236,6 +236,6 @@ describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () 
     drain({ isReversed: false });
 
     expect(headroom()).toBe(expectedFor(newest));
-    expect(headroom()).toMatch(/orders@6\.25/);
+    expect(headroom()).toMatch(/orders@7(?![.\d])/);
   });
 });

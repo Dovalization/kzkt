@@ -161,9 +161,9 @@ capacity:
       tier: rule_of_thumb
       note: >-
         Room to spare over what the stated capacity requires. Little's Law puts the
-        floor at `rpsPerReplica × serviceTimeMs.p50` — 2000 × 15ms is 30 slots —
-        and 128 is about four times that, which is where `compute.app_server`
-        and `storage.vector` also sit. Elasticsearch sizes its search thread
+        floor at `rpsPerReplica ×` the mean service time — 2000 × 20.2ms is 40
+        slots — and 128 is about three times that, which is where
+        `compute.app_server` and `storage.vector` also sit. Elasticsearch sizes its search thread
         pool at `int(cores × 3 / 2) + 1`, about 25 on sixteen cores, and the
         temptation is to read that as the number. It is not: a 25-thread pool at
         15ms tops out at 1667 rps and cannot reach the 2000 declared above it.

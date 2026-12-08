@@ -248,8 +248,9 @@ describe("the ingest scenario's starter", () => {
      * factor charging a 36-way store single-server queueing.
      *
      * What a wide store actually does is hold flat and then refuse, so at the
-     * doubling the brief warns about the wait has moved by TWO MILLISECONDS,
-     * 83.0 to 85.2, while seven percent of the fleet's events stop arriving.
+     * doubling the brief warns about the wait has moved by LESS THAN TWO
+     * MILLISECONDS, 83.0 to 84.4, while seven percent of the fleet's events
+     * stop arriving.
      * A user watching the clock sees nothing. The 140ms budget staying green
      * through the failure is the point of it rather than a slack threshold —
      * an objective that passes while the system breaks is doing work.
@@ -262,10 +263,10 @@ describe("the ingest scenario's starter", () => {
       errorRate: "fail",
       costMonthly: "not-modelled",
     });
-    expect(doubling.result.system.p99).toBeCloseTo(85.2, 1);
+    expect(doubling.result.system.p99).toBeCloseTo(84.4, 1);
     expect(doubling.result.system.errorRate).toBeCloseTo(0.0707, 3);
     // Held flat on the way there rather than climbing to it.
-    expect(solveStarter("ingest.write-path", 1.5).result.system.p99).toBeCloseTo(83.1, 1);
+    expect(solveStarter("ingest.write-path", 1.5).result.system.p99).toBeCloseTo(83.0, 1);
   });
 
   it("is repaired by the store the brief does not mention, inside the budget", () => {

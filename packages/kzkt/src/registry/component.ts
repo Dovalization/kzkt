@@ -1,4 +1,5 @@
 import { NumericValue, SchemaFileBase, Unit } from "kzkt/primitives";
+import { toMean } from "kzkt/simulation/solver/lognormal";
 import { z } from "zod";
 
 /**
@@ -255,11 +256,11 @@ export const DeclaredCapacity = z.object({
    * How many requests this component genuinely serves AT ONCE — the width of
    * the resource that actually queues.
    *
-   * **Absent is the normal case and means "all of it".** `rpsPerReplica × p50`
-   * is how many requests a replica holds when it saturates, by Little's Law, so
-   * absent this field that count IS the parallelism and the whole of
-   * `serviceTimeMs` is treated as time spent on the contended resource. That is
-   * right for anything whose declared latency is its own work.
+   * **Absent is the normal case and means "all of it".** `rpsPerReplica ×` the
+   * mean service time is how many requests a replica holds when it saturates,
+   * by Little's Law, so absent this field that count IS the parallelism and the
+   * whole of `serviceTimeMs` is treated as time spent on the contended resource.
+   * That is right for anything whose declared latency is its own work.
    *
    * It is wrong where a component's latency is mostly NOT its own work, and
    * Redis is the case that forced this. `cache.redis` declares 50,000 rps at a
@@ -595,8 +596,8 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * Little's Law, as a coherence check between two fields that look
    * independent and are not.
    *
-   * To sustain `rpsPerReplica` at `serviceTimeMs.p50`, a replica has to hold
-   * `rps × p50` requests at once. Declare fewer slots than that and the stated
+   * To sustain `rpsPerReplica` at its mean service time, a replica has to hold
+   * `rps × mean` requests at once. Declare fewer slots than that and the stated
    * throughput is unreachable by the component's own arithmetic — and the
    * symptom is not an error but a NODE THAT LOOKS WRONG: `inFlightRatio`
    * crosses one while utilisation is still moderate, so the board reports
@@ -604,21 +605,24 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    *
    * Found by proposing exactly that. `storage.search` was going to drop from
    * 128 to 25 on the grounds that Elasticsearch sizes its search pool at about
-   * 25 — which would have put the floor at 30 above a ceiling of 25, and made
+   * 25 — which would have put the floor at 40 above a ceiling of 25, and made
    * the fixture report `queueing` at 46% utilisation. Every shipped component
-   * clears this with 2.6× to 82× to spare; what it defends against is the next
+   * clears this with 2.1× to 129× to spare; what it defends against is the next
    * plausible-sounding number.
    */
   const rate = component.capacity.rpsPerReplica;
   const median = component.capacity.serviceTimeMs?.p50;
+  const tail = component.capacity.serviceTimeMs?.p99;
   const slots = component.capacity.concurrency;
-  if (rate !== undefined && median !== undefined && slots !== undefined && median > 0) {
-    const needed = (rate * median) / 1000;
+  const meanMs =
+    median !== undefined && tail !== undefined && median > 0 ? toMean(median, tail) : undefined;
+  if (rate !== undefined && meanMs !== undefined && slots !== undefined) {
+    const needed = (rate * meanMs) / 1000;
     if (slots < needed) {
       ctx.addIssue({
         code: "custom",
         path: ["capacity", "concurrency"],
-        message: `${String(slots)} slots cannot sustain ${String(rate)} rps at ${String(median)}ms — Little's Law needs ${needed.toFixed(1)}. Either the throughput is too high for this concurrency, or the concurrency is too low for that throughput.`,
+        message: `${String(slots)} slots cannot sustain ${String(rate)} rps at a mean of ${meanMs.toFixed(1)}ms — Little's Law needs ${needed.toFixed(1)}. Either the throughput is too high for this concurrency, or the concurrency is too low for that throughput.`,
       });
     }
   }
@@ -626,7 +630,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
   /*
    * The other side of the same law, and the one `parallelServers` can break.
    *
-   * `rps × p50` is how many requests a replica holds at saturation, so it is
+   * `rps × mean` is how many requests a replica holds at saturation, so it is
    * also the MOST servers that can be busy at once. Declaring more than that
    * asserts servers that are idle at the component's own stated capacity, which
    * is not a configuration anyone has — it is an arithmetic mistake, and a
@@ -638,13 +642,13 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * gets it wrong upward.
    */
   const servers = component.capacity.parallelServers;
-  if (rate !== undefined && median !== undefined && servers !== undefined && median > 0) {
-    const inFlightAtCapacity = (rate * median) / 1000;
+  if (rate !== undefined && meanMs !== undefined && servers !== undefined) {
+    const inFlightAtCapacity = (rate * meanMs) / 1000;
     if (servers > inFlightAtCapacity) {
       ctx.addIssue({
         code: "custom",
         path: ["capacity", "parallelServers"],
-        message: `${String(servers)} parallel servers cannot all be busy at ${String(rate)} rps and ${String(median)}ms — Little's Law holds ${inFlightAtCapacity.toFixed(1)} in flight at capacity, so this many servers cannot be saturated by this component's own throughput.`,
+        message: `${String(servers)} parallel servers cannot all be busy at ${String(rate)} rps and a mean of ${meanMs.toFixed(1)}ms — Little's Law holds ${inFlightAtCapacity.toFixed(1)} in flight at capacity, so this many servers cannot be saturated by this component's own throughput.`,
       });
     }
   }

@@ -198,11 +198,11 @@ describe("saturation", () => {
     const declaredP99 = REGISTRY.get("storage.nosql")?.capacity?.serviceTimeMs?.p99;
 
     expect(declaredP99).toBe(18);
-    // Shedding 600 of 11,400 and still on the congestion curve: 36 servers at
-    // 95% inflate 18ms to 20.2, which is what a wide queue does.
+    // Shedding 600 of 11,400 and still on the congestion curve: 48 servers at
+    // 95% inflate 18ms to 19.4, which is what a wide queue does.
     expect(shedding?.status).toBe("shedding");
     expect(shedding?.servedRps).toBeLessThan(shedding?.offeredRps ?? 0);
-    expect(shedding?.latencyMs).toBeCloseTo(20.1687, 3);
+    expect(shedding?.latencyMs).toBeCloseTo(19.3974, 3);
 
     // At capacity the queue genuinely fills, and the plateau is the number the
     // contributor stated: 18ms plus 1,024 slots draining at 12,000 rps, plus the
@@ -281,7 +281,7 @@ describe("saturation", () => {
     expect(reading?.servedRps).toBe(writing?.servedRps);
     expect(reading?.utilisation).toBeCloseTo((writing?.utilisation ?? 0) / 4, 6);
     expect(reading?.latencyMs).toBeCloseTo(32.0, 3);
-    expect(writing?.latencyMs).toBeCloseTo(70.1366, 3);
+    expect(writing?.latencyMs).toBeCloseTo(67.9815, 3);
   });
 
   it("sheds every segment in proportion rather than choosing between them", () => {
@@ -360,10 +360,11 @@ describe("saturation", () => {
     // congestion they see runs on the SERVED rate — which cannot exceed the
     // shed threshold. A shedder with no declared queue plateaus there rather
     // than at the display clamp, and the plateau is now its OWN: 1,000 rps at
-    // a 10ms median holds ten requests at once, so it is `congestion(10, 0.8)`
-    // rather than the single-server `1/(1 − 0.8) = 5×` this used to read.
+    // a mean of 16.3ms (a 10ms median under a 100ms p99) holds sixteen
+    // requests at once, so it is `congestion(16, 0.8)` rather than the
+    // single-server `1/(1 − 0.8) = 5×` this used to read.
     //
-    // Its tail is what makes the number 1.273 and not 1.205. A p99/p50 of ten
+    // Its tail is what makes the number 1.127 and not 1.095. A p99/p50 of ten
     // is fatter than exponential — `Cs²` works out to 1.66, above the 1 that
     // `serviceTimeVariability` floors an unmeasured tail at — and the floor is
     // one-sided on purpose, so a fat tail raises congestion on any provenance.
@@ -371,7 +372,9 @@ describe("saturation", () => {
     // which is why it is also the only figure that moved when that function
     // stopped spelling `Z99` as `2.326` and read `toSigma` instead
     // (2026-09-03): 127.255196816606 → 127.2472105654592, six parts per
-    // hundred thousand. scope-simulation-audit §5 item 18.
+    // hundred thousand. scope-simulation-audit §5 item 18. Counting servers
+    // from the mean rather than the median took it from ten to sixteen
+    // (2026-12-08): 127.2472105654592 → 112.68884279555071.
     const shedder: ComponentDefinition = {
       schema: "sdc/component@1",
       id: "service.shedder",
@@ -404,7 +407,7 @@ describe("saturation", () => {
     );
 
     expect(result.nodes.svc?.servedRps).toBeCloseTo(800, 6);
-    expect(result.nodes.svc?.latencyMs).toBeCloseTo(127.2472105654592, 6);
+    expect(result.nodes.svc?.latencyMs).toBeCloseTo(112.68884279555071, 6);
   });
 
   it("gives a bounded queue no throughput of its own", () => {
