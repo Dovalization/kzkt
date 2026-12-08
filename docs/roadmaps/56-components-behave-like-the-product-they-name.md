@@ -1499,7 +1499,19 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.
-- **A row for item 26.**
+- **A row for item 26.** A `shared-store` design of stock components shows it: pools of 2,048 and
+  512 threads on one full store. Two forms are measured, on five seeds each, and neither is a row.
+  The product owner decides.
+  - **Each caller asks 3,000 rps.** The board answers 16% more at `a` and 36% less at `b`. But each
+    caller is then at its own rate, and its own queue is in the latency of the row. In a run of
+    330 s the p50 changes by 1.9 points from seed to seed. The tolerance of the table for the p50
+    is 2 points, and it must hold the largest spread and half a point more. So the row does not
+    fit. A run of 960 s brings the spread to 1.3 points. One run then takes 22 s on the machine
+    of this record, where the test permits 30 s.
+  - **Each caller asks 2,000 rps.** A run of 330 s takes 5 s, and no figure changes by more than
+    1.1 points from seed to seed. `a` is within 1% on the answered rate and on the p50, and 4%
+    high on the p99. `b` answers 21% less. Its p50 is 101% high and its p99 is 93% high, because
+    the board reads its pool as full.
 
 ## Done when
 
