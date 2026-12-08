@@ -112,15 +112,21 @@ const setPair = (high: number, low: number): void => {
 };
 
 /**
- * The relative error the fast paths claim. Each path is worked to about 2^-75, and the margin
- * is what makes a rounding the test accepts certain. A tighter claim sends fewer values to the
- * exact path and risks none.
+ * The relative error the fast paths of `exp` and `log` claim. Each is worked to about 2^-75, and
+ * the margin is what makes a rounding the test accepts certain. A tighter claim sends fewer values
+ * to the exact path and risks none.
  */
 const FAST_PATH_ERROR = powerOfTwo(-70);
 
-/** The double nearest `high + low`, if every value within the claimed error rounds to it. */
-const roundedIfCertain = (high: number, low: number): number | undefined => {
-  const margin = Math.abs(high) * FAST_PATH_ERROR;
+/**
+ * The relative error the fast path of `pow` claims. `log x` errs by about 2^-80, and `y · log x`
+ * multiplies that by up to 745, so the result errs by about 2^-70.3 before `exp` adds its own.
+ */
+const POW_FAST_PATH_ERROR = powerOfTwo(-66);
+
+/** The double nearest `high + low`, if every value within `error` of it, relative, rounds to it. */
+const roundedIfCertain = (high: number, low: number, error: number): number | undefined => {
+  const margin = Math.abs(high) * error;
   return high + (low + margin) === high && high + (low - margin) === high ? high : undefined;
 };
 
@@ -141,16 +147,16 @@ const INVERSE_FACTORIALS = [1 / 6, 1 / 24, 1 / 120, 1 / 720, 1 / 5040, 1 / 40320
  * in three parts, so its error is near 2^-94. `1 + r + r²/2` is a pair, and the terms from `r³`
  * on are one double, whose error is about 2^-80 against a result near 1.
  */
-const expFast = (x: number): number | undefined => {
-  const steps = Math.round(x * STEPS_PER_LN2);
-  const reduced = x - steps * STEP_LN2[0];
+const expPairFast = (high: number, low: number, error: number): number | undefined => {
+  const steps = Math.round(high * STEPS_PER_LN2);
+  const reduced = high - steps * STEP_LN2[0];
   twoProduct(steps, STEP_LN2[1]);
   const middle = pair.high;
   const middleError = pair.low;
   twoSum(reduced, -middle);
   const difference = pair.high;
   const differenceError = pair.low;
-  twoSum(difference, differenceError - middleError - steps * STEP_LN2[2]);
+  twoSum(difference, differenceError - middleError - steps * STEP_LN2[2] + low);
   const r = pair.high;
   const rLow = pair.low;
 
@@ -170,9 +176,11 @@ const expFast = (x: number): number | undefined => {
   const step = EXP2_STEP[steps & 127];
   if (step === undefined) return undefined;
   multiplyIntoPair(step[0], step[1]);
-  const rounded = roundedIfCertain(pair.high, pair.low);
+  const rounded = roundedIfCertain(pair.high, pair.low, error);
   return rounded === undefined ? undefined : rounded * powerOfTwo(steps >> 7);
 };
+
+const expFast = (x: number): number | undefined => expPairFast(x, 0, FAST_PATH_ERROR);
 
 /** e to the power of `x`, correctly rounded. */
 export const exp = (x: number): number => {
@@ -225,7 +233,8 @@ const log1pSmall = (uHigh: number, uLow: number): void => {
  * pair. Where `m` is within 2^-7 of 1 the reciprocal is 1, so a result near zero is `log(1 + u)`
  * alone and keeps its relative precision.
  */
-const logFast = (x: number): number | undefined => {
+/** Leaves `log x` in the pair, or returns false where a table has no entry. */
+const logPair = (x: number): boolean => {
   const isSubnormal = x < MIN_NORMAL;
   const normal = isSubnormal ? x * TWO_TO_54 : x;
   const highWord = readHighWord(normal);
@@ -237,7 +246,7 @@ const logFast = (x: number): number | undefined => {
   const isNearOne = isHigh ? index === 127 : index === 0;
   const reciprocal = RECIPROCAL[index];
   const minusLog = (isHigh ? MINUS_LOG_RECIPROCAL_LESS_LN2 : MINUS_LOG_RECIPROCAL)[index];
-  if (reciprocal === undefined || minusLog === undefined) return undefined;
+  if (reciprocal === undefined || minusLog === undefined) return false;
 
   twoProduct(mantissa, reciprocal);
   twoSum(pair.high - 1, pair.low);
@@ -251,8 +260,11 @@ const logFast = (x: number): number | undefined => {
   fastTwoSum(exponent * LN2_PARTS[0], pair.high + (pair.low + exponent * LN2_PARTS[2]));
   addToPair(isNearOne ? 0 : minusLog[0], isNearOne ? 0 : minusLog[1]);
   addToPair(log1pHigh, log1pLow);
-  return roundedIfCertain(pair.high, pair.low);
+  return true;
 };
+
+const logFast = (x: number): number | undefined =>
+  logPair(x) ? roundedIfCertain(pair.high, pair.low, FAST_PATH_ERROR) : undefined;
 
 /** The natural logarithm of `x`, correctly rounded. */
 export const log = (x: number): number => {
@@ -263,10 +275,76 @@ export const log = (x: number): number => {
   return logFast(x) ?? exactLog(x);
 };
 
+// ── pow ─────────────────────────────────────────────────────────────
+
+const TWO_TO_53 = powerOfTwo(53);
+
+const isOddInteger = (y: number): boolean =>
+  Number.isInteger(y) && Math.abs(y) < TWO_TO_53 && y % 2 !== 0;
+
+/** `|x|^y` for a finite `x` that is not 0 or 1, and a finite `y` that is not 0. */
+const powOfMagnitude = (base: number, y: number): number => {
+  if (!logPair(base)) return exactPow(base, y);
+  const logLow = pair.low;
+  twoProduct(y, pair.high);
+  fastTwoSum(pair.high, pair.low + y * logLow);
+  const exponentHigh = pair.high;
+  if (exponentHigh > EXP_OVERFLOWS_ABOVE) return Infinity;
+  if (exponentHigh < EXP_UNDERFLOWS_BELOW) return 0;
+
+  const isFast = exponentHigh >= EXP_FAST_LOW && exponentHigh <= EXP_FAST_HIGH;
+  const fast = isFast ? expPairFast(exponentHigh, pair.low, POW_FAST_PATH_ERROR) : undefined;
+  return fast ?? exactOrMidpointPower(base, y) ?? exactPow(base, y);
+};
+
+/** The special values of the `**` operator, and a negative `x`. */
+const powOfOther = (x: number, y: number): number => {
+  if (Number.isNaN(y)) return Number.NaN;
+  if (y === 0) return 1;
+  if (Number.isNaN(x)) return Number.NaN;
+
+  const isNegative = x < 0 || Object.is(x, -0);
+  const isOdd = isOddInteger(y);
+  const signed = (magnitude: number): number => (isNegative && isOdd ? -magnitude : magnitude);
+
+  if (x === 0 || x === Infinity || x === -Infinity) {
+    const isLarge = x !== 0;
+    return signed(isLarge === y > 0 ? Infinity : 0);
+  }
+  if (y === Infinity || y === -Infinity) {
+    const magnitude = Math.abs(x);
+    if (magnitude === 1) return Number.NaN;
+    return magnitude > 1 === y > 0 ? Infinity : 0;
+  }
+  if (isNegative && !Number.isInteger(y)) return Number.NaN;
+  if (x === 1 || x === -1) return signed(1);
+
+  return signed(powOfMagnitude(Math.abs(x), y));
+};
+
+/**
+ * `x` to the power of `y`, correctly rounded, with the special values of the `**` operator.
+ * `docs/evidence/scope-correctly-rounded.md` §5 has the design. The common case goes straight to
+ * `powOfMagnitude`: the tests the special values need cost as much as the power itself.
+ */
+export const pow = (x: number, y: number): number =>
+  x > 0 && x < Infinity && x !== 1 && y !== 0 && Number.isFinite(y)
+    ? powOfMagnitude(x, y)
+    : powOfOther(x, y);
+
 // ── The exact path ──────────────────────────────────────────────────
 
-/** Bits after the binary point, tried in turn. The hardest binary64 cases need well under 200. */
-const PRECISIONS = [192, 384, 768, 1536, 3072];
+/** Bits after the binary point at the first attempt. Each attempt after it doubles them. */
+const FIRST_PRECISION = 192;
+
+/**
+ * Attempts before the exact path gives up: 3,072 bits for `exp` and `log`, whose hardest cases in
+ * binary64 are known and need well under 200. Nobody knows the hardest case of `pow`, so it goes
+ * to 24,576 bits, which takes under half a second. A failure there most likely means a midpoint that
+ * `exactOrMidpointPower` missed.
+ */
+const ATTEMPTS = 5;
+const POW_ATTEMPTS = 8;
 
 /**
  * A bound on the error of the exact path, in units of its last bit. The working in `exactExp`
@@ -301,14 +379,17 @@ interface Approximation {
 }
 
 /** The first precision at which every value within the error rounds to one double. */
-const decided = (approximate: (bits: number) => Approximation, attempt = 0): number => {
-  const bits = PRECISIONS[attempt];
-  if (bits === undefined) throw new Error("the exact path did not decide a rounding");
+const decided = (
+  approximate: (bits: number) => Approximation,
+  attempts: number,
+  attempt = 0,
+): number => {
+  if (attempt >= attempts) throw new Error("the exact path did not decide a rounding");
 
-  const { value, shift } = approximate(bits);
+  const { value, shift } = approximate(FIRST_PRECISION << attempt);
   const low = nearestDouble(value - ERROR_UNITS, shift);
   const high = nearestDouble(value + ERROR_UNITS, shift);
-  return Object.is(low, high) ? low : decided(approximate, attempt + 1);
+  return Object.is(low, high) ? low : decided(approximate, attempts, attempt + 1);
 };
 
 /** `x` as an integer times a power of two, both exact. */
@@ -331,12 +412,36 @@ const toFixed = (x: number, bits: number): bigint => {
   return shift >= 0 ? mantissa << BigInt(shift) : mantissa / (1n << BigInt(-shift));
 };
 
+/** One state of a series: the current power, and the integer that divides it or counts the terms. */
+interface SeriesState {
+  power: bigint;
+  odd: bigint;
+}
+
+/**
+ * The sum of a series up to the first power that is zero. A loop rather than recursion: at the
+ * highest precisions a series has thousands of terms, more than the call stack holds.
+ */
+const seriesSum = (
+  first: SeriesState,
+  step: (state: SeriesState) => { term: bigint; next: SeriesState },
+): bigint => {
+  const running = { state: first, sum: 0n };
+  while (running.state.power !== 0n) {
+    const { term, next } = step(running.state);
+    running.sum += term;
+    running.state = next;
+  }
+  return running.sum;
+};
+
 /** `Σ 1 / ((2k + 1) · n^(2k+1))`, which is `atanh(1/n)`, with `bits` bits after the point. */
 const atanhOfInverse = (n: bigint, bits: number): bigint => {
   const one = 1n << BigInt(bits);
-  const terms = (power: bigint, odd: bigint, sum: bigint): bigint =>
-    power === 0n ? sum : terms(power / (n * n), odd + 2n, sum + power / odd);
-  return terms(one / n, 1n, 0n);
+  return seriesSum({ power: one / n, odd: 1n }, ({ power, odd }) => ({
+    term: power / odd,
+    next: { power: power / (n * n), odd: odd + 2n },
+  }));
 };
 
 /** ln 2 = 18 atanh(1/26) − 2 atanh(1/4801) + 8 atanh(1/8749), with 16 guard bits dropped. */
@@ -352,42 +457,149 @@ const ln2Fixed = (bits: number): bigint => {
 /** Squarings after the Taylor series: the series runs on `r / 2^12`, then the result is squared 12 times. */
 const EXP_SQUARINGS = 12;
 
+/** `e^fixed`, where `fixed` has `bits` bits after the point. */
+const expOfFixed = (fixed: bigint, bits: number): Approximation => {
+  const one = 1n << BigInt(bits);
+  const ln2 = ln2Fixed(bits);
+  const steps = fixed / ln2;
+  const reduced = (fixed - steps * ln2) >> BigInt(EXP_SQUARINGS);
+  const small = seriesSum({ power: one, odd: 1n }, ({ power, odd }) => ({
+    term: power,
+    next: { power: (power * reduced) / one / odd, odd: odd + 1n },
+  }));
+  const squared = [...Array(EXP_SQUARINGS).keys()].reduce(
+    (value) => (value * value) >> BigInt(bits),
+    small,
+  );
+  return { value: squared, shift: Number(steps) - bits };
+};
+
 const exactExp = (x: number): number =>
-  decided((bits) => {
-    const one = 1n << BigInt(bits);
-    const fixed = toFixed(x, bits);
-    const ln2 = ln2Fixed(bits);
-    const steps = fixed / ln2;
-    const reduced = (fixed - steps * ln2) >> BigInt(EXP_SQUARINGS);
-    const series = (term: bigint, index: bigint, sum: bigint): bigint =>
-      term === 0n ? sum : series((term * reduced) / one / index, index + 1n, sum + term);
-    const small = series(one, 1n, 0n);
-    const squared = [...Array(EXP_SQUARINGS).keys()].reduce(
-      (value) => (value * value) >> BigInt(bits),
-      small,
-    );
-    return { value: squared, shift: Number(steps) - bits };
-  });
+  decided((bits) => expOfFixed(toFixed(x, bits), bits), ATTEMPTS);
+
+/**
+ * `ln x` for a positive finite `x`, with `bits` bits after the point. It errs by less than 2^12
+ * units of its last bit: `ln2Fixed` by about one unit, times an exponent of at most 1,075.
+ */
+const logFixed = (x: number, bits: number): bigint => {
+  const one = 1n << BigInt(bits);
+  const { mantissa, exponent } = exactParts(x);
+  const length = bitLength(mantissa);
+  const fraction = Number(mantissa) / powerOfTwo(length - 1);
+  const isHigh = fraction >= SQRT2;
+  const scale = exponent + length - 1 + (isHigh ? 1 : 0);
+  const m = (mantissa << BigInt(bits)) >> BigInt(length - 1 + (isHigh ? 1 : 0));
+  const z = ((m - one) << BigInt(bits)) / (m + one);
+  const zSquared = (z * z) >> BigInt(bits);
+  const logM =
+    2n *
+    seriesSum({ power: z, odd: 1n }, ({ power, odd }) => ({
+      term: power / odd,
+      next: { power: (power * zSquared) / one, odd: odd + 2n },
+    }));
+  return BigInt(scale) * ln2Fixed(bits) + logM;
+};
 
 const exactLog = (x: number): number =>
-  decided((bits) => {
-    const one = 1n << BigInt(bits);
-    const { mantissa, exponent } = exactParts(x);
-    const length = bitLength(mantissa);
-    const fraction = Number(mantissa) / powerOfTwo(length - 1);
-    const isHigh = fraction >= SQRT2;
-    const scale = exponent + length - 1 + (isHigh ? 1 : 0);
-    const m = (mantissa << BigInt(bits)) >> BigInt(length - 1 + (isHigh ? 1 : 0));
-    const z = ((m - one) << BigInt(bits)) / (m + one);
-    const zSquared = (z * z) >> BigInt(bits);
-    const terms = (power: bigint, odd: bigint, sum: bigint): bigint =>
-      power === 0n ? sum : terms((power * zSquared) / one, odd + 2n, sum + power / odd);
-    const logM = 2n * terms(z, 1n, 0n);
-    return { value: BigInt(scale) * ln2Fixed(bits) + logM, shift: -bits };
-  });
+  decided((bits) => ({ value: logFixed(x, bits), shift: -bits }), ATTEMPTS);
+
+/** Bits beyond the error of `logFixed`, so that `y · ln x` errs by far less than one unit. */
+const POW_GUARD_BITS = 40;
+
+/** `base^y` as `e^(y · ln base)`, for a result between the overflow and the underflow. */
+const exactPow = (base: number, y: number): number => {
+  const { mantissa, exponent } = exactParts(y);
+  const magnitudeBits = Math.max(0, bitLength(mantissa < 0n ? -mantissa : mantissa) + exponent);
+  return decided((bits) => {
+    const working = bits + magnitudeBits + POW_GUARD_BITS;
+    const product = logFixed(base, working) * mantissa;
+    const shift = exponent - (working - bits);
+    const fixed = shift >= 0 ? product << BigInt(shift) : product >> BigInt(-shift);
+    return expOfFixed(fixed, bits);
+  }, POW_ATTEMPTS);
+};
+
+// ── Exact and midpoint powers ────────────────────────────────────────
+
+/** A positive integer as an odd integer times a power of two. */
+const oddPart = (value: bigint, twos = 0): { odd: bigint; twos: number } =>
+  (value & 1n) === 1n ? { odd: value, twos } : oddPart(value >> 1n, twos + 1);
+
+/** `⌊√value⌋` for a positive integer, by Newton's method from above. */
+const integerSquareRoot = (value: bigint): bigint => {
+  if (value < 2n) return value;
+  const refine = (estimate: bigint): bigint => {
+    const next = (estimate + value / estimate) >> 1n;
+    return next >= estimate ? estimate : refine(next);
+  };
+  return refine(1n << BigInt((bitLength(value) >> 1) + 1));
+};
+
+/** The `2^halvings`th root of `value` where it is an integer. */
+const exactRoot = (value: bigint, halvings: number): bigint | undefined => {
+  if (halvings === 0) return value;
+  const root = integerSquareRoot(value);
+  return root * root === value ? exactRoot(root, halvings - 1) : undefined;
+};
+
+/** A positive `y` whose power of an odd integer can be exact: `n / 2^k`, `n` odd, `k ≤ 5`, `y ≤ 34`. */
+const MAX_ROOT_HALVINGS = 5;
+const MAX_EXACT_EXPONENT = 34;
+/** A midpoint has 54 significant bits. A value with more is neither a double nor a midpoint. */
+const MIDPOINT_BITS = 54;
+/** Beyond these powers of two, the result is infinite or rounds to zero. */
+const POWER_OF_TWO_OVERFLOWS = 1024;
+const POWER_OF_TWO_UNDERFLOWS = -1076;
+
+/** `2^(scale · y)`, rounded once, where `scale · y` is an integer. */
+const powerOfTwoPower = (scale: number, y: number): number | undefined => {
+  const { mantissa, exponent } = exactParts(y);
+  const { odd, twos } = oddPart(mantissa < 0n ? -mantissa : mantissa);
+  const yExponent = exponent + twos;
+  const scaleTwos = scale === 0 ? 0 : oddPart(BigInt(Math.abs(scale))).twos;
+  if (yExponent + scaleTwos < 0) return undefined;
+
+  const signedOdd = mantissa < 0n ? -odd : odd;
+  const total = BigInt(scale) * signedOdd;
+  if (yExponent > 64) return total > 0n ? Infinity : 0;
+  const power = yExponent >= 0 ? total << BigInt(yExponent) : total >> BigInt(-yExponent);
+  if (power >= BigInt(POWER_OF_TWO_OVERFLOWS)) return Infinity;
+  if (power <= BigInt(POWER_OF_TWO_UNDERFLOWS)) return 0;
+  return nearestDouble(1n, Number(power));
+};
+
+/**
+ * `base^y` rounded once, where it is a double or a midpoint between two, and `undefined`
+ * elsewhere. A midpoint never lets the exact path decide, so this runs before it.
+ * `docs/evidence/scope-correctly-rounded.md` §5.2 has the cases.
+ */
+const exactOrMidpointPower = (base: number, y: number): number | undefined => {
+  const { mantissa, exponent } = exactParts(base);
+  const { odd, twos } = oddPart(mantissa);
+  const scale = exponent + twos;
+  if (odd === 1n) return powerOfTwoPower(scale, y);
+  if (y < 0 || y > MAX_EXACT_EXPONENT) return undefined;
+
+  const yParts = exactParts(y);
+  const yOdd = oddPart(yParts.mantissa);
+  const yExponent = yParts.exponent + yOdd.twos;
+  const halvings = Math.max(0, -yExponent);
+  if (halvings > MAX_ROOT_HALVINGS || scale % (1 << halvings) !== 0) return undefined;
+
+  const root = exactRoot(odd, halvings);
+  const count = Number(yExponent >= 0 ? yOdd.odd << BigInt(yExponent) : yOdd.odd);
+  if (root === undefined || (bitLength(root) - 1) * count > MIDPOINT_BITS) return undefined;
+
+  const power = root ** BigInt(count);
+  if (bitLength(power) > MIDPOINT_BITS) return undefined;
+  return nearestDouble(power, (scale / (1 << halvings)) * count);
+};
 
 /** The exact path alone, for the tests that check it against an independent reference. */
-export const exactPathForTests = { exp: exactExp, log: exactLog };
+export const exactPathForTests = { exp: exactExp, log: exactLog, pow: exactPow };
 
 /** The fast path alone: a number, or `undefined` where its rounding test failed. */
 export const fastPathForTests = { exp: expFast, log: logFast };
+
+/** The test for exact and midpoint powers alone. */
+export const exactPowerForTests = exactOrMidpointPower;

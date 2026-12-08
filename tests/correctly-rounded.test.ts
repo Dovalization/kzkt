@@ -1,4 +1,10 @@
-import { exactPathForTests, exp, log } from "kzkt/simulation/solver/correctly-rounded";
+import {
+  exactPathForTests,
+  exactPowerForTests,
+  exp,
+  log,
+  pow,
+} from "kzkt/simulation/solver/correctly-rounded";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -10,6 +16,7 @@ import { z } from "zod";
 const Cases = z.object({
   exp: z.array(z.tuple([z.string(), z.string()])),
   log: z.array(z.tuple([z.string(), z.string()])),
+  pow: z.array(z.tuple([z.string(), z.string(), z.string()])),
 });
 
 const cases = Cases.parse(
@@ -99,5 +106,86 @@ describe("correctly rounded log", () => {
     expect(log(-1)).toBeNaN();
     expect(log(-Infinity)).toBeNaN();
     expect(log(Number.NaN)).toBeNaN();
+  });
+});
+
+describe("correctly rounded pow", () => {
+  const triples = cases.pow.map(([base, exponent, result]) => ({
+    base: fromBits(base),
+    exponent: fromBits(exponent),
+    result: fromBits(result),
+  }));
+
+  it("returns the double nearest x^y for every case, midpoints and signed zeros included", () => {
+    const missed = triples.filter(
+      ({ base, exponent, result }) => !Object.is(pow(base, exponent), result),
+    );
+    expect(missed).toEqual([]);
+  });
+
+  it("returns the same from the exact path alone, wherever it is the path that decides", () => {
+    const decidedByTheExactPath = triples.filter(
+      ({ base, exponent, result }) =>
+        base > 0 &&
+        Number.isFinite(result) &&
+        result !== 0 &&
+        exactPowerForTests(base, exponent) === undefined,
+    );
+    const missed = decidedByTheExactPath.filter(
+      ({ base, exponent, result }) => !Object.is(exactPathForTests.pow(base, exponent), result),
+    );
+    expect(decidedByTheExactPath.length).toBeGreaterThan(1400);
+    expect(missed).toEqual([]);
+  });
+
+  it("agrees with the exact path on 20,000 more inputs", () => {
+    const bases = seeded(20000, (unit) => 10 ** (-3 + 6 * unit));
+    const exponents = seeded(20000, (unit) => -40 + 80 * ((unit * 7919) % 1));
+    const missed = bases.filter(
+      (base, index) =>
+        !Object.is(
+          pow(base, exponents[index] ?? 1),
+          exactPathForTests.pow(base, exponents[index] ?? 1),
+        ),
+    );
+    expect(missed).toEqual([]);
+  });
+
+  it("gives the special values of the ** operator", () => {
+    const specials: [number, number][] = [
+      [Number.NaN, 0],
+      [1, Number.NaN],
+      [1, Infinity],
+      [-1, -Infinity],
+      [Number.NaN, 1],
+      [Infinity, 2],
+      [Infinity, -2],
+      [-Infinity, 3],
+      [-Infinity, 2],
+      [-Infinity, -3],
+      [-Infinity, -2],
+      [0, 3],
+      [0, -3],
+      [-0, 3],
+      [-0, 2],
+      [-0, -3],
+      [-0, -2],
+      [2, Infinity],
+      [0.5, Infinity],
+      [2, -Infinity],
+      [0.5, -Infinity],
+      [-8, 1 / 3],
+      [-2, 2 ** 53],
+      [-2, 3],
+      [-1, 7],
+      [1, 1e308],
+      [1e300, 2],
+      [1e-300, 2],
+      [-1e-300, 3],
+    ];
+    const missed = specials.filter(
+      ([base, exponent]) => !Object.is(pow(base, exponent), base ** exponent),
+    );
+    expect(missed).toEqual([]);
   });
 });

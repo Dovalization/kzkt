@@ -1,7 +1,7 @@
-# Correctly rounded `exp` and `log`, and a design for `pow`
+# Correctly rounded `exp`, `log` and `pow`
 
-**Date:** 2026-12-08. **Status:** `exp` and `log` are built and not wired. `pow` is a design only.
-Their cost is above the limit, and a decision waits (§4).
+**Date:** 2026-12-08. **Status:** `exp`, `log` and `pow` are built and not wired. Their cost is
+above the limit on the bench, and the product owner accepted it on the same day (§4).
 
 `MODEL.md` §8, item 29, decided on correctly rounded `exp`, `log` and `pow`, so that each engine
 gives the same bits. The product owner then chose a design of our own by Ziv's method, and not a
@@ -9,8 +9,8 @@ port. The limit was 10% of a retried solve: above it, the work stops for a decis
 
 ## 1. What is built
 
-`packages/kzkt/src/simulation/solver/correctly-rounded.ts` exports `exp` and `log`. Nothing in the
-solver calls them. They use only the four basic operations, which each engine rounds exactly.
+`packages/kzkt/src/simulation/solver/correctly-rounded.ts` exports `exp`, `log` and `pow`. Nothing in
+the solver calls them. They use only the four basic operations, which each engine rounds exactly.
 
 - **The fast path** computes the result as a pair of doubles, to about 2^-75 relative. Then it makes the rounding test of Ziv's method. If each value inside a margin of 2^-70 rounds to the same double, that double is the result.
 - **The exact path** runs when the test fails. It computes the result in `BigInt` fixed point at
@@ -47,6 +47,7 @@ Apple M3, Node 24.8, the mean of one call over 4,096 inputs:
 | -------- | -------: | ----------------: | ---------------: |
 | `exp`    |   6.1 ns |           34.2 ns |           6.1 µs |
 | `log`    |  10.9 ns |          127.1 ns |           7.5 µs |
+| `pow`    |  16.6 ns |          187.8 ns |                — |
 
 The exact path is rare. In the sweep, `exp` never used it, and `log` used it for 592 inputs in a million. That adds about 4 ns to the mean of `log`.
 
@@ -62,11 +63,9 @@ makes about twelve operations on pairs. Nobody measured that design here.
 
 The limit allows about 23 ns more for each call, on the mean of the two functions.
 
-## 4. Decisions that wait
+## 4. The decision
 
-- **Whether to build the cheaper first stage**, or to accept a cost above 10%, or to stop.
-- **Which design sets the limit.** The bench tree is the worst case, and the corpus pays about
-  nothing. The evidence is below.
+**Accepted on 2026-12-08.** The product owner judged the limit against real designs, which pay about nothing. The bench, where every edge retries, does not set it. A faster correctly rounded implementation gives the same bits by definition. So the cheaper first stage of §3 can replace the fast paths at any time. That change moves no figure. The evidence follows.
 
 **The cost depends on the share of retried edges.** Each retried edge inverts a mixture, and that
 search makes most of the calls. On the retried tree at 251 nodes, every edge is retried:
@@ -87,27 +86,26 @@ version of this section, on the same day, gave the repeats as a remedy.
 
 `testbeds/correctly-rounded/callers.ts` counts the calls by caller.
 
-## 5. A design for `pow`
+## 5. `pow`
 
-No code is written. `pow` needs three things that `exp` and `log` do not.
+`pow` needs three things that `exp` and `log` do not. The design came first, on the same day, and
+the code follows it except where this section says so.
 
-### 5.1 The fast path needs a more accurate `log`
+### 5.1 The fast path needs a wider margin
 
-`pow(x, y)` is `exp(y · log x)`. An error in `log x` is multiplied by `|y · log x|`, which can be
-as large as 745 before the result overflows. So the `log` of `pow` must be accurate to about 2^-80
-relative, and the fast `log` of §1 gives about 2^-75. The product `y · log x` is a pair, and `exp`
-must accept a pair as its input.
+`pow(x, y)` is `exp(y · log x)`. An error in `log x` grows by the factor `|y · log x|`. That factor can be as large as 745 before the result overflows. The fast `log` of §1 errs by about 2^-80 relative, at worst where `x` is near 1. So `y · log x` errs by about 2^-70.3. The design asked for a more
+accurate `log`. The code keeps the same `log` and claims a wider margin, 2^-66, instead. The fast
+path then decides about 99.95% of inputs. `y · log x` is a pair, and `exp` takes a pair as its input.
 
 ### 5.2 Exact and midpoint cases
 
 A midpoint is a value halfway between two adjacent doubles. If `x^y` is a midpoint, each
-approximation of it can fall on either side, and the loop of the exact path never ends. An exact
-case, where `x^y` is a double, does not stop the loop: each approximation rounds to that double.
-But the exact path must not throw on one.
+approximation of it can fall on either side, and the exact path never decides. An exact case,
+where `x^y` is a double, does not stop the exact path: each approximation rounds to that double.
 
 Write `x = m · 2^e`, with `m` an odd integer. The cases below come from the bit length of the
-result. They agree with the bounds of Lauter and Lefèvre (IEEE Transactions on Computers, 2009),
-which a person must check against the paper before the code is written.
+result. They agree with the bounds of Lauter and Lefèvre (IEEE Transactions on Computers, 2009).
+Nobody has checked them against the paper yet.
 
 | Case                                     | When `x^y` can be exact or a midpoint                                    |
 | ---------------------------------------- | ------------------------------------------------------------------------ |
@@ -116,25 +114,47 @@ which a person must check against the paper before the code is written.
 | `y = n / 2^k`, `n` odd, `k ≥ 1`, `m ≥ 3` | `k ≤ 5`, `2^k` divides `e`, and `m` is a perfect `2^k`th power           |
 | `y` negative, `m ≥ 3`                    | never, because `1 / m^n` is not a binary fraction                        |
 
-**The test.** If `y · 32` is an integer and `|y| ≤ 34`, take the exact `2^k`th root of `m` in
-`BigInt`. If the root is exact and its power has 54 bits or fewer, compute `x^y` exactly and round
-it once to the nearest double. The rounding of §1 already does this, and it rounds a subnormal
-result once, to the subnormal grid, and not twice. If the root is not exact, `x^y` is irrational,
-so it is not a midpoint, and the exact path ends.
+**The test**, `exactOrMidpointPower`. For a power of two, it computes `e · y` in `BigInt` and keeps
+it only if it is an integer. Otherwise, if `y · 32` is an integer and `0 < y ≤ 34`, it takes the
+exact `2^k`th root of `m`. If the root is exact and its power has 54 bits or fewer, the test computes
+`x^y` exactly and rounds it once. That rounding is the one of §1, so a subnormal result is rounded
+once, to the subnormal grid. If the root is not exact, `x^y` is irrational, so it is not a midpoint.
 
-The test runs only after the fast path fails its rounding test. The fast path does not pay for it.
+The test runs only after the fast path fails its rounding test, so the fast path does not pay for
+it.
 
-### 5.3 The exact path has no known bound
+### 5.3 The exact path has a limit, but not a known bound
 
-The hardest cases of `exp` and `log` are known from exhaustive searches of each double. They need
-far fewer bits than the 192 of the first precision. No search like that is possible for `pow`,
-because it has two inputs. So nobody knows how many bits the hardest `pow` case needs. The list of
-precisions must then continue without a limit, and not throw at 3,072 bits as it does for `exp`
-and `log`. It still ends, because §5.2 removes each midpoint.
+Exhaustive searches found the hardest cases of `exp` and `log` for each double. These need far fewer bits than the 192 of the first precision. No search like that is possible for `pow`, because it has two inputs. So nobody knows how many bits its hardest case needs. The design said
+that the precisions must continue without a limit. The code stops at 24,576 bits with an error. A series at much higher precision runs for hours, which is worse than an error. A midpoint
+sent to the exact path alone reaches that error in 361 ms.
+
+The first version of the exact path summed each series by recursion. At high precision a series has
+thousands of terms, and the call stack overflowed before the error. The series are loops now.
 
 ### 5.4 The special values follow ECMAScript, not C
 
 `**` in ECMAScript differs from `pow` in C. `1 ** NaN` is `NaN`, where C gives 1. `(-1) ** Infinity`
-is `NaN`, where C gives 1. A negative `x` with an integer `y` takes its sign from the parity of
-`y`, and each `|y|` of 2^53 or more is even. The correctly rounded `pow` must give the ECMAScript
-value for each of these, because the solver uses `**`.
+is `NaN`, where C gives 1. A negative `x` with an integer `y` takes its sign from the parity of `y`,
+and each `|y|` of 2^53 or more is even. The tests compare 29 special inputs with `**`.
+
+The special values cost as much as the power. The first version tested them on each call, and took
+365 ns. Now the common case goes straight to the power, at 188 ns. That case is a positive `x` that is not 1, with a finite `y` that is not 0.
+
+### 5.5 How it is tested
+
+`tests/correctly-rounded.test.ts` holds `pow` to 2,019 cases from `cases.py`. A case with an integer
+`y` is an exact fraction, rounded once. The cases include 19 exact and midpoint powers, among them
+`134217727^2`, `3^34`, `10^23`, `0.5^1075` and `(-2)^-1075`, which rounds to `-0`. The exact path
+alone matches each case that it decides, and the fast path matches the exact path on 20,000 more
+inputs. Two mutations failed the tests: a `log` without its low half, and a margin of 2^-90.
+
+`testbeds/correctly-rounded/pow-sweep.ts` compares 300,000 inputs in five bands, near overflow,
+near underflow and near 1 included. None differed. In the band of the solver's own shapes,
+`q^(1/n)` and `p^k`, 14% of inputs were exact or midpoints.
+
+### 5.6 Outside the solver
+
+The import of OpenTelemetry traces calls `Math.log` and `Math.log1p`
+(`design/otel-import/observed.ts`). An import in the CLI and one in a browser can then write
+different values into a design. That is outside item 29, which is about the solver.
