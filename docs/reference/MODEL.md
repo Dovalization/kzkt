@@ -585,19 +585,19 @@ else. `docs/roadmaps/07-async-latency-semantics.md`. Both receive load, retries 
 
 ## 4. Propagation and the fixed point
 
-| Choice                                                                                         | Reason                                                                                                                                                                  | Where                                     |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| The iterated state is offered load alone; everything else is derived per round                 | keeps the fixed point well-defined and determinism trivial                                                                                                              | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Iterate rather than sweep topologically                                                        | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                          | `graph.ts`                                |
-| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across segments  | a shedder refuses before saturation; choosing which segment to drop is a feature nobody has built                                                                       | `design-index.ts` `servedFraction`        |
-| `queueDepth` is absent from loss                                                               | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue | `design-index.ts`                         |
-| Damping is off (α = 1) until a per-node per-segment sign flip; then 0.5, halving to 0.125      | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5         | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Convergence: relative ε = 1e-4 per node per segment, floor 0.001 rps, on the undamped residual | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                  | `graph.ts` `hasConverged`                 |
-| `MAX_ITERATIONS = 64`                                                                          | depth plus a geometric tail                                                                                                                                             | `graph.ts`                                |
-| A cycle's latency iterates: a re-entry reads last round's downstream terms                     | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                | `walk.ts` `CycleSeed`                     |
-| Latency has its own settle test, only on cycle nodes                                           | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                        | `graph.ts` `latencyHasSettled`            |
-| Not settled at the cap: `alpha < 1` → oscillating; Δ/total > 1% → growing; else unfinished     | damping only engages on a flip, so its presence at the cap is the oscillation record                                                                                    | `graph.ts`                                |
-| An unsettled cycle's final walk is seeded with nothing                                         | seeds at the cap are a multiple of the cap, not an answer                                                                                                               | `graph.ts`                                |
+| Choice                                                                                             | Reason                                                                                                                                                                  | Where                                     |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| The iterated state is offered load alone; everything else is derived per round                     | keeps the fixed point well-defined and determinism trivial                                                                                                              | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Iterate rather than sweep topologically                                                            | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                          | `graph.ts`                                |
+| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across segments      | a shedder refuses before saturation; choosing which segment to drop is a feature nobody has built                                                                       | `design-index.ts` `servedFraction`        |
+| `queueDepth` is absent from loss                                                                   | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue | `design-index.ts`                         |
+| Damping is off (α = 1) until a per-node per-segment sign flip; then 0.5, halving to 0.125          | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5         | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Convergence: relative ε = 1e-4 per node per segment, floor 0.001 rps, on the undamped residual     | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                  | `graph.ts` `hasConverged`                 |
+| `MAX_ITERATIONS = 64`                                                                              | depth plus a geometric tail                                                                                                                                             | `graph.ts`                                |
+| A cycle's latency iterates: a re-entry reads last round's downstream terms                         | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                | `walk.ts` `CycleSeed`                     |
+| Latency has its own settle test, only on cycle nodes                                               | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                        | `graph.ts` `latencyHasSettled`            |
+| Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → growing; else unfinished | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                | `graph.ts`                                |
+| An unsettled cycle's final walk is seeded with nothing                                             | seeds at the cap are a multiple of the cap, not an answer                                                                                                               | `graph.ts`                                |
 
 **"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
 `effectiveRps` a `ceil` step function of offered load, a second non-monotone stage. Fifteen
@@ -614,6 +614,13 @@ What is open is whether it is the ONLY one: nothing rules out a second fixed poi
 oscillation between adjacent `ceil` steps. The fifteen hundred solves stay a mitigation rather
 than a proof; they are now evidence about the narrower claim.
 `docs/evidence/scope-literature-assessment.md` §2a.
+
+**A fixed point does not always exist** _(2026-12-08)_. The paragraph above uses Tarski's theorem,
+which needs a map that does not decrease. Autoscaling breaks that condition. The capacity of a
+node rises with its load, but more capacity gives fewer timeouts and fewer retries. So the load
+that the next round offers can fall where the load passes a step. Item 30 of §8 is a design where
+the map jumps across the diagonal at a step, so no load is a fixed point. The solve reports
+`oscillating` there. A band of rates that narrow can fall between two steps of 0.02.
 
 **A second fixed point exists** _(2026-12-06)_. An App Server calls an SQL Store with 3 attempts
 and a 40 ms timeout. From 1,400 rps to 3,400 rps, the map has a second steady state where each
@@ -893,6 +900,13 @@ signed off, not landed, so all but the last of these are still open.
     bit off. So the correctly rounded `pow` moves 0.1% of `pow` results in each engine. That is the known
     cost of one rule for all three functions. The repair moves each figure in its last
     bits. **It landed on 2026-12-08**, and `pnpm check:engines` finds no difference.
+30. A step of a scaler can leave a design with no steady state — §4. Take an App Server that calls an SQL store. The App Server scales from 2 to 16 replicas, and the store from 1 to 8. Each call has a timeout of 40 ms and 3 attempts. At 2,700 rps, a load of about 2,812 rps on the store adds a second replica. Below
+    that load, timeouts add retries, so the next round offers the store more than its load.
+    Above it, the second replica stops most of the retries, so the next round offers less. No
+    load is then a fixed point. From 2,670 to 2,750 rps the solve runs to its cap of 64 rounds and reports `oscillating`. It shows the figures of the round where it stops. A scaler with no
+    lower threshold to scale in also adds and removes the replica in turn. A scaler with one
+    keeps the second replica. The repair is a decision for the product owner. Found on
+    2026-12-08.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
@@ -902,6 +916,7 @@ signed off, not landed, so all but the last of these are still open.
     `item-26-reach.ts`, beside `full-target.ts`. Item 29 comes from `pnpm check:engines`, and
     `docs/evidence/testbeds/same-figures/math-functions.ts` finds the two functions. The chain
     error of T6 is not here: it errs high at the p99, and §7 states it as a kept assumption.
+    Item 30 comes from `docs/evidence/testbeds/model-trust/autoscale-step.ts`.
 
 ---
 

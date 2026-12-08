@@ -1,0 +1,102 @@
+// A rate where the load map of the solver has no fixed point. Nothing asserts.
+//
+//   pnpm exec tsx docs/evidence/testbeds/model-trust/autoscale-step.ts
+//
+// `api` (2 to 16 replicas) calls `db` (1 to 8 replicas) with 3 attempts and a timeout of 40 ms.
+// The db adds a replica when its load passes a step. Below the step, its timeouts add retries, so
+// the next round offers it more than this round. Above the step, a second replica stops most of
+// the retries, so the next round offers it less. The map then jumps across the diagonal, and no
+// load is a fixed point. `MODEL.md` §8 item 30.
+//
+// Part 1 solves each traffic factor from 0.50 to 0.60 in steps of 0.002 and gives the outcome.
+// Part 2 holds `api` at its settled load, offers the db a load `x`, and gives the load that the
+// next round offers it, `F(x)`, with the nominal rate of the db at `x`.
+import { loadComponentRegistry } from "kzkt/registry/loader";
+import {
+  buildDesignIndex,
+  capacityAt,
+  entryRates,
+  toSegmentIds,
+} from "kzkt/simulation/solver/design-index";
+import { advanceRound } from "kzkt/simulation/solver/graph";
+import { solve } from "kzkt/simulation/solver/solve";
+import { toWriteSegmentIds } from "kzkt/simulation/workload";
+
+import { benchWorkload } from "../../../../tests/bench/designs";
+
+import type { Design } from "kzkt/design/design";
+import type { SegmentRates } from "kzkt/simulation/solver/by-segment";
+
+const components = loadComponentRegistry();
+const design: Design = {
+  schema: "sdc/design@1",
+  title: "An autoscaled chain with retries",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "api", component: "compute.app_server", replicas: 2, autoscale: { maxReplicas: 16 } },
+    { id: "db", component: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
+  ],
+  edges: [
+    { id: "e1", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
+    {
+      id: "e2",
+      from: { node: "api" },
+      to: { node: "db" },
+      mode: "sync",
+      fanout: 1,
+      timeoutMs: 40,
+      retry: { attempts: 3 },
+    },
+  ],
+};
+
+const total = (rates: SegmentRates | undefined): number =>
+  [...(rates?.values() ?? [])].reduce((sum, rate) => sum + rate, 0);
+
+console.log("1. The outcome of the solve at each traffic factor where it does not settle.\n");
+const factors = Array.from({ length: 51 }, (_, index) => 0.5 + index * 0.002);
+const unsettled = factors.flatMap((trafficFactor) => {
+  const result = solve(
+    { design, workload: benchWorkload, registryVersion: "probe", trafficFactor },
+    { components },
+  );
+  return result.outcome === "settled"
+    ? []
+    : [`   ${trafficFactor.toFixed(3)}  ${result.outcome}  ${String(result.iterations)} rounds`];
+});
+console.log(unsettled.length > 0 ? unsettled.join("\n") : "   Each solve settles.");
+console.log(`   ${String(unsettled.length)} of ${String(factors.length)} factors do not settle.`);
+
+const trafficFactor = 0.54;
+const input = { design, workload: benchWorkload, registryVersion: "probe", trafficFactor };
+const index = buildDesignIndex(design, components, toWriteSegmentIds(benchWorkload));
+const entries = entryRates(input, index);
+const segmentIds = toSegmentIds(input);
+const nextRound = (offered: Map<string, SegmentRates>): Map<string, SegmentRates> =>
+  new Map(advanceRound(offered, index, entries, segmentIds, undefined).offered);
+const db = index.nodes.get("db");
+if (!db) throw new Error("no db");
+
+const calm = new Map([...index.nodes.keys()].map((id) => [id, new Map(entries.get(id) ?? [])]));
+const settled = Array.from({ length: 6 }).reduce<Map<string, SegmentRates>>(
+  (offered) => nextRound(offered),
+  calm,
+);
+const dbRates = settled.get("db") ?? new Map<string, number>();
+const dbShares = [...dbRates].map(([segmentId, rate]): [string, number] => [
+  segmentId,
+  rate / total(dbRates),
+]);
+
+console.log(
+  `\n2. The map of the db at ${String(trafficFactor)}×, with api at ${total(settled.get("api")).toFixed(0)} rps.\n`,
+);
+console.log("       x     F(x)  side   nominal rate of the db");
+Array.from({ length: 17 }, (_, index_) => 2700 + index_ * 12.5).forEach((load) => {
+  const trial = new Map(settled);
+  trial.set("db", new Map(dbShares.map(([segmentId, share]) => [segmentId, share * load])));
+  const next = total(nextRound(trial).get("db"));
+  console.log(
+    `   ${load.toFixed(1).padStart(6)} ${next.toFixed(1).padStart(8)}  ${next > load ? "above" : "below"}  ${String(capacityAt(db, load).nominalRps).padStart(6)}`,
+  );
+});
