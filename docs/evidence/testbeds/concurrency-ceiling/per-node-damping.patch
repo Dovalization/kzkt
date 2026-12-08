@@ -1,5 +1,5 @@
 diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
-index 240c1805..bb33e9b3 100644
+index 240c1805..b5116dfd 100644
 --- a/packages/kzkt/src/simulation/solver/graph.ts
 +++ b/packages/kzkt/src/simulation/solver/graph.ts
 @@ -199,8 +199,10 @@ const latencyHasSettled = (
@@ -24,7 +24,7 @@ index 240c1805..bb33e9b3 100644
 - * suspected gap rather than a reproduced one
 - * (scope-simulation-audit P3).
 + * guarantee a fixed point exists. `MODEL.md` §8 item 30 is a design with none,
-+ * and `settleWithFloors` is what the solve does there.
++ * and `settleInPasses` is what the solve does there.
   */
  interface SettleState {
 -  readonly alpha: number;
