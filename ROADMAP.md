@@ -169,7 +169,8 @@ decomposition of phases 19 to 43.
   5. **Phase 56 — components behave like the product they name** (XL). _(**Started 2026-12-06**,
      `docs/roadmaps/56-components-behave-like-the-product-they-name.md`. Step 0 is the record: an
      investigation of the ceiling, and three decisions. The product owner took each
-     recommendation on the same day.)_ Six solver changes
+     recommendation on the same day. **The first pass closed on 2026-12-07.** It found two defects
+     of the ceiling, `MODEL.md` §8 items 24 and 25, and they wait for the second pass.)_ Six solver changes
      in two passes, each with the product owner's sign-off on its numbers. The thread-pool ceiling
      goes first. On 2026-12-06 the product owner added the observations of
      `docs/evidence/scope-model-trust.md` to it:
