@@ -1,0 +1,606 @@
+diff --git a/packages/kzkt/src/simulation/solver/design-index.ts b/packages/kzkt/src/simulation/solver/design-index.ts
+index e83465a4..48d6af5a 100644
+--- a/packages/kzkt/src/simulation/solver/design-index.ts
++++ b/packages/kzkt/src/simulation/solver/design-index.ts
+@@ -8,6 +8,7 @@ import {
+   resolveCapacity,
+   type ResolvedCapacity,
+   scaledReplicas,
++  shortRoomServedShare,
+   toCapacity,
+   writeChargeMultiplier,
+   writeCostMultiplier,
+@@ -298,7 +299,8 @@ const servedFraction = (
+   // Proportional: a node under pressure drops segments evenly rather than
+   // choosing between them. Picking which segment to sacrifice is a real
+   // feature (priority shedding) and a different one.
+-  return chargedOffered > acceptedRps ? acceptedRps / chargedOffered : 1;
++  const shedShare = chargedOffered > acceptedRps ? acceptedRps / chargedOffered : 1;
++  return Math.min(shedShare, shortRoomServedShare(entry.resolved, chargedOffered / effectiveRps));
+ };
+ 
+ /**
+diff --git a/packages/kzkt/src/simulation/solver/node-state.ts b/packages/kzkt/src/simulation/solver/node-state.ts
+index 0c2a6195..a14395d1 100644
+--- a/packages/kzkt/src/simulation/solver/node-state.ts
++++ b/packages/kzkt/src/simulation/solver/node-state.ts
+@@ -151,7 +151,7 @@ export interface SettledNode {
+  * and `replicas` are three bare numbers a caller can transpose (CS015). Only
+  * `inFlightRatio` is derived at the call site, so only it travels alone.
+  */
+-export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState["status"] => {
++export const toStatus = (settled: SettledNode, isPoolBound: boolean): NodeState["status"] => {
+   const { offeredRps, utilisation, resolved } = settled;
+   const { replicas } = settled.node;
+ 
+@@ -194,7 +194,7 @@ export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState
+    * which never shed at any rung on the ladder.
+    * scope-simulation-audit N6.
+    */
+-  if (inFlightRatio >= 1) return "queueing";
++  if (isPoolBound) return "queueing";
+ 
+   return "healthy";
+ };
+@@ -498,7 +498,7 @@ export const toNodeState = (
+     latencyP50BySegment,
+     latencyBySegment,
+   );
+-  const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
++  const isPoolBound = ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6);
+ 
+   return {
+     offeredRps: settled.offeredRps,
+@@ -529,7 +529,7 @@ export const toNodeState = (
+     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
+     errorRate: offeredWeightedFailure(settled, failureBySegment),
+     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
+-    status: toStatus(settled, inFlightRatio),
++    status: toStatus(settled, isPoolBound),
+     // On the archetype, not on the number being non-zero: a cache configured to miss
+     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
+     // reading it can produce.
+diff --git a/packages/kzkt/src/simulation/solver/node.ts b/packages/kzkt/src/simulation/solver/node.ts
+index 0d9a9e55..0e01cb62 100644
+--- a/packages/kzkt/src/simulation/solver/node.ts
++++ b/packages/kzkt/src/simulation/solver/node.ts
+@@ -788,13 +788,192 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
+  * below 1 lives on the registry and a node's params can move `rpsPerReplica`
+  * and `serviceTimeMs` afterwards.
+  */
+-const contendedShare = (capacity: ResolvedCapacity): number => {
++export const contendedShare = (capacity: ResolvedCapacity): number => {
+   const inFlightAtCapacity = (capacity.rpsPerReplica * capacity.serviceTimeMs.p50) / 1000;
+   if (inFlightAtCapacity <= 0) return 1;
+ 
+   return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
+ };
+ 
++/** The most places above the servers at which a full room refuses a share worth counting. */
++const SHORT_ROOM_PLACES = 64;
++
++/**
++ * A node whose threads and queue leave little room above its servers: the
++ * servers at work and the whole room, or `undefined` where the room is long.
++ */
++export const shortRoom = (
++  capacity: ResolvedCapacity,
++): { servers: number; room: number } | undefined => {
++  if (capacity.concurrency <= 0 || capacity.parallelServers <= 0) return undefined;
++  const servers = Math.max(1, Math.min(capacity.concurrency, Math.round(capacity.parallelServers)));
++  const room = capacity.concurrency + capacity.queueDepth;
++  return Number.isFinite(room) && room - servers <= SHORT_ROOM_PLACES
++    ? { servers, room }
++    : undefined;
++};
++
++/** An M/M/c/K queue at `offered` erlangs: the share it refuses and the mean count that waits. */
++const finiteRoomState = (
++  servers: number,
++  room: number,
++  offered: number,
++): { refused: number; waiting: number } => {
++  const TOO_LARGE = 1e250;
++  let weight = 1;
++  let total = 1;
++  let waiting = 0;
++  for (let count = 1; count <= room; count += 1) {
++    weight *= offered / Math.min(count, servers);
++    total += weight;
++    waiting += weight * Math.max(0, count - servers);
++    if (total > TOO_LARGE) {
++      weight /= TOO_LARGE;
++      total /= TOO_LARGE;
++      waiting /= TOO_LARGE;
++    }
++  }
++  return { refused: weight / total, waiting: waiting / total };
++};
++
++/**
++ * The share that a node with little room serves of what it is offered: an
++ * M/M/c/K queue, with its servers at work and its threads and queue as the
++ * room. `1` where the room is long, which refuses nothing below the rate.
++ */
++export const shortRoomServedShare = (capacity: ResolvedCapacity, utilisation: number): number => {
++  const short = shortRoom(capacity);
++  if (!short) return 1;
++  return 1 - finiteRoomState(short.servers, short.room, utilisation * short.servers).refused;
++};
++
++/**
++ * The mean wait for a server over the mean service time, in a node with little
++ * room, at the utilisation of the traffic it serves. The offered load that
++ * serves it is found by halving, because the share refused grows with it.
++ */
++const shortRoomWaitRatio = (
++  short: { servers: number; room: number },
++  servedUtilisation: number,
++): number => {
++  const servedErlangs = servedUtilisation * short.servers;
++  let low = servedErlangs;
++  let high = Math.max(servedErlangs * 2, short.servers * 4);
++  for (let step = 0; step < 40; step += 1) {
++    const middle = (low + high) / 2;
++    const { refused } = finiteRoomState(short.servers, short.room, middle);
++    if (middle * (1 - refused) < servedErlangs) low = middle;
++    else high = middle;
++  }
++  const offered = (low + high) / 2;
++  const { refused, waiting } = finiteRoomState(short.servers, short.room, offered);
++  const servedRate = offered * (1 - refused);
++  return servedRate > 0 ? waiting / servedRate : 0;
++};
++
++/**
++ * The most a thread pool serves, in requests a second: a closed network of
++ * `threads` requests. Each one works on one of `servers` servers for `ownMs`,
++ * and then waits `callMs` on its calls, which no other request slows. The
++ * weight of `n` requests at the servers comes from the weight of `n − 1`, and
++ * the sums are divided down when they grow too large to hold.
++ */
++export const closedPoolRps = (
++  threads: number,
++  servers: number,
++  ownMs: number,
++  callMs: number,
++): number => {
++  if (callMs <= 0) return (Math.min(threads, servers) / ownMs) * 1000;
++  const TOO_LARGE = 1e250;
++  const NEGLIGIBLE = 1e-18;
++  let weight = 1;
++  let total = 1;
++  let busy = 0;
++  for (let atServers = 1; atServers <= threads; atServers += 1) {
++    weight *= ((threads - atServers + 1) * ownMs) / (callMs * Math.min(atServers, servers));
++    total += weight;
++    busy += weight * Math.min(atServers, servers);
++    if (total > TOO_LARGE) {
++      weight /= TOO_LARGE;
++      total /= TOO_LARGE;
++      busy /= TOO_LARGE;
++    }
++    if (atServers > servers && weight < total * NEGLIGIBLE) break;
++  }
++  return (busy / total / ownMs) * 1000;
++};
++
++/** The most threads in a pool where a request can wait for one below the pool's limit. */
++const WIDEST_POOL_WITH_A_WAIT = 1024;
++
++/**
++ * The mean wait in a pool that `arrivalRps` reaches, in milliseconds: for a
++ * thread and then for a server. A flow-equivalent server: with `k` requests in
++ * the pool it serves at `closedPoolRps` for `k` threads, and the requests above
++ * the threads wait in the queue. `0` where the arrivals reach the most the pool
++ * serves with no queue to hold them, which the full branch of the walk answers.
++ */
++export const poolWaitBelowLimitMs = (
++  threads: number,
++  servers: number,
++  ownMs: number,
++  callMs: number,
++  arrivalRps: number,
++  queueDepth: number,
++): number => {
++  if (threads <= 0 || arrivalRps <= 0 || ownMs <= 0) return 0;
++  // Threads well above the most a single queue at the servers would keep busy
++  // never fill, and the wait for a server is then the congestion factor's.
++  const serverLoad = Math.min(0.99, (arrivalRps * ownMs) / 1000 / servers);
++  const busyThreads = (arrivalRps * (ownMs / (1 - serverLoad) + callMs)) / 1000;
++  if (threads > busyThreads + 10 * pow(busyThreads, 0.5) + 10) return 0;
++  // A pool this wide fills only at its limit: the spread of its busy threads is
++  // a small part of it, so below the limit no request waits for a thread.
++  if (threads > WIDEST_POOL_WITH_A_WAIT) return 0;
++  const NEGLIGIBLE = 1e-12;
++  const TOO_LARGE = 1e250;
++  let weight = 1;
++  let total = 1;
++  let present = 0;
++  let isTailNegligible = false;
++  for (let held = 1; held <= threads; held += 1) {
++    const poolRps = closedPoolRps(held, servers, ownMs, callMs);
++    weight *= arrivalRps / poolRps;
++    total += weight;
++    present += held * weight;
++    if (total > TOO_LARGE) {
++      weight /= TOO_LARGE;
++      total /= TOO_LARGE;
++      present /= TOO_LARGE;
++    }
++    if (arrivalRps < poolRps && weight < total * NEGLIGIBLE) {
++      isTailNegligible = true;
++      break;
++    }
++  }
++  let served = arrivalRps;
++  if (!isTailNegligible) {
++    const ratio = arrivalRps / closedPoolRps(threads, servers, ownMs, callMs);
++    if (Number.isFinite(queueDepth)) {
++      let placeWeight = weight;
++      for (let place = 1; place <= queueDepth; place += 1) {
++        placeWeight *= ratio;
++        total += placeWeight;
++        present += (threads + place) * placeWeight;
++      }
++      served = arrivalRps * (1 - placeWeight / total);
++    } else {
++      if (ratio >= 1) return 0;
++      const tail = (weight * ratio) / (1 - ratio);
++      total += tail;
++      present += threads * tail + (weight * ratio) / pow(1 - ratio, 2);
++    }
++  }
++  const responseMs = served > 0 ? (present / total / served) * 1000 : 0;
++  return Math.max(0, responseMs - ownMs - callMs);
++};
++
+ /**
+  * What a node's own service time is multiplied by, once its queue is filling.
+  *
+@@ -821,11 +1000,11 @@ export const nodeCongestion = (
+   utilisation: number,
+   isMeasured: boolean,
+ ): number => {
+-  const inflation = parallelQueueingFactor(
+-    capacity.parallelServers,
+-    utilisation,
+-    serviceTimeVariability(capacity.serviceTimeMs, isMeasured),
+-  );
++  const variability = serviceTimeVariability(capacity.serviceTimeMs, isMeasured);
++  const short = shortRoom(capacity);
++  const inflation = short
++    ? 1 + shortRoomWaitRatio(short, utilisation) * ((POISSON_ARRIVAL_VARIABILITY + variability) / 2)
++    : parallelQueueingFactor(capacity.parallelServers, utilisation, variability);
+ 
+   return 1 + contendedShare(capacity) * (inflation - 1);
+ };
+diff --git a/packages/kzkt/src/simulation/solver/shared-wait.ts b/packages/kzkt/src/simulation/solver/shared-wait.ts
+index 10d01b0a..1bb009ff 100644
+--- a/packages/kzkt/src/simulation/solver/shared-wait.ts
++++ b/packages/kzkt/src/simulation/solver/shared-wait.ts
+@@ -1,7 +1,14 @@
+ import { addSegmentRate, ratesAt, scaledBy, type SegmentRates, totalRate } from "./by-segment";
+ import { STEP_MARGIN } from "./ceiling-search";
+ import { capacityAt, chargedLoad } from "./design-index";
+-import { fullQueueWaitMsIn, meanHolds, type RoundState } from "./walk";
++import { closedPoolRps } from "./node";
++import {
++  fullQueueWaitMsIn,
++  meanHolds,
++  type PoolStation,
++  poolStations,
++  type RoundState,
++} from "./walk";
+ 
+ import type { DesignIndex } from "./design-index";
+ import type { Edge } from "kzkt/design/design";
+@@ -16,15 +23,25 @@ export interface StepCaller {
+   callsPerRequest: number;
+   /** The most it serves with no ceiling of its own. */
+   askRps: number;
++  /** One replica's pool as a closed network, where the node has one. */
++  station?: PoolStation;
+ }
+ 
+ const BISECTION_ROUNDS = 100;
+ 
+-const servedAtWait = (caller: StepCaller, waitMs: number): number =>
+-  Math.min(
+-    caller.askRps,
+-    (caller.threads * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs),
+-  );
++const servedAtWait = (caller: StepCaller, waitMs: number): number => {
++  const { station } = caller;
++  const poolRps = station
++    ? (caller.threads / station.threads) *
++      closedPoolRps(
++        station.threads,
++        station.servers,
++        station.stationMs,
++        station.callMs + caller.callsPerRequest * waitMs,
++      )
++    : (caller.threads * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs);
++  return Math.min(caller.askRps, poolRps);
++};
+ 
+ /**
+  * Each caller's rate where each call to the node they share waits the same
+@@ -162,6 +179,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
+ 
+     const belowStep = heldBelowStep(pass, sharedId);
+     const holds = meanHolds(designIndex, belowStep, callerIds);
++    const stations = poolStations(designIndex, belowStep, callerIds);
+     const loads = callerIds.map((nodeId) => {
+       const servedRates = settled.get(nodeId) ?? new Map<string, number>();
+       return edges
+@@ -179,6 +197,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
+           holdMs: holds[index] ?? 0,
+           callsPerRequest: (loads[index] ?? 0) / servedRps,
+           askRps,
++          ...(stations[index] ? { station: stations[index] } : {}),
+         },
+       ];
+     });
+diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
+index 4544fbc1..3d83fbf4 100644
+--- a/packages/kzkt/src/simulation/solver/walk.ts
++++ b/packages/kzkt/src/simulation/solver/walk.ts
+@@ -13,7 +13,16 @@ import {
+   residualFailure,
+ } from "./edge";
+ import { toMean, TRACKS } from "./lognormal";
+-import { knownCongestion, nodeLatencyMs, poolWaitMs, scaledReplicas } from "./node";
++import {
++  closedPoolRps,
++  contendedShare,
++  knownCongestion,
++  nodeLatencyMs,
++  poolWaitBelowLimitMs,
++  poolWaitMs,
++  scaledReplicas,
++  shortRoom,
++} from "./node";
+ 
+ import type { DesignIndex, DesignIndexEntry } from "./design-index";
+ import type { Edge } from "kzkt/design/design";
+@@ -291,7 +300,9 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
+   // how full the fleet is, and a wall clock on one machine does not run faster
+   // or slower for the copies the other machines apply.
+   const replicasRunning = entry ? scaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
+-  const queueSlots = replicasRunning > 0 ? (entry?.resolved.queueDepth ?? 0) * replicasRunning : 0;
++  const short = entry ? shortRoom(entry.resolved) : undefined;
++  const placesHere = short ? short.room - short.servers : (entry?.resolved.queueDepth ?? 0);
++  const queueSlots = replicasRunning > 0 ? placesHere * replicasRunning : 0;
+   const queuedRatio = entry
+     ? queuedServiceRatioAt(
+         entry,
+@@ -512,48 +523,111 @@ const segmentServiceTime = (
+   (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
+   entry?.resolved.serviceTimeMs;
+ 
+-/**
+- * How long a request holds a thread at this node, on average over the traffic
+- * it serves: its own work and its wait on synchronous calls. A full node's own
+- * work is not inflated, as in `nodeLatencyMs`, and the wait in the queue in
+- * front is never in it.
+- *
+- * Walked from the node itself, so the answer does not depend on which path
+- * reached it.
+- */
+-const meanHoldMs = (
++/** One replica's pool as a closed network: its threads, its servers, its own work and its calls. */
++export interface PoolStation {
++  threads: number;
++  servers: number;
++  stationMs: number;
++  callMs: number;
++  /** The node's own mean work, the contended part and the rest. */
++  ownMs: number;
++}
++
++const holdParts = (
+   round: RoundWalk,
+   nodeId: string,
+   terms: NodeRoundTerms,
+   rates: SegmentRates = ratesAt(round.served, nodeId),
+-): number => {
++): { holdMs: number; effectiveHoldMs: number; station?: PoolStation } => {
+   const { designIndex } = round;
+   const seen = new Set([nodeId]);
+-  const segmentHold = (segmentId: string): number => {
++  const resolved = terms.entry?.resolved;
++  const segmentHold = (segmentId: string): { holdMs: number; bareMs: number; ownMs: number } => {
+     const serviceTime = segmentServiceTime(designIndex, terms.entry, segmentId);
+     const own = (serviceMs: number): number =>
+       terms.isFull ? serviceMs : nodeLatencyMs(serviceMs, terms.congestion, terms.drainMs, false);
+     const { downstreamMs, downstreamP50Ms } = walkDownstream(round, nodeId, segmentId, seen);
++    const p50 = serviceTime?.p50 ?? 0;
++    const p99 = serviceTime?.p99 ?? 0;
+ 
+-    return toMean(
+-      own(serviceTime?.p50 ?? 0) + downstreamP50Ms,
+-      own(serviceTime?.p99 ?? 0) + downstreamMs,
+-    );
++    return {
++      holdMs: toMean(own(p50) + downstreamP50Ms, own(p99) + downstreamMs),
++      bareMs: toMean(p50 + downstreamP50Ms, p99 + downstreamMs),
++      ownMs: toMean(p50, p99),
++    };
+   };
+ 
+   const servedHere = [...rates].filter(([, rate]) => rate > 0);
+   const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
+-  if (servedTotal <= 0) {
+-    const serviceTime = terms.entry?.resolved.serviceTimeMs;
+-    return toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
++  const serviceTime = terms.entry?.resolved.serviceTimeMs;
++  const idleMs = toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
++  const { holdMs, bareMs, ownMs } =
++    servedTotal <= 0
++      ? { holdMs: idleMs, bareMs: idleMs, ownMs: idleMs }
++      : servedHere.reduce(
++          (sum, [segmentId, rate]) => {
++            const segment = segmentHold(segmentId);
++            const share = rate / servedTotal;
++            return {
++              holdMs: sum.holdMs + share * segment.holdMs,
++              bareMs: sum.bareMs + share * segment.bareMs,
++              ownMs: sum.ownMs + share * segment.ownMs,
++            };
++          },
++          { holdMs: 0, bareMs: 0, ownMs: 0 },
++        );
++  if (!resolved || resolved.concurrency <= 0 || resolved.parallelServers <= 0 || ownMs <= 0) {
++    return { holdMs, effectiveHoldMs: holdMs };
+   }
+ 
+-  return (
+-    servedHere.reduce((sum, [segmentId, rate]) => sum + rate * segmentHold(segmentId), 0) /
+-    servedTotal
++  const stationMs = ownMs * contendedShare(resolved);
++  const limitRps = closedPoolRps(
++    resolved.concurrency,
++    Math.max(1, Math.round(resolved.parallelServers)),
++    stationMs,
++    Math.max(0, bareMs - stationMs),
+   );
++  return {
++    holdMs,
++    effectiveHoldMs: (resolved.concurrency / limitRps) * 1000,
++    station: {
++      threads: resolved.concurrency,
++      servers: Math.max(1, Math.round(resolved.parallelServers)),
++      stationMs,
++      callMs: Math.max(0, bareMs - stationMs),
++      ownMs,
++    },
++  };
+ };
+ 
++/**
++ * How long a request holds a thread at this node, on average over the traffic
++ * it serves: its own work and its wait on synchronous calls. A full node's own
++ * work is not inflated, as in `nodeLatencyMs`, and the wait in the queue in
++ * front is never in it.
++ *
++ * Walked from the node itself, so the answer does not depend on which path
++ * reached it.
++ */
++const meanHoldMs = (
++  round: RoundWalk,
++  nodeId: string,
++  terms: NodeRoundTerms,
++  rates?: SegmentRates,
++): number => holdParts(round, nodeId, terms, rates).holdMs;
++
++/**
++ * The hold that a node's pool lets through at its limit: `threads ÷` the most
++ * that its closed network serves, which counts the wait for a server inside
++ * the threads.
++ */
++const effectiveHoldMs = (
++  round: RoundWalk,
++  nodeId: string,
++  terms: NodeRoundTerms,
++  rates?: SegmentRates,
++): number => holdParts(round, nodeId, terms, rates).effectiveHoldMs;
++
+ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
+   const cached = round.poolWaits.get(nodeId);
+   if (cached !== undefined) return cached;
+@@ -562,11 +636,35 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
+   // still being walked. That re-entry reads no pool wait, as a cycle re-entry
+   // reads no downstream term of this round.
+   round.poolWaits.set(nodeId, 0);
+-  const wait = poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
++  const wait = terms.isFull
++    ? poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms))
++    : openThreadWaitMs(round, nodeId, terms);
+   round.poolWaits.set(nodeId, wait);
+   return wait;
+ };
+ 
++/**
++ * The wait for a thread in a pool that is not full, from its closed network:
++ * the closed network's whole wait, less the wait for a server that the
++ * congestion factor already charges to the node's own work.
++ */
++const openThreadWaitMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
++  const resolved = terms.entry?.resolved;
++  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return 0;
++  const { station } = holdParts(round, nodeId, terms);
++  if (!station) return 0;
++  const replicas = terms.threads / resolved.concurrency;
++  const waitMs = poolWaitBelowLimitMs(
++    station.threads,
++    station.servers,
++    station.stationMs,
++    station.callMs,
++    totalRateAt(round.served, nodeId) / replicas,
++    resolved.queueDepth,
++  );
++  return Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
++};
++
+ /**
+  * The load a round is walked at: what each node is offered and serves, which
+  * thread pools bind, and last round's answer for a cycle to re-enter.
+@@ -602,7 +700,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+  */
+ export const meanHoldIn = (designIndex: DesignIndex, state: RoundState, nodeId: string): number => {
+   const round = toRoundWalk(designIndex, state);
+-  return meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId));
++  return effectiveHoldMs(round, nodeId, nodeRoundTerms(round, nodeId));
+ };
+ 
+ /** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
+@@ -616,6 +714,16 @@ export const fullQueueWaitMsIn = (
+   return terms.drainMs + poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
+ };
+ 
++/** The closed network of each of these nodes' pools in one round, all read from one walk. */
++export const poolStations = (
++  designIndex: DesignIndex,
++  state: RoundState,
++  nodeIds: readonly string[],
++): (PoolStation | undefined)[] => {
++  const round = toRoundWalk(designIndex, state);
++  return nodeIds.map((nodeId) => holdParts(round, nodeId, nodeRoundTerms(round, nodeId)).station);
++};
++
+ /** The mean hold of each of these nodes in one round, all read from one walk. */
+ export const meanHolds = (
+   designIndex: DesignIndex,
+@@ -623,7 +731,7 @@ export const meanHolds = (
+   nodeIds: readonly string[],
+ ): number[] => {
+   const round = toRoundWalk(designIndex, state);
+-  return nodeIds.map((nodeId) => meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId)));
++  return nodeIds.map((nodeId) => effectiveHoldMs(round, nodeId, nodeRoundTerms(round, nodeId)));
+ };
+ 
+ /** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
+@@ -673,7 +781,7 @@ export const meanHoldsIn = (
+   return new Map(
+     nodeIds.map((nodeId) => [
+       nodeId,
+-      meanHoldMs(
++      effectiveHoldMs(
+         sharedRound,
+         nodeId,
+         nodeRoundTerms(ownRound, nodeId),
+@@ -711,9 +819,10 @@ function walkNode(
+   const serviceTime = segmentServiceTime(designIndex, entry, segmentId);
+   const serviceP99 = serviceTime?.p99 ?? 0;
+   const serviceP50 = serviceTime?.p50 ?? 0;
+-  const poolWait = isFull ? nodePoolWait(round, nodeId, terms) : 0;
+-  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait);
+-  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait);
++  const poolWait = nodePoolWait(round, nodeId, terms);
++  const threadWait = isFull ? 0 : poolWait;
++  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait) + threadWait;
++  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait) + threadWait;
+ 
+   if (visiting.has(nodeId)) {
+     // The guard still stops the recursion — walking on would not terminate —

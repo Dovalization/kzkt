@@ -1,0 +1,98 @@
+diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
+index 27177229..ca6320c3 100644
+--- a/packages/kzkt/src/simulation/solver/graph.ts
++++ b/packages/kzkt/src/simulation/solver/graph.ts
+@@ -237,6 +237,8 @@ interface SettleState {
+   readonly loadSettledLastRound: boolean;
+   /** Rounds in a row with no sign flip, toward the next time the damping eases. */
+   readonly calmRounds: number;
++  readonly alphaByNode?: ReadonlyMap<string, number>;
++  readonly calmRoundsByNode?: ReadonlyMap<string, number>;
+   /** Whether any round flipped, which is what the cap reads as oscillation. */
+   readonly hasOscillated: boolean;
+   /** The roots of the last round's ceiling searches, where this round's searches start. */
+@@ -264,6 +266,38 @@ const INITIAL_SETTLE_STATE: SettleState = {
+  * detector, and the cap would then misreport it as `unfinished` rather than
+  * `oscillating`.
+  */
++const flippedNodeIds = (
++  previous: ReadonlyMap<string, SegmentRates> | undefined,
++  current: ReadonlyMap<string, SegmentRates>,
++  offered: ReadonlyMap<string, SegmentRates>,
++): Set<string> => {
++  if (previous === undefined) return new Set();
++  const relativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
++    Math.abs(delta) / Math.max(offered.get(nodeId)?.get(segmentId) ?? 0, CONVERGENCE_FLOOR_RPS);
++  const largest = Math.max(
++    0,
++    ...[...current].flatMap(([nodeId, deltas]) =>
++      [...deltas].map(([segmentId, delta]) => relativeDelta(nodeId, segmentId, delta)),
++    ),
++  );
++  const counts = Math.max(RELATIVE_CONVERGENCE_EPSILON, FLIP_SHARE * largest);
++  return new Set(
++    [...current]
++      .filter(([nodeId, deltas]) =>
++        [...deltas].some(([segmentId, delta]) => {
++          const previousValue = previous.get(nodeId)?.get(segmentId) ?? 0;
++          return (
++            relativeDelta(nodeId, segmentId, delta) >= counts &&
++            previousValue !== 0 &&
++            delta !== 0 &&
++            Math.sign(delta) !== Math.sign(previousValue)
++          );
++        }),
++      )
++      .map(([nodeId]) => nodeId),
++  );
++};
++
+ export const isOscillating = (
+   previous: ReadonlyMap<string, SegmentRates> | undefined,
+   current: ReadonlyMap<string, SegmentRates>,
+@@ -604,7 +638,35 @@ const settle = (
+   const alpha = nextAlpha(state.alpha, wasOscillating, state.calmRounds);
+   const calmRounds =
+     wasOscillating || state.calmRounds >= CALM_ROUNDS_TO_EASE ? 0 : state.calmRounds + 1;
+-  const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, segmentIds);
++  const isPerNode = globalThis.process?.env.PER_NODE_ALPHA === "1";
++  const flipped = isPerNode ? flippedNodeIds(state.previousDelta, undampedDelta, offered) : new Set<string>();
++  const alphaByNode = new Map(
++    nodeIds.map((nodeId) => [
++      nodeId,
++      nextAlpha(
++        state.alphaByNode?.get(nodeId) ?? 1,
++        flipped.has(nodeId),
++        state.calmRoundsByNode?.get(nodeId) ?? 0,
++      ),
++    ]),
++  );
++  const calmRoundsByNode = new Map(
++    nodeIds.map((nodeId) => {
++      const calm = state.calmRoundsByNode?.get(nodeId) ?? 0;
++      return [nodeId, flipped.has(nodeId) || calm >= CALM_ROUNDS_TO_EASE ? 0 : calm + 1];
++    }),
++  );
++  const next = isPerNode
++    ? new Map(
++        nodeIds.map((nodeId) => {
++          const nodeAlpha = alphaByNode.get(nodeId) ?? 1;
++          if (nodeAlpha === 1) return [nodeId, undamped.get(nodeId) ?? new Map<string, number>()] as const;
++          return [nodeId, applyDamping(offered, undamped, nodeAlpha, [nodeId], segmentIds).get(nodeId) ?? new Map<string, number>()] as const;
++        }),
++      )
++    : alpha === 1
++      ? undamped
++      : applyDamping(offered, undamped, alpha, nodeIds, segmentIds);
+ 
+   // Converged means the RESIDUAL is small — offered against F(offered), not
+   // against the damped step. See the note on the epsilon above.
+@@ -634,6 +696,8 @@ const settle = (
+         previousFacts: facts,
+         loadSettledLastRound: hasSettledLoad,
+         calmRounds,
++        alphaByNode,
++        calmRoundsByNode,
+         hasOscillated: state.hasOscillated || wasOscillating,
+         previousCeilingSearchRoots: ceilingSearchRoots,
+       });

@@ -1122,12 +1122,156 @@ direction that is not safe. The median count hid that error, because it overstat
 At 90% of the rate, the board refuses with 8 threads for 4 servers, where it refused with 12. With
 a call, it still refuses with 16 threads.
 
+### The third prototype
+
+The third prototype is `docs/evidence/testbeds/concurrency-ceiling/closed-network-prototype.patch`.
+It applies to `main` at `f48c71bf`, and nothing in it is on `main`. It has four parts:
+
+1. **The limit of a pool is a closed network.** A replica has `threads` requests, `servers` for
+   their own work, and a delay for their calls. The ceiling search reads `threads ÷` the limit of
+   that network as the hold. The split of a shared store between its callers reads the same limit.
+2. **A short room refuses as an M/M/c/K queue.** The room is the threads and the queue. The loss
+   and the wait apply only where the places above the servers are 64 or fewer.
+3. **A pool below its limit has a wait for a thread.** A flow-equivalent server gives it. With `k`
+   requests in the pool, it serves at the limit of a closed network of `k` threads. The board adds
+   only the part of that wait that the congestion factor does not already charge.
+4. **`queueing` shows only where the pool is at its limit.**
+
+The meter is not in the prototype. The face reads `utilisation`, and `saturated` and `shedding`
+read it too. So the meter needs a new field, or a new meaning for `utilisation`.
+
+The prototype does not compute the wait for a thread in two cases. One is a pool far from full. The other is a pool of more than 1,024 threads. In a pool that wide, the spread of the busy threads is a small part of
+it. So no request waits for a thread below the limit. Without that cut, one design took 15 s to
+solve, because it holds a realtime server with 50,000 threads.
+
+### What the third prototype measured
+
+The error table, as each figure stands on `main` and with the prototype:
+
+| Design              | Answered       | Errors         | p50               | p99              |
+| ------------------- | -------------- | -------------- | ----------------- | ---------------- |
+| `narrow-pool`       | −5.11 → −0.54  | +4.58 → 0.00   | +15,348% → +10.9% | +4,171% → +10.2% |
+| `short-queue`       | +7.86 → −2.56  | −7.30 → +2.36  | −28.0% → −4.1%    | −13.5% → +14.2%  |
+| `held-threads`      | −5.06 → −0.14  | +4.92 → 0.00   | +4,027% → +90.2%  | +825% → −28.7%   |
+| `held-threads-over` | −11.10 → −1.92 | +10.61 → +1.90 | +14.8% → +4.0%    | +11.5% → +1.3%   |
+| `pool-wait`         | −0.22 → −0.22  | +0.01 → +0.01  | −24.6% → +10.4%   | −1.1% → +11.5%   |
+
+`control-2700` moves its p50 from +0.14% to +1.64%, which is inside the tolerance. No other row
+moves. The shared-store rows needed part 1 in the split between callers. Without it, the p50 of
+`shared-store-wide, a` was 202% high.
+
+The `held-threads` row is near the limit of its pool: 0.8 of the rate, where the limit is 0.838.
+The board adds the mean wait for a thread to the p50 and to the p99. Most requests wait less than
+the mean, so the p50 is high. The p99 of the event simulation varies much near a limit. In
+`held-threads.ts` the board gives 238 ms and 407 ms, and the event simulation gives 125 ms and
+436 ms.
+
+`thread-sweep.ts` with no queue, at 0.9 of the rate, for 4, 5, 6, 8, 12 and 36 threads:
+
+| Figure      | Board                           | Event simulation                |
+| ----------- | ------------------------------- | ------------------------------- |
+| Refused (%) | 27.1, 19.6, 15.0, 9.7, 4.9, 0.3 | 27.2, 18.6, 13.1, 7.4, 3.1, 0.1 |
+| p50 (ms)    | 26, 27, 30, 34, 43, 70          | 26, 28, 30, 36, 44, 56          |
+
+With the queue of 512, 4 threads at 0.75 of the rate refuse nothing. The p50 is 39 ms on the board and 34 ms in the event simulation. The floor on the variability of the service time gives that difference.
+
+In the suite, 17 tests fail. Each one fails where the prototype changes a figure. Five are
+rows of the error table. Three are relations of item 24, and six are pins of the parity test.
+Away from a limit the moves are small. The chain at 1× moves by 0.0005 ms, and a node that sheds moves by 0.06 ms, not more. In the headroom test
+`orders` breaks at 6.25× and no longer at 7×.
+
+The sign-off harness solves 108 designs and rungs. Each one settles. Two first breaks move:
+
+- `home-feed-fan-out-on-read` breaks at 1.25×, as before, but at the Timeline API, `queueing`. On
+  `main` the first break was Recent posts, `shedding`. At 1.5× the Timeline API now refuses 40%,
+  where `main` refused all of it. No row of the event simulation tells which is correct.
+- The retried tree of 51 nodes breaks at 1.75×, where it broke at 2×.
+
+The prototype costs time. The 108 solves take 12.6 s, against 1.8 s on `main`, and the rounds go
+from 363 to 535. Most of the cost is in the retried tree of 251 nodes. Each solve of it takes 19
+rounds, where it took 5, and each round costs twice as much. The wait for a thread gives almost
+all of the increase: without it, the 108 solves take 1.9 s. `pnpm bench` did not run.
+
+### The rounds of the third prototype
+
+A trace of the 251-node retried tree at 4× shows two causes for its 19 rounds. The first is the
+damping. α is one value for the whole solve, so a flip at one node slows each node. In the approach
+the next value of most nodes does not depend on their current value. There a damped step closes only
+the share α of the gap. The second cause is a tail at the write segments of the leaves. Each round
+there moves by about 0.44 of the round before, and the answer moves by 0.17% in 8 rounds.
+
+A floor on the flip test does not help. With a floor of 3 and 10 times the stop threshold, the
+prototype takes 533 and 527 rounds, against 535. The rounds of the retried trees do not change,
+because the flips at the leaves move by 1% to 9% in each round. No outcome changes.
+
+### Damping for each node
+
+`per-node-damping.patch` gives each node its own α, with the flip rule of today. A node at α = 1
+takes the next value with no damping. On the 108 solves of the sign-off harness:
+
+| Solver    | One α for the solve | One α for each node |
+| --------- | ------------------- | ------------------- |
+| Prototype | 535 rounds, 12.2 s  | 462 rounds, 8.8 s   |
+| `main`    | 363 rounds, 1.8 s   | 358 rounds, 1.7 s   |
+
+The 251-node retried tree takes 102 rounds in place of 149, and the 51-node tree 65 in place of 84. Figures move by 3.7 × 10⁻⁵ of their value or less, which is inside the stop rule. No status
+and no outcome changes. The first breaks, the recovery figures and the two steady states of T7 do
+not change. Two shapes that autoscale give the same rounds and figures on 1,552 solves. The
+classifier reads `hasOscillated` and not α, so it does not change.
+
+One of those shapes found item 30 of `MODEL.md` §8. It is on `main` too, so it is not a cost of
+the prototype.
+
+### What the shape of the service time does to the limit
+
+`service-shape.ts` runs the node of `held-threads` with 10 threads past the limit of its pool. The
+answered rate above the limit is the limit:
+
+| Service time       | Cs²  | Limit in the event simulation | Limit of the closed network |
+| ------------------ | ---- | ----------------------------- | --------------------------- |
+| Exponential        | 1    | 0.837 to 0.838                | 0.838                       |
+| Log-normal, CV 0.6 | 0.36 | 0.854 to 0.856                | 0.838                       |
+
+So the closed network is exact for exponential work. The difference of 2% comes from the shape of
+the service time only.
+
+The `held-threads` row of the error table runs one seed. On the six seeds below, its p50 is high
+by 89% to 95% on each one. Its p99 goes from −28.7% to +5.3%, and the seed of the table gives the
+lowest value. So the p99 of that row is noise near a limit, and the p50 is a real error.
+
+### What the product owner decided on the limit
+
+- **The limit of a pool follows the floor on the variability of the service time.** A component
+  with no measured service time has a Cs² of at least 1 in `MODEL.md` §2.1. The closed network then
+  treats its work as exponential, as the congestion factor does. So the two figures agree about each
+  node.
+- **The cost is stated.** On a component with a tight service time, the board reaches the limit of
+  its pool about 2% of the rate before the real node. The headroom, the break and the status move
+  earlier by the same amount. When the prototype lands, `MODEL.md` §1.7 gets a note and §7 gets a
+  row, from `service-shape.ts`.
+- **The error of the p50 is measured against the exponential event simulation.** At 0.8 of the
+  rate the board gives 238 ms. With log-normal work the event simulation gives 125 ms, which is
+  +90%. With exponential work it gives 171 ms, which is +39%. Only the +39% is an error of the model.
+  It comes from the mean wait added to the median. The quantile form of the wait would give about
+  196 ms, which is +15%.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
   stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
   share of the traffic for each segment. No candidate has a p99.
-- **The form of the wait below the limit.**
+- **The form of the wait below the limit.** The flow-equivalent server gives a mean. It adds that
+  mean to each quantile, so the p50 near a limit is high. The quantile form is measured against the
+  exponential event simulation.
+- **The cost of the wait for a thread.** The retried trees take four times as many rounds. The next
+  experiment gives each node its own α, with the flip rule of today. A secant step with α clamped to
+  1 or less comes only if that does not save enough.
+- **A stated bound in place of the cap of 1,024 threads.**
+- **Whether a row near a limit reports the mean of five seeds.** That is a choice of process, apart
+  from the floor.
+- **The meter.** It needs a new field, or a new meaning for `utilisation`.
+- **The loops of the prototype.** The lint refuses them, because the house style wants immutable
+  flow. They change before the prototype lands.
 - **A row for item 26.**
 
 ## Done when
