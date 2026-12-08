@@ -717,10 +717,11 @@ const settle = (
  * `oscillating` with a scaler that rose and then fell. The second pass holds
  * that scaler's most replicas as its floor.
  *
- * One more pass and no more. A scaler can rise and fall because the load above
- * it oscillates for another reason, and a floor does not settle that solve. Its
- * answer is then the first pass, on the declared fleet, so the floor is kept
- * only where it is what settles the solve. `iterations` counts both passes.
+ * One more pass and no more. A scaler can rise and fall on the way to an
+ * oscillation that no step of a fleet causes, and a floor does not settle that
+ * solve (`MODEL.md` §8 item 31). Its answer is then the first pass, on the
+ * declared fleet, so the floor is kept only where it is what settles the solve.
+ * `iterations` counts both passes.
  */
 const settleWithFloors = (
   declaredIndex: DesignIndex,

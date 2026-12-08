@@ -1171,10 +1171,10 @@ describe("a fleet that answers the traffic", () => {
 
   it("solves once more and no more where a floor does not settle the solve", () => {
     /*
-     * `checkout.fan-out` with `orders` at 16 replicas oscillates at 7.25× for
-     * a reason that is not a scaler, and a fleet rises and falls with it. A
-     * floor does not settle that solve, so it stops after the one more pass.
-     * Before the cap it went on to a third.
+     * `checkout.fan-out` with `orders` at 16 replicas oscillates at 7.25×, and
+     * a fleet rises and falls on the way. A floor does not settle that solve,
+     * so it stops after the one more pass. Before the cap it went on to a
+     * third. MODEL.md §8 item 31.
      */
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");

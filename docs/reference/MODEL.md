@@ -904,7 +904,20 @@ signed off, not landed, so all but the last of these are still open.
     Above it, the second replica stops most of the retries, so the next round offers less. No
     load is then a fixed point. From about 2,670 to 2,750 rps the solve ran to its cap of 64 rounds and reported `oscillating`. It showed the figures of the round where it stopped. A scaler with no
     lower threshold to scale in also adds and removes the replica in turn. A scaler with one
-    keeps the second replica. Found on 2026-12-08. **Decided on 2026-12-08:** the solve keeps the larger fleet, as a scaler with a lower threshold does. A solve that ends `oscillating` with a scaler that rose and then fell solves once more from where it stopped. The most replicas of that scaler are then its floor. The floor stays only if that pass settles. Only a solve that does not settle can change. **It landed on 2026-12-08.** The design settles with the store healthy on two replicas. A sweep at three timeouts from 0.3× to 4× settles all 58 solves that ended `oscillating`. Three solves still end `unfinished`: the load climbs slowly, with no step. A solve that oscillates for a different cause takes one pass of 64 rounds more and keeps its figures.
+    keeps the second replica. Found on 2026-12-08. **Decided on 2026-12-08:** the solve keeps the larger fleet, as a scaler with a lower threshold does. A solve that ends `oscillating` with a scaler that rose and then fell solves once more from where it stopped. The most replicas of that scaler are then its floor. The floor stays only if that pass settles. Only a solve that does not settle can change. **It landed on 2026-12-08.** The design settles with the store healthy on two replicas. A sweep at three timeouts from 0.3× to 4× settles all 58 solves that ended `oscillating`. Three solves still end `unfinished`: the load climbs slowly, with no step. A solve that oscillates for a different cause takes one pass of 64 rounds more and keeps its figures. Item 31 is one.
+31. A node with a scaler can leave a design with no steady state while its fleet stays — §4. Take
+    `checkout.fan-out` with `orders` at 16 replicas, which is one edit of the starter. From 6.25×
+    to 8× the solve ends `oscillating`, at 7 of 20 traffic levels. At 6.75×, no fleet changes its
+    size after the third round. The load of the ledger then moves between about 5,150 and 6,800 rps
+    from one round to the next, with the damping at its floor. At some levels the solve stops with
+    `orders` healthy, and at others with its pool full. With no scaler on `orders`, at the same 16 replicas, each
+    level settles. With no scaler on the edge or on the mailer, the 7 levels stay. So the scaler of
+    `orders` is necessary, although its fleet stays at 16. Where the scaler changes the map is
+    not known. `ceiling.ts` treats a node with a scaler differently in two places. The larger fleet
+    of item 30 does not settle these levels. The headroom reads the break of each node from its
+    status at each level, and it does not read the outcome of the solve. So in this design `orders`
+    breaks at 6.75× or at 7×, by the round where the solve stops. The first break is the ledger at
+    4.25×, from a solve that settles. The starter settles at each level. Found on 2026-12-08.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
@@ -913,8 +926,8 @@ signed off, not landed, so all but the last of these are still open.
     `docs/evidence/testbeds/timeout-behind-a-cache.ts`. The reach of item 26 comes from
     `item-26-reach.ts`, beside `full-target.ts`. Item 29 comes from `pnpm check:engines`, and
     `docs/evidence/testbeds/same-figures/math-functions.ts` finds the two functions. The chain
-    error of T6 is not here: it errs high at the p99, and §7 states it as a kept assumption.
-    Item 30 comes from `docs/evidence/testbeds/model-trust/autoscale-step.ts`.
+    error of T6 is not here: it errs high at the p99, and §7 states it as a kept assumption. Item 30 comes from `docs/evidence/testbeds/model-trust/autoscale-step.ts`, and item 31 comes
+    from `pool-on-a-scaler.ts` in the same folder.
 
 ---
 
