@@ -844,7 +844,12 @@ signed off, not landed, so all but the last of these are still open.
     holds 54 requests and serves 200 rps. At 225 rps, the board refuses 2.0% at the caller,
     with a p50 of 576 ms. The event simulation refuses nothing there, with a p50 of 268 ms.
     With each refused call at its real hold, the caller needs 60 of its 64 threads. At 300 rps the
-    board refuses 26.5%, and the p50 is 576 ms against 285 ms. Found on 2026-12-07. Open.
+    board refuses 26.5%, and the p50 is 576 ms against 285 ms. It is common in the shipped designs.
+    An estimate from the board's own terms gives its reach. It alone makes a caller refuse in four
+    of the six starters and in all four designs of the product audit. The estimate finds no case
+    below 3× traffic, and it cannot judge a caller that fans out. The caller is nearly always a
+    gateway in front of a full service. On the synchronous path of `ingest.write-path` at 3×, the
+    board refuses 3.1% at the gateway and the event simulation none. Found on 2026-12-07. Open.
 27. A timeout behind a cache fires too little — §3.5. The wait of a cache has two modes, the hits
     and the misses. The walk carries one p50 and one p99, and reads the timeout rate from one
     log-normal through the two. Take a CDN with a hit rate of 0.9, in front of an origin at 200%
@@ -864,8 +869,9 @@ signed off, not landed, so all but the last of these are still open.
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
     `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. Items 26 and 28 come from
     `full-target.ts` and `pool-wait.ts` in the same folder, and item 27 comes from
-    `docs/evidence/testbeds/timeout-behind-a-cache.ts`. The chain error of T6 is not here: it errs
-    high at the p99, and §7 states it as a kept assumption.
+    `docs/evidence/testbeds/timeout-behind-a-cache.ts`. The reach of item 26 comes from
+    `item-26-reach.ts`, beside `full-target.ts`. The chain error of T6 is not here: it errs high at
+    the p99, and §7 states it as a kept assumption.
 
 ---
 
