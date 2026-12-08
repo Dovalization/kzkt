@@ -1366,7 +1366,7 @@ threads. The search closes at 8,886 rps, where the hold is 187 ms. The pass read
 loads of the round. With the limit, it gets 116 ms in one round and 214 ms in the next. So it
 gives 14,389 rps and 7,791 rps in turn.
 
-This step measured three changes to `main`, and none is on `main`. In the first, the pass reads
+This step measured three changes to `main`. In the first, the pass reads
 each hold at the loads that the rates of the search send. Each of the 69 solves still does not
 settle.
 
@@ -1390,18 +1390,33 @@ says which figures are right. Five designs of the `shared-store` regime, with po
 queue of the store, ran in the event simulation for one seed each. `main` and the wide form agree
 within 1% on each figure there.
 
+One of the five has pools of 2,048 and 512 threads, and each caller asks 3,000 rps. The board
+answers 1,189 rps and 664 rps, in each form and on the prototype of the pool limit. The event
+simulation answers 1,027 rps and 1,030 rps. That is item 26: the hold of the narrow pool counts
+each refused call at the wait of the full queue.
+
 With the narrow form, 68 of the 69 settle, in 78 rounds or in 142 to 145. Each has the figures
 that the wide form gives it. With the edge at 8 replicas, `orders` serves 6,994 rps at 21×, 7,050
 rps from 21.25× to 22.75×, and 7,206 rps at 23×. With `orders` at 8 replicas it serves 5,649 rps at
 4.75×, which is 1.3% above its rate at 5×. The solve that stays has the ledger at 16 replicas at
 4.25×. It ends `unfinished`, so it gets no pass more, and its cause is not known.
 
-The test that fails with the narrow form is `solves once more and no more where a floor does not
-settle the solve`. Its design is the edge at 4 replicas at 22×, which now settles in 142 rounds.
-The suite has no other design that oscillates after each pass. On the prototype of the pool limit,
-the narrow form gives the same result: 68 solves settle, and no settled solve moves.
-`full-node-last-pass.patch` in `docs/evidence/testbeds/model-trust/` is the narrow form, and it
-applies to `main`.
+The test that failed with the narrow form was `solves once more and no more where a floor does
+not settle the solve`. Its design is the edge at 4 replicas at 22×, which settles in 142 rounds
+with the narrow form. On the prototype of the pool limit, the narrow form gave the same result:
+68 solves settle, and no settled solve moves.
+
+**The product owner decided on the narrow form on 2026-12-08, and it is on `main`.** The landed
+form has one part more. The same-figures snapshot has six solves of the retried tree of 13 that
+oscillate for a different cause. With the narrow form each took the last pass for no change, in
+128 rounds where `main` took 64. So each round now reports if a full node that callers share held
+one of them back. The last pass runs only where a round of the first pass did.
+
+With that part, the snapshot gives the figures and the rounds of `main` to the last bit. The sweep
+gives the dump of the narrow form, byte for byte. The sign-off harness does not move, and the
+suite passes. The test above now checks the last pass on its design. A second test checks `orders`
+at 8 replicas at 4.75×, where no fleet moves. No design of the suite oscillates after each pass,
+so no test checks the limit of three passes.
 
 ### What the shape of the service time does to the limit
 
@@ -1468,10 +1483,11 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
 - **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
   each node is in the prototype and saves 14% of the rounds, which is not enough. The next
   experiment is a secant step with α clamped to 1 or less.
-- **Item 32 of `MODEL.md` §8.** The pass that shares a full store between its callers leaves 69
-  solves of the sweep with no steady state. Two repairs are measured. The narrow form settles 68
-  of them and moves no settled solve. The wide form moves 2,914 settled solves, and no row of the
-  event simulation says which figures at a full shared node are right. The product owner decides.
+- **The wide form of item 32.** The narrow form is on `main`. The wide form moves 2,914 settled
+  solves, and a full shared node carries item 26 with it and with none. The question comes back
+  when the hold of item 26 is repaired.
+- **The solve of the sweep that ends `unfinished`.** It has the ledger at 16 replicas at 4.25×,
+  and its cause is not known.
 - **A test of the wait at the limit of a pool.** The prototype has no test that the wait for a
   thread is finite at each arrival rate, and that it is 0 at the limit. It gets one before it
   lands. The sign-off of the prototype takes the sweep and `starter-levels.ts` too.

@@ -1,4 +1,5 @@
-// The designs of the sweep that do not settle, and what each one needs. Nothing asserts.
+// The designs of the sweep that did not settle before item 32 landed, and what each one needs.
+// Nothing asserts.
 //
 //   pnpm exec tsx docs/evidence/testbeds/model-trust/shared-store-step.ts
 //
@@ -7,6 +8,9 @@
 //
 // Part 1 changes one more part of each design. Each line gives how many levels do not settle,
 // then the outcome and the rounds of each level: `s` settled, `o` oscillating, `u` unfinished.
+// Since the last pass of item 32 landed, each design settles as it is. A level with more than 64
+// rounds took a pass more: 78 rounds is the last pass, and 142 to 145 is the pass with the floors
+// of item 30 and then the last pass. One level of the ledger at 16 stays `unfinished`.
 // Part 2 takes the edge at 4 replicas at 22×, with no retry and no scaler on the mailer. It
 // walks rounds with no damping. For each round it gives the load of `records`, the rate where
 // the search of `orders` closes, and the ceiling that the round gives `orders` after the pass
