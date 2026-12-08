@@ -10,6 +10,12 @@ summary: >-
   at EVERY hop, so a five-hop chain pays the tax five times, and the sum is a
   number nobody estimates correctly from the per-hop figure.
 
+products:
+  - Envoy
+  - Istio
+  - Linkerd
+  - Consul Connect
+
 caveats:
   - Does NOT come for free at scale — one is nothing, and one per hop of a deep
     chain is a latency budget you did not plan for

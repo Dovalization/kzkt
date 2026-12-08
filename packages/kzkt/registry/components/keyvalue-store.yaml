@@ -8,6 +8,12 @@ summary: >-
   carts, counters, locks, rate limits. Same engine as the cache; a different
   job, because nothing sits behind it to be authoritative.
 
+products:
+  - Redis
+  - Valkey
+  - KeyDB
+  - Dragonfly
+
 caveats:
   - Does NOT absorb reads the way a cache does — there is no hit rate, because there is no miss to forward
   - Does NOT model durability, so "this data exists only here" is a fact about your design the board cannot show you

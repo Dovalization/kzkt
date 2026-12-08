@@ -9,6 +9,15 @@ summary: >-
   and writes do not: every replica applies every write, and the fleet sustains
   one machine's worth of them however large it grows.
 
+products:
+  - PostgreSQL
+  - MySQL
+  - Aurora
+  - SQL Server
+  - Oracle
+  - MariaDB
+  - Cloud SQL
+
 caveats:
   - Does NOT serve more writes when you add replicas — they all apply the same write; only reads spread
   - Does NOT shard across machines — scaling writes further means a bigger box,

@@ -467,6 +467,12 @@ export const componentDefBase = SchemaFileBase.extend({
    */
   caveats: z.array(z.string()).optional(),
 
+  /**
+   * The products this component stands for, by the names a team uses at work. The palette
+   * matches them, so a search for "Postgres" finds the SQL Store (A41).
+   */
+  products: z.array(z.string()).optional(),
+
   icon: z.string().optional(),
 
   /**

@@ -30,7 +30,6 @@ test("D1.2: a new design has a client and a workload before anything is set", as
 });
 
 test("D1.3: the palette finds a component by the name of a product", async ({ page }) => {
-  test.fail(true, "A41: the palette finds no component by the name of a product");
   await newDesign(page, "Journey D1.3");
 
   await page.locator(".board canvas").click({ button: "right", position: { x: 200, y: 200 } });
@@ -38,4 +37,5 @@ test("D1.3: the palette finds a component by the name of a product", async ({ pa
   await page.getByPlaceholder(/^Search/).fill("Postgres");
 
   await expect(page.getByRole("option").first()).toBeVisible({ timeout: 3_000 });
+  await expect(page.getByRole("option", { name: "SQL Store" })).toContainText("PostgreSQL");
 });

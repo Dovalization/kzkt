@@ -9,6 +9,13 @@ summary: >-
   — hits are served locally, misses continue on — positioned at the front of
   the whole system rather than in front of a single datastore.
 
+products:
+  - CloudFront
+  - Cloudflare
+  - Fastly
+  - Akamai
+  - Azure Front Door
+
 caveats:
   - Does NOT help writes or personalized, per-request responses — anything
     that varies by caller bypasses the cache and reaches origin every time

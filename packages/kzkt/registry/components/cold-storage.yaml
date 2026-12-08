@@ -10,6 +10,11 @@ summary: >-
   behind something that can wait. Put it in front of a person and the page never
   finishes loading.
 
+products:
+  - S3 Glacier
+  - Azure Archive Storage
+  - Google Cloud Archive Storage
+
 caveats:
   - Does NOT answer in milliseconds, or in seconds — a restore takes
     MINUTES, and the cheaper retrieval tiers take hours

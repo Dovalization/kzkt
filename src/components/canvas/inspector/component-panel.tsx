@@ -45,12 +45,16 @@ interface SoftTierProps {
 
 export function ComponentPanel({ component }: ComponentPanelProps) {
   const { capacity } = component;
+  const productList = component.products === undefined ? undefined : component.products.join(", ");
 
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
         <h2 className="text-base">{component.name}</h2>
         <p className="text-sm text-muted-foreground">{component.category}</p>
+        {productList !== undefined && (
+          <p className="text-sm text-muted-foreground-subtle">Stands for {productList}</p>
+        )}
       </header>
 
       <Separator />

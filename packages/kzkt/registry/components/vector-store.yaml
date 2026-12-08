@@ -9,6 +9,13 @@ summary: >-
   the query itself is a graph or cluster walk, not a key lookup — heavier
   and more variable per call than either existing datastore component pays.
 
+products:
+  - Pinecone
+  - pgvector
+  - Weaviate
+  - Milvus
+  - Qdrant
+
 caveats:
   - Does NOT give exact results — approximate nearest-neighbor search trades
     recall for speed by design, not by accident

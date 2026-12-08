@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
+import { defaultFilter } from "cmdk";
 import { edgeById, nodeById } from "kzkt/design/lookup";
 import { Star } from "lucide-react";
 
@@ -133,6 +134,31 @@ const sourceComponent = (
 const rowValue = (component: ComponentDefinition): string =>
   `${component.name} ${component.category}`;
 
+/**
+ * The product a search found this component by, when its name did not. A row that answers
+ * "Postgres" with "SQL Store" has to say why, or it reads as a wrong match (A41).
+ */
+const matchedProduct = (component: ComponentDefinition, search: string): string | undefined => {
+  const query = search.trim().toLowerCase();
+  if (query === "" || component.name.toLowerCase().includes(query)) return undefined;
+  return component.products?.find((product) => product.toLowerCase().includes(query));
+};
+
+/** Below a close match on the name, so "Redis" still lists Cache above a looser name match. */
+const PRODUCT_MATCH_SCORE = 0.5;
+
+/**
+ * `cmdk`'s own fuzzy score on the name and the category, and a product only by substring.
+ * The default filter reads keywords as a loose subsequence too, and across nineteen lists of
+ * products that matched "queue" to the Worker through "BullMQ … Temporal worker … consumer".
+ */
+const paletteFilter = (value: string, search: string, keywords?: string[]): number => {
+  const query = search.trim().toLowerCase();
+  const isProductMatch =
+    query !== "" && (keywords ?? []).some((keyword) => keyword.toLowerCase().includes(query));
+  return Math.max(defaultFilter(value, search), isProductMatch ? PRODUCT_MATCH_SCORE : 0);
+};
+
 /** Registry order within a category, categories in first-seen order. */
 const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]][] => {
   const grouped = new Map<string, ComponentDefinition[]>();
@@ -213,6 +239,9 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   // Keyed by the `value` each row hands `cmdk`, which is what the brief reads
   // the highlight back as — one spelling, written once.
   const byValue = new Map(all.map((component) => [rowValue(component), component]));
+  const matchedProducts = new Map(
+    all.map((component) => [component.id, matchedProduct(component, search)]),
+  );
 
   /*
    * Opened FROM a port, the list answers a narrower question.
@@ -448,6 +477,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       // `loop` so the arrow keys wrap rather than stopping dead at either end
       // of a short filtered list.
       loop
+      filter={paletteFilter}
       // The field's accessible name, and it has to come from here: `cmdk`
       // points the input's `aria-labelledby` at a hidden label it renders from
       // this prop, and an `aria-label` on the input loses to it — silently,
@@ -531,6 +561,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                 <CommandItem
                   key={`${heading}:${component.id}`}
                   value={rowValue(component)}
+                  keywords={component.products ?? []}
                   // What Q reads back off the row under the pointer.
                   data-component={component.id}
                   // What the star says visually. A screen reader gets it here
@@ -542,7 +573,15 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                     carry(component);
                   }}
                 >
-                  <span className="min-w-0 flex-1 truncate">{component.name}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {component.name}
+                    {matchedProducts.get(component.id) !== undefined && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {matchedProducts.get(component.id)}
+                      </span>
+                    )}
+                  </span>
 
                   {/*
                   A MARK, never a control — an `<svg>` inside a `role="option"`

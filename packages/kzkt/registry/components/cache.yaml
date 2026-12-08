@@ -7,6 +7,13 @@ summary: >-
   In-memory key-value cache in front of a datastore. Absorbs reads at the hit
   rate; only misses reach whatever sits behind it.
 
+products:
+  - Redis
+  - Valkey
+  - Memcached
+  - ElastiCache
+  - Memorystore
+
 caveats:
   - Does NOT help writes — every write still reaches the datastore behind it
   - Does NOT guarantee consistency with the datastore; a stale hit is a hit

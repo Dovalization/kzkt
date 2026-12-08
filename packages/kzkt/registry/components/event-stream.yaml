@@ -8,6 +8,13 @@ summary: >-
   reading does not remove — so a slow consumer falls behind rather than holding
   anyone else up, and adding a second reader costs the writers nothing.
 
+products:
+  - Kafka
+  - Kinesis
+  - Redpanda
+  - Pulsar
+  - Azure Event Hubs
+
 caveats:
   - Does NOT remove on read — a slow consumer builds lag, it does not block the others
   - Does NOT reorder across partitions; ordering is per key, and only per key

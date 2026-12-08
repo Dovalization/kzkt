@@ -10,6 +10,13 @@ summary: >-
   than per machine, and it refuses rather than queues: there is no backlog to
   drain, only a slow-down response the caller has to handle.
 
+products:
+  - Amazon S3
+  - Google Cloud Storage
+  - Azure Blob Storage
+  - MinIO
+  - Cloudflare R2
+
 caveats:
   - Does NOT queue — a request past the ceiling is refused immediately, so a
     burst that a database would absorb in a backlog arrives here as errors

@@ -8,6 +8,16 @@ summary: >-
   and queues behind whatever it calls. Most of what saturates in a first design
   saturates here or behind here.
 
+products:
+  - Kubernetes Deployment
+  - Amazon ECS
+  - Cloud Run
+  - Express
+  - Spring Boot
+  - Django
+  - Rails
+  - FastAPI
+
 caveats:
   - Does NOT hold state between requests — scaling out is a replica count, not a migration
   - Does NOT absorb downstream latency; it inherits it and queues

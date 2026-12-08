@@ -7,6 +7,15 @@ summary: >-
   Sharded key-value or document store. Capacity scales with shard count until
   the keys stop cooperating — which is what keySkew exists to make visible.
 
+products:
+  - DynamoDB
+  - Cassandra
+  - MongoDB
+  - ScyllaDB
+  - Couchbase
+  - Firestore
+  - Cosmos DB
+
 caveats:
   - Does NOT get faster by adding replicas when one partition is hot
   - Does NOT give you cross-shard transactions

@@ -150,6 +150,22 @@ export const Searched: Story = {
   },
 };
 
+/** A product finds the component that stands for it, and the row names the product (A41). */
+export const SearchedByProduct: Story = {
+  play: async ({ userEvent }) => {
+    clearStarred();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: "Search components" }),
+      "Postgres",
+    );
+    const sqlStore = screen.getByRole("option", { name: "SQL Store" });
+    await expect(sqlStore).toBeVisible();
+    await expect(sqlStore).toHaveTextContent("SQL Store · PostgreSQL");
+    await expect(screen.queryByRole("option", { name: "App Server" })).toBeNull();
+  },
+};
+
 /**
  * Enter ARMS placement. Nothing is written to the document yet.
  *

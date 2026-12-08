@@ -9,6 +9,13 @@ summary: >-
   call behind it now waits on one more machine, and its own failure takes
   everything behind it with it.
 
+products:
+  - Elastic Load Balancing
+  - NGINX
+  - HAProxy
+  - Envoy
+  - Google Cloud Load Balancing
+
 caveats:
   - Does NOT add capacity — it distributes load, it does not serve it
   - Does NOT fix an overloaded pool; it spreads the same traffic over the same replicas

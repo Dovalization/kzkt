@@ -10,6 +10,12 @@ summary: >-
   subscriber onto a publisher makes a fifth copy of its whole load, and the
   publisher's own numbers never move.
 
+products:
+  - Amazon SNS
+  - Google Pub/Sub
+  - NATS
+  - EventBridge
+
 caveats:
   - Does NOT retain — a subscriber added tomorrow gets nothing that was
     published today, which is the whole difference from stream.log

@@ -8,6 +8,13 @@ summary: >-
   app server, not just relabeled — nothing external calls it directly, so it
   can never be an entry point, only ever a consumer.
 
+products:
+  - Celery
+  - Sidekiq
+  - BullMQ
+  - Temporal worker
+  - Kafka consumer
+
 caveats:
   - Does NOT accept client-facing requests — it has no route in from
     outside; everything it does starts from a queue or a stream

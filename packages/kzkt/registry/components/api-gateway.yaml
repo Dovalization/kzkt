@@ -9,6 +9,13 @@ summary: >-
   never pays. Still a proxy: it forwards, it adds a hop, and its own failure
   takes everything behind it with it.
 
+products:
+  - Amazon API Gateway
+  - Kong
+  - Apigee
+  - Azure API Management
+  - Tyk
+
 caveats:
   - Does NOT replace application-level authorization — it checks that a
     caller is who they say they are, not what they are allowed to do

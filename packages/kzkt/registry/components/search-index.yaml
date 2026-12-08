@@ -9,6 +9,13 @@ summary: >-
   scales with what the query actually does — a term match is cheap, scoring
   and aggregation are not.
 
+products:
+  - Elasticsearch
+  - OpenSearch
+  - Solr
+  - Algolia
+  - Meilisearch
+
 caveats:
   - Does NOT give ACID transactions — no multi-document commits, no rollback
   - Does NOT index in real time — a write is searchable after a refresh
