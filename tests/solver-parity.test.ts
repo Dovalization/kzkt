@@ -479,6 +479,15 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * steps of 0.001, settles all 58 solves that ended `oscillating`. Three
  * solves still end `unfinished`, as they did before: the load climbs slowly
  * with no step, and the rule does not read them.
+ *
+ * The rule takes one more pass and no more (signed off 2026-12-08). As first
+ * landed it solved again for each new floor. `checkout.fan-out` with `orders`
+ * at 16 replicas oscillates from 6.5× for a reason that is not a scaler, and a
+ * fleet rises and falls with it, so those solves took 192 rounds. Now a floor
+ * is kept only where it settles the solve. The 32 solves of that design give
+ * the figures they gave before the rule, in 128 rounds at most. The 58 solves
+ * of the sweep still settle, in 67 rounds at most. Nothing in this file, the
+ * same-figures snapshot, the sign-off harness or the adversarial solves moves.
  */
 
 const REGISTRY = loadComponentRegistry();

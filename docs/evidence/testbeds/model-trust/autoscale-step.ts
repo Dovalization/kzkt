@@ -6,7 +6,7 @@
 // The db adds a replica when its load passes a step. Below the step, its timeouts add retries, so
 // the next round offers it more than this round. Above the step, a second replica stops most of
 // the retries, so the next round offers it less. The map then jumps across the diagonal, and no
-// load is a fixed point. The solve then keeps the larger fleet and solves again. `MODEL.md` §8 item 30.
+// load is a fixed point. The solve then keeps the larger fleet and solves once more. `MODEL.md` §8 item 30.
 //
 // Part 1 solves each traffic factor from 0.50 to 0.60 in steps of 0.002. It gives each solve that
 // does not settle, or that took more than 64 rounds because it solved again with a floor.

@@ -619,7 +619,7 @@ than a proof; they are now evidence about the narrower claim.
 which needs a map that does not decrease. Autoscaling breaks that condition. The capacity of a
 node rises with its load, but more capacity gives fewer timeouts and fewer retries. So the load
 that the next round offers can fall where the load passes a step. Item 30 of §8 is a design where
-the map jumps across the diagonal at a step, so no load is a fixed point. The solve then keeps the larger fleet, as a scaler with a lower threshold to scale in does, and solves again (`settleWithFloors` in `graph.ts`). A band of rates that narrow can fall between two steps of 0.02.
+the map jumps across the diagonal at a step, so no load is a fixed point. The solve then keeps the larger fleet, as a scaler with a lower threshold to scale in does, and solves once more (`settleWithFloors` in `graph.ts`). A band of rates that narrow can fall between two steps of 0.02.
 
 **A second fixed point exists** _(2026-12-06)_. An App Server calls an SQL Store with 3 attempts
 and a 40 ms timeout. From 1,400 rps to 3,400 rps, the map has a second steady state where each
@@ -904,7 +904,7 @@ signed off, not landed, so all but the last of these are still open.
     Above it, the second replica stops most of the retries, so the next round offers less. No
     load is then a fixed point. From about 2,670 to 2,750 rps the solve ran to its cap of 64 rounds and reported `oscillating`. It showed the figures of the round where it stopped. A scaler with no
     lower threshold to scale in also adds and removes the replica in turn. A scaler with one
-    keeps the second replica. Found on 2026-12-08. **Decided on 2026-12-08:** the solve keeps the larger fleet, as a scaler with a lower threshold does. A solve that ends `oscillating` with a scaler that rose and then fell solves again from where it stopped. The most replicas of that scaler are then its floor. Only a solve that does not settle can change. **It landed on 2026-12-08.** The design settles with the store healthy on two replicas. A sweep at three timeouts from 0.3× to 4× settles all 58 solves that ended `oscillating`. Three solves still end `unfinished`: the load climbs slowly, with no step.
+    keeps the second replica. Found on 2026-12-08. **Decided on 2026-12-08:** the solve keeps the larger fleet, as a scaler with a lower threshold does. A solve that ends `oscillating` with a scaler that rose and then fell solves once more from where it stopped. The most replicas of that scaler are then its floor. The floor stays only if that pass settles. Only a solve that does not settle can change. **It landed on 2026-12-08.** The design settles with the store healthy on two replicas. A sweep at three timeouts from 0.3× to 4× settles all 58 solves that ended `oscillating`. Three solves still end `unfinished`: the load climbs slowly, with no step. A solve that oscillates for a different cause takes one pass of 64 rounds more and keeps its figures.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from

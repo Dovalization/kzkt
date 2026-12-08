@@ -1,4 +1,5 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { isSettled } from "kzkt/simulation/output";
 import { solve, toModelLimits } from "kzkt/simulation/solver";
 import { combineFailures } from "kzkt/simulation/solver/edge";
@@ -1166,6 +1167,29 @@ describe("a fleet that answers the traffic", () => {
     expect(result.outcome).toBe("settled");
     expect(result.nodes.db?.replicas).toBe(2);
     expect(result.nodes.db?.status).toBe("healthy");
+  });
+
+  it("solves once more and no more where a floor does not settle the solve", () => {
+    /*
+     * `checkout.fan-out` with `orders` at 16 replicas oscillates at 7.25× for
+     * a reason that is not a scaler, and a fleet rises and falls with it. A
+     * floor does not settle that solve, so it stops after the one more pass.
+     * Before the cap it went on to a third.
+     */
+    const scenario = loadScenarioRegistry().get("checkout.fan-out");
+    if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
+    const seed = createScenarioSeedDesign(scenario);
+    const design: Design = {
+      ...seed,
+      nodes: seed.nodes.map((node) => (node.id === "orders" ? { ...node, replicas: 16 } : node)),
+    };
+    const result = solve(
+      { design, workload: scenario.workload, registryVersion: "test", trafficFactor: 7.25 },
+      components,
+    );
+
+    expect(result.outcome).toBe("oscillating");
+    expect(result.iterations).toBe(2 * 64);
   });
 });
 

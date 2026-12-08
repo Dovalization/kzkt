@@ -713,38 +713,42 @@ const settle = (
 };
 
 /**
- * `settle`, and again from where it stopped with a floor under each scaler
- * that moved between two steps, until it settles or finds no new floor. The
- * floors only rise and stop at `maxReplicas`, so the loop ends.
+ * `settle`, and once more from where it stopped where the first pass ended
+ * `oscillating` with a scaler that rose and then fell. The second pass holds
+ * that scaler's most replicas as its floor.
+ *
+ * One more pass and no more. A scaler can rise and fall because the load above
+ * it oscillates for another reason, and a floor does not settle that solve. Its
+ * answer is then the first pass, on the declared fleet, so the floor is kept
+ * only where it is what settles the solve. `iterations` counts both passes.
  */
 const settleWithFloors = (
   declaredIndex: DesignIndex,
   entries: Map<string, SegmentRates>,
   segmentIds: readonly string[],
   start: Map<string, SegmentRates>,
-  floors: ReadonlyMap<string, number>,
-  roundsSoFar: number,
 ): SettleResult & { designIndex: DesignIndex } => {
-  const designIndex = withScaleFloors(declaredIndex, floors);
-  const result = settle(designIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
-  const raised = [...result.straddledFloors].filter(
-    ([nodeId, floor]) => floor > (floors.get(nodeId) ?? 0),
+  const declared = settle(declaredIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
+  if (declared.straddledFloors.size === 0) return { ...declared, designIndex: declaredIndex };
+
+  const flooredIndex = withScaleFloors(declaredIndex, declared.straddledFloors);
+  const floored = settle(
+    flooredIndex,
+    entries,
+    segmentIds,
+    declared.settled.offered,
+    0,
+    INITIAL_SETTLE_STATE,
   );
-  const settled = {
-    ...result.settled,
-    iterations: roundsSoFar + result.settled.iterations,
-    scaleFloors: floors,
-  };
-  return raised.length === 0
-    ? { ...result, settled, designIndex }
-    : settleWithFloors(
-        declaredIndex,
-        entries,
-        segmentIds,
-        result.settled.offered,
-        new Map([...floors, ...raised]),
-        settled.iterations,
-      );
+  const iterations = declared.settled.iterations + floored.settled.iterations;
+
+  return floored.settled.outcome === "settled"
+    ? {
+        ...floored,
+        settled: { ...floored.settled, iterations, scaleFloors: declared.straddledFloors },
+        designIndex: flooredIndex,
+      }
+    : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
 };
 
 /** How many times its load of the calm start each node is offered when the solve starts from a storm. */
@@ -784,7 +788,7 @@ export function propagate(
     designIndex,
     seeds,
     ceilingSearchRoots,
-  } = settleWithFloors(declaredIndex, entries, segmentIds, start, new Map(), 0);
+  } = settleWithFloors(declaredIndex, entries, segmentIds, start);
   const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
   const {
     served,
