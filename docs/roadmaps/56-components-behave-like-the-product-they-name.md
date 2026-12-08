@@ -1104,6 +1104,9 @@ at 0.96 and 265 ms at 1.00.
   mean too, so a component can declare the count that it gets by default. The diff test plants a
   lower rate on the ledger. `orders` autoscales, so no change to its replicas moves a printed
   figure.
+- **`queueing` shows only at the limit of the pool.** The meter reads the load against the lower of
+  the rate and the limit of the pool. So the face shows a node near that limit.
+- **The third prototype uses the closed network for the limit of a pool.**
 
 ### What the count of servers changed
 
@@ -1121,11 +1124,10 @@ a call, it still refuses with 16 threads.
 
 ### What is still open
 
-- **The limit of a pool:** the closed network or the smooth minimum. The hold of a node has parts
-  that the two stations of the closed network do not name. They are a fan-out, calls in parallel,
-  retries, and a share of the traffic for each segment. No candidate has a p99.
+- **How the hold of a node maps onto the closed network.** The hold has parts that the two
+  stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
+  share of the traffic for each segment. No candidate has a p99.
 - **The form of the wait below the limit.**
-- **The status.**
 - **A row for item 26.**
 
 ## Done when
