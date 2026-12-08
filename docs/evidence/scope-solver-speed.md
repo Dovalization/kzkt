@@ -1,6 +1,6 @@
 # A faster solver: three items, priced
 
-**Date:** 2026-12-08. **Status:** a scope, not a decision. Nothing is built.
+**Date:** 2026-12-08. **Status:** a scope, not a decision. Items 0, 1 and 2 are built (§6).
 
 The product owner asked for a scope of three items. They are a flat solver over typed arrays, a
 cheaper retried edge, and the headroom ladder on more than one worker. An investigation read the

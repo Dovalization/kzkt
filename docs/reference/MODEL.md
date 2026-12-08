@@ -876,9 +876,12 @@ signed off, not landed, so all but the last of these are still open.
     of the corpus, and three bench trees at 13, 40 and 251 nodes, each at five traffic factors.
     The repair is one implementation of `exp` and `log` that uses only the four exact operations,
     so each engine computes the same bits. Found on 2026-12-08. **Decided on 2026-12-08:**
-    correctly rounded `exp`, `log` and `pow`, ported from a library that proves its rounding. A
-    lint rule forbids the built-in functions in the solver. The first decision, on the same day,
-    was a port of fdlibm. It changed because V8 replaced fdlibm in May 2026. Chromium 151 gives
+    correctly rounded `exp`, `log` and `pow`, by Ziv's method and written here. A lint rule
+    forbids the built-in functions in the solver. The first decision, on the same day, was a port
+    of fdlibm. It changed because V8 replaced fdlibm in May 2026. A port of a library that proves
+    its rounding was the second choice, and a design of our own replaced it on the same day.
+    `exp` and `log` are built and not wired, and they cost 30% to 40% of a retried solve
+    (`docs/evidence/scope-correctly-rounded.md`). Chromium 151 gives
     the correctly rounded `exp` and `log` for each of 20,000 inputs. Node 24 and Firefox 153 still
     run fdlibm, and differ from it for 10% of `exp` results and 2.5% of `log` results. All four
     engines give the same `pow` today, and none rounds it correctly: 24 of 20,000 results are one
