@@ -6,6 +6,8 @@ import { solveKey } from "kzkt/simulation/solver/solve-key";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
+import { benchWorkload } from "./bench/designs";
+
 import type { Design, Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState, SolveInput } from "kzkt/simulation/output";
@@ -1132,6 +1134,38 @@ describe("a fleet that answers the traffic", () => {
     expect(capped.nodes.api?.replicas).toBe(7);
     expect(uncapped.nodes.api?.replicas).toBe(8);
     expect(capped.system.p99).toBeGreaterThan(uncapped.system.p99);
+  });
+
+  it("keeps the larger fleet where a replica takes away the load that asked for it", () => {
+    /*
+     * Below its step the store times out and is retried, so the next round
+     * offers it more than its load. Above it, a second replica stops most of
+     * the retries, so the next round offers it less. No fleet is a fixed point
+     * at 0.54×, and the solve ran out of rounds as `oscillating`. A scaler
+     * with a lower threshold to scale in holds the second replica, and so does
+     * the solve. MODEL.md §8 item 30.
+     */
+    const design: Design = {
+      schema: "sdc/design@1",
+      title: "An autoscaled chain with retries",
+      nodes: [
+        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "api", component: "compute.app_server", replicas: 2, autoscale: { maxReplicas: 16 } },
+        { id: "db", component: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
+      ],
+      edges: [
+        edge("e1", "client", "api"),
+        { ...edge("e2", "api", "db"), timeoutMs: 40, retry: { attempts: 3 } },
+      ],
+    };
+    const result = solve(
+      { design, workload: benchWorkload, registryVersion: "test", trafficFactor: 0.54 },
+      components,
+    );
+
+    expect(result.outcome).toBe("settled");
+    expect(result.nodes.db?.replicas).toBe(2);
+    expect(result.nodes.db?.status).toBe("healthy");
   });
 });
 

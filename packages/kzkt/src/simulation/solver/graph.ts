@@ -1,6 +1,7 @@
 import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } from "./by-segment";
 import { edgeLoad, firstAttemptLoads, nextLoads, serveRound } from "./ceiling";
 import { capacityAt } from "./design-index";
+import { scaledReplicas } from "./node";
 import { ceilingTerms, stepWaitsIn } from "./walk";
 
 import type { CeilingSearchRoot } from "./ceiling-search";
@@ -241,6 +242,8 @@ interface SettleState {
   readonly hasOscillated: boolean;
   /** The roots of the last round's ceiling searches, where this round's searches start. */
   readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
+  /** Each autoscaled node's replicas in each round so far, oldest first. */
+  readonly replicaHistory: readonly ReadonlyMap<string, number>[];
 }
 
 const INITIAL_SETTLE_STATE: SettleState = {
@@ -251,7 +254,67 @@ const INITIAL_SETTLE_STATE: SettleState = {
   calmRounds: 0,
   hasOscillated: false,
   previousCeilingSearchRoots: new Map(),
+  replicaHistory: [],
 };
+
+const replicasAt = (
+  designIndex: DesignIndex,
+  offered: ReadonlyMap<string, SegmentRates>,
+): Map<string, number> =>
+  new Map(
+    [...designIndex.nodes]
+      .filter(([, entry]) => entry.node.autoscale !== undefined)
+      .map(([nodeId, entry]) => [
+        nodeId,
+        scaledReplicas(entry.node, entry.resolved, totalRateAt(offered, nodeId)),
+      ]),
+  );
+
+/**
+ * The most replicas of each node whose fleet rose and then fell, counted from
+ * its first rise. A fall before any rise is a storm start coming down, and
+ * says nothing about a step.
+ */
+const straddledFloors = (history: readonly ReadonlyMap<string, number>[]): Map<string, number> =>
+  new Map(
+    [...(history[0]?.keys() ?? [])].flatMap((nodeId) => {
+      const counts = history.map((replicas) => replicas.get(nodeId) ?? 0);
+      const firstRise = counts.findIndex(
+        (count, round) => round > 0 && count > (counts[round - 1] ?? count),
+      );
+      const afterRise = firstRise < 0 ? [] : counts.slice(firstRise - 1);
+      const hasFallen = afterRise.some(
+        (count, round) => round > 0 && count < (afterRise[round - 1] ?? count),
+      );
+      return hasFallen ? [[nodeId, Math.max(...afterRise)] as const] : [];
+    }),
+  );
+
+/**
+ * The design index with a floor of replicas on each node in `floors`.
+ *
+ * A scaler that adds a replica can lower its own load, because the larger fleet
+ * times out less and so is retried less. Where the load then falls below the
+ * step, no fleet is a fixed point, and the scaler adds and removes the replica
+ * in turn. A real scaler with a lower threshold to scale in keeps the larger
+ * fleet, and so does the solve. `MODEL.md` §8 item 30.
+ */
+export const withScaleFloors = (
+  designIndex: DesignIndex,
+  floors: ReadonlyMap<string, number>,
+): DesignIndex =>
+  floors.size === 0
+    ? designIndex
+    : {
+        ...designIndex,
+        nodes: new Map(
+          [...designIndex.nodes].map(([nodeId, entry]) => {
+            const floor = floors.get(nodeId);
+            const node = floor === undefined ? entry.node : { ...entry.node, replicas: floor };
+            return [nodeId, { ...entry, node }] as const;
+          }),
+        ),
+      };
 
 /**
  * A sign flip in any node's, for any segment's, round-over-round delta.
@@ -515,6 +578,8 @@ export interface Settled {
    * it.
    */
   unsettledCycleNodeIds: readonly string[];
+  /** The floor of replicas each node holds because its scaler had no fixed point. */
+  scaleFloors: ReadonlyMap<string, number>;
 }
 
 /** The fixed point, plus everything derived from it in one post-settle walk. */
@@ -546,6 +611,8 @@ export interface Flow extends Settled {
  */
 interface SettleResult {
   settled: Settled;
+  /** At the cap of an `oscillating` solve, the floors of the scalers that rose and then fell. */
+  straddledFloors: ReadonlyMap<string, number>;
   seeds: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
 }
@@ -581,7 +648,10 @@ const settle = (
           ? (state.previousFacts?.cycleNodeIds ?? [])
           : [],
         ...(divergence ? { divergence } : {}),
+        scaleFloors: new Map(),
       },
+      straddledFloors:
+        outcome === "oscillating" ? straddledFloors(state.replicaHistory) : new Map(),
       seeds: state.previousFacts?.cycleSeeds,
       ceilingSearchRoots: state.previousCeilingSearchRoots,
     };
@@ -624,7 +694,9 @@ const settle = (
           iterations: iteration + 1,
           outcome: "settled",
           unsettledCycleNodeIds: [],
+          scaleFloors: new Map(),
         },
+        straddledFloors: new Map(),
         seeds: facts.cycleSeeds,
         ceilingSearchRoots,
       }
@@ -636,7 +708,43 @@ const settle = (
         calmRounds,
         hasOscillated: state.hasOscillated || wasOscillating,
         previousCeilingSearchRoots: ceilingSearchRoots,
+        replicaHistory: [...state.replicaHistory, replicasAt(designIndex, offered)],
       });
+};
+
+/**
+ * `settle`, and again from where it stopped with a floor under each scaler
+ * that moved between two steps, until it settles or finds no new floor. The
+ * floors only rise and stop at `maxReplicas`, so the loop ends.
+ */
+const settleWithFloors = (
+  declaredIndex: DesignIndex,
+  entries: Map<string, SegmentRates>,
+  segmentIds: readonly string[],
+  start: Map<string, SegmentRates>,
+  floors: ReadonlyMap<string, number>,
+  roundsSoFar: number,
+): SettleResult & { designIndex: DesignIndex } => {
+  const designIndex = withScaleFloors(declaredIndex, floors);
+  const result = settle(designIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
+  const raised = [...result.straddledFloors].filter(
+    ([nodeId, floor]) => floor > (floors.get(nodeId) ?? 0),
+  );
+  const settled = {
+    ...result.settled,
+    iterations: roundsSoFar + result.settled.iterations,
+    scaleFloors: floors,
+  };
+  return raised.length === 0
+    ? { ...result, settled, designIndex }
+    : settleWithFloors(
+        declaredIndex,
+        entries,
+        segmentIds,
+        result.settled.offered,
+        new Map([...floors, ...raised]),
+        settled.iterations,
+      );
 };
 
 /** How many times its load of the calm start each node is offered when the solve starts from a storm. */
@@ -651,15 +759,15 @@ const STORM_FACTOR = 20;
 export type SolveStart = "calm" | "storm";
 
 export function propagate(
-  designIndex: DesignIndex,
+  declaredIndex: DesignIndex,
   entries: Map<string, SegmentRates>,
   segmentIds: readonly string[],
   from: SolveStart = "calm",
 ): Flow {
   const calm =
-    firstAttemptLoads(designIndex, entries) ??
+    firstAttemptLoads(declaredIndex, entries) ??
     new Map<string, SegmentRates>(
-      [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+      [...declaredIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
     );
   const start =
     from === "calm"
@@ -673,9 +781,10 @@ export function propagate(
 
   const {
     settled: result,
+    designIndex,
     seeds,
     ceilingSearchRoots,
-  } = settle(designIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
+  } = settleWithFloors(declaredIndex, entries, segmentIds, start, new Map(), 0);
   const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
   const {
     served,

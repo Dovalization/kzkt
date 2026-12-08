@@ -8,7 +8,7 @@ import {
   unreachedSegmentIds,
 } from "./design-index";
 import { edgeStates } from "./edge";
-import { type Flow, propagate, type SolveStart } from "./graph";
+import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
 import { interpolateP95, toMean } from "./lognormal";
 import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
 import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
@@ -50,11 +50,16 @@ export interface SolveOptions {
 }
 
 export function solve(input: SolveInput, { components, from = "calm" }: SolveOptions): SolveResult {
-  const designIndex = buildDesignIndex(input.design, components, toWriteSegmentIds(input.workload));
-  const entries = entryRates(input, designIndex);
-  const unreached = unreachedSegmentIds(input, designIndex);
+  const declaredIndex = buildDesignIndex(
+    input.design,
+    components,
+    toWriteSegmentIds(input.workload),
+  );
+  const entries = entryRates(input, declaredIndex);
+  const unreached = unreachedSegmentIds(input, declaredIndex);
   const segmentIds = toSegmentIds(input);
-  const flow = propagate(designIndex, entries, segmentIds, from);
+  const flow = propagate(declaredIndex, entries, segmentIds, from);
+  const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
 
   // Latency has to resolve across the whole graph before any node's status can
   // be decided, because a caller's occupancy depends on how long the services

@@ -463,6 +463,22 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * and no status moves. Each latency that moves falls, by 1.1% to 6.3%. In the
  * retried bench trees 18 error rates rise by 2% or less, and 3 solves take
  * more rounds.
+ *
+ * ── Phase 56: a scaler with no fixed point keeps the larger fleet (signed off 2026-12-08) ──
+ *
+ * A solve that ends `oscillating` with a scaler that rose and then fell solves
+ * again from where it stopped, with that scaler's most replicas as its floor.
+ * A real scaler with a lower threshold to scale in holds the same fleet.
+ * MODEL.md §8 item 30.
+ *
+ * Only a solve that did not settle can change, and nothing in this file moves.
+ * The same-figures snapshot and the sign-off harness do not move. Of 1,552
+ * adversarial solves of two autoscaled shapes, one changes: the chain at
+ * 0.54×, where the store goes from shedding on one replica to healthy on two,
+ * in 67 rounds. A sweep of that chain at three timeouts, from 0.3× to 4× in
+ * steps of 0.001, settles all 58 solves that ended `oscillating`. Three
+ * solves still end `unfinished`, as they did before: the load climbs slowly
+ * with no step, and the rule does not read them.
  */
 
 const REGISTRY = loadComponentRegistry();

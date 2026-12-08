@@ -619,8 +619,7 @@ than a proof; they are now evidence about the narrower claim.
 which needs a map that does not decrease. Autoscaling breaks that condition. The capacity of a
 node rises with its load, but more capacity gives fewer timeouts and fewer retries. So the load
 that the next round offers can fall where the load passes a step. Item 30 of §8 is a design where
-the map jumps across the diagonal at a step, so no load is a fixed point. The solve reports
-`oscillating` there. A band of rates that narrow can fall between two steps of 0.02.
+the map jumps across the diagonal at a step, so no load is a fixed point. The solve then keeps the larger fleet, as a scaler with a lower threshold to scale in does, and solves again (`settleWithFloors` in `graph.ts`). A band of rates that narrow can fall between two steps of 0.02.
 
 **A second fixed point exists** _(2026-12-06)_. An App Server calls an SQL Store with 3 attempts
 and a 40 ms timeout. From 1,400 rps to 3,400 rps, the map has a second steady state where each
@@ -900,13 +899,12 @@ signed off, not landed, so all but the last of these are still open.
     bit off. So the correctly rounded `pow` moves 0.1% of `pow` results in each engine. That is the known
     cost of one rule for all three functions. The repair moves each figure in its last
     bits. **It landed on 2026-12-08**, and `pnpm check:engines` finds no difference.
-30. A step of a scaler can leave a design with no steady state — §4. Take an App Server that calls an SQL store. The App Server scales from 2 to 16 replicas, and the store from 1 to 8. Each call has a timeout of 40 ms and 3 attempts. At 2,700 rps, a load of about 2,812 rps on the store adds a second replica. Below
+30. A step of a scaler can leave a design with no steady state — §4. Take an App Server that calls an SQL store. The App Server scales from 2 to 16 replicas, and the store from 1 to 8. Each call has a timeout of 40 ms and 3 attempts. At 2,700 rps, a load above 2,800 rps on the store adds a second replica. Below
     that load, timeouts add retries, so the next round offers the store more than its load.
     Above it, the second replica stops most of the retries, so the next round offers less. No
-    load is then a fixed point. From 2,670 to 2,750 rps the solve runs to its cap of 64 rounds and reports `oscillating`. It shows the figures of the round where it stops. A scaler with no
+    load is then a fixed point. From about 2,670 to 2,750 rps the solve ran to its cap of 64 rounds and reported `oscillating`. It showed the figures of the round where it stopped. A scaler with no
     lower threshold to scale in also adds and removes the replica in turn. A scaler with one
-    keeps the second replica. The repair is a decision for the product owner. Found on
-    2026-12-08.
+    keeps the second replica. Found on 2026-12-08. **Decided on 2026-12-08:** the solve keeps the larger fleet, as a scaler with a lower threshold does. A solve that ends `oscillating` with a scaler that rose and then fell solves again from where it stopped. The most replicas of that scaler are then its floor. Only a solve that does not settle can change. **It landed on 2026-12-08.** The design settles with the store healthy on two replicas. A sweep at three timeouts from 0.3× to 4× settles all 58 solves that ended `oscillating`. Three solves still end `unfinished`: the load climbs slowly, with no step.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from

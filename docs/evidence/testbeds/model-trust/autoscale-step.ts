@@ -6,9 +6,10 @@
 // The db adds a replica when its load passes a step. Below the step, its timeouts add retries, so
 // the next round offers it more than this round. Above the step, a second replica stops most of
 // the retries, so the next round offers it less. The map then jumps across the diagonal, and no
-// load is a fixed point. `MODEL.md` §8 item 30.
+// load is a fixed point. The solve then keeps the larger fleet and solves again. `MODEL.md` §8 item 30.
 //
-// Part 1 solves each traffic factor from 0.50 to 0.60 in steps of 0.002 and gives the outcome.
+// Part 1 solves each traffic factor from 0.50 to 0.60 in steps of 0.002. It gives each solve that
+// does not settle, or that took more than 64 rounds because it solved again with a floor.
 // Part 2 holds `api` at its settled load, offers the db a load `x`, and gives the load that the
 // next round offers it, `F(x)`, with the nominal rate of the db at `x`.
 import { loadComponentRegistry } from "kzkt/registry/loader";
@@ -53,19 +54,24 @@ const design: Design = {
 const total = (rates: SegmentRates | undefined): number =>
   [...(rates?.values() ?? [])].reduce((sum, rate) => sum + rate, 0);
 
-console.log("1. The outcome of the solve at each traffic factor where it does not settle.\n");
+console.log(
+  "1. Each traffic factor where the solve does not settle, or solves again with a floor.\n",
+);
+const MAX_ROUNDS = 64;
 const factors = Array.from({ length: 51 }, (_, index) => 0.5 + index * 0.002);
-const unsettled = factors.flatMap((trafficFactor) => {
+const noted = factors.flatMap((trafficFactor) => {
   const result = solve(
     { design, workload: benchWorkload, registryVersion: "probe", trafficFactor },
     { components },
   );
-  return result.outcome === "settled"
+  const dbReplicas = result.nodes.db?.replicas ?? Number.NaN;
+  return result.outcome === "settled" && result.iterations <= MAX_ROUNDS
     ? []
-    : [`   ${trafficFactor.toFixed(3)}  ${result.outcome}  ${String(result.iterations)} rounds`];
+    : [
+        `   ${trafficFactor.toFixed(3)}  ${result.outcome}  ${String(result.iterations)} rounds  db on ${String(dbReplicas)} replicas`,
+      ];
 });
-console.log(unsettled.length > 0 ? unsettled.join("\n") : "   Each solve settles.");
-console.log(`   ${String(unsettled.length)} of ${String(factors.length)} factors do not settle.`);
+console.log(noted.length > 0 ? noted.join("\n") : "   Each solve settles in the first pass.");
 
 const trafficFactor = 0.54;
 const input = { design, workload: benchWorkload, registryVersion: "probe", trafficFactor };
