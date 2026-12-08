@@ -1105,7 +1105,8 @@ at 0.96 and 265 ms at 1.00.
   lower rate on the ledger. `orders` autoscales, so no change to its replicas moves a printed
   figure.
 - **`queueing` shows only at the limit of the pool.** The meter reads the load against the lower of
-  the rate and the limit of the pool. So the face shows a node near that limit.
+  the rate and the limit of the pool. So the face shows a node near that limit. _(The half about the
+  meter is replaced. See "What the product owner decided on the meter and the seeds".)_
 - **The third prototype uses the closed network for the limit of a pool.**
 
 ### What the count of servers changed
@@ -1254,6 +1255,27 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   It comes from the mean wait added to the median. The quantile form of the wait would give about
   196 ms, which is +15%.
 
+### What the product owner decided on the meter and the seeds
+
+- **The meter keeps the load against the rate, and the face shows the held threads.** This replaces
+  the half of the earlier decision about the meter. A node at the limit of its pool shows the
+  figure "held", as a component with a limit of connections does. For example, it shows "held 10/10"
+  beside a meter at 86%. The meter shows the servers, and "held" shows the threads, so the face says
+  which of the two is full.
+- **Why the earlier half went.** A meter against the lower of the two limits needs a new meaning
+  for `utilisation`. A node at the limit of its pool then reads about 103%, which is `saturated` by
+  the threshold of today. That contradicts `queueing` at the limit of the pool, and each rule that
+  reads `utilisation` changes its meaning too. Two marks that can disagree also say more than one
+  mark that joins them.
+- **The cost.** At the limit of a pool the meter does not fill. The status shows the limit, in
+  colour and in words. The face at each zoom tier is checked before the step is done.
+- **One change to the face comes with it.** Today `occupancy` is also how the face finds a component
+  with a limit of connections, and there "held" replaces the p99. A node at the limit of its pool
+  keeps its p99. So the face reads the limit of the component, not the presence of `occupancy`.
+- **A row near a limit gives the mean of five seeds.** The tolerance of the table is the largest
+  spread over five seeds. Near the limit of a pool, one seed does not keep inside it. The p99 of `held-threads` goes from −28.7% to +5.3% over six seeds. A flag on the design marks these rows,
+  and `MODEL.md` §9 names them. Each other row keeps one seed and its figures.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1266,9 +1288,6 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   experiment gives each node its own α, with the flip rule of today. A secant step with α clamped to
   1 or less comes only if that does not save enough.
 - **A stated bound in place of the cap of 1,024 threads.**
-- **Whether a row near a limit reports the mean of five seeds.** That is a choice of process, apart
-  from the floor.
-- **The meter.** It needs a new field, or a new meaning for `utilisation`.
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.
 - **A row for item 26.**
