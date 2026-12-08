@@ -1,4 +1,11 @@
-import { clampRate, normalCdf, normalQuantile, quantileAt, toSigma } from "./lognormal";
+import {
+  clampRate,
+  normalCdf,
+  normalCdfFromGaussian,
+  normalQuantile,
+  quantileAt,
+  toSigma,
+} from "./lognormal";
 
 /**
  * What a retried call costs its caller, as a quantile of the TOTAL wait.
@@ -216,11 +223,10 @@ const mixtureAt = (
         };
       }
       const z = (logWait - each.median) / each.sigma;
+      const gaussian = Math.exp((-z * z) / 2);
       return {
-        below: sum.below + each.probability * normalCdf(z),
-        density:
-          sum.density +
-          (each.probability * Math.exp((-z * z) / 2)) / (SQRT_TWO_PI * each.sigma * wait),
+        below: sum.below + each.probability * normalCdfFromGaussian(z, gaussian),
+        density: sum.density + (each.probability * gaussian) / (SQRT_TWO_PI * each.sigma * wait),
       };
     },
     { below: 0, density: 0 },

@@ -50,6 +50,12 @@ export interface DesignIndexEntry {
   congestionByUtilisation: Map<number, number>;
 }
 
+/** Retried waits by edge and segment, then by the target's p50, its p99, and the failure rate. */
+export type RetriedWaits = Map<
+  string,
+  Map<number, Map<number, Map<number, (level: number) => number>>>
+>;
+
 export interface DesignIndex {
   nodes: ReadonlyMap<string, DesignIndexEntry>;
   edges: readonly Edge[];
@@ -81,6 +87,12 @@ export interface DesignIndex {
   callersFirst: readonly string[] | undefined;
   /** Each node after every node it waits on. */
   calleesFirst: readonly string[];
+  /**
+   * Each retried call's wait, fitted once for one solve and read at each level it was asked for.
+   * The fit and its search are pure functions of the key, so a hit returns the same bits that a
+   * fresh fit would, and a new index starts empty.
+   */
+  retriedWaits: RetriedWaits;
   /** The nodes that wait on themselves through a synchronous cycle. */
   waitCycleNodeIds: ReadonlySet<string>;
   /**
@@ -201,6 +213,7 @@ export function buildDesignIndex(
     calleesFirst,
     waitCycleNodeIds: callersFirst ? new Set<string>() : toWaitCycleNodeIds(graph),
     subtreeOwnerNodeIds: toSubtreeOwnerNodeIds(graph, calleesFirst),
+    retriedWaits: new Map(),
   };
 }
 

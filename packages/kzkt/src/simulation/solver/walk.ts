@@ -477,11 +477,16 @@ function walkDownstream(
     .filter(({ reach }) => reach > 1 - TRACKS.p99)
     .map(({ edge, reach, result, edgeFailure }) => ({
       reach,
-      waitMs: edgeWaitByQuantile(edge, segmentId, {
-        target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
-        failureRate: edgeFailure,
-        parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
-      }),
+      waitMs: edgeWaitByQuantile(
+        edge,
+        segmentId,
+        {
+          target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
+          failureRate: edgeFailure,
+          parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
+        },
+        designIndex.retriedWaits,
+      ),
     }));
 
   const waitOn = (q: number): number =>

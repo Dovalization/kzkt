@@ -44,16 +44,25 @@ export const clampRate = (rate: number): number =>
  * an `erf` dependency because the engine is dependency-free by design.
  */
 export function normalCdf(z: number): number {
-  if (z < 0) return 1 - normalCdf(-z);
+  return normalCdfFromGaussian(z, Math.exp((-z * z) / 2));
+}
 
+/**
+ * `normalCdf` for a caller that already holds `exp(−z²/2)`, so a density read at the same `z`
+ * costs no second `exp`. The bits are `normalCdf`'s: `(−z·z)` is the same number for `z` and `−z`.
+ */
+export const normalCdfFromGaussian = (z: number, gaussian: number): number =>
+  z < 0 ? 1 - upperCdf(-z, gaussian) : upperCdf(z, gaussian);
+
+const upperCdf = (z: number, gaussian: number): number => {
   const t = 1 / (1 + 0.2316419 * z);
-  const density = Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI);
+  const density = gaussian / Math.sqrt(2 * Math.PI);
   const polynomial =
     t *
     (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
 
   return 1 - density * polynomial;
-}
+};
 
 /**
  * Standard normal quantile (inverse CDF), Acklam's rational approximation.

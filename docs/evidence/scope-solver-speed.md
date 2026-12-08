@@ -205,3 +205,31 @@ or a search for a size.
 They are drift with three segments or more, the scratch buffers of the ceiling search, and the
 order of a walk through a cycle. The other two are formulas written twice, and the loss of the
 readable walk.
+
+## 6. What items 0 and 1 measured, on 2026-12-08
+
+**Item 0 is built** (`tests/bench/ladder.bench.ts`). A whole ladder costs 8 to 20 single solves.
+
+| Design                       | `readLadder` | One solve at 16× |
+| ---------------------------- | -----------: | ---------------: |
+| `checkout.fan-out`           |       177 ms |           9.1 ms |
+| 51 nodes, each edge retried  |       236 ms |            29 ms |
+| 251 nodes, each edge retried |     1,079 ms |           125 ms |
+| 51 nodes, a full thread pool |        82 ms |           7.6 ms |
+
+**Item 1 is built, and it gains less than §3 said.** The cache keeps each fit for one solve. Its hit
+rate is the one that §3 gives: 49% at 1×, 41% at 2× and 51% at 8×. One `exp` serves the
+CDF and the density. Each of 195 outputs is the same to the last bit. They are 15
+designs at six traffic factors, from a calm and from a storm start, and each ladder.
+
+| Solve                        | Before  | After   |           Change |
+| ---------------------------- | ------- | ------- | ---------------: |
+| 51 nodes, each edge retried  | 2.41 ms | 2.29 ms |              −5% |
+| 251 nodes, each edge retried | 12.4 ms | 12.2 ms |              −2% |
+| A ladder                     | —       | —       | Within the noise |
+
+**Why the estimate was wrong.** On the retried tree at 251 nodes, a profile puts the fit and its
+search at 11% of a solve, and not at a third. The cache removes half of the fits, so it
+saves about 5%. A key of strings and a key of numbers gave the same
+result. So the cost of the key is not the cause. The shared `exp` becomes worth more with the correctly rounded `exp` of `MODEL.md`
+§8, item 29, because that `exp` costs more than `Math.exp`.

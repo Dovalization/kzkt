@@ -2,7 +2,7 @@ import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment"
 import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { fitRetriedWait, isRetried } from "./retry-wait";
 
-import type { DesignIndex } from "./design-index";
+import type { DesignIndex, RetriedWaits } from "./design-index";
 import type { Flow } from "./graph";
 import type { ResolvedCapacity } from "./node";
 import type { Edge, RetryPolicy } from "kzkt/design/design";
@@ -430,6 +430,7 @@ export const edgeWaitByQuantile = (
     /** How many of these the caller makes at once and waits for all of. */
     parallelCalls: number;
   },
+  retriedWaits: RetriedWaits,
 ): ((quantile: number) => number) => {
   const { target, failureRate, parallelCalls } = call;
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
@@ -452,15 +453,17 @@ export const edgeWaitByQuantile = (
   // mixture ONCE, here, and reads it at each level below.
   const retried =
     isRetried(attempts, failureRate) || hasShedFallback
-      ? fitRetriedWait({
-          target,
-          networkMs,
-          timeoutMs,
-          failureRate,
-          attempts,
-          permitted,
-          hasShedFallback,
-        })
+      ? knownRetriedWait(retriedWaits, { edgeId: edge.id, segmentId, target, failureRate }, () =>
+          fitRetriedWait({
+            target,
+            networkMs,
+            timeoutMs,
+            failureRate,
+            attempts,
+            permitted,
+            hasShedFallback,
+          }),
+        )
       : undefined;
 
   return (quantile) => {
@@ -500,6 +503,44 @@ export const edgeWaitByQuantile = (
   };
 };
 
+/** The child under `key`, made on first use. */
+const childOf = <Key, Value>(map: Map<Key, Value>, key: Key, make: () => Value): Value => {
+  const found = map.get(key);
+  if (found !== undefined) return found;
+  const made = make();
+  map.set(key, made);
+  return made;
+};
+
+/** `read`, with each level it is asked for kept. A map's key cannot tell −0 from 0, so −0 is read fresh. */
+const keptByLevel = (read: (level: number) => number): ((level: number) => number) => {
+  const waitByLevel = new Map<number, number>();
+  return (level) =>
+    Object.is(level, -0) ? read(level) : childOf(waitByLevel, level, () => read(level));
+};
+
+/**
+ * The fit of one retried call, made once for one solve. Within one design, the edge, the segment,
+ * the target's pair and the failure rate fix everything the fit reads. The numbers are keys as
+ * they are, so a hit needs the same double, and a −0 is fitted fresh.
+ */
+const knownRetriedWait = (
+  retriedWaits: RetriedWaits,
+  call: { edgeId: string; segmentId: string; target: LatencyPair; failureRate: number },
+  fit: () => (level: number) => number,
+): ((level: number) => number) => {
+  const { target, failureRate } = call;
+  const hasNegativeZero = [target.p50Ms, target.p99Ms, failureRate].some((value) =>
+    Object.is(value, -0),
+  );
+  if (hasNegativeZero) return fit();
+
+  const byP50 = childOf(retriedWaits, `${call.edgeId}\u0000${call.segmentId}`, () => new Map());
+  const byP99 = childOf(byP50, target.p50Ms, () => new Map());
+  const byFailure = childOf(byP99, target.p99Ms, () => new Map());
+  return childOf(byFailure, failureRate, () => keptByLevel(fit()));
+};
+
 /** `edgeWaitByQuantile` read at one level, for a caller that needs one. */
 export const edgeWaitMs = (
   edge: Edge,
@@ -510,7 +551,7 @@ export const edgeWaitMs = (
     quantile: number;
     parallelCalls: number;
   },
-): number => edgeWaitByQuantile(edge, segmentId, call)(call.quantile);
+): number => edgeWaitByQuantile(edge, segmentId, call, new Map())(call.quantile);
 
 // ── Shaping the public EdgeState ────────────────────────────────────
 
@@ -566,11 +607,16 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
       // target's pair is requantiled at q^(1/N) before the timeout truncates
       // it. The same call `waitOn` makes, read at the same two levels — that is
       // what makes the reconstruction exact rather than approximate.
-      const waitAt = edgeWaitByQuantile(edge, segmentId, {
-        target,
-        failureRate: failure,
-        parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
-      });
+      const waitAt = edgeWaitByQuantile(
+        edge,
+        segmentId,
+        {
+          target,
+          failureRate: failure,
+          parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
+        },
+        designIndex.retriedWaits,
+      );
 
       return {
         segmentId,
