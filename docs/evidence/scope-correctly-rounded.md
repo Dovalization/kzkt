@@ -1,7 +1,8 @@
 # Correctly rounded `exp`, `log` and `pow`
 
-**Date:** 2026-12-08. **Status:** `exp`, `log` and `pow` are built and not wired. Their cost is
-above the limit on the bench, and the product owner accepted it on the same day (§4).
+**Date:** 2026-12-08. **Status:** `exp`, `log` and `pow` are built. The branch
+`correctly-rounded-wiring` wires them (§6), and its figure moves wait for sign-off. The cost is 21%
+where every edge of a large design retries, and −3% to +9% on the corpus (§6.4).
 
 `MODEL.md` §8, item 29, decided on correctly rounded `exp`, `log` and `pow`, so that each engine
 gives the same bits. The product owner then chose a design of our own by Ziv's method, and not a
@@ -212,3 +213,56 @@ costs 188 ns where `**` costs 17 ns. The median of seven runs, on the same machi
 | Full-pool tree, 251 nodes   |   33.2 ms |   40.8 ms |        +23% |
 
 So the corpus does not pay "about nothing", as §4 says. That figure left out `pow`.
+
+### 6.4 Two cheaper routes, and the cost now
+
+**Where the calls are.** One solve of the retried tree at 251 nodes calls `exp` 33,439 times, `log`
+35,016 times and `pow` 23,847 times. Almost every `pow` call has a whole exponent: an attempt
+count, a fan-out, or 1. The quantile of the fitted pair calls `pow` 18 times in a solve of the
+whole corpus, so a change there gains nothing.
+
+**A whole-number route for `pow`.** An exponent of 1 returns the base. An exponent of 2 is one
+multiplication, which is correctly rounded already. An exponent from 3 to 1024 squares the base in
+pairs and applies the rounding test with a claim of 2^-80. Where the test cannot decide, the
+general route runs, so an exact midpoint still goes to the exact cases. A power of 3 costs 21 ns
+and a power of 20 costs 41 ns, where `**` costs 7 ns.
+
+**A first stage for `log`.** The fast path of `log` is worked to 2^-75 or better, because `pow` multiplies
+its error by up to 745. `log` alone does not need that. The first stage keeps `u` and `u²` as
+exact pairs, computes the rest of the series in plain doubles, and claims 2^-60. It cannot decide
+1.1% of inputs, and those go to the fast path of §1. `log` costs 32 ns where it cost 133 ns.
+
+| Check of the first stage                               |         Result |
+| ------------------------------------------------------ | -------------: |
+| Inputs, in five ranges, subnormal and near 1 included  |      4,000,000 |
+| Decided results that differ from the paths behind it   |              0 |
+| The same, with the claim tightened to 2^-74            |              0 |
+| Mutation: the low half of `u` removed                  | the tests fail |
+| Mutation: the product of the two halves of `u` removed | the tests pass |
+
+The second mutation changes the result by at most 2^-62, which is below the claim. No test of
+results can see it. The term stays, because it is correct and costs one multiplication.
+
+Both routes return the same bits as before: the snapshot of §6.1 does not change, and
+`pnpm check:engines` finds no difference.
+
+**The cost now.** The lowest of three runs of `main` and of two runs of the branch, each the median
+of seven:
+
+| Design                      |    `main` |    Branch |     Change |
+| --------------------------- | --------: | --------: | ---------: |
+| Corpus scenarios, 1× and 4× | 18–796 µs | 19–793 µs | −3% to +9% |
+| `checkout.fan-out`, 4×      |    239 µs |    259 µs |        +8% |
+| Plain tree, 251 nodes       |    4.8 ms |    4.9 ms |        +2% |
+| Retried tree, 251 nodes     |   12.5 ms |   15.1 ms |       +21% |
+| Full-pool tree, 251 nodes   |   33.3 ms |   33.8 ms |        +1% |
+
+With `Math.log` in place of `log`, the retried tree costs 13% more than `main`. So `log` still
+holds about 8 of the 21 points, and `exp` and `pow` hold the rest.
+
+**A trap in the measurement.** The same code runs 3% to 28% slower when the script that times it
+is outside the repository. The cause is not known. Each figure in this section comes from a script
+inside a checkout.
+
+**What is not done.** A `pow` with an exponent that is not whole still costs 182 ns. The solver
+calls it rarely. A first stage of the same kind is the remedy, if a design makes it frequent.

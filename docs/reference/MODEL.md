@@ -880,9 +880,9 @@ signed off, not landed, so all but the last of these are still open.
     forbids the built-in functions in the solver. The first decision, on the same day, was a port
     of fdlibm. It changed because V8 replaced fdlibm in May 2026. A port of a library that proves
     its rounding was the second choice, and a design of our own replaced it on the same day.
-    `exp`, `log` and `pow` are built and not wired (`docs/evidence/scope-correctly-rounded.md`).
-    Where every edge of a large design retries, they add 30% to 43% to a solve. On the corpus they
-    add about nothing, and on 2026-12-08 the product owner accepted that cost. Chromium 151 gives
+    The solver calls them in place of the built-in functions
+    (`docs/evidence/scope-correctly-rounded.md`, §6). Where every edge of a large design retries,
+    they add 21% to a solve. On the corpus they add −3% to +9%. Chromium 151 gives
     the correctly rounded `exp` and `log` for each of 20,000 inputs. Node 24 and Firefox 153 still
     run fdlibm, and differ from it for 10% of `exp` results and 2.5% of `log` results. All four
     engines give the same `pow` today, and none rounds it correctly: 24 of 20,000 results are one
