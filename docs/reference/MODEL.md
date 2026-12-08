@@ -868,14 +868,23 @@ signed off, not landed, so all but the last of these are still open.
     use, the board gives a p50 of 38 ms and the event simulation 50 ms, so the board is 24% low.
     With 95% in use, it is 42% low. The p99 is low too near the ceiling, but the error of T6 hides
     a part of it. Found on 2026-12-07, and the second pass repairs it with item 24.
+29. The CLI and the board differ in the last bits — §10. `Math.exp` and `Math.log` round
+    differently in each engine. Node and Chromium differ too, although both run V8. `pow` and
+    `sqrt` agree. The fixed point makes a difference of one bit as large as 2 × 10⁻⁹, relative.
+    No status and no value that is not a number differs. The check has 75 inputs: each scenario
+    of the corpus, and three bench trees at 13, 40 and 251 nodes, each at five traffic factors.
+    The repair is one implementation of `exp` and `log` that uses only the four exact operations,
+    so each engine computes the same bits. It moves each figure in its last bits, so it waits
+    for the product owner. Found on 2026-12-08.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
     `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. Items 26 and 28 come from
     `full-target.ts` and `pool-wait.ts` in the same folder, and item 27 comes from
     `docs/evidence/testbeds/timeout-behind-a-cache.ts`. The reach of item 26 comes from
-    `item-26-reach.ts`, beside `full-target.ts`. The chain error of T6 is not here: it errs high at
-    the p99, and §7 states it as a kept assumption.
+    `item-26-reach.ts`, beside `full-target.ts`. Item 29 comes from `pnpm check:engines`, and
+    `docs/evidence/testbeds/same-figures/math-functions.ts` finds the two functions. The chain
+    error of T6 is not here: it errs high at the p99, and §7 states it as a kept assumption.
 
 ---
 

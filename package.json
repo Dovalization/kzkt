@@ -11,6 +11,7 @@
     "build:package": "tsx scripts/build-package.ts",
     "build:registry": "tsx scripts/build-registry.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build",
+    "check:engines": "tsx scripts/same-figures/check.ts",
     "check:style-rules": "tsx scripts/check-code-style.ts",
     "dev": "next dev",
     "format": "prettier --write .",
