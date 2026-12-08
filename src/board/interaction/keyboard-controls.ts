@@ -1,5 +1,6 @@
 import { type DesignStore } from "kzkt/design/store";
 
+import { ZOOM_STEP_RATIO } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
 import { nudgedTo } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
@@ -496,6 +497,17 @@ export function attachKeyboardControls({
      * and a shortcut that silently does nothing on the most common keyboard
      * would be worse than not having one.
      */
+    /*
+     * Zoom about the middle of the board. Below the typing guard, so in a field the browser keeps
+     * its own page zoom. On the board it takes that zoom, because the board has its own and the
+     * wheel pans (A76). `"="` and `"+"` are one key on most layouts, with and without Shift.
+     */
+    if (isAccel && (event.key === "=" || event.key === "+" || event.key === "-")) {
+      event.preventDefault();
+      interaction.getState().requestZoom(event.key === "-" ? 1 / ZOOM_STEP_RATIO : ZOOM_STEP_RATIO);
+      return;
+    }
+
     if (event.shiftKey && (event.key === "1" || event.key === "!")) {
       event.preventDefault();
       interaction.getState().requestFraming();

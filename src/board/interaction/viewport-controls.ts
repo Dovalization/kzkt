@@ -100,6 +100,8 @@ export interface ViewportControlsOptions {
   nodeFindings: () => ReadonlyMap<string, Finding>;
   /** Called when an edge is let go over empty board, and wants a target. */
   onEdgeReleased: () => void;
+  /** Called on a double-click on bare board, with the world point under it (A44). */
+  onBareBoardDoubleClicked: (at: Point) => void;
   /**
    * Called when a held component is put down, with the world point it landed
    * on. The document write is a `Command` and lives with the design store, so
@@ -143,6 +145,7 @@ export function attachViewportControls({
   edgeMarks,
   nodeFindings,
   onEdgeReleased,
+  onBareBoardDoubleClicked,
   onPlaced,
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -960,8 +963,17 @@ export function attachViewportControls({
     );
   };
 
+  const onDoubleClick = (event: MouseEvent) => {
+    const point = localPoint(event);
+    if (pickAt(design.getState().design, components, projector(), point, showing())) return;
+
+    const world = projector().unprojectGround(point);
+    if (world) onBareBoardDoubleClicked(world);
+  };
+
   host.addEventListener("pointerdown", onPointerDown);
   host.addEventListener("contextmenu", onContextMenu);
+  host.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     const { hovered, setHovered } = interaction.getState();
     if (hovered) setHovered(undefined);
@@ -977,6 +989,7 @@ export function attachViewportControls({
   return () => {
     host.removeEventListener("pointerdown", onPointerDown);
     host.removeEventListener("contextmenu", onContextMenu);
+    host.removeEventListener("dblclick", onDoubleClick);
     host.removeEventListener("pointermove", onPointerMove);
     host.removeEventListener("pointerleave", onPointerLeave);
     host.removeEventListener("pointerup", onPointerUp);

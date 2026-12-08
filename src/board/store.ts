@@ -317,6 +317,12 @@ export interface InteractionState {
    * `board.tsx` is what can answer it.
    */
   framingRequest: number;
+  /**
+   * A zoom about the middle of the board, asked for by a button or a key. A count beside the
+   * ratio for the reason `framingRequest` is a counter: two presses are two requests. The board
+   * answers it, because the middle needs the viewport.
+   */
+  zoomRequest: { ratio: number; count: number };
   selection: Selection;
   /**
    * The one node offering its ports while a line is in the air.
@@ -421,6 +427,8 @@ export interface InteractionState {
   setCamera: (camera: Camera) => void;
   /** Ask the board to frame the whole design. See `framingRequest`. */
   requestFraming: () => void;
+  /** Ask the board to zoom about its middle by `ratio`. See `zoomRequest`. */
+  requestZoom: (ratio: number) => void;
   setTrafficFactor: (factor: number) => void;
   /**
    * Ramp the traffic up and come back, so the board can be the readout.
@@ -521,6 +529,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     return {
       camera,
       framingRequest: 0,
+      zoomRequest: { ratio: 1, count: 0 },
       selection: EMPTY_SELECTION,
       candidateNode: undefined,
       mode: "layout",
@@ -540,6 +549,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
 
       setCamera: (next) => set({ camera: next }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
+      requestZoom: (ratio) => set({ zoomRequest: { ratio, count: get().zoomRequest.count + 1 } }),
       setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),
 
       sweepTraffic: (options) => {

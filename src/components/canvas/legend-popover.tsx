@@ -80,6 +80,29 @@ export function LegendPopover() {
 
         <LegendSection title="Shortcuts">
           <LegendRow>
+            <span className="text-muted-foreground">Add a component</span>
+            <KbdGroup className="ml-auto">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>Shift</Kbd>
+              <Kbd>P</Kbd>
+            </KbdGroup>
+          </LegendRow>
+          <LegendRow>
+            <span className="text-muted-foreground">Zoom</span>
+            <KbdGroup className="ml-auto">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>+</Kbd>
+              <Kbd>−</Kbd>
+            </KbdGroup>
+          </LegendRow>
+          <LegendRow>
+            <span className="text-muted-foreground">Zoom at the pointer</span>
+            <KbdGroup className="ml-auto">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>Scroll</Kbd>
+            </KbdGroup>
+          </LegendRow>
+          <LegendRow>
             <span className="text-muted-foreground">Undo</span>
             <KbdGroup className="ml-auto">
               <Kbd>Ctrl</Kbd>

@@ -7,7 +7,7 @@ import { criticalPathEdges } from "kzkt/simulation/critical-path";
 import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
-import { fitCamera } from "@/board/camera";
+import { fitCamera, zoomCamera } from "@/board/camera";
 import { crowdedBy } from "@/board/clearance";
 import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
@@ -649,6 +649,19 @@ export function Board() {
     if (framed) interaction.getState().setCamera(framed);
   }, [framingRequest, interaction, designStore]);
 
+  const zoomRequest = useInteraction((state) => state.zoomRequest);
+  useEffect(() => {
+    if (zoomRequest.count === 0) return;
+
+    const host = hostRef.current;
+    if (!host) return;
+
+    const size = { width: host.clientWidth, height: host.clientHeight };
+    const middle = { x: size.width / 2, y: size.height / 2 };
+    const { camera, setCamera } = interaction.getState();
+    setCamera(zoomCamera(camera, size, middle, zoomRequest.ratio));
+  }, [zoomRequest, interaction]);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -809,6 +822,9 @@ export function Board() {
       onEdgeReleased: () => {
         // The edge is asking what it should reach, and the palette answers. The
         // gesture is left standing, so the dangling line stays drawn under it.
+        interaction.getState().setPaletteOpen(true);
+      },
+      onBareBoardDoubleClicked: () => {
         interaction.getState().setPaletteOpen(true);
       },
       onPlaced: placeHeld,

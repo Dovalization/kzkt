@@ -1,8 +1,9 @@
 "use client";
 
 import { carriesItsTraffic } from "kzkt/scenario/slo";
-import { Frame, Pause, Play, Timer, X } from "lucide-react";
+import { Frame, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
+import { ZOOM_STEP_RATIO } from "@/board/camera";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
@@ -20,6 +21,14 @@ import { SweepTransport } from "./sweep-transport";
 import { TrafficControl } from "./traffic-control";
 
 import type { BoardMode } from "@/board/store";
+import type { ReactNode } from "react";
+
+interface ToolbarButtonProps {
+  label: string;
+  shortcut: string;
+  onClick: () => void;
+  children: ReactNode;
+}
 
 /**
  * What is going in, what is coming out, and what the tool makes of it — left to
@@ -116,9 +125,11 @@ export function TrafficBar() {
         </Tooltip>
       </TooltipProvider>
 
+      <PaletteControl />
       <AutoLayoutControl />
       <BoardSettings />
       <FitControl />
+      <ZoomControl />
       <div className="flex items-center border-l border-border pl-2">
         <TrafficControl />
       </div>
@@ -202,23 +213,67 @@ function FitControl() {
   };
 
   return (
+    <ToolbarButton label="Frame the whole design" shortcut="⇧1" onClick={requestFraming}>
+      <Frame aria-hidden />
+    </ToolbarButton>
+  );
+}
+
+/** The palette, from where a first user looks for it (A44). Ctrl+Shift+P stays the fast way. */
+function PaletteControl() {
+  const interaction = useInteractionStore();
+  const openPalette = () => {
+    interaction.getState().setPaletteOpen(true);
+  };
+
+  return (
+    <ToolbarButton label="Add a component" shortcut="Ctrl+Shift+P" onClick={openPalette}>
+      <Plus aria-hidden />
+    </ToolbarButton>
+  );
+}
+
+/** Zoom about the middle of the board. The wheel pans, so zoom needs a control of its own (A76). */
+function ZoomControl() {
+  const interaction = useInteractionStore();
+  const zoomIn = () => {
+    interaction.getState().requestZoom(ZOOM_STEP_RATIO);
+  };
+  const zoomOut = () => {
+    interaction.getState().requestZoom(1 / ZOOM_STEP_RATIO);
+  };
+
+  return (
+    <>
+      <ToolbarButton label="Zoom in" shortcut="Ctrl+" onClick={zoomIn}>
+        <ZoomIn aria-hidden />
+      </ToolbarButton>
+      <ToolbarButton label="Zoom out" shortcut="Ctrl−" onClick={zoomOut}>
+        <ZoomOut aria-hidden />
+      </ToolbarButton>
+    </>
+  );
+}
+
+function ToolbarButton({ label, shortcut, onClick, children }: ToolbarButtonProps) {
+  return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger
           render={
             <Button
-              aria-label="Frame the whole design"
+              aria-label={label}
               variant="outline"
               size="icon-sm"
               className="shrink-0"
-              onClick={requestFraming}
+              onClick={onClick}
             />
           }
         >
-          <Frame aria-hidden />
+          {children}
         </TooltipTrigger>
         <TooltipContent>
-          Frame the whole design <Kbd>⇧1</Kbd>
+          {label} <Kbd>{shortcut}</Kbd>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

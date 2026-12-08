@@ -5,6 +5,7 @@ import { createDesignStore } from "kzkt/design/store";
 import { COMPONENT_REGISTRY, loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { ZOOM_STEP_RATIO } from "@/board/camera";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { createInteractionStore } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -140,3 +141,82 @@ describe("the Shift+1 shortcut", () => {
     detach();
   });
 });
+
+describe("zoom from a button or a key (A76)", () => {
+  const attach = () => {
+    const interaction = createInteractionStore();
+    const design = createDesignStore(
+      { schema: "sdc/design@1", title: "Empty", nodes: [], edges: [] },
+      { rps: 100, segments: [] },
+    );
+    const detach = attachKeyboardControls({ interaction, design, components: COMPONENT_REGISTRY });
+    return { interaction, detach };
+  };
+
+  const press = (key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+    window.dispatchEvent(event);
+    return event;
+  };
+
+  it("zooms in on Ctrl and plus, and takes the key from the browser", () => {
+    const { interaction, detach } = attach();
+
+    const event = press("=", { ctrlKey: true });
+    expect(interaction.getState().zoomRequest).toEqual({ ratio: ZOOM_STEP_RATIO, count: 1 });
+    expect(event.defaultPrevented).toBe(true);
+
+    detach();
+  });
+
+  it("zooms out on Cmd and minus", () => {
+    const { interaction, detach } = attach();
+
+    press("-", { metaKey: true });
+    expect(interaction.getState().zoomRequest).toEqual({ ratio: 1 / ZOOM_STEP_RATIO, count: 1 });
+
+    detach();
+  });
+
+  it("leaves a plain minus alone, and leaves the page zoom to the browser in a field", () => {
+    const { interaction, detach } = attach();
+    press("-");
+
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "-", ctrlKey: true, bubbles: true }));
+
+    expect(interaction.getState().zoomRequest.count).toBe(0);
+    input.remove();
+    detach();
+  });
+
+  it("offers a zoom button on each side, and a palette button", async () => {
+    const user = userEvent.setup();
+    render(
+      <CanvasProviders scene={scene()}>
+        <ZoomProbe />
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    await user.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(screen.getByLabelText("zoom")).toHaveTextContent(`${String(1 / ZOOM_STEP_RATIO)}:2`);
+
+    await user.click(screen.getByRole("button", { name: "Add a component" }));
+    expect(screen.getByLabelText("palette")).toHaveTextContent("open");
+  });
+});
+
+function ZoomProbe() {
+  const zoomRequest = useInteraction((state) => state.zoomRequest);
+  const isPaletteOpen = useInteraction((state) => state.isPaletteOpen);
+  return (
+    <>
+      <output aria-label="zoom">{`${String(zoomRequest.ratio)}:${String(zoomRequest.count)}`}</output>
+      <output aria-label="palette">{isPaletteOpen ? "open" : "closed"}</output>
+    </>
+  );
+}
