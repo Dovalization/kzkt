@@ -185,14 +185,17 @@ decomposition of phases 19 to 43.
      - The stop rule of the solve holds a slow loop until it settles (T8).
      - The event simulation of Phase 57.5 gives each sign-off its error, beside the figures before
        and after.
-     - Phase 56.5 comes between the two passes. The number pass starts when it closes.
+     - Phase 56.5 comes between the two passes. The number pass starts when it closes. It closed
+       on 2026-12-08, and it moved one line of its "Done when" to the number pass: the CLI and
+       the board give the same output, with correctly rounded `exp`, `log` and `pow`
+       (`MODEL.md` §8, item 29).
      - On 2026-12-07 the product owner took the decisions of the number pass, and the record has
        each one. The pass also repairs items 24 to 28 of `MODEL.md` §8. The depth of a queue and
        the cost of a write become settings.
   6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
      a method to validate the model. **Started 2026-12-07**,
-     `docs/roadmaps/56.5-checks-that-need-no-real-system.md`, with its decisions taken. **Steps 0 to 7
-     built 2026-12-08.** It closes when the engines check moves to the second pass of Phase 56.)_ No real system is available to check the model against.
+     `docs/roadmaps/56.5-checks-that-need-no-real-system.md`, with its decisions taken. **Closed
+     2026-12-08.** The engines check moved to the second pass of Phase 56.)_ No real system is available to check the model against.
      So the phase checks it in each way that needs none. Stage 1 landed with step 2 of Phase 56.
      This phase holds:
      - The method, written down. `MODEL.md` gives each kind of figure its strongest check, and

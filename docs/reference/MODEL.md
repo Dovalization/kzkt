@@ -875,10 +875,16 @@ signed off, not landed, so all but the last of these are still open.
     No status and no value that is not a number differs. The check has 75 inputs: each scenario
     of the corpus, and three bench trees at 13, 40 and 251 nodes, each at five traffic factors.
     The repair is one implementation of `exp` and `log` that uses only the four exact operations,
-    so each engine computes the same bits. Found on 2026-12-08. **Decided on 2026-12-08:** a port
-    of fdlibm's `exp` and `log`, from its upstream source. A lint rule forbids the built-in functions
-    in the solver. The build decides between a port of `pow` and a rewrite of the five calls that use
-    `**`. The repair moves each figure in its last bits, so it lands in the second pass of Phase 56.
+    so each engine computes the same bits. Found on 2026-12-08. **Decided on 2026-12-08:**
+    correctly rounded `exp`, `log` and `pow`, ported from a library that proves its rounding. A
+    lint rule forbids the built-in functions in the solver. The first decision, on the same day,
+    was a port of fdlibm. It changed because V8 replaced fdlibm in May 2026. Chromium 151 gives
+    the correctly rounded `exp` and `log` for each of 20,000 inputs. Node 24 and Firefox 153 still
+    run fdlibm, and differ from it for 10% of `exp` results and 2.5% of `log` results. All four
+    engines give the same `pow` today, and none rounds it correctly: 24 of 20,000 results are one
+    bit off. So the correctly rounded `pow` moves 0.1% of `pow` results in each engine. That is the known
+    cost of one rule for all three functions. The repair moves each figure in its last
+    bits, so it lands in the second pass of Phase 56.
     Then `pnpm check:engines` must find no difference.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
