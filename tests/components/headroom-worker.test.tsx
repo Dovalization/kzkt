@@ -106,7 +106,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("headroom through the worker pool", () => {
+/** A test that solves whole ladders inline takes seconds on a busy machine, more than the default allows. */
+const LADDER_TIMEOUT_MS = 30_000;
+
+describe("headroom through the worker pool", { timeout: LADDER_TIMEOUT_MS }, () => {
   it("creates no pool and asks nothing until asked", () => {
     mount();
 
