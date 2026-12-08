@@ -260,9 +260,14 @@ of seven:
 With `Math.log` in place of `log`, the retried tree costs 13% more than `main`. So `log` still
 holds about 8 of the 21 points, and `exp` and `pow` hold the rest.
 
-**A trap in the measurement.** The same code runs 3% to 28% slower when the script that times it
-is outside the repository. The cause is not known. Each figure in this section comes from a script
-inside a checkout.
+**A trap in the measurement.** The same code ran 3% to 28% slower when the script that timed it
+was outside the repository. Outside, no `package.json` marks the script as an ES module, so tsx
+compiles it and each module it loads as CommonJS. In that format, esbuild reads each imported
+function through a getter at each call. The solver crosses modules at almost every step, so the
+getters cost the most where a solve calls across files. A `package.json` with `"type": "module"`
+beside the script, or the extension `.mts`, removes the difference. The product is not affected:
+the app, Vitest and the bundled CLI are ES modules. Each figure in this section comes from an ES
+module, and a timing of one call is the same in both formats.
 
 **What is not done.** A `pow` with an exponent that is not whole still costs 182 ns. The solver
 calls it rarely. A first stage of the same kind is the remedy, if a design makes it frequent.
