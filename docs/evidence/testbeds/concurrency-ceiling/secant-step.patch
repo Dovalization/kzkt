@@ -1,0 +1,72 @@
+--- a/packages/kzkt/src/simulation/solver/graph.ts
++++ b/packages/kzkt/src/simulation/solver/graph.ts
+@@ -376,6 +376,37 @@
+ 
+ /** The share of the round's largest residual below which a sign flip does not damp. */
+ const FLIP_SHARE = 0.1;
++
++/** An experiment: a node that flips takes the α of a secant step, and never more than 1. */
++const IS_SECANT_STEP = process.env.KZKT_DAMPING === "secant";
++const SECANT_FLOOR = Number(process.env.KZKT_SECANT_FLOOR ?? 0.125);
++/** Above 1, a node that does not flip takes the secant step too, which is a step past its next load. */
++const SECANT_CAP = Number(process.env.KZKT_SECANT_CAP ?? 1);
++
++/**
++ * The α that a secant step gives a node, from its last two residuals and the
++ * step it took between them: `1 ÷ (1 − slope)`, where the slope is how its
++ * next load answers its load. Over its segments, the slope is a least-squares
++ * fit. `undefined` where the two residuals are the same, or the fit gives no
++ * step forward.
++ */
++const secantAlpha = (
++  previousAlpha: number,
++  previousDelta: SegmentRates | undefined,
++  delta: SegmentRates | undefined,
++): number | undefined => {
++  if (!previousDelta || !delta) return undefined;
++  const sums = { product: 0, square: 0 };
++  delta.forEach((value, segmentId) => {
++    const previousValue = previousDelta.get(segmentId) ?? 0;
++    const change = value - previousValue;
++    sums.product += previousValue * change;
++    sums.square += change * change;
++  });
++  if (sums.square === 0) return undefined;
++  const alpha = (-previousAlpha * sums.product) / sums.square;
++  return Number.isFinite(alpha) && alpha > 0 ? alpha : undefined;
++};
+ 
+ const nextAlpha = (current: number, oscillating: boolean, calmRounds: number): number => {
+   if (oscillating) return Math.max(0.125, current === 1 ? 0.5 : current / 2);
+@@ -695,14 +726,25 @@
+   const undampedDelta = toUndampedDelta(offered, undamped, nodeIds);
+   const flipped = flippedNodeIds(state.previousDelta, undampedDelta, offered);
+   const alphaByNode = new Map(
+-    nodeIds.map((nodeId) => [
+-      nodeId,
+-      nextAlpha(
+-        state.alphaByNode.get(nodeId) ?? 1,
++    nodeIds.map((nodeId) => {
++      const previousAlpha = state.alphaByNode.get(nodeId) ?? 1;
++      const halved = nextAlpha(
++        previousAlpha,
+         flipped.has(nodeId),
+         state.calmRoundsByNode.get(nodeId) ?? 0,
+-      ),
+-    ]),
++      );
++      const isCalmAtFullStep = previousAlpha === 1 && !flipped.has(nodeId);
++      if (!IS_SECANT_STEP || (isCalmAtFullStep && SECANT_CAP <= 1)) return [nodeId, halved];
++      const secant = secantAlpha(
++        previousAlpha,
++        state.previousDelta?.get(nodeId),
++        undampedDelta.get(nodeId),
++      );
++      return [
++        nodeId,
++        secant === undefined ? halved : Math.min(SECANT_CAP, Math.max(SECANT_FLOOR, secant)),
++      ];
++    }),
+   );
+   const calmRoundsByNode = new Map(
+     nodeIds.map((nodeId) => {

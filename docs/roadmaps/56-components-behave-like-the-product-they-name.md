@@ -1516,6 +1516,31 @@ gives the rise of each quantile above its value at a tenth of the rate, which le
 - **`narrow-pool-12` has no call, and no form changes it.** Its rows show the congestion factor
   alone. The rise of its p50 is between 6% low and 24% high.
 
+### A secant step for each node
+
+`secant-step.patch` applies to the prototype. With `KZKT_DAMPING=secant`, a node that flips takes
+the α of a secant step. That α is `1 ÷ (1 − slope)`, and the slope comes from the last two
+residuals of the node and the step between them. α stays between 0.125 and 1. A node that does not
+flip keeps an α of 1, so its loads are those of the prototype to the last bit. `KZKT_SECANT_CAP`
+permits an α above 1, and then each node takes the step.
+
+| Check                                  | `main`  | The prototype | The secant step | A cap of 2 |
+| -------------------------------------- | ------- | ------------- | --------------- | ---------- |
+| Rounds of the sign-off harness         | 363     | 443           | 399             | 411        |
+| Rounds of the retried tree of 251      | 39      | 100           | 94              | 92         |
+| Rounds of the retried tree of 51       | 45      | 57            | 51              | 51         |
+| Rounds of the sweep                    | 102,814 | 98,643        | 88,043          | Not run    |
+| Solves of the sweep that do not settle | 1       | 1             | 1               | Not run    |
+
+- **The step saves 10% of the rounds of the harness and 11% of the rounds of the sweep.** No status
+  moves. In the harness no figure moves by more than 0.009%.
+- **Two solves of the sweep settle on other figures.** They are `checkout.fan-out` with the ledger
+  at 16 times its replicas, at 17.25× and at 17.5×. One figure moves by 11% there, and the cause is
+  not known. No other figure of the sweep moves by more than 0.08%.
+- **The retried tree of 251 nodes keeps its cost.** It takes 94 rounds, where `main` takes 39. A
+  cap above 1 does not shorten it. So a step for each node does not remove the cost of the wait
+  for a thread.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1526,8 +1551,9 @@ gives the rise of each quantile above its value at a tenth of the rate, which le
   exponential event simulation, and the product owner decides which form the prototype takes. The
   p99 of the prototype near a limit is a part of that decision.
 - **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
-  each node is in the prototype and saves 14% of the rounds, which is not enough. The next
-  experiment is a secant step with α clamped to 1 or less.
+  each node is in the prototype and saves 14% of the rounds, which is not enough. A secant step
+  saves 10% more, and the retried tree of 251 nodes still takes 2.4 times the rounds of `main`. No
+  next experiment is chosen.
 - **The wide form of item 32.** The narrow form is on `main`. The wide form moves 2,914 settled
   solves, and a full shared node carries item 26 with it and with none. The question comes back
   when the hold of item 26 is repaired.
