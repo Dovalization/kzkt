@@ -250,7 +250,21 @@ const toTimeline = (run: ServiceRun, seconds: number): Measured["timeline"] =>
     };
   });
 
-export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Measured> => {
+/**
+ * Clients that wait for an answer: a closed loop. Each client sends one request, waits for its
+ * answer or its failure, thinks for an exponential time, and sends again. Without them the
+ * arrivals are a Poisson stream that no answer slows. `MODEL.md` §9.6.
+ */
+export interface WaitingClients {
+  population: number;
+  thinkMs: number;
+}
+
+export const simulate = (
+  regime: Regime,
+  seed: number,
+  waitingClients?: WaitingClients,
+): ReadonlyMap<string, Measured> => {
   const clock = createClock();
   const random = createRandom(seed);
   const standardNormal = (): number =>
@@ -440,7 +454,16 @@ export const simulate = (regime: Regime, seed: number): ReadonlyMap<string, Meas
     handle(entry, standardNormal(), () => undefined);
     clock.after((-Math.log(1 - random()) * MS_PER_SECOND) / regime.rps, arrive);
   };
-  clock.after(0, arrive);
+  const thinkThenSend = (): void => {
+    const thinkMs = waitingClients?.thinkMs ?? 0;
+    clock.after(-Math.log(1 - random()) * thinkMs, () => {
+      const entry = pickEntry();
+      if (!entry) throw new Error("a regime needs a service");
+      handle(entry, standardNormal(), thinkThenSend);
+    });
+  };
+  if (waitingClients === undefined) clock.after(0, arrive);
+  else Array.from({ length: waitingClients.population }).forEach(thinkThenSend);
 
   if (regime.stall) {
     const { serviceId, fromSecond, toSecond } = regime.stall;
