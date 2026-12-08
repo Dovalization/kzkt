@@ -4,6 +4,7 @@
 //   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/pool-limit.ts
 //   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/pool-limit.ts wait
 //   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/pool-limit.ts wide
+//   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/pool-limit.ts cost
 //
 // `a` has some servers and more threads. Each request takes a thread, waits for a server, works
 // for a mean of 30 ms, frees the server, and then waits for a wide `b`. So the servers and the
@@ -27,7 +28,11 @@
 // Part 3 (`wide`) is part 1 on pools as wide as the shipped components: 32 to 64 servers, with
 // the call that makes the two limits equal, and with half and twice that call.
 //
-// Part 1 takes about 5 minutes, part 2 about 4 and part 3 about 3.
+// Part 4 (`cost`) times the limit of the closed network at the widths of the shipped components.
+// It uses one pass over the count of requests at the servers, with no logarithm, and compares
+// the answer with the sums of part 1.
+//
+// Part 1 takes about 5 minutes, part 2 about 4 and part 3 about 3. Part 4 takes a second.
 import { simulate } from "../../../../tests/event-simulation/simulate";
 
 import type { Regime } from "../../../../tests/event-simulation/regimes";
@@ -37,7 +42,7 @@ const OWN_CV = 0.6;
 const CALL_CV = 0.3;
 const QUEUE = 512;
 const Z99 = 2.3263478740408408;
-const part = ["wait", "wide"].find((name) => name === process.argv[2]) ?? "limit";
+const part = ["wait", "wide", "cost"].find((name) => name === process.argv[2]) ?? "limit";
 
 interface Design {
   servers: number;
@@ -297,5 +302,67 @@ if (part === "wait") {
       console.log(`    one chain for the node                       ${range(errors.chain ?? [])}`);
     });
     console.log("");
+  });
+}
+
+/**
+ * The limit of the closed network in one pass. The weight of `n` requests at the servers comes
+ * from the weight of `n - 1`, and the pass divides the sums when they grow too large to hold.
+ */
+const limitInOnePass = (
+  servers: number,
+  threads: number,
+  ownSeconds: number,
+  callSeconds: number,
+): number => {
+  const TOO_LARGE = 1e250;
+  const NEGLIGIBLE = 1e-18;
+  let weight = 1;
+  let total = 1;
+  let busy = 0;
+  for (let atServers = 1; atServers <= threads; atServers += 1) {
+    weight *=
+      ((threads - atServers + 1) * ownSeconds) / (callSeconds * Math.min(atServers, servers));
+    total += weight;
+    busy += weight * Math.min(atServers, servers);
+    if (total > TOO_LARGE) {
+      weight /= TOO_LARGE;
+      total /= TOO_LARGE;
+      busy /= TOO_LARGE;
+    }
+    if (atServers > servers && weight < total * NEGLIGIBLE) break;
+  }
+  return busy / total / ownSeconds;
+};
+
+if (part === "cost") {
+  const ROUNDS = 2000;
+  // Servers, threads, own work and call, in seconds. The last four are as wide as an API
+  // Gateway, a CDN far from its threads, a CDN near them, and an Object Store.
+  const pools: [number, number, number, number][] = [
+    [4, 10, 0.03, 0.0525],
+    [42, 128, 0.0141, 0.029],
+    [64, 256, 0.03, 0.09],
+    [103, 4096, 0.00686, 0.05],
+    [269, 16384, 0.001345, 0.02],
+    [269, 16384, 0.001345, 0.08],
+    [587, 16384, 0.1067, 2.9],
+  ];
+  console.log("servers threads | limit, rps | against the sums | one pass");
+  pools.forEach(([servers, threads, ownSeconds, callSeconds]) => {
+    // `poolOf` has its own work at `OWN_SECONDS`, so its rate is on that scale of time.
+    const design = { servers, threads, callRatio: callSeconds / ownSeconds };
+    const fromSums = (poolOf(design).limitRps * OWN_SECONDS) / ownSeconds;
+    const limit = limitInOnePass(servers, threads, ownSeconds, callSeconds);
+    const started = performance.now();
+    let checksum = 0;
+    for (let round = 0; round < ROUNDS; round += 1) {
+      checksum += limitInOnePass(servers, threads, ownSeconds * (1 + round * 1e-9), callSeconds);
+    }
+    const microseconds = ((performance.now() - started) / ROUNDS) * 1000;
+    if (!Number.isFinite(checksum)) throw new Error("the limit is not a number");
+    console.log(
+      `${String(servers).padStart(7)} ${String(threads).padStart(7)} | ${limit.toFixed(1).padStart(10)} | ${`${((limit / fromSums - 1) * 100).toExponential(1)}%`.padStart(16)} | ${microseconds.toFixed(1).padStart(5)} µs`,
+    );
   });
 }

@@ -1059,7 +1059,9 @@ the highest error against the event simulation.
 - **The closed network is a finite-source queue.** Its notation is M/M/c//N, and each thread is one
   request. The request takes its turn at the servers and then at the call. It is exact for
   exponential own work, with a call of any distribution. With a CV of 0.6 it is low by up to 4.3%.
-  It is a sum of one term for each thread.
+- **The closed network costs little.** It is a sum of one term for each thread, with no logarithm.
+  Part 4 of `pool-limit.ts` times one pass: 0.2 µs at 10 threads, and 2 µs to 16 µs at 16,384
+  threads.
 - **The smooth minimum is one line.** Its exponent is 3.15 × √servers. The constant is a fit to
   the closed network on the 51 designs, and it has no derivation.
 
