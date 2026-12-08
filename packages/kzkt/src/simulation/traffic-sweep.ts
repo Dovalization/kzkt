@@ -4,7 +4,7 @@ import { solve } from "./solver";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { SolveInput, SolveResult, SolveStatus } from "kzkt/simulation/output";
 import type { SolveStart } from "kzkt/simulation/solver/graph";
 
 /**
@@ -70,7 +70,7 @@ export interface BreakingPoint {
  * the top, which is the likelier cause.
  */
 export const breakingPoints = (
-  sweep: readonly { trafficFactor: number; solution: SolveResult }[],
+  sweep: readonly { trafficFactor: number; solution: Pick<RungSummary, "nodes"> }[],
 ): BreakingPoint[] => {
   const rungs = [...sweep].sort((left, right) => left.trafficFactor - right.trafficFactor);
   const nodeIds = Object.keys(rungs[0]?.solution.nodes ?? {});
@@ -155,11 +155,30 @@ const pointsAlong = (calmAt: (trafficFactor: number) => SolveResult): BreakingPo
   return breakingPoints([...rungs, ...between]);
 };
 
+/**
+ * What the ladder reads from one solve: its outcome, and each node's status, load and fill. A
+ * worker replies with this rather than the whole `SolveResult`, which is twenty times larger.
+ */
+export interface RungSummary {
+  outcome: SolveStatus;
+  nodes: Record<string, { status: NodeStatus; utilisation: number; offeredRps: number }>;
+}
+
+export const summariseRung = (solution: SolveResult): RungSummary => ({
+  outcome: solution.outcome,
+  nodes: Object.fromEntries(
+    Object.entries(solution.nodes).map(([nodeId, state]) => [
+      nodeId,
+      { status: state.status, utilisation: state.utilisation, offeredRps: state.offeredRps },
+    ]),
+  ),
+});
+
 /** The share of a node's load by which a solve from a storm can differ and still be the calm answer. */
 const SAME_ANSWER = 0.01;
 
 /** Both solves settle, and the one from a storm offers each node what the calm one does. */
-const settlesOnCalm = (calm: SolveResult, storm: SolveResult): boolean =>
+const settlesOnCalm = (calm: RungSummary, storm: RungSummary): boolean =>
   isSettled(calm) &&
   isSettled(storm) &&
   Object.entries(calm.nodes).every(([nodeId, state]) => {
@@ -177,37 +196,118 @@ export interface LadderReading {
   recoversUpTo: number | undefined;
 }
 
+/** One solve the ladder needs: a traffic level, from one start. */
+export interface LadderSolve {
+  trafficFactor: number;
+  from: SolveStart;
+}
+
+export const ladderKey = ({ trafficFactor, from }: LadderSolve): string =>
+  `${from} ${trafficFactor.toString()}`;
+
+/** The next solves the ladder needs, or its reading once it has them all. */
+export type LadderStep =
+  { kind: "solve"; solves: LadderSolve[] } | { kind: "read"; reading: LadderReading };
+
+/**
+ * The ladder as a plan: from the solves it has, the batch it needs next, or the reading.
+ *
+ * Each batch holds solves that do not depend on each other, so a pool can run them at once. The
+ * phases are the rungs at calm load, then the steps inside each interval where a rung broke, then
+ * a storm solve at each rung below the first break, then the steps below the first rung that does
+ * not recover. The storm solves below the first broken rung go out with the steps, because the
+ * rungs alone already say which rungs are below it. The last phase asks for each of its steps at
+ * once, where a search one by one could stop early: the reading is the same, and a pool spends no
+ * more time.
+ *
+ * `readLadder` and the worker pool both follow this plan, so the two cannot answer differently.
+ */
+export const planLadder = (known: ReadonlyMap<string, RungSummary>): LadderStep => {
+  const missing = (from: SolveStart, trafficFactors: readonly number[]): LadderSolve[] =>
+    trafficFactors
+      .map((trafficFactor) => ({ trafficFactor, from }))
+      .filter((each) => !known.has(ladderKey(each)));
+  const summaryAt =
+    (from: SolveStart) =>
+    (trafficFactor: number): RungSummary => {
+      const summary = known.get(ladderKey({ trafficFactor, from }));
+      if (summary === undefined)
+        throw new Error(`the ladder has no ${from} solve at ${trafficFactor.toString()}`);
+      return summary;
+    };
+  const calmAt = summaryAt("calm");
+  const stormAt = summaryAt("storm");
+  const solveAt = (trafficFactor: number) => ({ trafficFactor, solution: calmAt(trafficFactor) });
+
+  const rungsMissing = missing("calm", TRAFFIC_LADDER);
+  if (rungsMissing.length > 0) return { kind: "solve", solves: rungsMissing };
+
+  const rungs = TRAFFIC_LADDER.map(solveAt);
+  const rungsWhereSomethingBreaks = new Set(
+    breakingPoints(rungs).map((point) => point.atTrafficFactor),
+  );
+  const steps = TRAFFIC_LADDER.flatMap((rung, index) =>
+    rungsWhereSomethingBreaks.has(rung) ? stepsBetween(TRAFFIC_LADDER[index - 1] ?? 0, rung) : [],
+  );
+  const firstBrokenRung = TRAFFIC_LADDER.find((rung) => rungsWhereSomethingBreaks.has(rung));
+  const stepsMissing = missing("calm", steps);
+  if (stepsMissing.length > 0) {
+    const stormsBelow = TRAFFIC_LADDER.filter((rung) => rung < (firstBrokenRung ?? Infinity));
+    return { kind: "solve", solves: [...stepsMissing, ...missing("storm", stormsBelow)] };
+  }
+
+  const points = breakingPoints([...rungs, ...steps.map(solveAt)]);
+  const firstBreak = points[0]?.atTrafficFactor ?? Infinity;
+  const rungsBelow = TRAFFIC_LADDER.filter((rung) => rung < firstBreak);
+  const stormsMissing = missing("storm", rungsBelow);
+  if (stormsMissing.length > 0) return { kind: "solve", solves: stormsMissing };
+
+  const recovers = (trafficFactor: number): boolean =>
+    settlesOnCalm(calmAt(trafficFactor), stormAt(trafficFactor));
+  const failingRung = rungsBelow.find((rung) => !recovers(rung));
+  if (failingRung === undefined)
+    return { kind: "read", reading: { points, recoversUpTo: undefined } };
+
+  const rungBelow = TRAFFIC_LADDER[TRAFFIC_LADDER.indexOf(failingRung) - 1] ?? 0;
+  const searched = stepsBetween(rungBelow, failingRung);
+  const searchMissing = [...missing("calm", searched), ...missing("storm", searched)];
+  if (searchMissing.length > 0) return { kind: "solve", solves: searchMissing };
+
+  const firstFailing = searched.find((trafficFactor) => !recovers(trafficFactor)) ?? failingRung;
+  return {
+    kind: "read",
+    reading: { points, recoversUpTo: Math.max(0, firstFailing - TRAFFIC_STEP) },
+  };
+};
+
 /**
  * The breaking points, and up to which traffic the design recovers from a storm
- * by itself.
+ * by itself, solved here on one thread. `planLadder` says what each phase solves.
  *
- * Each rung below the first break is solved a second time from a storm. At the
- * first rung where that solve does not settle on the calm answer, the steps
- * between it and the rung below are searched, as for a break. The search takes
- * the first level that does not recover, so a level above it that recovers
- * again is not reported. The solve offers each node its load whatever happens
- * to the requests, so the figure assumes clients that do not wait for an answer.
+ * The search below the first rung that does not recover takes the first level
+ * that does not recover, so a level above it that recovers again is not
+ * reported. The solve offers each node its load whatever happens to the
+ * requests, so the figure assumes clients that do not wait for an answer.
  */
 export const readLadder = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): LadderReading => {
-  const calmAt = solvedAt(input, components, "calm");
-  const stormAt = solvedAt(input, components, "storm");
-  const points = pointsAlong(calmAt);
-  const firstBreak = points[0]?.atTrafficFactor ?? Infinity;
-  const recovers = (trafficFactor: number): boolean =>
-    settlesOnCalm(calmAt(trafficFactor), stormAt(trafficFactor));
+  const known = new Map<string, RungSummary>();
+  const next = (): LadderReading => {
+    const step = planLadder(known);
+    if (step.kind === "read") return step.reading;
+    step.solves.forEach((each) => {
+      const solution = solve(
+        { ...input, trafficFactor: each.trafficFactor },
+        { components, from: each.from },
+      );
+      known.set(ladderKey(each), summariseRung(solution));
+    });
+    return next();
+  };
 
-  const failingRung = TRAFFIC_LADDER.find((rung) => rung < firstBreak && !recovers(rung));
-  if (failingRung === undefined) return { points, recoversUpTo: undefined };
-
-  const rungBelow = TRAFFIC_LADDER[TRAFFIC_LADDER.indexOf(failingRung) - 1] ?? 0;
-  const firstFailing =
-    stepsBetween(rungBelow, failingRung).find((trafficFactor) => !recovers(trafficFactor)) ??
-    failingRung;
-
-  return { points, recoversUpTo: Math.max(0, firstFailing - TRAFFIC_STEP) };
+  return next();
 };
 
 /**

@@ -233,3 +233,8 @@ search at 11% of a solve, and not at a third. The cache removes half of the fits
 saves about 5%. A key of strings and a key of numbers gave the same
 result. So the cost of the key is not the cause. The shared `exp` becomes worth more with the correctly rounded `exp` of `MODEL.md`
 §8, item 29, because that `exp` costs more than `Math.exp`.
+
+**Item 2 is built** (ADR-045). `planLadder` gives the next batch of solves, and a pool of up to
+four workers runs them. The ladders of the snapshot are the same to the last bit. In Chromium,
+the board starts four workers on a machine of eight cores, and none fails. The wall time in a
+browser is not measured.

@@ -412,12 +412,15 @@ live ticker while simulating. Get this in early — retrofitting it is unpleasan
 `components/canvas/solve.worker.ts` is one line: `postMessage(answer(request))`, the same function
 against the same bundled registry, a thread away — never a server, which invariant 12 and the "Do
 not" list forbid. `solve-protocol.ts` is what crosses the boundary: two kinds of question, the live
-answer the board draws and the nine-rung ladder headroom asks for, the ladder as ONE request
-because its answer is a fact about the whole ladder. `use-solve-worker.ts` is the protocol every
-caller gets for free — a sequence id per request, a reply to a superseded request dropped, at most
-one question queued while one is in flight, and the last answer held until the next lands — and
-each caller gets its own worker, deliberately, so a quarter-second ladder never sits in front of the
-live answer on one thread. `solution-provider.tsx` computes its first answer inline, so `solution`
+answer the board draws and one rung of the ladder headroom asks for. **The ladder is a plan, not
+one request** (ADR-045, reversing "the ladder as ONE request" on 2026-12-08): `planLadder` gives
+the next batch of independent solves or the reading, `readLadder` follows it on one thread, and
+`use-ladder-pool.ts` follows it on `min(4, cores − 2)` workers that each reply with a rung's
+summary. One plan, so the two cannot read the ladder differently; a generation per ladder, so an
+edit drops the old queue and ignores its late replies. `use-solve-worker.ts` is the live answer's
+protocol — a sequence id per request, a reply to a superseded request dropped, at most one
+question queued while one is in flight, and the last answer held until the next lands — on a
+worker of its own, deliberately, so a ladder never sits in front of the live answer. `solution-provider.tsx` computes its first answer inline, so `solution`
 is defined from the first render and hydration matches, and `useSolveInput()` is the SOLVED input:
 what is on screen, which is what headroom ladders, so an edit reaches headroom one live reply
 later. Where there is no `Worker` — the server, jsdom — `isInline` is true from the first render

@@ -21,10 +21,9 @@ import type { SolveAnswer, SolveAsk, SolveReply } from "./solve-protocol";
  * with nothing to read is the failure this repository has been bitten by
  * before.
  *
- * Each caller gets its own worker rather than sharing one, deliberately: a
- * ladder on a large design is a quarter of a second or more — nine rungs, then
- * the steps between two of them — and behind it on one thread the live answer
- * would wait its turn.
+ * The live answer has this worker to itself, deliberately: the headroom
+ * ladder runs on a pool of its own (`use-ladder-pool.ts`), so no ladder sits
+ * in front of the live answer.
  */
 
 /** `false` on the server and in jsdom, where every answer is computed inline. */

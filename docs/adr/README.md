@@ -128,3 +128,4 @@ of a default.
 | 042 | A public board that keeps nothing, with two ways in                          | `accepted`                                |
 | 043 | The story suite runs on the Mac, before each push, and not in CI             | `accepted`                                |
 | 044 | A card lands where the user points, when there is room                       | `accepted`                                |
+| 045 | The headroom ladder is a plan of solves, and a pool of workers runs them     | `accepted`                                |

@@ -30,11 +30,19 @@ export class StandInWorker {
     this.isTerminated = true;
   }
 
+  readonly replied = new Set<number>();
+
   reply(id: number): void {
     const request = this.requests.find((each) => each.id === id);
     if (!request) throw new Error(`no request ${String(id)} to reply to`);
 
+    this.replied.add(id);
     this.onmessage?.(new MessageEvent<SolveReply>("message", { data: answer(request) }));
+  }
+
+  /** The requests not yet replied to, oldest first. */
+  unanswered(): SolveRequest[] {
+    return this.requests.filter((each) => !this.replied.has(each.id));
   }
 
   fail(): void {

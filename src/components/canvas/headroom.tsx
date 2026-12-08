@@ -21,7 +21,7 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
 import { useSolveInput } from "./solution-provider";
-import { useSolveWorker } from "./use-solve-worker";
+import { useLadderPool } from "./use-ladder-pool";
 
 /**
  * How much more traffic this design has in it, and what runs out first.
@@ -142,19 +142,19 @@ export function useLadderReading(enabled: boolean): LadderReading | undefined {
     () => ({ design, workload, registryVersion }),
     [design, workload, registryVersion],
   );
-  const { isInline, latest, ask } = useSolveWorker(enabled);
+  const { isInline, latest, ask } = useLadderPool(enabled);
   const inline = useMemo(
     () => (enabled && isInline ? readLadder(input, components) : undefined),
     [enabled, isInline, input],
   );
 
   useEffect(() => {
-    if (enabled) ask({ kind: "ladder", input });
+    if (enabled) ask(input);
   }, [enabled, ask, input]);
 
   if (!enabled) return undefined;
 
-  return inline ?? (latest?.answer.kind === "ladder" ? latest.answer.reading : undefined);
+  return inline ?? latest?.reading;
 }
 
 export function useHeadroom(): Headroom {
