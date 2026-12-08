@@ -233,8 +233,14 @@ const log1pSmall = (uHigh: number, uLow: number): void => {
  * pair. Where `m` is within 2^-7 of 1 the reciprocal is 1, so a result near zero is `log(1 + u)`
  * alone and keeps its relative precision.
  */
-/** Leaves `log x` in the pair, or returns false where a table has no entry. */
-const logPair = (x: number): boolean => {
+/**
+ * Where `reduceForLog` leaves `x` as `e · ln 2 − log(c) + log(1 + u)`: the exponent, `u` as a
+ * pair, and `−log(c)` as a pair, which is zero where the reciprocal is 1.
+ */
+const reduced = { exponent: 0, uHigh: 0, uLow: 0, minusLogHigh: 0, minusLogLow: 0 };
+
+/** Fills `reduced` for `x`, or returns false where a table has no entry. */
+const reduceForLog = (x: number): boolean => {
   const isSubnormal = x < MIN_NORMAL;
   const normal = isSubnormal ? x * TWO_TO_54 : x;
   const highWord = readHighWord(normal);
@@ -250,17 +256,64 @@ const logPair = (x: number): boolean => {
 
   twoProduct(mantissa, reciprocal);
   twoSum(pair.high - 1, pair.low);
-  const uHigh = isNearOne ? (isHigh ? mantissa / 2 : mantissa) - 1 : pair.high;
-  const uLow = isNearOne ? 0 : pair.low;
-  log1pSmall(uHigh, uLow);
+  reduced.exponent = exponent;
+  reduced.uHigh = isNearOne ? (isHigh ? mantissa / 2 : mantissa) - 1 : pair.high;
+  reduced.uLow = isNearOne ? 0 : pair.low;
+  reduced.minusLogHigh = isNearOne ? 0 : minusLog[0];
+  reduced.minusLogLow = isNearOne ? 0 : minusLog[1];
+  return true;
+};
+
+/** Leaves `log x` in the pair, or returns false where a table has no entry. */
+const logPair = (x: number): boolean => {
+  if (!reduceForLog(x)) return false;
+  const { exponent, minusLogHigh, minusLogLow } = reduced;
+  log1pSmall(reduced.uHigh, reduced.uLow);
   const log1pHigh = pair.high;
   const log1pLow = pair.low;
 
   twoProduct(exponent, LN2_PARTS[1]);
   fastTwoSum(exponent * LN2_PARTS[0], pair.high + (pair.low + exponent * LN2_PARTS[2]));
-  addToPair(isNearOne ? 0 : minusLog[0], isNearOne ? 0 : minusLog[1]);
+  addToPair(minusLogHigh, minusLogLow);
   addToPair(log1pHigh, log1pLow);
   return true;
+};
+
+/**
+ * The relative error the first stage of `log` claims. `u` and `u²` are exact pairs and the rest of
+ * the series is plain doubles, at least 2^-14 below `u`, so the result errs by about 2^-67. Where
+ * the claim cannot decide, about one input in thirty, the 2^-70 fast path runs.
+ */
+const LOG_FIRST_STAGE_ERROR = powerOfTwo(-60);
+
+const logFirstStage = (x: number): number | undefined => {
+  if (!reduceForLog(x)) return undefined;
+  const { exponent, uHigh, uLow, minusLogHigh, minusLogLow } = reduced;
+  twoProduct(uHigh, uHigh);
+  const minusHalfSquareHigh = pair.high * -0.5;
+  const minusHalfSquareLow = pair.low * -0.5 - uHigh * uLow;
+  const tail =
+    uHigh *
+    uHigh *
+    uHigh *
+    (1 / 3 -
+      uHigh *
+        (1 / 4 -
+          uHigh *
+            (1 / 5 -
+              uHigh *
+                (1 / 6 -
+                  uHigh *
+                    (1 / 7 - uHigh * (1 / 8 - uHigh * (1 / 9 - uHigh * (1 / 10 - uHigh / 11))))))));
+  twoSum(uHigh, minusHalfSquareHigh);
+  const seriesHigh = pair.high;
+  const seriesLow = pair.low + uLow + minusHalfSquareLow + tail;
+  twoSum(exponent * LN2_PARTS[0], minusLogHigh);
+  const constantHigh = pair.high;
+  const constantLow = pair.low + exponent * LN2_PARTS[1] + minusLogLow;
+  twoSum(constantHigh, seriesHigh);
+  fastTwoSum(pair.high, pair.low + constantLow + seriesLow);
+  return roundedIfCertain(pair.high, pair.low, LOG_FIRST_STAGE_ERROR);
 };
 
 const logFast = (x: number): number | undefined =>
@@ -272,7 +325,7 @@ export const log = (x: number): number => {
   if (x === 0) return -Infinity;
   if (x === Infinity) return Infinity;
   if (x === 1) return 0;
-  return logFast(x) ?? exactLog(x);
+  return logFirstStage(x) ?? logFast(x) ?? exactLog(x);
 };
 
 // ── pow ─────────────────────────────────────────────────────────────
@@ -282,7 +335,6 @@ const TWO_TO_53 = powerOfTwo(53);
 const isOddInteger = (y: number): boolean =>
   Number.isInteger(y) && Math.abs(y) < TWO_TO_53 && y % 2 !== 0;
 
-/** `|x|^y` for a finite `x` that is not 0 or 1, and a finite `y` that is not 0. */
 /**
  * The relative error the whole-number route of `pow` claims. Each double-double product errs by
  * under 2^-103, and repeated squaring doubles what each square carries, so `x^n` errs by under
@@ -322,6 +374,7 @@ const integerPowerFast = (base: number, exponent: number): number | undefined =>
   return isInRange ? roundedIfCertain(result.high, result.low, INTEGER_POWER_ERROR) : undefined;
 };
 
+/** `|x|^y` for a finite `x` that is not 0 or 1, and a finite `y` that is not 0. */
 const powOfMagnitude = (base: number, y: number): number => {
   if (y === 1) return base;
   // One multiplication is correctly rounded already, subnormal and overflowing results included.
@@ -645,7 +698,7 @@ const exactOrMidpointPower = (base: number, y: number): number | undefined => {
 export const exactPathForTests = { exp: exactExp, log: exactLog, pow: exactPow };
 
 /** The fast path alone: a number, or `undefined` where its rounding test failed. */
-export const fastPathForTests = { exp: expFast, log: logFast };
+export const fastPathForTests = { exp: expFast, log: logFast, logFirstStage };
 
 /** The test for exact and midpoint powers alone. */
 export const exactPowerForTests = exactOrMidpointPower;
