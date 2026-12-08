@@ -940,7 +940,8 @@ and 28 are still one such run.
 - **The error table of `MODEL.md` §9 does not test the repair.** With each prototype, 1 of its 31
   rows moves by more than the tolerance, and no figure gets worse. The row is `b` of
   `shared-store-narrow`, where the p50 goes from 14% low to 9.5% low. That is item 23. The table
-  has no row with a narrow pool, with no queue, or with busy servers and a call.
+  has no row with a narrow pool, with no queue, or with busy servers and a call. It has them since
+  2026-12-08.
 - **The form of the wait for a thread.** Each prototype multiplies both quantiles by a mean ratio,
   as §2 does. Near a full pool that is too high: the p99 of item 28 is 58% high. With the first
   prototype, the p50 of a node in the tree of full pools goes from 60 ms to 234 ms, at 7% of its
@@ -974,6 +975,134 @@ and 28 are still one such run.
   count keeps it.
 - **The status and the `Queued` figure** read the hold, or decision 3 changes.
 - **The loss of a node with no queue:** a limit in `MODEL.md` §7, or a part of the repair.
+
+### What the product owner decided on 2026-12-08
+
+- **The count of servers comes from the mean, in this pass.** The change is its own commit, with
+  its own line in the header of `tests/solver-parity.test.ts`. A component that declares its count
+  keeps it.
+- **The loss of a short queue is a part of the repair.** "Max depth" becomes a setting in this
+  phase, so a user can then make a queue short.
+- **The limit of a pool has no form yet.** More rows and more candidates come first. They are
+  below.
+- **The status has no decision yet.** The two answers are below.
+
+### The new rows
+
+`MODEL.md` §9.2 has six more rows: `narrow-pool`, `narrow-pool-12`, `short-queue`, `held-threads`,
+`held-threads-over` and `pool-wait`. They show items 24, 25 and 28 before the repair. Each row is
+one seed of 900 seconds, because the table checks one seed. The testbeds print the mean of five
+seeds. Item 26 has no row yet, because its testbed uses two components of its own.
+
+### The count of servers, from the mean
+
+`server-count.ts` prints the count for each shipped component. 14 of the 16 components with a rate
+declare no count. For those, the servers that the solver counts can serve 74% to 87% of the
+declared rate. The App Server counts 36 servers, and its rate needs 42. Cold Storage and the
+Realtime Server declare no rate, so the solver derives one from their threads. They keep their
+threads as their count.
+
+A trial of the change is `mean-server-count.patch`, beside the testbeds. It is not on `main`. It
+moves these figures:
+
+- **The error table.** 17 of the 37 rows change, and 6 of them by more than the tolerance. No
+  figure moves away from the event simulation by more than 0.7 of a percentage point. In
+  `control-2700` the p50 goes from 2.4% high to 0.1% high, and the p99 from 9.6% high to 7.1% high.
+- **The rows of item 24.** `narrow-pool-12` no longer refuses. Its p50 goes from 4,419 ms to 76 ms,
+  where the event simulation gives 60. `narrow-pool` and the two `held-threads` rows refuse 3 to 5
+  points less, and they still refuse. This change does not repair item 24.
+- **The snapshot.** 7,358 of its 520,527 values move by more than 1%. The second prototype moves
+  81,164. No status changes. 5,304 of the values are the wait in the latency breakdown, and each
+  one falls.
+- **The latencies of the snapshot.** Each latency that moves falls, by 1.1% to 6.3%. In the corpus
+  the largest fall is 5.4%. In the retried trees, 18 error rates rise by 2% or less, and 3 solves
+  take more rounds.
+- **Seventeen tests pin a figure that moves.** Five are the rows above. Six are in
+  `tests/solver-parity.test.ts`: the chain at four traffic factors moves by 0.11 ms or less, and
+  the two retried trees by 0.3% or less. Three are in the saturation tests of
+  `tests/solve.test.ts`, where the largest move is a latency that goes from 127.2 ms to 112.7. One
+  is the starter of the ingest scenario, where one figure goes from 85.2 to 84.4.
+- **Two of the seventeen are not a latency.** In `tests/components/headroom-worker.test.tsx` the
+  headroom of `orders` goes from 6.25× to 7×. In `tests/cli/diff.test.ts` a change from 4 replicas
+  to 2 no longer moves a figure that the diff prints, so that test needs a larger change.
+
+### The loss of a short queue
+
+`short-queue.ts` has 4 and 16 servers, at 0.75, 0.9 and 0.95 of the rate. Each node has 0 to 32
+places above its servers, and no queue. The candidate is the loss of an M/M/c/K queue.
+
+| 4 servers at 0.9 of the rate | 0 places | 4 places | 8 places | 16 places | 32 places |
+| ---------------------------- | -------- | -------- | -------- | --------- | --------- |
+| M/M/c/K                      | 27.1%    | 9.7%     | 4.9%     | 1.7%      | 0.3%      |
+| Event simulation             | 27.3%    | 7.5%     | 3.1%     | 0.8%      | 0.1%      |
+| Board today                  | 0%       | 0%       | 0%       | 0%        | 0%        |
+
+In the 42 cells, the formula is between 0.2 of a point low and 2.3 points high. With no place above
+the servers it is within 0.2 of a point. The loss there does not change with the spread of the
+service time. The board refuses nothing in each cell.
+
+### The limit of a pool: three candidates
+
+`pool-limit.ts` offers each design 1.5 times its lower limit. The rate that the node then answers
+is the most that it can serve. Part 1 has 51 designs with 2 to 16 servers. Part 3 has 12 designs
+with 32 to 64 servers, which is as wide as the shipped components. The table gives the lowest and
+the highest error against the event simulation.
+
+| Candidate                              | 51 designs, CV 0.6 | Exponential     | 12 wide designs, CV 0.6 | Exponential    |
+| -------------------------------------- | ------------------ | --------------- | ----------------------- | -------------- |
+| The lower of the rate and threads/hold | −0.5% to +12.0%    | −0.7% to +14.9% | 0.0% to +3.4%           | −0.1% to +4.3% |
+| The closed network                     | −4.3% to +0.2%     | −0.7% to +0.6%  | −0.8% to 0.0%           | −0.1% to +0.1% |
+| A smooth minimum of the two limits     | −4.5% to +0.6%     | −1.6% to +1.7%  | −0.6% to 0.0%           | −0.1% to +0.3% |
+
+- **The lower of the two limits is what the second prototype has.** It is high by up to 15%, so it
+  gives a rate that the node cannot serve. It is most wrong where the two limits are equal.
+- **The closed network is a finite-source queue.** Its notation is M/M/c//N, and each thread is one
+  request. The request takes its turn at the servers and then at the call. It is exact for
+  exponential own work, with a call of any distribution. With a CV of 0.6 it is low by up to 4.3%.
+  It is a sum of one term for each thread.
+- **The smooth minimum is one line.** Its exponent is 3.15 × √servers. The constant is a fit to
+  the closed network on the 51 designs, and it has no derivation.
+
+### The wait below the limit
+
+Part 2 of `pool-limit.ts` has 9 designs with 4 servers, at a share of the limit of the closed
+network. It gives the error of the mean latency. Each form takes the service time as exponential,
+as the solver does for a service time that is not measured.
+
+| Form of the wait                             | At 0.85, CV 0.6 | At 0.95, CV 0.6  | At 0.85, exponential | At 0.95, exponential |
+| -------------------------------------------- | --------------- | ---------------- | -------------------- | -------------------- |
+| The longer of two waits, on threads/hold     | −5.0% to +22.8% | −25.6% to +62.4% | −20.7% to +8.2%      | −49.7% to +13.2%     |
+| The longer of two waits, on the closed limit | +6.8% to +22.9% | +26.3% to +70.0% | +0.5% to +10.9%      | −8.6% to +25.4%      |
+| One chain for the node                       | +7.8% to +23.7% | +28.3% to +72.0% | +0.5% to +11.1%      | −6.8% to +25.5%      |
+
+- **The first form is the second prototype.** It is up to 50% low near the limit, because its pool
+  can serve more than the node can.
+- **The other two forms are near together.** With exponential service times, each one is between
+  9% low and 26% high at 0.95 of the limit. With a CV of 0.6, each one is 26% to 72% high there. A
+  part of that excess is the exponential service time that the solver assumes.
+- **At 0.5 and 0.7 of the limit** the three forms are within 8% of the event simulation.
+
+### The status: two answers
+
+The table of the node with busy servers and a call gives the facts. The limit of that pool is 0.84
+of the rate. Below the limit the real node refuses 0.1%, which is its own error rate. At 1.04 of
+the limit it refuses 1.7%. The hold is 83 ms long. The p50 is 92 ms at 0.84 of the limit, 125 ms
+at 0.96 and 265 ms at 1.00.
+
+- **`queueing` only at the limit of the pool.** The status then has one cause, and it comes with
+  loss, as decision 3 says. Between 0.85 and 1.00 of the limit the node reads `healthy`, and only
+  its latency shows the wait.
+- **`queueing` where requests wait for a thread.** The status then shows before the loss. It needs
+  a threshold that no measurement gives, and it has two causes.
+
+### What is still open
+
+- **The limit of a pool:** the closed network or the smooth minimum. The hold of a node has parts
+  that the two stations of the closed network do not name. They are a fan-out, calls in parallel,
+  retries, and a share of the traffic for each segment. No candidate has a p99.
+- **The form of the wait below the limit.**
+- **The status.**
+- **A row for item 26.**
 
 ## Done when
 

@@ -32,6 +32,7 @@ export interface Measured {
   offeredRps: number;
   answeredRps: number;
   errorRate: number;
+  meanMs: number;
   p50Ms: number;
   p99Ms: number;
   /** For each 5 seconds: what the service was offered, and the share that it answered. */
@@ -502,6 +503,9 @@ export const simulate = (
         offeredRps: run.offered / measuredSeconds,
         answeredRps: run.answered / measuredSeconds,
         errorRate: run.offered === 0 ? 0 : run.failed / (run.answered + run.failed),
+        meanMs:
+          run.latenciesMs.reduce((sum, latencyMs) => sum + latencyMs, 0) /
+          Math.max(1, run.latenciesMs.length),
         p50Ms: quantile(run.latenciesMs, 0.5),
         p99Ms: quantile(run.latenciesMs, 0.99),
         timeline: toTimeline(run, regime.seconds),
