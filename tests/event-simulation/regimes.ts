@@ -10,6 +10,8 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 export const DEAD_COMPONENT_ID = "event-simulation.dead";
+/** An App Server with no queue. Only the testbeds of `docs/evidence/testbeds/concurrency-ceiling` use it. */
+export const NO_QUEUE_COMPONENT_ID = "event-simulation.no-queue";
 
 /** What a design checks. Each subject has a test file of its own, which keeps each file short. */
 export const REGIME_SUBJECTS = [
@@ -88,6 +90,14 @@ export const eventSimulationComponents: ReadonlyMap<string, ComponentDefinition>
   [
     DEAD_COMPONENT_ID,
     { ...appServer, id: DEAD_COMPONENT_ID, capacity: { ...appServer.capacity, baseErrorRate: 1 } },
+  ],
+  [
+    NO_QUEUE_COMPONENT_ID,
+    {
+      ...appServer,
+      id: NO_QUEUE_COMPONENT_ID,
+      capacity: { ...appServer.capacity, queueDepth: 0, shedAbove: 1 },
+    },
   ],
 ]);
 

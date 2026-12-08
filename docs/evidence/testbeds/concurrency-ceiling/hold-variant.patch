@@ -1,0 +1,248 @@
+The second prototype of the repair of the hold. It applies to the solver of 2026-12-08:
+
+  git apply docs/evidence/testbeds/concurrency-ceiling/hold-variant.patch
+
+The hold that fills a thread pool is own work and calls, with no wait for a server. A call that
+the target refuses returns at once. The latency takes the longer of the wait for a server and
+the wait for a thread. Three switches, read from the environment:
+
+  HOLD_COUNT=mean   §2 counts the servers from the mean service time, not the median
+  HOLD_FORM=sum     the latency adds the two waits, not the longer one
+  HOLD_ROOM=median  the room of a node with no queue counts the servers from the median
+
+diff --git a/packages/kzkt/src/simulation/solver/node.ts b/packages/kzkt/src/simulation/solver/node.ts
+index b2a678e7..98ad59ac 100644
+--- a/packages/kzkt/src/simulation/solver/node.ts
++++ b/packages/kzkt/src/simulation/solver/node.ts
+@@ -11,6 +11,14 @@ import type {
+   SolverField,
+ } from "kzkt/registry/component";
+ 
++/** VARIANT: the mean of the log-normal through a p50 and a p99. */
++const variantMeanMs = (p50: number, p99: number): number => {
++  if (!(p99 > p50) || p50 <= 0) return p50;
++  const sigma = Math.log(p99 / p50) / 2.3263478740408408;
++  return p50 * Math.exp((sigma * sigma) / 2);
++};
++
++
+ /**
+  * What one node can absorb: the registry's declared numbers, resolved against
+  * this node's own sparse `params` (`resolveCapacity`), then multiplied out
+@@ -239,7 +247,11 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
+     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
+     parallelServers:
+       capacity.parallelServers ??
+-      ((capacity.rpsPerReplica ?? derivedRate ?? 0) * (capacity.serviceTimeMs?.p50 ?? 0)) / 1000,
++      ((capacity.rpsPerReplica ?? derivedRate ?? 0) *
++        (process.env.HOLD_COUNT === "mean"
++          ? variantMeanMs(capacity.serviceTimeMs?.p50 ?? 0, capacity.serviceTimeMs?.p99 ?? 0)
++          : (capacity.serviceTimeMs?.p50 ?? 0))) /
++        1000,
+     queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
+     shedAbove: capacity.shedAbove ?? 1,
+     baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
+diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
+index 4544fbc1..5e5dbbb3 100644
+--- a/packages/kzkt/src/simulation/solver/walk.ts
++++ b/packages/kzkt/src/simulation/solver/walk.ts
+@@ -13,7 +13,14 @@ import {
+   residualFailure,
+ } from "./edge";
+ import { toMean, TRACKS } from "./lognormal";
+-import { knownCongestion, nodeLatencyMs, poolWaitMs, scaledReplicas } from "./node";
++import {
++  knownCongestion,
++  nodeLatencyMs,
++  parallelQueueingFactor,
++  poolWaitMs,
++  scaledReplicas,
++  serviceTimeVariability,
++} from "./node";
+ 
+ import type { DesignIndex, DesignIndexEntry } from "./design-index";
+ import type { Edge } from "kzkt/design/design";
+@@ -165,6 +172,7 @@ export interface RoundWalk {
+   downstream: Map<string, Downstream>;
+   /** The wait in a full node for a thread beyond the mean hold, once per node. */
+   poolWaits: Map<string, number>;
++  holds: Map<string, number>;
+   stepWaits: ReadonlyMap<string, number>;
+ }
+ 
+@@ -190,6 +198,13 @@ interface NodeRoundTerms {
+   /** The thread pool across the running fleet. `0` is a component with no pool. */
+   threads: number;
+   nodeFailureRate: number;
++  /** PROTOTYPE: the congestion of the wait for a server inside a thread, and its cap. */
++  serverCongestion: number;
++  serverDrainMs: number;
++  /** PROTOTYPE: the share of offered requests the node refuses at its door. */
++  shedRate: number;
++  servedTotal: number;
++  concurrency: number;
+ }
+ 
+ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
+@@ -342,14 +357,39 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
+   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
+   const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
+ 
++  // PROTOTYPE. A request waits for a server only while it holds a thread, so the wait exists
++  // only where the threads of a replica outnumber its servers, and the threads above the
++  // servers are its waiting room. A node with no pool keeps the queue as that room.
++  const concurrency = entry?.resolved.concurrency ?? 0;
++  // PROTOTYPE: the servers by Little's law on the MEAN service time, as the event simulation
++  // counts them. The median count of §1.1 reads fewer, and the comparison with the threads
++  // then finds a wait for a server where there is none.
++  const meanServiceMs = entry
++    ? toMean(entry.resolved.serviceTimeMs.p50, entry.resolved.serviceTimeMs.p99)
++    : 0;
++  const servers =
++    process.env.HOLD_ROOM === "median"
++      ? Math.max(1, Math.round(entry?.resolved.parallelServers ?? 1))
++      : Math.max(1, Math.round(((entry?.resolved.rpsPerReplica ?? 0) * meanServiceMs) / 1000));
++  const hasPool = concurrency > 0;
++  const roomSlots = Math.max(0, concurrency - servers) * replicasRunning;
++  const serverCongestion = congestion;
++  const roomDrainMs = workRps > 0 ? ((roomSlots * queuedRatio) / workRps) * 1000 : Infinity;
++  const serverDrainMs = hasPool ? drainMs + roomDrainMs : drainMs;
++
+   const terms: NodeRoundTerms = {
+     entry,
+     congestion,
+     drainMs,
+     isFull: isQueueFull || ceiling !== undefined,
+     workRps,
+-    threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
++    threads: concurrency * replicasRunning,
+     nodeFailureRate,
++    serverCongestion,
++    serverDrainMs,
++    shedRate,
++    servedTotal,
++    concurrency,
+   };
+   round.nodeTerms.set(nodeId, terms);
+   return terms;
+@@ -531,13 +571,26 @@ const meanHoldMs = (
+   const seen = new Set([nodeId]);
+   const segmentHold = (segmentId: string): number => {
+     const serviceTime = segmentServiceTime(designIndex, terms.entry, segmentId);
+-    const own = (serviceMs: number): number =>
+-      terms.isFull ? serviceMs : nodeLatencyMs(serviceMs, terms.congestion, terms.drainMs, false);
+-    const { downstreamMs, downstreamP50Ms } = walkDownstream(round, nodeId, segmentId, seen);
++    const own = (serviceMs: number): number => serviceMs;
++    const { children, downstreamMs, downstreamP50Ms } = walkDownstream(
++      round,
++      nodeId,
++      segmentId,
++      seen,
++    );
++    // PROTOTYPE, item 26: a call the target refuses at its door returns at once. Only edges
++    // with one attempt; the slowest child sets the share, which is exact for one child.
++    const refusedShare = Math.max(
++      0,
++      ...children
++        .filter(({ edge, reach }) => reach > 0 && edgeAttempts(edge, segmentId) <= 1)
++        .map(({ edge }) => nodeRoundTerms(round, edge.to.node).shedRate),
++    );
++    const served = 1 - refusedShare;
+ 
+     return toMean(
+-      own(serviceTime?.p50 ?? 0) + downstreamP50Ms,
+-      own(serviceTime?.p99 ?? 0) + downstreamMs,
++      own(serviceTime?.p50 ?? 0) + served * downstreamP50Ms,
++      own(serviceTime?.p99 ?? 0) + served * downstreamMs,
+     );
+   };
+ 
+@@ -554,6 +607,40 @@ const meanHoldMs = (
+   );
+ };
+ 
++/** PROTOTYPE: the mean hold of a node, once per round, with a guard for a cycle. */
++const nodeHold = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
++  const cached = round.holds.get(nodeId);
++  if (cached !== undefined) return cached;
++  round.holds.set(nodeId, 0);
++  const hold = meanHoldMs(round, nodeId, terms);
++  round.holds.set(nodeId, hold);
++  return hold;
++};
++
++/**
++ * PROTOTYPE, items 24 and 28: below a full pool, a request that finds each thread busy waits
++ * for one. §2's form on the threads, with the hold as the service time, applied to the whole
++ * time a thread is held, and capped by the drain of the queue in front.
++ */
++const threadWaitFactor = (
++  round: RoundWalk,
++  nodeId: string,
++  terms: NodeRoundTerms,
++  holdQuantiles: { p50: number; p99: number },
++  hasCalls: boolean,
++): number => {
++  if (terms.isFull || terms.threads <= 0 || terms.servedTotal <= 0) return 1;
++  const hold = nodeHold(round, nodeId, terms);
++  if (hold <= 0) return 1;
++  const threadUtilisation = (terms.servedTotal * hold) / 1000 / terms.threads;
++  const isMeasured = (terms.entry?.hasMeasuredServiceTime ?? false) && !hasCalls;
++  return parallelQueueingFactor(
++    terms.concurrency,
++    threadUtilisation,
++    serviceTimeVariability(holdQuantiles, isMeasured),
++  );
++};
++
+ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
+   const cached = round.poolWaits.get(nodeId);
+   if (cached !== undefined) return cached;
+@@ -593,6 +680,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+   nodeTerms: new Map<string, NodeRoundTerms>(),
+   downstream: new Map<string, Downstream>(),
+   poolWaits: new Map<string, number>(),
++  holds: new Map<string, number>(),
+   stepWaits: state.stepWaits ?? NO_STEP_WAITS,
+ });
+ 
+@@ -712,8 +800,12 @@ function walkNode(
+   const serviceP99 = serviceTime?.p99 ?? 0;
+   const serviceP50 = serviceTime?.p50 ?? 0;
+   const poolWait = isFull ? nodePoolWait(round, nodeId, terms) : 0;
+-  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait);
+-  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait);
++  const nodeP99 = isFull
++    ? nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait)
++    : nodeLatencyMs(serviceP99, terms.serverCongestion, terms.serverDrainMs, false);
++  const nodeP50 = isFull
++    ? nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait)
++    : nodeLatencyMs(serviceP50, terms.serverCongestion, terms.serverDrainMs, false);
+ 
+   if (visiting.has(nodeId)) {
+     // The guard still stops the recursion — walking on would not terminate —
+@@ -748,8 +840,22 @@ function walkNode(
+     segmentId,
+     seen,
+   );
+-  const latencyMs = nodeP99 + downstreamMs;
+-  const latencyP50Ms = nodeP50 + downstreamP50Ms;
++  const bareP99 = serviceP99 + downstreamMs;
++  const bareP50 = serviceP50 + downstreamP50Ms;
++  const threadFactor = threadWaitFactor(
++    round,
++    nodeId,
++    terms,
++    { p50: bareP50, p99: bareP99 },
++    children.length > 0,
++  );
++  const combine = process.env.HOLD_FORM === "sum" ? (a: number, b: number, bare: number) => a + b - bare : Math.max;
++  const latencyMs = isFull
++    ? nodeP99 + downstreamMs
++    : combine(nodeP99 + downstreamMs, Math.min(bareP99 * threadFactor, bareP99 + drainMs), bareP99);
++  const latencyP50Ms = isFull
++    ? nodeP50 + downstreamP50Ms
++    : combine(nodeP50 + downstreamP50Ms, Math.min(bareP50 * threadFactor, bareP50 + drainMs), bareP50);
+ 
+   const residuals = children.map(({ edge, reach, edgeFailure }) => {
+     if (reach <= 0) return 0;

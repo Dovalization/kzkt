@@ -815,57 +815,165 @@ estimate finds no case below 3× traffic.
 
 ## What the investigation of the hold found
 
-**One repair of the hold covers items 24, 25, 26 and 28, with one condition.** The decision of the
-second pass assumed it. A prototype shows it on the three testbeds of the items. The prototype is
-`docs/evidence/testbeds/concurrency-ceiling/hold-prototype.patch`, and it applies to the solver of
-2026-12-08. It changes three terms, all in `walk.ts`:
+**The four items have one cause, and the repair has no settled form.** The decision of the second
+pass assumed one repair of the hold for items 24, 25, 26 and 28. Two prototypes show the cause.
+Each one fails in a part of the range.
 
-| Term                  | Today                                                                 | Prototype                                                                                                            |
-| --------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| The wait for a server | Own work times the congestion of §2, capped by the drain of the queue | Only where the threads of a replica are more than its servers. The cap is the drain of the threads above the servers |
-| The hold              | Own work with that wait, and each call at its served wait             | Own work with the wait for a server, and each call at the time of its result. A refused call returns at once         |
-| The wait for a thread | Only in a full node: the drain and the pool wait                      | Below full too: the form of §2 on the threads, with the hold as the service time, capped by the drain of the queue   |
+**Two checks, both on 2026-12-08.** The first check read only the testbeds of the four items, which
+are at the two ends of the range. It said that one repair covers the items, with one condition. The
+second check measured the range between the ends, in `thread-sweep.ts` and `held-threads.ts`. It
+found that the first prototype fails there, and that the condition is not one. This section has the
+result of the second check.
 
-The event simulation puts each wait in the same place. A request waits in the queue for a thread,
-then waits for a server while it holds the thread, then makes its calls.
+**The cause.** A request holds a thread while it waits for a server, and while it waits for its
+calls. The board puts the full wait for a server in the hold. It counts a refused call at the wait
+of a served call. It gives a request no wait for a thread below a full pool.
 
-| Item | Case                        | Board today                 | Prototype                   | Event simulation            |
-| ---- | --------------------------- | --------------------------- | --------------------------- | --------------------------- |
-| 24   | 4 threads, 0.75 of the rate | refuses 9.6%, p50 5,707 ms  | refuses 0%, p50 39, p99 141 | refuses 0%, p50 34, p99 125 |
-| 24   | 4 threads, 0.9 of the rate  | refuses 24.7%, p50 5,707 ms | refuses 0%, p50 76, p99 277 | refuses 0%, p50 56, p99 351 |
-| 25   | 36 threads, no queue, 0.75  | p50 26 ms, no congestion    | p50 45 ms, the 1.76 of §2   | not in the testbed          |
-| 26   | full target, 300 rps        | refuses 26.5%, p50 576 ms   | refuses 0%, p50 311 ms      | refuses 0%, p50 285 ms      |
-| 28   | 95% of the threads in use   | p50 42% low                 | p50 20% high, p99 58% high  |                             |
+Each prototype is a patch in `docs/evidence/testbeds/concurrency-ceiling/`, and each applies to the
+solver of 2026-12-08.
 
-**The condition is the count of servers.** The board counts servers from the median service time. `MODEL.md` states that limit in §7. The event simulation counts them from the mean. Item 24 has 4 threads, 3.4
-servers by the median and 4 by the mean. By the median, the threads are more than the servers. So the prototype puts a wait for a server in the hold, and the pool of threads runs near full. The p50 is then 136 ms against 34. By the mean, the result is in the table. The prototype uses the mean only to
-compare the threads with the servers. The limit of §7 thus becomes a term of the repair.
+| Term                           | Today                                              | `hold-prototype.patch`                                             | `hold-variant.patch`                                       |
+| ------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------- |
+| The hold that fills a pool     | Own work with the wait for a server, and the calls | The same, with that wait only where the threads exceed the servers | Own work and the calls, with no wait for a server          |
+| A call that the target refuses | Counts at the wait of a served call                | Returns at once                                                    | Returns at once                                            |
+| The wait for a server          | That of §2, capped by the drain of the queue       | That of §2, capped by the drain of the threads above the servers   | That of §2, capped by the drain of the queue and of those  |
+| The wait for a thread          | Only in a full node                                | Below full too: the form of §2 on the threads, on top of the hold  | The same form. The latency takes the longer of the 2 waits |
 
-**The error table of `MODEL.md` §9 stays inside its tolerance.** One row improves:
-`shared-store-narrow`, where the p50 of `b` goes from 14% low to 9.5% low. That is item 23, in the
-direction that is not safe.
+### One node with no calls
 
-**What the prototype does not settle.**
+An App Server with 4 servers and a queue of 512, at 0.9 of its rate. The event simulation gives a
+p50 of 57 ms at each count of threads, and refuses nothing. The node is one queue for 4 servers, so
+the count of threads changes nothing. Each cell is the p50.
 
-- **The form of the wait for a thread.** The prototype multiplies both quantiles by a mean ratio,
-  as §2 does. Near a full pool that is too high: the p99 of item 28 is 58% high at 95% of the
-  threads. In the tree of full pools at 0.5×, a node at 7% of its servers has a p50 of 234 ms where
-  it had 60. An added wait with the distribution of the multi-server queue is the other option.
-- **One solve stops settling.** `checkout-queued` at 16× oscillates, and 18 of the 108 solves of
-  the sign-off harness take more rounds. The stop rule of the second pass is the planned remedy,
-  and it must show that it settles this solve.
-- **A ring has no row.** The ring of `tests/solve.test.ts` goes from 435 ms to 921 ms, because each
-  request holds three threads around the loop. The event simulation has no ring to compare.
-- **Retries and the breakdown.** The prototype applies item 26 only to an edge with one attempt.
-  It does not put the wait for a thread in the latency breakdown, so that test fails.
+| Threads | Board today             | First prototype | Second prototype | Second, servers from the mean |
+| ------- | ----------------------- | --------------- | ---------------- | ----------------------------- |
+| 4       | refuses 24.7%, 5,707 ms | 76 ms           | 96 ms            | 76 ms                         |
+| 8       | refuses 7.4%, 4,677 ms  | 96 ms           | 96 ms            | 76 ms                         |
+| 12      | refuses 1.3%, 4,420 ms  | 122 ms          | 96 ms            | 76 ms                         |
+| 36      | 96 ms                   | 96 ms           | 96 ms            | 76 ms                         |
 
-**Five tests pin the defects themselves.** Three relations of item 24 in
-`tests/solver-relations.test.ts`, and two tests of `tests/solve.test.ts` where a pool fills only
-because each refused call holds a thread. They change with the repair.
+- **Item 24 reaches further than its text.** The board refuses with 12 threads for 4 servers. The
+  item says "no more threads than servers". No shipped component reaches it alone: each one serves
+  all of its traffic up to its shed threshold.
+- **The first prototype counts one wait two times.** On one node, the wait for a thread and the
+  wait for a server are the same queue. Between the ends of the range, the prototype adds both.
+- **The second prototype gives one answer at each count,** as the real node does.
 
-**The reach.** In the snapshot of `scripts/same-figures/snapshot.ts`, 73,417 values move by more
-than 1%, and 138 statuses change. Most are in the bench trees. In the corpus, `ingest.write-path`
-moves 790 values, `checkout.fan-out` 346, `region.split` 172 and `feed.read-path` 136.
+**The count of servers is not a condition.** The first prototype compares the threads with the
+servers, so it needs the real count. The second prototype does not compare them. For it, the count
+changes only the accuracy.
+
+The p50 is 96 ms with the median count of `MODEL.md` §7, and 76 ms with the mean count. It is 60 ms
+where the service time is a measured one. With the mean count in §2, two rows of the error table
+move, and both improve.
+
+### A node with busy servers and a call
+
+The same node with 10 threads. Each request then calls a wide target, which takes 52 ms. "Threads
+held" is the rate times the hold with no wait, over the threads. Each cell is the share that the
+node refuses, and the p50.
+
+| Load | Threads held | Event simulation | Board today     | First prototype | Second, servers from the mean |
+| ---- | ------------ | ---------------- | --------------- | --------------- | ----------------------------- |
+| 0.70 | 77%          | 0.1%, 92 ms      | 0%, 90 ms       | 0%, 166 ms      | 0%, 87 ms                     |
+| 0.80 | 88%          | 0.1%, 125 ms     | 8.4%, 5,337 ms  | 7.7%, 5,297 ms  | 0%, 112 ms                    |
+| 0.84 | 92%          | 0.1%, 265 ms     | 12.8%, 5,337 ms | 12.1%, 5,297 ms | 0%, 145 ms                    |
+| 0.87 | 95%          | 1.7%, 4,257 ms   | 15.8%, 5,337 ms | 15.1%, 5,297 ms | 0%, 210 ms                    |
+| 0.90 | 99%          | 4.8%, 4,481 ms   | 18.6%, 5,337 ms | 18.0%, 5,297 ms | 0%, 553 ms                    |
+
+- **The board today and the first prototype refuse too early.** They refuse from 88% of the
+  threads. The real node still serves its traffic at 92%.
+- **The first prototype does not repair item 24 for a node that makes calls.** With 12 and 16
+  threads at 0.9 of the rate, it refuses 10.8% and 2.7%, with a p50 near 5 s. The real node refuses
+  0.1%, with a p50 of 131 ms and 110 ms.
+- **The second prototype never refuses, which is not safe.** Its p50 is 45% low at 92% of the
+  threads. At 95% it shows 210 ms, where the real node refuses and has a p50 of 4,257 ms.
+- **The real pool fills before threads ÷ hold.** The threads that wait for a call leave too few for
+  the servers. A closed network of 10 requests gives the limit of the pool: 0.838 of the rate. The
+  real node goes past its limit between 0.84 and 0.87.
+- **The same formula covers the other cases.** For one node with no calls, it gives the rate at
+  each count of threads. Where the servers are wide, it gives threads ÷ hold. It is exact for
+  exponential service times. `held-threads.ts` computes it, and no prototype has it.
+
+### A node with no queue
+
+**Such a node refuses, and no version of the board shows it.** Item 25 says that it shows no
+congestion. With 36 threads, the real node has a p50 of 56 ms at 0.9 of its rate. For that node,
+the board today shows a p50 of 26 ms, and the second prototype one of 76 ms at the same load.
+
+With fewer threads, the real node refuses in place of the wait: 7.4% at 8 threads, and 27.2% at 4
+threads. The board today and both prototypes refuse nothing there. The Object Store is the one
+shipped component with no queue. It has 16,384 threads for 495 servers, so no shipped design
+reaches the loss.
+
+### The status
+
+**`queueing` gets a second cause.** The status reads the requests in flight from the latency. With
+a wait for a thread in the latency, the status shows below a full pool. A pool of 4 threads at 0.75
+of its rate shows `queueing`, and it refuses nothing. Decision 3 keeps `queueing` for a full pool.
+
+In the snapshot, 128 of the 138 status changes go from `healthy` to `queueing`, all in the bench
+trees. No count says how many of those pools are full. The other 10 are in `ingest.write-path`,
+where the gateway no longer refuses and its targets get more traffic. The `Queued` figure has the
+same source.
+
+### The four items
+
+| Item | Case                             | Board today                 | First prototype | Second, servers from the mean | Event simulation   |
+| ---- | -------------------------------- | --------------------------- | --------------- | ----------------------------- | ------------------ |
+| 24   | 4 threads, 0.75 of the rate      | refuses 9.6%, p50 5,707 ms  | p50 39, p99 141 | p50 39, p99 141               | p50 34, p99 127    |
+| 24   | 4 threads, 0.9 of the rate       | refuses 24.7%, p50 5,707 ms | p50 76, p99 277 | p50 76, p99 277               | p50 56, p99 255    |
+| 25   | 36 threads, no queue, 0.9        | p50 26 ms                   | p50 96, p99 333 | p50 76, p99 277               | p50 56, p99 233    |
+| 26   | full target, 300 rps             | refuses 26.5%, p50 576 ms   | p50 311 ms      | p50 311 ms                    | p50 285 ms         |
+| 28   | 95% of the threads held on calls | p50 42% low                 | p50 20% high    | p50 20% high                  | p50 65 ms, p99 179 |
+
+No prototype refuses in these cases, and the event simulation refuses 0.1% or less. For item 28,
+each prototype has a p99 that is 58% high.
+
+**One short run does not give a p99 near the rate.** The figures for items 24 and 25 are the mean
+of five seeds of 900 seconds. The first check used one seed of 120 seconds. That run gave 351 ms as
+the p99 of item 24 at 0.9 of the rate. The five seeds give 255 ms for it. The figures for items 26
+and 28 are still one such run.
+
+### What else the prototypes show
+
+- **The error table of `MODEL.md` §9 does not test the repair.** With each prototype, 1 of its 31
+  rows moves by more than the tolerance, and no figure gets worse. The row is `b` of
+  `shared-store-narrow`, where the p50 goes from 14% low to 9.5% low. That is item 23. The table
+  has no row with a narrow pool, with no queue, or with busy servers and a call.
+- **The form of the wait for a thread.** Each prototype multiplies both quantiles by a mean ratio,
+  as §2 does. Near a full pool that is too high: the p99 of item 28 is 58% high. With the first
+  prototype, the p50 of a node in the tree of full pools goes from 60 ms to 234 ms, at 7% of its
+  servers.
+- **One solve stops settling.** With each prototype, `checkout-queued` at 16× oscillates. 18 of the
+  108 solves of the sign-off harness take more rounds. The stop rule of the second pass is the
+  planned remedy, and it must show that it settles this solve.
+- **The ring has more requests than threads.** The ring of `tests/solve.test.ts` goes from 435 ms
+  to 921 ms with each prototype. Its node `a` holds about 14,900 requests on 5,120 threads. The
+  board today shows `queueing` there, refuses nothing and adds no wait. Each prototype adds the
+  wait, capped by the drain of the queue. With 400 replicas, each version gives 435 ms. The event
+  simulation has no ring.
+- **Retries and the breakdown.** Each prototype applies item 26 only to an edge with one attempt.
+  Neither one puts the wait for a thread in the latency breakdown.
+- **Five tests pin the defects themselves.** Three relations of item 24 in
+  `tests/solver-relations.test.ts`, and two tests of `tests/solve.test.ts` where a pool fills only
+  because each refused call holds a thread. They change with the repair.
+- **The reach.** In the snapshot of `scripts/same-figures/snapshot.ts`, 73,417 values move by more
+  than 1% with the first prototype, and 81,164 with the second. The mean count of servers brings
+  that to 88,644. Most are in the bench trees. In the corpus, `ingest.write-path` moves 790 values,
+  `checkout.fan-out` 383, `region.split` 172 and `feed.read-path` 136.
+
+### What the step needs before it starts
+
+- **Rows for the event simulation,** each with five seeds. They cover one node at each count of
+  threads, and a node with no queue. They also cover a node with busy servers and a call, and items
+  26 and 28.
+- **The limit of a pool.** Threads ÷ hold with no wait for a server is too high near a full pool.
+  The closed network is the candidate, and no prototype tests it.
+- **The count of servers in §2:** the median, as today, or the mean. A component that declares its
+  count keeps it.
+- **The status and the `Queued` figure** read the hold, or decision 3 changes.
+- **The loss of a node with no queue:** a limit in `MODEL.md` §7, or a part of the repair.
 
 ## Done when
 
@@ -886,6 +994,6 @@ moves 790 values, `checkout.fan-out` 346, `region.split` 172 and `feed.read-path
 - **Whether the new rows of the event simulation need a fleet.** A design with a fleet above its
   rate tests the queue for each replica, which no row tests today.
 - ~~**The second pass.**~~ The product owner took its decisions on 2026-12-07.
-- ~~**Whether one repair of the hold covers items 24, 25, 26 and 28.**~~ Yes, with a count of servers from the
-  mean. "What the investigation of the hold found" has the
-  prototype and what it does not settle.
+- **The form of the repair of the hold.** Items 24, 25, 26 and 28 have one cause. Two prototypes
+  each fail in a part of the range. "What the investigation of the hold found" has the
+  measurements, and what the step needs before it starts.

@@ -835,13 +835,19 @@ signed off, not landed, so all but the last of these are still open.
     133 rps. At 75% of that rate, the board refuses 9.6% with a p50 of 5,707 ms. The event
     simulation refuses nothing, with a p50 of 34 ms. Each shipped component has at least 2.56
     times as many threads as servers, so only a user who states a real count of workers reaches
-    it. Found on 2026-12-07, and the second pass repairs it with items 25, 26 and 28.
+    it. Found on 2026-12-07, and the second pass repairs it with items 25, 26 and 28. A check
+    on 2026-12-08 found that it reaches further. At 90% of the rate, the board refuses with 12
+    threads for 4 servers. Where the node also makes a call, it refuses with 16 threads. The
+    testbeds `thread-sweep.ts` and `held-threads.ts` have the figures.
 25. A node with no queue shows no congestion — §2. A node with 36 threads, about 4 servers and no
     queue shows its unloaded latency at each load. At 75% and 90% of its rate, §2 gives an
     inflation of 1.76 and 3.72. The threads above the servers wait for a server, and the board
     does not count that wait, which is the direction that is not safe. The Object Store is the one
     shipped component with no queue. At its 495 servers, §2 gives it at most 1.0003 below its shed
-    threshold. Found on 2026-12-07, and the second pass repairs it with item 24.
+    threshold. Found on 2026-12-07, and the second pass repairs it with item 24. A check on
+    2026-12-08 measured the real node. With 36 threads, the event simulation gives an inflation
+    of 1.3 and 2.2. With fewer threads the real node refuses in place of the wait: 7.4% with 8
+    threads at 90% of its rate. The board refuses nothing there.
 26. A full target makes its caller refuse — §1.7. The hold of a caller counts each call at the
     wait of the calls that the target serves. A call that the target refuses returns at once, but
     the hold counts it at that wait too. Take a caller with 64 threads, which calls a target that
