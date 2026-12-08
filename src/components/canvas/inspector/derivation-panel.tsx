@@ -9,7 +9,7 @@ import { formatRps } from "@/shared/lib/format";
 import { useInteractionStore } from "../interaction-provider";
 import { edgeLabel } from "../node-label";
 import { components } from "../registry";
-import { useSolvedDesign } from "../solution-provider";
+import { useSolvedDesign, useSolveInput } from "../solution-provider";
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -64,6 +64,8 @@ export function DerivationPanel({
 }: DerivationPanelProps) {
   const interaction = useInteractionStore();
   const design = useSolvedDesign();
+  const { workload } = useSolveInput();
+  const segmentLabels = new Map(workload.segments.map((segment) => [segment.id, segment.label]));
   const edgeNames = new Map(
     derivation.terms.flatMap((term): [string, string][] => {
       if (term.fromEdge === undefined) return [];
@@ -123,23 +125,27 @@ export function DerivationPanel({
             number back to the edge that produced it is the difference between
             a derivation you read and one you can argue with.
           */}
-            {derivation.contributors.map((contributor) => (
-              <button
-                type="button"
-                key={`${contributor.edgeId}:${contributor.segmentId ?? ""}`}
-                onClick={() => {
-                  interaction.getState().setSelection(selectEdge(contributor.edgeId));
-                }}
-                className="-mx-1 flex items-baseline justify-between gap-3 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
-              >
-                <span className="truncate text-sm text-muted-foreground">
-                  {contributor.segmentId ?? "all"}
-                </span>
-                <span className="font-mono text-sm">
-                  {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
-                </span>
-              </button>
-            ))}
+            {derivation.contributors.map((contributor) => {
+              const segmentLabel =
+                contributor.segmentId === undefined
+                  ? "All traffic"
+                  : (segmentLabels.get(contributor.segmentId) ?? contributor.segmentId);
+              return (
+                <button
+                  type="button"
+                  key={`${contributor.edgeId}:${contributor.segmentId ?? ""}`}
+                  onClick={() => {
+                    interaction.getState().setSelection(selectEdge(contributor.edgeId));
+                  }}
+                  className="-mx-1 flex items-baseline justify-between gap-3 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
+                >
+                  <span className="truncate text-sm text-muted-foreground">{segmentLabel}</span>
+                  <span className="font-mono text-sm">
+                    {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
       </section>

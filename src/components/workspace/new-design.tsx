@@ -1,9 +1,10 @@
 "use client";
 
 import { type KeyboardEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { HardDrive, Plus } from "lucide-react";
+import { Check, HardDrive, Plus } from "lucide-react";
 
 import { listPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
@@ -108,6 +109,8 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
 
   const listed = targets?.kind === "listed" ? targets.targets : [];
   const chosen = listed.find((target) => toValue(target) === destination);
+  const shouldOfferConnection =
+    persistentStorage === "denied" && targets?.kind === "listed" && listed.length === 0;
 
   const create = () => {
     setIsCreating(true);
@@ -223,7 +226,7 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
               title="This browser"
               detail={
                 persistentStorage === "denied"
-                  ? "This browser refused the storage permission, so it may clear this design when it needs the space."
+                  ? "This browser can clear designs that are kept only here. Choose a repository below, or publish it later."
                   : "No repository behind it. Nothing else has a copy until you publish it."
               }
               isWarning={persistentStorage === "denied"}
@@ -250,6 +253,16 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
               />
             ))}
           </div>
+
+          {shouldOfferConnection && (
+            <p className="text-sm leading-snug text-muted-foreground">
+              No repository is listed.{" "}
+              <Link href={sceneHref.connections()} className="text-foreground underline">
+                Connect one
+              </Link>{" "}
+              to keep the design outside this browser.
+            </p>
+          )}
 
           {targets?.kind === "unauthorized" && (
             <p className="text-sm leading-snug text-muted-foreground">
@@ -293,8 +306,8 @@ function DestinationOption({
       tabIndex={tabIndex}
       onClick={onSelect}
       className={cn(
-        "focus-ring flex items-start gap-3 px-3 py-3 text-left transition-colors",
-        isSelected ? "bg-primary/10" : "hover:bg-accent/40",
+        "focus-ring flex items-start gap-3 border-l-2 px-3 py-3 text-left transition-colors",
+        isSelected ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent/40",
       )}
     >
       <span
@@ -303,17 +316,19 @@ function DestinationOption({
         {icon}
       </span>
 
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm">{title}</span>
         <span
           className={cn(
             "text-sm leading-snug",
-            isWarning ? "text-destructive" : "text-muted-foreground",
+            isWarning ? "text-warning" : "text-muted-foreground",
           )}
         >
           {detail}
         </span>
       </span>
+
+      {isSelected && <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />}
     </button>
   );
 }

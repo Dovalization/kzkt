@@ -11,14 +11,14 @@ summary: >-
   finishes loading.
 
 caveats:
-  - Does NOT answer in milliseconds, or in seconds — the figure below is
-    MINUTES, and the cheaper retrieval tiers are hours
+  - Does NOT answer in milliseconds, or in seconds — a restore takes
+    MINUTES, and the cheaper retrieval tiers take hours
   - Does NOT belong on a request path a user is waiting on; behind a queue
     with a notification at the end is the shape that works
   - Does NOT cost much to keep, which is the whole trade — it is retrieval that
     is priced, and retrieval that is slow
-  - Does NOT serve many restores at once; the concurrency below is a quota,
-    not a fleet you can grow
+  - Does NOT serve many restores at once; its limit of 64 restores in flight
+    is a quota, not a fleet you can grow
 
 icon: database
 

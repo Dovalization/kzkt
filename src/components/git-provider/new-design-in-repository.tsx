@@ -109,7 +109,8 @@ export function NewDesignInRepository({
           />
           <p className="text-sm leading-snug text-muted-foreground">
             Committed to <span className="font-mono">{branch}</span> as{" "}
-            <span className="font-mono">{designPath}</span>, beside its layout and workload.
+            <span className="font-mono">{designPath}</span>. The layout and the workload are in that
+            file too.
           </p>
           {failure && <p className="text-sm text-destructive">{failure}</p>}
         </div>

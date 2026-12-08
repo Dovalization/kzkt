@@ -15,7 +15,7 @@ caveats:
     not splitting the keyspace the way storage.nosql can
   - Does NOT make a join or a multi-row transaction cheap the way a flexible
     document schema often avoids needing either — that expressiveness is
-    what the extra latency below is paying for
+    what its higher latency than storage.nosql pays for
   - Does NOT absorb read load the way a cache does; every read costs capacity
 
 icon: database

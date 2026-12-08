@@ -75,7 +75,7 @@ export const Granted: Story = {
     const owner = within(canvasElement.ownerDocument.body);
     await expect(await owner.findByRole("dialog")).toBeVisible();
     await waitFor(() => {
-      expect(owner.queryByText(/refused the storage permission/i)).toBeNull();
+      expect(owner.queryByText(/can clear designs that are kept only here/i)).toBeNull();
     });
   },
 };
@@ -100,7 +100,7 @@ export const Denied: Story = {
     // choosing THIS destination costs, and the others do not cost it.
     const owner = within(canvasElement.ownerDocument.body);
     await waitFor(() => {
-      expect(owner.getByText(/refused the storage permission/i)).toBeVisible();
+      expect(owner.getByText(/can clear designs that are kept only here/i)).toBeVisible();
     });
   },
 };
