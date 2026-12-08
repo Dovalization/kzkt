@@ -44,6 +44,7 @@ is still evidence and should say so plainly rather than read as a plan.
 
 | Note                             | Dated      | What it measured                                                                             | What came of it                                                        |
 | -------------------------------- | ---------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `scope-solver-speed.md`          | 2026-12-08 | Three ways to a faster solver: a fit cache, the ladder on workers, and a flat layout         | Nothing built. The flat layout is 1.4 to 2.3 times, and not 12         |
 | `scope-vocabulary.md`            | 2026-12-07 | The names in the solver: five read-only scouts, and a check of each claim                    | Phase 61, agreed 2026-12-07                                            |
 | `scope-model-trust.md`           | 2026-12-06 | The model beside one real trace, a simulation of 16 designs, and 11 million production calls | Phase 57.5, and four additions to Phase 56, agreed 2026-12-06          |
 | `scope-product-audit.md`         | 2026-09-11 | Nineteen components and nineteen rules against real products. The audit is parked at step 7  | `reference/JOURNEYS.md` and 86 observations. `testbeds/product-audit/` |
@@ -381,3 +382,10 @@ places cards close enough to share — a 31-unit band belonging to both, resolve
 order rather than by which card the pointer is nearer. The gap is the same one the edge
 audit found: nothing in the corpus overlaps, nothing is off the grid, and both defects
 measure as harmless there. `testbeds/node-stability.ts` reproduces all of it.
+
+**`scope-solver-speed.md` — three ways to a faster solver, priced against today's code.** Dated
+2026-12-08. Kept for two corrections to `scope-solver-performance.md`. The 12.4× of a flat layout
+came from a small loop with no `exp`, no `log` and no ceiling search, so the real gain is 1.4 to
+2.3 times. And a flat layout does not cost the `Derivation`, because the solver already builds it
+after the fixed point ends. It also found that the bench times only 1× traffic, where the ladder
+costs most at higher rates.
