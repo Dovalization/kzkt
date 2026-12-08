@@ -813,6 +813,60 @@ pool adds no wait below its ceiling. Items 26 and 28 are in the ceiling of step 
 caller refuse in four of the six starters and in all four designs of the product audit. The
 estimate finds no case below 3× traffic.
 
+## What the investigation of the hold found
+
+**One repair of the hold covers items 24, 25, 26 and 28, with one condition.** The decision of the
+second pass assumed it. A prototype shows it on the three testbeds of the items. The prototype is
+`docs/evidence/testbeds/concurrency-ceiling/hold-prototype.patch`, and it applies to the solver of
+2026-12-08. It changes three terms, all in `walk.ts`:
+
+| Term                  | Today                                                                 | Prototype                                                                                                            |
+| --------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| The wait for a server | Own work times the congestion of §2, capped by the drain of the queue | Only where the threads of a replica are more than its servers. The cap is the drain of the threads above the servers |
+| The hold              | Own work with that wait, and each call at its served wait             | Own work with the wait for a server, and each call at the time of its result. A refused call returns at once         |
+| The wait for a thread | Only in a full node: the drain and the pool wait                      | Below full too: the form of §2 on the threads, with the hold as the service time, capped by the drain of the queue   |
+
+The event simulation puts each wait in the same place. A request waits in the queue for a thread,
+then waits for a server while it holds the thread, then makes its calls.
+
+| Item | Case                        | Board today                 | Prototype                   | Event simulation            |
+| ---- | --------------------------- | --------------------------- | --------------------------- | --------------------------- |
+| 24   | 4 threads, 0.75 of the rate | refuses 9.6%, p50 5,707 ms  | refuses 0%, p50 39, p99 141 | refuses 0%, p50 34, p99 125 |
+| 24   | 4 threads, 0.9 of the rate  | refuses 24.7%, p50 5,707 ms | refuses 0%, p50 76, p99 277 | refuses 0%, p50 56, p99 351 |
+| 25   | 36 threads, no queue, 0.75  | p50 26 ms, no congestion    | p50 45 ms, the 1.76 of §2   | not in the testbed          |
+| 26   | full target, 300 rps        | refuses 26.5%, p50 576 ms   | refuses 0%, p50 311 ms      | refuses 0%, p50 285 ms      |
+| 28   | 95% of the threads in use   | p50 42% low                 | p50 20% high, p99 58% high  |                             |
+
+**The condition is the count of servers.** The board counts servers from the median service time. `MODEL.md` states that limit in §7. The event simulation counts them from the mean. Item 24 has 4 threads, 3.4
+servers by the median and 4 by the mean. By the median, the threads are more than the servers. So the prototype puts a wait for a server in the hold, and the pool of threads runs near full. The p50 is then 136 ms against 34. By the mean, the result is in the table. The prototype uses the mean only to
+compare the threads with the servers. The limit of §7 thus becomes a term of the repair.
+
+**The error table of `MODEL.md` §9 stays inside its tolerance.** One row improves:
+`shared-store-narrow`, where the p50 of `b` goes from 14% low to 9.5% low. That is item 23, in the
+direction that is not safe.
+
+**What the prototype does not settle.**
+
+- **The form of the wait for a thread.** The prototype multiplies both quantiles by a mean ratio,
+  as §2 does. Near a full pool that is too high: the p99 of item 28 is 58% high at 95% of the
+  threads. In the tree of full pools at 0.5×, a node at 7% of its servers has a p50 of 234 ms where
+  it had 60. An added wait with the distribution of the multi-server queue is the other option.
+- **One solve stops settling.** `checkout-queued` at 16× oscillates, and 18 of the 108 solves of
+  the sign-off harness take more rounds. The stop rule of the second pass is the planned remedy,
+  and it must show that it settles this solve.
+- **A ring has no row.** The ring of `tests/solve.test.ts` goes from 435 ms to 921 ms, because each
+  request holds three threads around the loop. The event simulation has no ring to compare.
+- **Retries and the breakdown.** The prototype applies item 26 only to an edge with one attempt.
+  It does not put the wait for a thread in the latency breakdown, so that test fails.
+
+**Five tests pin the defects themselves.** Three relations of item 24 in
+`tests/solver-relations.test.ts`, and two tests of `tests/solve.test.ts` where a pool fills only
+because each refused call holds a thread. They change with the repair.
+
+**The reach.** In the snapshot of `scripts/same-figures/snapshot.ts`, 73,417 values move by more
+than 1%, and 138 statuses change. Most are in the bench trees. In the corpus, `ingest.write-path`
+moves 790 values, `checkout.fan-out` 346, `region.split` 172 and `feed.read-path` 136.
+
 ## Done when
 
 - The row of `held-slots` in `MODEL.md` §9.2 is inside the tolerance of the table on each figure.
@@ -832,5 +886,6 @@ estimate finds no case below 3× traffic.
 - **Whether the new rows of the event simulation need a fleet.** A design with a fleet above its
   rate tests the queue for each replica, which no row tests today.
 - ~~**The second pass.**~~ The product owner took its decisions on 2026-12-07.
-- **Whether one repair of the hold covers items 24, 25, 26 and 28.** The decision assumes it. The
-  investigation of the second pass must show it before the step starts.
+- ~~**Whether one repair of the hold covers items 24, 25, 26 and 28.**~~ Yes, with a count of servers from the
+  mean. "What the investigation of the hold found" has the
+  prototype and what it does not settle.
