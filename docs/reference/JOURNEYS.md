@@ -723,22 +723,22 @@ A row that waits on more than one phase says which of them landed, for example "
 
 | Story | Result  | Observations                   | Candidate phase                                           |
 | ----- | ------- | ------------------------------ | --------------------------------------------------------- |
-| D1.1  | partial | A44, A80                       | 59                                                        |
-| D1.2  | partial | A30, A32                       | 59                                                        |
+| D1.1  | partial | A44, A80                       | 59 landed, the fresh pass decides                         |
+| D1.2  | holds   | A30, A32                       | 59 landed                                                 |
 | D1.3  | holds   | A41                            | 59, landed                                                |
-| D1.4  | partial | A13, A31, A69, A71             | 54 landed, 56 step 5 landed, 59                           |
-| D1.5  | partial | A9, A21, A33                   | 56, 59                                                    |
+| D1.4  | holds   | A13, A31, A69, A71             | 54 landed, 56 step 5 landed, 59 landed                    |
+| D1.5  | partial | A9, A21, A33                   | 56, 59 landed                                             |
 | D1.6  | partial | A1                             | 56 step 4 landed, 66                                      |
-| D2.1  | partial | A23, A71                       | 54 landed, 59                                             |
+| D2.1  | holds   | A23, A71                       | 54 landed, 59 landed                                      |
 | D2.2  | holds   | A23, A29, A70, A71             | 54 landed, 59 landed                                      |
 | D2.3  | holds   | A25                            | 54, landed                                                |
 | D2.4  | partial | —                              | known limit                                               |
 | D2.5  | fails   | —                              | known limit                                               |
-| D3.1  | partial | A26, A73, A78                  | 54 landed, 59                                             |
+| D3.1  | partial | A26, A73, A78                  | 54 landed, 59 landed                                      |
 | D3.2  | partial | A3, A5, A8, A12, A40, A72, A79 | 54 landed, 56 steps 2 and 3 landed, 56 second pass, later |
 | D3.3  | holds   | A17, A28, A40                  | 54, landed                                                |
-| D3.4  | partial | A29                            | 59                                                        |
-| D3.5  | partial | A1, A2, A15, A36               | 56 steps 2 and 4 landed, 59, later                        |
+| D3.4  | holds   | A29                            | 59 landed                                                 |
+| D3.5  | partial | A1, A2, A15, A36               | 56 steps 2 and 4 landed, 59 landed, later                 |
 | D3.6  | fails   | A45                            | 58                                                        |
 | D3.7  | holds   | A11, A19                       | 54, landed                                                |
 | D4.1  | partial | A37                            | 58                                                        |
@@ -770,7 +770,7 @@ A row that waits on more than one phase says which of them landed, for example "
 | O2.2  | partial | A56, A59      | 57, 57.5 landed, not scheduled         |
 | O2.3  | partial | —             | 57 landed, not scheduled               |
 | O3.1  | fails   | —             | not scheduled                          |
-| O3.2  | partial | A29           | 59                                     |
+| O3.2  | holds   | A29           | 59 landed                              |
 | O4.1  | partial | —             | not scheduled                          |
 | O4.2  | partial | A1, A13       | 56 steps 4 and 5 landed, not scheduled |
 | O4.3  | partial | —             | not scheduled                          |

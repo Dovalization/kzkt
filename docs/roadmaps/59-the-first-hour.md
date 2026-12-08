@@ -1,7 +1,8 @@
 # Phase 59 — the first hour
 
-**Status:** started 2026-12-07. Step 0 is this record. It runs beside Phase 56.5, and Phase 62
-waits for it.
+**Status:** started 2026-12-07. Steps 0 to 7 were built on 2026-12-08, and step 8 has its
+automated half. The fresh pass waits, so the phase is not closed. It runs beside Phase 56.5, and
+Phase 62 waits for it.
 
 **Goal:** a first user finds the palette, the zoom and the request classes with no help. The
 journeys D1.3 and D2.2 stop being `test.fail`. At the end, the fresh pass of the product audit
@@ -87,3 +88,63 @@ A71 closes with no change.
 - Each observation of the table above has a result, or the record says why it has none.
 - ADR-044 exists, and `PLACEMENT.md` §9 agrees with it.
 - The fresh pass makes option W in under 10 minutes.
+
+## What the build found
+
+- **The default filter of `cmdk` reads keywords as a loose subsequence.** With nineteen lists of
+  products, "queue" matched the Worker through the letters of "BullMQ", "Temporal worker" and
+  "Kafka consumer". The palette now matches a product only as a substring. It keeps the fuzzy
+  match of `cmdk` on the name and the category.
+- **Padding under the slider moved the headroom ticks off the track.** The marks fill the box of
+  the track, so a padding moved their centre down. A margin gives the labels room and keeps each
+  tick on the track. The first screenshot showed it, and no test did.
+- **The browser check started a carry once, and the rule was right.** "Add node" at a point 160
+  units above a card had no room, so the carry started at that point, as ADR-044 says.
+
+## The check
+
+On 2026-12-08, at `e001766e`:
+
+| Check               | Result                                                    |
+| ------------------- | --------------------------------------------------------- |
+| The journey suite   | 29 of 29 pass. No journey test is `test.fail` now         |
+| The story suite     | 65 files and 245 tests pass                               |
+| `pnpm test`         | 3,106 pass, and 2 are the expected failures of Phase 56.5 |
+| A look at each step | A screenshot or a browser run for steps 3 to 7            |
+| The fresh pass      | Not done. It needs a person who has not used the board    |
+
+The look at each step:
+
+- Step 3: the palette finds the SQL Store for "Postgres", and the row says "PostgreSQL".
+- Step 4: the zoom button and Ctrl with minus each move the zoom by one step. A double-click on
+  bare board and the toolbar button each open the palette.
+- Step 5: a double-click, "Add node" and a pull from a port each land the card at the snapped
+  point, with no carry. The pull also makes its edge.
+- Step 6: a new request class takes a third of the traffic, and it rides the edge to the payments
+  service that only Checkout rode. The panel names Checkout.
+- Step 7: each tick shows its multiplier under the track, and a click on the first row sets the
+  traffic to 2.5×.
+
+## Each observation
+
+| Observation | Result                                                                      | Commit     |
+| ----------- | --------------------------------------------------------------------------- | ---------- |
+| A29         | Fixed. The derivation names the request class, or "All traffic"             | `dc06f8db` |
+| A30         | Fixed. The last line says that the file holds the layout and the workload   | `dc06f8db` |
+| A33         | Fixed. No caveat says "below"                                               | `dc06f8db` |
+| A80         | Fixed. The warning is amber, and it gives a next step                       | `dc06f8db` |
+| A32         | Fixed. A new selection opens the inspector at its top                       | `9427330f` |
+| A77         | Fixed. A carried card does not open the inspector                           | `9427330f` |
+| A36         | Fixed. Replicas is a number field, with the mark of its source              | `9427330f` |
+| A41         | Fixed. Each component lists its products, and the palette matches them      | `59c5000b` |
+| A44         | Fixed. A toolbar button and a double-click open the palette                 | `2cfc1407` |
+| A76         | Fixed. Ctrl or Cmd with plus and minus, and two buttons, zoom the board     | `2cfc1407` |
+| A31         | Fixed. A card lands where the user points, when there is room (ADR-044)     | `f736c0c0` |
+| A70         | Fixed. A new class takes 1/(n+1), and copies the edge settings of the first | `e9f4d8f9` |
+| A78         | Fixed. Each tick shows its multiplier, and a row moves the slider           | `e001766e` |
+| A71         | Closed with no change, as the decisions say                                 | —          |
+
+## What is left
+
+The fresh pass is the last item of "Done when". It needs a person who did not build this phase,
+and it measures the time to option W. JOURNEYS D1.1 waits for it.

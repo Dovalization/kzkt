@@ -217,7 +217,8 @@ decomposition of phases 19 to 43.
   8. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
      objectives and accepted risks in the design file.
   9. **Phase 59 — the first hour** (M). _(**Started 2026-12-07**, `docs/roadmaps/59-the-first-hour.md`,
-     beside Phase 56.5, with its decisions taken.)_ The palette, the zoom and the request types that
+     beside Phase 56.5, with its decisions taken. **Steps 0 to 7 built 2026-12-08**. The fresh
+     pass waits.)_ The palette, the zoom and the request types that
      a first user finds with no help.
   10. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design
       with no layout opens readable.
