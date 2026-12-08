@@ -58,7 +58,10 @@ decision, `ROADMAP.md` parked this work behind all of the phases from the produc
    template `Dovalization/designs-starter` must exist, and the gate of the starter installs
    from that file (A63).
 9. **The page on GitHub.** A description and topics for the repository.
-10. **The switch.** The product owner makes the repository public.
+10. **A test with hostile values.** Each numeric param gets NaN, Infinity, a negative value and
+    a very large value. Each solve must return finite figures, or a finding that names the param.
+    Invariant 6 then has a test, before strangers can open issues. _(Added 2026-12-07.)_
+11. **The switch.** The product owner makes the repository public.
 
 ## Done when
 
@@ -68,6 +71,7 @@ decision, `ROADMAP.md` parked this work behind all of the phases from the produc
 - `SECURITY.md`, `CONTRIBUTING.md` and both issue templates exist.
 - A clone runs with the steps in the README and nothing else.
 - A GitHub Release holds the CLI, and the starter template installs it.
+- Each numeric param, at a hostile value, gives finite figures or a finding.
 - The repository is public.
 
 ## Questions

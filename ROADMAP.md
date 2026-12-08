@@ -202,6 +202,12 @@ decomposition of phases 19 to 43.
        count of calls. Its download of 213 MB needs a new approval.
      - A list of the patterns that real systems show, from the Alibaba traces, the summary data
        of Meta (ATC '23) and incident reports.
+     - The CLI and the board give the same figures. The test solves each design of the corpus
+       and of `tests/bench/designs.ts` in Node and in Safari, and compares the solve output byte
+       for byte. ECMAScript does not require `Math.exp` and `Math.log` to round the same way in
+       each engine. A figure at an objective, or a design with two stable states, can then get
+       two verdicts. If the outputs differ, the solver takes a fixed implementation of those
+       functions. _(Added 2026-12-07.)_
   7. **Phase 55 — the board keeps up** (L). Cached routes, dashes with no new geometry, and a pan
      that moves the world. The target is 250 nodes on a typical laptop.
   8. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
@@ -237,6 +243,22 @@ decomposition of phases 19 to 43.
   `docs/roadmaps/63-the-repository-opens.md`.)_ The readiness pass, and then the product owner
   makes the repository public. It starts when Phases 56, 59, 55 and 62 close. Phases 58, 60
   and 61 can follow it.
+
+- **Phase 64 — the smallest break** (M). _(Agreed 2026-12-07. No record yet.)_ The solver
+  searches for the smallest set of changes that breaks an objective, and removes each change that
+  the break does not need. A change is a lost node, one replica fewer, a slower service, a higher
+  error rate or a cut edge.
+
+  Each candidate is one solve, so the search is fast and gives the same answer each time. The
+  result shows on the board, and `kzkt check` can fail on it. It starts after the number pass of
+  Phase 56, because a search over wrong figures reports wrong breaks. It follows Phase 63.
+
+- **Phase 65 — an assistant can run the solver** (M). _(Agreed 2026-12-07. No record yet.)_ An
+  MCP server gives an AI assistant three tools: solve a design, check it, and list its findings.
+  Each figure that the assistant supplies gets the mark `assumed` (ADR-040).
+
+  The server runs the package on the machine of the user, and no KZKT server is in the path. It
+  starts after the CLI release of Phase 63.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's

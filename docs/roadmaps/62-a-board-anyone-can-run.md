@@ -51,6 +51,10 @@ The third scene is the seam. It keeps nothing, so no provider needs a flag to kn
 5. **The links.** The menu and the README link to the route.
 6. **The journey.** A Playwright test opens the route with no session. It edits the design,
    turns the traffic up, reloads, and finds the design at its start.
+7. **Two starters from public incident reports.** Each starter rebuilds one published outage at
+   a small scale, and cites its report. The board shows the design before the fix and after it,
+   at a steady state. A blast radius shows the cascade. The starters wait for the number pass of
+   Phase 56, because their figures must not move after they ship. _(Added 2026-12-07.)_
 
 ## Done when
 
@@ -59,6 +63,7 @@ The third scene is the seam. It keeps nothing, so no provider needs a flag to kn
 - Each other route still refuses a visitor with no session.
 - A share link opens the design that made it. A test does the round trip on each starter.
 - The board says that a reload discards the work, before the visitor loses any.
+- Two starters rebuild published outages, and each cites its report.
 
 ## Questions for step 0
 
