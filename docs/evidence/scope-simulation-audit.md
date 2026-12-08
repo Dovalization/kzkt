@@ -56,6 +56,11 @@ model known to err in the unsafe direction; and the additive column is why the o
 not one — at one server it understates the p99 by 3.5×. The right form is the quantile of a sum,
 §5 item 10.
 
+_Corrected on 2026-12-07: the simulated M/M/c figures above were up to 7% from the exact values.
+At c = 36 and ρ = 0.95, the exact p50 is 1.581 and the exact p99 is 1.132. So the p50 is 13% low
+there, and the p99 is 22% high. At ρ ≥ 0.9 and 15 to 200 servers, the p50 is up to 14% low.
+`docs/reference/MODEL.md` §2.3 has the exact values._
+
 ## 2. The drain branch fires at the shed threshold, and every scenario steps there
 
 `bee2fab` replaced `min(service × congestion, service + drain)` with an explicit full-queue

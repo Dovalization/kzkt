@@ -333,15 +333,19 @@ not test it. `docs/evidence/scope-literature-assessment.md` §1.
 ### 2.3 One factor, two quantiles — what that costs
 
 The inflation is a **mean** ratio and the walk applies it multiplicatively to both the p50 and
-the p99. Simulated M/G/c, inflation over the unloaded quantile:
+the p99. The table gives the inflation over the unloaded quantile. The exponential rows are the
+exact M/M/c values, and the log-normal rows come from a simulated M/G/c:
 
-| c   | service        |    ρ | sim p50 | sim mean | sim p99 | model | additive p99 |
-| --- | -------------- | ---: | ------: | -------: | ------: | ----: | -----------: |
-| 1   | lognormal 3.75 |  0.9 |    5.89 |     7.01 |    9.27 |  7.22 |         2.94 |
-| 1   | exponential    |  0.9 |    9.67 |    10.31 |   10.67 | 10.00 |         2.85 |
-| 36  | lognormal 3.75 |  0.9 |    1.10 |     1.08 |    1.03 |  1.08 |         1.03 |
-| 36  | exponential    |  0.9 |    1.18 |     1.12 |    1.04 |  1.12 |         1.02 |
-| 36  | exponential    | 0.95 |    1.50 |     1.36 |    1.11 |  1.38 |         1.08 |
+| c   | service        |    ρ |   p50 |  mean |   p99 | model | additive p99 |
+| --- | -------------- | ---: | ----: | ----: | ----: | ----: | -----------: |
+| 1   | lognormal 3.75 |  0.9 |  5.89 |  7.01 |  9.27 |  7.22 |         2.94 |
+| 1   | exponential    |  0.9 | 10.00 | 10.00 | 10.00 | 10.00 |         2.95 |
+| 36  | lognormal 3.75 |  0.9 |  1.10 |  1.08 |  1.03 |  1.08 |         1.03 |
+| 36  | exponential    |  0.9 |  1.20 |  1.12 |  1.03 |  1.12 |         1.03 |
+| 36  | exponential    | 0.95 |  1.58 |  1.38 |  1.13 |  1.38 |         1.08 |
+
+Until 2026-12-07 the exponential rows came from the same simulation, which was up to 7% from the
+exact values. So the log-normal rows give the sign of each error, and their sizes are approximate.
 
 Two regimes, and the mechanism differs between them:
 
@@ -350,19 +354,29 @@ Two regimes, and the mechanism differs between them:
   the p99 for a service tighter than exponential. The `Cs²` floor is what keeps the corpus
   safe here: unmeasured tails run at `Cs² = 1`, where the three quantiles inflate alike.
 - **At wide parallelism** the queue wait is a near-constant additive shift shared by every
-  quantile, so the distribution narrows relatively: the p50 inflates **more** than the mean
-  and the p99 **less**. The multiplicative form then overstates the p99 by 5–24% at ρ ≥ 0.9
-  (`storage.vector` at c = 15 the worst, about 40% at 0.95) and **understates the p50 by 2–8%**.
+  quantile, so the distribution narrows relatively: the p50 inflates **more** than the mean and
+  the p99 **less**. Take exponential service at ρ ≥ 0.9 and 15 to 200 servers. There the
+  multiplicative form overstates the p99 by up to 26% and **understates the p50 by up to 14%**.
+  Both errors are largest at c = 15 and ρ = 0.95. A service that is tighter than exponential has a
+  larger p99 error: `storage.vector` at c = 15 is about 40% high at 0.95. A narrow pool errs from
+  a lower load: at c = 15 the p50 is already 6% low at ρ = 0.8.
 
-The p50 understatement is the first number in the model known to err in the unsafe direction,
-and, since §3.5's zero-width `exceedance` was fixed on 2026-09-03, the only one again. It is
-small, it is at ρ ≥ 0.9, and it is recorded. A quantile-of-sum reading — the fitted service distribution convolved with the two-point-exponential
-M/M/c wait — would be right in both regimes, and was **measured and declined**: it roughly halves
-the error where `Cs²` is passed through, and helps nothing on the registry as it ships, because the
-variability floor (§2.1) already overstates congestion on a tight service by about as much as the
-multiplicative form understates its tail. The two are entangled and only move together.
-`docs/evidence/scope-simulation-audit.md` §4c. The additive column shows why it cannot simply
-replace the multiplicative one: at one server it understates the p99 by 3.5×.
+The p50 understatement was the first number in the model known to err in the unsafe direction.
+§8 now lists others, in items 17, 20 and 23.
+
+The figures above are for exponential service at the true count of servers. On the corpus as
+shipped, two choices push the other way. The variability floor (§2.1) overstates the congestion of
+a tight service. The count of servers comes from the median service time (§1.1), which is below
+the mean, so the board reads fewer servers. Nothing measured the net error on the corpus.
+
+A quantile-of-sum reading — the fitted service distribution convolved with the
+two-point-exponential M/M/c wait — would be right in both regimes, and was **measured and
+declined**: it roughly halves the error where `Cs²` is passed through, and helps nothing on the
+registry as it ships, because the variability floor (§2.1) already overstates congestion on a
+tight service by about as much as the multiplicative form understates its tail. The two are
+entangled and only move together. `docs/evidence/scope-simulation-audit.md` §4c. The additive
+column shows why it cannot simply replace the multiplicative one: at one server it understates the
+p99 by 3.4×.
 
 ### 2.4 The drain plateau, and the shed band
 
@@ -810,10 +824,25 @@ signed off, not landed, so all but the last of these are still open.
 23. A caller that the shared wait does not hold back gets the wait, which is a mean, on both of
     its quantiles. The wait in a queue has a spread. In `shared-store-narrow` the p50 of `b` is
     14% low, the direction that is not safe. Open.
+24. A thread pool with no more threads than servers refuses below its rate — §1.7. Below its
+    ceiling, the hold of a node includes its wait for a server, but that wait comes before a
+    request gets a thread. So the ceiling is too low, and the full queue gives each request its
+    drain time. An App Server with 4 threads and a mean service time of 30 ms has 4 servers at
+    133 rps. At 75% of that rate, the board refuses 9.6% with a p50 of 5,707 ms. The event
+    simulation refuses nothing, with a p50 of 34 ms. Each shipped component has at least 2.56
+    times as many threads as servers, so only a user who states a real count of workers reaches
+    it. Found on 2026-12-07, and the second pass repairs it with the unit of a replica.
+25. A node with no queue shows no congestion — §2. A node with 36 threads, about 4 servers and no
+    queue shows its unloaded latency at each load. At 75% and 90% of its rate, §2 gives an
+    inflation of 1.76 and 3.72. The threads above the servers wait for a server, and the board
+    does not count that wait, which is the direction that is not safe. The Object Store is the one
+    shipped component with no queue. At its 495 servers, §2 gives it at most 1.0003 below its shed
+    threshold. Found on 2026-12-07, and the second pass repairs it with item 24.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
-    `docs/evidence/testbeds/model-trust/steady-states.ts`. The chain error of T6 is not here: it
-    errs high at the p99, and §7 states it as a kept assumption.
+    `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
+    `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. The chain error of T6 is not
+    here: it errs high at the p99, and §7 states it as a kept assumption.
 
 ---
 

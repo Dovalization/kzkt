@@ -243,12 +243,12 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   // **At the width the registry declares the wait is a near-constant additive
   // shift**, shared by every quantile, so the distribution NARROWS relatively:
   // the p50 inflates more than the mean and the p99 less. The mean factor then
-  // overstates the p99 by 5–24% at ρ ≥ 0.9 (40% on `storage.vector` at 15
-  // servers, the narrowest) and understates the p50 by 2–8% — the one number
+  // overstates the p99 by up to 26% at ρ ≥ 0.9 (40% on `storage.vector` at 15
+  // servers, the narrowest) and understates the p50 by up to 14% — a number
   // in the model known to err in the unsafe direction. Both are recorded in
   // MODEL §2.3 with the simulation, and the quantile-of-sum form
   // that is right in both regimes is listed there as an opportunity. A plain
-  // additive wait is not it: at one server it understates the p99 by 3.5×.
+  // additive wait is not it: at one server it understates the p99 by 3.4×.
   //
   // What this replaced was not close. `1 / (1 − ρ)` is the single-server case,
   // and every component here holds 15 to 200 requests at once, so its p99

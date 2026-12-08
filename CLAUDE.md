@@ -42,9 +42,10 @@ _(Phase 46, 2026-08-31 — `docs/roadmaps/46-the-three-numbers-the-sizing-claim.
   is how it was arrived at, three rescues of the single-server reading measured away on the way.
 
   **What is still known to be wrong, so nobody re-derives it as news.** The factor is a mean
-  ratio applied to both quantiles, and at wide parallelism that overstates the p99 by 5–24% at
-  ρ ≥ 0.9 and **understates the p50 by 2–8%** — the first number in the model known to err in
-  the unsafe direction. Two others stood here — the full-queue branch firing at the shed
+  ratio applied to both quantiles, and at wide parallelism that overstates the p99 by up to 26%
+  at ρ ≥ 0.9 and **understates the p50 by up to 14%** — the first number in the model known to
+  err in the unsafe direction. Both figures are the exact M/M/c values; an earlier simulation had
+  read them as 5–24% and 2–8%. Two others stood here — the full-queue branch firing at the shed
   threshold rather than at capacity, and a write charge that reached the status and nothing
   else, so a store at 300% shed nothing — and both landed on 2026-09-01; the corpus was then
   retuned once against the settled model on 2026-09-03 (`docs/evidence/scope-corpus-retune.md`).

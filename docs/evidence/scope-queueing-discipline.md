@@ -469,3 +469,8 @@ distribution narrows rather than widens, so the p99 is overstated and the **p50 
 2–8% at ρ ≥ 0.9**, the first number in the model known to err in the unsafe direction — and the
 drain branch above. `docs/reference/MODEL.md` §2 is now the canonical statement of the congestion model;
 this file stays as the record of how it was arrived at.
+
+_Corrected on 2026-12-07: the simulated M/M/c figures behind the 2–8% above were up to 7% from the
+exact values. At c = 36 and ρ = 0.95, the exact p50 is 1.581 and the exact p99 is 1.132. So the
+p50 is 13% low there, and the p99 is 22% high. At ρ ≥ 0.9 and 15 to 200 servers, the p50 is up to
+14% low. `docs/reference/MODEL.md` §2.3 has the exact values._

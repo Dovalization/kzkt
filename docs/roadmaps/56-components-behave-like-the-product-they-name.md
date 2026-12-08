@@ -2,7 +2,8 @@
 
 **Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
 took each recommendation. Steps 0 and 1 are done. On the same day, the product owner put steps 4
-and 5 before step 2, and step 6 after it. Steps 2 to 6 are done, and step 7 is next.
+and 5 before step 2, and step 6 after it. Steps 2 to 7 are done, so the first pass closed on
+2026-12-07. The decisions of the second pass are next.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -367,7 +368,9 @@ release between them, because step 2 makes the rule `solve.retry-storm` quieter.
    (A13).
 6. ~~**The recovery figure.**~~ Done on 2026-12-07, in the same landing as step 2. The solve also
    starts from a storm, and the board reports up to which rate the design recovers by itself (T7).
-7. **The first pass closes.** The record of the second pass starts in this file.
+7. ~~**The first pass closes.**~~ Done on 2026-12-07. Each item of "Done when" holds. The look at
+   the running app moved seven stories and found one defect, which the step repaired. Two new
+   defects of the ceiling are open, for the second pass. "What step 7 found" has the detail.
 
 ## What the sign-off of step 2 gets
 
@@ -566,6 +569,58 @@ budget of 0.1 it recovers at each level. `tests/traffic-sweep.test.ts` holds bot
 **The two starts agree on each rung of the corpus, within 1%.** That holds once the step rule of
 step 2 changed. Before it, `checkout.fan-out` at 16× gave a different answer from each start.
 
+## What step 7 found
+
+**Each item of "Done when" holds.**
+
+| Item                                          | What step 7 measured                                                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `held-slots`                                  | 0% on the answered rate, +0.15 points on the errors, 0% on the p50 and +1% on the p99. Each is inside the tolerance    |
+| `back-pressure` and `over-rate`, on the p50   | −2% and −1%, inside the tolerance of 2 points                                                                          |
+| The same, on the answered rate and the errors | −9.2% and −4.2%, and +7.63 and +3.52 points. The shed thresholds alone, 0.9 and 0.95 of the rate, give each difference |
+| The solves of the corpus                      | Before step 2, 88 of the 90 settled, and `filler` oscillated at 12× and 16×. Now all 90 settle, in 284 rounds of 583   |
+| `tests/solver-scaling.test.ts`                | It did not change after step 2, and it passes                                                                          |
+| The sign-off                                  | The header of `tests/solver-parity.test.ts` has three entries for step 2                                               |
+| `JOURNEYS.md` §6                              | Each story that waits on A1, A3, A13 or A62 has a new result, below                                                    |
+| `MODEL.md` §8                                 | Item 18 is the one item that the first pass repaired, and it is marked as fixed                                        |
+
+**An exact answer agrees on `held-slots`.** The pool of `a` is full for the whole run. So it
+serves its threads over the mean time that a request holds one. That time is 14.1 ms of its own
+work and 1,045.4 ms of its call. That gives 128 ÷ 1.0595 s = 120.8 rps, which is the rate that the
+board serves.
+
+**The look at the running app moved seven rows of `JOURNEYS.md` §6.** Each one stays partial, and
+the table says which part of each story now holds.
+
+| Story | Before  | After   | What the look saw                                                                                                                                       |
+| ----- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1.4  | partial | partial | The mode of an edge is one control, so a synchronous edge becomes asynchronous in one step. The timeout and the attempts are on the edge                |
+| D3.2  | partial | partial | At 16×, the Checkout API reads "Pool exhausted", names Payments as the node that it waits on, and refuses 69%                                           |
+| D3.5  | partial | partial | A slower Payments service lowers what the design answers, through the pool of its caller: at 2×, 600 rps at the default, 381 at 300 ms, 182 at 1,000 ms |
+| D5.1  | partial | partial | `service.blocked-not-busy` speaks of threads and names the node that they wait on (A4)                                                                  |
+| D5.4  | partial | partial | The edge states its breaker as an open share, and its fallback. No figure shows the share that a fallback serves                                        |
+| O2.1  | partial | partial | Each figure of the story is a setting with its own source. A source has no place and no date                                                            |
+| O4.4  | partial | partial | A full pool shows its backlog beside its wait: 2.0k requests and 987 ms at 16×. A node still does not say what the model leaves out                     |
+
+The row of D3.5 is A2 in part. A stated service time now lowers what a design answers where a
+thread pool holds the requests. The meter does not move, because it shows the rate.
+
+**The look found one defect, and the step repaired it.** A node that stated its capacity per
+replica kept the figure of the registry on its meter. Payments at 500 per replica read "300 / 6.0k
+rps" beside a fill of 30%. The meter now reads the nominal capacity of the node, "300 / 1.0k rps".
+The defect came with step 4, which gave each component the setting. A test fails on the old code.
+
+**The error of `MODEL.md` §2.3 was larger than the document said.** It gave the p50 at wide
+parallelism as 2% to 8% low, from a simulation at c = 36. The exact M/M/c values give up to 14% at
+ρ ≥ 0.9 and 15 to 200 servers. At c = 36 and ρ = 0.95 they give 13%. §2.3 now has the exact
+values. The model does not change, and no figure of the board moves.
+
+**Two new defects of the ceiling are items 24 and 25 of `MODEL.md` §8.** With no more threads than
+servers, the hold includes the wait for a server, so the pool refuses below its rate. A node with
+no queue shows no congestion. No shipped design reaches either one. On 2026-12-07 the product
+owner decided to close the first pass with both open. The second pass repairs them, with the unit
+of a replica.
+
 ## What the investigations found for the first pass
 
 Seven investigations ran on 2026-12-06, before step 2. Each one read the code and ran scripts that
@@ -675,8 +730,8 @@ With a queue full from the shed threshold, the caller of `back-pressure` serves 
 ## What the investigations found for the second pass
 
 **The stop rule is far from the long-run load in three of 90 solves.** `checkout.fan-out` at 6× is
-4.42% low on its store. The two others are `filler` at 12× and 16×, and each has
-`solve.oscillates` today.
+4.42% low on its store. The two others are `filler` at 12× and 16×. Each had `solve.oscillates`
+before step 2, and each settles after it, so the second pass measures the two again.
 
 **A full queue is the law of decision 1 with a third rate.** That rate is the rate at which the
 consumers drain the queue. By arithmetic, numbers move in `timeline.fan-out` from 3× and in
@@ -698,10 +753,14 @@ must write the share.
 **A consumer can read the partitions of its stream one time.** The solve reads them when it builds
 its index, so the round gets no new loop. With that limit, no shipped design moves on the ladder.
 
-**The decisions of the second pass wait for step 7.**
+**Item 20 has an exact target.** In `held-slots-parallel` the pool of `a` is full, so it serves
+its threads over the mean hold. With the mean of the longest of the three calls, 1,319.7 ms, that
+is 128 ÷ 1.3338 s = 96.0 rps. The event simulation answers 95.8 rps. The board serves 120.8 rps,
+because its hold has the mean of one call, 1,045.4 ms.
 
-They are the stop rule, the drain rate of a queue, how a design states a sequence, and the unit of
-a replica.
+**The decisions of the second pass are next.** They are the stop rule, the drain rate of a queue,
+how a design states a sequence, and the unit of a replica. Items 24 and 25 of `MODEL.md` §8 now
+wait on the unit of a replica too. Each asks how the threads of a node relate to its servers.
 
 ## Done when
 
@@ -721,4 +780,5 @@ a replica.
   solve of the corpus settles, in 16 rounds at most.
 - **Whether the new rows of the event simulation need a fleet.** A design with a fleet above its
   rate tests the queue for each replica, which no row tests today.
-- **The second pass.**
+- **The second pass.** Its four decisions wait on the product owner. Items 24 and 25 of `MODEL.md`
+  §8 wait on one of them, the unit of a replica.
