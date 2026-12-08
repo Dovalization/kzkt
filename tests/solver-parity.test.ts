@@ -515,6 +515,33 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * settle that did not, one stops settling (`orders` at 8 replicas with no
  * scaler, at 4.75×) and one settles on neither side. The solves that do not
  * settle go from 95 to 69. The bench trees solve 12% faster.
+ *
+ * ── Phase 56: a solve with no steady state at a full shared node takes a last pass (signed off 2026-12-08) ──
+ *
+ * A pass after the ceiling search gives the callers of one node one wait in
+ * its queue. Where they fill the node at the wait of its full queue, the pass
+ * has no wait to find. It gives each caller a rate from a hold that it reads
+ * at the loads of the round, and the search reads that hold at the loads that
+ * the rate of the caller sends. Across a step the two do not agree, and no
+ * load is a fixed point. MODEL.md §8 item 32.
+ *
+ * A solve that ends `oscillating`, where such a node held a caller back, now
+ * solves once more from its start. In that last pass the caller keeps the
+ * ceiling of its search. The pass comes after the pass with the floors, and
+ * it is kept only where it settles the solve. So only a solve that does not
+ * settle can change.
+ *
+ * Nothing in this file, the same-figures snapshot or the sign-off harness
+ * moves. Of the 18,144 solves of `one-edit-sweep.ts`, 68 settle that did not,
+ * all in `checkout.fan-out`, in 78 rounds or in 142 to 145. No solve that
+ * settled before moves. With `edge` at 8 replicas, `orders` serves 6,994 rps
+ * at 21×, 7,050 rps from 21.25× to 22.75× and 7,206 rps at 23×. The solves
+ * that do not settle go from 69 to 1. That one ends `unfinished`, and the
+ * rule does not read it.
+ *
+ * The same rule in each solve was measured and not taken. It moves 2,914
+ * solves of the sweep that settle, and no row of the event simulation says
+ * which figures at a full shared node are right.
  */
 
 const REGISTRY = loadComponentRegistry();

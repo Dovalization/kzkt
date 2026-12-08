@@ -60,6 +60,12 @@ export interface DesignIndex {
   nodes: ReadonlyMap<string, DesignIndexEntry>;
   edges: readonly Edge[];
   /**
+   * A caller that a full shared node holds back keeps the ceiling of its own
+   * search. Only the last pass of a solve that ended `oscillating` sets it.
+   * `MODEL.md` §8 item 32.
+   */
+  shouldKeepSearchCeilingAtFullNode: boolean;
+  /**
    * The post-order walk's recursion set, grouped by source: every edge
    * eligible to set the CALLER's wait — every `sync` edge, plus an `async`
    * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s own
@@ -214,6 +220,7 @@ export function buildDesignIndex(
     waitCycleNodeIds: callersFirst ? new Set<string>() : toWaitCycleNodeIds(graph),
     subtreeOwnerNodeIds: toSubtreeOwnerNodeIds(graph, calleesFirst),
     retriedWaits: new Map(),
+    shouldKeepSearchCeilingAtFullNode: false,
   };
 }
 

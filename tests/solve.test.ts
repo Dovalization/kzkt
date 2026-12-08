@@ -1169,26 +1169,49 @@ describe("a fleet that answers the traffic", () => {
     expect(result.nodes.db?.status).toBe("healthy");
   });
 
-  it("solves once more and no more where a floor does not settle the solve", () => {
-    /*
-     * `checkout.fan-out` with `edge` at 4 replicas oscillates at 22×, and a
-     * fleet rises and falls on the way. A floor does not settle that solve, so
-     * it stops after the one more pass. Before the cap it went on to a third.
-     */
+  /** `checkout.fan-out` with one node at another count of replicas. */
+  const solveCheckout = (edit: { nodeId: string; replicas: number; trafficFactor: number }) => {
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
     const seed = createScenarioSeedDesign(scenario);
-    const design: Design = {
-      ...seed,
-      nodes: seed.nodes.map((node) => (node.id === "edge" ? { ...node, replicas: 4 } : node)),
-    };
-    const result = solve(
-      { design, workload: scenario.workload, registryVersion: "test", trafficFactor: 22 },
+
+    return solve(
+      {
+        design: {
+          ...seed,
+          nodes: seed.nodes.map((node) =>
+            node.id === edit.nodeId ? { ...node, replicas: edit.replicas } : node,
+          ),
+        },
+        workload: scenario.workload,
+        registryVersion: "test",
+        trafficFactor: edit.trafficFactor,
+      },
       components,
     );
+  };
 
-    expect(result.outcome).toBe("oscillating");
-    expect(result.iterations).toBe(2 * 64);
+  it("takes a last pass on the declared fleet where a floor does not settle the solve", () => {
+    /*
+     * `checkout.fan-out` with `edge` at 4 replicas has no steady state at 22×.
+     * `orders` and `history` fill the ledger, and the pass that shares it gives
+     * `orders` a rate that its ceiling search does not. A fleet rises and falls
+     * on the way, and a floor does not settle that solve. `MODEL.md` §8 item 32.
+     */
+    const result = solveCheckout({ nodeId: "edge", replicas: 4, trafficFactor: 22 });
+
+    expect(result.outcome).toBe("settled");
+    expect(result.iterations).toBeGreaterThan(2 * 64);
+    expect(result.iterations).toBeLessThanOrEqual(3 * 64);
+    expect(result.nodes.orders?.servedRps).toBeCloseTo(7050, -1);
+  });
+
+  it("takes a last pass where no fleet moved and a full shared node leaves no steady state", () => {
+    const result = solveCheckout({ nodeId: "orders", replicas: 8, trafficFactor: 4.75 });
+
+    expect(result.outcome).toBe("settled");
+    expect(result.iterations).toBeGreaterThan(64);
+    expect(result.iterations).toBeLessThanOrEqual(2 * 64);
   });
 
   it("gives a scaler that adds no replica the answer of a fixed fleet", () => {

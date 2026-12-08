@@ -39,7 +39,7 @@ export const splitAtSharedWait = (
   callers: readonly StepCaller[],
   stepLoad: number,
   maxWaitMs: number,
-): { waitMs: number; rates: Map<string, number> } => {
+): { waitMs: number; rates: Map<string, number>; isNodeFull: boolean } => {
   const loadAt = (waitMs: number): number =>
     callers.reduce((sum, caller) => sum + caller.callsPerRequest * servedAtWait(caller, waitMs), 0);
   const target = Math.max(0, stepLoad);
@@ -60,6 +60,7 @@ export const splitAtSharedWait = (
   return {
     waitMs,
     rates: new Map(callers.map((caller) => [caller.nodeId, servedAtWait(caller, waitMs)])),
+    isNodeFull: loadAt(maxWaitMs) > target,
   };
 };
 
@@ -68,6 +69,8 @@ export interface SharedWait {
   rps: number;
   waitMs: number;
   edges: readonly Edge[];
+  /** The callers fill the node at the wait of its full queue, so it refuses the rest. */
+  isNodeFull: boolean;
 }
 
 /** What one pass of the round knows, for the callers of each node a ceiling stepped on. */
@@ -194,13 +197,18 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     if (stepLoad <= 0) return rates;
     // Each call the callers hold waits in the node's queue, so the wait cannot
     // pass that of its full queue: past that the node refuses the rest.
-    const { waitMs, rates: split } = splitAtSharedWait(
-      callers,
-      stepLoad,
-      fullQueueWaitMsIn(designIndex, belowStep, sharedId),
-    );
+    const {
+      waitMs,
+      rates: split,
+      isNodeFull,
+    } = splitAtSharedWait(callers, stepLoad, fullQueueWaitMsIn(designIndex, belowStep, sharedId));
     split.forEach((rps, nodeId) =>
-      rates.set(nodeId, { rps, waitMs, edges: edges.filter((edge) => edge.from.node === nodeId) }),
+      rates.set(nodeId, {
+        rps,
+        waitMs,
+        edges: edges.filter((edge) => edge.from.node === nodeId),
+        isNodeFull,
+      }),
     );
     return rates;
   }, new Map<string, SharedWait>());

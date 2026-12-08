@@ -77,6 +77,8 @@ export interface ServedRound {
   facts: RoundFacts;
   /** Each root the round searched, binding or not: where the next round starts each search. */
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
+  /** A node that two or more callers share was full, and it held one of them back. */
+  hasCallerHeldAtFullNode: boolean;
   /** The loads of the next round, where the round already worked them out. */
   next?: Map<string, SegmentRates>;
 }
@@ -122,18 +124,22 @@ export function serveRound(
       stepWaits: NO_CEILINGS,
       facts: rateFacts,
       ceilingSearchRoots: startAt,
+      hasCallerHeldAtFullNode: false,
       next,
     };
   }
-  const { ceilings, served, ceilingSearchRoots, stepWaits } = solveCeilings(
-    designIndex,
-    entries,
-    rateState,
-    rateFacts,
-    startAt,
-  );
-  if (ceilings.size === 0 && stepWaits.size === 0)
-    return { served: rateServed, ceilings, facts: rateFacts, ceilingSearchRoots, stepWaits };
+  const { ceilings, served, ceilingSearchRoots, stepWaits, hasCallerHeldAtFullNode } =
+    solveCeilings(designIndex, entries, rateState, rateFacts, startAt);
+  if (ceilings.size === 0 && stepWaits.size === 0) {
+    return {
+      served: rateServed,
+      ceilings,
+      facts: rateFacts,
+      ceilingSearchRoots,
+      stepWaits,
+      hasCallerHeldAtFullNode,
+    };
+  }
 
   const ceilingState = { offered, served, ceilings, previous, stepWaits };
   const changedNodeIds = new Set([
@@ -146,6 +152,7 @@ export function serveRound(
     ceilings,
     ceilingSearchRoots,
     stepWaits,
+    hasCallerHeldAtFullNode,
     facts: designIndex.callersFirst
       ? resolveRoundFactsAfterChange(walked, ceilingState, segmentIds, changedNodeIds)
       : resolveRoundFacts(designIndex, ceilingState, segmentIds),
@@ -386,9 +393,11 @@ function solveCeilings(
   served: Map<string, SegmentRates>;
   ceilingSearchRoots: Map<string, CeilingSearchRoot>;
   stepWaits: Map<string, number>;
+  hasCallerHeldAtFullNode: boolean;
 } {
   const ceilings = new Map<string, number>();
   const stepWaits = new Map<string, number>();
+  const callerIdsHeldAtFullNode = new Set<string>();
   const served = new Map(rateState.served);
   const searches = new Map<string, PoolSearch>();
   const searching = new Set<string>();
@@ -696,8 +705,12 @@ function solveCeilings(
           0,
         ),
       walked: { offered: rateState.offered, served, ceilings, previous: rateState.previous },
-    }).forEach(({ rps, waitMs, edges }, nodeId) => {
+    }).forEach(({ rps, waitMs, edges, isNodeFull }, nodeId) => {
       const isBound = rps < (askAt(nodeId) ?? 0) * (1 - SAME_RATE);
+      if (isBound && isNodeFull) {
+        callerIdsHeldAtFullNode.add(nodeId);
+        if (designIndex.shouldKeepSearchCeilingAtFullNode) return;
+      }
       setCeiling(nodeId, isBound ? rps : undefined);
       if (!isBound && waitMs > 0) edges.forEach((edge) => stepWaits.set(edge.id, waitMs));
     });
@@ -719,7 +732,13 @@ function solveCeilings(
     ),
   );
 
-  return { ceilings, served, ceilingSearchRoots, stepWaits };
+  return {
+    ceilings,
+    served,
+    ceilingSearchRoots,
+    stepWaits,
+    hasCallerHeldAtFullNode: callerIdsHeldAtFullNode.size > 0,
+  };
 }
 
 /**

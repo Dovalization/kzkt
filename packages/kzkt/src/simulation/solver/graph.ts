@@ -72,17 +72,19 @@ export function advanceRound(
   offered: Map<string, SegmentRates>;
   facts: RoundFacts;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
+  hasCallerHeldAtFullNode: boolean;
 } {
   const {
     served,
     ceilings,
     facts,
     ceilingSearchRoots,
+    hasCallerHeldAtFullNode,
     next: known,
   } = serveRound(designIndex, offered, entries, segmentIds, previousSeeds, startAt);
 
   const swept = known ?? nextLoads(designIndex, entries, ceilings, facts);
-  if (swept) return { offered: swept, facts, ceilingSearchRoots };
+  if (swept) return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
 
   const next = new Map<string, SegmentRates>(
     [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
@@ -99,7 +101,7 @@ export function advanceRound(
     });
   });
 
-  return { offered: next, facts, ceilingSearchRoots };
+  return { offered: next, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
 }
 
 /**
@@ -244,6 +246,8 @@ interface SettleState {
   readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
   /** Each autoscaled node's replicas in each round so far, oldest first. */
   readonly replicaHistory: readonly ReadonlyMap<string, number>[];
+  /** Whether a full node that callers share held one of them back in any round. */
+  readonly hasCallerHeldAtFullNode: boolean;
 }
 
 const INITIAL_SETTLE_STATE: SettleState = {
@@ -255,6 +259,7 @@ const INITIAL_SETTLE_STATE: SettleState = {
   hasOscillated: false,
   previousCeilingSearchRoots: new Map(),
   replicaHistory: [],
+  hasCallerHeldAtFullNode: false,
 };
 
 const replicasAt = (
@@ -613,6 +618,8 @@ interface SettleResult {
   settled: Settled;
   /** At the cap of an `oscillating` solve, the floors of the scalers that rose and then fell. */
   straddledFloors: ReadonlyMap<string, number>;
+  /** At that cap, whether a full node that callers share held one of them back in any round. */
+  hasCallerHeldAtFullNode: boolean;
   seeds: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
 }
@@ -652,6 +659,7 @@ const settle = (
       },
       straddledFloors:
         outcome === "oscillating" ? straddledFloors(state.replicaHistory) : new Map(),
+      hasCallerHeldAtFullNode: outcome === "oscillating" && state.hasCallerHeldAtFullNode,
       seeds: state.previousFacts?.cycleSeeds,
       ceilingSearchRoots: state.previousCeilingSearchRoots,
     };
@@ -661,6 +669,7 @@ const settle = (
     offered: undamped,
     facts,
     ceilingSearchRoots,
+    hasCallerHeldAtFullNode,
   } = advanceRound(
     offered,
     designIndex,
@@ -697,6 +706,7 @@ const settle = (
           scaleFloors: new Map(),
         },
         straddledFloors: new Map(),
+        hasCallerHeldAtFullNode: false,
         seeds: facts.cycleSeeds,
         ceilingSearchRoots,
       }
@@ -709,46 +719,63 @@ const settle = (
         hasOscillated: state.hasOscillated || wasOscillating,
         previousCeilingSearchRoots: ceilingSearchRoots,
         replicaHistory: [...state.replicaHistory, replicasAt(designIndex, offered)],
+        hasCallerHeldAtFullNode: state.hasCallerHeldAtFullNode || hasCallerHeldAtFullNode,
       });
 };
 
 /**
- * `settle`, and once more from where it stopped where the first pass ended
- * `oscillating` with a scaler that rose and then fell. The second pass holds
- * that scaler's most replicas as its floor.
+ * `settle`, and up to two passes more where the first pass ended `oscillating`.
+ * Where a scaler rose and then fell, one pass holds its most replicas as its
+ * floor, from where the solve stopped. Where a full node that callers share
+ * held one of them back, the last pass starts again on the declared fleet, and
+ * that caller keeps the ceiling of its search.
  *
- * One more pass and no more. A scaler can rise and fall on the way to an
- * oscillation that no step of a fleet causes, and a floor does not settle that
- * solve (`MODEL.md` §8 item 31). Its answer is then the first pass, on the
- * declared fleet, so the floor is kept only where it is what settles the solve.
- * `iterations` counts both passes.
+ * A pass is kept only where it settles the solve, and the answer is else the
+ * first pass. `iterations` counts each pass. `MODEL.md` §8 items 30 and 32.
  */
-const settleWithFloors = (
+const settleInPasses = (
   declaredIndex: DesignIndex,
   entries: Map<string, SegmentRates>,
   segmentIds: readonly string[],
   start: Map<string, SegmentRates>,
 ): SettleResult & { designIndex: DesignIndex } => {
   const declared = settle(declaredIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
-  if (declared.straddledFloors.size === 0) return { ...declared, designIndex: declaredIndex };
+  if (declared.settled.outcome !== "oscillating")
+    return { ...declared, designIndex: declaredIndex };
 
   const flooredIndex = withScaleFloors(declaredIndex, declared.straddledFloors);
-  const floored = settle(
-    flooredIndex,
-    entries,
-    segmentIds,
-    declared.settled.offered,
-    0,
-    INITIAL_SETTLE_STATE,
-  );
-  const iterations = declared.settled.iterations + floored.settled.iterations;
+  const floored =
+    declared.straddledFloors.size === 0
+      ? undefined
+      : settle(
+          flooredIndex,
+          entries,
+          segmentIds,
+          declared.settled.offered,
+          0,
+          INITIAL_SETTLE_STATE,
+        );
+  const flooredIterations = declared.settled.iterations + (floored?.settled.iterations ?? 0);
+  if (floored?.settled.outcome === "settled") {
+    return {
+      ...floored,
+      settled: {
+        ...floored.settled,
+        iterations: flooredIterations,
+        scaleFloors: declared.straddledFloors,
+      },
+      designIndex: flooredIndex,
+    };
+  }
 
-  return floored.settled.outcome === "settled"
-    ? {
-        ...floored,
-        settled: { ...floored.settled, iterations, scaleFloors: declared.straddledFloors },
-        designIndex: flooredIndex,
-      }
+  const searchedIndex = { ...declaredIndex, shouldKeepSearchCeilingAtFullNode: true };
+  const searched = declared.hasCallerHeldAtFullNode
+    ? settle(searchedIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE)
+    : undefined;
+  const iterations = flooredIterations + (searched?.settled.iterations ?? 0);
+
+  return searched?.settled.outcome === "settled"
+    ? { ...searched, settled: { ...searched.settled, iterations }, designIndex: searchedIndex }
     : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
 };
 
@@ -789,7 +816,7 @@ export function propagate(
     designIndex,
     seeds,
     ceilingSearchRoots,
-  } = settleWithFloors(declaredIndex, entries, segmentIds, start);
+  } = settleInPasses(declaredIndex, entries, segmentIds, start);
   const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
   const {
     served,

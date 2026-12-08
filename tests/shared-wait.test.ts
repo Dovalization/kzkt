@@ -45,8 +45,9 @@ describe("splitAtSharedWait", () => {
   });
 
   it("puts the step's load on the node, with each call waiting the same time", () => {
-    const { waitMs, rates } = splitAtSharedWait([wide, narrow], 2000, NO_WAIT_CAP);
+    const { waitMs, rates, isNodeFull } = splitAtSharedWait([wide, narrow], 2000, NO_WAIT_CAP);
 
+    expect(isNodeFull).toBe(false);
     expect(loadOf([wide, narrow], rates)).toBeCloseTo(2000, 6);
     [wide, narrow].forEach((caller) =>
       expect(rates.get(caller.nodeId)).toBeCloseTo(
@@ -65,10 +66,11 @@ describe("splitAtSharedWait", () => {
     );
   });
 
-  it("stops the wait at the most that the node's queue holds", () => {
-    const { waitMs, rates } = splitAtSharedWait([wide, narrow], 200, 50);
+  it("stops the wait at the most that the node's queue holds, and says the node is full", () => {
+    const { waitMs, rates, isNodeFull } = splitAtSharedWait([wide, narrow], 200, 50);
 
     expect(waitMs).toBe(50);
+    expect(isNodeFull).toBe(true);
     expect(loadOf([wide, narrow], rates)).toBeGreaterThan(200);
   });
 });
