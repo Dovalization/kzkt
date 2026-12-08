@@ -1219,8 +1219,7 @@ and no outcome changes. The first breaks, the recovery figures and the two stead
 not change. Two shapes that autoscale give the same rounds and figures on 1,552 solves. The
 classifier reads `hasOscillated` and not α, so it does not change.
 
-One of those shapes found item 30 of `MODEL.md` §8. It is on `main` too, so it is not a cost of
-the prototype.
+One of those shapes found item 30 of `MODEL.md` §8. It is on `main` too, so it is not a cost of the prototype. The product owner chose the larger fleet, and the repair landed on `main` on 2026-12-08. Only a solve that does not settle can change, so the figures above stay valid.
 
 ### What the shape of the service time does to the limit
 
