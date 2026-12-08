@@ -61,7 +61,7 @@ index 0c2a6195..a14395d1 100644
      // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
      // reading it can produce.
 diff --git a/packages/kzkt/src/simulation/solver/node.ts b/packages/kzkt/src/simulation/solver/node.ts
-index 0d9a9e55..0e01cb62 100644
+index 0d9a9e55..286c800c 100644
 --- a/packages/kzkt/src/simulation/solver/node.ts
 +++ b/packages/kzkt/src/simulation/solver/node.ts
 @@ -788,13 +788,192 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
@@ -193,7 +193,7 @@ index 0d9a9e55..0e01cb62 100644
 + * thread and then for a server. A flow-equivalent server: with `k` requests in
 + * the pool it serves at `closedPoolRps` for `k` threads, and the requests above
 + * the threads wait in the queue. `0` where the arrivals reach the most the pool
-+ * serves with no queue to hold them, which the full branch of the walk answers.
++ * serves, which the full branch of the walk answers.
 + */
 +export const poolWaitBelowLimitMs = (
 +  threads: number,
@@ -236,6 +236,7 @@ index 0d9a9e55..0e01cb62 100644
 +  let served = arrivalRps;
 +  if (!isTailNegligible) {
 +    const ratio = arrivalRps / closedPoolRps(threads, servers, ownMs, callMs);
++    if (ratio >= 1) return 0;
 +    if (Number.isFinite(queueDepth)) {
 +      let placeWeight = weight;
 +      for (let place = 1; place <= queueDepth; place += 1) {
@@ -245,7 +246,6 @@ index 0d9a9e55..0e01cb62 100644
 +      }
 +      served = arrivalRps * (1 - placeWeight / total);
 +    } else {
-+      if (ratio >= 1) return 0;
 +      const tail = (weight * ratio) / (1 - ratio);
 +      total += tail;
 +      present += threads * tail + (weight * ratio) / pow(1 - ratio, 2);

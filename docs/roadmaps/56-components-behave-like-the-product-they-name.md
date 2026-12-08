@@ -1311,7 +1311,7 @@ One starter as shipped is in them: `feed.read-path` at 10× and at 12.25×. A wa
 10× with no damping shows a cycle of two rounds. In the round where the edge gets 17,200 rps, the
 search gives `cdn` a ceiling of 37,176 rps. That ceiling sends the edge 16,870 rps, and at that
 load the search gives `cdn` no ceiling. At 9.75× and at 10.25× the search gives `cdn` no ceiling,
-and the solve settles in 2 rounds. The mechanism is not known.
+and the solve settles in 2 rounds. The next section has the cause.
 
 The harness did not show these solves, because it solves the 9 rungs of the headroom ladder. The
 traffic slider takes 64 positions, from 0.25× to 16×. `starter-levels.ts` solves each starter at
@@ -1321,6 +1321,37 @@ On `main`, each starter settles at each of the 2,400 levels.
 
 A test in `tests/scenario-solve.test.ts` now solves each starter at each position of the slider.
 It passes on `main`, and it fails on the prototype at 10× and at 12.25×.
+
+### The wait above the limit of a pool
+
+One defect of the prototype gives all 181. `poolWaitBelowLimitMs` gives the wait in a pool below
+its limit. A trial of the ceiling search can ask it for a pool above its limit. That occurs where
+a node that the trial waits on has no ceiling yet. For a pool with a queue, the formula then
+summed a weight for each place in the queue. The sums went past the largest number that the
+machine holds. The wait was 0 in most of that range, and infinite in narrow bands of the arrival
+rate.
+
+Between the limit and that range, the wait was long. The search reads a trial where a node has no ceiling yet as the shortest hold of its caller. A
+long wait or an infinite wait breaks that rule. With an infinite wait, the pool of the caller
+serves nothing in the trial, and the search gives the caller a ceiling. The next round starts at
+that ceiling, where the exact trial gives none. That is the cycle of `feed.read-path` at 10×.
+
+The repair is in the prototype. At the limit of the pool and above it, the formula gives 0, for a
+pool with a queue as for a pool with none. The full branch of the walk answers there, which is
+what the comment of the formula said.
+
+| Check                                            | Before the repair | With the repair                    |
+| ------------------------------------------------ | ----------------- | ---------------------------------- |
+| Solves of the sweep that do not settle           | 250               | 69, which are the 69 of `main`     |
+| Rounds of the sweep                              | 115,392           | 97,691, where `main` takes 101,788 |
+| Levels of `starter-levels.ts` that do not settle | 48                | 0                                  |
+| Rounds and time of the sign-off harness          | 462 and 8.9 s     | 443 and 6.9 s                      |
+| Tests of the suite that fail                     | 16                | 15                                 |
+
+The five rows of the error table do not move, and the two first breaks stay. In the sign-off
+harness, `ingest.write-path` at 3× and at 4× moves back to the figures of `main`. At 3× the gateway
+serves 17,446 rps, where the prototype gave 14,044. Each other figure of the harness moves by
+0.02% or less. In the sweep, 730 solves that settled before the repair settle on other figures.
 
 ### What the shape of the service time does to the limit
 
@@ -1389,10 +1420,9 @@ lowest value. So the p99 of that row is noise near a limit, and the p50 is a rea
   experiment is a secant step with α clamped to 1 or less.
 - **Item 32 of `MODEL.md` §8.** The pass that shares a full store between its callers leaves 69
   solves of the sweep with no steady state. A repair is not designed.
-- **The solves that only the prototype leaves unsettled.** The sweep has 181, and two are
-  `feed.read-path` as shipped. The wait for a thread is the cause, and its mechanism is not known.
-  The sign-off harness does not show them, so the sign-off of the prototype takes the sweep and
-  `starter-levels.ts` too.
+- **A test of the wait at the limit of a pool.** The prototype has no test that the wait for a
+  thread is finite at each arrival rate, and that it is 0 at the limit. It gets one before it
+  lands. The sign-off of the prototype takes the sweep and `starter-levels.ts` too.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.
