@@ -1102,7 +1102,35 @@ checks is not exact. A relation that holds says nothing about the size of the fi
 The product form of §9.4 assumes exponential service and one queue in order of arrival at each
 station. The event simulation agrees with it within 0.2%, and within 0.3% for log-normal service.
 
-### 10.3 What the claim of a single-digit error rests on
+### 10.3 The metamorphic relations
+
+`tests/solver-relations.test.ts` solves the trees of `tests/bench/designs.ts`, with 13 and 40
+nodes, and checks two kinds of relation on each.
+
+- **A change that names nothing new changes no figure.** There are six such changes: new ids,
+  another order of nodes and edges, a layout, and a node that nothing calls. Also a segment split
+  into two equal halves, and a segment with no traffic. Each holds within a relative error of
+  10⁻⁹.
+- **More traffic never lowers the error share, the p50 or the p99.** Each holds from 0.5× to 16×.
+
+Three relations are not in the file, because a real system breaks them too:
+
+- More replicas in the middle of a synchronous tree can raise the error share. A served call holds
+  the thread of its caller longer than a refusal does.
+- More replicas upstream can raise the p99, because more load reaches the nodes below.
+- More traffic can lower the answered rate, through work that a later refusal wastes, and through
+  retries.
+
+Item 24 of §8 breaks both relations of traffic. Take one App Server with 4 threads:
+
+|            Load | Refused |      p50 |
+| --------------: | ------: | -------: |
+| 0.9 of its rate |   24.7% | 5,707 ms |
+|        Its rate |    5.1% | 3,866 ms |
+
+The two tests are expected failures, so the suite tells the day that the repair lands.
+
+### 10.4 What the claim of a single-digit error rests on
 
 `CLAUDE.md` says that with measured figures the arithmetic runs at a single-digit error in
 percent. The table above shows where that holds today, and where it does not.
