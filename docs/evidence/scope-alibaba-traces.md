@@ -293,3 +293,54 @@ about.
 - **Self time is computed from `rt`**, so it inherits everything above and adds the assumption
   that a parent's children are sequential rather than concurrent. Concurrent children make the
   subtraction over-subtract and understate self time.
+
+## 9. Whether the own time of a call grows with its count of calls — 2026-12-08
+
+Phase 56.5, step 6. The model holds the own time of a node fixed, however many calls each
+request sends. A real service spends work on each call it sends: it encodes the request, opens or
+takes a connection, and decodes the answer. This section asks whether the traces show that work.
+
+**Method.** One chunk, `CallGraph_0`, with 10.7 million calls after duplicate rows and rows with a
+shifted column are removed. `testbeds/alibaba/own-time.py` reproduces it. Each comparison stays
+inside one endpoint, which is one interface of one callee, so two different services are never
+compared. For each endpoint, the script compares the median own time at its two most common
+counts of synchronous calls (`rpc`, `http`, `db` and `mc`). It uses only an endpoint with 30 calls
+or more at each count, and an own time of 1 ms or more.
+
+**The first pass cannot decide.** The trace does not say if the children of a call overlap. So
+own time has two bounds. The bound `rt − Σ child` is low, and the bound `rt − max child` is high.
+Each bound has an error that grows with the count of children. That error is as large as one child.
+
+With both counts above zero, the two bounds disagree. The median that the low bound gives for each added call is 0 ms. The high bound gives 0.67 ms for the same median. With zero calls at the lower count,
+own time falls when the count rises. A call with no recorded children is probably a call whose
+children the trace lost.
+
+**The test that can decide.** Each child of the call took less than 1 ms, so the trace records
+it as 0. Then the two bounds are the same, and own time is exactly `rt`.
+
+| What                                        |   p25 | Median |   p75 | Above 0 |
+| ------------------------------------------- | ----: | -----: | ----: | ------: |
+| Rank correlation of call count and own time | 0.136 |  0.289 | 0.434 |     92% |
+| Own time added by each call, ms             |     0 |    0.5 |     1 |     52% |
+| The same, as a share of own time            |     0 |    17% |  100% |     52% |
+
+The filter keeps 66 endpoints and 55,859 calls. In each endpoint, the two counts are 1 and 2
+calls. The median own time at one call is 2 ms. No endpoint shows own time that falls as calls
+are added.
+
+**What this shows.** In 92% of these endpoints, a request that sends more calls has more own time.
+At the median, a second call adds 0.5 ms to an own time of 2 ms, which is 17%. **The model does
+not show this.** A node with a `fanout` of 2 on its out edge has the same own time as one with a
+`fanout` of 1. So the own time of a node that sends many small calls is low, and the error grows
+with its fan-out. `docs/reference/MODEL.md` §7 records it as a limitation.
+
+**What it does not show.**
+
+- **Why own time grows.** The cost to send a call, and more work in a request that needs more data,
+  look the same here. Both make the model low by the same amount. But they need different
+  repairs: a cost for each call, or a larger own time for the node.
+- **More than one added call.** No endpoint passes the filter at three calls or more.
+- **A size that is exact.** `rt` is in whole milliseconds, so 0.5 ms is the median of a change
+  from 2 ms to 3 ms in about half of the calls. The direction is clear. The size is a coarse
+  estimate.
+- **More than three minutes of one fleet.** The other two chunks of §1 were not read again.
