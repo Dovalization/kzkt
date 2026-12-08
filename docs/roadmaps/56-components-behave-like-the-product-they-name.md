@@ -762,6 +762,11 @@ because its hold has the mean of one call, 1,045.4 ms.
 how a design states a sequence, and the unit of a replica. Items 24 and 25 of `MODEL.md` §8 now
 wait on the unit of a replica too. Each asks how the threads of a node relate to its servers.
 
+**Three more defects came after the first pass closed.** They are items 26 to 28 of `MODEL.md` §8,
+and each one is open. A full target makes its caller refuse, a timeout behind a cache fires too
+little, and a thread pool adds no wait below its ceiling. Items 26 and 28 are in the ceiling of
+step 2, as items 24 and 25 are. The product owner decides which of them the second pass takes.
+
 ## Done when
 
 - The row of `held-slots` in `MODEL.md` §9.2 is inside the tolerance of the table on each figure.
@@ -781,4 +786,5 @@ wait on the unit of a replica too. Each asks how the threads of a node relate to
 - **Whether the new rows of the event simulation need a fleet.** A design with a fleet above its
   rate tests the queue for each replica, which no row tests today.
 - **The second pass.** Its four decisions wait on the product owner. Items 24 and 25 of `MODEL.md`
-  §8 wait on one of them, the unit of a replica.
+  §8 wait on one of them, the unit of a replica. Items 26 to 28 wait on the product owner, who
+  decides which of them the second pass takes.

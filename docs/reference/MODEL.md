@@ -838,11 +838,34 @@ signed off, not landed, so all but the last of these are still open.
     does not count that wait, which is the direction that is not safe. The Object Store is the one
     shipped component with no queue. At its 495 servers, §2 gives it at most 1.0003 below its shed
     threshold. Found on 2026-12-07, and the second pass repairs it with item 24.
+26. A full target makes its caller refuse — §1.7. The hold of a caller counts each call at the
+    wait of the calls that the target serves. A call that the target refuses returns at once, but
+    the hold counts it at that wait too. Take a caller with 64 threads, which calls a target that
+    holds 54 requests and serves 200 rps. At 225 rps, the board refuses 2.0% at the caller,
+    with a p50 of 576 ms. The event simulation refuses nothing there, with a p50 of 268 ms.
+    With each refused call at its real hold, the caller needs 60 of its 64 threads. At 300 rps the
+    board refuses 26.5%, and the p50 is 576 ms against 285 ms. Found on 2026-12-07. Open.
+27. A timeout behind a cache fires too little — §3.5. The wait of a cache has two modes, the hits
+    and the misses. The walk carries one p50 and one p99, and reads the timeout rate from one
+    log-normal through the two. Take a CDN with a hit rate of 0.9, in front of an origin at 200%
+    of its rate, behind a timeout of 2,000 ms. The p50 of the origin is 3,198 ms, so each miss
+    that it serves times out, which is 4.8% of the requests. The log-normal through the p50 and
+    the p99 of the CDN, 1.0 ms and 3,237 ms, puts 1.4% above the timeout. The board times out
+    1.4%. The board fails 6.6% of the requests and the event simulation 10.1%, the direction that
+    is not safe. Found on 2026-12-07. Open.
+28. A thread pool adds no wait below its ceiling — §1.7. A request that finds each thread busy
+    waits for one, and the board adds that wait only in a full pool. Take a caller with 15 threads
+    and a mean hold of 44 ms, which calls a target with room to spare. With 90% of its threads in
+    use, the board gives a p50 of 38 ms and the event simulation 50 ms, so the board is 24% low.
+    With 95% in use, it is 42% low. The p99 is low too near the ceiling, but the error of T6 hides
+    a part of it. Found on 2026-12-07. Open.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
-    `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. The chain error of T6 is not
-    here: it errs high at the p99, and §7 states it as a kept assumption.
+    `docs/evidence/testbeds/concurrency-ceiling/narrow-pool.ts`. Items 26 and 28 come from
+    `full-target.ts` and `pool-wait.ts` in the same folder, and item 27 comes from
+    `docs/evidence/testbeds/timeout-behind-a-cache.ts`. The chain error of T6 is not here: it errs
+    high at the p99, and §7 states it as a kept assumption.
 
 ---
 
