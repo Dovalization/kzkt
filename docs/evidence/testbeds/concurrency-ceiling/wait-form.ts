@@ -17,6 +17,11 @@
 //     one part with the mean of the other. `spread` adds the two means, and the root of the sum of
 //     the squares of what each p99 has above its mean
 //
+// With `KZKT_WAIT_CAP=1`, the p99 of the wait in those three forms is not longer than the wait of a
+// full queue: its places, divided by the limit of the pool. Without it, the p99 of a node just
+// below its limit is above the p99 of the full node, and a design with retries can lose its
+// steady state.
+//
 // Each design is a row of the error table, at shares of a rate. For `held-threads` that rate is
 // the rate of the servers, and the limit of the pool is 0.838 of it. For `pool-wait` it is
 // threads ÷ hold. `narrow-pool-12` has no call, so no form changes it.

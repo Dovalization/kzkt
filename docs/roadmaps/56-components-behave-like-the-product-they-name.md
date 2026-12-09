@@ -1629,18 +1629,94 @@ cost of the wait for a thread.
 The product owner agreed on 2026-12-08 that the p50 takes `ln2`. The patch of the prototype gets
 it with the form of the p99, which stays open.
 
+### A cap on the p99 of the wait
+
+A trace of the retried tree of 251 nodes at 3× gave the cause. With `larger`, the load of a node
+goes through the same values again and again. One more rule was tried: in a round that
+oscillates, each node that flips takes a lower α. The steps became smaller, and the solve did not
+settle.
+
+The figure that changes is the p99 of a node near the limit of its pool. The form reads the p99
+of the wait from an exponential tail, which has no upper limit. A queue has one: no request waits
+longer than a full queue takes. In `held-threads` the limit of the pool is at 0.838 of the rate:
+
+| Share of the rate | Status     | p99 with `mean` | p99 with `larger` | p99 with `larger` and the cap |
+| ----------------- | ---------- | --------------- | ----------------- | ----------------------------- |
+| 0.83              | `healthy`  | 1,034 ms        | 3,691 ms          | 3,691 ms                      |
+| 0.835             | `healthy`  | 1,659 ms        | 6,536 ms          | 4,689 ms                      |
+| 0.8375            | `healthy`  | 2,170 ms        | 8,856 ms          | 4,689 ms                      |
+| 0.84              | `queueing` | 4,777 ms        | 4,777 ms          | 4,777 ms                      |
+
+So with `larger` the p99 fell when the pool became full. A caller with a timeout then fails fewer
+calls and sends fewer retries. The pool goes below its limit, and the p99 rises again. Such a
+design has no steady state.
+
+`KZKT_WAIT_CAP=1` puts a cap on the p99 of the wait. The cap is the wait of a full queue: its
+places, divided by the limit of the pool. It does not bind in the eight designs of `wait-form.ts`,
+so the errors in the table above stay.
+
+| Check                                             | The prototype | `larger` with the cap | `spread` with the cap |
+| ------------------------------------------------- | ------------- | --------------------- | --------------------- |
+| Solves of the sign-off harness that do not settle | 0             | 0                     | 0                     |
+| Rounds of the sign-off harness                    | 443           | 451                   | 490                   |
+| Rounds of the retried tree of 251                 | 100           | 108                   | 140                   |
+| First breaks of the sign-off harness that move    | Not one       | Not one               | Not one               |
+| Solves of the sweep that do not settle            | 1             | 1                     | Not run               |
+| Rounds of the sweep                               | 98,643        | 98,666                | Not run               |
+
+In the sweep, `larger` with the cap changes no status, and no served rate moves by more than
+0.14%. A p99 goes up by as much as 119%. No p99 falls by more than 0.005%.
+
+The prototype has a step at the limit too, in the safe direction. Its p50 goes from 1,982 ms at
+0.8375 of the rate to 4,659 ms at 0.84. Just below the limit, the formula gives less than half of
+the wait of the full queue.
+
+### The cost of the prototype in time
+
+The sign-off harness gives the time of each solve, on the machine of this record:
+
+| Solves                                              | `main`   | The prototype |
+| --------------------------------------------------- | -------- | ------------- |
+| The 90 solves of the starters and the audit designs | 199 ms   | 297 ms        |
+| The 9 solves of the retried tree of 51              | 245 ms   | 685 ms        |
+| The 9 solves of the retried tree of 251             | 1,080 ms | 5,893 ms      |
+
+One solve of a starter takes 3.3 ms on the prototype and 2.2 ms on `main`. One solve of the
+largest tree takes 655 ms on the prototype and 120 ms on `main`. The figures of that tree at 3×:
+
+| Figure              | `main` | The prototype |
+| ------------------- | ------ | ------------- |
+| Rounds              | 5      | 13            |
+| Walks of the design | 92     | 237           |
+| Time of one walk    | 1.3 ms | 2.7 ms        |
+
+- **A round has the same count of walks on each side.** It is 18 where a ceiling binds, because
+  the search for a ceiling walks the design again for each trial.
+- **A walk costs two times as much.** A profile gives 15% of the time of the prototype to
+  `poolWaitBelowLimit`. One solve calls it 45,851 times, which is 14 times for each node in each
+  round. Of those calls, 26,833 do the sums, with 5,771 different sets of arguments. The
+  correctly rounded `exp` and `log` take more time too, for the mean of each hold. No memo was
+  tried.
+- **The rounds have no one cause.** The earlier guess was that a change in a wait moves one node
+  in each round. That is wrong. Nodes at each depth of the tree move in each of the first 7
+  rounds. The largest residual of those rounds goes from 2.0 of a load down to 0.042, and two of
+  the rounds have flips. In the next 5 rounds, half of the tree follows a ceiling above it, and
+  the search closes on that ceiling. A different order of the walk does not repair that.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
   stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
   share of the traffic for each segment. No candidate has a p99.
 - **The form of the wait in the p99.** The p50 takes `ln2`. The p99 of the prototype is low near
-  a limit. `larger` is the nearest closed form, and the retried tree of 251 nodes does not settle
-  with it. The cause of that comes first.
-- **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
-  each node is in the prototype and saves 14% of the rounds, which is not enough. A secant step
-  saves 10% more, and the retried tree of 251 nodes still takes 2.4 times the rounds of `main`. No
-  next experiment is chosen.
+  a limit. `larger` with the cap is the nearest closed form that settles, and it is low by 5.3 ms
+  or less in three designs. `spread` with the cap is not low in a design, and it is 20% to 227%
+  high. The product owner decides.
+- **The cost of the wait for a thread.** A solve of a starter takes 3.3 ms on the prototype and
+  2.2 ms on `main`. For the retried tree of 251 nodes, the two figures are 655 ms and 120 ms a
+  solve. An α for each node and a secant step did not close that, and a trace found no one cause
+  of the rounds. A memo of the wait is not tried. The product owner decides if the prototype lands
+  with the cost.
 - **The wide form of item 32.** The narrow form is on `main`. The wide form moves 2,914 settled
   solves, and a full shared node carries item 26 with it and with none. The question comes back
   when the hold of item 26 is repaired.

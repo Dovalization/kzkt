@@ -69,7 +69,7 @@ index 286c800c..d3be1afc 100644
  
  /**
 diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
-index 1a624db9..013bbd0d 100644
+index 1a624db9..48580bcb 100644
 --- a/packages/kzkt/src/simulation/solver/walk.ts
 +++ b/packages/kzkt/src/simulation/solver/walk.ts
 @@ -12,13 +12,13 @@ import {
@@ -88,16 +88,18 @@ index 1a624db9..013bbd0d 100644
    poolWaitMs,
    scaledReplicas,
    shortRoom,
-@@ -174,6 +174,8 @@ export interface RoundWalk {
+@@ -174,6 +174,10 @@ export interface RoundWalk {
    downstream: Map<string, Downstream>;
    /** The wait in a full node for a thread beyond the mean hold, once per node. */
    poolWaits: Map<string, number>;
 +  /** The chance that a request waits for a thread in a node below its limit, once per node. */
 +  threadWaitChances: Map<string, number>;
++  /** The wait of a full queue in a node below its limit, once per node. */
++  longestThreadWaits: Map<string, number>;
    stepWaits: ReadonlyMap<string, number>;
  }
  
-@@ -627,11 +629,99 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
+@@ -627,11 +631,110 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
    // still being walked. That re-entry reads no pool wait, as a cycle re-entry
    // reads no downstream term of this round.
    round.poolWaits.set(nodeId, 0);
@@ -111,9 +113,10 @@ index 1a624db9..013bbd0d 100644
 +    round.poolWaits.set(nodeId, fullWait);
 +    return fullWait;
 +  }
-+  const { waitMs, waitChance } = openThreadWait(round, nodeId, terms);
++  const { waitMs, waitChance, longestWaitMs } = openThreadWait(round, nodeId, terms);
 +  round.poolWaits.set(nodeId, waitMs);
 +  round.threadWaitChances.set(nodeId, waitChance);
++  round.longestThreadWaits.set(nodeId, longestWaitMs);
 +  return waitMs;
 +};
 +
@@ -127,7 +130,9 @@ index 1a624db9..013bbd0d 100644
 + */
 +const WAIT_FORM = process.env.KZKT_WAIT_FORM ?? "mean";
 +const IS_CLOSED_P99_FORM = ["tail", "larger", "spread"].includes(WAIT_FORM);
-+const NO_THREAD_WAIT = { waitMs: 0, waitChance: 0 };
++const NO_THREAD_WAIT = { waitMs: 0, waitChance: 0, longestWaitMs: Infinity };
++/** An experiment: the p99 of a wait is not longer than the wait of a full queue. */
++const IS_WAIT_CAPPED = process.env.KZKT_WAIT_CAP !== undefined;
 +
 +/** The median of a wait that is 0 with the chance `1 − waitChance` and exponential else, over its mean. */
 +const medianShareOfWait = (waitChance: number): number =>
@@ -143,8 +148,10 @@ index 1a624db9..013bbd0d 100644
 + * The p99 of a wait that is 0 with the chance `1 − waitChance` and exponential
 + * else, and never less than its mean.
 + */
-+const p99OfWait = (waitMs: number, waitChance: number): number =>
-+  waitChance > 0.01 ? Math.max(waitMs, (waitMs / waitChance) * Math.log(100 * waitChance)) : waitMs;
++const p99OfWait = (waitMs: number, waitChance: number, longestWaitMs: number): number =>
++  waitChance > 0.01
++    ? Math.max(waitMs, Math.min(longestWaitMs, (waitMs / waitChance) * Math.log(100 * waitChance)))
++    : waitMs;
 +
 +/**
 + * The p99 of a latency plus a wait, in a closed form. `tail` adds the p99 of
@@ -152,8 +159,14 @@ index 1a624db9..013bbd0d 100644
 + * the mean of the other. `spread` adds the two means, and the root of the sum
 + * of the squares of what each p99 has above its mean.
 + */
-+const p99WithWait = (p50: number, p99: number, waitMs: number, waitChance: number): number => {
-+  const waitP99 = p99OfWait(waitMs, waitChance);
++const p99WithWait = (
++  p50: number,
++  p99: number,
++  waitMs: number,
++  waitChance: number,
++  longestWaitMs: number,
++): number => {
++  const waitP99 = p99OfWait(waitMs, waitChance, longestWaitMs);
 +  if (WAIT_FORM === "tail") return p99 + waitP99;
 +  const mean = toMean(p50, p99);
 +  if (WAIT_FORM === "larger") return Math.max(p99 + waitMs, mean + waitP99);
@@ -202,7 +215,7 @@ index 1a624db9..013bbd0d 100644
  };
  
  /**
-@@ -639,13 +729,17 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
+@@ -639,13 +742,17 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
   * the closed network's whole wait, less the wait for a server that the
   * congestion factor already charges to the node's own work.
   */
@@ -211,7 +224,7 @@ index 1a624db9..013bbd0d 100644
 +  round: RoundWalk,
 +  nodeId: string,
 +  terms: NodeRoundTerms,
-+): { waitMs: number; waitChance: number } => {
++): { waitMs: number; waitChance: number; longestWaitMs: number } => {
    const resolved = terms.entry?.resolved;
 -  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return 0;
 +  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return NO_THREAD_WAIT;
@@ -224,24 +237,39 @@ index 1a624db9..013bbd0d 100644
      station.threads,
      station.servers,
      station.stationMs,
-@@ -653,7 +747,7 @@ const openThreadWaitMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerm
+@@ -653,7 +760,21 @@ const openThreadWaitMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerm
      totalRateAt(round.served, nodeId) / replicas,
      resolved.queueDepth,
    );
 -  return Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
-+  return { waitMs: Math.max(0, waitMs - station.ownMs * (terms.congestion - 1)), waitChance };
++  const limitRps = closedPoolRps(
++    station.threads,
++    station.servers,
++    station.stationMs,
++    station.callMs,
++  );
++  const longestWaitMs =
++    IS_WAIT_CAPPED && Number.isFinite(resolved.queueDepth) && limitRps > 0
++      ? (resolved.queueDepth / limitRps) * 1000
++      : Infinity;
++  return {
++    waitMs: Math.max(0, waitMs - station.ownMs * (terms.congestion - 1)),
++    waitChance,
++    longestWaitMs,
++  };
  };
  
  /**
-@@ -682,6 +776,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+@@ -682,6 +803,8 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
    nodeTerms: new Map<string, NodeRoundTerms>(),
    downstream: new Map<string, Downstream>(),
    poolWaits: new Map<string, number>(),
 +  threadWaitChances: new Map<string, number>(),
++  longestThreadWaits: new Map<string, number>(),
    stepWaits: state.stepWaits ?? NO_STEP_WAITS,
  });
  
-@@ -786,8 +881,14 @@ function walkNode(
+@@ -786,8 +909,14 @@ function walkNode(
    const serviceP50 = serviceTime?.p50 ?? 0;
    const poolWait = nodePoolWait(round, nodeId, terms);
    const threadWait = isFull ? 0 : poolWait;
@@ -258,7 +286,7 @@ index 1a624db9..013bbd0d 100644
  
    if (visiting.has(nodeId)) {
      // The guard still stops the recursion — walking on would not terminate —
-@@ -822,8 +923,33 @@ function walkNode(
+@@ -822,8 +951,34 @@ function walkNode(
      segmentId,
      seen,
    );
@@ -271,6 +299,7 @@ index 1a624db9..013bbd0d 100644
 +        nodeP99 + downstreamMs,
 +        threadWait,
 +        waitChance,
++        round.longestThreadWaits.get(nodeId) ?? Infinity,
 +      )
 +    : nodeP99 + downstreamMs;
 +  const latencyMs = isMixture
@@ -294,12 +323,14 @@ index 1a624db9..013bbd0d 100644
  
    const residuals = children.map(({ edge, reach, edgeFailure }) => {
      if (reach <= 0) return 0;
-@@ -997,6 +1123,8 @@ export function resolveRoundFactsAfterChange(
+@@ -997,6 +1152,10 @@ export function resolveRoundFactsAfterChange(
      if (terms) round.nodeTerms.set(nodeId, terms);
      const poolWait = walked.poolWaits.get(nodeId);
      if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
 +    const threadWaitChance = walked.threadWaitChances.get(nodeId);
 +    if (threadWaitChance !== undefined) round.threadWaitChances.set(nodeId, threadWaitChance);
++    const longestThreadWait = walked.longestThreadWaits.get(nodeId);
++    if (longestThreadWait !== undefined) round.longestThreadWaits.set(nodeId, longestThreadWait);
      segmentIds.forEach((segmentId) => {
        const memoKey = `${nodeId} ${segmentId}`;
        const result = walked.memo.get(memoKey);
