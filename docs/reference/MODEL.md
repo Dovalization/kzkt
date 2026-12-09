@@ -23,6 +23,12 @@ choice changes, in the same commit; a model document that lags the solver is wor
 `solve(input, { components })` is pure: same input, same output, no clock, no RNG, no
 registry lookup of its own (invariant 1). In order:
 
+0. **Bound the input** — `input-bounds.ts` _(2026-12-09)_. A value that is not a finite number
+   falls back to its default. Fan-out is held between 0 and 1,000,000. Attempts are held between 1 and 50, as a whole number. Replicas, share and network time are held at 0 or more. An open fraction is held between 0 and 1. `EDGE_BOUNDS` in `design/edge-bounds.ts` is the table the inspector also clamps to.
+   Each value that the solve reads differently gives the finding `solve.value-out-of-range`, with
+   the value given and the value used. A design with no such value is not changed.
+   `tests/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
+   and each solve gives finite figures or a finding that names the value.
 1. **Index the design** — `design-index.ts`. Resolve every node's capacity against the
    registry and its own sparse params; index edges by source; mark which edges a caller waits
    on (`sync`, or `async` with `awaited`); collect the write segments.
@@ -309,6 +315,7 @@ arrivals and service. `node.ts` `parallelQueueingFactor`, `nodeCongestion`.
 | "measured"       | both halves of the pair carry `provenance.source: "measured"`, or the tier is `benchmarked` | an OpenTelemetry import writes exactly that; a measured median under an assumed tail is refused, and `derived` is not `measured`                                                                                                        |
 | `contendedShare` | `parallelServers / (rps × p50)`, clamped to 1                                               | Redis holds 50 in flight on one thread: 2% of its millisecond queues and the rest is a round trip; the share is 1 for every component that does not declare the field (§14)                                                             |
 | Erlang-B         | by the recursion, not the factorial form                                                    | `cache.cdn` implies 200 servers and `200!` is not a double                                                                                                                                                                              |
+| `c` cap          | 10,000 servers for the recursion _(2026-12-09)_                                             | the recursion takes one step for each server, and two sliders at their maximum give 8.6 × 10¹¹; at ρ = 0.985 the factor at 10,000 is 1.00056, so the cap overstates the wait by less than 0.06%, and the corpus stops at 587            |
 
 Exact for M/M/1, M/D/1, M/G/1 and M/M/c; approximate for the general multi-server case.
 Measured against a run: Erlang-C alone is 84% high on a deterministic single server and 56%

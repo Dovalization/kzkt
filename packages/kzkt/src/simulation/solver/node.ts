@@ -975,13 +975,18 @@ export const serviceTimeVariability = (
  */
 const POISSON_ARRIVAL_VARIABILITY = 1;
 
+// The Erlang recursion takes one step per server, so an unbounded count hangs the solve. Past
+// this count the factor at MAX_UTILISATION_FOR_LATENCY is within 0.06% of 1, and the cap can only
+// overstate the wait.
+const MAX_QUEUEING_SERVERS = 10_000;
+
 export const parallelQueueingFactor = (
   parallelServers: number,
   utilisation: number,
   serviceVariability: number,
 ): number => {
   const loaded = Math.min(Math.max(utilisation, 0), MAX_UTILISATION_FOR_LATENCY);
-  const servers = Math.max(1, Math.round(parallelServers));
+  const servers = Math.min(Math.max(1, Math.round(parallelServers)), MAX_QUEUEING_SERVERS);
   const blocking = erlangBlockingProbability(servers, servers * loaded);
   const waitProbability = blocking / (1 - loaded * (1 - blocking));
   const waitRatio = waitProbability / (servers * (1 - loaded));

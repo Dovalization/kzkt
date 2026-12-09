@@ -2545,7 +2545,7 @@ at 250 nodes.**
 
 ## Observations after the audit
 
-The browser check of Phase 57.5 gave A87 on 2026-12-06. The test with hostile values of Phase 63
+The browser check of Phase 57.5 gave A87 on 2026-12-06. The test with out-of-range values of Phase 63
 gave A88 on 2026-12-09. Both came after the triage, so neither has a candidate phase.
 
 | Identifier | Kind     | Severity | Story | Observation                                                                                                       |
@@ -2584,7 +2584,7 @@ reload.**
   `SolutionProvider`, during the render, and nothing catches it.
 - Why it matters: any throw in the solver ends the visit, on a route that a visitor with no account
   can open. The full repair sends a failed answer through the protocol of the worker, and holds the
-  last answer. The test with hostile values removes the throws that are known. Since `4fd9875e`,
+  last answer. The test with out-of-range values removes the throws that are known. Since `4fd9875e`,
   `src/app/error.tsx` shows the error and offers Try again, Reload, Go back and Home, in place of
   the page of Next.
 

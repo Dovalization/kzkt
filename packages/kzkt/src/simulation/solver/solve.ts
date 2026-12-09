@@ -10,6 +10,7 @@ import {
 } from "./design-index";
 import { edgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
+import { type BoundedValue, boundSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
 import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
@@ -50,7 +51,11 @@ export interface SolveOptions {
   from?: SolveStart;
 }
 
-export function solve(input: SolveInput, { components, from = "calm" }: SolveOptions): SolveResult {
+export function solve(
+  declaredInput: SolveInput,
+  { components, from = "calm" }: SolveOptions,
+): SolveResult {
+  const { input, boundedValues } = boundSolveInput(declaredInput, components);
   const declaredIndex = buildDesignIndex(
     input.design,
     components,
@@ -199,7 +204,7 @@ export function solve(input: SolveInput, { components, from = "calm" }: SolveOpt
       latencyP50ByNodeSegment,
       flow.failureByNodeSegment,
     ),
-    findings: solveFindings(flow, unreached),
+    findings: solveFindings({ flow, unreachedSegmentIds: unreached, boundedValues }),
   };
 }
 
@@ -408,6 +413,8 @@ interface SolveFacts {
   flow: Flow;
   /** Segments whose `source` names no node in this design — see `entryRates`. */
   unreachedSegmentIds: readonly string[];
+  /** Values the solve read differently from the design — see `boundSolveInput`. */
+  boundedValues: readonly BoundedValue[];
 }
 
 interface SolveFinding {
@@ -576,12 +583,35 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     when: ({ flow }) => flow.unsettledCycleNodeIds.length > 0,
     subjects: ({ flow }) => nodeSubjects(flow.unsettledCycleNodeIds),
   },
+  {
+    ruleId: "solve.value-out-of-range",
+    severity: "warn",
+    title: "Value outside its range",
+    message: ({ boundedValues }) =>
+      `The solve read ${boundedValues.length === 1 ? "a value" : `${String(boundedValues.length)} values`} differently from the design: ${boundedValues.map(describeBoundedValue).join("; ")}.`,
+    explain: [
+      "Each setting has a range that the solve reads it within. A value outside that range is held to the nearest end of it, and a value that is not a number is replaced by the default.",
+      "The figures on the board use the value the solve used, not the one in the design.",
+      "Change the setting to a value inside its range.",
+    ].join("\n"),
+    when: ({ boundedValues }) => boundedValues.length > 0,
+    subjects: ({ boundedValues }) => uniqueSubjects(boundedValues),
+  },
 ];
 
-const solveFindings = (flow: Flow, unreachedSegmentIds: readonly string[]): Finding[] => {
-  const facts: SolveFacts = { flow, unreachedSegmentIds };
+const describeBoundedValue = ({ subject, field, given, used }: BoundedValue): string =>
+  `${field}${subject === undefined ? "" : ` on ${subject.id}`} is ${String(given)}, and the solve used ${used === undefined ? "the default" : String(used)}`;
 
-  return SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
+const uniqueSubjects = (boundedValues: readonly BoundedValue[]): FindingSubject[] => [
+  ...new Map(
+    boundedValues.flatMap(({ subject }) =>
+      subject ? [[`${subject.kind}:${subject.id}`, subject] as const] : [],
+    ),
+  ).values(),
+];
+
+const solveFindings = (facts: SolveFacts): Finding[] =>
+  SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
     ({ ruleId, severity, title, message, explain, subjects }) => ({
       ruleId,
       severity,
@@ -591,4 +621,3 @@ const solveFindings = (flow: Flow, unreachedSegmentIds: readonly string[]): Find
       subjects: subjects(facts),
     }),
   );
-};

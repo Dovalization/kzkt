@@ -83,9 +83,10 @@ most.
    template `Dovalization/designs-starter` must exist, and the gate of the starter installs
    from that file (A63).
 9. **The page on GitHub.** A description and topics for the repository.
-10. **A test with hostile values.** Each numeric param gets NaN, Infinity, a negative value and
+10. **A test with out-of-range values.** Each numeric param gets NaN, Infinity, a negative value and
     a very large value. Each solve must return finite figures, or a finding that names the param.
-    Invariant 6 then has a test, before strangers can open issues. _(Added 2026-12-07.)_
+    Invariant 6 then has a test, before strangers can open issues. _(Added 2026-12-07. Built
+    2026-12-09: `tests/out-of-range-values.test.ts`, and the solve bounds its input, `MODEL.md` §0.)_
 11. **The case study.** One article about the solver, in the repository, with a link from the
     README. It says what the solver computes, how the event simulation measures its error, and
     what is still wrong. Its figures come from `MODEL.md` §9, after item 26 of §8 is repaired.
@@ -118,7 +119,7 @@ switch.
 - `SECURITY.md`, `CONTRIBUTING.md` and both issue templates exist.
 - A clone runs with the steps in the README and nothing else.
 - A GitHub Release holds the CLI, and the starter template installs it.
-- Each numeric param, at a hostile value, gives finite figures or a finding.
+- Each numeric param, at an out-of-range value, gives finite figures or a finding.
 - No commit of the public history holds a private name. A search of each file and of each
   message of each commit finds none.
 - Each id of a commit in the docs names a commit of the public history.

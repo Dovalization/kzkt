@@ -360,7 +360,7 @@ const toQueueDepth = (inFlight: number, settled: SettledNode): number => {
   const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
   // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
   // branch — see `ResolvedCapacity`.
-  const bound = settled.resolved.queueDepth * settled.replicas;
+  const bound = settled.replicas === 0 ? 0 : settled.resolved.queueDepth * settled.replicas;
 
   return Math.min(waiting, bound);
 };

@@ -106,22 +106,17 @@ test("a solve that throws says what went wrong, and a reload returns the starter
   await page.goto("/try/checkout.fan-out");
   await waitForBoard(page);
 
-  // The store takes what the inspector no longer lets through: an attempt count that makes the
-  // solve throw.
+  // A workload with no segment list is malformed in a way that no form can produce, so the solve
+  // throws on it. It stands in for a throw that nobody has found yet.
   await page.evaluate(() => {
     const store = window.designStore;
-    const edge = store?.getState().design.edges.find((candidate) => candidate.retry !== undefined);
-    if (!store || !edge) throw new Error("The starter has no retried edge");
-    store
-      .getState()
-      .dispatch(
-        { op: "patchEdge", edgeId: edge.id, patch: { retry: { attempts: 1e18 } } },
-        "hostile attempts",
-      );
+    if (!store) throw new Error("The board has no design store");
+    const { workload, setWorkload } = store.getState();
+    setWorkload(JSON.parse(JSON.stringify({ ...workload, segments: null })));
   });
 
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
-  await expect(page.getByText(/RangeError: Invalid array length/)).toBeVisible();
+  await expect(page.getByText(/TypeError/)).toBeVisible();
   await expect(page.getByText(/a reload returns the starter to its start/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
 
