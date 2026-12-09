@@ -61,6 +61,14 @@ const loneEntryNode = (): Design["nodes"] => [
  * scenario produce the same design, which is what makes it a seed.
  */
 export function createScenarioSeedDesign(scenario: Scenario): Design {
+  return { ...createStarterDesign(scenario), scenarioId: scenario.id };
+}
+
+/**
+ * A scenario's starter as a plain design: no `scenarioId`, so nothing grades it
+ * and its findings are not withheld.
+ */
+export function createStarterDesign(scenario: Scenario): Design {
   const { starter } = scenario;
 
   return {
@@ -71,7 +79,6 @@ export function createScenarioSeedDesign(scenario: Scenario): Design {
     ...(starter?.groups ? { groups: starter.groups } : {}),
     ...(starter?.layout ? { layout: starter.layout } : {}),
     ...(starter?.routes ? { routes: starter.routes } : {}),
-    scenarioId: scenario.id,
   };
 }
 

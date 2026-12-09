@@ -165,14 +165,18 @@ export interface DesignHistorySeed {
  * lives in this browser now rather than in a row the server could scope by
  * session — `scenario/storage/attempt.ts` has why it is keyed by account and
  * not merely by browser.
+ *
+ * A `"try"` scene is a registry starter on the board for a visitor with no
+ * account, and nothing reads or writes it (ADR-042).
  */
 export type Scene =
   | { name: "menu" }
   | { name: "scenario"; scenarioId: string; accountId: string }
-  | { name: "design"; design: OpenDesign };
+  | { name: "design"; design: OpenDesign }
+  | { name: "try"; starterId: string };
 
 /**
- * The two that are a canvas. `menu` is the one that is not, and saying so in
+ * The three that are a canvas. `menu` is the one that is not, and saying so in
  * the type is what stops `Workspace` being handed a screen it cannot draw.
  */
 export type CanvasScene = Exclude<Scene, { name: "menu" }>;
@@ -199,6 +203,9 @@ export const sceneHref = {
   menu: () => "/",
   scenarios: () => "/scenarios",
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
+  /** The board with no account, which keeps nothing (ADR-042). */
+  starters: () => "/try",
+  starter: (starterId: string) => `/try/${starterId}`,
   connections: () => "/connections",
   /**
    * Everything a design can be reached through sits under one prefix.

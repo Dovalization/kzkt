@@ -3,7 +3,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import {
+  createScenarioSeedDesign,
+  createSeedDesign,
+  createStarterDesign,
+} from "kzkt/design/new-design";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
@@ -92,10 +96,11 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
     return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
-  const scenario = scenarios.get(scene.scenarioId);
+  const scenario = scenarios.get(scene.name === "try" ? scene.starterId : scene.scenarioId);
   if (scenario) {
     return {
-      design: createScenarioSeedDesign(scenario),
+      design:
+        scene.name === "try" ? createStarterDesign(scenario) : createScenarioSeedDesign(scenario),
       workload: scenario.workload,
     };
   }
@@ -277,6 +282,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
 
   /**
    * Where a document goes as it changes — and there are two answers, not three.
+   * A `"try"` scene takes neither, so a reload returns it to its start (ADR-042).
    *
    * A `"design"` scene binds to its repository: edits land in a working tree and
    * a commit happens when somebody asks, with no timer anywhere. A `"scenario"`
