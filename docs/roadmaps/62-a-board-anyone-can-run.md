@@ -1,6 +1,7 @@
 # Phase 62 — a board anyone can run
 
-**Status:** scoped 2026-12-07, not started. It comes after Phase 59 and before Phase 63.
+**Status:** scoped 2026-12-07, and cut on 2026-12-09. Not started. Steps 0 to 3, 5 and 6 come
+before Phase 63. Steps 4 and 7 are Phase 69, after the repository opens.
 
 **Goal:** a visitor with no account opens a design on the real board, changes it and turns the
 traffic up. The route stores nothing. ADR-042 holds the decision.
@@ -23,6 +24,11 @@ page. This phase removes that wall for one route, before the repository opens.
 
 The product owner chose this option from three. A board with no edits cannot show the result
 that sells the tool. A scenario attempt with grading adds a verdict that a visitor does not need.
+
+**Cut on 2026-12-09.** The product owner decided that the repository opens soon. Before it opens,
+a visitor gets the starters, and no design in the URL. So a design comes from a starter only,
+until Phase 69. The two starters from incident reports wait for the number pass, and that pass
+ends in Phase 68 now. The steps of Phase 59 are built, so this phase can start.
 
 ## What the code has today
 
@@ -47,14 +53,15 @@ The third scene is the seam. It keeps nothing, so no provider needs a flag to kn
    `tests/proxy-exemptions.test.ts`.
 3. **The warning and the download.** The board tells the visitor that a reload discards the
    work. A control downloads the design file.
-4. **The share link.** Encode the design into the URL, and decode it on the route.
+4. **The share link.** Encode the design into the URL, and decode it on the route. _(Phase 69,
+   from 2026-12-09, with the measurement of step 0.)_
 5. **The links.** The menu and the README link to the route.
 6. **The journey.** A Playwright test opens the route with no session. It edits the design,
    turns the traffic up, reloads, and finds the design at its start.
 7. **Two starters from public incident reports.** Each starter rebuilds one published outage at
    a small scale, and cites its report. The board shows the design before the fix and after it,
    at a steady state. A blast radius shows the cascade. The starters wait for the number pass of
-   Phase 56, because their figures must not move after they ship. _(Added 2026-12-07.)_
+   Phase 56, because their figures must not move after they ship. _(Added 2026-12-07. Phase 69, from 2026-12-09.)_
 
 ## Done when
 
@@ -62,8 +69,10 @@ The third scene is the seam. It keeps nothing, so no provider needs a flag to kn
 - After a visit, the browser holds no design data. `expectEmptyWorkspace` checks it.
 - Each other route still refuses a visitor with no session.
 - A share link opens the design that made it. A test does the round trip on each starter.
+  _(Phase 69.)_
 - The board says that a reload discards the work, before the visitor loses any.
-- Two starters rebuild published outages, and each cites its report.
+- Two starters rebuild published outages, and each cites its report. _(Phase 69.)_
+- The deployed app serves the route to a visitor with no session.
 
 ## Questions for step 0
 
@@ -71,6 +80,7 @@ The third scene is the seam. It keeps nothing, so no provider needs a flag to kn
 - **The fragment or the query.** The recommendation is the fragment. A browser does not send the
   fragment to the server, so the design never reaches a KZKT server. Invariant 12 says that no
   design data is on a KZKT server.
-- **Which starters the menu shows.**
+- **Which starters the menu shows.** The fresh pass of Phase 63 needs a design with one node or
+  with none.
 - **The overlap with Phase 59.** That phase is the first hour of a user. A visitor on this route
   meets the same palette and zoom. Phase 59 lands first, so this phase uses what it built.

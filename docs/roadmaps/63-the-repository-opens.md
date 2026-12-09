@@ -1,6 +1,7 @@
 # Phase 63 — the repository opens
 
-**Status:** scoped 2026-12-07, not started. It starts when Phases 56, 59, 55 and 62 close.
+**Status:** scoped 2026-12-07, and rescoped 2026-12-09. Not started. A step that reads no solver
+figure can start now. The switch waits for Phases 56 and 62.
 
 **Goal:** the repository is public on GitHub, and a stranger who opens it can understand it,
 run it and use the board.
@@ -11,16 +12,27 @@ On 2026-12-07 the product owner decided that KZKT is a showcase and a tool, and 
 when four phases close. The other queued phases, 58, 60 and 61, can follow it. Before that
 decision, `ROADMAP.md` parked this work behind all of the phases from the product audit.
 
+On 2026-12-09 the product owner rescoped the phase, so that the repository opens soon. A visitor
+judges the showcase by three things: the README, the board with no account, and the first files
+that the visitor opens. Phase 55 no longer comes first, because a shipped starter has 8 nodes at
+most.
+
 ## What the product owner decided
 
-| Subject              | Decision                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| What KZKT is         | A showcase and a tool, not a hosted product                                                                    |
-| The licence          | Apache-2.0 for every file (ADR-041)                                                                            |
-| Contributions        | Issues are welcome. Pull requests are not accepted yet, so no CLA and no DCO are needed                        |
-| A visitor            | Uses the board with no account, through Phase 62 (ADR-042)                                                     |
-| The email in history | Each of the 1,237 old commits names the personal email. That stays. New commits use the GitHub noreply address |
-| The AI workflow      | The repository shows it openly. A review of `CLAUDE.md` and the docs comes first                               |
+| Subject                          | Decision                                                                                                                                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What KZKT is                     | A showcase and a tool, not a hosted product                                                                                                                                                     |
+| The licence                      | Apache-2.0 for every file (ADR-041)                                                                                                                                                             |
+| Contributions                    | Issues are welcome. Pull requests are not accepted yet, so no CLA and no DCO are needed                                                                                                         |
+| A visitor                        | Uses the board with no account, through Phase 62 (ADR-042)                                                                                                                                      |
+| The email in history             | Each of the 1,237 old commits names the personal email. That stays. New commits use the GitHub noreply address                                                                                  |
+| The AI workflow                  | The repository shows it openly. A review of `CLAUDE.md` and the docs comes first                                                                                                                |
+| The history                      | No private name is in the public history. A rewrite keeps each commit, and the new history goes to a new repository (2026-12-09)                                                                |
+| The profile of the product owner | The graph of contributions reads the author date and the email of each commit, so a new repository keeps it. The date of the repository is new, and the product owner accepts that (2026-12-09) |
+| The case study                   | One article about the solver ships with the repository (2026-12-09)                                                                                                                             |
+| The CLI release                  | It stays in this phase (2026-12-09)                                                                                                                                                             |
+| Phase 55                         | It follows this phase (2026-12-09)                                                                                                                                                              |
+| The fresh pass                   | Its first version is an agent with one task and no knowledge of the code (2026-12-09)                                                                                                           |
 
 ## What is done already
 
@@ -34,8 +46,18 @@ decision, `ROADMAP.md` parked this work behind all of the phases from the produc
 
 ## Steps
 
+0. **The history.** The files have no name of another project since `3d8ba6f1`. The history
+   still has such names. From 2026-09-02, 25 commits hold one in a file, and 4 hold one in the
+   message. Some documents of that time are not in the files now. `git filter-repo` removes
+   those documents and replaces each name, in each file and in each message. Each commit stays,
+   with its author and its dates, and more than 500 commits get a new id. A script then gives
+   each id in the docs its new value, from the map that the tool writes. A rehearsal on a copy
+   comes first. The real run is the last change before the secret scan. The new history goes to
+   a new repository on GitHub, and the old repository stays private. GitHub keeps a commit that
+   no branch reaches, and a pull request can still show it. _(Added 2026-12-09.)_
 1. **The secret scan.** Scan each commit in the history with gitleaks or trufflehog. Only
-   `.env.example` and `.env.test.example` went into git as environment files.
+   `.env.example` and `.env.test.example` went into git as environment files. The scan reads the
+   new history of step 0.
 2. **The review.** Read `CLAUDE.md`, the docs and the 58 tracked images. Look for private
    details, for claims that are no longer true, and for text that reads badly in public. The
    images include the screens in `docs/evidence/testbeds/product-audit/screens/`.
@@ -48,7 +70,10 @@ decision, `ROADMAP.md` parked this work behind all of the phases from the produc
 5. **The issue templates.** One for a defect. One for a figure that disagrees with a
    measurement: "I measured X, and KZKT says Y".
 6. **The README for a visitor.** What KZKT is, the picture, a link to the board of Phase 62,
-   the main technical points, and how to run it. `MODEL.md` and the ADRs hold the depth.
+   the main technical points, and how to run it. `MODEL.md` and the ADRs hold the depth. Each
+   claim about the error of a figure agrees with `MODEL.md` §8 and §9. The README of today says
+   that the median errs in the safe direction, and `MODEL.md` §2.3 says that the p50 can be 14%
+   low.
 7. **The root of the repository.** Move
    `compass_artifact_wf-36a92f12-8385-55e6-9f35-643d2011a986_text_markdown.md` and
    `research-round-2-citation-verification.md` into `docs/evidence/`. Rename the root package
@@ -61,7 +86,29 @@ decision, `ROADMAP.md` parked this work behind all of the phases from the produc
 10. **A test with hostile values.** Each numeric param gets NaN, Infinity, a negative value and
     a very large value. Each solve must return finite figures, or a finding that names the param.
     Invariant 6 then has a test, before strangers can open issues. _(Added 2026-12-07.)_
-11. **The switch.** The product owner makes the repository public.
+11. **The case study.** One article about the solver, in the repository, with a link from the
+    README. It says what the solver computes, how the event simulation measures its error, and
+    what is still wrong. Its figures come from `MODEL.md` §9, after item 26 of §8 is repaired.
+    _(Added 2026-12-09.)_
+12. **The look.** Open each starter on the route of Phase 62, on the deployed app. Move the
+    traffic to each tick of the slider, select a node and an edge, and apply a fix. The product
+    owner decides each thing that looks wrong: a repair, or a limit that stays. A74 is on the
+    list. _(Added 2026-12-09.)_
+13. **The fresh pass.** This is the fresh pass that Phase 59 left. Its first version is an agent
+    with no knowledge of the code or of the docs. It gets one task and the link from the README.
+    It reports each place where it stopped, as a usability audit. The product owner decides
+    each finding, and then decides if a person repeats the pass before the switch. A second
+    half, after a sign-in, can close JOURNEYS D1.1, and it does not block the switch.
+    _(Added 2026-12-09.)_
+14. **The switch.** The product owner makes the repository public.
+
+## The order
+
+Steps 3, 4, 5, 7, 8 and 10 read no solver figure, so they can start before Phase 56 closes. The
+rehearsal of step 0 can start too. Steps 6, 11 and 12 wait for the figures of Phase 56 and for the
+route of Phase 62. Step 13 follows them. The real run of step 0 comes after each other change.
+Then step 1 scans the new history, step 9 describes the new repository, and step 14 is the
+switch.
 
 ## Done when
 
@@ -72,9 +119,18 @@ decision, `ROADMAP.md` parked this work behind all of the phases from the produc
 - A clone runs with the steps in the README and nothing else.
 - A GitHub Release holds the CLI, and the starter template installs it.
 - Each numeric param, at a hostile value, gives finite figures or a finding.
+- No commit of the public history holds a private name. A search of each file and of each
+  message of each commit finds none.
+- Each id of a commit in the docs names a commit of the public history.
+- The case study is in the repository, and the README has a link to it.
+- The product owner decided each finding of the look and of the fresh pass.
 - The repository is public.
 
 ## Questions
 
-- **A case study.** One article about the solver could show the work better than 159 documents.
-  It is not a condition for this phase.
+- ~~**A case study.**~~ From 2026-12-09 it is step 11.
+- **Where the case study lives.** In `docs/`, or on a site with a copy in the repository.
+- **What points at the new repository.** The Vercel project, the remote of each clone, and the
+  template `Dovalization/designs-starter`.
+- **The task of the agent in the fresh pass.** The product audit gave its agent option W of the
+  feed.

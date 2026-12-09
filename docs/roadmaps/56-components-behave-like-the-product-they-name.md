@@ -5,6 +5,11 @@ took each recommendation. Steps 0 and 1 are done. On the same day, the product o
 and 5 before step 2, and step 6 after it. Steps 2 to 7 are done, so the first pass closed on
 2026-12-07. The decisions of the second pass are next.
 
+The candidate of the second pass landed on 2026-12-09, in `da49b116`. On the same day the product
+owner cut the phase. It closes when item 26 of `MODEL.md` §8 is repaired, and each other row of
+the second pass moves to Phase 68. "The phase is cut before the repository opens" has the
+decisions.
+
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
 pass moves the numbers of the corpus one time.
@@ -40,6 +45,8 @@ the error table in `MODEL.md` §9. So this phase is the next one in `ROADMAP.md`
 | 2    | The depth of a queue and the cost of a write are settings                          | A8               | No                  |
 | 2    | The rule of the circuit breaker reads each call that fails                         | —                | No                  |
 | 2    | The text of the meter names the cause when the fill is above its ratio             | —                | No                  |
+
+**From 2026-12-09, pass 2 of this phase has two rows.** They are the hold of items 24 to 26, and the wait for a thread of item 28. Each other row of pass 2 is Phase 68.
 
 A chain keeps adding the quantiles of its nodes (T6). `MODEL.md` §7 already states it, from Phase
 57.5.
@@ -2640,7 +2647,8 @@ patches, and it is on `main` now. Two decisions came with the sign-off.
 - **The p99 near the limit of a pool lands with its error.** Item 35 of `MODEL.md` §8 gives the
   bound in the two directions. The error is measured again when item 20 is repaired.
 - **A short pass on the time of a solve comes after the landing.** It keeps only a change that
-  moves no figure, so it needs no sign-off.
+  moves no figure, so it needs no sign-off. On the same day, the cut of the phase moved this pass
+  to Phase 68.
 
 The landing split two files, and the product owner chose each new name on 2026-12-09.
 `GLOSSARY.md` has a row for each new term.
@@ -2658,7 +2666,44 @@ A function that reads a pool takes the pool as one object, and then the load as 
 The one-edit sweep and the retried bench trees give the same bytes before and after the split.
 The header of `tests/solver-parity.test.ts` has the figures that the landing moves.
 
+### The phase is cut before the repository opens
+
+On 2026-12-09 the product owner decided that the repository opens soon, with the board open to a
+visitor. The second pass had no list that says when it closes, so the phase could not close. The
+product owner cut it with one test: does a visitor see the defect on a shipped starter?
+
+A scan answered for the figures. It solved each of the six starters, as shipped, at each of the
+64 positions of the traffic slider, on `da49b116`. Each solve settles, each node is healthy at
+1×, and no figure is absurd. The served rate of the ledger of `checkout.fan-out` falls by 1% at
+five positions.
+
+| Subject                               | Decision                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Item 26                               | The repair and its sign-off come before the repository opens. It is the largest known error on the starters      |
+| The help of three settings            | Before the repository opens, the help says that the model does not read the setting yet                          |
+| Each other row of pass 2              | Phase 68, which follows Phase 63                                                                                 |
+| Items 33 (the second form), 34 and 35 | Phase 68                                                                                                         |
+| The time of a solve                   | Phase 68, with Phase 55. This replaces the decision of the same day in "The candidate lands"                     |
+| "Max depth" and the cost of a write   | Phase 68                                                                                                         |
+| A new question about the solver       | It gets one short note, and then the product owner decides. No prototype and no testbed come before the decision |
+
+**The three settings** are A5, A8 and A9. They are the partitions of a stream, the maximum depth of a queue, and the partitioning strategy of the NoSQL Store. The help of each gives an effect that the model
+does not have. A visitor can change one on the board of Phase 62, and no figure moves. The repair
+before the repository opens is text in the registry, so no solver number moves. Phase 68 builds
+each mechanism, and then the help gives the effect again.
+
+**The repair of item 26 starts with one note.** The note gives the form of the repair, its reach
+on the starters, and the rows of the error table that it moves. The product owner decides from
+the note. If the repair is large, the product owner can choose to open the repository with the
+item in `MODEL.md` §8.
+
+**The order of Phase 68** is in `ROADMAP.md`. A retried call into a node at its rate comes first,
+because it errs in the direction that is not safe.
+
 ### What is still open
+
+From 2026-12-09 each open item below is Phase 68. The exception is the wide form of item 32,
+which the note of item 26 answers.
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
   stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
@@ -2725,6 +2770,20 @@ The header of `tests/solver-parity.test.ts` has the figures that the landing mov
   `tests/solver-parity.test.ts` records the sign-off.
 - Each story of `JOURNEYS.md` §6 that waits on A1, A3, A13 or A62 has a new result.
 - `MODEL.md` §8 has no item that this pass repaired.
+
+## Done when, for the second pass
+
+The list above is the list of the first pass. From 2026-12-09 the second pass closes when each
+line below holds.
+
+- The repair of item 26 has the sign-off of the product owner, and the header of
+  `tests/solver-parity.test.ts` records it.
+- The rows of `shared-store-unequal` in `MODEL.md` §9.2 are inside the tolerance of the table. So
+  is the gateway of `ingest.write-path` at 3×. If one is not, §8 gives the error that stays, and
+  the product owner accepts it.
+- Each solve of the one-edit sweep that settles today settles after the change.
+- The help of the three settings says that the model does not read them yet.
+- `MODEL.md` §8 has no open item that this pass repaired.
 
 ## What this record does not settle
 

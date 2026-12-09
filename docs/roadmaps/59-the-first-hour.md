@@ -148,3 +148,6 @@ The look at each step:
 
 The fresh pass is the last item of "Done when". It needs a person who did not build this phase,
 and it measures the time to option W. JOURNEYS D1.1 waits for it.
+
+From 2026-12-09 it is step 13 of Phase 63, on the route of Phase 62. Its first version is an agent
+with one task and no knowledge of the code.

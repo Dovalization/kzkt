@@ -144,6 +144,23 @@ decomposition of phases 19 to 43.
 
 ## Next up, not started
 
+- **The path to the day the repository opens** (rescoped 2026-12-09). Phase 56 ran longer than
+  its plan, and its second pass had no list that says when it closes. On 2026-12-09 the product
+  owner cut the work before the repository opens to what a visitor sees. A visitor reads the
+  README, opens a starter on the board with no account, and reads some files. The order is:
+  1. Phase 56 closes when item 26 of `MODEL.md` §8 is repaired and signed off. Before that,
+     the help of three settings that the model does not read says so. Each other row of its
+     second pass moves to Phase 68.
+  2. Phase 62 gives a visitor the starters on the real board. Its share link and its two
+     starters from incident reports move to Phase 69.
+  3. Phase 63 opens the repository. It no longer waits for Phase 55. It gets a history with no
+     private name in a new repository, a case study, and a look at each starter in a browser.
+     An agent with one task and no knowledge of the code does the first fresh pass.
+
+  A step of Phase 63 that reads no solver figure can start before Phase 56 closes. Each new
+  question about the solver gets one short note, and then the product owner decides. No
+  prototype comes before that decision.
+
 - **The candidate phases from the product audit** (queued 2026-09-14, in the order agreed).
   Step 8 of `docs/evidence/scope-product-audit.md` gave each of the 86 observations a candidate
   phase, and the product owner agreed each phase on 2026-09-14. The audit note holds the scope
@@ -193,6 +210,10 @@ decomposition of phases 19 to 43.
      - On 2026-12-07 the product owner took the decisions of the number pass, and the record has
        each one. The pass also repairs items 24 to 28 of `MODEL.md` §8. The depth of a queue and
        the cost of a write become settings.
+     - **Cut on 2026-12-09.** The repair of the hold and the wait for a thread landed on that
+       day, in `da49b116`, for items 24, 25 and 28. The phase closes when item 26 is repaired
+       and signed off. Each other row of the second pass moves to Phase 68, with the time of a
+       solve and the two settings.
   6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
      a method to validate the model. **Started 2026-12-07**,
      `docs/roadmaps/56.5-checks-that-need-no-real-system.md`, with its decisions taken. **Closed
@@ -218,13 +239,15 @@ decomposition of phases 19 to 43.
        two verdicts. If the outputs differ, the solver takes a fixed implementation of those
        functions. _(Added 2026-12-07.)_
   7. **Phase 55 — the board keeps up** (L). Cached routes, dashes with no new geometry, and a pan
-     that moves the world. The target is 250 nodes on a typical laptop.
+     that moves the world. The target is 250 nodes on a typical laptop. _(From 2026-12-09 it
+     follows Phase 63. A shipped starter has 8 nodes at most.)_
   8. **Phase 58 — two options side by side** (L). "Duplicate design", a comparison table, and
      objectives and accepted risks in the design file.
   9. **Phase 59 — the first hour** (M). _(**Started 2026-12-07**, `docs/roadmaps/59-the-first-hour.md`,
      beside Phase 56.5, with its decisions taken. **Steps 0 to 7 built 2026-12-08**. The fresh
      pass waits.)_ The palette, the zoom and the request types that
-     a first user finds with no help.
+     a first user finds with no help. _(From 2026-12-09 the fresh pass is a step of Phase 63,
+     on the route of Phase 62.)_
   10. **Phase 60 — groups hold their members** (M). Arrange keeps groups together, and a design
       with no layout opens readable.
 
@@ -250,10 +273,19 @@ decomposition of phases 19 to 43.
   starter or a shared design on the real board, and a reload discards it. It starts after
   Phase 59.
 
+  **Cut on 2026-12-09.** The steps of Phase 59 are built, so this phase can start. Before the
+  repository opens, a visitor gets the starters. The share link and the two starters from
+  incident reports are Phase 69.
+
 - **Phase 63 — the repository opens** (M). _(**Scoped and agreed 2026-12-07**,
   `docs/roadmaps/63-the-repository-opens.md`.)_ The readiness pass, and then the product owner
   makes the repository public. It starts when Phases 56, 59, 55 and 62 close. Phases 58, 60
   and 61 can follow it.
+
+  **Rescoped 2026-12-09.** The switch waits for Phases 56 and 62 only. Phase 55 follows it. A
+  step that reads no solver figure can start now. The phase also removes each private name
+  from the history, with a rewrite that keeps each commit. The new history goes to a new
+  repository. A case study about the solver and the CLI release ship with the repository.
 
 - **Phase 64 — the smallest break** (M). _(Agreed 2026-12-07. No record yet.)_ The solver
   searches for the smallest set of changes that breaks an objective, and removes each change that
@@ -284,6 +316,32 @@ decomposition of phases 19 to 43.
   A figure with the source `measured` can hold a date and a short text for its place. The
   inspector shows the age of the figure (`JOURNEYS.md` O2.1). It is an addition to the file
   format, and no solver number moves. It starts after Phase 56.
+
+- **Phase 68 — the number pass, after the repository opens** (XL). _(Agreed 2026-12-09. No
+  record yet.)_ It holds each row of the second pass of Phase 56 that did not land. They are stream partitions, the full queue, the unit of a replica, and a share and a sequence. Calls in parallel, the stop rule and the timeout behind a cache are there too. The settings for the depth of a queue
+  and the cost of a write come with them. So do the rule of the circuit breaker and the text of
+  the meter.
+
+  It also holds what the repair of the hold left open: items 33, 34 and 35 of `MODEL.md` §8,
+  and the time of a solve. The record of Phase 56 has each row and each decision. Phases 64 and
+  66 wait for this phase, where their entries name the number pass of Phase 56. It follows
+  Phase 63.
+
+  The order, agreed 2026-12-09:
+  1. A retried call into a node at its rate, the second form of item 33. It errs in the
+     direction that is not safe.
+  2. Calls in parallel, calls in sequence and a share. They need a decision on the file format
+     first.
+  3. Stream partitions, the full queue and the unit of a replica. They replace the help text
+     of 2026-12-09.
+  4. The stop rule, the timeout behind a cache, and items 34 and 35. The two settings, the rule
+     of the circuit breaker and the text of the meter come with them.
+  5. The time of a solve, with Phase 55. Each is about a large design.
+
+- **Phase 69 — a design in a link, and two outages** (M). _(Agreed 2026-12-09. No record
+  yet.)_ Steps 4 and 7 of Phase 62. A share link holds a design in the URL. Two starters each
+  rebuild a published outage. Those starters wait for Phase 68, because their figures must not
+  move after they ship. It follows Phase 63.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
