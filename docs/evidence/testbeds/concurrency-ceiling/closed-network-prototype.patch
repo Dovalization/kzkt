@@ -61,10 +61,10 @@ index 0c2a6195..a14395d1 100644
      // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
      // reading it can produce.
 diff --git a/packages/kzkt/src/simulation/solver/node.ts b/packages/kzkt/src/simulation/solver/node.ts
-index 0d9a9e55..a74d16e0 100644
+index 0d9a9e55..d6f87999 100644
 --- a/packages/kzkt/src/simulation/solver/node.ts
 +++ b/packages/kzkt/src/simulation/solver/node.ts
-@@ -788,13 +788,201 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
+@@ -788,13 +788,213 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
   * below 1 lives on the registry and a node's params can move `rpsPerReplica`
   * and `serviceTimeMs` afterwards.
   */
@@ -76,6 +76,18 @@ index 0d9a9e55..a74d16e0 100644
    return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
  };
  
++/**
++ * The share of the mean service time that a request spends on a server, where `contendedShare`
++ * takes the share of the median. At this share the servers of a replica serve `rpsPerReplica`.
++ */
++export const contendedShareOfMean = (capacity: ResolvedCapacity): number => {
++  const { p50, p99 } = capacity.serviceTimeMs;
++  const inFlightAtCapacity = (capacity.rpsPerReplica * toMean(p50, p99)) / 1000;
++  if (inFlightAtCapacity <= 0) return 1;
++
++  return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
++};
++
 +/** The most places above the servers at which a full room refuses a share worth counting. */
 +const SHORT_ROOM_PLACES = 64;
 +
@@ -267,7 +279,7 @@ index 0d9a9e55..a74d16e0 100644
  /**
   * What a node's own service time is multiplied by, once its queue is filling.
   *
-@@ -821,11 +1009,11 @@ export const nodeCongestion = (
+@@ -821,11 +1021,11 @@ export const nodeCongestion = (
    utilisation: number,
    isMeasured: boolean,
  ): number => {
@@ -352,7 +364,7 @@ index 49d70b49..0c09a349 100644
        ];
      });
 diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
-index 7ed6235e..77dbd080 100644
+index 7ed6235e..d2a2d3f9 100644
 --- a/packages/kzkt/src/simulation/solver/walk.ts
 +++ b/packages/kzkt/src/simulation/solver/walk.ts
 @@ -1,4 +1,5 @@
@@ -368,7 +380,7 @@ index 7ed6235e..77dbd080 100644
 -import { knownCongestion, nodeLatencyMs, poolWaitMs, scaledReplicas } from "./node";
 +import {
 +  closedPoolRps,
-+  contendedShare,
++  contendedShareOfMean,
 +  knownCongestion,
 +  nodeLatencyMs,
 +  poolWaitBelowLimit,
@@ -480,7 +492,7 @@ index 7ed6235e..77dbd080 100644
 -  return (
 -    servedHere.reduce((sum, [segmentId, rate]) => sum + rate * segmentHold(segmentId), 0) /
 -    servedTotal
-+  const stationMs = ownMs * contendedShare(resolved);
++  const stationMs = ownMs * contendedShareOfMean(resolved);
 +  const limitRps = closedPoolRps(
 +    resolved.concurrency,
 +    Math.max(1, Math.round(resolved.parallelServers)),
@@ -728,10 +740,13 @@ index 7ed6235e..77dbd080 100644
        const result = walked.memo.get(memoKey);
 diff --git a/tests/pool-wait.test.ts b/tests/pool-wait.test.ts
 new file mode 100644
-index 00000000..37fc4bf6
+index 00000000..458c59d7
 --- /dev/null
 +++ b/tests/pool-wait.test.ts
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,118 @@
++import { createScenarioSeedDesign } from "kzkt/design/new-design";
++import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
++import { solve } from "kzkt/simulation/solver";
 +import { closedPoolRps, poolWaitBelowLimit } from "kzkt/simulation/solver/node";
 +import { describe, expect, it } from "vitest";
 +
@@ -812,5 +827,38 @@ index 00000000..37fc4bf6
 +
 +    expect(poolWaits.filter(({ waitChance }) => !(waitChance >= 0 && waitChance <= 1))).toEqual([]);
 +    expect(poolWaits.some(({ waitChance }) => waitChance > 0)).toBe(true);
++  });
++});
++
++describe("a caller of a store that declares its servers", () => {
++  /** The cache of timelines has 2 replicas of 50,000 rps, so its rate is 12.5× of the starter. */
++  const LEVELS_ACROSS_THE_RATE_OF_THE_STORE = [12, 12.25, 12.5, 12.75, 13];
++
++  it("does not serve less as traffic rises past the rate of the store", () => {
++    const scenario = loadScenarioRegistry().get("timeline.fan-out");
++    if (!scenario) throw new Error("the registry has no timeline.fan-out");
++    const starter = createScenarioSeedDesign(scenario);
++    const design = {
++      ...starter,
++      nodes: starter.nodes.map((node) =>
++        node.id === "api" ? { ...node, replicas: node.replicas * 8 } : node,
++      ),
++    };
++    const components = loadComponentRegistry();
++
++    const servedRates = LEVELS_ACROSS_THE_RATE_OF_THE_STORE.map((trafficFactor) => {
++      const result = solve(
++        { design, workload: scenario.workload, registryVersion: "pool-wait", trafficFactor },
++        { components },
++      );
++      return result.nodes.api?.servedRps ?? 0;
++    });
++
++    expect(servedRates.every((servedRps) => servedRps > 0)).toBe(true);
++    expect(
++      servedRates.filter(
++        (servedRps, index) => index > 0 && servedRps < (servedRates[index - 1] ?? 0) * 0.99,
++      ),
++    ).toEqual([]);
 +  });
 +});

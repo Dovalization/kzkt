@@ -1813,6 +1813,54 @@ Of the 54 solves of the sweep where a status changes, 46 are that store: `sheddi
 and `healthy` on the prototype. The cause is not traced. The second and the third edit are not
 examined. The sign-off waits for the cause.
 
+### The cause of the served rate that falls
+
+Two of the three edits have one cause, and it was a defect of the prototype. The Redis cache and
+the key-value store declare one server for each replica. `contendedShare` gives the share of a
+request that is on that server, and it divides by the median service time. The prototype
+multiplied the mean service time by that share. The two stores have a median of 1 ms and a mean
+of 1.194 ms for their service time. With that product, the server of a replica served 41,866 rps,
+and the store declares 50,000 rps for it.
+
+The store of timelines has two replicas, so its pool had a limit of 83,731 rps, below its rate of
+100,000 rps. Above its rate, a trial of the ceiling search read the store as full from 83,731 rps.
+The search then put the ceiling of the API where the store gets that load.
+
+The repair is in the prototype. `contendedShareOfMean` divides by the mean service time, and the
+closed network takes it. The server then takes 20 µs for each request, which is what the schema
+of the registry says. `contendedShare` does not change. A test in `tests/pool-wait.test.ts` holds
+the first edit, and it fails on the share of the median.
+
+| Check, against `main`                                              | Before the repair | With the repair           |
+| ------------------------------------------------------------------ | ----------------- | ------------------------- |
+| Node-rungs of the sign-off harness that change status              | 16                | 0                         |
+| First breaks of the harness that move                              | 2                 | 1                         |
+| Rounds of the harness                                              | 451               | 445                       |
+| Solves of the sweep that differ                                    | 7,002             | 6,938                     |
+| Solves of the sweep where a node changes status                    | 54                | 4                         |
+| Steps of the sweep where a served rate falls only on the prototype | 12                | 6                         |
+| Solves of the sweep that do not settle                             | 1                 | 1                         |
+| Tests of the suite that fail                                       | 15                | 15, with the same figures |
+
+The repair moves 68 solves of the sweep, and each is an edit of `timeline.fan-out`. In the
+harness it moves `home-feed-fan-out-on-read` only. That audit design now has the statuses and the
+first break of `main`. So its 16 status changes came from the defect.
+
+The four status changes that stay are at the gateway of two edits of `checkout.fan-out`. `main`
+shows `queueing` at two levels below the ceiling of the gateway, where the gateway serves each
+request. The prototype shows `queueing` from the level where the ceiling binds.
+
+The third edit has another cause, and it stays. From 17.2× to 17.5× the prototype settles on a
+second state, at 7 of 121 levels in steps of 0.05×. `main` does not give that state. In it the
+scaler of `orders` has one more replica. `orders` then serves 6,254 rps and not 5,926 rps, and
+`edge` serves 14,805 rps and not 16,617 rps. No row of the event simulation tells which state is
+correct.
+
+The repair does not move the ceiling of the root of a retried tree. One node below the root gives
+that move. On the prototype `n1` has a wait of 104 ms in its p99 in the tree of 51, and of 134 ms
+in the tree of 251. The same component beside it has 0.1 ms, and `main` gives `n1` none. No row
+of the event simulation has a retried tree.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1830,7 +1878,8 @@ examined. The sign-off waits for the cause.
 - **The solve of the sweep that ends `unfinished`.** It has the ledger at 16 replicas at 4.25×,
   and its cause is not known.
 - **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
-  the harness. It waits for the cause of the served rate that falls in three edits of the sweep.
+  the harness. The served rate that falls in two edits of the sweep is repaired. The second state of the third
+  edit has no check, and the ceiling of the root of a retried tree has none.
 - **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
   figures when the prototype lands. The product owner decides if the cap stays.
 - ~~**The loops of the prototype.**~~ They have the form that the lint accepts.

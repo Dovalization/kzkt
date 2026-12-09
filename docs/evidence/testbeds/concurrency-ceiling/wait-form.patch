@@ -16,7 +16,7 @@ index 77dbd080..48580bcb 100644
 +import { normalCdf, normalQuantile, toMean, toSigma, TRACKS } from "./lognormal";
  import {
    closedPoolRps,
-   contendedShare,
+   contendedShareOfMean,
 @@ -175,8 +174,10 @@ export interface RoundWalk {
    downstream: Map<string, Downstream>;
    /** The wait in a full node for a thread beyond the mean hold, once per node. */
