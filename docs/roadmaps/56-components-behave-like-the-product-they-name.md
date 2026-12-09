@@ -2160,6 +2160,208 @@ caller back with a wait that is longer than the timeout of its call.
 - **The retried chain gets a row in the error table after the repair.** Below the limit the
   result of a seed is not stable, so the row is above it.
 
+### The wait of a full queue at a pool with no ceiling
+
+The repair of the storm has two parts. The first is `full-pool-wait.patch` in
+`docs/evidence/testbeds/concurrency-ceiling/`, and it applies on the prototype. It changes
+`walk.ts`, and one line of `ceiling.ts`.
+
+On the prototype, a pool below its limit has a wait for a thread. Where the arrivals reach the
+limit, the full branch of the walk gives the wait, and that branch needs a ceiling. So a node at
+its limit with no ceiling had no wait. With the patch, such a node has the wait of its full
+queue. That wait is the depth of the queue divided by the limit of the pool. A state that the
+ceiling search tries keeps the answer of the prototype, because the search examines that node
+next.
+
+The table gives the rate that `front` answers in `retried-pool.ts`, in rps.
+
+| Policy and share of the limit | `main` | Prototype            | With the patch | Event simulation |
+| ----------------------------- | ------ | -------------------- | -------------- | ---------------- |
+| 3 attempts, 94%               | 2,305  | 2,305                | 2,305          | 0                |
+| 3 attempts, 97%               | 2,378  | 651, `oscillating`   | 0              | 0                |
+| 3 attempts, 103%              | 2,432  | 2,434, `oscillating` | 0              | 0                |
+| Budget of 0.1, 97%            | 2,378  | 300, `oscillating`   | 0              | 0                |
+| 1 attempt, 97%                | 2,353  | 2,326                | 2,326          | 2,285            |
+| 1 attempt, 103%               | 0      | 0                    | 0              | 0                |
+
+With the patch, the board gives the storm from 95% of the limit, with 3 attempts and with the
+budget. The event simulation gives it from 94%, and from 88% in a part of the seeds. Each of the
+41 levels from 80% to 120% settles for the three policies, in 15 rounds at most. The lines with
+1 attempt do not change.
+
+The next table gives the instruments, against the prototype with no patch.
+
+| Check                                                | Result                       |
+| ---------------------------------------------------- | ---------------------------- |
+| Solves of the one-edit sweep that differ             | 4 of 18,144, in the p99 only |
+| Largest move of a p99 in those 4 solves              | 3.3%                         |
+| Solves of the sweep that do not settle               | 1, which is the same one     |
+| Served rates of the sweep that fall as traffic rises | 169, before and after        |
+| Largest move of a figure in the sign-off harness     | 0.0099%                      |
+| Designs of the harness where the first break moves   | 0                            |
+| Rounds of the 108 solves of the harness              | 449, and 445 before          |
+| Levels of `starter-levels.ts` that do not settle     | 0 of 14,400                  |
+| Solves of `scaler-chain-sweep.ts` that differ        | 0 of 11,103                  |
+| Tests of the suite that fail                         | 16, which are the same 16    |
+
+The patch does not change a node at its rate. With the word `rate`, `retried-pool.ts` gives the
+same lines on the prototype and with the patch.
+
+### A retried call into a node at its rate
+
+`retried-pool.ts` takes a third word. With `rate`, `mid` has 512 threads, so its rate of 3,000
+rps fills before its pool. The table gives the rate that `front` answers, in rps. The event
+simulation ran five seeds of 300 s at each level.
+
+| Policy and share of the rate | `main` | Prototype | Event simulation   |
+| ---------------------------- | ------ | --------- | ------------------ |
+| 3 attempts, 86%              | 2,580  | 2,580     | 2,580              |
+| 3 attempts, 90%              | 2,700  | 2,700     | 232, from 0 to 788 |
+| 3 attempts, 93%              | 2,743  | 2,733     | 0                  |
+| 3 attempts, 96%              | 2,743  | 2,733     | 0                  |
+| 3 attempts, 103%             | 0      | 0         | 0                  |
+| Budget of 0.1, 93%           | 2,743  | 2,733     | 2,121              |
+| Budget of 0.1, 96%           | 2,743  | 2,733     | 2,122              |
+| 1 attempt, 93%               | 2,723  | 2,720     | 2,753              |
+| 1 attempt, 96%               | 2,743  | 2,733     | 2,802              |
+| 1 attempt, 103%              | 2,743  | 2,733     | 2,300              |
+
+With 3 attempts, the event simulation is in the storm from 93% of the rate. After a stall of
+`mid` for 2 seconds, it is in the storm at 86% too. `main` and the prototype keep a state
+without the storm up to 99%, and they give the storm from 100%. With the budget, the two boards
+answer 29% more than the event simulation. With 1 attempt, they answer 1% to 2.5% less below
+the rate, and 19% more at 103%.
+
+So the defect of item 33 of `MODEL.md` §8 has a second form, and `main` has it too. The first
+patch does not repair it, because `mid` is at its rate and not at the limit of its pool.
+
+The second part of the repair is for this form. A ceiling on a step holds a caller back, and the
+wait that holds it is in the hold of the caller. The repair puts that wait on each call with a
+timeout from the caller to the node at the step. Then the timeout can fire on it. Two patches do
+this, and neither is ready. Each one applies on the prototype, and it has the change of the
+first patch in it.
+
+The table gives the rate that the entry answers, in rps. `retried-store.ts` is the chain of the
+next section.
+
+| Figure                                 | `step-wait-carried.patch`  | `step-wait-in-round.patch` | Event simulation |
+| -------------------------------------- | -------------------------- | -------------------------- | ---------------- |
+| Source of the wait                     | The round before           | A search in the same round |                  |
+| 3 attempts at 93% of the rate          | 0                          | 878                        | 0                |
+| Budget of 0.1 at 93% of the rate       | 1,984                      | 1,925                      | 2,121            |
+| 1 attempt at 103% of the rate          | 2,040                      | 1,973                      | 2,300            |
+| `retried-store.ts` at 3,900 rps        | `oscillating`              | 1,997                      | 3,416            |
+| `retried-store.ts` at 4,200 rps        | `oscillating`              | 0                          | 3,444            |
+| Solves of the scaler chain not settled | 96, and 5 on the prototype | Not run                    |                  |
+
+The first patch takes the wait from the round before, so the wait is one round behind the count
+of the attempts. `retried-store.ts` then does not settle from 3,650 rps. In
+`scaler-chain-sweep.ts`, 91 more solves do not settle, and each one has a timeout of 60 ms.
+
+The second patch finds the wait in the round. That wait is the least one where the pool of the
+caller lets through no more than the step serves. Each solve of `retried-store.ts` then settles,
+and the figures are wrong.
+
+Two causes are known. The first is the shed threshold of the board, which the next section
+shows. The second is that the two rates fall together as the wait grows. At waits of 38, 44 and
+50 ms, the pool lets through 3,842, 3,416 and 3,024 rps. The step serves 3,292, 2,924 and 2,394
+rps at those waits. So a small error in one rate moves the answer far.
+
+### A store at its rate that its callers cannot keep full
+
+`retried-store.ts` in `docs/evidence/testbeds/concurrency-ceiling/` is a chain with a fixed
+fleet. Two App Servers call one SQL store, with a timeout of 60 ms and 3 attempts. The store
+serves 4,000 rps, and the board sheds above 3,600 rps.
+
+The event simulation ran three seeds of 300 s at each level. One run starts empty. A second run
+of each seed stops the work of the store for 2 seconds, from second 100. The table reads the two
+runs from second 200. It gives the mean of the seeds in rps, with the least and the most.
+
+| Level     | Answered, from empty       | Offered to the store | Answered, after the stall  | Offered to the store |
+| --------- | -------------------------- | -------------------- | -------------------------- | -------------------- |
+| 3,700 rps | 3,694                      | 3,699                | 3,368, from 3,288 to 3,448 | 3,991                |
+| 3,800 rps | 3,796                      | 3,802                | 3,385, from 3,313 to 3,460 | 3,986                |
+| 3,900 rps | 3,416, from 3,392 to 3,454 | 3,986                | 3,345, from 3,242 to 3,398 | 3,983                |
+| 4,000 rps | 3,118, from 2,691 to 3,387 | 3,986                | 3,267, from 2,950 to 3,462 | 3,987                |
+| 4,200 rps | 3,444, from 3,435 to 3,456 | 3,986                | 3,277, from 3,020 to 3,440 | 3,983                |
+
+**This chain has no storm above its healthy level.** The store stays at its rate. A part of the
+calls goes past the timeout, and the App Servers answer the rates of the table. With each
+attempt at its timeout, a request would hold a thread of an App Server for 194 ms in a storm.
+The 256 threads would then send 3,957 attempts each second, which is 1% below the rate of the
+store. So the callers cannot keep the store full, and the storm does not hold.
+
+**That state is a second steady state below 3,900 rps.** After the stall, the chain keeps it at
+3,700 rps and at 3,800 rps. A run from an empty start stays healthy at those two levels.
+
+**The board gives that state already.** `main`, the prototype and the first patch give the same
+lines from 3,650 rps. The App Servers are `queueing` and they answer 3,592 rps, with 3,996 rps
+offered to the store. That answer is 4% to 15% above the event simulation. The p50 of the store
+is 6.9 ms on the board and 51.6 ms in the event simulation. The store of the board refuses each
+request above its shed threshold immediately, and the store of the event simulation has no shed
+threshold.
+
+At 3,600 rps, the solve ends `unfinished` on `main` and on the prototype. That level is the shed
+threshold of the store. On the prototype, the solve settles in 2 rounds at 3,590 rps, and in 27
+rounds at 3,610 rps.
+
+### The floor of a fleet that follows its caller
+
+`pnpm test` fails 16 tests on the prototype. The landing pass updates 15 of them. The other one
+came with the floor of the last half, and it is
+`gives no floor to a fleet that rose and fell only on the way to the step`. Its design is
+`checkout.fan-out` with the ledger at 4 replicas, at 15×. `main` gives the mailer 6 replicas
+there, and the prototype gives it 7.
+
+The cause is in the floor rule, and not in the wait for a thread. On the prototype, the pass
+that oscillates has a cycle of 8 rounds. The fleet of `orders` goes between 8 and 9 in it. The
+load of the mailer follows that fleet, across the step of the mailer at 2,100 rps. So the
+mailer rises and falls in the last half too, and the rule gives it a floor of 7. With `orders`
+at 9 replicas in the design, the solve settles in 9 rounds and the mailer has 6 replicas.
+
+The one-edit sweep does not record the replicas, so it did not show the floor. A copy of the
+sweep that records them finds 160 such solves of 18,144. They are `checkout.fan-out` with 2, 4,
+8 or 16 times the ledger, from 14.25×. In each one the mailer has 1 replica more than its load
+asks for. On `main`, only `orders` has a floor in those solves.
+
+`floor-callers-first.patch` is a repair, and it applies on the prototype with the first patch.
+Where two fleets or more rose and fell, a first pass gives a floor only to the first callers.
+Those are the fleets that no other such fleet sends load to. If that pass does not settle, the
+pass with each floor follows, which is the rule of today.
+
+| Check, against the prototype with the first patch | Result                                  |
+| ------------------------------------------------- | --------------------------------------- |
+| Solves of the sweep where a fleet differs         | 160, each one the mailer at 6 and not 7 |
+| Largest move of a figure in those solves          | 0.33%, on the mailer                    |
+| Solves of the sweep where a status moves          | 0                                       |
+| Solves of the sweep that do not settle            | 1, which is the same one                |
+| Rounds of the sweep                               | 98,660, before and after                |
+| Node-rungs of the sign-off harness that move      | 0                                       |
+| Solves of `scaler-chain-sweep.ts` that differ     | 0 of 11,103                             |
+| Tests of the suite that fail                      | 15, which the landing pass updates      |
+
+The patch applies on `main` too, and it moves no figure there. On `main` with the patch, 0 of
+the 18,144 solves of the sweep differ, and 0 of the 11,103 solves of `scaler-chain-sweep.ts`
+differ. No node-rung of the harness moves, and each test of the suite passes.
+
+### What the repair of the storm found
+
+- **The first patch repairs a retried call into a pool at its limit.** It moves 4 solves of the
+  sweep, in the p99 only, and each solve that settled settles. The product owner did not sign
+  it off.
+- **A retried call into a node at its rate is a second form of the defect.** `main` has it from
+  93% to 99% of the rate. Two patches for it were built, and neither is ready.
+- **The state above the healthy level is not the storm in each design.** Where the callers cannot
+  keep a store full, the store stays at its rate and a part of the calls fails. The board gives
+  that state already. No rule tells the board which of the two states a design has.
+- **No instrument can tell a correct second part from a wrong one.** The store of the board
+  sheds above 90% of its rate, and the store of the event simulation does not. A comparison
+  needs the same store on the two sides.
+- **The floor rule gives a floor to a fleet that follows its caller.** That is 1 replica too
+  many for the mailer in 160 solves of the sweep. `floor-callers-first.patch` removes it.
+- **The one-edit sweep does not record the replicas.** A move of a fleet with no move of a rate
+  or of a p99 does not show in it.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -2181,8 +2383,16 @@ caller back with a wait that is longer than the timeout of its call.
   of the third edit came from item 30 of `MODEL.md` §8, and the floor of the last half is on
   `main`. The root of a retried tree moves with a retry loop at a full pool, and
   `retried-pool.ts` measures that loop on a chain of three. There the prototype ends
-  `oscillating` near the limit of the pool. The board reports the storm above the level where
-  the healthy state ends, and that repair is not built.
+  `oscillating` near the limit of the pool, and `full-pool-wait.patch` repairs that. The
+  sign-off is for the prototype with that patch, and it is not asked yet.
+- **A retried call into a node at its rate.** `main` has the defect, and no repair is ready. The
+  work needs three things first. The first is the same store on the two sides of a comparison.
+  The second is a stall on each testbed. The third is a rule for the state that the board shows
+  where a design has two.
+- **The floor of a fleet that follows its caller.** `floor-callers-first.patch` removes it on the
+  prototype. The product owner decides if it lands with the prototype.
+- **The replicas in the one-edit sweep.** The sweep does not record them, so a floor that moves
+  no rate does not show in it.
 - ~~**A derived rate divides by the median.**~~ The rate takes the mean after the prototype
   lands. Item 34 of `MODEL.md` §8.
 - ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and
