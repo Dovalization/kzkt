@@ -26,6 +26,7 @@ export interface PoolLoad {
  * The most a thread pool serves, in requests a second, with all of its threads
  * held. The weight of `n` requests at the servers comes from the weight of
  * `n − 1`, and the sums are divided down when they grow too large to hold.
+ * One step for each thread: `solve()` bounds the thread count first, and no other caller does.
  */
 export const computeClosedNetworkRps = ({
   threadCount,

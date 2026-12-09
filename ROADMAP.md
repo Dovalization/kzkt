@@ -340,7 +340,12 @@ decomposition of phases 19 to 43.
      of 2026-12-09.
   4. The stop rule, the timeout behind a cache, and items 34 and 35. The two settings, the rule
      of the circuit breaker and the text of the meter come with them.
-  5. The time of a solve, with Phase 55. Each is about a large design.
+  5. The time of a solve, with Phase 55. Each is about a large design. The pool model of
+     item 26 takes one step for each thread (`closed-network.ts`). Since 2026-12-09 the solve
+     holds a thread count at 500,000, the widest concurrency slider, so a solve stays fast.
+     The bound hides the cost and does not remove it. A cut where every server is busy was
+     tried, and it still hung with a server count near 10¹². The candidate is the fluid limit,
+     which moves figures in that corner.
 
 - **Phase 69 — a design in a link, and two outages** (M). _(Agreed 2026-12-09. No record
   yet.)_ Steps 4 and 7 of Phase 62. A share link holds a design in the URL. Two starters each
