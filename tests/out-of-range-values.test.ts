@@ -136,6 +136,46 @@ const componentCases = (): Case[] =>
       );
   });
 
+/** The same fields on the nodes of a starter, where calls go downstream and the pool model runs. */
+const starterParamCases = (): Case[] =>
+  checkout.nodes.flatMap((target) =>
+    (COMPONENT_REGISTRY.get(target.component)?.params ?? [])
+      .filter((param) => param.kind === "number")
+      .flatMap((param) =>
+        OUT_OF_RANGE_VALUES.map((value) => ({
+          name: `node ${target.id} param ${param.key} = ${String(value)}`,
+          names: [param.key, param.label],
+          subjectId: target.id,
+          design: withNode(checkout, target.id, (node) => ({
+            ...node,
+            params: { ...node.params, [param.key]: value },
+          })),
+          workload: checkoutWorkload,
+        })),
+      ),
+  );
+
+/** Every number field of every node of a starter at 1e18 at once. */
+const everyFieldAtOnce = (): Case[] => [
+  {
+    name: "every number field of every node = 1e18",
+    names: ["Value outside its range"],
+    subjectId: checkout.nodes[0]?.id ?? "",
+    design: {
+      ...checkout,
+      nodes: checkout.nodes.map((node) => ({
+        ...node,
+        params: Object.fromEntries(
+          (COMPONENT_REGISTRY.get(node.component)?.params ?? [])
+            .filter((param) => param.kind === "number")
+            .map((param) => [param.key, 1e18]),
+        ),
+      })),
+    },
+    workload: checkoutWorkload,
+  },
+];
+
 const NODE_FIELDS: {
   field: string;
   label: string;
@@ -288,6 +328,8 @@ const workloadCases = (): Case[] =>
 
 describe.each([
   ["a component field", componentCases()],
+  ["a component field in a starter", starterParamCases()],
+  ["every field at once", everyFieldAtOnce()],
   ["a node setting", nodeCases()],
   ["an edge setting", edgeCases()],
   ["the workload", workloadCases()],

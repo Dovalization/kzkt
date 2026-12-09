@@ -1,7 +1,11 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { exp, pow } from "./correctly-rounded";
-import { computeShallowBuffer, computeShallowBufferWaitRatio } from "./finite-queue";
+import {
+  computeShallowBuffer,
+  computeShallowBufferWaitRatio,
+  MAX_QUEUEING_SERVERS,
+} from "./finite-queue";
 import { toMean, toSigma } from "./lognormal";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -974,11 +978,6 @@ export const serviceTimeVariability = (
  * answer is infinity and a chart cannot draw that.
  */
 const POISSON_ARRIVAL_VARIABILITY = 1;
-
-// The Erlang recursion takes one step per server, so an unbounded count hangs the solve. Past
-// this count the factor at MAX_UTILISATION_FOR_LATENCY is within 0.06% of 1, and the cap can only
-// overstate the wait.
-const MAX_QUEUEING_SERVERS = 10_000;
 
 export const parallelQueueingFactor = (
   parallelServers: number,

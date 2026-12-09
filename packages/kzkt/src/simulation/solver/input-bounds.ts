@@ -77,9 +77,25 @@ const withOptional = <T extends object, K extends keyof T>(
   return rest as T;
 };
 
+/**
+ * The widest thread pool any component's slider offers. The pool model takes one step for each
+ * thread, so a wider pool from a file is held here.
+ */
+const threadPoolBounds = (components: ReadonlyMap<string, ComponentDefinition>): NumericBounds => {
+  const widest = Math.max(
+    ...[...components.values()].flatMap((component) =>
+      component.params.flatMap((spec) =>
+        spec.kind === "number" && spec.affects?.includes("concurrency") ? [spec.max] : [],
+      ),
+    ),
+  );
+  return { min: -Infinity, max: widest, isWhole: false };
+};
+
 const boundNode = (
   node: NodeInstance,
   component: ComponentDefinition | undefined,
+  threadPool: NumericBounds,
   record: (field: string) => Note,
 ): NodeInstance => {
   const replicas = boundNumber(node.replicas, NON_NEGATIVE, 1, record("Replicas")) ?? 1;
@@ -91,8 +107,9 @@ const boundNode = (
           Object.entries(node.params).flatMap(
             ([key, value]): [string, string | number | boolean][] => {
               if (typeof value !== "number") return [[key, value]];
-              const label = component?.params.find((spec) => spec.key === key)?.label ?? key;
-              const used = boundNumber(value, UNBOUNDED, undefined, record(label));
+              const spec = component?.params.find((candidate) => candidate.key === key);
+              const bounds = spec?.affects?.includes("concurrency") ? threadPool : UNBOUNDED;
+              const used = boundNumber(value, bounds, undefined, record(spec?.label ?? key));
               return used === undefined ? [] : [[key, used]];
             },
           ),
@@ -229,8 +246,14 @@ export const boundSolveInput = (
       boundedValues.push({ subject, field, given, used });
     };
 
+  const threadPool = threadPoolBounds(components);
   const nodes = input.design.nodes.map((node) =>
-    boundNode(node, components.get(node.component), recorder({ kind: "node", id: node.id })),
+    boundNode(
+      node,
+      components.get(node.component),
+      threadPool,
+      recorder({ kind: "node", id: node.id }),
+    ),
   );
   const edges = input.design.edges.map((edge) =>
     boundEdge(edge, recorder({ kind: "edge", id: edge.id })),

@@ -1,5 +1,10 @@
 import type { ResolvedCapacity } from "./node";
 
+// The Erlang recursions take one step per server, so an unbounded count hangs the solve. At this
+// count the wait ratio at the highest load the latency reads, 0.985, is 6.5e-10, so the cap can
+// only overstate the wait, and by a negligible amount.
+export const MAX_QUEUEING_SERVERS = 100_000;
+
 /** The most places above the servers at which a full buffer refuses a share worth counting. */
 const MAX_SHALLOW_BUFFER_COUNT = 64;
 
@@ -18,7 +23,7 @@ export const computeShallowBuffer = (capacity: ResolvedCapacity): ShallowBuffer 
   if (capacity.concurrency <= 0 || capacity.parallelServers <= 0) return undefined;
   const serverCount = Math.max(
     1,
-    Math.min(capacity.concurrency, Math.round(capacity.parallelServers)),
+    Math.min(capacity.concurrency, Math.round(capacity.parallelServers), MAX_QUEUEING_SERVERS),
   );
   const bufferCount = capacity.concurrency + capacity.queueDepth - serverCount;
   return Number.isFinite(bufferCount) && bufferCount <= MAX_SHALLOW_BUFFER_COUNT
