@@ -1572,15 +1572,71 @@ measured value. At `a` the latency agrees. Its answered rate agrees too, at 1,03
 1,033 rps, but only because two errors cancel. The shed threshold takes 10%, and `a` gets the part
 of the store that `b` does not ask for.
 
+### Three closed forms of the wait in the p99
+
+`wait-form.patch` has three forms more: `tail`, `larger` and `spread`. Each gives the p50 what
+`ln2` gives it. Each reads the p99 from the p99 of the wait. That wait is 0 with the chance of a
+free thread, and else exponential. So its p99 is the mean wait, divided by the chance of a wait,
+times the logarithm of 100 times that chance.
+
+- `tail` adds the p99 of the wait to the p99 of the latency.
+- `larger` takes the larger of two sums. Each sum is the p99 of one part and the mean of the other
+  part.
+- `spread` adds the two means. It then adds the root of the sum of two squares, of what each p99
+  has above its mean.
+
+The rise of the p99 against the exponential event simulation, as in the section on the four forms:
+
+| Design                 | `mean` | `tail`  | `larger` | `spread` | `mixture` |
+| ---------------------- | ------ | ------- | -------- | -------- | --------- |
+| `held-threads` at 0.60 | +92%   | +654%   | +92%     | +227%    | +150%     |
+| `held-threads` at 0.70 | −1%    | +264%   | +9%      | +112%    | +79%      |
+| `held-threads` at 0.75 | −34%   | +143%   | +38%     | +67%     | +53%      |
+| `held-threads` at 0.80 | −63%   | +44%    | +17%     | +20%     | +18%      |
+| `pool-wait` at 0.70    | −34%   | +1,134% | −34%     | +114%    | +1%       |
+| `pool-wait` at 0.80    | −22%   | +747%   | −22%     | +155%    | +48%      |
+| `pool-wait` at 0.90    | −42%   | +293%   | −17%     | +104%    | +65%      |
+| `pool-wait` at 0.95    | −54%   | +157%   | +61%     | +82%     | +69%      |
+
+- **`tail` is out.** It is 44% to 1,134% high.
+- **`larger` is the nearest of the closed forms.** Where `mean` is 34% to 63% low near a limit,
+  `larger` is 17% to 61% high. It is low in three designs of `pool-wait`, by 5.3 ms or less. The
+  p99 of the wait is small there, and the form gives the figure of `mean`.
+- **`larger` and `spread` are on the two sides of `mixture` in each design.** `mixture` reads the
+  sum with no shorter form, and it is 1% to 150% high. So a part of the error is in the wait that
+  the board finds, and not in the form.
+
+`wait-form.ts` now also prints the two rows of the error table with such a wait. Those rows have
+the declared service times, and one seed:
+
+| Row and figure      | `mean` | `ln2` | `larger` | `spread` | `mixture` |
+| ------------------- | ------ | ----- | -------- | -------- | --------- |
+| `held-threads`, p50 | +90%   | +55%  | +55%     | +55%     | +58%      |
+| `held-threads`, p99 | −29%   | −29%  | +52%     | +56%     | +54%      |
+| `pool-wait`, p50    | +10%   | 0%    | 0%       | 0%       | +5%       |
+| `pool-wait`, p99    | +11%   | +11%  | +17%     | +43%     | +35%      |
+
+The work of those rows is log-normal, and the limit of the pool is 2% higher with that work. So
+the wait of the board is too long there before a form reads it. With `mean`, that error and the
+low p99 cancel in part.
+
+**A larger p99 stops the retried tree of 251 nodes.** The sign-off harness solves that tree at
+nine rungs. With `larger` and with `spread`, eight of the nine end `oscillating` after 64 rounds.
+With the prototype each one settles, in 10 to 13 rounds. With `ln2` each of the 108 solves
+settles, and the rounds go from 443 to 474. So the form of the p99 is not decided apart from the
+cost of the wait for a thread.
+
+The product owner agreed on 2026-12-08 that the p50 takes `ln2`. The patch of the prototype gets
+it with the form of the p99, which stays open.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
   stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
   share of the traffic for each segment. No candidate has a p99.
-- **The form of the wait below the limit.** The flow-equivalent server gives a mean. It adds that
-  mean to each quantile, so the p50 near a limit is high. Four forms are measured against the
-  exponential event simulation, and the product owner decides which form the prototype takes. The
-  p99 of the prototype near a limit is a part of that decision.
+- **The form of the wait in the p99.** The p50 takes `ln2`. The p99 of the prototype is low near
+  a limit. `larger` is the nearest closed form, and the retried tree of 251 nodes does not settle
+  with it. The cause of that comes first.
 - **The cost of the wait for a thread.** The retried trees take four times as many rounds. An α for
   each node is in the prototype and saves 14% of the rounds, which is not enough. A secant step
   saves 10% more, and the retried tree of 251 nodes still takes 2.4 times the rounds of `main`. No

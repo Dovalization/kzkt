@@ -1,6 +1,8 @@
+diff --git a/packages/kzkt/src/simulation/solver/node.ts b/packages/kzkt/src/simulation/solver/node.ts
+index 286c800c..d3be1afc 100644
 --- a/packages/kzkt/src/simulation/solver/node.ts
 +++ b/packages/kzkt/src/simulation/solver/node.ts
-@@ -921,16 +921,28 @@
+@@ -921,16 +921,28 @@ export const poolWaitBelowLimitMs = (
    callMs: number,
    arrivalRps: number,
    queueDepth: number,
@@ -33,7 +35,7 @@
    const NEGLIGIBLE = 1e-12;
    const TOO_LARGE = 1e250;
    let weight = 1;
-@@ -953,25 +965,30 @@
+@@ -953,25 +965,30 @@ export const poolWaitBelowLimitMs = (
      }
    }
    let served = arrivalRps;
@@ -66,9 +68,11 @@
  };
  
  /**
+diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
+index 1a624db9..013bbd0d 100644
 --- a/packages/kzkt/src/simulation/solver/walk.ts
 +++ b/packages/kzkt/src/simulation/solver/walk.ts
-@@ -12,13 +12,13 @@
+@@ -12,13 +12,13 @@ import {
    fanoutAmplifiedFailure,
    residualFailure,
  } from "./edge";
@@ -84,7 +88,7 @@
    poolWaitMs,
    scaledReplicas,
    shortRoom,
-@@ -174,6 +174,8 @@
+@@ -174,6 +174,8 @@ export interface RoundWalk {
    downstream: Map<string, Downstream>;
    /** The wait in a full node for a thread beyond the mean hold, once per node. */
    poolWaits: Map<string, number>;
@@ -93,7 +97,7 @@
    stepWaits: ReadonlyMap<string, number>;
  }
  
-@@ -627,25 +629,93 @@
+@@ -627,11 +629,99 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
    // still being walked. That re-entry reads no pool wait, as a cycle re-entry
    // reads no downstream term of this round.
    round.poolWaits.set(nodeId, 0);
@@ -117,9 +121,12 @@
 + * How the p50 and the p99 of a node read its wait for a thread. An experiment:
 + * `mean` adds the mean wait to each, and it is the prototype. `ln2` and
 + * `median` change the share of the mean that the p50 gets. `mixture` reads
-+ * both quantiles from the sum of the latency and the wait.
++ * both quantiles from the sum of the latency and the wait. `tail`, `larger`
++ * and `spread` give the p50 what `ln2` gives it, and each reads the p99 from
++ * the p99 of the wait in a closed form.
 + */
 +const WAIT_FORM = process.env.KZKT_WAIT_FORM ?? "mean";
++const IS_CLOSED_P99_FORM = ["tail", "larger", "spread"].includes(WAIT_FORM);
 +const NO_THREAD_WAIT = { waitMs: 0, waitChance: 0 };
 +
 +/** The median of a wait that is 0 with the chance `1 − waitChance` and exponential else, over its mean. */
@@ -127,15 +134,36 @@
 +  waitChance > 0.5 ? Math.log(2 * waitChance) / waitChance : 0;
 +
 +const p50ShareOfWait = (waitChance: number): number => {
-+  if (WAIT_FORM === "ln2") return Math.LN2;
++  if (WAIT_FORM === "ln2" || IS_CLOSED_P99_FORM) return Math.LN2;
 +  if (WAIT_FORM === "median") return medianShareOfWait(waitChance);
 +  return WAIT_FORM === "mixture" ? 0 : 1;
- };
- 
++};
++
++/**
++ * The p99 of a wait that is 0 with the chance `1 − waitChance` and exponential
++ * else, and never less than its mean.
++ */
++const p99OfWait = (waitMs: number, waitChance: number): number =>
++  waitChance > 0.01 ? Math.max(waitMs, (waitMs / waitChance) * Math.log(100 * waitChance)) : waitMs;
++
++/**
++ * The p99 of a latency plus a wait, in a closed form. `tail` adds the p99 of
++ * the wait. `larger` takes the larger of two sums: the p99 of one part with
++ * the mean of the other. `spread` adds the two means, and the root of the sum
++ * of the squares of what each p99 has above its mean.
++ */
++const p99WithWait = (p50: number, p99: number, waitMs: number, waitChance: number): number => {
++  const waitP99 = p99OfWait(waitMs, waitChance);
++  if (WAIT_FORM === "tail") return p99 + waitP99;
++  const mean = toMean(p50, p99);
++  if (WAIT_FORM === "larger") return Math.max(p99 + waitMs, mean + waitP99);
++  return mean + waitMs + Math.hypot(p99 - mean, waitP99 - waitMs);
++};
++
 +const MIXTURE_STRATA = 400;
 +const MIXTURE_HALVINGS = 50;
 +
- /**
++/**
 + * A quantile of a latency plus a wait. The latency is a log-normal through
 + * `p50` and `p99`. The wait is 0 with the chance `1 − waitChance`, and else
 + * exponential with the mean `waitersMeanMs`. Found by halving, with the
@@ -171,10 +199,10 @@
 +    else bracket.high = middle;
 +  });
 +  return (bracket.low + bracket.high) / 2;
-+};
-+
-+/**
-  * The wait for a thread in a pool that is not full, from its closed network:
+ };
+ 
+ /**
+@@ -639,13 +729,17 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
   * the closed network's whole wait, less the wait for a server that the
   * congestion factor already charges to the node's own work.
   */
@@ -196,7 +224,7 @@
      station.threads,
      station.servers,
      station.stationMs,
-@@ -653,7 +723,7 @@
+@@ -653,7 +747,7 @@ const openThreadWaitMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerm
      totalRateAt(round.served, nodeId) / replicas,
      resolved.queueDepth,
    );
@@ -205,7 +233,7 @@
  };
  
  /**
-@@ -682,6 +752,7 @@
+@@ -682,6 +776,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
    nodeTerms: new Map<string, NodeRoundTerms>(),
    downstream: new Map<string, Downstream>(),
    poolWaits: new Map<string, number>(),
@@ -213,7 +241,7 @@
    stepWaits: state.stepWaits ?? NO_STEP_WAITS,
  });
  
-@@ -786,8 +857,13 @@
+@@ -786,8 +881,14 @@ function walkNode(
    const serviceP50 = serviceTime?.p50 ?? 0;
    const poolWait = nodePoolWait(round, nodeId, terms);
    const threadWait = isFull ? 0 : poolWait;
@@ -221,21 +249,30 @@
 -  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait) + threadWait;
 +  const waitChance = isFull ? 0 : (round.threadWaitChances.get(nodeId) ?? 0);
 +  const isMixture = WAIT_FORM === "mixture" && threadWait > 0 && waitChance > 0;
++  const isClosedP99 = IS_CLOSED_P99_FORM && threadWait > 0;
 +  const nodeP99 =
-+    nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait) + (isMixture ? 0 : threadWait);
-+  const nodeP50 =
-+    nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait) +
-+    threadWait * p50ShareOfWait(waitChance);
++    nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait) +
++    (isMixture || isClosedP99 ? 0 : threadWait);
++  const waitInP50 = threadWait * p50ShareOfWait(waitChance);
++  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait) + waitInP50;
  
    if (visiting.has(nodeId)) {
      // The guard still stops the recursion — walking on would not terminate —
-@@ -822,8 +898,25 @@
+@@ -822,8 +923,33 @@ function walkNode(
      segmentId,
      seen,
    );
 -  const latencyMs = nodeP99 + downstreamMs;
 -  const latencyP50Ms = nodeP50 + downstreamP50Ms;
 +  const waitersMeanMs = isMixture ? threadWait / waitChance : 0;
++  const closedP99 = isClosedP99
++    ? p99WithWait(
++        nodeP50 - waitInP50 + downstreamP50Ms,
++        nodeP99 + downstreamMs,
++        threadWait,
++        waitChance,
++      )
++    : nodeP99 + downstreamMs;
 +  const latencyMs = isMixture
 +    ? quantileWithWait(
 +        nodeP50 + downstreamP50Ms,
@@ -244,7 +281,7 @@
 +        waitersMeanMs,
 +        0.99,
 +      )
-+    : nodeP99 + downstreamMs;
++    : closedP99;
 +  const latencyP50Ms = isMixture
 +    ? quantileWithWait(
 +        nodeP50 + downstreamP50Ms,
@@ -257,7 +294,7 @@
  
    const residuals = children.map(({ edge, reach, edgeFailure }) => {
      if (reach <= 0) return 0;
-@@ -997,6 +1090,8 @@
+@@ -997,6 +1123,8 @@ export function resolveRoundFactsAfterChange(
      if (terms) round.nodeTerms.set(nodeId, terms);
      const poolWait = walked.poolWaits.get(nodeId);
      if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
