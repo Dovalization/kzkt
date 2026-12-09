@@ -40,8 +40,8 @@ export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
       <div className="flex max-w-2xl flex-col gap-3">
         <h1 className="text-2xl font-medium">Something went wrong</h1>
         <p className="leading-relaxed text-muted-foreground">
-          The app ran into an error. If you were editing a design, the last value you changed is the
-          most likely cause. The details below help if you report the problem.
+          The app ran into an error. If you were editing a design, the last value you changed is
+          most likely the cause. The details below help if you report the problem.
         </p>
       </div>
 
