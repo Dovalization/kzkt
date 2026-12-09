@@ -387,6 +387,21 @@ export const REGIMES: readonly Regime[] = [
     ...poolRun,
   },
   {
+    name: "short-queue-over",
+    subject: "limits",
+    about:
+      "a calls a store with 4 servers, 36 threads and no queue, at 150% of the rate of the store. The store refuses, and a has threads to spare.",
+    services: [
+      service("a", [call("b")]),
+      service("b", [], {
+        component: NO_QUEUE_COMPONENT_ID,
+        params: { ...fourServers, concurrency: 36 },
+      }),
+    ],
+    rps: 200,
+    ...poolRun,
+  },
+  {
     name: "held-threads",
     subject: "limits",
     about:

@@ -2427,6 +2427,84 @@ a service by 0.9% at most.
 So the candidate for the sign-off is the prototype with four patches. The fourth is
 `fractional-servers.patch`.
 
+### What the product owner decided on the candidate and its instruments
+
+The product owner decided four things on 2026-12-09, after the section above.
+
+- **The candidate lands after a row with a short queue.** The row is a caller in front of a store
+  with little room, above the rate of the store. The next section has it.
+- **The event simulation keeps a whole number of servers.** A new design with few servers takes a
+  rate that gives it 1, 2 or 4 servers.
+- **Four additions to the instruments.** The one-edit sweep gets the edits "rate ÷10" and "queue
+  32", and its dump gets the replicas of each fleet. The error table gets two rows: a fleet whose
+  threads equal its servers, and a node with 1 to 4 servers. The retried tree gets a testbed in
+  the event simulation.
+- **"Max depth" becomes a setting after the prototype lands.** It comes before the work on a
+  retried call into a node at its rate.
+
+### A caller of a full store with little room
+
+`short-queue-store.ts` is the probe for that row. `a` is an App Server, and it calls `b`. `b` has
+4 servers at a mean of 30 ms and no queue. Its threads above the servers are the places where a
+request waits for a server. The room of `b` is less than the threads of `a`, so `b` fills first
+and `a` has threads to spare.
+
+Each cell has four figures, at `a`: the event simulation, `main`, the candidate, and the
+candidate with the patch of this section. The event simulation is the mean of five seeds of
+900 s. `b` has 32 places above its servers.
+
+| Share of the rate of `b` | Errors, in percent        | p50, in ms              | p99, in ms              |
+| ------------------------ | ------------------------- | ----------------------- | ----------------------- |
+| 75%                      | 0.0 / 0.0 / 0.0 / 0.0     | 49 / 38 / 51 / 51       | 144 / 139 / 186 / 186   |
+| 90%                      | 0.1 / 0.0 / 0.3 / 0.3     | 70 / 38 / 82 / 82       | 245 / 139 / 300 / 300   |
+| 100%                     | 1.9 / 0.0 / 2.8 / 2.8     | 155 / 278 / 518 / 278   | 319 / 379 / 619 / 379   |
+| 120%                     | 16.6 / 16.7 / 16.7 / 16.7 | 258 / 278 / 518 / 278   | 355 / 379 / 619 / 379   |
+| 150%                     | 33.3 / 33.3 / 33.3 / 33.3 | 270 / 278 / 518 / 278   | 364 / 379 / 619 / 379   |
+| 200%                     | 50.0 / 50.0 / 50.0 / 50.0 | 275 / 278 / 2,595 / 278 | 367 / 379 / 2,695 / 379 |
+
+The same store with 4 places gives the same result at a smaller size. From the rate of `b`, the
+p50 is 52 to 65 ms in the event simulation. It is 68 ms on `main` and 98 ms on the candidate.
+
+- **From the rate of the store, the candidate gave two times the wait.** A full node with little
+  room counted its threads above the servers two times. They were places that drain, and they
+  were the wait for a thread too. `main` counts them one time.
+- **At 200%, the candidate filled the threads of the caller.** The hold of `a` was two times too
+  long on the board, so its pool came to its limit. In the event simulation `a` has threads to
+  spare.
+- **Below the rate, the candidate is nearer than `main`.** With 4 places, the event simulation
+  refuses 3.1% at 75% and 7.3% at 90%. `main` refuses nothing there, and the candidate refuses
+  4.6% and 9.7%. With 32 places at 90%, the p99 of `main` is 43% low, and the p99 of the
+  candidate is 22% high.
+- **At the rate of the store, the two boards give a full room.** The event simulation has a p50
+  of 155 ms there, because its room is half full.
+
+`short-room-full-wait.patch` repairs the wait. At a full node, only the queue drains, and the
+wait for a thread counts the threads. Below a full node, each place above the servers stays in
+the cap of the wait, which item 25 of `MODEL.md` §8 needs. The patch applies on the prototype with
+the four other patches. It adds two tests, and each test fails with no patch.
+
+`full-target.ts`, the testbed of item 26, shows the same defect. At 225 rps the caller refuses
+2.0% at its own door on `main`, 11.2% on the candidate, and 2.0% with the patch. The event
+simulation refuses nothing there. The checks of the candidate did not run that testbed.
+
+| Check, against the prototype with the four other patches       | Result                    |
+| -------------------------------------------------------------- | ------------------------- |
+| Solves of the sweep where a figure moves                       | 0 of 18,144               |
+| Levels of `starter-levels.ts` that do not settle               | 0 of 14,400               |
+| Board figures of the error table that move                     | 0                         |
+| Lines of `retried-pool.ts` that differ, for the three policies | 0                         |
+| Lines of `low-rate-gateway.ts` that differ from `main`         | 0 of 40                   |
+| Tests of the suite that fail                                   | 12, the same tests        |
+| p50 and p99 of the new row `short-queue-over`                  | +3% and +5%, as on `main` |
+
+No design of those checks has a full node with little room, so only the probe and the new row
+show the patch. `short-queue-over` is the probe at 150% with 32 places, and `MODEL.md` §9.2 has
+its row. Without the patch, the candidate gives +92% and +71% on that row.
+
+So the candidate for the sign-off is the prototype with five patches. The fifth is
+`short-room-full-wait.patch`. Item 26 stays on `main` and on the candidate: in `full-target.ts`
+the two boards give a p50 of 576 ms where the event simulation has 268 ms.
+
 ### What the repair of the storm found
 
 - **The first patch repairs a retried call into a pool at its limit.** It moves 4 solves of the
@@ -2482,9 +2560,13 @@ So the candidate for the sign-off is the prototype with four patches. The fourth
 - ~~**A limit of the pool below the rate of the node.**~~ `fractional-servers.patch` gives the
   pool the servers of the node with no rounding. The product owner decides if it lands with the
   prototype.
-- **The servers of the event simulation.** It gives each service a whole number of servers. A
-  node with a few servers and a part of one then has a different rate there. No row of the error
-  table has such a node.
+- ~~**The servers of the event simulation.**~~ It gives each service a whole number of servers.
+  The product owner decided on 2026-12-09 that it stays, and a design with few servers takes a
+  rate that gives a whole number.
+- ~~**The wait of a full node with little room.**~~ `short-room-full-wait.patch` counts each place
+  above the servers one time. The product owner decides if it lands with the prototype.
+- **The instruments that are approved and not built.** They are the two edits and the replicas in
+  the one-edit sweep, two rows of the error table, and the testbed of the retried tree.
 - ~~**A derived rate divides by the median.**~~ The rate takes the mean after the prototype
   lands. Item 34 of `MODEL.md` §8.
 - ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and

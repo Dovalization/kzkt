@@ -1037,6 +1037,7 @@ a fan-out below 1, and one writes it as a share (T1).
 | `narrow-pool`                  | 4 servers and 4 threads, at 75% of the rate (item 24 of §8)                |      −5% |  +4.58 | +15348% | +4171% |
 | `narrow-pool-12`               | The same with 12 threads, at 90%                                           |      −1% |   0.00 |    +27% |   −11% |
 | `short-queue`                  | 4 servers, 8 threads and no queue, at 90% (item 25 of §8)                  |      +8% |  −7.30 |    −28% |   −14% |
+| `short-queue-over`             | A caller of 4 servers, 36 threads and no queue, at 150% of their rate      |       0% |  +0.02 |     +3% |    +5% |
 | `held-threads`                 | 4 servers and 10 threads, then a call of 52 ms, at 80% (item 24 of §8)     |      −5% |  +4.92 |  +4027% |  +825% |
 | `held-threads-over`            | The same, at 90%: the threads are too few                                  |     −11% | +10.61 |    +15% |   +12% |
 | `pool-wait`                    | 15 threads and more servers, at 90% of the threads (item 28 of §8)         |       0% |  +0.01 |    −25% |    −1% |
@@ -1096,6 +1097,11 @@ or few threads.
 Each of the six runs for 900 s. Near the rate, the p99 of a run of 120 s changes by 20% from seed
 to seed. `thread-sweep.ts` and `held-threads.ts` in `docs/evidence/testbeds/concurrency-ceiling/`
 print the mean of five seeds for each design.
+
+`short-queue-over` puts a caller in front of a store with 4 servers, 36 threads and no queue. At
+150% of its rate, the store refuses a third of the calls, and the caller has threads to spare.
+The board agrees with the event simulation there. The design runs for 900 s too, and
+`short-queue-store.ts` in the same folder prints it at six levels.
 
 The `shared-store` rows check the shared wait of Phase 56. Two callers with thread pools call one
 store, and the store has one queue. So a call from each caller waits the same time there. The
