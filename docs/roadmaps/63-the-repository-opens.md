@@ -49,7 +49,13 @@ most.
 0. **The history.** The files have no name of another project since `3d8ba6f1`. The history
    still has such names. From 2026-09-02, 25 commits hold one in a file, and 4 hold one in the
    message. Some documents of that time are not in the files now. `git filter-repo` removes
-   those documents and replaces each name, in each file and in each message. Three commits changed only those documents, and they go. Each other commit stays, with its author and its dates, and more than 500 commits get a new id. The tool also gives each id in a message its new value. A script then gives each id in the docs its new value, from the map that the tool writes. A rehearsal on a copy ran on 2026-12-09. It left no name in any file, message or path, and the same final tree. Each of the 168 ids in the docs resolves. The real run is the last change before the secret scan. The new history goes to
+   those documents and replaces each name, in each file and in each message. Three commits changed
+   only those documents, and they go. Each other commit stays, with its author and its dates, and
+   more than 500 commits get a new id. The tool also gives each id in a message its new value. A
+   script then gives each id in the docs its new value, from the map that the tool writes. A
+   rehearsal on a copy ran on 2026-12-09. It left no name in any file, message or path, and the same
+   final tree. Each of the 168 ids in the docs resolves. The real run is the last change before the
+   secret scan. The new history goes to
    a new repository on GitHub, and the old repository stays private. GitHub keeps a commit that
    no branch reaches, and a pull request can still show it. _(Added 2026-12-09.)_
 1. **The secret scan.** Scan each commit in the history with gitleaks or trufflehog. Only

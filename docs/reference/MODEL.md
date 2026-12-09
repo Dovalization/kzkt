@@ -24,7 +24,13 @@ choice changes, in the same commit; a model document that lags the solver is wor
 registry lookup of its own (invariant 1). In order:
 
 0. **Bound the input** — `input-bounds.ts` _(2026-12-09)_. A value that is not a finite number
-   falls back to its default. Fan-out is held between 0 and 1,000,000. Attempts are held between 1 and 50, as a whole number. Replicas, share and network time are held at 0 or more. An open fraction is held between 0 and 1. A param that sets threads is held at or below the widest concurrency slider of any component, 500,000 today. The pool model takes one step for each thread, so the bound is for the time of a solve. A wider value is not wrong, and a measured one above the bound gets the finding. `EDGE_BOUNDS` in `design/edge-bounds.ts` is the table the inspector also clamps to.
+   falls back to its default. Fan-out is held between 0 and 1,000,000. Attempts are held between 1
+   and 50, as a whole number. Replicas, share and network time are held at 0 or more. An open
+   fraction is held between 0 and 1. A param that sets threads is held at or below the widest
+   concurrency slider of any component, 500,000 today. The pool model takes one step for each
+   thread, so the bound is for the time of a solve. A wider value is not wrong, and a measured one
+   above the bound gets the finding. `EDGE_BOUNDS` in `design/edge-bounds.ts` is the table the
+   inspector also clamps to.
    Each value that the solve reads differently gives the finding `solve.value-out-of-range`, with
    the value given and the value used. A design with no such value is not changed.
    `tests/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
