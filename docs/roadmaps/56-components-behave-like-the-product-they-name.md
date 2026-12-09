@@ -2142,10 +2142,23 @@ state with fewer answers. The prototype ends `oscillating` from 95% to 99% with 
   measures that.
 
 The product owner decides what the board reports above the level where the healthy state ends.
-One answer is the state without the storm, which §1.7 chose. Then the wait for a thread cannot
-fire the timeout of a call, and the level stays at the limit. The other answer is the storm, as
-the event simulation gives. Then a ceiling cannot hold a caller back with a wait that is longer
-than the timeout of its call.
+The next section has the decision. One answer is the state without the storm, which §1.7 chose.
+Then the wait for a thread cannot fire the timeout of a call, and the level stays at the limit.
+The other answer is the storm, as the event simulation gives. Then a ceiling cannot hold a
+caller back with a wait that is longer than the timeout of its call.
+
+### What the product owner decided on 2026-12-09
+
+- **The board reports the storm above the level where the healthy state ends.** A ceiling does
+  not hold a caller back with a wait that is longer than the timeout of its call. That reverses
+  a choice of `MODEL.md` §1.7 for such a call. The repair is a prototype first, on the prototype
+  of the pool limit. The sweep, the harness and the chain come before a sign-off.
+- **`MODEL.md` §8 has the finding now**, as item 33.
+- **A derived rate takes the mean.** The change comes after the prototype lands, as a number
+  move with a sign-off of its own. Item 34 of §8 records the observation now.
+- **The cap of 1,024 threads stays.** `MODEL.md` gets the bound when the prototype lands.
+- **The retried chain gets a row in the error table after the repair.** Below the limit the
+  result of a seed is not stable, so the row is above it.
 
 ### What is still open
 
@@ -2168,12 +2181,12 @@ than the timeout of its call.
   of the third edit came from item 30 of `MODEL.md` §8, and the floor of the last half is on
   `main`. The root of a retried tree moves with a retry loop at a full pool, and
   `retried-pool.ts` measures that loop on a chain of three. There the prototype ends
-  `oscillating` near the limit of the pool. The product owner decides what the board reports
-  above the level where the healthy state ends.
-- **A derived rate divides by the median.** It is on `main`. A store with a wide measured pair is
-  `queueing` from 55% of its rate, where its latency does not change. The product owner decides.
-- **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
-  figures when the prototype lands. The product owner decides if the cap stays.
+  `oscillating` near the limit of the pool. The board reports the storm above the level where
+  the healthy state ends, and that repair is not built.
+- ~~**A derived rate divides by the median.**~~ The rate takes the mean after the prototype
+  lands. Item 34 of `MODEL.md` §8.
+- ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and
+  `MODEL.md` gets the figures when the prototype lands.
 - ~~**The loops of the prototype.**~~ They have the form that the lint accepts.
 - **The split of two files.** With the prototype, `node.ts` has 1,188 lines and `walk.ts` has
   1,125, and the budget is 1,000. Two functions take four numbers or more, which the house style
