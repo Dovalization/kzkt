@@ -199,8 +199,10 @@ const latencyHasSettled = (
  * Damping state, threaded through the recursion so detection history and the
  * current factor ride along without growing `settle`'s parameter list.
  *
- * `alpha` starts at 1 (no damping) and only ever ratchets down. Every
- * feedback signal in this model is a function of node totals and every stage
+ * Each node has its own α. It starts at 1 (no damping), halves on a round
+ * where that node flips, and doubles back after a calm round. A node that
+ * never flips takes the undamped value exactly, so a flip at one end of a
+ * large design no longer slows the rest of it. Every feedback signal in this model is a function of node totals and every stage
  * is non-decreasing, so started from the minimum state a design that never
  * oscillates reaches a non-decreasing, convergent sequence on its own —
  * damping exists for the non-monotonicity this model was built with:
@@ -211,13 +213,11 @@ const latencyHasSettled = (
  * It is no longer the only one. Autoscaling (`capacityAt`) makes
  * `effectiveRps` a `ceil` step in offered load, so shedding and the walk's ρ
  * are sawtooth in it — negative feedback with a discontinuity, which does not
- * guarantee a fixed point exists. Fifteen hundred solves across two
- * adversarial shapes all settled within eleven iterations, so it is a
- * suspected gap rather than a reproduced one
- * (scope-simulation-audit P3).
+ * guarantee a fixed point exists. `MODEL.md` §8 item 30 is a design with none,
+ * and `settleInPasses` is what the solve does there.
  */
 interface SettleState {
-  readonly alpha: number;
+  readonly alphaByNode: ReadonlyMap<string, number>;
   readonly previousDelta: ReadonlyMap<string, SegmentRates> | undefined;
   /**
    * The last round's walked answer, which the next round's cycle re-entries
@@ -238,8 +238,8 @@ interface SettleState {
    * settling" would understate a cycle that never ends.
    */
   readonly loadSettledLastRound: boolean;
-  /** Rounds in a row with no sign flip, toward the next time the damping eases. */
-  readonly calmRounds: number;
+  /** Each node's rounds in a row with no sign flip, toward the next time its damping eases. */
+  readonly calmRoundsByNode: ReadonlyMap<string, number>;
   /** Whether any round flipped, which is what the cap reads as oscillation. */
   readonly hasOscillated: boolean;
   /** The roots of the last round's ceiling searches, where this round's searches start. */
@@ -251,11 +251,11 @@ interface SettleState {
 }
 
 const INITIAL_SETTLE_STATE: SettleState = {
-  alpha: 1,
+  alphaByNode: new Map(),
   previousDelta: undefined,
   previousFacts: undefined,
   loadSettledLastRound: false,
-  calmRounds: 0,
+  calmRoundsByNode: new Map(),
   hasOscillated: false,
   previousCeilingSearchRoots: new Map(),
   replicaHistory: [],
@@ -298,6 +298,41 @@ const straddledFloors = (history: readonly ReadonlyMap<string, number>[]): Map<s
   );
 
 /**
+ * The floors of `floors` on the fleets that no other fleet of `floors` sends
+ * load to. A fleet below such a fleet rises and falls with it, and it can need
+ * no floor of its own. Two fleets that send load to each other keep both.
+ */
+const buildFirstCallerFloors = (
+  designIndex: DesignIndex,
+  floors: ReadonlyMap<string, number>,
+): Map<string, number> => {
+  const reach = (nodeId: string, reached: Set<string>): Set<string> => {
+    designIndex.edges
+      .filter((edge) => edge.from.node === nodeId && !reached.has(edge.to.node))
+      .forEach((edge) => {
+        reached.add(edge.to.node);
+        reach(edge.to.node, reached);
+      });
+    return reached;
+  };
+  const reachedByNode = new Map(
+    [...floors.keys()].map((nodeId) => [nodeId, reach(nodeId, new Set<string>())] as const),
+  );
+
+  return new Map(
+    [...floors].filter(
+      ([nodeId]) =>
+        ![...floors.keys()].some(
+          (callerId) =>
+            callerId !== nodeId &&
+            reachedByNode.get(callerId)?.has(nodeId) === true &&
+            reachedByNode.get(nodeId)?.has(callerId) !== true,
+        ),
+    ),
+  );
+};
+
+/**
  * The design index with a floor of replicas on each node in `floors`.
  *
  * A scaler that adds a replica can lower its own load, because the larger fleet
@@ -338,8 +373,15 @@ export const isOscillating = (
   previous: ReadonlyMap<string, SegmentRates> | undefined,
   current: ReadonlyMap<string, SegmentRates>,
   offered?: ReadonlyMap<string, SegmentRates>,
-): boolean => {
-  if (previous === undefined) return false;
+): boolean => buildFlippedNodeIds(previous, current, offered).size > 0;
+
+/** The nodes with a sign flip in any segment, by the test of `isOscillating`. */
+const buildFlippedNodeIds = (
+  previous: ReadonlyMap<string, SegmentRates> | undefined,
+  current: ReadonlyMap<string, SegmentRates>,
+  offered?: ReadonlyMap<string, SegmentRates>,
+): Set<string> => {
+  if (previous === undefined) return new Set();
   const relativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
     offered === undefined
       ? Infinity
@@ -352,16 +394,20 @@ export const isOscillating = (
   );
   const counts = Math.max(RELATIVE_CONVERGENCE_EPSILON, FLIP_SHARE * largest);
 
-  return [...current].some(([nodeId, deltas]) =>
-    [...deltas].some(([segmentId, delta]) => {
-      const previousValue = previous.get(nodeId)?.get(segmentId) ?? 0;
-      return (
-        relativeDelta(nodeId, segmentId, delta) >= counts &&
-        previousValue !== 0 &&
-        delta !== 0 &&
-        Math.sign(delta) !== Math.sign(previousValue)
-      );
-    }),
+  return new Set(
+    [...current]
+      .filter(([nodeId, deltas]) =>
+        [...deltas].some(([segmentId, delta]) => {
+          const previousValue = previous.get(nodeId)?.get(segmentId) ?? 0;
+          return (
+            relativeDelta(nodeId, segmentId, delta) >= counts &&
+            previousValue !== 0 &&
+            delta !== 0 &&
+            Math.sign(delta) !== Math.sign(previousValue)
+          );
+        }),
+      )
+      .map(([nodeId]) => nodeId),
   );
 };
 
@@ -416,26 +462,29 @@ const toUndampedDelta = (
   );
 
 /**
- * `offered + α(F(offered) − offered)`, elementwise over every node and segment.
+ * `offered + α(F(offered) − offered)`, elementwise over every segment, with each
+ * node's own α.
  *
- * The `α === 1` fast path in `settle` below — using `undamped` directly rather
- * than routing it through this arithmetic — is load-bearing, not a style
- * choice: `before + 1×(after−before)` is not always bit-identical to `after`
- * in floating point, so without that branch a design that never oscillates
- * could still drift in its last digit from the damping algebra alone,
- * breaking parity silently.
+ * A node at `α === 1` takes `undamped` directly rather than through this
+ * arithmetic, and that is load-bearing, not a style choice:
+ * `before + 1×(after−before)` is not always bit-identical to `after` in
+ * floating point, so without that branch a node that never oscillates could
+ * still drift in its last digit from the damping algebra alone, breaking
+ * parity silently.
  */
 const applyDamping = (
   offered: ReadonlyMap<string, SegmentRates>,
   undamped: ReadonlyMap<string, SegmentRates>,
-  alpha: number,
+  alphaByNode: ReadonlyMap<string, number>,
   nodeIds: readonly string[],
   segmentIds: readonly string[],
 ): Map<string, SegmentRates> =>
   new Map(
     nodeIds.map((nodeId) => {
+      const alpha = alphaByNode.get(nodeId) ?? 1;
       const before = offered.get(nodeId) ?? new Map<string, number>();
       const after = undamped.get(nodeId) ?? new Map<string, number>();
+      if (alpha === 1) return [nodeId, after] as const;
       const damped: SegmentRates = new Map(
         segmentIds.map((segmentId) => {
           const beforeValue = before.get(segmentId) ?? 0;
@@ -605,6 +654,8 @@ export interface Flow extends Settled {
   failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
   /** Every node the walk found on a synchronous cycle, settled or not. */
   cycleNodeIds: readonly string[];
+  /** The nodes with no ceiling whose pool is at its limit at the settled load. */
+  fullPoolNodeIds: readonly string[];
 }
 
 /**
@@ -681,11 +732,27 @@ const settle = (
     state.previousCeilingSearchRoots,
   );
   const undampedDelta = toUndampedDelta(offered, undamped, nodeIds);
-  const wasOscillating = isOscillating(state.previousDelta, undampedDelta, offered);
-  const alpha = nextAlpha(state.alpha, wasOscillating, state.calmRounds);
-  const calmRounds =
-    wasOscillating || state.calmRounds >= CALM_ROUNDS_TO_EASE ? 0 : state.calmRounds + 1;
-  const next = alpha === 1 ? undamped : applyDamping(offered, undamped, alpha, nodeIds, segmentIds);
+  const flipped = buildFlippedNodeIds(state.previousDelta, undampedDelta, offered);
+  const alphaByNode = new Map(
+    nodeIds.map((nodeId) => [
+      nodeId,
+      nextAlpha(
+        state.alphaByNode.get(nodeId) ?? 1,
+        flipped.has(nodeId),
+        state.calmRoundsByNode.get(nodeId) ?? 0,
+      ),
+    ]),
+  );
+  const calmRoundsByNode = new Map(
+    nodeIds.map((nodeId) => {
+      const calmRounds = state.calmRoundsByNode.get(nodeId) ?? 0;
+      return [
+        nodeId,
+        flipped.has(nodeId) || calmRounds >= CALM_ROUNDS_TO_EASE ? 0 : calmRounds + 1,
+      ];
+    }),
+  );
+  const next = applyDamping(offered, undamped, alphaByNode, nodeIds, segmentIds);
 
   // Converged means the RESIDUAL is small — offered against F(offered), not
   // against the damped step. See the note on the epsilon above.
@@ -713,12 +780,12 @@ const settle = (
         ceilingSearchRoots,
       }
     : settle(designIndex, entries, segmentIds, next, iteration + 1, {
-        alpha,
+        alphaByNode,
         previousDelta: undampedDelta,
         previousFacts: facts,
         loadSettledLastRound: hasSettledLoad,
-        calmRounds,
-        hasOscillated: state.hasOscillated || wasOscillating,
+        calmRoundsByNode,
+        hasOscillated: state.hasOscillated || flipped.size > 0,
         previousCeilingSearchRoots: ceilingSearchRoots,
         replicaHistory: [...state.replicaHistory, replicasAt(designIndex, offered)],
         hasCallerHeldAtFullNode: state.hasCallerHeldAtFullNode || hasCallerHeldAtFullNode,
@@ -745,28 +812,46 @@ const settleInPasses = (
   if (declared.settled.outcome !== "oscillating")
     return { ...declared, designIndex: declaredIndex };
 
-  const flooredIndex = withScaleFloors(declaredIndex, declared.straddledFloors);
-  const floored =
-    declared.straddledFloors.size === 0
-      ? undefined
-      : settle(
-          flooredIndex,
-          entries,
-          segmentIds,
-          declared.settled.offered,
-          0,
-          INITIAL_SETTLE_STATE,
-        );
-  const flooredIterations = declared.settled.iterations + (floored?.settled.iterations ?? 0);
-  if (floored?.settled.outcome === "settled") {
+  const firstCallerFloors = buildFirstCallerFloors(declaredIndex, declared.straddledFloors);
+  const settleWith = (floors: ReadonlyMap<string, number>) => {
+    const flooredIndex = withScaleFloors(declaredIndex, floors);
     return {
-      ...floored,
+      floors,
+      flooredIndex,
+      pass: settle(
+        flooredIndex,
+        entries,
+        segmentIds,
+        declared.settled.offered,
+        0,
+        INITIAL_SETTLE_STATE,
+      ),
+    };
+  };
+  const firstCallersPass =
+    firstCallerFloors.size > 0 && firstCallerFloors.size < declared.straddledFloors.size
+      ? settleWith(firstCallerFloors)
+      : undefined;
+  const allFleetsPass =
+    declared.straddledFloors.size > 0 && firstCallersPass?.pass.settled.outcome !== "settled"
+      ? settleWith(declared.straddledFloors)
+      : undefined;
+  const flooredIterations =
+    declared.settled.iterations +
+    (firstCallersPass?.pass.settled.iterations ?? 0) +
+    (allFleetsPass?.pass.settled.iterations ?? 0);
+  const floored = [firstCallersPass, allFleetsPass].find(
+    (candidate) => candidate?.pass.settled.outcome === "settled",
+  );
+  if (floored) {
+    return {
+      ...floored.pass,
       settled: {
-        ...floored.settled,
+        ...floored.pass.settled,
         iterations: flooredIterations,
-        scaleFloors: declared.straddledFloors,
+        scaleFloors: floored.floors,
       },
-      designIndex: flooredIndex,
+      designIndex: floored.flooredIndex,
     };
   }
 
@@ -831,6 +916,7 @@ export function propagate(
       failureByNodeSegment,
       failureBreakdownByNodeSegment,
       cycleNodeIds,
+      fullPoolNodeIds,
     },
     // The settled seeds, so a re-entry in this last walk reads what the
     // iteration converged on rather than the zero it started from — UNLESS it
@@ -853,5 +939,6 @@ export function propagate(
     failureByNodeSegment,
     failureBreakdownByNodeSegment,
     cycleNodeIds,
+    fullPoolNodeIds,
   };
 }

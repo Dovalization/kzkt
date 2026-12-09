@@ -1,0 +1,142 @@
+import { pow } from "./correctly-rounded";
+
+/**
+ * One replica's thread pool as a closed network. Each of its threads holds one
+ * request, which works on one of the servers for its service demand and then
+ * waits on its calls, which no other request slows.
+ */
+export interface ClosedNetwork {
+  threadCount: number;
+  serverCount: number;
+  /** The part of the node's own work that a request does on a server. */
+  serviceDemandMeanMs: number;
+  /** The rest of the holding time: the calls, and the part of the own work that waits for no server. */
+  callWaitMeanMs: number;
+  /** The node's own work, on a server and off it. */
+  ownWorkMeanMs: number;
+}
+
+/** What reaches one replica's pool: its offered rate, and the places of its queue. */
+export interface PoolLoad {
+  offeredRps: number;
+  queueCapacityCount: number;
+}
+
+/**
+ * The most a thread pool serves, in requests a second, with all of its threads
+ * held. The weight of `n` requests at the servers comes from the weight of
+ * `n − 1`, and the sums are divided down when they grow too large to hold.
+ */
+export const computeClosedNetworkRps = ({
+  threadCount,
+  serverCount,
+  serviceDemandMeanMs,
+  callWaitMeanMs,
+}: ClosedNetwork): number => {
+  if (callWaitMeanMs <= 0) return (Math.min(threadCount, serverCount) / serviceDemandMeanMs) * 1000;
+  const TOO_LARGE = 1e250;
+  const NEGLIGIBLE = 1e-18;
+  const sums = { atServers: 0, weight: 1, total: 1, busy: 0, isTailNegligible: false };
+  while (sums.atServers < threadCount && !sums.isTailNegligible) {
+    sums.atServers += 1;
+    sums.weight *=
+      ((threadCount - sums.atServers + 1) * serviceDemandMeanMs) /
+      (callWaitMeanMs * Math.min(sums.atServers, serverCount));
+    sums.total += sums.weight;
+    sums.busy += sums.weight * Math.min(sums.atServers, serverCount);
+    if (sums.total > TOO_LARGE) {
+      sums.weight /= TOO_LARGE;
+      sums.total /= TOO_LARGE;
+      sums.busy /= TOO_LARGE;
+    }
+    sums.isTailNegligible = sums.atServers > serverCount && sums.weight < sums.total * NEGLIGIBLE;
+  }
+  return (sums.busy / sums.total / serviceDemandMeanMs) * 1000;
+};
+
+/**
+ * How long a request in a full node holds a thread beyond the work it does.
+ *
+ * Little's law on the thread pool: when each thread is busy, a request holds
+ * one for `threads ÷ workRps`. A node held by its rate holds them longer than
+ * its mean hold, because the threads outnumber what the rate lets through. A
+ * node held by its pool holds them for the mean hold exactly, so the wait is
+ * zero, except where the ceiling sits on a callee's step: there the difference
+ * is the part of that callee's queue the walk below the step does not see.
+ */
+export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number): number =>
+  threads > 0 && workRps > 0 ? Math.max(0, (threads / workRps) * 1000 - meanHoldMs) : 0;
+
+/** The most threads in a pool where a request can wait for one below the pool's limit. */
+const WIDEST_POOL_WITH_A_WAIT = 1024;
+
+const NO_POOL_WAIT = { poolWaitMeanMs: 0, poolWaitShare: 0 };
+
+/**
+ * The pool wait of a pool below its limit: its mean, for a thread and then for
+ * a server, and the share of the requests that wait for a thread. A
+ * flow-equivalent server: with `k` requests in the pool it serves at the rate
+ * of the closed network with `k` threads, and the requests above the threads
+ * wait in the queue. No wait where the offered rate reaches the most the pool
+ * serves, which the full branch of the walk answers.
+ */
+export const computePoolWait = (
+  network: ClosedNetwork,
+  { offeredRps, queueCapacityCount }: PoolLoad,
+): { poolWaitMeanMs: number; poolWaitShare: number } => {
+  const { threadCount, serverCount, serviceDemandMeanMs, callWaitMeanMs } = network;
+  if (threadCount <= 0 || offeredRps <= 0 || serviceDemandMeanMs <= 0) return NO_POOL_WAIT;
+  // Threads well above the most a single queue at the servers would keep busy
+  // never fill, and the wait for a server is then the congestion factor's.
+  const serverLoad = Math.min(0.99, (offeredRps * serviceDemandMeanMs) / 1000 / serverCount);
+  const busyThreads =
+    (offeredRps * (serviceDemandMeanMs / (1 - serverLoad) + callWaitMeanMs)) / 1000;
+  if (threadCount > busyThreads + 10 * pow(busyThreads, 0.5) + 10) return NO_POOL_WAIT;
+  // A pool this wide fills only at its limit: the spread of its busy threads is
+  // a small part of it, so below the limit no request waits for a thread.
+  if (threadCount > WIDEST_POOL_WITH_A_WAIT) return NO_POOL_WAIT;
+  const NEGLIGIBLE = 1e-12;
+  const TOO_LARGE = 1e250;
+  const sums = { held: 0, weight: 1, total: 1, present: 0, isTailNegligible: false };
+  while (sums.held < threadCount && !sums.isTailNegligible) {
+    sums.held += 1;
+    const poolRps = computeClosedNetworkRps({ ...network, threadCount: sums.held });
+    sums.weight *= offeredRps / poolRps;
+    sums.total += sums.weight;
+    sums.present += sums.held * sums.weight;
+    if (sums.total > TOO_LARGE) {
+      sums.weight /= TOO_LARGE;
+      sums.total /= TOO_LARGE;
+      sums.present /= TOO_LARGE;
+    }
+    sums.isTailNegligible = offeredRps < poolRps && sums.weight < sums.total * NEGLIGIBLE;
+  }
+  const answered = { servedRps: offeredRps, poolWaitShare: 0 };
+  if (!sums.isTailNegligible) {
+    const ratio = offeredRps / computeClosedNetworkRps(network);
+    if (ratio >= 1) return NO_POOL_WAIT;
+    if (Number.isFinite(queueCapacityCount)) {
+      const places = { place: 0, weight: sums.weight, waiting: 0 };
+      while (places.place < queueCapacityCount) {
+        places.place += 1;
+        places.waiting += places.weight;
+        places.weight *= ratio;
+        sums.total += places.weight;
+        sums.present += (threadCount + places.place) * places.weight;
+      }
+      answered.servedRps = offeredRps * (1 - places.weight / sums.total);
+      answered.poolWaitShare = places.waiting / (sums.total - places.weight);
+    } else {
+      const tail = (sums.weight * ratio) / (1 - ratio);
+      sums.total += tail;
+      sums.present += threadCount * tail + (sums.weight * ratio) / pow(1 - ratio, 2);
+      answered.poolWaitShare = (sums.weight + tail) / sums.total;
+    }
+  }
+  const responseMs =
+    answered.servedRps > 0 ? (sums.present / sums.total / answered.servedRps) * 1000 : 0;
+  return {
+    poolWaitMeanMs: Math.max(0, responseMs - serviceDemandMeanMs - callWaitMeanMs),
+    poolWaitShare: answered.poolWaitShare,
+  };
+};

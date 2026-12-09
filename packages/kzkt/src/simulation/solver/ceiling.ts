@@ -848,6 +848,7 @@ const trialState = (
     served: trialServed,
     ceilings: trialCeilings,
     previous: rateState.previous,
+    isTrial: true,
     switches,
     pending,
   };

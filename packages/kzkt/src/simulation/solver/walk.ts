@@ -1,5 +1,12 @@
 import { forSegmentOr, ratesAt, type SegmentRates, totalRateAt } from "./by-segment";
-import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
+import {
+  type ClosedNetwork,
+  computeClosedNetworkRps,
+  computePoolWait,
+  poolWaitMs,
+} from "./closed-network";
+import { log } from "./correctly-rounded";
+import { canCeilingBind } from "./design-index";
 import {
   attenuateResidual,
   breakerOpenFraction,
@@ -13,7 +20,8 @@ import {
   residualFailure,
 } from "./edge";
 import { toMean, TRACKS } from "./lognormal";
-import { knownCongestion, nodeLatencyMs, poolWaitMs, scaledReplicas } from "./node";
+import { computeContendedShareOfMean, nodeLatencyMs } from "./node";
+import { type NodeRoundTerms, nodeRoundTerms } from "./round-terms";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
 import type { Edge } from "kzkt/design/design";
@@ -165,195 +173,13 @@ export interface RoundWalk {
   downstream: Map<string, Downstream>;
   /** The wait in a full node for a thread beyond the mean hold, once per node. */
   poolWaits: Map<string, number>;
+  /** The p99 of the pool wait in a node below its limit, once per node. */
+  poolWaitP99ByNode: Map<string, number>;
   stepWaits: ReadonlyMap<string, number>;
+  isTrial: boolean;
+  /** The nodes with no ceiling whose pool is at its limit, which read the wait of a full queue. */
+  fullPoolNodeIds: Set<string>;
 }
-
-/**
- * What a node is this round, before any segment is asked about: how congested
- * its queue is, how long that queue takes to drain, whether it is full, and
- * what share of arrivals it fails on its own account.
- *
- * None of it depends on the segment. The operating point is set by the node's
- * TOTAL served and offered load, and every term here is a function of that
- * total and of the fleet — so deriving them inside the per-segment walk did the
- * same work once per segment, which was a quarter of the solve on a two-segment
- * workload. scope-solver-performance
- */
-interface NodeRoundTerms {
-  entry: DesignIndexEntry | undefined;
-  congestion: number;
-  drainMs: number;
-  /** Every place is full: the queue at the node's rate, or the thread pool at its ceiling. */
-  isFull: boolean;
-  /** The rate a full node works at: its fleet's rate, or its ceiling where that is lower. */
-  workRps: number;
-  /** The thread pool across the running fleet. `0` is a component with no pool. */
-  threads: number;
-  nodeFailureRate: number;
-}
-
-const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
-  const cached = round.nodeTerms.get(nodeId);
-  if (cached) return cached;
-
-  const { designIndex, offered, served } = round;
-  const entry = designIndex.nodes.get(nodeId);
-  const offeredTotal = totalRateAt(offered, nodeId);
-  const servedTotal = totalRateAt(served, nodeId);
-
-  // The SERVED rate sets the operating point, not the offered one. A shedder
-  // refuses work before saturation precisely so the requests it accepts see a
-  // bounded queue — `servedFraction`'s own rationale — and dividing offered by
-  // capacity here meant the survivors were charged the full clamp anyway, as
-  // if the admission control they paid for did nothing. Served can never
-  // exceed `effectiveRps × shedAbove`, so the congestion a shedding node shows
-  // plateaus at its own declared threshold with no extra clamp: 10× for a 0.9,
-  // 20× for a 0.95, and the old behaviour exactly for a `shedAbove: 1` node,
-  // whose served rate runs all the way to capacity.
-  // The fleet this node is actually running, which is its declared `replicas`
-  // unless a policy grew it — sized against OFFERED load, then divided into by
-  // SERVED, because a scaler answers what it is asked for and a queue is filled
-  // by what gets in.
-  const running = entry ? capacityAt(entry, offeredTotal) : undefined;
-  // Charged, because `effectiveRps` counts read-equivalents and a write costs
-  // several of them — the same conversion `servedFraction` and the face apply,
-  // read from the one place that computes it. Uncharged, a store the board
-  // showed at 300% queued as if it were at 75%.
-  // scope-simulation-audit N1.
-  const chargedServed = entry
-    ? chargedLoad(entry, ratesAt(served, nodeId), designIndex.writeSegmentIds, offeredTotal)
-    : servedTotal;
-  const chargedOffered = entry
-    ? chargedLoad(entry, ratesAt(offered, nodeId), designIndex.writeSegmentIds, offeredTotal)
-    : offeredTotal;
-  const utilisation =
-    running && running.effectiveRps > 0 ? chargedServed / running.effectiveRps : 0;
-  // Both quantiles inflate by the same congestion factor. It is a MEAN ratio —
-  // Kingman describes the mean wait — and applying it to a quantile is exact
-  // only for M/M/1, where every quantile of an exponential sojourn stretches
-  // by 1/(1−ρ). Everywhere else it is an approximation whose error was
-  // measured rather than assumed, and the mechanism differs by regime.
-  //
-  // **At one server the distribution widens under load** — the p99 inflates
-  // more than the mean — so for a service tighter than exponential this
-  // UNDERSTATES the p99 (−22% at ρ = 0.9 on a 3.75 ratio). The `Cs²` floor in
-  // `serviceTimeVariability` is what keeps the corpus safe there: an unmeasured
-  // tail runs at exponential, where the quantiles inflate alike.
-  //
-  // **At the width the registry declares the wait is a near-constant additive
-  // shift**, shared by every quantile, so the distribution NARROWS relatively:
-  // the p50 inflates more than the mean and the p99 less. The mean factor then
-  // overstates the p99 by up to 26% at ρ ≥ 0.9 (40% on `storage.vector` at 15
-  // servers, the narrowest) and understates the p50 by up to 14% — a number
-  // in the model known to err in the unsafe direction. Both are recorded in
-  // MODEL §2.3 with the simulation, and the quantile-of-sum form
-  // that is right in both regimes is listed there as an opportunity. A plain
-  // additive wait is not it: at one server it understates the p99 by 3.4×.
-  //
-  // What this replaced was not close. `1 / (1 − ρ)` is the single-server case,
-  // and every component here holds 15 to 200 requests at once, so its p99
-  // error on the same simulations ran **+96% to +1920%** — a factor of ten at
-  // ρ = 0.9 on an app server. scope-queueing-discipline
-  const congestion = entry
-    ? knownCongestion(
-        entry.congestionByUtilisation,
-        entry.resolved,
-        utilisation,
-        entry.hasMeasuredServiceTime,
-      )
-    : 1;
-
-  // A bounded queue cannot hold more wait than its own drain time. At the
-  // ceiling, a request's worst case is the whole declared queue ahead of it,
-  // which drains at the rate the machine holding it serves: `queueDepth ×
-  // replicas ÷ nominalRps`, which is `queueDepth ÷ rpsPerReplica`. So the
-  // latency plateau past saturation is a number the contributor stated rather
-  // than the arbitrary end of the 1/(1−ρ) clamp — and identical latency at
-  // 133% and 533% is what a bounded queue actually does: past full, latency
-  // saturates and what grows is loss. An undeclared queue resolves to
-  // `Infinity` and keeps the clamp as its only ceiling. `scaledReplicas`
-  // rather than `node.replicas`, or a grown fleet would drain a fleet-sized
-  // backlog through a queue sized for the floor.
-  //
-  // **`nominalRps` and not `effectiveRps`, which is the fleet's REACHABLE
-  // rate.** A queue is per replica, so twice the machines is twice the queue
-  // and the same drain time — and that cancellation only holds against the
-  // fleet's own throughput. Skew reduces what the fleet can reach without
-  // slowing the box a hot shard sits on, so dividing by `effectiveRps` made
-  // adding replicas lengthen the plateau: `feed.read-path`'s `posts` read
-  // 169.5ms at 8× where one replica's queue drains in 103.3ms.
-  // scope-simulation-audit N5
-  //
-  // The slots drain at a rate stated in reads, and a queue of commits is not a
-  // queue of reads: `queuedServiceRatioAt` is how much longer the average
-  // request in one machine's queue takes. Only the DURATION of a write reaches
-  // the drain — the replication charge that `chargedServed` carries is about
-  // how full the fleet is, and a wall clock on one machine does not run faster
-  // or slower for the copies the other machines apply.
-  const replicasRunning = entry ? scaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
-  const queueSlots = replicasRunning > 0 ? (entry?.resolved.queueDepth ?? 0) * replicasRunning : 0;
-  const queuedRatio = entry
-    ? queuedServiceRatioAt(
-        entry,
-        ratesAt(served, nodeId),
-        designIndex.writeSegmentIds,
-        offeredTotal,
-      )
-    : 1;
-  const ceiling = round.ceilings.get(nodeId);
-  const workRps = Math.min(running?.nominalRps ?? 0, ceiling ?? Infinity);
-  const drainMs = workRps > 0 ? ((queueSlots * queuedRatio) / workRps) * 1000 : Infinity;
-
-  /*
-   * A full queue is STATED here rather than left to emerge, and it has to be.
-   *
-   * This was `min(service × congestion, service + drainMs)`, which reached the
-   * drain time only because `1 / (1 − ρ)` ran away to 66× and the `min` then
-   * had to pick the queue. A parallel server's congestion does not run away —
-   * 36 servers at the shed threshold inflate by 1.12 — so the same `min` picked
-   * the congestion branch and reported a node at 323% offered load as 20ms,
-   * two milliseconds above its unloaded p99, while it shed seven requests in
-   * ten. The old expression was carrying a claim it could no longer make.
-   *
-   * `congestion` cannot say a queue is full, and not by oversight: it runs on
-   * the SERVED rate, which `shedAbove` holds below one by construction, so a
-   * node at any overload reports the utilisation of the traffic it let in.
-   *
-   * **What it reads instead is capacity, not the shed threshold.** Reading
-   * "anything is being refused" was the first repair and it over-generalised:
-   * every component here sheds between 90% and 99%, and `shedAbove` is defined
-   * as the utilisation at which a component "begins shedding RATHER THAN
-   * queueing" — the admitted traffic is exactly what the shedder is protecting.
-   * So the branch fired while the queue was being held short on purpose, and
-   * every scenario stepped two to six times at a one-percent refusal, a
-   * thousandfold on the stream, whose queue holds a million. This is the
-   * M/M/c/K reading: below capacity a wide bounded queue almost never fills and
-   * Erlang-C is the wait; at capacity it fills and every admitted request waits
-   * the whole of it. scope-simulation-audit §2.
-   *
-   * An undeclared queue has no drain time to plateau at, and there the served
-   * utilisation IS the answer: the accepted requests' wait is bounded by
-   * `shedAbove` and nothing else, which is what `bounds the survivors' latency`
-   * pins.
-   */
-  const isQueueFull =
-    running !== undefined && running.effectiveRps > 0 && chargedOffered >= running.effectiveRps;
-
-  const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
-  const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
-
-  const terms: NodeRoundTerms = {
-    entry,
-    congestion,
-    drainMs,
-    isFull: isQueueFull || ceiling !== undefined,
-    workRps,
-    threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
-    nodeFailureRate,
-  };
-  round.nodeTerms.set(nodeId, terms);
-  return terms;
-};
 
 interface WalkedChild {
   edge: Edge;
@@ -514,6 +340,88 @@ const segmentServiceTime = (
 
 /**
  * How long a request holds a thread at this node, on average over the traffic
+ * it serves, and the closed network of one replica's pool where it has one.
+ * The effective holding time is `threads ÷` the most that closed network
+ * serves, which counts the wait for a server inside the threads.
+ */
+const computeHoldingTime = (
+  round: RoundWalk,
+  nodeId: string,
+  terms: NodeRoundTerms,
+): { holdingTimeMeanMs: number; effectiveHoldingTimeMeanMs: number; network?: ClosedNetwork } => {
+  const { designIndex } = round;
+  const seen = new Set([nodeId]);
+  const resolved = terms.entry?.resolved;
+  const segmentHold = (
+    segmentId: string,
+  ): { holdingTimeMeanMs: number; bareHoldingTimeMeanMs: number; ownWorkMeanMs: number } => {
+    const serviceTime = segmentServiceTime(designIndex, terms.entry, segmentId);
+    const own = (serviceMs: number): number =>
+      terms.isFull
+        ? serviceMs
+        : nodeLatencyMs(serviceMs, terms.congestion, terms.bufferDrainMs, false);
+    const { downstreamMs, downstreamP50Ms } = walkDownstream(round, nodeId, segmentId, seen);
+    const p50 = serviceTime?.p50 ?? 0;
+    const p99 = serviceTime?.p99 ?? 0;
+
+    return {
+      holdingTimeMeanMs: toMean(own(p50) + downstreamP50Ms, own(p99) + downstreamMs),
+      bareHoldingTimeMeanMs: toMean(p50 + downstreamP50Ms, p99 + downstreamMs),
+      ownWorkMeanMs: toMean(p50, p99),
+    };
+  };
+
+  const servedHere = [...ratesAt(round.served, nodeId)].filter(([, rate]) => rate > 0);
+  const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
+  const serviceTime = terms.entry?.resolved.serviceTimeMs;
+  const idleMeanMs = toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
+  const { holdingTimeMeanMs, bareHoldingTimeMeanMs, ownWorkMeanMs } =
+    servedTotal <= 0
+      ? {
+          holdingTimeMeanMs: idleMeanMs,
+          bareHoldingTimeMeanMs: idleMeanMs,
+          ownWorkMeanMs: idleMeanMs,
+        }
+      : servedHere.reduce(
+          (sum, [segmentId, rate]) => {
+            const segment = segmentHold(segmentId);
+            const share = rate / servedTotal;
+            return {
+              holdingTimeMeanMs: sum.holdingTimeMeanMs + share * segment.holdingTimeMeanMs,
+              bareHoldingTimeMeanMs:
+                sum.bareHoldingTimeMeanMs + share * segment.bareHoldingTimeMeanMs,
+              ownWorkMeanMs: sum.ownWorkMeanMs + share * segment.ownWorkMeanMs,
+            };
+          },
+          { holdingTimeMeanMs: 0, bareHoldingTimeMeanMs: 0, ownWorkMeanMs: 0 },
+        );
+  if (
+    !resolved ||
+    resolved.concurrency <= 0 ||
+    resolved.parallelServers <= 0 ||
+    ownWorkMeanMs <= 0
+  ) {
+    return { holdingTimeMeanMs, effectiveHoldingTimeMeanMs: holdingTimeMeanMs };
+  }
+
+  const serviceDemandMeanMs = ownWorkMeanMs * computeContendedShareOfMean(resolved);
+  const network: ClosedNetwork = {
+    threadCount: resolved.concurrency,
+    serverCount: Math.max(1, resolved.parallelServers),
+    serviceDemandMeanMs,
+    callWaitMeanMs: Math.max(0, bareHoldingTimeMeanMs - serviceDemandMeanMs),
+    ownWorkMeanMs,
+  };
+  const replicaCeilingRps = computeClosedNetworkRps(network);
+  return {
+    holdingTimeMeanMs,
+    effectiveHoldingTimeMeanMs: (resolved.concurrency / replicaCeilingRps) * 1000,
+    network,
+  };
+};
+
+/**
+ * How long a request holds a thread at this node, on average over the traffic
  * it serves: its own work and its wait on synchronous calls. A full node's own
  * work is not inflated, as in `nodeLatencyMs`, and the wait in the queue in
  * front is never in it.
@@ -521,33 +429,14 @@ const segmentServiceTime = (
  * Walked from the node itself, so the answer does not depend on which path
  * reached it.
  */
-const meanHoldMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
-  const { designIndex } = round;
-  const seen = new Set([nodeId]);
-  const segmentHold = (segmentId: string): number => {
-    const serviceTime = segmentServiceTime(designIndex, terms.entry, segmentId);
-    const own = (serviceMs: number): number =>
-      terms.isFull ? serviceMs : nodeLatencyMs(serviceMs, terms.congestion, terms.drainMs, false);
-    const { downstreamMs, downstreamP50Ms } = walkDownstream(round, nodeId, segmentId, seen);
+const meanHoldMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number =>
+  computeHoldingTime(round, nodeId, terms).holdingTimeMeanMs;
 
-    return toMean(
-      own(serviceTime?.p50 ?? 0) + downstreamP50Ms,
-      own(serviceTime?.p99 ?? 0) + downstreamMs,
-    );
-  };
-
-  const servedHere = [...ratesAt(round.served, nodeId)].filter(([, rate]) => rate > 0);
-  const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
-  if (servedTotal <= 0) {
-    const serviceTime = terms.entry?.resolved.serviceTimeMs;
-    return toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
-  }
-
-  return (
-    servedHere.reduce((sum, [segmentId, rate]) => sum + rate * segmentHold(segmentId), 0) /
-    servedTotal
-  );
-};
+const computeEffectiveHoldingTimeMeanMs = (
+  round: RoundWalk,
+  nodeId: string,
+  terms: NodeRoundTerms,
+): number => computeHoldingTime(round, nodeId, terms).effectiveHoldingTimeMeanMs;
 
 const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
   const cached = round.poolWaits.get(nodeId);
@@ -557,10 +446,107 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): 
   // still being walked. That re-entry reads no pool wait, as a cycle re-entry
   // reads no downstream term of this round.
   round.poolWaits.set(nodeId, 0);
-  const wait = poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
-  round.poolWaits.set(nodeId, wait);
-  return wait;
+  if (terms.isFull) {
+    const fullPoolWaitMeanMs = poolWaitMs(
+      terms.threads,
+      terms.workRps,
+      meanHoldMs(round, nodeId, terms),
+    );
+    round.poolWaits.set(nodeId, fullPoolWaitMeanMs);
+    return fullPoolWaitMeanMs;
+  }
+  const poolWait = computePoolWaitBelowLimit(round, nodeId, terms);
+  round.poolWaits.set(nodeId, poolWait.meanMs);
+  round.poolWaitP99ByNode.set(nodeId, poolWait.p99Ms);
+  return poolWait.meanMs;
 };
+
+interface PoolWait {
+  meanMs: number;
+  p99Ms: number;
+}
+
+const NO_POOL_WAIT: PoolWait = { meanMs: 0, p99Ms: 0 };
+
+/**
+ * The p99 of a wait that is 0 for the share `1 − poolWaitShare` of the requests
+ * and exponential for the rest: 1% of the requests wait longer than
+ * `(mean ÷ share) × ln(100 × share)`. It is not below the mean of the wait, and
+ * not above the wait of a full queue. Without that upper limit, a pool just
+ * below its limit has a longer p99 than the full pool.
+ */
+const computePoolWaitP99Ms = (
+  meanMs: number,
+  poolWaitShare: number,
+  fullQueueWaitMs: number,
+): number =>
+  poolWaitShare > 0.01
+    ? Math.max(
+        meanMs,
+        Math.min(fullQueueWaitMs, (meanMs / poolWaitShare) * log(100 * poolWaitShare)),
+      )
+    : meanMs;
+
+/**
+ * The pool wait of a node below its limit, from its closed network: the closed
+ * network's whole wait, less the wait for a server that the congestion factor
+ * already charges to the node's own work.
+ *
+ * A node that no ceiling can limit has none, because nothing answers for the
+ * arrivals above the limit of its pool. Where its rate comes from its threads,
+ * the threads are its servers and the congestion factor charges the whole wait.
+ */
+const computePoolWaitBelowLimit = (
+  round: RoundWalk,
+  nodeId: string,
+  terms: NodeRoundTerms,
+): PoolWait => {
+  const resolved = terms.entry?.resolved;
+  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return NO_POOL_WAIT;
+  if (!canCeilingBind(round.designIndex, nodeId)) return NO_POOL_WAIT;
+  const { network } = computeHoldingTime(round, nodeId, terms);
+  if (!network) return NO_POOL_WAIT;
+  const replicaCount = terms.threads / resolved.concurrency;
+  const replicaServedRps = totalRateAt(round.served, nodeId) / replicaCount;
+  const replicaCeilingRps = computeClosedNetworkRps(network);
+  const fullQueueWaitMs =
+    Number.isFinite(resolved.queueDepth) && replicaCeilingRps > 0
+      ? (resolved.queueDepth / replicaCeilingRps) * 1000
+      : Infinity;
+  if (!round.isTrial && replicaServedRps >= replicaCeilingRps && Number.isFinite(fullQueueWaitMs)) {
+    round.fullPoolNodeIds.add(nodeId);
+    return { meanMs: fullQueueWaitMs, p99Ms: fullQueueWaitMs };
+  }
+  const closedNetworkWait = computePoolWait(network, {
+    offeredRps: replicaServedRps,
+    queueCapacityCount: resolved.queueDepth,
+  });
+  const meanMs = Math.max(
+    0,
+    closedNetworkWait.poolWaitMeanMs - network.ownWorkMeanMs * (terms.congestion - 1),
+  );
+  return {
+    meanMs,
+    p99Ms: computePoolWaitP99Ms(meanMs, closedNetworkWait.poolWaitShare, fullQueueWaitMs),
+  };
+};
+
+/**
+ * A latency with a pool wait. The p50 gets the median of an exponential wait,
+ * which is `ln 2 ×` its mean. The p99 is the larger of two sums: the p99 of one
+ * part with the mean of the other.
+ */
+const computeLatencyWithPoolWait = (
+  p50Ms: number,
+  p99Ms: number,
+  poolWait: PoolWait,
+): { p50Ms: number; p99Ms: number } =>
+  poolWait.meanMs > 0
+    ? {
+        p50Ms: p50Ms + poolWait.meanMs * Math.LN2,
+        p99Ms: Math.max(p99Ms + poolWait.meanMs, toMean(p50Ms, p99Ms) + poolWait.p99Ms),
+      }
+    : { p50Ms, p99Ms };
 
 /**
  * The load a round is walked at: what each node is offered and serves, which
@@ -577,6 +563,11 @@ export interface RoundState {
    * step does not see it, and a full caller reads it from its own pool instead.
    */
   stepWaits?: ReadonlyMap<string, number>;
+  /**
+   * A rate that a ceiling search tries. A node it leaves with no ceiling reads
+   * its pool as not full there, and the search then checks that node.
+   */
+  isTrial?: boolean;
 }
 
 const NO_STEP_WAITS: ReadonlyMap<string, number> = new Map();
@@ -588,16 +579,19 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk => 
   nodeTerms: new Map<string, NodeRoundTerms>(),
   downstream: new Map<string, Downstream>(),
   poolWaits: new Map<string, number>(),
+  poolWaitP99ByNode: new Map<string, number>(),
   stepWaits: state.stepWaits ?? NO_STEP_WAITS,
+  isTrial: state.isTrial ?? false,
+  fullPoolNodeIds: new Set<string>(),
 });
 
 /**
- * A node's mean hold, in a round the caller describes — the reading the ceiling
- * search asks for each rate it tries.
+ * A node's effective holding time, in a round the caller describes — the
+ * reading the ceiling search asks for each rate it tries.
  */
 export const meanHoldIn = (designIndex: DesignIndex, state: RoundState, nodeId: string): number => {
   const round = toRoundWalk(designIndex, state);
-  return meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId));
+  return computeEffectiveHoldingTimeMeanMs(round, nodeId, nodeRoundTerms(round, nodeId));
 };
 
 /** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
@@ -611,14 +605,28 @@ export const fullQueueWaitMsIn = (
   return terms.drainMs + poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
 };
 
-/** The mean hold of each of these nodes in one round, all read from one walk. */
+/** The closed network of each of these nodes' pools in one round, all read from one walk. */
+export const buildClosedNetworks = (
+  designIndex: DesignIndex,
+  state: RoundState,
+  nodeIds: readonly string[],
+): (ClosedNetwork | undefined)[] => {
+  const round = toRoundWalk(designIndex, state);
+  return nodeIds.map(
+    (nodeId) => computeHoldingTime(round, nodeId, nodeRoundTerms(round, nodeId)).network,
+  );
+};
+
+/** The effective holding time of each of these nodes in one round, all read from one walk. */
 export const meanHolds = (
   designIndex: DesignIndex,
   state: RoundState,
   nodeIds: readonly string[],
 ): number[] => {
   const round = toRoundWalk(designIndex, state);
-  return nodeIds.map((nodeId) => meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId)));
+  return nodeIds.map((nodeId) =>
+    computeEffectiveHoldingTimeMeanMs(round, nodeId, nodeRoundTerms(round, nodeId)),
+  );
 };
 
 /** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
@@ -665,7 +673,7 @@ function walkNode(
   if (cached) return cached;
 
   const terms = nodeRoundTerms(round, nodeId);
-  const { entry, congestion, drainMs, isFull, nodeFailureRate } = terms;
+  const { entry, congestion, drainMs, bufferDrainMs, isFull, nodeFailureRate } = terms;
 
   /*
    * The service time for THIS segment, which is the node's default unless the
@@ -680,9 +688,13 @@ function walkNode(
   const serviceTime = segmentServiceTime(designIndex, entry, segmentId);
   const serviceP99 = serviceTime?.p99 ?? 0;
   const serviceP50 = serviceTime?.p50 ?? 0;
-  const poolWait = isFull ? nodePoolWait(round, nodeId, terms) : 0;
-  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait);
-  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait);
+  const poolWait = nodePoolWait(round, nodeId, terms);
+  const belowLimitPoolWait: PoolWait = isFull
+    ? NO_POOL_WAIT
+    : { meanMs: poolWait, p99Ms: round.poolWaitP99ByNode.get(nodeId) ?? poolWait };
+  const latencyDrainMs = isFull ? drainMs : bufferDrainMs;
+  const nodeP99 = nodeLatencyMs(serviceP99, congestion, latencyDrainMs, isFull, poolWait);
+  const nodeP50 = nodeLatencyMs(serviceP50, congestion, latencyDrainMs, isFull, poolWait);
 
   if (visiting.has(nodeId)) {
     // The guard still stops the recursion — walking on would not terminate —
@@ -691,13 +703,23 @@ function walkNode(
     // to load: this round's answer is a function of the last one's.
     const seed = round.previous?.get(nodeId)?.get(segmentId);
     const downstreamMs = seed?.downstreamP99Ms ?? 0;
+    const downstreamP50Ms = seed?.downstreamP50Ms ?? 0;
     const inheritedRate = seed?.inheritedFailureRate ?? 0;
+    const latency = computeLatencyWithPoolWait(
+      nodeP50 + downstreamP50Ms,
+      nodeP99 + downstreamMs,
+      belowLimitPoolWait,
+    );
 
     return {
-      latencyMs: nodeP99 + downstreamMs,
-      breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
-      latencyP50Ms: nodeP50 + (seed?.downstreamP50Ms ?? 0),
-      downstreamP50Ms: seed?.downstreamP50Ms ?? 0,
+      latencyMs: latency.p99Ms,
+      breakdown: {
+        serviceMs: serviceP99,
+        queueingMs: latency.p99Ms - serviceP99 - downstreamMs,
+        downstreamMs,
+      },
+      latencyP50Ms: latency.p50Ms,
+      downstreamP50Ms,
       failureRate: combineFailures(nodeFailureRate, inheritedRate),
       failureBreakdown: {
         nodeRate: nodeFailureRate,
@@ -717,8 +739,13 @@ function walkNode(
     segmentId,
     seen,
   );
-  const latencyMs = nodeP99 + downstreamMs;
-  const latencyP50Ms = nodeP50 + downstreamP50Ms;
+  const latency = computeLatencyWithPoolWait(
+    nodeP50 + downstreamP50Ms,
+    nodeP99 + downstreamMs,
+    belowLimitPoolWait,
+  );
+  const latencyMs = latency.p99Ms;
+  const latencyP50Ms = latency.p50Ms;
 
   const residuals = children.map(({ edge, reach, edgeFailure }) => {
     if (reach <= 0) return 0;
@@ -768,7 +795,11 @@ function walkNode(
 
   const walkResult: WalkResult = {
     latencyMs,
-    breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
+    breakdown: {
+      serviceMs: serviceP99,
+      queueingMs: latencyMs - serviceP99 - downstreamMs,
+      downstreamMs,
+    },
     latencyP50Ms,
     downstreamP50Ms,
     failureRate,
@@ -812,6 +843,8 @@ export interface RoundFacts {
    * answer.
    */
   cycleNodeIds: readonly string[];
+  /** The nodes with no ceiling whose pool is at its limit in this round. */
+  fullPoolNodeIds: readonly string[];
   /**
    * What the NEXT round's re-entries read: the downstream half of each node's
    * answer, per segment.
@@ -892,6 +925,9 @@ export function resolveRoundFactsAfterChange(
     if (terms) round.nodeTerms.set(nodeId, terms);
     const poolWait = walked.poolWaits.get(nodeId);
     if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
+    const poolWaitP99Ms = walked.poolWaitP99ByNode.get(nodeId);
+    if (poolWaitP99Ms !== undefined) round.poolWaitP99ByNode.set(nodeId, poolWaitP99Ms);
+    if (walked.fullPoolNodeIds.has(nodeId)) round.fullPoolNodeIds.add(nodeId);
     segmentIds.forEach((segmentId) => {
       const memoKey = `${nodeId} ${segmentId}`;
       const result = walked.memo.get(memoKey);
@@ -940,6 +976,7 @@ function roundFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts
     failureByNodeSegment,
     failureBreakdownByNodeSegment,
     cycleNodeIds: [...cycleNodeIds],
+    fullPoolNodeIds: [...round.fullPoolNodeIds],
     cycleSeeds,
   };
 }

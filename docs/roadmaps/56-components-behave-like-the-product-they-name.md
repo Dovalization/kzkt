@@ -2632,6 +2632,32 @@ The table gives the rate that the root answers, in rps. The event simulation ran
 - **The one-edit sweep does not record the replicas.** A move of a fleet with no move of a rate
   or of a p99 does not show in it.
 
+### The candidate lands
+
+The product owner signed off the candidate on 2026-12-09. The candidate is the prototype with five
+patches, and it is on `main` now. Two decisions came with the sign-off.
+
+- **The p99 near the limit of a pool lands with its error.** Item 35 of `MODEL.md` §8 gives the
+  bound in the two directions. The error is measured again when item 20 is repaired.
+- **A short pass on the time of a solve comes after the landing.** It keeps only a change that
+  moves no figure, so it needs no sign-off.
+
+The landing split two files, and the product owner chose each new name on 2026-12-09.
+`GLOSSARY.md` has a row for each new term.
+
+- `closed-network.ts` has the thread pool as a closed network: `ClosedNetwork`,
+  `computeClosedNetworkRps` and `computePoolWait`. `poolWaitMs` moved there from `node.ts`.
+- `finite-queue.ts` has the shallow buffer: `ShallowBuffer`, `computeShallowBuffer` and
+  `computeBurstDropShare`. A network switch with a shallow buffer drops packets in a burst below
+  its line rate, which is the same behaviour.
+- `round-terms.ts` has `nodeRoundTerms`, which moved from `walk.ts`.
+- "Pool wait" is now also the wait for a thread below the limit. "Servers" has its own row, and
+  the standard term of "threads" is the population of a closed network.
+
+A function that reads a pool takes the pool as one object, and then the load as a second object.
+The one-edit sweep and the retried bench trees give the same bytes before and after the split.
+The header of `tests/solver-parity.test.ts` has the figures that the landing moves.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -2648,7 +2674,8 @@ The table gives the rate that the root answers, in rps. The event simulation ran
   when the hold of item 26 is repaired.
 - **The solve of the sweep that ends `unfinished`.** It has the ledger at 16 replicas at 4.25×,
   and its cause is not known.
-- **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
+- ~~**The sign-off of the prototype.**~~ The product owner signed it off on 2026-12-09, and it
+  landed. It takes the sweep and `starter-levels.ts` too, and not only
   the harness. The served rate that falls in two edits of the sweep is repaired. The second state
   of the third edit came from item 30 of `MODEL.md` §8, and the floor of the last half is on
   `main`. The root of a retried tree moves with a retry loop at a full pool, and
@@ -2659,8 +2686,8 @@ The table gives the rate that the root answers, in rps. The event simulation ran
   work needs three things first. The first is the same store on the two sides of a comparison.
   The second is a stall on each testbed. The third is a rule for the state that the board shows
   where a design has two.
-- **The floor of a fleet that follows its caller.** `floor-callers-first.patch` removes it on the
-  prototype. The product owner decides if it lands with the prototype.
+- ~~**The floor of a fleet that follows its caller.**~~ `floor-callers-first.patch` removes it,
+  and it landed with the prototype.
 - ~~**The replicas in the one-edit sweep.**~~ The dump of the sweep records them.
 - ~~**The status of a pool at its limit with no ceiling.**~~ `full-pool-status.patch` shows
   `queueing` at the 4 node-levels, as `main` does. The product owner decides if it lands with
@@ -2685,9 +2712,7 @@ The table gives the rate that the root answers, in rps. The event simulation ran
 - ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and
   `MODEL.md` gets the figures when the prototype lands.
 - ~~**The loops of the prototype.**~~ They have the form that the lint accepts.
-- **The split of two files.** With the prototype, `node.ts` has 1,188 lines and `walk.ts` has
-  1,125, and the budget is 1,000. Two functions take four numbers or more, which the house style
-  refuses. Each repair needs names, and the product owner decides them.
+- ~~**The split of two files.**~~ The section "The candidate lands" has the split and the names.
 
 ## Done when
 

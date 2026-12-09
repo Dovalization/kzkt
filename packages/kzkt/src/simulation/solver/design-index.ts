@@ -1,5 +1,6 @@
 import { toSegmentEntryRates } from "../workload";
 import { addSegmentRate, type SegmentRates, totalRate, writeRate } from "./by-segment";
+import { computeBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
   chargedForUtilisation,
@@ -305,7 +306,9 @@ const servedFraction = (
   // Proportional: a node under pressure drops segments evenly rather than
   // choosing between them. Picking which segment to sacrifice is a real
   // feature (priority shedding) and a different one.
-  return chargedOffered > acceptedRps ? acceptedRps / chargedOffered : 1;
+  const admittedShare = chargedOffered > acceptedRps ? acceptedRps / chargedOffered : 1;
+  const burstDropShare = computeBurstDropShare(entry.resolved, chargedOffered / effectiveRps);
+  return Math.min(admittedShare, 1 - burstDropShare);
 };
 
 /**
@@ -465,3 +468,19 @@ export const unreachedSegmentIds = (
 /** Every traffic segment id the workload declares, in declaration order. */
 export const toSegmentIds = (input: SolveInput): readonly string[] =>
   input.workload.segments.map((each) => each.id);
+
+/**
+ * Whether a ceiling can limit what a node serves: the node has a pool beside
+ * its rate, and it is in no cycle of waits.
+ */
+export const canCeilingBind = (designIndex: DesignIndex, nodeId: string): boolean => {
+  const resolved = designIndex.nodes.get(nodeId)?.resolved;
+
+  return (
+    resolved !== undefined &&
+    resolved.concurrency > 0 &&
+    resolved.rpsPerReplica > 0 &&
+    !resolved.ceilingFromConcurrency &&
+    !designIndex.waitCycleNodeIds.has(nodeId)
+  );
+};

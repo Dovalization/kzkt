@@ -2,6 +2,7 @@ import { toWriteSegmentIds } from "../workload";
 import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
 import {
   buildDesignIndex,
+  canCeilingBind,
   capacityAt,
   entryRates,
   toSegmentIds,
@@ -178,6 +179,8 @@ export function solve(input: SolveInput, { components, from = "calm" }: SolveOpt
         latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
         latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),
         contributors: contributorsTo(nodeId, designIndex, flow),
+        canCeilingBind: canCeilingBind(designIndex, nodeId),
+        isPoolAtLimit: flow.fullPoolNodeIds.includes(nodeId),
         ...nodeCeiling(nodeId),
       }),
     ]),

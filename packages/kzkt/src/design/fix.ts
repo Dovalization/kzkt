@@ -1,4 +1,5 @@
 import { solve } from "kzkt/simulation/solver";
+import { poolWaitMs } from "kzkt/simulation/solver/closed-network";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
@@ -6,7 +7,6 @@ import {
   hasMeasuredServiceTime,
   nodeCongestion,
   nodeLatencyMs,
-  poolWaitMs,
   queuedServiceRatio,
   resolveCapacity,
   toCapacity,

@@ -1,7 +1,8 @@
 import { addSegmentRate, ratesAt, scaledBy, type SegmentRates, totalRate } from "./by-segment";
 import { STEP_MARGIN } from "./ceiling-search";
+import { type ClosedNetwork, computeClosedNetworkRps } from "./closed-network";
 import { capacityAt, chargedLoad } from "./design-index";
-import { fullQueueWaitMsIn, meanHolds, type RoundState } from "./walk";
+import { buildClosedNetworks, fullQueueWaitMsIn, meanHolds, type RoundState } from "./walk";
 
 import type { DesignIndex } from "./design-index";
 import type { Edge } from "kzkt/design/design";
@@ -16,15 +17,23 @@ export interface StepCaller {
   callsPerRequest: number;
   /** The most it serves with no ceiling of its own. */
   askRps: number;
+  /** One replica's pool as a closed network, where the node has one. */
+  network?: ClosedNetwork;
 }
 
 const BISECTION_ROUNDS = 100;
 
-const servedAtWait = (caller: StepCaller, waitMs: number): number =>
-  Math.min(
-    caller.askRps,
-    (caller.threads * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs),
-  );
+const servedAtWait = (caller: StepCaller, waitMs: number): number => {
+  const { network } = caller;
+  const poolRps = network
+    ? (caller.threads / network.threadCount) *
+      computeClosedNetworkRps({
+        ...network,
+        callWaitMeanMs: network.callWaitMeanMs + caller.callsPerRequest * waitMs,
+      })
+    : (caller.threads * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs);
+  return Math.min(caller.askRps, poolRps);
+};
 
 /**
  * Each caller's rate where each call to the node they share waits the same
@@ -165,6 +174,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
 
     const belowStep = heldBelowStep(pass, sharedId);
     const holds = meanHolds(designIndex, belowStep, callerIds);
+    const networks = buildClosedNetworks(designIndex, belowStep, callerIds);
     const loads = callerIds.map((nodeId) => {
       const servedRates = settled.get(nodeId) ?? new Map<string, number>();
       return edges
@@ -182,6 +192,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
           holdMs: holds[index] ?? 0,
           callsPerRequest: (loads[index] ?? 0) / servedRps,
           askRps,
+          ...(networks[index] ? { network: networks[index] } : {}),
         },
       ];
     });

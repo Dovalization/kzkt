@@ -238,16 +238,11 @@ const narrowFallsAcross = (read: (result: SolveResult) => number): string[] => {
 };
 
 describe("a pool with no more threads than servers (item 24 of MODEL.md §8)", () => {
-  it.fails("never lowers the error share as traffic rises", () => {
+  it("never lowers the error share as traffic rises", () => {
     expect(narrowFallsAcross((result) => result.system.errorRate)).toEqual([]);
   });
 
-  it.fails("never lowers the p50 as traffic rises", () => {
+  it("never lowers the p50 as traffic rises", () => {
     expect(narrowFallsAcross((result) => result.system.p50)).toEqual([]);
-  });
-
-  it("breaks each relation between 0.9× and 1×, where item 24 says", () => {
-    expect(narrowFallsAcross((result) => result.system.errorRate)).toEqual(["0.9× → 1×"]);
-    expect(narrowFallsAcross((result) => result.system.p50)).toEqual(["0.9× → 1×"]);
   });
 });

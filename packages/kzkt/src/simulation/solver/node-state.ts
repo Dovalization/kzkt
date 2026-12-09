@@ -151,7 +151,7 @@ export interface SettledNode {
  * and `replicas` are three bare numbers a caller can transpose (CS015). Only
  * `inFlightRatio` is derived at the call site, so only it travels alone.
  */
-export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState["status"] => {
+export const toStatus = (settled: SettledNode, isPoolBound: boolean): NodeState["status"] => {
   const { offeredRps, utilisation, resolved } = settled;
   const { replicas } = settled.node;
 
@@ -194,7 +194,7 @@ export const toStatus = (settled: SettledNode, inFlightRatio: number): NodeState
    * which never shed at any rung on the ladder.
    * scope-simulation-audit N6.
    */
-  if (inFlightRatio >= 1) return "queueing";
+  if (isPoolBound) return "queueing";
 
   return "healthy";
 };
@@ -393,6 +393,13 @@ interface WalkedFacts {
   latencyBySegment: SegmentRates;
   latencyP50BySegment: SegmentRates;
   contributors: NonNullable<Derivation["contributors"]>;
+  /**
+   * Whether a ceiling can limit the node. Where none can, the pool is full
+   * when the work that the node holds reaches its threads.
+   */
+  canCeilingBind: boolean;
+  /** Whether the walk read the pool of the node as at its limit, with no ceiling on the node. */
+  isPoolAtLimit: boolean;
   /** Where the node's thread pool binds: the rate it lets through, and why. */
   ceiling?: {
     rps: number;
@@ -473,6 +480,8 @@ export const toNodeState = (
     latencyBySegment,
     latencyP50BySegment,
     contributors,
+    canCeilingBind,
+    isPoolAtLimit,
     ceiling,
   }: WalkedFacts,
 ): NodeState => {
@@ -498,7 +507,9 @@ export const toNodeState = (
     latencyP50BySegment,
     latencyBySegment,
   );
-  const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
+  const isPoolBound = canCeilingBind
+    ? isPoolAtLimit || (ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6))
+    : settled.concurrencyLimit > 0 && inFlight >= settled.concurrencyLimit;
 
   return {
     offeredRps: settled.offeredRps,
@@ -529,7 +540,7 @@ export const toNodeState = (
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: offeredWeightedFailure(settled, failureBySegment),
     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
-    status: toStatus(settled, inFlightRatio),
+    status: toStatus(settled, isPoolBound),
     // On the archetype, not on the number being non-zero: a cache configured to miss
     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
     // reading it can produce.

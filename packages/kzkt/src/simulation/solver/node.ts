@@ -1,6 +1,7 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { exp, pow } from "./correctly-rounded";
+import { computeShallowBuffer, computeShallowBufferWaitRatio } from "./finite-queue";
 import { toMean, toSigma } from "./lognormal";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -760,19 +761,6 @@ export const nodeLatencyMs = (
     : Math.min(serviceMs * congestion, serviceMs + drainMs);
 
 /**
- * How long a request in a full node holds a thread beyond the work it does.
- *
- * Little's law on the thread pool: when each thread is busy, a request holds
- * one for `threads ÷ workRps`. A node held by its rate holds them longer than
- * its mean hold, because the threads outnumber what the rate lets through. A
- * node held by its pool holds them for the mean hold exactly, so the wait is
- * zero, except where the ceiling sits on a callee's step: there the difference
- * is the part of that callee's queue the walk below the step does not see.
- */
-export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number): number =>
-  threads > 0 && workRps > 0 ? Math.max(0, (threads / workRps) * 1000 - meanHoldMs) : 0;
-
-/**
  * How much of a component's service time is spent on the resource that queues.
  *
  * Absent a declaration, the servers are the count that the rate needs, which
@@ -790,6 +778,18 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
  */
 const contendedShare = (capacity: ResolvedCapacity): number => {
   const inFlightAtCapacity = (capacity.rpsPerReplica * capacity.serviceTimeMs.p50) / 1000;
+  if (inFlightAtCapacity <= 0) return 1;
+
+  return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
+};
+
+/**
+ * The share of the mean service time that a request spends on a server, where `contendedShare`
+ * takes the share of the median. At this share the servers of a replica serve `rpsPerReplica`.
+ */
+export const computeContendedShareOfMean = (capacity: ResolvedCapacity): number => {
+  const { p50, p99 } = capacity.serviceTimeMs;
+  const inFlightAtCapacity = (capacity.rpsPerReplica * toMean(p50, p99)) / 1000;
   if (inFlightAtCapacity <= 0) return 1;
 
   return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
@@ -821,11 +821,13 @@ export const nodeCongestion = (
   utilisation: number,
   isMeasured: boolean,
 ): number => {
-  const inflation = parallelQueueingFactor(
-    capacity.parallelServers,
-    utilisation,
-    serviceTimeVariability(capacity.serviceTimeMs, isMeasured),
-  );
+  const variability = serviceTimeVariability(capacity.serviceTimeMs, isMeasured);
+  const shallowBuffer = computeShallowBuffer(capacity);
+  const inflation = shallowBuffer
+    ? 1 +
+      computeShallowBufferWaitRatio(shallowBuffer, utilisation) *
+        ((POISSON_ARRIVAL_VARIABILITY + variability) / 2)
+    : parallelQueueingFactor(capacity.parallelServers, utilisation, variability);
 
   return 1 + contendedShare(capacity) * (inflation - 1);
 };

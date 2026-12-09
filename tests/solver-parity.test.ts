@@ -552,6 +552,42 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * The same rule in each solve was measured and not taken. It moves 2,914
  * solves of the sweep that settle, and no row of the event simulation says
  * which figures at a full shared node are right.
+ *
+ * ── Phase 56: a thread pool is a closed network (signed off 2026-12-09) ──
+ *
+ * The thread pool of a replica is a closed network of its threads on its
+ * servers. Its ceiling is its threads over the effective holding time, which
+ * counts the wait for a server inside the threads. Below that limit a request
+ * waits for a thread: the pool wait. A node with 64 places or fewer above its
+ * servers is a shallow buffer, which drops a share below its rate. Each node
+ * has its own α. A floor goes first to the fleets that no other floored fleet
+ * sends load to. A node at the limit of its pool shows `queueing`. MODEL.md
+ * §1.7, §2.1 and §4, and §8 items 24, 25, 28 and 33. Seven patches in
+ * `docs/evidence/testbeds/concurrency-ceiling/` are the change, in this
+ * order: `closed-network-prototype`, `per-node-damping`, `full-pool-wait`,
+ * `floor-callers-first`, `full-pool-status`, `fractional-servers` and
+ * `short-room-full-wait`.
+ *
+ * In this file the chain at 4× and 8× moves by 7 × 10⁻⁶ ms or less, and the
+ * two levels now give one answer. The root of the retried tree serves
+ * 8,429 rps on 51 nodes and 5,883 rps on 251, where it served 8,957 and
+ * 7,125. Each solve settles, and each rung gives one answer. The relation
+ * tests of item 24 hold.
+ *
+ * In the error table of MODEL.md §9, 6 rows change, each by more than its
+ * tolerance. `narrow-pool` goes from +15,348% to +11% on the p50, and
+ * `held-threads` from +4,027% to +56%. The p99 near the limit of a pool errs
+ * in both directions, from −29% to +61% on its rise, and §8 item 35 has the
+ * bound. `shared-store-unequal`, item 26, does not move.
+ *
+ * Of the 23,520 solves of `one-edit-sweep.ts`, 7,041 move, and no solve
+ * changes between settled and not settled. 49 do not settle, before and
+ * after. 106 statuses move, each the CDN of `feed.read-path` from `healthy`
+ * to `queueing` at the limit of its pool. 86 fleets move, each the mailer of
+ * `checkout.fan-out` with 1 replica fewer. A served rate moves by −2.30% to
+ * +0.62%. 1,546 p99 figures rise by more than 10%, by 264% at most, where a
+ * saturated store holds the threads of `feed` near their limit. The most
+ * rounds of a solve go from 146 to 205.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -715,28 +751,28 @@ describe("solver parity — the chain", () => {
       offeredRps: 8000,
       servedRps: 8000,
       utilisation: 0,
-      latencyMs: 663.6216139043304,
-      queueDepth: 4946.273962659186,
+      latencyMs: 663.6216067844487,
+      queueDepth: 4946.273905724995,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 8000,
-      servedRps: 6202.221743375797,
+      servedRps: 6202.221814699869,
       utilisation: 0.4444444444444444,
-      latencyMs: 663.6216139043304,
-      queueDepth: 3066.7359901858144,
+      latencyMs: 663.6216067844487,
+      queueDepth: 3066.7359899460357,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 18606.66523012739,
+      offeredRps: 18606.665444099606,
       servedRps: 10800,
-      utilisation: 1.5505553500513227,
+      utilisation: 1.5505554536749673,
       latencyMs: 120.63081073312094,
-      queueDepth: 886.6726339762733,
+      queueDepth: 886.6726339762736,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
-    assertEdgeBaseRps(result.edges, "api-db", 18606.66523012739);
+    assertEdgeBaseRps(result.edges, "api-db", 18606.665444099606);
   });
 
   it("8×", () => {
@@ -747,28 +783,28 @@ describe("solver parity — the chain", () => {
       offeredRps: 16000,
       servedRps: 16000,
       utilisation: 0,
-      latencyMs: 663.6216075175557,
-      queueDepth: 9892.547823174582,
+      latencyMs: 663.6216067844487,
+      queueDepth: 9892.54781144999,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 16000,
-      servedRps: 6202.221807355902,
+      servedRps: 6202.221814699869,
       utilisation: 0.8888888888888888,
-      latencyMs: 663.6216075175557,
-      queueDepth: 3066.735989957628,
+      latencyMs: 663.6216067844487,
+      queueDepth: 3066.7359899460357,
       status: "queueing",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 18606.665422067705,
+      offeredRps: 18606.665444099606,
       servedRps: 10800,
-      utilisation: 1.5505554486652866,
+      utilisation: 1.5505554536749673,
       latencyMs: 120.63081073312094,
-      queueDepth: 886.6726339762733,
+      queueDepth: 886.6726339762736,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
-    assertEdgeBaseRps(result.edges, "api-db", 18606.665422067705);
+    assertEdgeBaseRps(result.edges, "api-db", 18606.665444099606);
   });
 });
 
@@ -992,8 +1028,8 @@ describe("solver parity — an event stream at its declared throughput", () => {
 
 describe("solver parity — a retried tree past the ceiling of its root", () => {
   it.each([
-    { nodeCount: 51, rootRps: 8956.93, firstChildRps: 9014.78 },
-    { nodeCount: 251, rootRps: 7125.25, firstChildRps: 7240.69 },
+    { nodeCount: 51, rootRps: 8429.19, firstChildRps: 9003.27 },
+    { nodeCount: 251, rootRps: 5883.21, firstChildRps: 7235.02 },
   ])(
     "holds the root of $nodeCount nodes at its ceiling and each rung at one answer",
     ({ nodeCount, rootRps, firstChildRps }) => {
@@ -1015,5 +1051,6 @@ describe("solver parity — a retried tree past the ceiling of its root", () => 
         expect(result.nodes.n1?.status).toBe("healthy");
       });
     },
+    30_000,
   );
 });
