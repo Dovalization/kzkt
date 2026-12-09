@@ -1765,6 +1765,31 @@ Fifteen tests of the suite fail on the prototype, and each of them holds a figur
   from 84.4 ms to 84.5 ms.
 - One test of `tests/solve.test.ts` holds a p99 of 19.40 ms, which goes to 19.46 ms.
 
+### The loops of the prototype, and its widest pool
+
+**The four loops of the prototype have the form that the lint accepts.** Each one keeps its sums
+in one object, as the Erlang-B recursion on `main` does. The sums are in the same order, so no
+figure of the sign-off harness moves, not in its last bit. The harness takes 8.1 s after the
+change, where it took 7.8 s. A solve of the retried tree of 251 takes 787 ms, where it took
+764 ms.
+
+**A pool of more than 1,024 threads gets no wait for a thread below its limit.** `wide-pool.ts`
+has the wait that this leaves out, as a share of the hold. The first figure of each cell is the
+mean wait, and the second is the p99 of the wait:
+
+| Threads | At 0.95 of the limit | At 0.98     | At 0.99     |
+| ------- | -------------------- | ----------- | ----------- |
+| 512     | 0.67%, 11%           | 5.3%, 39%   | 15%, 84%    |
+| 1,025   | 0.13%, 3.7%          | 2.0%, 18%   | 6.4%, 41%   |
+| 2,048   | 0.01%, 0.2%          | 0.64%, 8.0% | 2.7%, 19%   |
+| 4,096   | 0.00%, 0.0%          | 0.16%, 3.1% | 0.99%, 9.1% |
+
+At 0.9 of the limit, each figure of a pool above the cap is 0.00%. So the cap leaves out 0.13%
+of the hold or less in the mean, at 0.95 of the limit and below it. Nearer to the limit, the
+board is low for such a pool, and most in the p99. The figures step at the cap by the row of
+1,025 threads, because a pool of 1,024 threads has the wait. The pools of the table have as many
+servers as they need, and a pool with fewer servers is not measured.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1772,8 +1797,8 @@ Fifteen tests of the suite fail on the prototype, and each of them holds a figur
   share of the traffic for each segment. No candidate has a p99.
 - ~~**The form of the wait in the p99.**~~ The product owner decided it on 2026-12-08. The p50
   takes `ln2`, and the p99 takes `larger` with the cap. The prototype has both.
-- **The cost of the wait for a thread.** A solve of a starter takes 3.5 ms on the prototype and
-  2.2 ms on `main`. For the retried tree of 251 nodes, the two figures are 764 ms and 120 ms a
+- **The cost of the wait for a thread.** A solve of a starter takes 3.6 ms on the prototype and
+  2.2 ms on `main`. For the retried tree of 251 nodes, the two figures are 787 ms and 120 ms a
   solve. The product owner agreed on 2026-12-08 that the prototype lands with the cost if a trace
   finds no cheap repair, and the trace found none. A memo of the wait is not tried.
 - **The wide form of item 32.** The narrow form is on `main`. The wide form moves 2,914 settled
@@ -1783,9 +1808,12 @@ Fifteen tests of the suite fail on the prototype, and each of them holds a figur
   and its cause is not known.
 - **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
   the harness.
-- **A stated bound in place of the cap of 1,024 threads.**
-- **The loops of the prototype.** The lint refuses them, because the house style wants immutable
-  flow. They change before the prototype lands.
+- **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
+  figures when the prototype lands. The product owner decides if the cap stays.
+- ~~**The loops of the prototype.**~~ They have the form that the lint accepts.
+- **The split of two files.** With the prototype, `node.ts` has 1,177 lines and `walk.ts` has
+  1,121, and the budget is 1,000. Two functions take four numbers or more, which the house style
+  refuses. Each repair needs names, and the product owner decides them.
 
 ## Done when
 

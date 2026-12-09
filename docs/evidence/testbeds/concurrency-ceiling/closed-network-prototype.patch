@@ -61,10 +61,10 @@ index 0c2a6195..a14395d1 100644
      // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
      // reading it can produce.
 diff --git a/packages/kzkt/src/simulation/solver/node.ts b/packages/kzkt/src/simulation/solver/node.ts
-index 0d9a9e55..c45210ac 100644
+index 0d9a9e55..a74d16e0 100644
 --- a/packages/kzkt/src/simulation/solver/node.ts
 +++ b/packages/kzkt/src/simulation/solver/node.ts
-@@ -788,13 +788,200 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
+@@ -788,13 +788,201 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
   * below 1 lives on the registry and a node's params can move `rpsPerReplica`
   * and `serviceTimeMs` afterwards.
   */
@@ -101,20 +101,19 @@ index 0d9a9e55..c45210ac 100644
 +  offered: number,
 +): { refused: number; waiting: number } => {
 +  const TOO_LARGE = 1e250;
-+  let weight = 1;
-+  let total = 1;
-+  let waiting = 0;
-+  for (let count = 1; count <= room; count += 1) {
-+    weight *= offered / Math.min(count, servers);
-+    total += weight;
-+    waiting += weight * Math.max(0, count - servers);
-+    if (total > TOO_LARGE) {
-+      weight /= TOO_LARGE;
-+      total /= TOO_LARGE;
-+      waiting /= TOO_LARGE;
++  const sums = { count: 0, weight: 1, total: 1, waiting: 0 };
++  while (sums.count < room) {
++    sums.count += 1;
++    sums.weight *= offered / Math.min(sums.count, servers);
++    sums.total += sums.weight;
++    sums.waiting += sums.weight * Math.max(0, sums.count - servers);
++    if (sums.total > TOO_LARGE) {
++      sums.weight /= TOO_LARGE;
++      sums.total /= TOO_LARGE;
++      sums.waiting /= TOO_LARGE;
 +    }
 +  }
-+  return { refused: weight / total, waiting: waiting / total };
++  return { refused: sums.weight / sums.total, waiting: sums.waiting / sums.total };
 +};
 +
 +/**
@@ -138,15 +137,19 @@ index 0d9a9e55..c45210ac 100644
 +  servedUtilisation: number,
 +): number => {
 +  const servedErlangs = servedUtilisation * short.servers;
-+  let low = servedErlangs;
-+  let high = Math.max(servedErlangs * 2, short.servers * 4);
-+  for (let step = 0; step < 40; step += 1) {
-+    const middle = (low + high) / 2;
++  const bracket = {
++    halvings: 0,
++    low: servedErlangs,
++    high: Math.max(servedErlangs * 2, short.servers * 4),
++  };
++  while (bracket.halvings < 40) {
++    bracket.halvings += 1;
++    const middle = (bracket.low + bracket.high) / 2;
 +    const { refused } = finiteRoomState(short.servers, short.room, middle);
-+    if (middle * (1 - refused) < servedErlangs) low = middle;
-+    else high = middle;
++    if (middle * (1 - refused) < servedErlangs) bracket.low = middle;
++    else bracket.high = middle;
 +  }
-+  const offered = (low + high) / 2;
++  const offered = (bracket.low + bracket.high) / 2;
 +  const { refused, waiting } = finiteRoomState(short.servers, short.room, offered);
 +  const servedRate = offered * (1 - refused);
 +  return servedRate > 0 ? waiting / servedRate : 0;
@@ -168,21 +171,21 @@ index 0d9a9e55..c45210ac 100644
 +  if (callMs <= 0) return (Math.min(threads, servers) / ownMs) * 1000;
 +  const TOO_LARGE = 1e250;
 +  const NEGLIGIBLE = 1e-18;
-+  let weight = 1;
-+  let total = 1;
-+  let busy = 0;
-+  for (let atServers = 1; atServers <= threads; atServers += 1) {
-+    weight *= ((threads - atServers + 1) * ownMs) / (callMs * Math.min(atServers, servers));
-+    total += weight;
-+    busy += weight * Math.min(atServers, servers);
-+    if (total > TOO_LARGE) {
-+      weight /= TOO_LARGE;
-+      total /= TOO_LARGE;
-+      busy /= TOO_LARGE;
++  const sums = { atServers: 0, weight: 1, total: 1, busy: 0, isTailNegligible: false };
++  while (sums.atServers < threads && !sums.isTailNegligible) {
++    sums.atServers += 1;
++    sums.weight *=
++      ((threads - sums.atServers + 1) * ownMs) / (callMs * Math.min(sums.atServers, servers));
++    sums.total += sums.weight;
++    sums.busy += sums.weight * Math.min(sums.atServers, servers);
++    if (sums.total > TOO_LARGE) {
++      sums.weight /= TOO_LARGE;
++      sums.total /= TOO_LARGE;
++      sums.busy /= TOO_LARGE;
 +    }
-+    if (atServers > servers && weight < total * NEGLIGIBLE) break;
++    sums.isTailNegligible = sums.atServers > servers && sums.weight < sums.total * NEGLIGIBLE;
 +  }
-+  return (busy / total / ownMs) * 1000;
++  return (sums.busy / sums.total / ownMs) * 1000;
 +};
 +
 +/** The most threads in a pool where a request can wait for one below the pool's limit. */
@@ -217,56 +220,54 @@ index 0d9a9e55..c45210ac 100644
 +  if (threads > WIDEST_POOL_WITH_A_WAIT) return NO_POOL_WAIT;
 +  const NEGLIGIBLE = 1e-12;
 +  const TOO_LARGE = 1e250;
-+  let weight = 1;
-+  let total = 1;
-+  let present = 0;
-+  let isTailNegligible = false;
-+  for (let held = 1; held <= threads; held += 1) {
-+    const poolRps = closedPoolRps(held, servers, ownMs, callMs);
-+    weight *= arrivalRps / poolRps;
-+    total += weight;
-+    present += held * weight;
-+    if (total > TOO_LARGE) {
-+      weight /= TOO_LARGE;
-+      total /= TOO_LARGE;
-+      present /= TOO_LARGE;
++  const sums = { held: 0, weight: 1, total: 1, present: 0, isTailNegligible: false };
++  while (sums.held < threads && !sums.isTailNegligible) {
++    sums.held += 1;
++    const poolRps = closedPoolRps(sums.held, servers, ownMs, callMs);
++    sums.weight *= arrivalRps / poolRps;
++    sums.total += sums.weight;
++    sums.present += sums.held * sums.weight;
++    if (sums.total > TOO_LARGE) {
++      sums.weight /= TOO_LARGE;
++      sums.total /= TOO_LARGE;
++      sums.present /= TOO_LARGE;
 +    }
-+    if (arrivalRps < poolRps && weight < total * NEGLIGIBLE) {
-+      isTailNegligible = true;
-+      break;
-+    }
++    sums.isTailNegligible = arrivalRps < poolRps && sums.weight < sums.total * NEGLIGIBLE;
 +  }
-+  let served = arrivalRps;
-+  let waitChance = 0;
-+  if (!isTailNegligible) {
++  const answered = { servedRps: arrivalRps, waitChance: 0 };
++  if (!sums.isTailNegligible) {
 +    const ratio = arrivalRps / closedPoolRps(threads, servers, ownMs, callMs);
 +    if (ratio >= 1) return NO_POOL_WAIT;
 +    if (Number.isFinite(queueDepth)) {
-+      let placeWeight = weight;
-+      let waitingWeight = 0;
-+      for (let place = 1; place <= queueDepth; place += 1) {
-+        waitingWeight += placeWeight;
-+        placeWeight *= ratio;
-+        total += placeWeight;
-+        present += (threads + place) * placeWeight;
++      const places = { place: 0, weight: sums.weight, waiting: 0 };
++      while (places.place < queueDepth) {
++        places.place += 1;
++        places.waiting += places.weight;
++        places.weight *= ratio;
++        sums.total += places.weight;
++        sums.present += (threads + places.place) * places.weight;
 +      }
-+      served = arrivalRps * (1 - placeWeight / total);
-+      waitChance = waitingWeight / (total - placeWeight);
++      answered.servedRps = arrivalRps * (1 - places.weight / sums.total);
++      answered.waitChance = places.waiting / (sums.total - places.weight);
 +    } else {
-+      const tail = (weight * ratio) / (1 - ratio);
-+      total += tail;
-+      present += threads * tail + (weight * ratio) / pow(1 - ratio, 2);
-+      waitChance = (weight + tail) / total;
++      const tail = (sums.weight * ratio) / (1 - ratio);
++      sums.total += tail;
++      sums.present += threads * tail + (sums.weight * ratio) / pow(1 - ratio, 2);
++      answered.waitChance = (sums.weight + tail) / sums.total;
 +    }
 +  }
-+  const responseMs = served > 0 ? (present / total / served) * 1000 : 0;
-+  return { waitMs: Math.max(0, responseMs - ownMs - callMs), waitChance };
++  const responseMs =
++    answered.servedRps > 0 ? (sums.present / sums.total / answered.servedRps) * 1000 : 0;
++  return {
++    waitMs: Math.max(0, responseMs - ownMs - callMs),
++    waitChance: answered.waitChance,
++  };
 +};
 +
  /**
   * What a node's own service time is multiplied by, once its queue is filling.
   *
-@@ -821,11 +1008,11 @@ export const nodeCongestion = (
+@@ -821,11 +1009,11 @@ export const nodeCongestion = (
    utilisation: number,
    isMeasured: boolean,
  ): number => {
