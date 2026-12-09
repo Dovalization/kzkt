@@ -387,6 +387,25 @@ export const REGIMES: readonly Regime[] = [
     ...poolRun,
   },
   {
+    name: "narrow-pool-fleet",
+    subject: "limits",
+    about:
+      "narrow-pool with 4 replicas, at 75% of their rate. The event simulation shares one queue between the replicas.",
+    services: [service("a", [], { replicas: 4, params: { ...fourServers, concurrency: 4 } })],
+    rps: 400,
+    ...poolRun,
+  },
+  {
+    name: "one-server",
+    subject: "limits",
+    about:
+      "One service with 1 server and threads to spare, at 75% of its rate. It runs for 8 hours, because the p99 of one server changes by 18% from seed to seed in 1 hour.",
+    services: [service("a", [], { params: { ...timed(25.7, 93.5), rpsPerReplica: 100 / 3 } })],
+    rps: 25,
+    seconds: 28_800,
+    warmUpSeconds: 100,
+  },
+  {
     name: "short-queue-over",
     subject: "limits",
     about:

@@ -978,7 +978,7 @@ The event simulation has five assumptions:
 2. A retry starts with no delay, because the model has no backoff (§7).
 3. A queue serves in the order of arrival.
 4. A fleet is one pooled queue. The board reads N independent queues (§2.2), which overstate
-   congestion. No design in the table loads a fleet, so this assumption moves no row. The pooled
+   congestion. Only `narrow-pool-fleet` loads a fleet, so this assumption moves no other row. The pooled
    queue has `queueDepth` places for each replica, as the board has.
 5. A service has no shed threshold. It serves up to its full rate, and it refuses a request only
    when its thread pool and its queue are full. The board refuses above `shedAbove` (§2.4). So
@@ -1036,11 +1036,13 @@ a fan-out below 1, and one writes it as a share (T1).
 | `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |     −1% |    −1% |
 | `narrow-pool`                  | 4 servers and 4 threads, at 75% of the rate (item 24 of §8)                |      −5% |  +4.58 | +15348% | +4171% |
 | `narrow-pool-12`               | The same with 12 threads, at 90%                                           |      −1% |   0.00 |    +27% |   −11% |
+| `narrow-pool-fleet`            | `narrow-pool` with 4 replicas: one queue for the fleet (§9.4)              |      −5% |  +4.58 | +20055% | +5681% |
 | `short-queue`                  | 4 servers, 8 threads and no queue, at 90% (item 25 of §8)                  |      +8% |  −7.30 |    −28% |   −14% |
 | `short-queue-over`             | A caller of 4 servers, 36 threads and no queue, at 150% of their rate      |       0% |  +0.02 |     +3% |    +5% |
 | `held-threads`                 | 4 servers and 10 threads, then a call of 52 ms, at 80% (item 24 of §8)     |      −5% |  +4.92 |  +4027% |  +825% |
 | `held-threads-over`            | The same, at 90%: the threads are too few                                  |     −11% | +10.61 |    +15% |   +12% |
 | `pool-wait`                    | 15 threads and more servers, at 90% of the threads (item 28 of §8)         |       0% |  +0.01 |    −25% |    −1% |
+| `one-server`                   | 1 server and 128 threads, at 75% of the rate: the spread of §2.1           |       0% |   0.00 |    +55% |    −1% |
 | `stall`                        | A stall of 2 s, with 3 attempts and no retry budget (T7)                   |        — | −99.95 |       — |      — |
 | `stall-with-budget`            | The same, with a retry budget of 0.1                                       |       0% |  −0.02 |     −8% |   +29% |
 | `shared-store-wide, a`         | Two callers share one store at its rate. `a` has 512 threads and `b` 128   |     −10% |  +9.90 |     −2% |    +3% |
@@ -1097,6 +1099,16 @@ or few threads.
 Each of the six runs for 900 s. Near the rate, the p99 of a run of 120 s changes by 20% from seed
 to seed. `thread-sweep.ts` and `held-threads.ts` in `docs/evidence/testbeds/concurrency-ceiling/`
 print the mean of five seeds for each design.
+
+`narrow-pool-fleet` is `narrow-pool` with 4 replicas. The board reads 4 queues, and each one has
+the defect of item 24, so the board refuses 4.6% there too. The event simulation shares one queue
+between the replicas (§9.4), and it refuses 0.1%. The design runs for 900 s.
+
+`one-server` has 1 server and 128 threads, at 75% of its rate. The board gives a p50 of 103 ms
+where the event simulation gives 67 ms, and the p99 agrees. For a figure that is not measured,
+the board takes the spread of an exponential service time (§2.1). The service time of the design
+has less spread. The design runs for 8 hours, because the p99 of one server changes by 18% from
+seed to seed in a run of 1 hour.
 
 `short-queue-over` puts a caller in front of a store with 4 servers, 36 threads and no queue. At
 150% of its rate, the store refuses a third of the calls, and the caller has threads to spare.

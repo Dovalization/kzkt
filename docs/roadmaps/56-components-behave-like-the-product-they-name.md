@@ -2548,6 +2548,37 @@ points at most. In each of those rows a node with little room refuses 1.3% or le
 of the candidate is high, which the section on the cap has. In `pool-wait.ts` at 95% of the
 threads, the event simulation has 179 ms. `main` has 139 ms, and the candidate has 301 ms.
 
+### Two more rows of the error table
+
+`MODEL.md` §9.2 has the two rows that the product owner approved. Each one passed a check
+before it went in: the spread of its four figures over five seeds, and the time of one run.
+
+| Row                 | Design                                                  | Run      | Time of one run |
+| ------------------- | ------------------------------------------------------- | -------- | --------------- |
+| `narrow-pool-fleet` | 4 replicas, each with 4 servers and 4 threads, at 75%   | 900 s    | 0.6 s           |
+| `one-server`        | 1 server and 128 threads, at 75%, at a rate of 33.3 rps | 28,800 s | 1.1 s           |
+
+| Row, and the board    | Answered | Errors | p50      | p99     | Largest spread over five seeds        |
+| --------------------- | -------- | ------ | -------- | ------- | ------------------------------------- |
+| Fleet, `main`         | −5%      | +4.58  | +20,055% | +5,681% | 68 points on the p50, 55 on the p99   |
+| Fleet, candidate      | 0%       | 0.00   | +45%     | +49%    | 0.5 points on the p50, 1.4 on the p99 |
+| One server, `main`    | 0%       | 0.00   | +55%     | −1%     | 0.6 points on the p50, 3.9 on the p99 |
+| One server, candidate | 0%       | 0.00   | +55%     | −1%     | The same                              |
+
+- **The fleet has the defect of item 24 on `main`.** The board reads 4 queues, and each one
+  refuses 4.6%, as `narrow-pool` does. On the candidate the board refuses nothing.
+- **The candidate is 45% high on the fleet, and most of that is a choice.** The event simulation
+  shares one queue between the replicas. The board gives each replica a queue, which `MODEL.md`
+  §2.2 chooses. With one replica, the candidate is 11% high. At 90% of the rate, the p50 of the
+  candidate on the fleet is 134% high.
+- **The spread of the fleet on `main` is larger than the tolerance.** The rows `narrow-pool` and
+  `held-threads` have the same property. The test runs one seed, so it holds.
+- **One server needs a long run.** In a run of 1 hour, its p99 changes by 18% from seed to seed.
+  In 4 hours it changes by 8%, and in 8 hours by 3.9%.
+- **The board is 55% high on the p50 of one server.** It takes the spread of an exponential
+  service time for a figure that is not measured, which `MODEL.md` §2.1 chooses. The two boards
+  agree there, because the node has threads to spare. With 2 servers at 75%, the p50 is 31% high.
+
 ### What the repair of the storm found
 
 - **The first patch repairs a retried call into a pool at its limit.** It moves 4 solves of the
@@ -2607,8 +2638,8 @@ threads, the event simulation has 179 ms. `main` has 139 ms, and the candidate h
   rate that gives a whole number.
 - ~~**The wait of a full node with little room.**~~ `short-room-full-wait.patch` counts each place
   above the servers one time. The product owner decides if it lands with the prototype.
-- **The instruments that are approved and not built.** They are two rows of the error table and
-  the testbed of the retried tree. The two edits and the replicas are in the one-edit sweep.
+- **The instrument that is approved and not built.** It is the testbed of the retried tree. The
+  two edits and the replicas are in the one-edit sweep, and the two rows are in the error table.
 - **The 48 solves of `feed.read-path` that do not settle.** They are on `main` and on the
   candidate, with `feed` or `authors` at a tenth of its rate, from 18×. The cause is not known.
 - **A CDN at the limit of its pool that reads `healthy` on `main`.** The candidate reads

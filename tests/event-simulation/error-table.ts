@@ -18,7 +18,7 @@ import type { RegimeSubject } from "./regimes";
 const MODEL_PATH = fileURLToPath(new URL("../../docs/reference/MODEL.md", import.meta.url));
 export const ERROR_TABLE_HEADING = "## 9. What the event simulation measures";
 const NOT_COMPARABLE = "—";
-/** The longest design runs for 16 simulated minutes, which takes a few seconds. */
+/** The slowest design takes a few seconds. */
 const DESIGN_TIMEOUT_MS = 30_000;
 
 /**
