@@ -266,6 +266,7 @@ limit too. That wait is the pool wait.
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `ceiling = threads ÷ (meanHold + poolWait)`, `threads = concurrency × replicas`                                                                                                               | Little's law on the pool: a thread serves one request for the time that it holds it                                                                                                                                          | `node-state.ts` `ceilingDerivation`                 |
 | The mean hold comes from the p50 and the p99 of each path through the node                                                                                                                    | the walk carries two quantiles and no mean. §8 item 21 gives the cost                                                                                                                                                        | `walk.ts` `meanHoldMs`                              |
+| A call with one attempt counts the share that its target refuses at the wait of the other calls of the request                                                                                | a refused call returns at once, so it holds no thread for the wait of the target (§8 item 26)                                                                                                                                | `walk.ts` `segmentHold`                             |
 | The search reads the effective holding time: `threads ÷` the most that the closed network of one replica serves                                                                               | the wait for a server is inside the threads, so a pool with few threads above its servers fills below `threads ÷ meanHold` (§8 item 24)                                                                                      | `closed-network.ts` `computeClosedNetworkRps`       |
 | The p50 adds `ln 2 ×` the mean pool wait. The p99 takes the larger of two sums, each the p99 of one part and the mean of the other. The p99 of the wait is not above the wait of a full queue | the product owner decided the form on 2026-12-08. §8 item 35 gives its error                                                                                                                                                 | `walk.ts` `computeLatencyWithPoolWait`              |
 | A pool of more than 1,024 threads has no pool wait below its limit                                                                                                                            | at 0.95 of the limit, the wait that this leaves out is 0.13% of the hold or less. At 0.99, the p99 of the wait of 1,025 threads is 41% of the hold                                                                           | `closed-network.ts`                                 |
@@ -855,7 +856,7 @@ signed off, not landed, so all but the last of these are still open.
     is too low. That is the safe direction. No row measures it. Open.
 23. A caller that the shared wait does not hold back gets the wait, which is a mean, on both of
     its quantiles. The wait in a queue has a spread. In `shared-store-narrow` the p50 of `b` is
-    13% low, the direction that is not safe. Open.
+    9% low, the direction that is not safe. Open.
 24. ~~A thread pool with no more threads than servers refuses below its rate.~~ **Fixed** —
     §1.7, on 2026-12-09. The closed network counts the wait for a server inside the threads. In
     `narrow-pool` of §9.2 the board refuses nothing, and its p50 is 11% high. Before the repair it
@@ -863,19 +864,38 @@ signed off, not landed, so all but the last of these are still open.
 25. ~~A node with no queue shows no congestion.~~ **Fixed** — §2.1, on 2026-12-09. A shallow
     buffer is an M/M/c/K queue. In `short-queue` of §9.2 the board refuses 2.36 points more than
     the event simulation. Before the repair it refused nothing.
-26. A full target makes its caller refuse — §1.7. The hold of a caller counts each call at the
-    wait of the calls that the target serves. A call that the target refuses returns at once, but
-    the hold counts it at that wait too. Take a caller with 64 threads, which calls a target that
-    holds 54 requests and serves 200 rps. At 225 rps, the board refuses 2.0% at the caller,
-    with a p50 of 576 ms. The event simulation refuses nothing there, with a p50 of 268 ms.
-    With each refused call at its real hold, the caller needs 60 of its 64 threads. At 300 rps the
-    board refuses 26.5%, and the p50 is 576 ms against 285 ms. It is common in the shipped designs.
-    An estimate from the board's own terms gives its reach. It alone makes a caller refuse in four
-    of the six starters and in all four designs of the product audit. The estimate finds no case
-    below 3× traffic, and it cannot judge a caller that fans out. The caller is nearly always a
-    gateway in front of a full service. On the synchronous path of `ingest.write-path` at 3×, the
-    board refuses 3.1% at the gateway and the event simulation none. Found on 2026-12-07, and
-    the second pass repairs it with item 24. The rows of `shared-store-unequal` in §9 show it.
+26. ~~A full target makes its caller refuse.~~ **Fixed for a call with one attempt** on 2026-12-09
+    — §1.7. A call that the target refuses returns at once. So the hold of a caller counts that
+    call at the wait of the other calls of the request. Take a caller with 64 threads, which
+    calls a target that holds 54 requests and serves 200 rps. At 225 rps the board refuses
+    nothing at the caller, and neither does the event simulation. The p50 is 299 ms on the board
+    and 268 ms in the event simulation. Before the repair the board refused 2.0% there, at a p50
+    of 576 ms, two times too high. At 300 rps the p50 is 306 ms on the board and 285 ms in the event simulation. On the
+    synchronous path of `ingest.write-path` at 3×, the gateway refuses nothing now. These parts stay:
+    - **A chain of three nodes.** A healthy node in the middle returns the refusals of the node
+      below it at once. Its caller counts them at the wait of the middle node. Take
+      `feed.read-path` with `authors` at a tenth of its rate. At 12× the CDN serves 25,386 of
+      45,600 rps. The `edge` behind it is healthy and serves each of its 12,511 rps.
+    - **A retried call.** The repair reads only a call with one attempt. A retried call counts each
+      refusal at the wait of the target, as before.
+    - **The fixed point.** Of the 23,520 solves of `one-edit-sweep.ts`, 75 do not settle after the
+      repair, and 49 did not before. 41 stay unsettled, 34 stop settling and 8 start to settle. Of
+      the 34, 30 are the chain of three nodes. The other 4 are one node at a knee, and their cause
+      is not traced. Each of the 576 solves of the starters as shipped settles.
+    - **Two stated limits.** `feed.read-path` with `posts` at a tenth of its rate has two steady
+      states. Up to 13.25× the board finds the state where `feed` has 11 replicas and the CDN is
+      healthy. From 13.5× it finds the state that it found before the repair, where `feed` has 8
+      replicas and the CDN refuses. The firehose of `ingest.write-path` at 16× now gets 93,120 rps
+      and refuses 15%, at the wait of its full queue. The event simulation did not finish that run
+      in ten minutes, so the two are not compared there. At 79,200 rps the two agree.
+
+    A prototype reads the hold over the calls that each callee admits. It repairs the chain of
+    three nodes, and it settles each of the 49 solves that did not settle before. It also stops
+    377 solves from settling, `checkout.fan-out` as shipped among them. There `orders` has 13
+    replicas, from 21.01× to 22.75×, and its retried call into `records` is at the rate of
+    `records`. That is the second form of item 33. The prototype is kept outside the repository,
+    and Phase 68 has it beside that form. Found on 2026-12-07.
+
 27. A timeout behind a cache fires too little — §3.5. The wait of a cache has two modes, the hits
     and the misses. The walk carries one p50 and one p99, and reads the timeout rate from one
     log-normal through the two. Take a CDN with a hit rate of 0.9, in front of an origin at 200%
@@ -947,6 +967,13 @@ signed off, not landed, so all but the last of these are still open.
     log-normal work. `narrow-pool-fleet` is 49% high on the p99, and a part of that is the queue
     for each replica of §2.2. Found on 2026-12-09, in `wait-form.ts`. **Decided on 2026-12-09:**
     the repair lands with this error, and the error is measured again when item 20 is repaired.
+36. A fan-out into a full target fails too often — §3.2. The board takes the refusals of the calls
+    of one request as independent, `1 − (1 − r)^N`. Take a caller with 64 threads, which makes 3
+    calls in parallel to a target that holds 54 requests and serves 200 rps. At 75 rps the board
+    fails 29.8% of the requests, and the event simulation fails 16.6%. At 100 rps it is 70.4%
+    against 46.5%. The cause is not traced. The direction is safe. Found on 2026-12-09, with a
+    form of `full-target.ts` that makes 3 calls. Phase 68 has it, beside calls in parallel and in
+    sequence. Open.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
@@ -1059,15 +1086,15 @@ a fan-out below 1, and one writes it as a share (T1).
 | `shared-store-wide, a`         | Two callers share one store at its rate. `a` has 512 threads and `b` 128   |     −10% |  +9.90 |   −2% |   +3% |
 | `shared-store-wide, b`         | The same, at `b`                                                           |     −10% |  +6.57 |    0% |   −8% |
 | `shared-store-narrow, a`       | The same, with 32 threads at `a`                                           |      −9% |  +7.04 |   −1% |   −1% |
-| `shared-store-narrow, b`       | The same, at `b`                                                           |     −10% |  +9.90 |  −13% |  +39% |
+| `shared-store-narrow, b`       | The same, at `b`                                                           |     −10% |  +9.90 |   −9% |  +41% |
 | `shared-store-even, a`         | The same, with 128 threads at each                                         |     −10% |  +7.69 |    0% |   −1% |
 | `shared-store-even, b`         | The same, at `b`                                                           |     −10% |  +9.90 |   −4% |  +14% |
 | `shared-store-saturated, a`    | Both callers offer 3,000 rps, and both thread pools stay full              |     −10% |  +3.44 |    0% |   +3% |
 | `shared-store-saturated, b`    | The same, at `b`                                                           |     −10% |  +3.44 |    0% |   +3% |
 | `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |   −8% |  +32% |
 | `shared-store-quiet, b`        | The same, at `b`                                                           |       0% |  +0.01 |   −8% |  +32% |
-| `shared-store-unequal, a`      | Both callers offer 2,000 rps. `a` has 2,048 threads and `b` 512 (item 26)  |       0% |  −0.14 |    0% |   +4% |
-| `shared-store-unequal, b`      | The same, at `b`                                                           |     −21% | +10.79 | +101% |  +94% |
+| `shared-store-unequal, a`      | Both callers offer 2,000 rps. `a` has 2,048 threads and `b` 512 (item 26)  |     −10% |  +5.35 |    0% |   +4% |
+| `shared-store-unequal, b`      | The same, at `b`                                                           |     −10% |  +5.30 |    0% |   +4% |
 
 The largest error is `stall`, which is T7. The board answers from the calm start, and the event
 simulation stays in the storm after its stall. The row does not change. The recovery figure of §4
@@ -1141,17 +1168,15 @@ board finds that wait, and each caller serves its threads over its own hold and 
 - The rate that the board serves at each caller, before the store refuses, is 0.07% below the
   exact answer in §9.4. That is the margin that a ceiling keeps below a step.
 - The p50 of each caller is within 4% of the event simulation, except `b` in
-  `shared-store-narrow`, at −13%. The board adds the wait, which is a mean, to both quantiles of a
+  `shared-store-narrow`, at −9%. The board adds the wait, which is a mean, to both quantiles of a
   caller that it does not hold back. The wait in the event simulation has a spread.
 - The p99 of `shared-store-quiet` is 32% high because the board adds the quantiles of a chain
   (T6), as `chain` shows. That also adds to the p99 of `b` in `narrow` and in `even`.
-- `shared-store-unequal` shows item 26 of §8. The store refuses half of the calls, and a refused
-  call returns at once. The board counts each call at the wait of the full queue, so it reads the
-  512 threads of `b` as full. It serves 1,576 rps there, and the event simulation serves each
-  request that `b` gets. So `b` answers 21% less, and its p50 is two times that of the event
-  simulation. Of the 21%, 10 points are the shed threshold. The pool of `a` is not full, and its
-  latency agrees. Its answered rate agrees because two errors cancel. The shed threshold takes
-  10%, and `a` gets the part of the store that `b` does not ask for.
+- `shared-store-unequal` was the case of item 26 of §8. The store refuses half of the calls, and a
+  refused call returns at once. Since the repair the pool of `b` is not full. Each caller answers
+  10% less than the event simulation, and that 10% is the shed threshold. The p50 and the p99 of
+  each caller are within 5%. Before the repair `b` answered 21% less, and its p50 was two times
+  that of the event simulation.
 
 The seed is 20261206, `EVENT_SIMULATION_SEED` in `tests/event-simulation/simulate.ts`. The
 tolerance is 4 points for the answered rate, 0.5 for the errors, 2 for the p50 and 5 for the p99.

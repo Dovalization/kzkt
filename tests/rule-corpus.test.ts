@@ -99,6 +99,13 @@ const chain = (
 const ROOMY_STORE = { replicas: 8, params: { shardCount: 8 } };
 
 /**
+ * A store that answers each call in 40ms and refuses none. A store at its rate
+ * cannot block its caller, because a call it refuses returns at once and holds
+ * no thread. A slow store that answers can.
+ */
+const SLOW_STORE = { replicas: 12, params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 } };
+
+/**
  * The same chain with a policy to grow on the stateless tier, which is what
  * `scale.fixed-fleet-saturated` asks for and what all three shipped starters
  * already declare.
@@ -332,23 +339,23 @@ const CASES: RuleCase[] = [
     ruleId: "service.blocked-not-busy",
     // Concurrency fixed low enough that the workers genuinely run out —
     // occupancy runs on the mean wait, so a blocked node has to actually be
-    // blocked, and the registry's 128 slots per replica ride out this
-    // store's honest latency at any replica count.
-    repair: "give the dependency room",
+    // blocked. The store has room, so the rule's own advice applies: more
+    // threads help, and the registry's 128 slots per replica are enough.
+    repair: "give it more threads",
     trips: {
       design: design(
-        [CLIENT, { ...api(20), params: { concurrency: 32 } }, store(1)],
+        [
+          CLIENT,
+          { ...api(20), params: { concurrency: 32 } },
+          store(SLOW_STORE.replicas, SLOW_STORE.params),
+        ],
         [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
       ),
       trafficFactor: 8,
     },
     repaired: {
       design: design(
-        [
-          CLIENT,
-          { ...api(20), params: { concurrency: 32 } },
-          store(ROOMY_STORE.replicas, ROOMY_STORE.params),
-        ],
+        [CLIENT, api(20), store(SLOW_STORE.replicas, SLOW_STORE.params)],
         [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
       ),
       trafficFactor: 8,
@@ -932,9 +939,12 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("blocked-not-busy: nothing about a service that is simply busy", () => {
-    // Six replicas at 8x is 89% — genuinely working, not blocked. The rule has
-    // to tell those apart or it is a second saturation chip.
-    expect(firedOn(chain(6, 1), 8)).not.toContain("service.blocked-not-busy");
+    // Six replicas at 8x is 89% — genuinely working, and blocked on the slow
+    // store as well. The rule has to tell those apart or it is a second
+    // saturation chip.
+    expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).not.toContain(
+      "service.blocked-not-busy",
+    );
   });
 
   it("blocked-not-busy: fires on a proxy holding synchronous calls open too, not just a service", () => {
@@ -946,7 +956,7 @@ describe("what the rules deliberately do not say", () => {
       [
         CLIENT,
         { id: "lb", component: "net.load_balancer", replicas: 20, params: { concurrency: 32 } },
-        store(1),
+        store(SLOW_STORE.replicas, SLOW_STORE.params),
       ],
       [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
     );

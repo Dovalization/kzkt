@@ -192,13 +192,15 @@ describe("matchesNode", () => {
   it("matches on status, which no numeric threshold can express", () => {
     // The case the predicate was widened for, and it is Milestone 1's own
     // backpressure fixture: twenty replicas at 27% utilisation, comfortable by
-    // every measure except that every worker is blocked on a saturated store.
+    // every measure except that every worker is blocked on a slow store.
     // The number is LOW, so no `utilisation` threshold reaches it — `status` is
     // the only thing that distinguishes blocked from idle.
     // Concurrency tight enough that the workers genuinely run out while
     // utilisation stays low. Occupancy runs on the mean wait now, so a
     // blocked-not-busy node has to actually be blocked — the registry default
-    // of 128 slots per replica rides out this store's honest latency.
+    // of 128 slots per replica rides out this store's latency. The store
+    // refuses nothing: a call that a full store refuses returns at once and
+    // holds no thread.
     const roomy = design(
       [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -208,7 +210,12 @@ describe("matchesNode", () => {
           replicas: 20,
           params: { concurrency: 32 },
         },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        {
+          id: "db",
+          component: "storage.nosql",
+          replicas: 6,
+          params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 },
+        },
       ],
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     );

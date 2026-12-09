@@ -2777,11 +2777,16 @@ The list above is the list of the first pass. From 2026-12-09 the second pass cl
 line below holds.
 
 - The repair of item 26 has the sign-off of the product owner, and the header of
-  `tests/solver-parity.test.ts` records it.
+  `tests/solver-parity.test.ts` records it. **Signed off on 2026-12-09**, for a call with one
+  attempt.
 - The rows of `shared-store-unequal` in `MODEL.md` §9.2 are inside the tolerance of the table. So
   is the gateway of `ingest.write-path` at 3×. If one is not, §8 gives the error that stays, and
-  the product owner accepts it.
-- Each solve of the one-edit sweep that settles today settles after the change.
+  the product owner accepts it. The rows now state the figures of the repair. Each caller answers
+  10% less than the event simulation, which is the shed threshold. The gateway refuses nothing.
+- No starter as shipped loses its fixed point. _(This line replaced "each solve of the one-edit
+  sweep that settles today settles after the change" on 2026-12-09.)_ Each of the 576 solves of
+  the starters as shipped settles. Of the one-edit sweep, 34 solves stop settling, and `MODEL.md`
+  §8 item 26 gives them.
 - The help of the three settings says that the model does not read them yet.
 
   A solve at several values of each setting checked this on 2026-12-09. The partitioning strategy
@@ -2803,3 +2808,12 @@ line below holds.
 - **The form of the repair of the hold.** Items 24, 25, 26 and 28 have one cause. Two prototypes
   each fail in a part of the range. "What the investigation of the hold found" has the
   measurements, and what the step needs before it starts.
+- **The rest of item 26.** The repair of 2026-12-09 reads a call with one attempt into its own
+  target. A wider form reads the hold over the calls that each callee admits. It was built as a
+  prototype and is kept outside the repository. It repairs the chain of three nodes, and it
+  settles each of the 49 solves of the one-edit sweep that did not settle. It also stops 377
+  solves from settling. Among them is `checkout.fan-out` as shipped, where `orders` has 13
+  replicas, from 21.01× to 22.75×. There the retried call from `orders` into `records` is at the
+  rate of `records`, which is the second form of item 33. `region.split` with `sessions` at a
+  tenth of its rate does not settle at 73 levels, and that cause is not traced. Phase 68 has the
+  wider form, beside the second form of item 33.

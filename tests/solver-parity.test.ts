@@ -588,6 +588,35 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * +0.62%. 1,546 p99 figures rise by more than 10%, by 264% at most, where a
  * saturated store holds the threads of `feed` near their limit. The most
  * rounds of a solve go from 146 to 205.
+ *
+ * ── Phase 56: a refused call holds no thread of its caller (signed off 2026-12-09) ──
+ *
+ * A call with one attempt that its target refuses returns at once. The hold
+ * of the caller counts it at the wait of the other calls of the request, and
+ * not at the wait of the target. MODEL.md §1.7 and §8 item 26. The product
+ * owner signed off the figures below on 2026-12-09.
+ *
+ * In this file the chain at 4× and 8× moves. The api serves each request,
+ * 8,000 and 16,000 rps, where it served 6,202 rps at both levels, and it is
+ * `healthy` where it was `queueing`. The latency of the client goes from
+ * 664 ms to 168 ms at 4× and 172 ms at 8×.
+ *
+ * In the error table of MODEL.md §9, 3 rows change. `shared-store-narrow, b`
+ * goes from −13% to −9% on the p50. In `shared-store-unequal` each caller
+ * answers 10% less than the event simulation, which is the shed threshold.
+ * `a` goes from 0% to −10.3%, and the product owner accepted that. `b` goes
+ * from −21% to −10%, and from +101% to 0% on the p50.
+ *
+ * The sign-off harness moves 43 statuses. 28 callers go from `queueing` to
+ * `healthy`. In the other 15, the node behind gets the traffic that its
+ * caller refused before. Of the 23,520 solves of `one-edit-sweep.ts`, 12,570
+ * move. 41 stay unsettled, 34 stop settling and 8 start to settle, so 75 do
+ * not settle where 49 did. Each of the 576 solves of the starters as shipped
+ * settles. 71 served rates now fall as the traffic rises, and 10 do not fall
+ * any more. The largest new fall is a second steady state of
+ * `feed.read-path` with `posts` at a tenth of its rate, at 13.5×.
+ * `pnpm check:engines` finds no difference. Thirteen tests that pinned the
+ * defect are rewritten, in this file and five others.
  */
 
 const REGISTRY = loadComponentRegistry();
@@ -751,28 +780,28 @@ describe("solver parity — the chain", () => {
       offeredRps: 8000,
       servedRps: 8000,
       utilisation: 0,
-      latencyMs: 663.6216067844487,
-      queueDepth: 4946.273905724995,
+      latencyMs: 168.315247538253,
+      queueDepth: 990.6128183488471,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 8000,
-      servedRps: 6202.221814699869,
+      servedRps: 8000,
       utilisation: 0.4444444444444444,
-      latencyMs: 663.6216067844487,
-      queueDepth: 3066.7359899460357,
-      status: "queueing",
+      latencyMs: 168.315247538253,
+      queueDepth: 222.6128183488471,
+      status: "healthy",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 18606.665444099606,
+      offeredRps: 24000,
       servedRps: 10800,
-      utilisation: 1.5505554536749673,
+      utilisation: 2,
       latencyMs: 120.63081073312094,
-      queueDepth: 886.6726339762736,
+      queueDepth: 886.6726339762733,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
-    assertEdgeBaseRps(result.edges, "api-db", 18606.665444099606);
+    assertEdgeBaseRps(result.edges, "api-db", 24000);
   });
 
   it("8×", () => {
@@ -783,28 +812,28 @@ describe("solver parity — the chain", () => {
       offeredRps: 16000,
       servedRps: 16000,
       utilisation: 0,
-      latencyMs: 663.6216067844487,
-      queueDepth: 9892.54781144999,
+      latencyMs: 171.76224205782557,
+      queueDepth: 1997.7081128945606,
       status: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 16000,
-      servedRps: 6202.221814699869,
+      servedRps: 16000,
       utilisation: 0.8888888888888888,
-      latencyMs: 663.6216067844487,
-      queueDepth: 3066.7359899460357,
-      status: "queueing",
+      latencyMs: 171.76224205782557,
+      queueDepth: 1229.7081128945606,
+      status: "healthy",
     });
     assertNode(result.nodes.db, {
-      offeredRps: 18606.665444099606,
+      offeredRps: 48000,
       servedRps: 10800,
-      utilisation: 1.5505554536749673,
+      utilisation: 4,
       latencyMs: 120.63081073312094,
-      queueDepth: 886.6726339762736,
+      queueDepth: 886.6726339762733,
       status: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
-    assertEdgeBaseRps(result.edges, "api-db", 18606.665444099606);
+    assertEdgeBaseRps(result.edges, "api-db", 48000);
   });
 });
 

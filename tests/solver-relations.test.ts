@@ -1,10 +1,13 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
+import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { benchWorkload, fullPoolTree, retriedTree, tree } from "./bench/designs";
 
 import type { Design } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
@@ -244,5 +247,138 @@ describe("a pool with no more threads than servers (item 24 of MODEL.md §8)", (
 
   it("never lowers the p50 as traffic rises", () => {
     expect(narrowFallsAcross((result) => result.system.p50)).toEqual([]);
+  });
+});
+
+/** A caller with room for what a target admits, and a target that fills at 200 rps: item 26 of §8. */
+const STANDARD_NORMAL_P99 = 2.3263478740408408;
+
+const appServer = components.get("compute.app_server");
+if (!appServer) throw new Error("no App Server in the registry");
+
+const withShape = (
+  id: string,
+  shape: {
+    rpsPerReplica: number;
+    meanMs: number;
+    cv: number;
+    queueDepth: number;
+    concurrency: number;
+  },
+): ComponentDefinition => {
+  const sigma = Math.sqrt(Math.log(1 + shape.cv ** 2));
+  const p50 = shape.meanMs / Math.exp(sigma ** 2 / 2);
+  return {
+    ...appServer,
+    id,
+    params: [],
+    capacity: {
+      ...appServer.capacity,
+      rpsPerReplica: shape.rpsPerReplica,
+      serviceTimeMs: { p50, p99: p50 * Math.exp(STANDARD_NORMAL_P99 * sigma) },
+      queueDepth: shape.queueDepth,
+      concurrency: shape.concurrency,
+      shedAbove: 1,
+      baseErrorRate: 0,
+    },
+  };
+};
+
+const fullTargetComponents = new Map(components);
+fullTargetComponents.set(
+  "relations.caller",
+  withShape("relations.caller", {
+    rpsPerReplica: 2560,
+    meanMs: 25,
+    cv: 0.6,
+    queueDepth: 64,
+    concurrency: 64,
+  }),
+);
+fullTargetComponents.set(
+  "relations.target",
+  withShape("relations.target", {
+    rpsPerReplica: 200,
+    meanMs: 30,
+    cv: 0.7,
+    queueDepth: 24,
+    concurrency: 30,
+  }),
+);
+
+const callerOfFullTarget: Design = {
+  schema: "sdc/design@1",
+  title: "A caller in front of a full target",
+  nodes: [
+    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "caller", component: "relations.caller", replicas: 1 },
+    { id: "target", component: "relations.target", replicas: 1 },
+  ],
+  edges: [
+    { id: "in", from: { node: "client" }, to: { node: "caller" }, mode: "sync", fanout: 1 },
+    { id: "call", from: { node: "caller" }, to: { node: "target" }, mode: "sync", fanout: 1 },
+  ],
+};
+
+/**
+ * Past 200 rps the target is full and admits about 200 rps. The threads of the
+ * caller then hold `rate × 25 ms` of its own work and the requests the target
+ * admits, which is at most the 54 places of the target: below 64 up to 400 rps.
+ */
+const PAST_THE_FILL_RPS = [225, 300, 375] as const;
+
+const solveFullTarget = (rps: number): SolveResult =>
+  solve(
+    {
+      design: callerOfFullTarget,
+      workload: { ...createDefaultWorkload("client"), rps },
+      registryVersion: "relations",
+    },
+    { components: fullTargetComponents },
+  );
+
+describe("a caller in front of a full target, with one attempt (item 26 of MODEL.md §8)", () => {
+  it.each(PAST_THE_FILL_RPS)(
+    "at %s rps, refuses nothing at its own door while its threads hold what the target admits",
+    (rps) => {
+      const caller = solveFullTarget(rps).nodes.caller;
+      expect(caller?.servedRps).toBeCloseTo(rps, 6);
+    },
+  );
+});
+
+/** The headline of each starter at 1×, captured on `069401da`. No node refuses at that level. */
+const STARTER_HEADLINES_AT_1X: Readonly<Record<string, number[]>> = {
+  "checkout.fan-out": [
+    1200, 0.000674654182670098, 26.0009353120065, 75.31029801018833, 117.00758459628109,
+  ],
+  "feed.read-path": [4000, 0.0004718615230477841, 17, 46.708371411707596, 91],
+  "ingest.write-path": [
+    6000, 0.00079683210969984, 21.000000607487525, 55.49204456156221, 83.0000036437506,
+  ],
+  "region.split": [6000, 0.0008947540261489805, 91, 131.39782000491797, 153],
+  "timeline.fan-out": [
+    8000, 0.0005999499999999047, 24.000000000522025, 69.96775400235134, 109.0000000019576,
+  ],
+};
+
+describe("with no target that refuses, a refused call changes no figure", () => {
+  const starters = [...loadScenarioRegistry().values()].flatMap((scenario) =>
+    scenario.starter
+      ? [
+          {
+            id: scenario.id,
+            design: createScenarioSeedDesign(scenario),
+            workload: scenario.workload,
+          },
+        ]
+      : [],
+  );
+
+  it.each(starters)("$id at 1×", ({ id, design, workload }) => {
+    const result = solveAt(design, 1, workload);
+    const nodes = Object.values(result.nodes);
+    expect(nodes.filter((node) => node.servedRps < node.offeredRps)).toEqual([]);
+    expect(headline(result)).toEqual(STARTER_HEADLINES_AT_1X[id]);
   });
 });

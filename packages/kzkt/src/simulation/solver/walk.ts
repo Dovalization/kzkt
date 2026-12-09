@@ -192,6 +192,8 @@ export interface Downstream {
   children: readonly WalkedChild[];
   downstreamMs: number;
   downstreamP50Ms: number;
+  /** The call that sets the p99 wait, and the two waits with that call left out. */
+  slowest?: { edge: Edge; othersMs: number; othersP50Ms: number };
   enteredCycle: boolean;
 }
 
@@ -291,6 +293,7 @@ function walkDownstream(
   const waits = children
     .filter(({ reach }) => reach > 1 - TRACKS.p99)
     .map(({ edge, reach, result, edgeFailure }) => ({
+      edge,
       reach,
       waitMs: edgeWaitByQuantile(
         edge,
@@ -304,13 +307,30 @@ function walkDownstream(
       ),
     }));
 
-  const waitOn = (q: number): number =>
-    Math.max(0, ...waits.filter(({ reach }) => reach > 1 - q).map(({ waitMs }) => waitMs(q)));
+  const edgeWaitsAt = (q: number): { edge: Edge; waitMs: number }[] =>
+    waits
+      .filter(({ reach }) => reach > 1 - q)
+      .map(({ edge, waitMs }) => ({ edge, waitMs: waitMs(q) }));
+  const p99Waits = edgeWaitsAt(TRACKS.p99);
+  const p50Waits = edgeWaitsAt(TRACKS.p50);
+  const longest = (track: readonly { edge: Edge; waitMs: number }[], without?: Edge): number =>
+    Math.max(0, ...track.filter(({ edge }) => edge !== without).map(({ waitMs }) => waitMs));
+  const slowestEdge = p99Waits.reduce<{ edge: Edge; waitMs: number } | undefined>(
+    (most, each) => (most && most.waitMs >= each.waitMs ? most : each),
+    undefined,
+  )?.edge;
 
   const downstream: Downstream = {
     children,
-    downstreamMs: waitOn(TRACKS.p99),
-    downstreamP50Ms: waitOn(TRACKS.p50),
+    downstreamMs: longest(p99Waits),
+    downstreamP50Ms: longest(p50Waits),
+    ...(slowestEdge && {
+      slowest: {
+        edge: slowestEdge,
+        othersMs: longest(p99Waits, slowestEdge),
+        othersP50Ms: longest(p50Waits, slowestEdge),
+      },
+    }),
     enteredCycle: children.some(({ result }) => result.enteredCycle),
   };
   if (!downstream.enteredCycle) round.downstream.set(memoKey, downstream);
@@ -349,13 +369,28 @@ export const computeHoldingTime = (
       terms.isFull
         ? serviceMs
         : nodeLatencyMs(serviceMs, terms.congestion, terms.bufferDrainMs, false);
-    const { downstreamMs, downstreamP50Ms } = walkDownstream(round, nodeId, segmentId, seen);
+    const { downstreamMs, downstreamP50Ms, slowest } = walkDownstream(
+      round,
+      nodeId,
+      segmentId,
+      seen,
+    );
+    const refusedShare =
+      slowest && edgeAttempts(slowest.edge, segmentId) <= 1
+        ? nodeRoundTerms(round, slowest.edge.to.node).shedRate
+        : 0;
+    const hold = (ownP50Ms: number, ownP99Ms: number): number => {
+      const admittedMs = toMean(ownP50Ms + downstreamP50Ms, ownP99Ms + downstreamMs);
+      if (!slowest || refusedShare <= 0) return admittedMs;
+      const refusedMs = toMean(ownP50Ms + slowest.othersP50Ms, ownP99Ms + slowest.othersMs);
+      return (1 - refusedShare) * admittedMs + refusedShare * refusedMs;
+    };
     const p50 = serviceTime?.p50 ?? 0;
     const p99 = serviceTime?.p99 ?? 0;
 
     return {
-      holdingTimeMeanMs: toMean(own(p50) + downstreamP50Ms, own(p99) + downstreamMs),
-      bareHoldingTimeMeanMs: toMean(p50 + downstreamP50Ms, p99 + downstreamMs),
+      holdingTimeMeanMs: hold(own(p50), own(p99)),
+      bareHoldingTimeMeanMs: hold(p50, p99),
       ownWorkMeanMs: toMean(p50, p99),
     };
   };

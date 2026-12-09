@@ -67,6 +67,20 @@ const CHAIN = design(
   [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 );
 
+const SLOW_STORE_CHAIN = design(
+  [
+    CLIENT,
+    { id: "api", component: "compute.app_server", replicas: 6 },
+    {
+      id: "db",
+      component: "storage.nosql",
+      replicas: 6,
+      params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 },
+    },
+  ],
+  [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
+);
+
 describe("TRAFFIC_LADDER", () => {
   it("stays inside the traffic slider's own range", () => {
     // Every answer has to be somewhere the user can go and check.
@@ -102,11 +116,16 @@ describe("breakingPoints", () => {
 
   it("reports the first strain rather than the first failure", () => {
     /*
-     * The api gives way at 4x as `queueing` — blocked behind the saturated
-     * store, at 44% of its own ceiling — and does not saturate on its own
-     * account until 12x. Eight rungs of warning, and the earlier signal is the
-     * more useful answer: "the app server starts queueing at 4x" leaves room to
-     * act, where "saturates at 12x" is a report on a decision already made.
+     * Behind a store that answers in 40ms and refuses nothing, the api gives
+     * way at 6x as `queueing` — every thread blocked on the store, well under
+     * its own ceiling — and does not saturate on its own account until 12x.
+     * The earlier signal is the more useful answer: "the app server starts
+     * queueing at 6x" leaves room to act, where "saturates at 12x" is a
+     * report on a decision already made.
+     *
+     * A store at its rate does not block its caller. A call it refuses returns
+     * at once and holds no thread, so behind `CHAIN`'s store the api goes from
+     * healthy straight to saturated at 12x.
      *
      * This used to be asserted on the STORE, which crossed a 0.7 utilisation
      * threshold at 1.5x and was reported as strain for it. That branch is gone
@@ -115,10 +134,10 @@ describe("breakingPoints", () => {
      * rung inside its shedding band. The claim survives on the node where the
      * strain is real. scope-simulation-audit N6.
      */
-    const api = sweep(CHAIN).find((point) => point.nodeId === "api");
+    const api = sweep(SLOW_STORE_CHAIN).find((point) => point.nodeId === "api");
 
     expect(api?.status).toBe("queueing");
-    expect(api?.atTrafficFactor).toBe(4);
+    expect(api?.atTrafficFactor).toBe(6);
   });
 
   it("breaks a tie on how full each one is, not on design order", () => {

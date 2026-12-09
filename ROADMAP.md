@@ -212,7 +212,8 @@ decomposition of phases 19 to 43.
        the cost of a write become settings.
      - **Cut on 2026-12-09.** The repair of the hold and the wait for a thread landed on that
        day, in `da49b116`, for items 24, 25 and 28. The phase closes when item 26 is repaired
-       and signed off. Each other row of the second pass moves to Phase 68, with the time of a
+       and signed off. Item 26 landed on 2026-12-09 for a call with one attempt, with the
+       sign-off of the product owner. Each other row of the second pass moves to Phase 68, with the time of a
        solve and the two settings.
   6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
      a method to validate the model. **Started 2026-12-07**,
@@ -322,16 +323,16 @@ decomposition of phases 19 to 43.
   and the cost of a write come with them. So do the rule of the circuit breaker and the text of
   the meter.
 
-  It also holds what the repair of the hold left open: items 33, 34 and 35 of `MODEL.md` §8,
-  and the time of a solve. The record of Phase 56 has each row and each decision. Phases 64 and
+  It also holds the items of `MODEL.md` §8 that the repair of the hold left open: 26 and 33 to 36. The time of a solve is there too. The record of Phase 56 has each row and each decision. Phases 64 and
   66 wait for this phase, where their entries name the number pass of Phase 56. It follows
   Phase 63.
 
   The order, agreed 2026-12-09:
   1. A retried call into a node at its rate, the second form of item 33. It errs in the
-     direction that is not safe.
+     direction that is not safe. The prototype of the hold over the calls that each callee
+     admits waits here too. It repairs the rest of item 26, and it fails on this form.
   2. Calls in parallel, calls in sequence and a share. They need a decision on the file format
-     first.
+     first. Item 36, a fan-out into a full target, comes with them.
   3. Stream partitions, the full queue and the unit of a replica. They replace the help text
      of 2026-12-09.
   4. The stop rule, the timeout behind a cache, and items 34 and 35. The two settings, the rule

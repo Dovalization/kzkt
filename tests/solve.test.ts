@@ -75,14 +75,16 @@ describe("the milestone chain", () => {
     expect(result.nodes.client?.status).toBe("healthy");
   });
 
-  it("puts the datastore in the red at 8×, with the app server queueing behind it", () => {
+  it("puts the datastore in the red at 8×, and the app server in front of it refuses nothing", () => {
     // The acceptance criterion for step 5, and the whole reason the milestone
-    // exists: turn the traffic up and watch the database give way first.
+    // exists: turn the traffic up and watch the database give way first. A call
+    // the store refuses returns at once, so it holds no thread of the api.
     const result = solve(at(8), components);
 
     expect(result.nodes.db?.status).toBe("saturated");
     expect(result.nodes.db?.utilisation).toBeGreaterThan(1);
-    expect(result.nodes.api?.status).toBe("queueing");
+    expect(result.nodes.api?.status).toBe("healthy");
+    expect(result.nodes.api?.servedRps).toBeCloseTo(16000, 6);
   });
 
   it("carries the fan-out through, so the datastore sees three times the requests", () => {
@@ -606,21 +608,25 @@ describe("backpressure", () => {
   /**
    * Twenty replicas is far more throughput than the traffic needs, so this app
    * server is comfortable by every measure except the one that matters: every
-   * worker is blocked on a synchronous call to something that is not.
+   * worker is blocked on a synchronous call to a store that answers slowly.
+   *
+   * The store answers each call and refuses none. A store at its rate does not
+   * block its caller: a call it refuses returns at once and holds no thread.
    *
    * The concurrency is fixed low because occupancy runs on the MEAN wait —
    * a blocked node has to genuinely run out of workers, and the registry's
-   * 128 slots per replica ride out this store's honest latency at any load.
+   * 128 slots per replica ride out this store's latency at any load.
    */
-  const roomy = { api: 20, db: 1 };
+  const roomy = { api: 20, db: 6 };
+  const slowStore = { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 };
   const tightWorkers = { concurrency: 32 };
 
-  it("queues a node with throughput to spare when its downstream service is saturated", () => {
-    const result = solve(at(8, chain(roomy, undefined, tightWorkers)), components);
+  it("queues a node with throughput to spare when its downstream service is slow", () => {
+    const result = solve(at(8, chain(roomy, slowStore, tightWorkers)), components);
     const api = result.nodes.api;
     if (!api) throw new Error("api should be in the result");
 
-    expect(result.nodes.db?.status).toBe("saturated");
+    expect(result.nodes.db?.status).toBe("healthy");
     // Comfortable on its own account — well under the shed threshold its own
     // component declares, which is the only utilisation line that means
     // anything now that the status has no throughput branch.
@@ -639,11 +645,8 @@ describe("backpressure", () => {
     // The room takes shards as well as replicas: ten replicas of a four-shard
     // store cap at the leader bound, which is exactly the load this chain
     // offers at 8×.
-    const relieved = solve(
-      at(8, chain({ api: 20, db: 10 }, { shardCount: 10 }, tightWorkers)),
-      components,
-    );
-    const strained = solve(at(8, chain(roomy, undefined, tightWorkers)), components);
+    const relieved = solve(at(8, chain(roomy, undefined, tightWorkers)), components);
+    const strained = solve(at(8, chain(roomy, slowStore, tightWorkers)), components);
 
     expect(relieved.nodes.api?.utilisation).toBeCloseTo(strained.nodes.api?.utilisation ?? 0, 6);
     expect(relieved.nodes.db?.status).not.toBe("saturated");
@@ -694,12 +697,12 @@ describe("backpressure", () => {
     // total served rate against the worst segment's wait.
     //
     // The api below serves 16,000 rps on 640 threads, and its worst segment
-    // waits more than 100ms at the median. On the total rate that is more than
-    // 1,600 requests held, and the node would read full. Summed over segments
+    // waits more than 40ms at the median. On the total rate that is more than
+    // 640 requests held, and the node would read full. Summed over segments
     // it holds fewer than 640, because nine in ten of its requests carry a 5ms
     // timeout on the store. With every request slow, the same node does fill
     // its pool, and then it serves less: a full pool caps what its node serves.
-    const base = chain(roomy, undefined, tightWorkers);
+    const base = chain(roomy, slowStore, tightWorkers);
     const storeEdge = base.edges[1];
     if (!storeEdge) throw new Error("the chain should have an api → db edge");
 
@@ -736,7 +739,7 @@ describe("backpressure", () => {
 
     expect(mostlyFastApi?.servedRps).toBeCloseTo(16000, 6);
     expect(heldOnTheTotalRate).toBeGreaterThan(640);
-    expect(mostlyFastApi?.queueDepth).toBe(0);
+    expect(mostlyFastApi?.status).toBe("healthy");
     expect(allSlowApi?.servedRps).toBeLessThan(allSlowApi?.offeredRps ?? 0);
   });
 });
@@ -1098,20 +1101,20 @@ describe("a fleet that answers the traffic", () => {
   it("buys nothing when the wall is behind it", () => {
     /*
      * `api` grows 6 → 8 in front of `db`, one replica behind a fan-out of
-     * three. The extra threads let the api start more requests, and the store,
-     * at its rate either way, sheds more of them: the p99 does not move and
-     * the error rate rises by three points.
+     * three. The store sheds the same share either way, so the error rate does
+     * not move, and the p99 falls by 2%: the extra replicas buy back the api's
+     * own congestion and nothing behind it.
      *
-     * So the reading is "you can pay 24% more and make it worse", which says
-     * which tier to touch — where the fixed fleet reported two saturated tiers
-     * and left the user to guess.
+     * So the reading is "you can pay 24% more for 2%", which says which tier
+     * to touch.
      */
     const fixed = solve(at(8), components);
     const scaling = solve(at(8, withPolicy()), components);
 
     expect(scaling.nodes.api?.replicas).toBe(8);
-    expect(scaling.system.p99).toBeCloseTo(fixed.system.p99, 3);
-    expect(scaling.system.errorRate).toBeGreaterThan(fixed.system.errorRate);
+    expect(scaling.system.p99).toBeLessThan(fixed.system.p99);
+    expect(scaling.system.p99).toBeGreaterThan(fixed.system.p99 * 0.97);
+    expect(scaling.system.errorRate).toBeCloseTo(fixed.system.errorRate, 9);
     expect(scaling.system.costUnits).toBeGreaterThan(fixed.system.costUnits);
 
     expect(scaling.nodes.db?.replicas).toBe(1);
@@ -2356,15 +2359,16 @@ describe("the error breakdown", () => {
   });
 
   it("counts a full pool's refusals as the node's own errors", () => {
-    // 768 threads, each held by a store at its rate: the api refuses what it
-    // cannot start, and the refusal is its own. Its own rate goes from 5 in
-    // 10,000 to more than half.
+    // 768 threads, each held by a slow store that refuses nothing: the api
+    // refuses what it cannot start, and the refusal is its own. Its own rate
+    // goes from 5 in 10,000 to more than a quarter.
+    const slowStore = { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 };
     const comfortable = solve(at(8, chain({ api: 6, db: 6 })), components).nodes.api;
-    const strained = solve(at(8, chain({ api: 6, db: 1 })), components).nodes.api;
+    const strained = solve(at(8, chain({ api: 6, db: 6 }, slowStore)), components).nodes.api;
 
     expect(comfortable?.errorBreakdown?.nodeRate).toBeCloseTo(0.0005, 6);
     expect(strained?.servedRps).toBeLessThan(strained?.offeredRps ?? 0);
-    expect(strained?.errorBreakdown?.nodeRate ?? 0).toBeGreaterThan(0.5);
+    expect(strained?.errorBreakdown?.nodeRate ?? 0).toBeGreaterThan(0.25);
   });
 });
 

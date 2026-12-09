@@ -30,6 +30,8 @@ export interface NodeRoundTerms {
   workRps: number;
   /** The thread pool across the running fleet. `0` is a component with no pool. */
   threads: number;
+  /** The share of offered requests the node refuses at its door. */
+  shedRate: number;
   nodeFailureRate: number;
 }
 
@@ -195,6 +197,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
     isFull: isQueueFull || ceiling !== undefined,
     workRps,
     threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
+    shedRate,
     nodeFailureRate,
   };
   round.nodeTerms.set(nodeId, terms);
