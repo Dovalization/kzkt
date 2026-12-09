@@ -870,7 +870,7 @@ signed off, not landed, so all but the last of these are still open.
     below 3× traffic, and it cannot judge a caller that fans out. The caller is nearly always a
     gateway in front of a full service. On the synchronous path of `ingest.write-path` at 3×, the
     board refuses 3.1% at the gateway and the event simulation none. Found on 2026-12-07, and
-    the second pass repairs it with item 24.
+    the second pass repairs it with item 24. The rows of `shared-store-unequal` in §9 show it.
 27. A timeout behind a cache fires too little — §3.5. The wait of a cache has two modes, the hits
     and the misses. The walk carries one p50 and one p99, and reads the timeout rate from one
     log-normal through the two. Take a CDN with a hit rate of 0.9, in front of an origin at 200%
@@ -1027,6 +1027,8 @@ a fan-out below 1, and one writes it as a share (T1).
 | `shared-store-saturated, b`    | The same, at `b`                                                           |     −10% |  +3.44 |      0% |    +3% |
 | `shared-store-quiet, a`        | Both callers below the rate of the store                                   |       0% |  −0.01 |     −8% |   +32% |
 | `shared-store-quiet, b`        | The same, at `b`                                                           |       0% |  +0.01 |     −8% |   +32% |
+| `shared-store-unequal, a`      | Both callers offer 2,000 rps. `a` has 2,048 threads and `b` 512 (item 26)  |       0% |  −0.14 |      0% |    +4% |
+| `shared-store-unequal, b`      | The same, at `b`                                                           |     −21% | +10.79 |   +101% |   +94% |
 
 The largest error is `stall`, which is T7. The board answers from the calm start, and the event
 simulation stays in the storm after its stall. The row does not change. The recovery figure of §4
@@ -1084,6 +1086,13 @@ board finds that wait, and each caller serves its threads over its own hold and 
   caller that it does not hold back. The wait in the event simulation has a spread.
 - The p99 of `shared-store-quiet` is 32% high because the board adds the quantiles of a chain
   (T6), as `chain` shows. That also adds to the p99 of `b` in `narrow` and in `even`.
+- `shared-store-unequal` shows item 26 of §8. The store refuses half of the calls, and a refused
+  call returns at once. The board counts each call at the wait of the full queue, so it reads the
+  512 threads of `b` as full. It serves 1,576 rps there, and the event simulation serves each
+  request that `b` gets. So `b` answers 21% less, and its p50 is two times that of the event
+  simulation. Of the 21%, 10 points are the shed threshold. The pool of `a` is not full, and its
+  latency agrees. Its answered rate agrees because two errors cancel. The shed threshold takes
+  10%, and `a` gets the part of the store that `b` does not ask for.
 
 The seed is 20261206, `EVENT_SIMULATION_SEED` in `tests/event-simulation/simulate.ts`. The
 tolerance is 4 points for the answered rate, 0.5 for the errors, 2 for the p50 and 5 for the p99.

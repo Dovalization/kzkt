@@ -992,7 +992,8 @@ and 28 are still one such run.
 `MODEL.md` §9.2 has six more rows: `narrow-pool`, `narrow-pool-12`, `short-queue`, `held-threads`,
 `held-threads-over` and `pool-wait`. They show items 24, 25 and 28 before the repair. Each row is
 one seed of 900 seconds, because the table checks one seed. The testbeds print the mean of five
-seeds. Item 26 has no row yet, because its testbed uses two components of its own.
+seeds. Item 26 had no row then, because its testbed uses two components of its own. Its row came
+later, from a `shared-store` design.
 
 ### The count of servers, from the mean
 
@@ -1541,6 +1542,36 @@ permits an α above 1, and then each node takes the step.
   cap above 1 does not shorten it. So a step for each node does not remove the cost of the wait
   for a thread.
 
+### The row for item 26
+
+A `shared-store` design of stock components shows item 26: pools of 2,048 and 512 threads on one
+full store. Two forms were measured, on five seeds each.
+
+- **Each caller asks 3,000 rps.** The board answers 16% more at `a` and 36% less at `b`. But each
+  caller is then at its own rate, and its own queue is in the latency of the row. In a run of
+  330 s the p50 changes by 1.9 points from seed to seed. The tolerance of the table for the p50
+  is 2 points, and it must hold the largest spread and half a point more. So the row does not
+  fit. A run of 960 s brings the spread to 1.3 points. One run then takes 22 s on the machine
+  of this record, where the test permits 30 s.
+- **Each caller asks 2,000 rps.** A run of 330 s takes 5 s, and no figure changes by more than
+  1.1 points from seed to seed.
+
+**The product owner decided on the second form on 2026-12-08.** It is `shared-store-unequal` in
+`tests/event-simulation/regimes.ts`, with two rows in `MODEL.md` §9.2. No figure of the solver
+moves.
+
+The store refuses half of the calls, and a refused call returns at once. The board counts each
+call at the wait of the full queue, and the hold is then 325 ms long. At that hold, 2,000 rps need
+650 threads. The pool of `a` has them, and the pool of `b` does not. So the board serves 1,576 rps
+at `b`. There `b` answers 817 rps, and its p50 is 649 ms long. In the event simulation `b` answers
+1,032 rps, and its p50 is 322 ms long, as at `a`.
+
+The row of `b` has two errors. The shed threshold takes 10% of the answered rate, as in each row
+with a full store. Item 26 takes the remaining 11 points, and it gives the p50 of two times the
+measured value. At `a` the latency agrees. Its answered rate agrees too, at 1,036 rps against
+1,033 rps, but only because two errors cancel. The shed threshold takes 10%, and `a` gets the part
+of the store that `b` does not ask for.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1564,19 +1595,6 @@ permits an α above 1, and then each node takes the step.
 - **A stated bound in place of the cap of 1,024 threads.**
 - **The loops of the prototype.** The lint refuses them, because the house style wants immutable
   flow. They change before the prototype lands.
-- **A row for item 26.** A `shared-store` design of stock components shows it: pools of 2,048 and
-  512 threads on one full store. Two forms are measured, on five seeds each, and neither is a row.
-  The product owner decides.
-  - **Each caller asks 3,000 rps.** The board answers 16% more at `a` and 36% less at `b`. But each
-    caller is then at its own rate, and its own queue is in the latency of the row. In a run of
-    330 s the p50 changes by 1.9 points from seed to seed. The tolerance of the table for the p50
-    is 2 points, and it must hold the largest spread and half a point more. So the row does not
-    fit. A run of 960 s brings the spread to 1.3 points. One run then takes 22 s on the machine
-    of this record, where the test permits 30 s.
-  - **Each caller asks 2,000 rps.** A run of 330 s takes 5 s, and no figure changes by more than
-    1.1 points from seed to seed. `a` is within 1% on the answered rate and on the p50, and 4%
-    high on the p99. `b` answers 21% less. Its p50 is 101% high and its p99 is 93% high, because
-    the board reads its pool as full.
 
 ## Done when
 

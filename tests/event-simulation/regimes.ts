@@ -456,4 +456,10 @@ export const REGIMES: readonly Regime[] = [
     [600, 500],
     [128, 128],
   ),
+  sharedStoreRegime(
+    "shared-store-unequal",
+    "a and b each offer 2,000 rps, on 2,048 threads at a and 512 at b. The store refuses half of the calls. Item 26 of MODEL.md §8.",
+    [2000, 2000],
+    [2048, 512],
+  ),
 ];
