@@ -2349,6 +2349,27 @@ The patch applies on `main` too, and it moves no figure there. On `main` with th
 the 18,144 solves of the sweep differ, and 0 of the 11,103 solves of `scaler-chain-sweep.ts`
 differ. No node-rung of the harness moves, and each test of the suite passes.
 
+### The status of a pool at its limit with no ceiling
+
+`full-pool-status.patch` makes the status agree with the wait of the first patch. The walk
+records each node that reads the wait of its full queue, and the status rule shows `queueing`
+for such a node. The patch applies on the prototype with the first patch, with
+`floor-callers-first.patch` or with none.
+
+| Check, against the prototype with the two other patches                 | Result                             |
+| ----------------------------------------------------------------------- | ---------------------------------- |
+| Solves of the sweep where a figure moves                                | 0 of 18,144                        |
+| Node-levels of the sweep where a status moves                           | 4, from `healthy` to `queueing`    |
+| Node-levels of the sweep with a status that is not the status of `main` | 0, and 4 before                    |
+| Node-rungs of the sign-off harness that move                            | 0                                  |
+| Solves of `scaler-chain-sweep.ts` that differ                           | 0 of 11,103                        |
+| Levels of `starter-levels.ts` that do not settle                        | 0 of 14,400                        |
+| Lines of `retried-pool.ts` that differ, for the three policies          | 0                                  |
+| Tests of the suite that fail                                            | 15, which the landing pass updates |
+
+So the candidate for the sign-off is the prototype with three patches. They are
+`full-pool-wait.patch`, `floor-callers-first.patch` and `full-pool-status.patch`.
+
 ### What the repair of the storm found
 
 - **The first patch repairs a retried call into a pool at its limit.** It moves 4 solves of the
@@ -2398,9 +2419,9 @@ differ. No node-rung of the harness moves, and each test of the suite passes.
   prototype. The product owner decides if it lands with the prototype.
 - **The replicas in the one-edit sweep.** The sweep does not record them, so a floor that moves
   no rate does not show in it.
-- **The status of a pool at its limit with no ceiling.** With the first patch, such a node has
-  the wait of its full queue and the status `healthy`. The sweep has 4 such node-levels, and
-  `main` shows `queueing` at each one.
+- ~~**The status of a pool at its limit with no ceiling.**~~ `full-pool-status.patch` shows
+  `queueing` at the 4 node-levels, as `main` does. The product owner decides if it lands with
+  the prototype.
 - ~~**A derived rate divides by the median.**~~ The rate takes the mean after the prototype
   lands. Item 34 of `MODEL.md` §8.
 - ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and
