@@ -19,6 +19,7 @@ caveats:
   - Does NOT remove on read — a slow consumer builds lag, it does not block the others
   - Does NOT reorder across partitions; ordering is per key, and only per key
   - Does NOT replace a queue for work that must be done exactly once by exactly one worker
+  - Does NOT limit consumers to the partition count yet; the partitions only spread skewed keys
 
 icon: stream
 
@@ -47,8 +48,9 @@ params:
     default: 12
     affects: [shardCount]
     help: >-
-      The unit of parallelism. Consumers scale up to the partition count and no
-      further — a thirteenth reader on twelve partitions idles.
+      With a key skew above zero, this sets how much load the hottest partition
+      takes. With no skew it changes no figure. It does not limit how many
+      consumers read.
 
   - key: keySkew
     label: Key skew

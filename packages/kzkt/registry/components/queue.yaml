@@ -19,6 +19,7 @@ caveats:
   - Does NOT make the consumer faster — it changes a rejection into a delay
   - Does NOT bound that delay; a backlog that never drains is unbounded latency, not resilience
   - Does NOT help a synchronous caller waiting for the answer — that call still waits
+  - Does NOT lose fewer requests with a deeper queue; the depth sets only the wait of a full queue
 
 icon: queue
 
@@ -49,8 +50,8 @@ params:
     default: 100000
     affects: [queueDepth]
     help: >-
-      How much can wait before the queue starts refusing. A deep queue trades
-      errors for latency; an unbounded one trades them for both, eventually.
+      How many requests a full queue holds, and so how long each one waits
+      there. It does not change how many requests are lost.
 
   - key: serviceTimeP50Ms
     label: Enqueue time (p50)

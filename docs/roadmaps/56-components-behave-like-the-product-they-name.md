@@ -2793,8 +2793,8 @@ line below holds.
   of the NoSQL Store changes no figure, and its help now says so. The maximum depth of the Message
   Queue changes the latency of a full queue, but not its loss. The partitions of the Event Stream
   change the rate of the hottest partition when the key skew is above zero. They do not limit the
-  consumers. The help of these two settings stays as it is until the product owner decides the
-  text.
+  consumers. On the same day the product owner decided that the help of these two settings
+  says only what each one moves. Now it does.
 
 - `MODEL.md` §8 has no open item that this pass repaired.
 
