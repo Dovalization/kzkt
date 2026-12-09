@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-import { openTrafficPanel } from "./board";
+import { openTrafficPanel, selectEdge } from "./board";
 import { expectEmptyWorkspace, waitForBoard } from "./workspace";
 
 import type { Page } from "@playwright/test";
@@ -73,6 +73,31 @@ test("the download is a plain design file that the import form reads", async ({ 
   const text = readFileSync(await file.path(), "utf8");
   expect(text).toMatch(/^schema: sdc\/design@\d+$/m);
   expect(text).not.toMatch(/scenario/i);
+});
+
+test("a huge value typed into Attempts is held to the bound, and the board stays up", async ({
+  page,
+}) => {
+  await page.goto("/try/checkout.fan-out");
+  await waitForBoard(page);
+  await selectEdge(page, "orders-records");
+
+  await page
+    .getByRole("spinbutton", { name: /^Attempts/ })
+    .first()
+    .fill("1e18");
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const edge = window.designStore
+          ?.getState()
+          .design.edges.find((candidate) => candidate.id === "orders-records");
+        return JSON.stringify(edge?.retry);
+      }),
+    )
+    .toContain('"attempts":50');
+  await expect(page.locator(".board canvas")).toBeVisible();
 });
 
 test("the list offers the starter with one node", async ({ page }) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { EDGE_BOUNDS, withinBounds } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { forSegment, forSegmentOr, mergeBySegment, toModelLimits } from "kzkt/simulation/solver";
 import { ArrowLeftRight } from "lucide-react";
@@ -38,6 +39,7 @@ interface EdgePanelProps {
 interface SegmentField {
   label: string;
   min: number;
+  max?: number;
   /** Whole numbers everywhere except a field whose own domain is fractional
    *  — `Share (%)`, kept to two decimal places below. Chrome's native
    *  `<input type="number">` rejects a typed "." outright when `step` is a
@@ -265,11 +267,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const numericFields: SegmentField[] = [
     {
       label: "Fan-out",
-      min: 0,
+      min: EDGE_BOUNDS.fanout.min,
+      max: EDGE_BOUNDS.fanout.max,
       hint: "Downstream calls per inbound request. 1 is pass-through.",
       read: (segmentId) => forSegmentOr<number>(edge.fanout, segmentId, 1),
       onValueChange: (segmentId, raw) => {
-        setFanout(segmentId, Number(raw));
+        const fanout = withinBounds(Number(raw), EDGE_BOUNDS.fanout);
+        if (fanout !== undefined) setFanout(segmentId, fanout);
       },
     },
     {
@@ -298,12 +302,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     },
     {
       label: "Attempts",
-      min: 1,
+      min: EDGE_BOUNDS.attempts.min,
+      max: EDGE_BOUNDS.attempts.max,
       hint: "1 is no retry. Bounds how far a failure can amplify load.",
       read: (segmentId) =>
         forSegmentOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
       onValueChange: (segmentId, raw) => {
-        setAttempts(segmentId, Number(raw));
+        const attempts = withinBounds(Number(raw), EDGE_BOUNDS.attempts);
+        if (attempts !== undefined) setAttempts(segmentId, attempts);
       },
     },
     {
@@ -572,6 +578,7 @@ function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldPro
         type="number"
         className="font-mono"
         min={field.min}
+        max={field.max}
         step={field.step ?? 1}
         placeholder={field.placeholder ?? ""}
         value={text}
