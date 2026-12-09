@@ -923,7 +923,10 @@ signed off, not landed, so all but the last of these are still open.
     nothing there too. Below the limit the board is `healthy` up to 99% of it. The event
     simulation leaves the healthy state from 88% of the limit with no stall, with open arrivals.
     The direction is not safe. Found on 2026-12-09, in `retried-pool.ts`. The product owner
-    decided on the same day that the board reports the storm there. The second pass repairs it.
+    decided on the same day that the board reports the storm there. A patch on the prototype
+    repairs it, and the patch is not on `main`. The defect has a second form, at a node at its
+    rate. There the board keeps the state without the storm from 93% to 99% of the rate. The
+    event simulation is in the storm from 93%. No repair of that form is ready.
 34. A rate that comes from the threads divides by the median — §1.1. Little's law takes the mean,
     and the work that a node holds is its served rate multiplied by the mean. So the threads of
     such a node fill below its rate. At the pair of the registry, the threads of Cold Storage
