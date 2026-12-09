@@ -2505,6 +2505,49 @@ So the candidate for the sign-off is the prototype with five patches. The fifth 
 `short-room-full-wait.patch`. Item 26 stays on `main` and on the candidate: in `full-target.ts`
 the two boards give a p50 of 576 ms where the event simulation has 268 ms.
 
+### The one-edit sweep with two more edits
+
+`one-edit-sweep.ts` has two more edits, and its dump has the replicas of each node. One edit
+gives a node a tenth of its rate, where its component has a setting for the rate. The other
+gives a node a queue of 32 places, where its queue is longer. No component has a setting for the
+queue, so that design takes a copy of the component. `compare` pairs the solves by design and by
+level.
+
+The sweep now has 245 designs and 23,520 solves. They are the 189 older designs, 28 designs with
+a tenth of a rate, and 28 designs with a short queue. On the older designs, the dump of the
+candidate has the figures of its dump before the change.
+
+| Figure                                                               | `main` | Candidate |
+| -------------------------------------------------------------------- | ------ | --------- |
+| Solves that do not settle                                            | 49     | The same  |
+| Of them, in the two new edits                                        | 48     | The same  |
+| Steps where a served rate falls by more than 1% as the traffic rises | 202    | The same  |
+| Node-levels where the status differs from `main`                     | —      | 106       |
+| Node-levels where the replicas differ from `main`                    | —      | 86        |
+
+- **48 solves of the new edits do not settle, on `main` and on the candidate.** They are in
+  `feed.read-path`. With `feed` at a tenth of its rate, 25 levels from 18× end `oscillating`.
+  With `authors` at a tenth of its rate, 23 levels from 18.5× do. In each one, `cdn` and `edge`
+  are at the limit of their pools. The cause is not known.
+- **On `main`, a CDN at the limit of its pool reads `healthy`.** Take `feed.read-path` with
+  `posts` at a tenth of its rate, at 15.75×. `cdn` serves 27,326 of 59,850 rps, and its status
+  is `healthy`. The candidate reads `queueing`, with the same figures. The 106 node-levels are
+  68 in that design from 7.25×, and 38 with `authors` at a tenth of its rate. The cause on
+  `main` is not traced.
+- **The replicas differ at one step of a scaler.** With `orders` at 16 times its replicas, the
+  mailer gets 5,600.03 rps on `main` and 5,580.26 rps on the candidate, from 13.5×. Its scaler
+  steps at 5,600 rps, so it has 17 replicas on `main` and 16 on the candidate.
+- **No served rate falls only on the candidate.** The two new edits have 34 of the 202 steps.
+
+`thread-sweep.ts`, `held-threads.ts`, `narrow-pool.ts` and `short-queue.ts` print the refused
+share of the board against the event simulation, in 84 rows. With the five patches, the
+candidate is nearer than `main` in 53 rows and the same in 20. It is further in 11 rows, by 0.3
+points at most. In each of those rows a node with little room refuses 1.3% or less.
+
+`full-target.ts` has the figures of `main` on the candidate. Near the limit of a pool the p99
+of the candidate is high, which the section on the cap has. In `pool-wait.ts` at 95% of the
+threads, the event simulation has 179 ms. `main` has 139 ms, and the candidate has 301 ms.
+
 ### What the repair of the storm found
 
 - **The first patch repairs a retried call into a pool at its limit.** It moves 4 solves of the
@@ -2552,8 +2595,7 @@ the two boards give a p50 of 576 ms where the event simulation has 268 ms.
   where a design has two.
 - **The floor of a fleet that follows its caller.** `floor-callers-first.patch` removes it on the
   prototype. The product owner decides if it lands with the prototype.
-- **The replicas in the one-edit sweep.** The sweep does not record them, so a floor that moves
-  no rate does not show in it.
+- ~~**The replicas in the one-edit sweep.**~~ The dump of the sweep records them.
 - ~~**The status of a pool at its limit with no ceiling.**~~ `full-pool-status.patch` shows
   `queueing` at the 4 node-levels, as `main` does. The product owner decides if it lands with
   the prototype.
@@ -2565,8 +2607,12 @@ the two boards give a p50 of 576 ms where the event simulation has 268 ms.
   rate that gives a whole number.
 - ~~**The wait of a full node with little room.**~~ `short-room-full-wait.patch` counts each place
   above the servers one time. The product owner decides if it lands with the prototype.
-- **The instruments that are approved and not built.** They are the two edits and the replicas in
-  the one-edit sweep, two rows of the error table, and the testbed of the retried tree.
+- **The instruments that are approved and not built.** They are two rows of the error table and
+  the testbed of the retried tree. The two edits and the replicas are in the one-edit sweep.
+- **The 48 solves of `feed.read-path` that do not settle.** They are on `main` and on the
+  candidate, with `feed` or `authors` at a tenth of its rate, from 18×. The cause is not known.
+- **A CDN at the limit of its pool that reads `healthy` on `main`.** The candidate reads
+  `queueing`. The cause on `main` is not traced.
 - ~~**A derived rate divides by the median.**~~ The rate takes the mean after the prototype
   lands. Item 34 of `MODEL.md` §8.
 - ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and
