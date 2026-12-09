@@ -129,8 +129,9 @@ switch.
 ## Questions
 
 - ~~**A case study.**~~ From 2026-12-09 it is step 11.
-- **A solve that throws (A88).** It ends the visit on the route of Phase 62. Does a small error
-  screen ship before the opening, or does the full repair through the worker come first?
+- ~~**A solve that throws (A88).**~~ On 2026-12-09 the product owner chose the small error screen
+  first. `src/app/error.tsx` shows the error and four ways out. The full repair through the worker
+  is still open.
 - **Where the case study lives.** In `docs/`, or on a site with a copy in the repository.
 - **What points at the new repository.** The Vercel project, the remote of each clone, and the
   template `Dovalization/designs-starter`.

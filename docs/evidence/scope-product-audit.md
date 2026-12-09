@@ -2584,7 +2584,9 @@ reload.**
   `SolutionProvider`, during the render, and nothing catches it.
 - Why it matters: any throw in the solver ends the visit, on a route that a visitor with no account
   can open. The full repair sends a failed answer through the protocol of the worker, and holds the
-  last answer. The test with hostile values removes the throws that are known.
+  last answer. The test with hostile values removes the throws that are known. Since `4fd9875e`,
+  `src/app/error.tsx` shows the error and offers Try again, Reload, Go back and Home, in place of
+  the page of Next.
 
 ## Decisions from the review, on 2026-09-14
 
