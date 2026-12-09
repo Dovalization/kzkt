@@ -1909,6 +1909,74 @@ With the variant, each step where a served rate falls on the prototype is a step
 on `main`. The product owner signed off the rule of item 30 on 2026-12-08. The variant changes
 that rule, so it is not in the patch of the prototype. The product owner decides.
 
+### A wait that falls on a node with no ceiling
+
+Two kinds of node can have no ceiling, on `main` and on the prototype. One is a node whose rate
+comes from its threads, which is Cold Storage or the Realtime Server. The other is a node in a
+cycle of waits. `ceiling.ts` does not search for a ceiling on them.
+
+The prototype gave such a node a wait for a thread below the limit of its pool, and no wait above
+that limit. Above the limit, the full branch of the walk gives the wait, and that branch needs a
+ceiling. So the latency of the node rose and then fell as traffic rose. The status rule of the
+prototype reads the ceiling too, so the node was `healthy` where `main` shows `queueing`.
+
+No starter has such a node, so the sweep and the harness did not show this. Two probes show it.
+The first is Cold Storage with a measured pair of 2 s and 30 s, behind an App Server. The second
+is a cycle of two App Servers, with a timeout of 400 ms on the call back to the first one. Each
+solve of the two probes settles.
+
+| Probe and level       | p50 on `main` | p50 on the prototype | Status on `main` | Status on the prototype |
+| --------------------- | ------------- | -------------------- | ---------------- | ----------------------- |
+| Cold Storage at 1.25× | 2,000 ms      | 2,005 ms             | `healthy`        | `healthy`               |
+| Cold Storage at 1.5×  | 2,000 ms      | 2,234 ms             | `healthy`        | `healthy`               |
+| Cold Storage at 1.75× | 2,000 ms      | 2,000 ms             | `queueing`       | `healthy`               |
+| First server at 1.5×  | 424 ms        | 425 ms               | `healthy`        | `healthy`               |
+| First server at 1.75× | 424 ms        | 461 ms               | `healthy`        | `healthy`               |
+| First server at 2×    | 424 ms        | 424 ms               | `queueing`       | `healthy`               |
+
+The repair is in the prototype. `canCeilingBind` in `design-index.ts` tells if a ceiling can
+limit a node. A node that no ceiling can limit gets no wait for a thread. It also keeps the
+status rule of `main`: it is `queueing` when the work that it holds reaches its threads.
+`solve.ts` gives the answer to the node state, so the prototype now changes seven files of the
+solver.
+
+Four tests in `tests/pool-wait.test.ts` hold the two probes, and each one fails without its part
+of the repair. With the repair, the two probes and a cycle with no timeout give the same lines
+on `main` and on the prototype.
+
+| Check, against the prototype before the repair | Result                             |
+| ---------------------------------------------- | ---------------------------------- |
+| Figures of the sign-off harness that move      | 0                                  |
+| Solves of the sweep that differ                | 0 of 18,144                        |
+| Tests of the suite that fail                   | 15, which are the same 15          |
+| `wait-form.patch` on the new patch             | The prototype again, to 2.1 × 10⁻⁸ |
+
+At the figures of the registry, the wait was small and it did not fall. Cold Storage at 89% of
+its rate had a p50 of 190.3 s, and it has 186.9 s on `main` and with the repair. The Realtime
+Server has 50,000 threads, which is above the cap of 1,024, so it had no such wait.
+
+`ceiling.ts` keeps its own copy of the condition, in `hasThreadPool` and in its check of the
+cycles. The landing pass makes it read `canCeilingBind`.
+
+The share of the mean differs from the share of the median for three components. For the Redis
+cache and the key-value store it is 0.0167 and not 0.0200. For Cold Storage it is 0.976 and
+not 1. Cold Storage has no ceiling, so the prototype does not read its share for a wait.
+
+### A derived rate divides by the median
+
+This is on `main`, and the prototype does not change it. A rate that comes from the threads is
+the threads divided by the median service time. The work that a node holds is its served rate
+multiplied by the mean. So the threads of such a node fill below its rate.
+
+In the first probe, the store has 64 threads, a median of 2 s and a mean of 3.94 s. Its rate is
+32 rps, and 16.2 rps fill its threads. From 17.5 rps to 27.5 rps the store is `queueing` on
+`main`, at 55% to 86% of its rate. Its p50 goes from 2,000 ms to 2,072 ms in that range.
+
+At the pair of the registry, the threads of Cold Storage fill at 97.6% of its rate. It sheds
+from 90%, so the status does not show for its own work. The Realtime Server has a p99 equal to
+its p50, so its threads fill at its rate. The audits and `MODEL.md` §8 do not have this
+observation. The product owner decides if a derived rate takes the mean.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1929,11 +1997,13 @@ that rule, so it is not in the patch of the prototype. The product owner decides
   the harness. The served rate that falls in two edits of the sweep is repaired. The second state
   of the third edit comes from item 30 of `MODEL.md` §8, and a variant of its rule waits for the
   product owner. The ceiling of the root of a retried tree has no check.
+- **A derived rate divides by the median.** It is on `main`. A store with a wide measured pair is
+  `queueing` from 55% of its rate, where its latency does not change. The product owner decides.
 - **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
   figures when the prototype lands. The product owner decides if the cap stays.
 - ~~**The loops of the prototype.**~~ They have the form that the lint accepts.
-- **The split of two files.** With the prototype, `node.ts` has 1,177 lines and `walk.ts` has
-  1,121, and the budget is 1,000. Two functions take four numbers or more, which the house style
+- **The split of two files.** With the prototype, `node.ts` has 1,188 lines and `walk.ts` has
+  1,125, and the budget is 1,000. Two functions take four numbers or more, which the house style
   refuses. Each repair needs names, and the product owner decides them.
 
 ## Done when

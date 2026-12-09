@@ -1,5 +1,5 @@
 diff --git a/packages/kzkt/src/simulation/solver/design-index.ts b/packages/kzkt/src/simulation/solver/design-index.ts
-index 4af2e6d6..17d1f7a8 100644
+index 4af2e6d6..8fe5e01a 100644
 --- a/packages/kzkt/src/simulation/solver/design-index.ts
 +++ b/packages/kzkt/src/simulation/solver/design-index.ts
 @@ -8,6 +8,7 @@ import {
@@ -20,8 +20,28 @@ index 4af2e6d6..17d1f7a8 100644
  };
  
  /**
+@@ -465,3 +467,19 @@ export const unreachedSegmentIds = (
+ /** Every traffic segment id the workload declares, in declaration order. */
+ export const toSegmentIds = (input: SolveInput): readonly string[] =>
+   input.workload.segments.map((each) => each.id);
++
++/**
++ * Whether a ceiling can limit what a node serves: the node has a pool beside
++ * its rate, and it is in no cycle of waits.
++ */
++export const canCeilingBind = (designIndex: DesignIndex, nodeId: string): boolean => {
++  const resolved = designIndex.nodes.get(nodeId)?.resolved;
++
++  return (
++    resolved !== undefined &&
++    resolved.concurrency > 0 &&
++    resolved.rpsPerReplica > 0 &&
++    !resolved.ceilingFromConcurrency &&
++    !designIndex.waitCycleNodeIds.has(nodeId)
++  );
++};
 diff --git a/packages/kzkt/src/simulation/solver/node-state.ts b/packages/kzkt/src/simulation/solver/node-state.ts
-index 0c2a6195..a14395d1 100644
+index 0c2a6195..178c387d 100644
 --- a/packages/kzkt/src/simulation/solver/node-state.ts
 +++ b/packages/kzkt/src/simulation/solver/node-state.ts
 @@ -151,7 +151,7 @@ export interface SettledNode {
@@ -42,16 +62,38 @@ index 0c2a6195..a14395d1 100644
  
    return "healthy";
  };
-@@ -498,7 +498,7 @@ export const toNodeState = (
+@@ -393,6 +393,11 @@ interface WalkedFacts {
+   latencyBySegment: SegmentRates;
+   latencyP50BySegment: SegmentRates;
+   contributors: NonNullable<Derivation["contributors"]>;
++  /**
++   * Whether a ceiling can limit the node. Where none can, the pool is full
++   * when the work that the node holds reaches its threads.
++   */
++  canCeilingBind: boolean;
+   /** Where the node's thread pool binds: the rate it lets through, and why. */
+   ceiling?: {
+     rps: number;
+@@ -473,6 +478,7 @@ export const toNodeState = (
+     latencyBySegment,
+     latencyP50BySegment,
+     contributors,
++    canCeilingBind,
+     ceiling,
+   }: WalkedFacts,
+ ): NodeState => {
+@@ -498,7 +504,9 @@ export const toNodeState = (
      latencyP50BySegment,
      latencyBySegment,
    );
 -  const inFlightRatio = settled.concurrencyLimit > 0 ? inFlight / settled.concurrencyLimit : 0;
-+  const isPoolBound = ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6);
++  const isPoolBound = canCeilingBind
++    ? ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6)
++    : settled.concurrencyLimit > 0 && inFlight >= settled.concurrencyLimit;
  
    return {
      offeredRps: settled.offeredRps,
-@@ -529,7 +529,7 @@ export const toNodeState = (
+@@ -529,7 +537,7 @@ export const toNodeState = (
      ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
      errorRate: offeredWeightedFailure(settled, failureBySegment),
      errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
@@ -363,16 +405,38 @@ index 49d70b49..0c09a349 100644
          },
        ];
      });
+diff --git a/packages/kzkt/src/simulation/solver/solve.ts b/packages/kzkt/src/simulation/solver/solve.ts
+index 4750e763..0ffc9fae 100644
+--- a/packages/kzkt/src/simulation/solver/solve.ts
++++ b/packages/kzkt/src/simulation/solver/solve.ts
+@@ -2,6 +2,7 @@ import { toWriteSegmentIds } from "../workload";
+ import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
+ import {
+   buildDesignIndex,
++  canCeilingBind,
+   capacityAt,
+   entryRates,
+   toSegmentIds,
+@@ -178,6 +179,7 @@ export function solve(input: SolveInput, { components, from = "calm" }: SolveOpt
+         latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
+         latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),
+         contributors: contributorsTo(nodeId, designIndex, flow),
++        canCeilingBind: canCeilingBind(designIndex, nodeId),
+         ...nodeCeiling(nodeId),
+       }),
+     ]),
 diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
-index 7ed6235e..d2a2d3f9 100644
+index 7ed6235e..2acaf301 100644
 --- a/packages/kzkt/src/simulation/solver/walk.ts
 +++ b/packages/kzkt/src/simulation/solver/walk.ts
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
  import { forSegmentOr, ratesAt, type SegmentRates, totalRateAt } from "./by-segment";
+-import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
 +import { log } from "./correctly-rounded";
- import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
++import { canCeilingBind, capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
  import {
    attenuateResidual,
+   breakerOpenFraction,
 @@ -13,7 +14,16 @@ import {
    residualFailure,
  } from "./edge";
@@ -535,7 +599,7 @@ index 7ed6235e..d2a2d3f9 100644
  const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
    const cached = round.poolWaits.get(nodeId);
    if (cached !== undefined) return cached;
-@@ -557,11 +630,86 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
+@@ -557,11 +630,91 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
    // still being walked. That re-entry reads no pool wait, as a cycle re-entry
    // reads no downstream term of this round.
    round.poolWaits.set(nodeId, 0);
@@ -576,10 +640,15 @@ index 7ed6235e..d2a2d3f9 100644
 + * The wait for a thread in a pool that is not full, from its closed network:
 + * the closed network's whole wait, less the wait for a server that the
 + * congestion factor already charges to the node's own work.
++ *
++ * A node that no ceiling can limit has none, because nothing answers for the
++ * arrivals above the limit of its pool. Where its rate comes from its threads,
++ * the threads are its servers and the congestion factor charges the whole wait.
 + */
 +const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): ThreadWait => {
 +  const resolved = terms.entry?.resolved;
 +  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return NO_THREAD_WAIT;
++  if (!canCeilingBind(round.designIndex, nodeId)) return NO_THREAD_WAIT;
 +  const { station } = holdParts(round, nodeId, terms);
 +  if (!station) return NO_THREAD_WAIT;
 +  const replicas = terms.threads / resolved.concurrency;
@@ -625,7 +694,7 @@ index 7ed6235e..d2a2d3f9 100644
  /**
   * The load a round is walked at: what each node is offered and serves, which
   * thread pools bind, and last round's answer for a cycle to re-enter.
-@@ -588,6 +736,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+@@ -588,6 +741,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
    nodeTerms: new Map<string, NodeRoundTerms>(),
    downstream: new Map<string, Downstream>(),
    poolWaits: new Map<string, number>(),
@@ -633,7 +702,7 @@ index 7ed6235e..d2a2d3f9 100644
    stepWaits: state.stepWaits ?? NO_STEP_WAITS,
  });
  
-@@ -597,7 +746,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+@@ -597,7 +751,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
   */
  export const meanHoldIn = (designIndex: DesignIndex, state: RoundState, nodeId: string): number => {
    const round = toRoundWalk(designIndex, state);
@@ -642,7 +711,7 @@ index 7ed6235e..d2a2d3f9 100644
  };
  
  /** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
-@@ -611,6 +760,16 @@ export const fullQueueWaitMsIn = (
+@@ -611,6 +765,16 @@ export const fullQueueWaitMsIn = (
    return terms.drainMs + poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
  };
  
@@ -659,7 +728,7 @@ index 7ed6235e..d2a2d3f9 100644
  /** The mean hold of each of these nodes in one round, all read from one walk. */
  export const meanHolds = (
    designIndex: DesignIndex,
-@@ -618,7 +777,7 @@ export const meanHolds = (
+@@ -618,7 +782,7 @@ export const meanHolds = (
    nodeIds: readonly string[],
  ): number[] => {
    const round = toRoundWalk(designIndex, state);
@@ -668,7 +737,7 @@ index 7ed6235e..d2a2d3f9 100644
  };
  
  /** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
-@@ -680,7 +839,10 @@ function walkNode(
+@@ -680,7 +844,10 @@ function walkNode(
    const serviceTime = segmentServiceTime(designIndex, entry, segmentId);
    const serviceP99 = serviceTime?.p99 ?? 0;
    const serviceP50 = serviceTime?.p50 ?? 0;
@@ -680,7 +749,7 @@ index 7ed6235e..d2a2d3f9 100644
    const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait);
    const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait);
  
-@@ -691,13 +853,19 @@ function walkNode(
+@@ -691,13 +858,19 @@ function walkNode(
      // to load: this round's answer is a function of the last one's.
      const seed = round.previous?.get(nodeId)?.get(segmentId);
      const downstreamMs = seed?.downstreamP99Ms ?? 0;
@@ -704,7 +773,7 @@ index 7ed6235e..d2a2d3f9 100644
        failureRate: combineFailures(nodeFailureRate, inheritedRate),
        failureBreakdown: {
          nodeRate: nodeFailureRate,
-@@ -717,8 +885,9 @@ function walkNode(
+@@ -717,8 +890,9 @@ function walkNode(
      segmentId,
      seen,
    );
@@ -716,7 +785,7 @@ index 7ed6235e..d2a2d3f9 100644
  
    const residuals = children.map(({ edge, reach, edgeFailure }) => {
      if (reach <= 0) return 0;
-@@ -768,7 +937,11 @@ function walkNode(
+@@ -768,7 +942,11 @@ function walkNode(
  
    const walkResult: WalkResult = {
      latencyMs,
@@ -729,7 +798,7 @@ index 7ed6235e..d2a2d3f9 100644
      latencyP50Ms,
      downstreamP50Ms,
      failureRate,
-@@ -892,6 +1065,8 @@ export function resolveRoundFactsAfterChange(
+@@ -892,6 +1070,8 @@ export function resolveRoundFactsAfterChange(
      if (terms) round.nodeTerms.set(nodeId, terms);
      const poolWait = walked.poolWaits.get(nodeId);
      if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
@@ -740,15 +809,18 @@ index 7ed6235e..d2a2d3f9 100644
        const result = walked.memo.get(memoKey);
 diff --git a/tests/pool-wait.test.ts b/tests/pool-wait.test.ts
 new file mode 100644
-index 00000000..458c59d7
+index 00000000..e3d30ef2
 --- /dev/null
 +++ b/tests/pool-wait.test.ts
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,235 @@
 +import { createScenarioSeedDesign } from "kzkt/design/new-design";
 +import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 +import { solve } from "kzkt/simulation/solver";
 +import { closedPoolRps, poolWaitBelowLimit } from "kzkt/simulation/solver/node";
 +import { describe, expect, it } from "vitest";
++
++import type { Design } from "kzkt/design/design";
++import type { WorkloadInput } from "kzkt/simulation/workload";
 +
 +const THREADS = [1, 15, 128, 1024];
 +const SERVERS = [1, 20, 587];
@@ -830,6 +902,32 @@ index 00000000..458c59d7
 +  });
 +});
 +
++/** Each figure that is below the figure before it by more than `tolerance` of that figure. */
++const figuresThatFall = (figures: readonly number[], tolerance: number): number[] =>
++  figures.filter(
++    (figure, index) => index > 0 && figure < (figures[index - 1] ?? 0) * (1 - tolerance),
++  );
++
++const oneSegmentOfReads = (rps: number): WorkloadInput => ({
++  rps,
++  segments: [{ id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } }],
++});
++
++const solvedNode = (
++  design: Design,
++  workload: WorkloadInput,
++  nodeId: string,
++  trafficFactor: number,
++) => {
++  const node = solve(
++    { design, workload, registryVersion: "pool-wait", trafficFactor },
++    { components: loadComponentRegistry() },
++  ).nodes[nodeId];
++  if (!node) throw new Error(`the solve has no ${nodeId}`);
++
++  return node;
++};
++
 +describe("a caller of a store that declares its servers", () => {
 +  /** The cache of timelines has 2 replicas of 50,000 rps, so its rate is 12.5× of the starter. */
 +  const LEVELS_ACROSS_THE_RATE_OF_THE_STORE = [12, 12.25, 12.5, 12.75, 13];
@@ -844,21 +942,109 @@ index 00000000..458c59d7
 +        node.id === "api" ? { ...node, replicas: node.replicas * 8 } : node,
 +      ),
 +    };
-+    const components = loadComponentRegistry();
 +
-+    const servedRates = LEVELS_ACROSS_THE_RATE_OF_THE_STORE.map((trafficFactor) => {
-+      const result = solve(
-+        { design, workload: scenario.workload, registryVersion: "pool-wait", trafficFactor },
-+        { components },
-+      );
-+      return result.nodes.api?.servedRps ?? 0;
-+    });
++    const servedRates = LEVELS_ACROSS_THE_RATE_OF_THE_STORE.map(
++      (trafficFactor) => solvedNode(design, scenario.workload, "api", trafficFactor).servedRps,
++    );
 +
 +    expect(servedRates.every((servedRps) => servedRps > 0)).toBe(true);
-+    expect(
-+      servedRates.filter(
-+        (servedRps, index) => index > 0 && servedRps < (servedRates[index - 1] ?? 0) * 0.99,
-+      ),
-+    ).toEqual([]);
++    expect(figuresThatFall(servedRates, 0.01)).toEqual([]);
++  });
++});
++
++describe("a store whose rate comes from its threads", () => {
++  /**
++   * 64 threads and a median of 2 s give 32 rps. The mean is 3.94 s, so 16.2 rps
++   * fill the threads.
++   */
++  const design: Design = {
++    schema: "sdc/design@1",
++    title: "An archive with a wide measured pair",
++    nodes: [
++      { id: "client", component: "traffic.client", replicas: 1 },
++      { id: "api", component: "compute.app_server", replicas: 2 },
++      {
++        id: "archive",
++        component: "storage.archive",
++        replicas: 1,
++        params: { serviceTimeP50Ms: 2000, serviceTimeP99Ms: 30_000 },
++      },
++    ],
++    edges: [
++      { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
++      {
++        id: "api-archive",
++        from: { node: "api" },
++        to: { node: "archive" },
++        mode: "sync",
++        fanout: 1,
++      },
++    ],
++  };
++  const workload = oneSegmentOfReads(10);
++  const LEVELS_ACROSS_THE_THREADS = [1, 1.25, 1.5, 1.75, 2, 2.25];
++
++  it("does not get a shorter latency as traffic rises past its threads", () => {
++    const medians = LEVELS_ACROSS_THE_THREADS.map(
++      (trafficFactor) => solvedNode(design, workload, "archive", trafficFactor).latencyP50Ms,
++    );
++
++    expect(figuresThatFall(medians, 0.001)).toEqual([]);
++  });
++
++  it("is queueing when the work that it holds reaches its threads", () => {
++    expect(solvedNode(design, workload, "archive", 1.5).status).toBe("healthy");
++    expect(solvedNode(design, workload, "archive", 1.75).status).toBe("queueing");
++  });
++});
++
++describe("a node in a cycle of waits", () => {
++  /**
++   * A request holds a thread of `front` for 0.506 s at the mean, so 253 rps
++   * fill its 128 threads.
++   */
++  const design: Design = {
++    schema: "sdc/design@1",
++    title: "A cycle of waits with a timeout",
++    nodes: [
++      { id: "client", component: "traffic.client", replicas: 1 },
++      { id: "front", component: "compute.app_server", replicas: 1 },
++      { id: "back", component: "compute.app_server", replicas: 1 },
++      { id: "db", component: "storage.sql", replicas: 4, params: { serviceTimeP50Ms: 300 } },
++    ],
++    edges: [
++      {
++        id: "client-front",
++        from: { node: "client" },
++        to: { node: "front" },
++        mode: "sync",
++        fanout: 1,
++      },
++      { id: "front-back", from: { node: "front" }, to: { node: "back" }, mode: "sync", fanout: 1 },
++      {
++        id: "back-front",
++        from: { node: "back" },
++        to: { node: "front" },
++        mode: "sync",
++        fanout: 0.3,
++        timeoutMs: 400,
++      },
++      { id: "back-db", from: { node: "back" }, to: { node: "db" }, mode: "sync", fanout: 1 },
++    ],
++  };
++  const workload = oneSegmentOfReads(100);
++  const LEVELS_ACROSS_THE_THREADS = [1.25, 1.5, 1.75, 2, 2.25, 2.5];
++
++  it("does not get a shorter latency as traffic rises past its threads", () => {
++    const medians = LEVELS_ACROSS_THE_THREADS.map(
++      (trafficFactor) => solvedNode(design, workload, "front", trafficFactor).latencyP50Ms,
++    );
++
++    expect(figuresThatFall(medians, 0.001)).toEqual([]);
++  });
++
++  it("is queueing when the work that it holds reaches its threads", () => {
++    expect(solvedNode(design, workload, "front", 1.5).status).toBe("healthy");
++    expect(solvedNode(design, workload, "front", 2).status).toBe("queueing");
 +  });
 +});

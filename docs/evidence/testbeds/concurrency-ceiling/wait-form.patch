@@ -1,11 +1,11 @@
 diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
-index 77dbd080..48580bcb 100644
+index 2acaf301..52068fb7 100644
 --- a/packages/kzkt/src/simulation/solver/walk.ts
 +++ b/packages/kzkt/src/simulation/solver/walk.ts
 @@ -1,5 +1,4 @@
  import { forSegmentOr, ratesAt, type SegmentRates, totalRateAt } from "./by-segment";
 -import { log } from "./correctly-rounded";
- import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
+ import { canCeilingBind, capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
  import {
    attenuateResidual,
 @@ -13,7 +12,7 @@ import {
@@ -30,7 +30,7 @@ index 77dbd080..48580bcb 100644
    stepWaits: ReadonlyMap<string, number>;
  }
  
-@@ -635,37 +636,117 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
+@@ -635,30 +636,106 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
      round.poolWaits.set(nodeId, fullWait);
      return fullWait;
    }
@@ -154,8 +154,9 @@ index 77dbd080..48580bcb 100644
  
  /**
   * The wait for a thread in a pool that is not full, from its closed network:
-  * the closed network's whole wait, less the wait for a server that the
-  * congestion factor already charges to the node's own work.
+@@ -669,7 +746,11 @@ const p99OfWait = (meanMs: number, waitChance: number, fullQueueWaitMs: number):
+  * arrivals above the limit of its pool. Where its rate comes from its threads,
+  * the threads are its servers and the congestion factor charges the whole wait.
   */
 -const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): ThreadWait => {
 +const openThreadWait = (
@@ -165,8 +166,8 @@ index 77dbd080..48580bcb 100644
 +): { waitMs: number; waitChance: number; longestWaitMs: number } => {
    const resolved = terms.entry?.resolved;
    if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return NO_THREAD_WAIT;
-   const { station } = holdParts(round, nodeId, terms);
-@@ -679,37 +760,23 @@ const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms)
+   if (!canCeilingBind(round.designIndex, nodeId)) return NO_THREAD_WAIT;
+@@ -684,37 +765,23 @@ const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms)
      totalRateAt(round.served, nodeId) / replicas,
      resolved.queueDepth,
    );
@@ -211,7 +212,7 @@ index 77dbd080..48580bcb 100644
  /**
   * The load a round is walked at: what each node is offered and serves, which
   * thread pools bind, and last round's answer for a cycle to re-enter.
-@@ -736,7 +803,8 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+@@ -741,7 +808,8 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
    nodeTerms: new Map<string, NodeRoundTerms>(),
    downstream: new Map<string, Downstream>(),
    poolWaits: new Map<string, number>(),
@@ -221,7 +222,7 @@ index 77dbd080..48580bcb 100644
    stepWaits: state.stepWaits ?? NO_STEP_WAITS,
  });
  
-@@ -840,11 +908,15 @@ function walkNode(
+@@ -845,11 +913,15 @@ function walkNode(
    const serviceP99 = serviceTime?.p99 ?? 0;
    const serviceP50 = serviceTime?.p50 ?? 0;
    const poolWait = nodePoolWait(round, nodeId, terms);
@@ -242,7 +243,7 @@ index 77dbd080..48580bcb 100644
  
    if (visiting.has(nodeId)) {
      // The guard still stops the recursion — walking on would not terminate —
-@@ -853,19 +925,13 @@ function walkNode(
+@@ -858,19 +930,13 @@ function walkNode(
      // to load: this round's answer is a function of the last one's.
      const seed = round.previous?.get(nodeId)?.get(segmentId);
      const downstreamMs = seed?.downstreamP99Ms ?? 0;
@@ -266,7 +267,7 @@ index 77dbd080..48580bcb 100644
        failureRate: combineFailures(nodeFailureRate, inheritedRate),
        failureBreakdown: {
          nodeRate: nodeFailureRate,
-@@ -885,9 +951,34 @@ function walkNode(
+@@ -890,9 +956,34 @@ function walkNode(
      segmentId,
      seen,
    );
@@ -304,7 +305,7 @@ index 77dbd080..48580bcb 100644
  
    const residuals = children.map(({ edge, reach, edgeFailure }) => {
      if (reach <= 0) return 0;
-@@ -937,11 +1028,7 @@ function walkNode(
+@@ -942,11 +1033,7 @@ function walkNode(
  
    const walkResult: WalkResult = {
      latencyMs,
@@ -317,7 +318,7 @@ index 77dbd080..48580bcb 100644
      latencyP50Ms,
      downstreamP50Ms,
      failureRate,
-@@ -1065,8 +1152,10 @@ export function resolveRoundFactsAfterChange(
+@@ -1070,8 +1157,10 @@ export function resolveRoundFactsAfterChange(
      if (terms) round.nodeTerms.set(nodeId, terms);
      const poolWait = walked.poolWaits.get(nodeId);
      if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
