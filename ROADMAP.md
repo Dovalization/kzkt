@@ -278,6 +278,9 @@ decomposition of phases 19 to 43.
   repository opens, a visitor gets the starters. The share link and the two starters from
   incident reports are Phase 69.
 
+  **Built on 2026-12-09**, at `/try`. Steps 0 to 3, 5 and 6 are in. The phase closes when the
+  deployed app serves the route.
+
 - **Phase 63 — the repository opens** (M). _(**Scoped and agreed 2026-12-07**,
   `docs/roadmaps/63-the-repository-opens.md`.)_ The readiness pass, and then the product owner
   makes the repository public. It starts when Phases 56, 59, 55 and 62 close. Phases 58, 60

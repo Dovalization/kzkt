@@ -1,7 +1,9 @@
 # Phase 62 — a board anyone can run
 
-**Status:** scoped 2026-12-07, and cut on 2026-12-09. Not started. Steps 0 to 3, 5 and 6 come
-before Phase 63. Steps 4 and 7 are Phase 69, after the repository opens.
+**Status:** scoped 2026-12-07, and cut on 2026-12-09. Steps 0 to 3, 5 and 6 were built on
+2026-12-09, at `/try`. The README link comes with the README of Phase 63. The phase closes when
+the deployed app serves the route, and that needs a deploy. Steps 4 and 7 are Phase 69, after the
+repository opens.
 
 **Goal:** a visitor with no account opens a design on the real board, changes it and turns the
 traffic up. The route stores nothing. ADR-042 holds the decision.
@@ -73,6 +75,31 @@ The third scene is the seam. It keeps nothing, so no provider needs a flag to kn
 - The board says that a reload discards the work, before the visitor loses any.
 - Two starters rebuild published outages, and each cites its report. _(Phase 69.)_
 - The deployed app serves the route to a visitor with no session.
+
+## What the build found
+
+- **The third scene is small.** A scenario scene already runs with no repository, so the git
+  controls, the history and the conflict dialog show nothing for it. The new scene changed one
+  thing in `DesignProvider`: the first document. Each effect that reads or writes storage already
+  skips each scene but its own.
+- **A starter is not a scenario attempt.** With a `scenarioId`, the workload of the scenario is
+  fixed, and the findings stay hidden until a submission. So the route opens the starter with no
+  `scenarioId`. The visitor sees each finding and can change the workload. The downloaded file is
+  a plain design, and the import form reads it.
+- **The registry and the solve worker need no session.** The worker loads from `_next/static`,
+  and the gate does not match that path. No component below `Workspace` calls a Server Action or
+  the network.
+- **Nothing is stored.** A visit edited the design, placed a component and changed the traffic.
+  After it, the browser held no database and no `localStorage` key. A board preference, such as
+  whether the inspector opens on a selection, is written when the visitor changes it. It is not
+  design data, so the storage test of invariant 12 permits it. The journey does not change one.
+- **The first notice covered the title.** "Nothing here is saved. A reload starts over." was too
+  wide for the header. "Not saved. A reload starts over." clears the longest starter title at a
+  width of 1,440 pixels. A narrower window was not checked.
+- **The list offers the starter with one node.** `collab.live-room` has no starter on purpose,
+  so it opens as one entry node. The fresh pass of Phase 63 can build on it.
+- **Sign-in returns to the menu.** The route uses the sign-in button of each page, and it returns
+  to `/`. The work is lost at sign-in, as at a reload. The download is the way to keep it.
 
 ## Questions for step 0
 
