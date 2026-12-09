@@ -115,7 +115,7 @@ export const ATermThatIsAGuess: Story = {
 export const ThreadPoolCeiling: Story = {
   args: {
     heading: "Why it serves less",
-    derivation: ceilingTraceOrThrow(NODE.orders, 16),
+    derivation: ceilingTraceOrThrow(NODE.orders, 12),
     component: componentOrThrow("compute.app_server"),
   },
   play: async ({ canvasElement }) => {
