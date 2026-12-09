@@ -1,0 +1,124 @@
+diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
+index c5d50f30..87499467 100644
+--- a/packages/kzkt/src/simulation/solver/graph.ts
++++ b/packages/kzkt/src/simulation/solver/graph.ts
+@@ -654,6 +654,8 @@ export interface Flow extends Settled {
+   failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
+   /** Every node the walk found on a synchronous cycle, settled or not. */
+   cycleNodeIds: readonly string[];
++  /** The nodes with no ceiling whose pool is at its limit at the settled load. */
++  fullPoolNodeIds: readonly string[];
+ }
+ 
+ /**
+@@ -914,6 +916,7 @@ export function propagate(
+       failureByNodeSegment,
+       failureBreakdownByNodeSegment,
+       cycleNodeIds,
++      fullPoolNodeIds,
+     },
+     // The settled seeds, so a re-entry in this last walk reads what the
+     // iteration converged on rather than the zero it started from — UNLESS it
+@@ -936,5 +939,6 @@ export function propagate(
+     failureByNodeSegment,
+     failureBreakdownByNodeSegment,
+     cycleNodeIds,
++    fullPoolNodeIds,
+   };
+ }
+diff --git a/packages/kzkt/src/simulation/solver/node-state.ts b/packages/kzkt/src/simulation/solver/node-state.ts
+index 178c387d..f689936e 100644
+--- a/packages/kzkt/src/simulation/solver/node-state.ts
++++ b/packages/kzkt/src/simulation/solver/node-state.ts
+@@ -398,6 +398,8 @@ interface WalkedFacts {
+    * when the work that the node holds reaches its threads.
+    */
+   canCeilingBind: boolean;
++  /** Whether the walk read the pool of the node as at its limit, with no ceiling on the node. */
++  isPoolAtLimit: boolean;
+   /** Where the node's thread pool binds: the rate it lets through, and why. */
+   ceiling?: {
+     rps: number;
+@@ -479,6 +481,7 @@ export const toNodeState = (
+     latencyP50BySegment,
+     contributors,
+     canCeilingBind,
++    isPoolAtLimit,
+     ceiling,
+   }: WalkedFacts,
+ ): NodeState => {
+@@ -505,7 +508,7 @@ export const toNodeState = (
+     latencyBySegment,
+   );
+   const isPoolBound = canCeilingBind
+-    ? ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6)
++    ? isPoolAtLimit || (ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6))
+     : settled.concurrencyLimit > 0 && inFlight >= settled.concurrencyLimit;
+ 
+   return {
+diff --git a/packages/kzkt/src/simulation/solver/solve.ts b/packages/kzkt/src/simulation/solver/solve.ts
+index 0ffc9fae..3164b5f1 100644
+--- a/packages/kzkt/src/simulation/solver/solve.ts
++++ b/packages/kzkt/src/simulation/solver/solve.ts
+@@ -180,6 +180,7 @@ export function solve(input: SolveInput, { components, from = "calm" }: SolveOpt
+         latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),
+         contributors: contributorsTo(nodeId, designIndex, flow),
+         canCeilingBind: canCeilingBind(designIndex, nodeId),
++        isPoolAtLimit: flow.fullPoolNodeIds.includes(nodeId),
+         ...nodeCeiling(nodeId),
+       }),
+     ]),
+diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
+index ac554906..09d4a7ea 100644
+--- a/packages/kzkt/src/simulation/solver/walk.ts
++++ b/packages/kzkt/src/simulation/solver/walk.ts
+@@ -179,6 +179,8 @@ export interface RoundWalk {
+   threadWaitP99s: Map<string, number>;
+   stepWaits: ReadonlyMap<string, number>;
+   isTrial: boolean;
++  /** The nodes with no ceiling whose pool is at its limit, which read the wait of a full queue. */
++  fullPoolNodeIds: Set<string>;
+ }
+ 
+ /**
+@@ -689,6 +691,7 @@ const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms)
+       ? (resolved.queueDepth / limitRps) * 1000
+       : Infinity;
+   if (!round.isTrial && arrivalRps >= limitRps && Number.isFinite(fullQueueWaitMs)) {
++    round.fullPoolNodeIds.add(nodeId);
+     return { meanMs: fullQueueWaitMs, p99Ms: fullQueueWaitMs };
+   }
+   const { waitMs, waitChance } = poolWaitBelowLimit(
+@@ -754,6 +757,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+   threadWaitP99s: new Map<string, number>(),
+   stepWaits: state.stepWaits ?? NO_STEP_WAITS,
+   isTrial: state.isTrial ?? false,
++  fullPoolNodeIds: new Set<string>(),
+ });
+ 
+ /**
+@@ -1001,6 +1005,8 @@ export interface RoundFacts {
+    * answer.
+    */
+   cycleNodeIds: readonly string[];
++  /** The nodes with no ceiling whose pool is at its limit in this round. */
++  fullPoolNodeIds: readonly string[];
+   /**
+    * What the NEXT round's re-entries read: the downstream half of each node's
+    * answer, per segment.
+@@ -1083,6 +1089,7 @@ export function resolveRoundFactsAfterChange(
+     if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
+     const threadWaitP99 = walked.threadWaitP99s.get(nodeId);
+     if (threadWaitP99 !== undefined) round.threadWaitP99s.set(nodeId, threadWaitP99);
++    if (walked.fullPoolNodeIds.has(nodeId)) round.fullPoolNodeIds.add(nodeId);
+     segmentIds.forEach((segmentId) => {
+       const memoKey = `${nodeId} ${segmentId}`;
+       const result = walked.memo.get(memoKey);
+@@ -1131,6 +1138,7 @@ function roundFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts
+     failureByNodeSegment,
+     failureBreakdownByNodeSegment,
+     cycleNodeIds: [...cycleNodeIds],
++    fullPoolNodeIds: [...round.fullPoolNodeIds],
+     cycleSeeds,
+   };
+ }
