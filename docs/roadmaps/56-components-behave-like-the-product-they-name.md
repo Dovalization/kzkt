@@ -1790,6 +1790,29 @@ board is low for such a pool, and most in the p99. The figures step at the cap b
 1,025 threads, because a pool of 1,024 threads has the wait. The pools of the table have as many
 servers as they need, and a pool with fewer servers is not measured.
 
+### A served rate that falls on the prototype
+
+The sweep goes up in steps of 0.25×. On `main`, 168 of those steps lower the served rate of a node
+by more than 1%, and the largest fall is 9.1%. The prototype has the same 168 and 12 more, in
+three edits. The prototype before the two forms had the same 12.
+
+| Edit                                         | Step            | Node         | Served on the prototype   | On `main` after the step |
+| -------------------------------------------- | --------------- | ------------ | ------------------------- | ------------------------ |
+| `timeline.fan-out`, API at 8 times its fleet | 12.5× to 12.75× | Timeline API | 100,000 rps → 84,493 rps  | 100,909 rps              |
+| `timeline.fan-out`, API at 16 times          | 18.5× to 18.75× | Timeline API | 148,000 rps → 134,627 rps | 150,000 rps              |
+| `checkout.fan-out`, ledger at 16 times       | 17× to 17.25×   | edge         | 16,617 rps → 14,805 rps   | 16,617 rps               |
+
+In the first edit, the API calls one store, and the store has a rate of 100,000 rps. On `main`,
+the ceiling of the API sends the store 99,900 rps, which is the step of the store. On the
+prototype, the ceiling is 8,192 threads ÷ (15.56 ms + 81.39 ms). The 81.39 ms is the wait of the
+full queue of the store. At that ceiling the store gets 83,648 rps, and the board shows it
+`healthy` at 84% of its rate. So the API waits for a queue that is not full, and it refuses 17%
+of its requests at 12.75×.
+
+Of the 54 solves of the sweep where a status changes, 46 are that store: `shedding` on `main`,
+and `healthy` on the prototype. The cause is not traced. The second and the third edit are not
+examined. The sign-off waits for the cause.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1807,7 +1830,7 @@ servers as they need, and a pool with fewer servers is not measured.
 - **The solve of the sweep that ends `unfinished`.** It has the ledger at 16 replicas at 4.25×,
   and its cause is not known.
 - **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
-  the harness.
+  the harness. It waits for the cause of the served rate that falls in three edits of the sweep.
 - **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
   figures when the prototype lands. The product owner decides if the cap stays.
 - ~~**The loops of the prototype.**~~ They have the form that the lint accepts.
