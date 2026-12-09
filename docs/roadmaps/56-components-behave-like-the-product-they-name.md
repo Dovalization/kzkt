@@ -2025,6 +2025,128 @@ That rate with 1.230 attempts fills `n1`, and it leaves `n2` at 82% of its limit
 No row of the event simulation has a call with retries into a pool at its limit. So no figure
 tells which rate above the level is correct, or how far below `main` the level is.
 
+### A retried call into a pool near its limit, in the event simulation
+
+`retried-pool.ts` in `docs/evidence/testbeds/concurrency-ceiling/` has the shape of the root of a
+retried tree and its first App Server, at one eighth of the threads. `front` calls `mid` with 3
+attempts and a timeout of 57 ms, and `mid` calls `leaf`. `mid` has 64 threads and holds one for
+26.1 ms, so its pool has a limit of 2,452 rps. The timeout is the p99 of `mid` in an empty pool.
+`leaf` takes 12 ms each time, so the board and the event simulation give `mid` the same p50 and
+the same p99 in an empty pool.
+
+The table gives the rate that `front` answers, in rps. The event simulation ran five seeds of
+300 s at each level, with open arrivals. A second run of each seed stops the work of `mid` for 2
+seconds.
+
+| Share of the limit | `main` | Prototype            | Event simulation     | After the stall |
+| ------------------ | ------ | -------------------- | -------------------- | --------------- |
+| 85%                | 2,084  | 2,084                | 2,083                | 0               |
+| 90%                | 2,207  | 2,207                | 967, from 0 to 2,207 | 0               |
+| 94%                | 2,305  | 2,305                | 0                    | 0               |
+| 97%                | 2,378  | 651, `oscillating`   | 0                    | 0               |
+| 100%               | 2,432  | 1,201, `oscillating` | 0                    | 0               |
+| 103% to 115%       | 2,432  | 2,434, `oscillating` | 0                    | 0               |
+
+**The healthy state ends below the limit, with no stall.** In the storm, each call uses its 3
+attempts and `front` answers nothing. That is the second steady state of T7, and here the
+traffic alone starts it. The next table gives the second where each of the five seeds leaves the
+healthy state. A dash is a seed that stays healthy to the end of the run.
+
+| Share of the limit | Seed 1 | Seed 2 | Seed 3 | Seed 4 | Seed 5 |
+| ------------------ | ------ | ------ | ------ | ------ | ------ |
+| 86%                | —      | —      | —      | —      | —      |
+| 88%                | —      | 200    | —      | —      | —      |
+| 90%                | 20     | 130    | 255    | 85     | —      |
+| 92%                | 95     | 35     | 15     | 40     | 75     |
+
+**Below that level, the prototype is the nearer of the two.** At 85%, `mid` has a p50 of 24.3 ms
+and a p99 of 57.3 ms in the event simulation. The prototype gives 24.3 ms and 57.4 ms for the two
+figures, and `main` gives 24.0 ms and 57.1 ms for them. The next section has the same chain with
+1 attempt, where no storm hides the wait.
+
+**`main` keeps a state that the event simulation does not have.** `main` is `healthy` up to 99%
+of the limit. From 100%, `front` is `queueing` and answers 2,432 rps, and `mid` is `healthy`.
+`MODEL.md` §1.7 chose that state. A node gets the load that its callers send under their own
+ceilings, which takes the fixed point without the storm.
+
+The ceiling of `front` is `threads ÷ (meanHold + poolWait)`, with a pool wait of 38.7 ms on the
+call to `mid`. The call keeps a p50 of 24.4 ms and a timeout rate of 1.1%. So the wait that
+holds `front` back is not in the wait of the call, and the timeout does not fire on it. With
+that wait, the p50 of the call is 63 ms and the timeout is 57 ms, so most calls go past it. The
+headroom panel does report the storm: this chain recovers from one up to 37% of the limit.
+
+**The prototype has no steady state near the limit.** From 95% to 101%, each solve ends
+`oscillating` after 64 rounds. Its figures are those of its last round.
+
+On the prototype the wait for a thread of `mid` is in the wait of the call. Near the limit the
+wait grows, the timeout fires, and the retries add load. At the limit the ceiling of `front`
+holds the load back, as on `main`. The wait of the call then drops to its value in an empty pool.
+
+So the load map jumps down across the diagonal. At 95%, a load of 2,481 rps on `mid` gives
+5,623 rps in the next round, and a load of 2,492 rps gives 2,356 rps. The storm is a fixed point
+of the map at 6,988 rps, and the solve does not reach it. From 102% the solve ends `oscillating`
+too, with 2,434 rps where `main` has 2,432 rps.
+
+The retried trees settle because the pool of the root fills first. In the tree of 51, the first
+App Server then gets 9,000 rps, and its p50 is 102.9 ms there. At the last `healthy` level it
+gets 8,835 rps, and its p50 is 58.1 ms at that level. So the state of the tree is on the steep
+part of the wait.
+
+### The same chain with 1 attempt, and with a retry budget
+
+The first table gives the rate that `front` answers with 1 attempt, in rps, and the p50 and the
+p99 of `mid`.
+
+| Share of the limit | `main`                  | Prototype               | Event simulation        |
+| ------------------ | ----------------------- | ----------------------- | ----------------------- |
+| 90%                | 2,184, 24.0 and 57.2 ms | 2,182, 24.7 and 58.0 ms | 2,180, 24.8 and 57.9 ms |
+| 97%                | 2,353, 24.1 and 57.5 ms | 2,326, 28.1 and 63.6 ms | 2,285, 29.5 and 70.4 ms |
+| 103%               | 0, 232 and 265 ms       | 0, 230 and 263 ms       | 0, 227 and 261 ms       |
+| 115%               | 0, 232 and 265 ms       | 0, 230 and 263 ms       | 0, 231 and 265 ms       |
+
+With 1 attempt the three agree on each side of the limit, and the prototype is the nearer board
+below it. The chain comes back after the stall at 90% and at 97%. Above the limit the queue of
+`mid` is full. Its wait is 4 times the timeout, so each call goes past the timeout and `front`
+answers nothing. At 103% the threads of `front` do not fill, so `front` gets no ceiling.
+
+So on `main` the same chain answers 2,432 rps with 3 attempts and nothing with 1 attempt. In the
+event simulation it answers nothing with 3 attempts or with 1.
+
+The second table gives the rate that `front` answers with 3 attempts and a retry budget of 0.1.
+
+| Share of the limit | `main` | Prototype          | Event simulation           | After the stall            |
+| ------------------ | ------ | ------------------ | -------------------------- | -------------------------- |
+| 90%                | 2,207  | 2,207              | 2,099, from 1,978 to 2,207 | 2,058, from 1,831 to 2,212 |
+| 97%                | 2,378  | 300, `oscillating` | 0                          | 0                          |
+| 103%               | 0      | 0                  | 0                          | 0                          |
+| 115%               | 0      | 0                  | 0                          | 0                          |
+
+The budget holds the retries to one tenth of the first attempts, so `mid` gets 1.1 times the rate
+at most. At 97% that is above its limit. Its queue then fills, each call goes past the timeout,
+and `front` answers nothing. At 90% that is 99% of the limit, and a part of the seeds stays in a
+state with fewer answers. The prototype ends `oscillating` from 95% to 99% with the budget too.
+
+### What the chain says about the sign-off
+
+- The level where the root of a retried tree stops being `healthy` moves on the prototype in the
+  direction of the event simulation. In the chain the event simulation leaves the healthy state
+  from 88% of the limit, the prototype from 95%, and `main` at the limit.
+- The cause of the largest error is one for the three policies. The timeout is shorter than the
+  wait of the full queue of `mid`. So above the limit of the pool, the event simulation answers
+  nothing. `main` gives that answer with 1 attempt and with a budget, and not with 3 attempts.
+- The prototype cannot land with solves that end `oscillating` where `main` settles. The
+  one-edit sweep did not find them. There the prototype and `main` each settle on 18,143 of the
+  18,144 solves.
+- The figures hold for one chain with a pool of 64 threads, open arrivals and no backoff. A
+  wider pool has less noise, so its healthy state probably ends nearer to its limit. No run
+  measures that.
+
+The product owner decides what the board reports above the level where the healthy state ends.
+One answer is the state without the storm, which §1.7 chose. Then the wait for a thread cannot
+fire the timeout of a call, and the level stays at the limit. The other answer is the storm, as
+the event simulation gives. Then a ceiling cannot hold a caller back with a wait that is longer
+than the timeout of its call.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -2044,8 +2166,10 @@ tells which rate above the level is correct, or how far below `main` the level i
 - **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
   the harness. The served rate that falls in two edits of the sweep is repaired. The second state
   of the third edit came from item 30 of `MODEL.md` §8, and the floor of the last half is on
-  `main`. The root of a retried tree moves with a retry loop at a full pool, and that loop has
-  no check.
+  `main`. The root of a retried tree moves with a retry loop at a full pool, and
+  `retried-pool.ts` measures that loop on a chain of three. There the prototype ends
+  `oscillating` near the limit of the pool. The product owner decides what the board reports
+  above the level where the healthy state ends.
 - **A derived rate divides by the median.** It is on `main`. A store with a wide measured pair is
   `queueing` from 55% of its rate, where its latency does not change. The product owner decides.
 - **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
