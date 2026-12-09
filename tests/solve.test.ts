@@ -1191,6 +1191,21 @@ describe("a fleet that answers the traffic", () => {
     );
   };
 
+  it("gives no floor to a fleet that rose and fell only on the way to the step", () => {
+    /*
+     * `checkout.fan-out` with the ledger at 4 replicas has no steady state at
+     * 15×. The fleet of `orders` goes between 8 and 9 for the full first pass,
+     * and it keeps 9. The fleet of the mailer goes 18, 3, 5, 7, 8, 7, 7 and
+     * then stays on 6, which is what its load asks for. A floor that read
+     * those first rounds gave it 8. `MODEL.md` §8 item 30.
+     */
+    const result = solveCheckout({ nodeId: "ledger", replicas: 4, trafficFactor: 15 });
+
+    expect(result.outcome).toBe("settled");
+    expect(result.nodes.orders?.replicas).toBe(9);
+    expect(result.nodes.mailer?.replicas).toBe(6);
+  });
+
   it("takes a last pass on the declared fleet where a floor does not settle the solve", () => {
     /*
      * `checkout.fan-out` with `edge` at 4 replicas has no steady state at 22×.

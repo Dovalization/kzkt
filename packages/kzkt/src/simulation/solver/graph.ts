@@ -276,14 +276,16 @@ const replicasAt = (
   );
 
 /**
- * The most replicas of each node whose fleet rose and then fell, counted from
- * its first rise. A fall before any rise is a storm start coming down, and
- * says nothing about a step.
+ * The most replicas of each node whose fleet rose and then fell in the last
+ * half of the pass, counted from its first rise there. The first half is the
+ * solve on its way to the step, and a fleet that moved only there straddles
+ * no step. A fall before any rise says nothing about a step either.
  */
 const straddledFloors = (history: readonly ReadonlyMap<string, number>[]): Map<string, number> =>
   new Map(
     [...(history[0]?.keys() ?? [])].flatMap((nodeId) => {
-      const counts = history.map((replicas) => replicas.get(nodeId) ?? 0);
+      const lastHalf = history.slice(Math.floor(history.length / 2));
+      const counts = lastHalf.map((replicas) => replicas.get(nodeId) ?? 0);
       const firstRise = counts.findIndex(
         (count, round) => round > 0 && count > (counts[round - 1] ?? count),
       );

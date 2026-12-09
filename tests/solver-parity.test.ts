@@ -491,6 +491,16 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * of the sweep still settle, in 67 rounds at most. Nothing in this file, the
  * same-figures snapshot, the sign-off harness or the adversarial solves moves.
  *
+ * The floor reads the last half of the pass (signed off 2026-12-08). As landed
+ * it read the full pass from the first rise of a scaler, and the first rounds
+ * of a pass are the solve on its way to the step. `checkout.fan-out` with the
+ * ledger at 4 replicas gave the mailer 7 or 8 replicas from 14.25×, where its
+ * load asks for 6 and its fleet moved in the first half only. The change
+ * moves 160 solves of the one-edit sweep by 0.37% or less, and no status or
+ * outcome. Nothing in this file, the same-figures snapshot, the sign-off
+ * harness or `autoscale-step.ts` moves, and `scaler-chain-sweep.ts` gives the
+ * same 11,103 solves of the chain at three timeouts.
+ *
  * ── Phase 56: the ceiling search has no shortcut (signed off 2026-12-08) ──
  *
  * Before a round searched for a ceiling, one walk at the highest loads of the

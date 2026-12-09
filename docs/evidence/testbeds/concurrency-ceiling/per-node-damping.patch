@@ -1,5 +1,5 @@
 diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
-index 240c1805..b5116dfd 100644
+index 3799a78d..d35a43ea 100644
 --- a/packages/kzkt/src/simulation/solver/graph.ts
 +++ b/packages/kzkt/src/simulation/solver/graph.ts
 @@ -199,8 +199,10 @@ const latencyHasSettled = (
@@ -57,7 +57,7 @@ index 240c1805..b5116dfd 100644
    hasOscillated: false,
    previousCeilingSearchRoots: new Map(),
    replicaHistory: [],
-@@ -336,8 +336,15 @@ export const isOscillating = (
+@@ -338,8 +338,15 @@ export const isOscillating = (
    previous: ReadonlyMap<string, SegmentRates> | undefined,
    current: ReadonlyMap<string, SegmentRates>,
    offered?: ReadonlyMap<string, SegmentRates>,
@@ -75,7 +75,7 @@ index 240c1805..b5116dfd 100644
    const relativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
      offered === undefined
        ? Infinity
-@@ -350,16 +357,20 @@ export const isOscillating = (
+@@ -352,16 +359,20 @@ export const isOscillating = (
    );
    const counts = Math.max(RELATIVE_CONVERGENCE_EPSILON, FLIP_SHARE * largest);
  
@@ -106,7 +106,7 @@ index 240c1805..b5116dfd 100644
    );
  };
  
-@@ -414,26 +425,29 @@ const toUndampedDelta = (
+@@ -416,26 +427,29 @@ const toUndampedDelta = (
    );
  
  /**
@@ -144,7 +144,7 @@ index 240c1805..b5116dfd 100644
        const damped: SegmentRates = new Map(
          segmentIds.map((segmentId) => {
            const beforeValue = before.get(segmentId) ?? 0;
-@@ -679,11 +693,27 @@ const settle = (
+@@ -681,11 +695,27 @@ const settle = (
      state.previousCeilingSearchRoots,
    );
    const undampedDelta = toUndampedDelta(offered, undamped, nodeIds);
@@ -177,7 +177,7 @@ index 240c1805..b5116dfd 100644
  
    // Converged means the RESIDUAL is small — offered against F(offered), not
    // against the damped step. See the note on the epsilon above.
-@@ -711,12 +741,12 @@ const settle = (
+@@ -713,12 +743,12 @@ const settle = (
          ceilingSearchRoots,
        }
      : settle(designIndex, entries, segmentIds, next, iteration + 1, {
