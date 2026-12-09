@@ -1,0 +1,80 @@
+diff --git a/packages/kzkt/src/simulation/solver/ceiling.ts b/packages/kzkt/src/simulation/solver/ceiling.ts
+index 688468ec..a4eb1de3 100644
+--- a/packages/kzkt/src/simulation/solver/ceiling.ts
++++ b/packages/kzkt/src/simulation/solver/ceiling.ts
+@@ -848,6 +848,7 @@ const trialState = (
+     served: trialServed,
+     ceilings: trialCeilings,
+     previous: rateState.previous,
++    isTrial: true,
+     switches,
+     pending,
+   };
+diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
+index 2acaf301..ac554906 100644
+--- a/packages/kzkt/src/simulation/solver/walk.ts
++++ b/packages/kzkt/src/simulation/solver/walk.ts
+@@ -178,6 +178,7 @@ export interface RoundWalk {
+   /** The p99 of the wait for a thread in a node below its limit, once per node. */
+   threadWaitP99s: Map<string, number>;
+   stepWaits: ReadonlyMap<string, number>;
++  isTrial: boolean;
+ }
+ 
+ /**
+@@ -676,15 +677,7 @@ const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms)
+   const { station } = holdParts(round, nodeId, terms);
+   if (!station) return NO_THREAD_WAIT;
+   const replicas = terms.threads / resolved.concurrency;
+-  const { waitMs, waitChance } = poolWaitBelowLimit(
+-    station.threads,
+-    station.servers,
+-    station.stationMs,
+-    station.callMs,
+-    totalRateAt(round.served, nodeId) / replicas,
+-    resolved.queueDepth,
+-  );
+-  const meanMs = Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
++  const arrivalRps = totalRateAt(round.served, nodeId) / replicas;
+   const limitRps = closedPoolRps(
+     station.threads,
+     station.servers,
+@@ -695,6 +688,18 @@ const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms)
+     Number.isFinite(resolved.queueDepth) && limitRps > 0
+       ? (resolved.queueDepth / limitRps) * 1000
+       : Infinity;
++  if (!round.isTrial && arrivalRps >= limitRps && Number.isFinite(fullQueueWaitMs)) {
++    return { meanMs: fullQueueWaitMs, p99Ms: fullQueueWaitMs };
++  }
++  const { waitMs, waitChance } = poolWaitBelowLimit(
++    station.threads,
++    station.servers,
++    station.stationMs,
++    station.callMs,
++    arrivalRps,
++    resolved.queueDepth,
++  );
++  const meanMs = Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
+   return { meanMs, p99Ms: p99OfWait(meanMs, waitChance, fullQueueWaitMs) };
+ };
+ 
+@@ -730,6 +735,11 @@ export interface RoundState {
+    * step does not see it, and a full caller reads it from its own pool instead.
+    */
+   stepWaits?: ReadonlyMap<string, number>;
++  /**
++   * A rate that a ceiling search tries. A node it leaves with no ceiling reads
++   * its pool as not full there, and the search then checks that node.
++   */
++  isTrial?: boolean;
+ }
+ 
+ const NO_STEP_WAITS: ReadonlyMap<string, number> = new Map();
+@@ -743,6 +753,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+   poolWaits: new Map<string, number>(),
+   threadWaitP99s: new Map<string, number>(),
+   stepWaits: state.stepWaits ?? NO_STEP_WAITS,
++  isTrial: state.isTrial ?? false,
+ });
+ 
+ /**

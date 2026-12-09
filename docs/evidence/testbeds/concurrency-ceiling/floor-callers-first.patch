@@ -1,0 +1,111 @@
+diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
+index d35a43ea..c5d50f30 100644
+--- a/packages/kzkt/src/simulation/solver/graph.ts
++++ b/packages/kzkt/src/simulation/solver/graph.ts
+@@ -297,6 +297,41 @@ const straddledFloors = (history: readonly ReadonlyMap<string, number>[]): Map<s
+     }),
+   );
+ 
++/**
++ * The floors of `floors` on the fleets that no other fleet of `floors` sends
++ * load to. A fleet below such a fleet rises and falls with it, and it can need
++ * no floor of its own. Two fleets that send load to each other keep both.
++ */
++const floorsOfFirstCallers = (
++  designIndex: DesignIndex,
++  floors: ReadonlyMap<string, number>,
++): Map<string, number> => {
++  const reach = (nodeId: string, reached: Set<string>): Set<string> => {
++    designIndex.edges
++      .filter((edge) => edge.from.node === nodeId && !reached.has(edge.to.node))
++      .forEach((edge) => {
++        reached.add(edge.to.node);
++        reach(edge.to.node, reached);
++      });
++    return reached;
++  };
++  const reachedFrom = new Map(
++    [...floors.keys()].map((nodeId) => [nodeId, reach(nodeId, new Set<string>())] as const),
++  );
++
++  return new Map(
++    [...floors].filter(
++      ([nodeId]) =>
++        ![...floors.keys()].some(
++          (callerId) =>
++            callerId !== nodeId &&
++            reachedFrom.get(callerId)?.has(nodeId) === true &&
++            reachedFrom.get(nodeId)?.has(callerId) !== true,
++        ),
++    ),
++  );
++};
++
+ /**
+  * The design index with a floor of replicas on each node in `floors`.
+  *
+@@ -775,28 +810,46 @@ const settleInPasses = (
+   if (declared.settled.outcome !== "oscillating")
+     return { ...declared, designIndex: declaredIndex };
+ 
+-  const flooredIndex = withScaleFloors(declaredIndex, declared.straddledFloors);
+-  const floored =
+-    declared.straddledFloors.size === 0
+-      ? undefined
+-      : settle(
+-          flooredIndex,
+-          entries,
+-          segmentIds,
+-          declared.settled.offered,
+-          0,
+-          INITIAL_SETTLE_STATE,
+-        );
+-  const flooredIterations = declared.settled.iterations + (floored?.settled.iterations ?? 0);
+-  if (floored?.settled.outcome === "settled") {
++  const firstCallerFloors = floorsOfFirstCallers(declaredIndex, declared.straddledFloors);
++  const settleWith = (floors: ReadonlyMap<string, number>) => {
++    const flooredIndex = withScaleFloors(declaredIndex, floors);
++    return {
++      floors,
++      flooredIndex,
++      pass: settle(
++        flooredIndex,
++        entries,
++        segmentIds,
++        declared.settled.offered,
++        0,
++        INITIAL_SETTLE_STATE,
++      ),
++    };
++  };
++  const firstCallers =
++    firstCallerFloors.size > 0 && firstCallerFloors.size < declared.straddledFloors.size
++      ? settleWith(firstCallerFloors)
++      : undefined;
++  const allFleets =
++    declared.straddledFloors.size > 0 && firstCallers?.pass.settled.outcome !== "settled"
++      ? settleWith(declared.straddledFloors)
++      : undefined;
++  const flooredIterations =
++    declared.settled.iterations +
++    (firstCallers?.pass.settled.iterations ?? 0) +
++    (allFleets?.pass.settled.iterations ?? 0);
++  const floored = [firstCallers, allFleets].find(
++    (candidate) => candidate?.pass.settled.outcome === "settled",
++  );
++  if (floored) {
+     return {
+-      ...floored,
++      ...floored.pass,
+       settled: {
+-        ...floored.settled,
++        ...floored.pass.settled,
+         iterations: flooredIterations,
+-        scaleFloors: declared.straddledFloors,
++        scaleFloors: floored.floors,
+       },
+-      designIndex: flooredIndex,
++      designIndex: floored.flooredIndex,
+     };
+   }
+ 

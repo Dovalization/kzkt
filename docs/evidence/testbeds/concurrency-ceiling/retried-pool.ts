@@ -5,12 +5,16 @@
 //   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/retried-pool.ts simulate no-retry
 //   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/retried-pool.ts simulate budget
 //   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/retried-pool.ts lifetime
+//   pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/retried-pool.ts simulate retry rate
 //
 // `board` prints the board in steps of 1% of the limit. `simulate` prints the board and the event
 // simulation at eight levels, and it takes minutes. `no-retry` gives the call 1 attempt, and
 // `budget` gives its 3 attempts a retry budget of 0.1. Those two run at four of the levels.
 // `board` takes the same two words. `lifetime` gives the second where each seed leaves the healthy
 // state with no stall, at four levels below the limit.
+//
+// `rate` as a third word gives `mid` 512 threads, so its rate fills before its pool. The levels
+// are then shares of that rate, 3,000 rps, and each retry policy runs at the same five.
 //
 // `front` calls `mid` with 3 attempts and a timeout of 57 ms, and `mid` calls `leaf`. `mid` has 64
 // threads. Its own work has a mean of 14.1 ms and `leaf` takes 12 ms each time, so `mid` holds a
@@ -34,16 +38,18 @@ const STANDARD_NORMAL_P99 = 2.3263478740408408;
 const OWN_WORK_P50_MS = 12;
 const OWN_WORK_P99_MS = 45;
 const LEAF_MS = 12;
-const MID_THREADS = 64;
+const MID_THREADS_AT_A_POOL_LIMIT = 64;
+const MID_THREADS_AT_A_RATE_LIMIT = 512;
+const APP_SERVER_RATE_RPS = 3000;
 const FRONT_THREADS_PER_REPLICA = 96;
 
 const ownWorkSpread = Math.log(OWN_WORK_P99_MS / OWN_WORK_P50_MS) / STANDARD_NORMAL_P99;
 const ownWorkMeanMs = OWN_WORK_P50_MS * Math.exp(ownWorkSpread ** 2 / 2);
 const midHoldMeanMs = ownWorkMeanMs + LEAF_MS;
-const midPoolLimitRps = MID_THREADS / (midHoldMeanMs / 1000);
 
 const SIMULATED_SHARES = [0.85, 0.9, 0.94, 0.97, 1, 1.03, 1.08, 1.15];
 const CONTROL_SHARES = [0.9, 0.97, 1.03, 1.15];
+const RATE_SHARES = [0.86, 0.9, 0.93, 0.96, 1.03];
 const LIFETIME_SHARES = [0.86, 0.88, 0.9, 0.92];
 const BOARD_SHARES = Array.from({ length: 41 }, (_, index) => 0.8 + index * 0.01);
 const SEEDS = Array.from({ length: 5 }, (_, index) => EVENT_SIMULATION_SEED + index);
@@ -61,9 +67,18 @@ const RETRY_POLICIES = {
 } as const;
 type RetryPolicyName = keyof typeof RETRY_POLICIES;
 
-const [mode = "board", policyName = "retry"] = process.argv.slice(2);
+const [mode = "board", policyName = "retry", limitName = "pool"] = process.argv.slice(2);
 if (!(policyName in RETRY_POLICIES)) throw new Error(`no retry policy ${policyName}`);
+if (limitName !== "pool" && limitName !== "rate") throw new Error(`no limit ${limitName}`);
 const retryPolicy = RETRY_POLICIES[policyName as RetryPolicyName];
+const isRateLimit = limitName === "rate";
+const midThreads = isRateLimit ? MID_THREADS_AT_A_RATE_LIMIT : MID_THREADS_AT_A_POOL_LIMIT;
+/** The rate where `mid` fills: the limit of its pool, or its rate where the pool is wide. */
+const midLimitRps = isRateLimit
+  ? APP_SERVER_RATE_RPS
+  : MID_THREADS_AT_A_POOL_LIMIT / (midHoldMeanMs / 1000);
+const controlShares = policyName === "retry" ? SIMULATED_SHARES : CONTROL_SHARES;
+const simulatedShares = isRateLimit ? RATE_SHARES : controlShares;
 
 const regimeAt = (rps: number, hasStall: boolean): Regime => ({
   name: `retried-pool-${rps.toFixed(0)}`,
@@ -90,7 +105,7 @@ const regimeAt = (rps: number, hasStall: boolean): Regime => ({
       id: "mid",
       component: "compute.app_server",
       replicas: 1,
-      params: { concurrency: MID_THREADS, errorRate: 0 },
+      params: { concurrency: midThreads, errorRate: 0 },
       calls: [{ target: "leaf", probability: 1, count: 1 }],
       callOrder: "sequence",
     },
@@ -146,7 +161,9 @@ const boardLine = (rps: number): string => {
 };
 
 console.log(
-  `mid holds a thread for ${midHoldMeanMs.toFixed(1)} ms, so its pool has a limit of ${midPoolLimitRps.toFixed(0)} rps. Retry policy: ${policyName}.\n`,
+  isRateLimit
+    ? `mid has ${String(midThreads)} threads, so its rate of ${midLimitRps.toFixed(0)} rps fills before its pool. Retry policy: ${policyName}.\n`
+    : `mid holds a thread for ${midHoldMeanMs.toFixed(1)} ms, so its pool has a limit of ${midLimitRps.toFixed(0)} rps. Retry policy: ${policyName}.\n`,
 );
 
 if (mode === "lifetime") {
@@ -154,7 +171,7 @@ if (mode === "lifetime") {
     `For each seed, the second where front first answers less than half of the requests of 5 seconds. A dash is a run of ${String(SECONDS)} s with no such second.\n`,
   );
   LIFETIME_SHARES.forEach((share) => {
-    const rps = share * midPoolLimitRps;
+    const rps = share * midLimitRps;
     const firstStormSeconds = SEEDS.map((seed) => {
       const front = serviceOf(simulate(regimeAt(rps, false), seed), "front");
       const firstStorm = front.timeline.find((bucket) => bucket.answeredShare < 0.5);
@@ -166,7 +183,7 @@ if (mode === "lifetime") {
   });
 } else if (mode !== "simulate") {
   BOARD_SHARES.forEach((share) => {
-    const rps = share * midPoolLimitRps;
+    const rps = share * midLimitRps;
     console.log(
       `${(share * 100).toFixed(0).padStart(4)}% ${rps.toFixed(0).padStart(5)} rps | ${boardLine(rps)}`,
     );
@@ -175,8 +192,8 @@ if (mode === "lifetime") {
   console.log(
     `${String(SEEDS.length)} seeds of ${String(SECONDS)} s for each level. A figure is the mean, with the least and the most.\n`,
   );
-  (policyName === "retry" ? SIMULATED_SHARES : CONTROL_SHARES).forEach((share) => {
-    const rps = share * midPoolLimitRps;
+  simulatedShares.forEach((share) => {
+    const rps = share * midLimitRps;
     const calm = SEEDS.map((seed) => simulate(regimeAt(rps, false), seed));
     const afterStall = SEEDS.map((seed) => simulate(regimeAt(rps, true), seed)).map((run) => ({
       front: ratesFrom(serviceOf(run, "front"), READ_AFTER_STALL_FROM_SECOND),

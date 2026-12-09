@@ -1,0 +1,492 @@
+diff --git a/packages/kzkt/src/simulation/solver/ceiling-search.ts b/packages/kzkt/src/simulation/solver/ceiling-search.ts
+index 003f78d7..e3dba3ba 100644
+--- a/packages/kzkt/src/simulation/solver/ceiling-search.ts
++++ b/packages/kzkt/src/simulation/solver/ceiling-search.ts
+@@ -48,6 +48,10 @@ export interface PoolSearch {
+    * above a root on a step, or the fullest one already full at any other root.
+    */
+   stepNodeId?: string;
++  /** The callee whose pool binds just above a root on a step, where no queue fills there. */
++  stepPoolNodeId?: string;
++  /** The excess at a root on a step: what the pool has to spare at the hold just below the step. */
++  excessBelowStep?: number;
+   ceiling?: number;
+ }
+ 
+@@ -72,6 +76,8 @@ export interface Switch {
+   at: number;
+   /** The node whose queue fills here. Absent for a pool or a fleet. */
+   queueOf?: string;
++  /** The node whose pool binds here. Absent for a queue or a fleet. */
++  poolOf?: string;
+ }
+ 
+ /**
+diff --git a/packages/kzkt/src/simulation/solver/ceiling.ts b/packages/kzkt/src/simulation/solver/ceiling.ts
+index 688468ec..663fcfad 100644
+--- a/packages/kzkt/src/simulation/solver/ceiling.ts
++++ b/packages/kzkt/src/simulation/solver/ceiling.ts
+@@ -1,5 +1,6 @@
+ import {
+   addSegmentRate,
++  declaredValues,
+   ratesAt,
+   scaledBy,
+   type SegmentRates,
+@@ -90,6 +91,7 @@ export function serveRound(
+   segmentIds: readonly string[],
+   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined,
+   startAt: ReadonlyMap<string, CeilingSearchRoot> = NO_STARTS,
++  previousStepWaits: ReadonlyMap<string, number> = NO_CEILINGS,
+ ): ServedRound {
+   const rateServed = servedRates(offered, designIndex);
+   const rateState = {
+@@ -129,7 +131,7 @@ export function serveRound(
+     };
+   }
+   const { ceilings, served, ceilingSearchRoots, stepWaits, hasCallerHeldAtFullNode } =
+-    solveCeilings(designIndex, entries, rateState, rateFacts, startAt);
++    solveCeilings(designIndex, entries, rateState, rateFacts, startAt, previousStepWaits);
+   if (ceilings.size === 0 && stepWaits.size === 0) {
+     return {
+       served: rateServed,
+@@ -256,15 +258,23 @@ const edgeBase = (
+   );
+ };
+ 
+-/** The attempts one request on this edge becomes, from the failures of this round. */
+-const edgeAttemptMultiplier = (edge: Edge, segmentId: string, facts: RoundFacts): number => {
++/**
++ * The attempts one request on this edge becomes, from the failures of this
++ * round. The step wait of the call is in its latency, as in the walk.
++ */
++const edgeAttemptMultiplier = (
++  edge: Edge,
++  segmentId: string,
++  facts: RoundFacts,
++  stepWaitMs = facts.stepWaitByEdge.get(edge.id) ?? 0,
++): number => {
+   const target99 = facts.latencyByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
+   const target50 = facts.latencyP50ByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
+   const targetFailure = facts.failureByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
+   const failure = edgeFailureRate(
+     edge,
+     segmentId,
+-    { p50Ms: target50, p99Ms: target99 },
++    { p50Ms: target50 + stepWaitMs, p99Ms: target99 + stepWaitMs },
+     targetFailure,
+   );
+ 
+@@ -388,6 +398,7 @@ function solveCeilings(
+   rateState: RateState,
+   rateFacts: RoundFacts,
+   startAt: ReadonlyMap<string, CeilingSearchRoot>,
++  previousStepWaits: ReadonlyMap<string, number>,
+ ): {
+   ceilings: Map<string, number>;
+   served: Map<string, SegmentRates>;
+@@ -407,7 +418,12 @@ function solveCeilings(
+     multipliers.set(edge, bySegment);
+     const known = bySegment.get(segmentId);
+     if (known !== undefined) return known;
+-    const multiplier = edgeAttemptMultiplier(edge, segmentId, rateFacts);
++    const multiplier = edgeAttemptMultiplier(
++      edge,
++      segmentId,
++      rateFacts,
++      previousStepWaits.get(edge.id) ?? 0,
++    );
+     bySegment.set(segmentId, multiplier);
+     return multiplier;
+   };
+@@ -623,9 +639,8 @@ function solveCeilings(
+         : bracket.low;
+       const isOnStep = below.excess > STEP_MARGIN * below.rps;
+       search.root = { rps: below.rps, isOnStep };
+-      const queueSwitches = (below.switches ?? excess(below.rps).switches ?? []).filter(
+-        ({ queueOf }) => queueOf !== undefined,
+-      );
++      const switchesAtRoot = below.switches ?? excess(below.rps).switches ?? [];
++      const queueSwitches = switchesAtRoot.filter(({ queueOf }) => queueOf !== undefined);
+       const filling = queueSwitches.filter(
+         ({ load, at }) => load < at && load > at * (1 - 2 * STEP_MARGIN),
+       );
+@@ -638,6 +653,20 @@ function solveCeilings(
+         undefined,
+       );
+       if (fullest?.queueOf !== undefined) search.stepNodeId = fullest.queueOf;
++      if (isOnStep) {
++        search.excessBelowStep = below.excess;
++        const binding = switchesAtRoot.find(({ poolOf, load }) => {
++          const poolCeiling = poolOf === undefined ? undefined : searches.get(poolOf)?.ceiling;
++          return (
++            poolCeiling !== undefined &&
++            load < poolCeiling &&
++            load > poolCeiling * (1 - 2 * STEP_MARGIN)
++          );
++        });
++        if (filling.length === 0 && binding?.poolOf !== undefined) {
++          search.stepPoolNodeId = binding.poolOf;
++        }
++      }
+       search.ceiling = isOnStep ? below.rps * (1 - STEP_MARGIN) : below.rps;
+     }
+     searching.delete(nodeId);
+@@ -682,6 +711,46 @@ function solveCeilings(
+         ? Math.min(totalRate(known.rateRates), totalRate(known.servedUnderCallers))
+         : undefined;
+     };
++    const threadsAt = (nodeId: string): number => {
++      const entry = designIndex.nodes.get(nodeId);
++      return entry
++        ? entry.resolved.concurrency *
++            scaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId))
++        : 0;
++    };
++    const loadOn = (edge: Edge, sourceRates: SegmentRates): number =>
++      [...sourceRates].reduce(
++        (sum, [segmentId, rate]) =>
++          sum + edgeBase(edge, segmentId, rate, designIndex) * edgeMultiplier(edge, segmentId),
++        0,
++      );
++    /** The calls of a node with a timeout that wait on `stepNodeId`, at once or through a node between. */
++    const timedCallsToward = (callerId: string, stepNodeId: string): Edge[] =>
++      (designIndex.waitEligibleEdges.get(callerId) ?? []).filter(
++        (edge) =>
++          declaredValues(edge.timeoutMs).some((timeoutMs) => timeoutMs > 0) &&
++          (edge.to.node === stepNodeId ||
++            waitedOnInOrder(designIndex, edge.to.node).includes(stepNodeId)),
++      );
++    const heldCalls = new Map<string, readonly Edge[]>();
++    // A ceiling on a step holds its node back with a wait in the queue of the
++    // node that steps. A call toward that node waits it, so a timeout of the
++    // call fires on it. A call with no timeout leaves the wait in the pool.
++    ceilings.forEach((ceiling, callerId) => {
++      const search = searches.get(callerId);
++      const stepNodeId = search?.stepNodeId ?? search?.stepPoolNodeId;
++      const servedRates = settled.get(callerId);
++      if (!search?.root?.isOnStep || search.excessBelowStep === undefined) return;
++      if (stepNodeId === undefined || !servedRates) return;
++      const calls = timedCallsToward(callerId, stepNodeId);
++      const callsPerRequest =
++        calls.reduce((sum, edge) => sum + loadOn(edge, servedRates), 0) / totalRate(servedRates);
++      const heldMs =
++        threadsAt(callerId) * 1000 * (1 / ceiling - 1 / (search.root.rps + search.excessBelowStep));
++      if (!(heldMs > 0) || !(callsPerRequest > 0)) return;
++      heldCalls.set(callerId, calls);
++      calls.forEach((edge) => stepWaits.set(edge.id, heldMs / callsPerRequest));
++    });
+     sharedWaits({
+       designIndex,
+       entries,
+@@ -691,19 +760,8 @@ function solveCeilings(
+       }),
+       settled,
+       askAt,
+-      threadsAt: (nodeId) => {
+-        const entry = designIndex.nodes.get(nodeId);
+-        return entry
+-          ? entry.resolved.concurrency *
+-              scaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId))
+-          : 0;
+-      },
+-      loadOn: (edge, sourceRates) =>
+-        [...sourceRates].reduce(
+-          (sum, [segmentId, rate]) =>
+-            sum + edgeBase(edge, segmentId, rate, designIndex) * edgeMultiplier(edge, segmentId),
+-          0,
+-        ),
++      threadsAt,
++      loadOn,
+       walked: { offered: rateState.offered, served, ceilings, previous: rateState.previous },
+     }).forEach(({ rps, waitMs, edges, isNodeFull }, nodeId) => {
+       const isBound = rps < (askAt(nodeId) ?? 0) * (1 - SAME_RATE);
+@@ -712,7 +770,11 @@ function solveCeilings(
+         if (designIndex.shouldKeepSearchCeilingAtFullNode) return;
+       }
+       setCeiling(nodeId, isBound ? rps : undefined);
+-      if (!isBound && waitMs > 0) edges.forEach((edge) => stepWaits.set(edge.id, waitMs));
++      (heldCalls.get(nodeId) ?? []).forEach((edge) => stepWaits.delete(edge.id));
++      const waiting = isBound
++        ? edges.filter((edge) => declaredValues(edge.timeoutMs).some((timeoutMs) => timeoutMs > 0))
++        : edges;
++      if (waitMs > 0) waiting.forEach((edge) => stepWaits.set(edge.id, waitMs));
+     });
+   } else {
+     designIndex.calleesFirst.forEach((nodeId) => {
+@@ -828,7 +890,7 @@ const trialState = (
+         queueOf: calleeId,
+       });
+     }
+-    switches.push({ load: rateServedTotal, at: ceiling ?? Infinity });
++    switches.push({ load: rateServedTotal, at: ceiling ?? Infinity, poolOf: calleeId });
+     if (entry?.node.autoscale) {
+       switches.push({
+         load: offeredTotal,
+@@ -848,6 +910,7 @@ const trialState = (
+     served: trialServed,
+     ceilings: trialCeilings,
+     previous: rateState.previous,
++    isTrial: true,
+     switches,
+     pending,
+   };
+diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
+index d35a43ea..127f61af 100644
+--- a/packages/kzkt/src/simulation/solver/graph.ts
++++ b/packages/kzkt/src/simulation/solver/graph.ts
+@@ -68,11 +68,13 @@ export function advanceRound(
+   segmentIds: readonly string[],
+   previousSeeds?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
+   startAt?: ReadonlyMap<string, CeilingSearchRoot>,
++  previousStepWaits?: ReadonlyMap<string, number>,
+ ): {
+   offered: Map<string, SegmentRates>;
+   facts: RoundFacts;
+   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
+   hasCallerHeldAtFullNode: boolean;
++  stepWaits: ReadonlyMap<string, number>;
+ } {
+   const {
+     served,
+@@ -80,11 +82,22 @@ export function advanceRound(
+     facts,
+     ceilingSearchRoots,
+     hasCallerHeldAtFullNode,
++    stepWaits,
+     next: known,
+-  } = serveRound(designIndex, offered, entries, segmentIds, previousSeeds, startAt);
++  } = serveRound(
++    designIndex,
++    offered,
++    entries,
++    segmentIds,
++    previousSeeds,
++    startAt,
++    previousStepWaits,
++  );
+ 
+   const swept = known ?? nextLoads(designIndex, entries, ceilings, facts);
+-  if (swept) return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
++  if (swept) {
++    return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode, stepWaits };
++  }
+ 
+   const next = new Map<string, SegmentRates>(
+     [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
+@@ -101,7 +114,7 @@ export function advanceRound(
+     });
+   });
+ 
+-  return { offered: next, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
++  return { offered: next, facts, ceilingSearchRoots, hasCallerHeldAtFullNode, stepWaits };
+ }
+ 
+ /**
+@@ -244,6 +257,8 @@ interface SettleState {
+   readonly hasOscillated: boolean;
+   /** The roots of the last round's ceiling searches, where this round's searches start. */
+   readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
++  /** The step waits that the last round set, which this round's searches count the attempts with. */
++  readonly previousStepWaits: ReadonlyMap<string, number>;
+   /** Each autoscaled node's replicas in each round so far, oldest first. */
+   readonly replicaHistory: readonly ReadonlyMap<string, number>[];
+   /** Whether a full node that callers share held one of them back in any round. */
+@@ -258,6 +273,7 @@ const INITIAL_SETTLE_STATE: SettleState = {
+   calmRoundsByNode: new Map(),
+   hasOscillated: false,
+   previousCeilingSearchRoots: new Map(),
++  previousStepWaits: new Map(),
+   replicaHistory: [],
+   hasCallerHeldAtFullNode: false,
+ };
+@@ -638,6 +654,8 @@ interface SettleResult {
+   hasCallerHeldAtFullNode: boolean;
+   seeds: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
+   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
++  /** The step waits that the last round set. */
++  stepWaits: ReadonlyMap<string, number>;
+ }
+ 
+ const settle = (
+@@ -678,6 +696,7 @@ const settle = (
+       hasCallerHeldAtFullNode: outcome === "oscillating" && state.hasCallerHeldAtFullNode,
+       seeds: state.previousFacts?.cycleSeeds,
+       ceilingSearchRoots: state.previousCeilingSearchRoots,
++      stepWaits: state.previousStepWaits,
+     };
+   }
+ 
+@@ -686,6 +705,7 @@ const settle = (
+     facts,
+     ceilingSearchRoots,
+     hasCallerHeldAtFullNode,
++    stepWaits,
+   } = advanceRound(
+     offered,
+     designIndex,
+@@ -693,6 +713,7 @@ const settle = (
+     segmentIds,
+     state.previousFacts?.cycleSeeds,
+     state.previousCeilingSearchRoots,
++    state.previousStepWaits,
+   );
+   const undampedDelta = toUndampedDelta(offered, undamped, nodeIds);
+   const flipped = flippedNodeIds(state.previousDelta, undampedDelta, offered);
+@@ -741,6 +762,7 @@ const settle = (
+         hasCallerHeldAtFullNode: false,
+         seeds: facts.cycleSeeds,
+         ceilingSearchRoots,
++        stepWaits,
+       }
+     : settle(designIndex, entries, segmentIds, next, iteration + 1, {
+         alphaByNode,
+@@ -750,6 +772,7 @@ const settle = (
+         calmRoundsByNode,
+         hasOscillated: state.hasOscillated || flipped.size > 0,
+         previousCeilingSearchRoots: ceilingSearchRoots,
++        previousStepWaits: stepWaits,
+         replicaHistory: [...state.replicaHistory, replicasAt(designIndex, offered)],
+         hasCallerHeldAtFullNode: state.hasCallerHeldAtFullNode || hasCallerHeldAtFullNode,
+       });
+@@ -848,6 +871,7 @@ export function propagate(
+     designIndex,
+     seeds,
+     ceilingSearchRoots,
++    stepWaits: previousStepWaits,
+   } = settleInPasses(declaredIndex, entries, segmentIds, start);
+   const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
+   const {
+@@ -867,7 +891,15 @@ export function propagate(
+     // never converged, in which case the seeds are a multiple of the iteration
+     // cap rather than an answer, and one trip round the loop is the honest
+     // floor to report beside a finding that says the wait is unbounded.
+-  } = serveRound(designIndex, result.offered, entries, segmentIds, previous, ceilingSearchRoots);
++  } = serveRound(
++    designIndex,
++    result.offered,
++    entries,
++    segmentIds,
++    previous,
++    ceilingSearchRoots,
++    previousStepWaits,
++  );
+ 
+   const settledState = { offered: result.offered, served, ceilings, previous, stepWaits };
+ 
+diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
+index 2acaf301..a5c52884 100644
+--- a/packages/kzkt/src/simulation/solver/walk.ts
++++ b/packages/kzkt/src/simulation/solver/walk.ts
+@@ -178,6 +178,7 @@ export interface RoundWalk {
+   /** The p99 of the wait for a thread in a node below its limit, once per node. */
+   threadWaitP99s: Map<string, number>;
+   stepWaits: ReadonlyMap<string, number>;
++  isTrial: boolean;
+ }
+ 
+ /**
+@@ -396,16 +397,21 @@ const stepWaitOn = (round: RoundWalk, edge: Edge): number => {
+   return waitMs === undefined || nodeRoundTerms(round, edge.to.node).isFull ? 0 : waitMs;
+ };
+ 
++const stepWaitsOf = (round: RoundWalk): ReadonlyMap<string, number> =>
++  round.stepWaits.size === 0
++    ? NO_STEP_WAITS
++    : new Map(
++        round.designIndex.edges.flatMap((edge): [string, number][] => {
++          const waitMs = stepWaitOn(round, edge);
++          return waitMs > 0 ? [[edge.id, waitMs]] : [];
++        }),
++      );
++
+ /** `RoundState.stepWaits` as a round at this state reads them. */
+-export const stepWaitsIn = (designIndex: DesignIndex, state: RoundState): Map<string, number> => {
+-  const round = toRoundWalk(designIndex, state);
+-  return new Map(
+-    designIndex.edges.flatMap((edge): [string, number][] => {
+-      const waitMs = stepWaitOn(round, edge);
+-      return waitMs > 0 ? [[edge.id, waitMs]] : [];
+-    }),
+-  );
+-};
++export const stepWaitsIn = (
++  designIndex: DesignIndex,
++  state: RoundState,
++): ReadonlyMap<string, number> => stepWaitsOf(toRoundWalk(designIndex, state));
+ 
+ const withStepWait = (result: WalkResult, stepWaitMs: number): WalkResult =>
+   stepWaitMs > 0
+@@ -676,15 +682,7 @@ const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms)
+   const { station } = holdParts(round, nodeId, terms);
+   if (!station) return NO_THREAD_WAIT;
+   const replicas = terms.threads / resolved.concurrency;
+-  const { waitMs, waitChance } = poolWaitBelowLimit(
+-    station.threads,
+-    station.servers,
+-    station.stationMs,
+-    station.callMs,
+-    totalRateAt(round.served, nodeId) / replicas,
+-    resolved.queueDepth,
+-  );
+-  const meanMs = Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
++  const arrivalRps = totalRateAt(round.served, nodeId) / replicas;
+   const limitRps = closedPoolRps(
+     station.threads,
+     station.servers,
+@@ -695,6 +693,18 @@ const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms)
+     Number.isFinite(resolved.queueDepth) && limitRps > 0
+       ? (resolved.queueDepth / limitRps) * 1000
+       : Infinity;
++  if (!round.isTrial && arrivalRps >= limitRps && Number.isFinite(fullQueueWaitMs)) {
++    return { meanMs: fullQueueWaitMs, p99Ms: fullQueueWaitMs };
++  }
++  const { waitMs, waitChance } = poolWaitBelowLimit(
++    station.threads,
++    station.servers,
++    station.stationMs,
++    station.callMs,
++    arrivalRps,
++    resolved.queueDepth,
++  );
++  const meanMs = Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
+   return { meanMs, p99Ms: p99OfWait(meanMs, waitChance, fullQueueWaitMs) };
+ };
+ 
+@@ -730,6 +740,11 @@ export interface RoundState {
+    * step does not see it, and a full caller reads it from its own pool instead.
+    */
+   stepWaits?: ReadonlyMap<string, number>;
++  /**
++   * A rate that a ceiling search tries. A node it leaves with no ceiling reads
++   * its pool as not full there, and the search then checks that node.
++   */
++  isTrial?: boolean;
+ }
+ 
+ const NO_STEP_WAITS: ReadonlyMap<string, number> = new Map();
+@@ -743,6 +758,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+   poolWaits: new Map<string, number>(),
+   threadWaitP99s: new Map<string, number>(),
+   stepWaits: state.stepWaits ?? NO_STEP_WAITS,
++  isTrial: state.isTrial ?? false,
+ });
+ 
+ /**
+@@ -979,6 +995,8 @@ export interface RoundFacts {
+   failureByNodeSegment: Map<string, Map<string, number>>;
+   /** Per node per segment, same reasoning as `latencySplitByNodeSegment`. */
+   failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
++  /** `RoundState.stepWaits` as the walk of this round read them, by edge. */
++  stepWaitByEdge: ReadonlyMap<string, number>;
+   /**
+    * Nodes whose walk, this round, re-entered a node already on the stack — the
+    * signature of a genuine synchronous cycle.
+@@ -1119,6 +1137,7 @@ function roundFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts
+     latencyP50ByNodeSegment,
+     failureByNodeSegment,
+     failureBreakdownByNodeSegment,
++    stepWaitByEdge: stepWaitsOf(round),
+     cycleNodeIds: [...cycleNodeIds],
+     cycleSeeds,
+   };
