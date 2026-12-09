@@ -2545,12 +2545,13 @@ at 250 nodes.**
 
 ## Observations after the audit
 
-The browser check of Phase 57.5 gave this observation on 2026-12-06. It came after the triage, so
-it has no candidate phase.
+The browser check of Phase 57.5 gave A87 on 2026-12-06. The test with hostile values of Phase 63
+gave A88 on 2026-12-09. Both came after the triage, so neither has a candidate phase.
 
 | Identifier | Kind     | Severity | Story | Observation                                                                                                       |
 | ---------- | -------- | -------- | ----- | ----------------------------------------------------------------------------------------------------------------- |
 | A87        | friction | 3        | O2.1  | A number field shows the decimal separator of the language of the browser, and the figure beside it shows a point |
+| A88        | defect   | 1        | —     | A solve that throws takes the whole page down, and the board does not come back until a reload                    |
 
 **A87. A number field shows the decimal separator of the language of the browser, and the figure
 of the board beside it shows a point.**
@@ -2568,6 +2569,22 @@ of the board beside it shows a point.**
 - Why it matters: two separators in one row make two equal figures look different. The kind is not
   `misleads`, because no number is wrong. A user also cannot read "0.125" as a thousands figure.
   The Board column gives three significant digits, so it gives three decimals only after a leading 0.
+
+**A88. A solve that throws takes the whole page down, and the board does not come back until a
+reload.**
+
+- Reproduction: on `/try/checkout.fan-out` before `6a653d68`, select the edge from Checkout API to
+  Order records, and type `1e18` into Attempts. The solve throws `RangeError: Invalid array length`.
+  After `6a653d68` the field holds the value to 50, but a design file with `attempts: 1e18` still
+  gives the throw on import.
+- Expected: the board keeps its last answer, and says that the solve failed on this design.
+- Saw: Next's page "This page couldn't load". The path is in two steps. The worker throws, and
+  `worker.onerror` in `use-solve-worker.ts` takes that as a worker that cannot load. So the hook
+  solves on the main thread from then on. The same solve then throws in the `useMemo` of
+  `SolutionProvider`, during the render, and nothing catches it.
+- Why it matters: any throw in the solver ends the visit, on a route that a visitor with no account
+  can open. The full repair sends a failed answer through the protocol of the worker, and holds the
+  last answer. The test with hostile values removes the throws that are known.
 
 ## Decisions from the review, on 2026-09-14
 
