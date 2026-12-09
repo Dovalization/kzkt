@@ -20,6 +20,7 @@ caveats:
   - Does NOT get faster by adding replicas when one partition is hot
   - Does NOT give you cross-shard transactions
   - Does NOT absorb read load the way a cache does; every read costs capacity
+  - Does NOT model the partitioning strategy yet; that setting changes no figure
 
 icon: database
 
@@ -64,6 +65,7 @@ params:
     label: Partitioning strategy
     kind: enum
     default: hash
+    help: Not modelled yet. This setting changes no figure.
     options:
       - value: hash
         label: Hash

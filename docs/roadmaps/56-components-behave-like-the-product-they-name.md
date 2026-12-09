@@ -2783,6 +2783,14 @@ line below holds.
   the product owner accepts it.
 - Each solve of the one-edit sweep that settles today settles after the change.
 - The help of the three settings says that the model does not read them yet.
+
+  A solve at several values of each setting checked this on 2026-12-09. The partitioning strategy
+  of the NoSQL Store changes no figure, and its help now says so. The maximum depth of the Message
+  Queue changes the latency of a full queue, but not its loss. The partitions of the Event Stream
+  change the rate of the hottest partition when the key skew is above zero. They do not limit the
+  consumers. The help of these two settings stays as it is until the product owner decides the
+  text.
+
 - `MODEL.md` §8 has no open item that this pass repaired.
 
 ## What this record does not settle
