@@ -2,11 +2,12 @@ import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } fr
 import { edgeLoad, firstAttemptLoads, nextLoads, serveRound } from "./ceiling";
 import { capacityAt } from "./design-index";
 import { scaledReplicas } from "./node";
-import { ceilingTerms, stepWaitsIn } from "./walk";
+import { ceilingTerms, stepWaitsIn } from "./round-facts";
 
 import type { CeilingSearchRoot } from "./ceiling-search";
 import type { DesignIndex } from "./design-index";
-import type { CeilingTerms, CycleSeed, RoundFacts } from "./walk";
+import type { CeilingTerms, RoundFacts } from "./round-facts";
+import type { CycleSeed } from "./walk";
 import type { Divergence, ErrorBreakdown, LatencySplit, SolveStatus } from "kzkt/simulation/output";
 
 /**

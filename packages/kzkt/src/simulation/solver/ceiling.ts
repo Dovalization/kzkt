@@ -24,16 +24,16 @@ import {
   edgeRetryBudget,
 } from "./edge";
 import { nextScaleAt, scaledReplicas } from "./node";
-import { sharedWaits } from "./shared-wait";
 import {
-  type CycleSeed,
   meanHoldIn,
   meanHolds,
   resolveRoundFacts,
   resolveRoundFactsAfterChange,
   resolveRoundFactsAndHolds,
   type RoundFacts,
-} from "./walk";
+} from "./round-facts";
+import { sharedWaits } from "./shared-wait";
+import { type CycleSeed } from "./walk";
 
 import type { DesignIndex } from "./design-index";
 import type { Edge } from "kzkt/design/design";

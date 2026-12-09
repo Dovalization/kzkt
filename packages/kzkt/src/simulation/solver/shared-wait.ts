@@ -2,7 +2,7 @@ import { addSegmentRate, ratesAt, scaledBy, type SegmentRates, totalRate } from 
 import { STEP_MARGIN } from "./ceiling-search";
 import { type ClosedNetwork, computeClosedNetworkRps } from "./closed-network";
 import { capacityAt, chargedLoad } from "./design-index";
-import { buildClosedNetworks, fullQueueWaitMsIn, meanHolds, type RoundState } from "./walk";
+import { buildClosedNetworks, fullQueueWaitMsIn, meanHolds, type RoundState } from "./round-facts";
 
 import type { DesignIndex } from "./design-index";
 import type { Edge } from "kzkt/design/design";

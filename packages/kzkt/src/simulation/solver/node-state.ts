@@ -11,7 +11,7 @@ import {
 
 import type { DesignIndex } from "./design-index";
 import type { Flow } from "./graph";
-import type { CeilingTerms } from "./walk";
+import type { CeilingTerms } from "./round-facts";
 import type { NodeInstance } from "kzkt/design/design";
 import type { Archetype } from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
