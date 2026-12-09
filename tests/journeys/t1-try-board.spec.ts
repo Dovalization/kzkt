@@ -100,6 +100,36 @@ test("a huge value typed into Attempts is held to the bound, and the board stays
   await expect(page.locator(".board canvas")).toBeVisible();
 });
 
+test("a solve that throws says what went wrong, and a reload returns the starter", async ({
+  page,
+}) => {
+  await page.goto("/try/checkout.fan-out");
+  await waitForBoard(page);
+
+  // The store takes what the inspector no longer lets through: an attempt count that makes the
+  // solve throw.
+  await page.evaluate(() => {
+    const store = window.designStore;
+    const edge = store?.getState().design.edges.find((candidate) => candidate.retry !== undefined);
+    if (!store || !edge) throw new Error("The starter has no retried edge");
+    store
+      .getState()
+      .dispatch(
+        { op: "patchEdge", edgeId: edge.id, patch: { retry: { attempts: 1e18 } } },
+        "hostile attempts",
+      );
+  });
+
+  await expect(page.getByRole("heading", { name: "This page stopped on an error" })).toBeVisible();
+  await expect(page.getByText(/RangeError: Invalid array length/)).toBeVisible();
+  await expect(page.getByText(/a reload returns the starter to its start/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Reload the page" }).click();
+  await waitForBoard(page);
+  await expect(page.getByRole("heading", { name: "This page stopped on an error" })).toHaveCount(0);
+});
+
 test("the list offers the starter with one node", async ({ page }) => {
   await page.goto("/try");
   await expect(page.getByRole("link", { name: /The room nobody leaves.*1 node/ })).toBeVisible();
