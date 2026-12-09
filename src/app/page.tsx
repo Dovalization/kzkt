@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
-import { FolderOpen, Target, Upload } from "lucide-react";
+import { FolderOpen, Play, Target, Upload } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
@@ -56,7 +56,7 @@ export default async function MenuPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/*
           Points at the workspace rather than at `/designs`, which Phase 35
           deleted along with the table behind it. A RETARGET rather than a
@@ -65,6 +65,12 @@ export default async function MenuPage() {
           three-doors problem scoped already. This is the minimum that keeps
           the card from leading to a 404.
         */}
+        <StartCard
+          href={sceneHref.starters()}
+          title="Try the board"
+          blurb="Open a system with no account. Nothing is saved."
+          icon={Play}
+        />
         <StartCard
           href={sceneHref.designs()}
           title="Designs"

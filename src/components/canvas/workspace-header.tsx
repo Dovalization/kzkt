@@ -15,6 +15,8 @@ import type { ReactNode } from "react";
 interface WorkspaceHeaderProps {
   /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
   account: ReactNode;
+  /** Controls beside the legend, from the page — see `Workspace`. */
+  actions?: ReactNode;
   /**
    * True when this document cannot be edited from here.
    *
@@ -60,7 +62,7 @@ interface WorkspaceHeaderProps {
  */
 const useDocumentTitle = (): string => useDesign((state) => state.design.title);
 
-export function WorkspaceHeader({ account, readOnly }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ account, actions, readOnly }: WorkspaceHeaderProps) {
   const title = useDocumentTitle();
 
   return (
@@ -83,6 +85,7 @@ export function WorkspaceHeader({ account, readOnly }: WorkspaceHeaderProps) {
             </Badge>
           )}
 
+          {actions}
           <LegendPopover />
         </>
       }

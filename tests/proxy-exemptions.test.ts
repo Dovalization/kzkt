@@ -27,6 +27,12 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute("/opengraph-image.jpg")).toBe(true);
   });
 
+  it("exempts the board that keeps nothing, and the list of its starters (ADR-042)", () => {
+    expect(isExemptRoute("/try")).toBe(true);
+    expect(isExemptRoute("/try/checkout.fan-out")).toBe(true);
+    expect(isExemptRoute("/try-admin")).toBe(false);
+  });
+
   it("does not exempt anything the app actually does", () => {
     // Including scenarios, which ran unauthenticated by design until Phase 26
     // reversed it — see `ROADMAP.md`, "Reopened once, on the record".

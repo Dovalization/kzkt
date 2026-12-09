@@ -37,6 +37,8 @@ interface WorkspaceProps {
    * keeps session reads off the client entirely.
    */
   account: ReactNode;
+  /** Controls for the header, beside the legend. Rendered inside the providers. */
+  actions?: ReactNode;
   /** Which of the three canvases this is — see `CanvasScene`. */
   scene: CanvasScene;
   /**
@@ -67,7 +69,13 @@ interface SelectionDrivenSidebarProps {
   children: ReactNode;
 }
 
-export function Workspace({ account, scene, provenance, readOnly = false }: WorkspaceProps) {
+export function Workspace({
+  account,
+  actions,
+  scene,
+  provenance,
+  readOnly = false,
+}: WorkspaceProps) {
   return (
     <CanvasProviders scene={scene} readOnly={readOnly}>
       {/*
@@ -80,7 +88,7 @@ export function Workspace({ account, scene, provenance, readOnly = false }: Work
         viewport would scroll the whole thing.
       */}
       <SelectionDrivenSidebar>
-        <WorkspaceHeader account={account} readOnly={readOnly} />
+        <WorkspaceHeader account={account} actions={actions} readOnly={readOnly} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}

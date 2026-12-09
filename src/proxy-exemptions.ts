@@ -29,7 +29,7 @@
  */
 const PUBLIC_PATHS = new Set(["/", "/opengraph-image.jpg"]);
 
-const EXEMPT_PREFIXES = ["/sign-in"];
+const EXEMPT_PREFIXES = ["/sign-in", "/try"];
 
 /**
  * Routes `proxy.ts` lets through with no session.
@@ -40,9 +40,10 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * throws if the real auth env vars aren't set, which would couple a
  * string-matching test to whatever happens to be in the local `.env`.
  *
- * Three, and only one of them is a feature: the menu at `/`, the picture a
- * link preview shows, and `/sign-in` so the gate's own redirect has somewhere
- * to land.
+ * Four: the menu at `/`, the picture a link preview shows, `/sign-in` so the
+ * gate's own redirect has somewhere to land, and `/try`, the board that keeps
+ * nothing (ADR-042). It narrows the rule below rather than breaking it: nothing
+ * a visitor does there is stored, so no work survives without an account.
  *
  * `/scenarios` was a third, and it went in Phase 26 — a scenario preview was
  * meant to run stateless and unauthenticated by design (Phase 9
