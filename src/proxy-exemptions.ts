@@ -29,7 +29,10 @@
  */
 const PUBLIC_PATHS = new Set(["/", "/opengraph-image.jpg"]);
 
-const EXEMPT_PREFIXES = ["/sign-in", "/try"];
+const EXEMPT_PREFIXES = ["/sign-in"];
+
+/** `/try` and one starter id below it, and nothing deeper or relative. */
+const TRY_BOARD = /^\/try(?:\/(?!\.{1,2}$)[^/]+)?$/;
 
 /**
  * Routes `proxy.ts` lets through with no session.
@@ -54,6 +57,7 @@ const EXEMPT_PREFIXES = ["/sign-in", "/try"];
 export function isExemptRoute(pathname: string): boolean {
   return (
     PUBLIC_PATHS.has(pathname) ||
+    TRY_BOARD.test(pathname) ||
     EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );
 }

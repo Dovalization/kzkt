@@ -31,6 +31,10 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute("/try")).toBe(true);
     expect(isExemptRoute("/try/checkout.fan-out")).toBe(true);
     expect(isExemptRoute("/try-admin")).toBe(false);
+    expect(isExemptRoute("/try/")).toBe(false);
+    expect(isExemptRoute("/try/x/y")).toBe(false);
+    expect(isExemptRoute("/try/../designs")).toBe(false);
+    expect(isExemptRoute("/try/..")).toBe(false);
   });
 
   it("does not exempt anything the app actually does", () => {
