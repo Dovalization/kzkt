@@ -1992,6 +1992,39 @@ from 90%, so the status does not show for its own work. The Realtime Server has 
 its p50, so its threads fill at its rate. The audits and `MODEL.md` §8 do not have this
 observation. The product owner decides if a derived rate takes the mean.
 
+### The root of a retried tree moves with a retry loop at a full pool
+
+A trace of the two retried trees found no load that the prototype counts two times. The move has
+one cause, and `main` cannot have it. `n1` is the first App Server below the root, and it has 512
+threads. Each call of the root has a timeout of 200 ms and 3 attempts. In the tree of 51, the p99
+of `n1` is 179 ms, and its pool has a limit near 9,000 rps.
+
+On the prototype, a wait for a thread starts below that limit. With the wait, more calls go past
+the timeout. The root then tries again, so `n1` gets more load, and the wait grows. On `main`, a
+node below its limit has no wait for a thread, so the loop does not start.
+
+| Figure                                  | Tree of 51, `main` | Prototype | Tree of 251, `main` | Prototype |
+| --------------------------------------- | ------------------ | --------- | ------------------- | --------- |
+| Last level where the root is `healthy`  | 1.77×              | 1.73×     | 1.39×               | 1.34×     |
+| Rate that the root serves at that level | 8,927 rps          | 8,757 rps | 7,086 rps           | 6,869 rps |
+| Rate that the root serves above it      | 8,957 rps          | 8,425 rps | 7,125 rps           | 5,883 rps |
+| Attempts on the call to `n1`, above it  | 1.006              | 1.068     | 1.016               | 1.230     |
+| p50 of `n1`, above it                   | 48.4 ms            | 102.9 ms  | 60.6 ms             | 142.4 ms  |
+
+So three things differ. The first is the level where the tree stops being `healthy`, which is
+0.04× and 0.05× lower on the prototype. The second is the rate above that level. On `main` the
+root keeps the rate of its ceiling. On the prototype the root serves 3.8% and 14% less than at
+its last `healthy` level, so a served rate falls as traffic rises. The third is in the tree of
+251, where `n1` and `n2` are the same component with the same calls. Above the level, `n1` has
+the wait and the retries, and `n2` has none.
+
+That last state is a fixed point of the prototype. The pool of the root has 1,024 threads. With
+the wait of `n1`, a request holds a thread of the root for 174 ms, so the root serves 5,883 rps.
+That rate with 1.230 attempts fills `n1`, and it leaves `n2` at 82% of its limit.
+
+No row of the event simulation has a call with retries into a pool at its limit. So no figure
+tells which rate above the level is correct, or how far below `main` the level is.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -2011,7 +2044,8 @@ observation. The product owner decides if a derived rate takes the mean.
 - **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
   the harness. The served rate that falls in two edits of the sweep is repaired. The second state
   of the third edit came from item 30 of `MODEL.md` §8, and the floor of the last half is on
-  `main`. The ceiling of the root of a retried tree has no check.
+  `main`. The root of a retried tree moves with a retry loop at a full pool, and that loop has
+  no check.
 - **A derived rate divides by the median.** It is on `main`. A store with a wide measured pair is
   `queueing` from 55% of its rate, where its latency does not change. The product owner decides.
 - **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
