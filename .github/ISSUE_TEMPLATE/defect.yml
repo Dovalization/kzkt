@@ -1,0 +1,28 @@
+name: A defect
+description: Something in the app or the CLI does not work as its text says.
+labels: [defect]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, step by step, and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: The design file
+      description: Paste the design file, or the smallest part of it that shows the defect. Download it from the board.
+      render: yaml
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The app (which page), or the CLI (which command and version).

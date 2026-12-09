@@ -1,0 +1,31 @@
+name: I measured X, and KZKT says Y
+description: A figure from KZKT disagrees with a measurement of a real system.
+labels: [measurement]
+body:
+  - type: textarea
+    id: measured
+    attributes:
+      label: What you measured
+      description: The figure, its unit, and how you measured it. For example, the p99 latency of one service at 1,200 requests per second, from a load test of 10 minutes.
+    validations:
+      required: true
+  - type: textarea
+    id: kzkt-says
+    attributes:
+      label: What KZKT says
+      description: The same figure on the board or from `kzkt check`, at the same traffic.
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: The design file
+      description: The design that gives the figure, with the parameters you measured set on it.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Hardware, versions, configuration, or why you think the two differ.

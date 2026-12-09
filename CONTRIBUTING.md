@@ -1,0 +1,43 @@
+# Contributing
+
+**Issues are welcome. This project does not accept pull requests yet.** A pull request is
+closed with a link to this file. Open an issue instead, and the change can come from there.
+
+## Issues
+
+Two templates cover most issues:
+
+- **A defect.** Something in the app or the CLI does not work as its text says.
+- **A figure that disagrees with a measurement.** "I measured X, and KZKT says Y." These are the
+  most useful issues of all. The solver is only as good as the measurements that check it.
+
+Open an issue first, before any work, for a change to:
+
+- the solver, or any figure it gives (`docs/reference/MODEL.md`)
+- the file format, which is public API (`docs/reference/FORMAT.md`)
+- a decision that an ADR records (`docs/adr/`)
+
+## Setup
+
+A clone runs with no GitHub App and no service to start:
+
+```bash
+pnpm install
+cp .env.example .env.local   # then set AUTH_SECRET: openssl rand -base64 32
+pnpm dev
+```
+
+`DEV_SIGN_IN=1`, which the example sets, lets you sign in locally with any address. A GitHub
+App is necessary only to sign in with GitHub or to push to a repository there.
+
+```bash
+pnpm check          # format, lint, typecheck, test, style rules, build
+pnpm test:stories   # each story in Chromium, with axe
+pnpm test:journeys  # the user journeys in Playwright, against the dev server
+```
+
+## What to read first
+
+- `CLAUDE.md`: the invariants, the layout, and what not to do.
+- `docs/reference/MODEL.md`: what the solver models, and what is known to be wrong.
+- `code-style.md`: the conventions, which the style check enforces.
