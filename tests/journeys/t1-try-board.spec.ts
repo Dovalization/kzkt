@@ -120,14 +120,14 @@ test("a solve that throws says what went wrong, and a reload returns the starter
       );
   });
 
-  await expect(page.getByRole("heading", { name: "This page stopped on an error" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
   await expect(page.getByText(/RangeError: Invalid array length/)).toBeVisible();
   await expect(page.getByText(/a reload returns the starter to its start/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
 
   await page.getByRole("button", { name: "Reload the page" }).click();
   await waitForBoard(page);
-  await expect(page.getByRole("heading", { name: "This page stopped on an error" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
 });
 
 test("the list offers the starter with one node", async ({ page }) => {

@@ -38,11 +38,10 @@ export default function ErrorPage({ error, unstable_retry }: ErrorInfo) {
   return (
     <main className="container flex min-h-dvh flex-col justify-center gap-6 py-12">
       <div className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-2xl font-medium">This page stopped on an error</h1>
+        <h1 className="text-2xl font-medium">Something went wrong</h1>
         <p className="leading-relaxed text-muted-foreground">
-          An error stopped this page before it could draw. The error below is what stopped it. On a
-          board, the usual cause is a value that the solver cannot compute, most often the one you
-          changed last.
+          The app ran into an error. If you were editing a design, the last value you changed is the
+          most likely cause. The details below help if you report the problem.
         </p>
       </div>
 
