@@ -1703,20 +1703,79 @@ largest tree takes 655 ms on the prototype and 120 ms on `main`. The figures of 
   the rounds have flips. In the next 5 rounds, half of the tree follows a ceiling above it, and
   the search closes on that ceiling. A different order of the walk does not repair that.
 
+### The prototype takes the two forms
+
+The product owner decided on 2026-12-08 that the p99 takes `larger` with the cap. The patch of
+the prototype now has that form and `ln2`, with no switch. `wait-form.patch` puts the switch back
+on top of it, so each figure of the sections above has a command.
+
+Two parts of the patch are not the code of the experiment. The logarithm is the correctly rounded
+one of the solver, so a figure does not change with the engine that runs it. A node that a cycle
+enters again reads the wait in its p99, which the experiment left out.
+
+The prototype with the two forms agrees with the experiment. In the sign-off harness no figure
+moves by more than 0.000003%. In the sweep no solve differs.
+
+Against `main`:
+
+| Check                                             | `main`   | The prototype |
+| ------------------------------------------------- | -------- | ------------- |
+| Solves of the sign-off harness that do not settle | 0        | 0             |
+| Rounds of the sign-off harness                    | 363      | 451           |
+| Time of the sign-off harness                      | 1,524 ms | 7,826 ms      |
+| A solve of a starter or an audit design           | 2.2 ms   | 3.5 ms        |
+| A solve of the retried tree of 51                 | 27 ms    | 70 ms         |
+| A solve of the retried tree of 251                | 120 ms   | 764 ms        |
+| Levels of `starter-levels.ts` that do not settle  | 0        | 0             |
+| Solves of the sweep that do not settle            | 1        | 1             |
+| Rounds of the sweep                               | 102,814  | 98,666        |
+
+In the harness, 2,659 node-rungs move and 16 change status, each of the 16 in
+`home-feed-fan-out-on-read`. Two first breaks move, as before the two forms. In that audit design
+the Timeline API is `queueing` at 1.25×, where `main` has the store of recent posts `shedding`.
+The root of the retried tree of 51 is `queueing` at 1.75×, where `main` has it at 2×.
+
+In the sweep, the one solve that does not settle is the same on each side. Of the 18,144 solves,
+7,002 have a figure that moves. In 54 of them a node changes status: 50 are edits of
+`timeline.fan-out`, and 4 are edits of `checkout.fan-out`. The largest move of a served rate is
+16%.
+
+Five designs of the error table leave the tolerance of their rows. Each figure is the row in
+`MODEL.md` §9 and then the row on the prototype:
+
+| Design              | Answered   | Errors         | p50             | p99            |
+| ------------------- | ---------- | -------------- | --------------- | -------------- |
+| `narrow-pool`       | −5% → −1%  | +4.58 → 0.00   | +15,348% → +11% | +4,171% → +10% |
+| `short-queue`       | +8% → −3%  | −7.30 → +2.36  | −28% → −4%      | −14% → +14%    |
+| `held-threads`      | −5% → 0%   | +4.92 → 0.00   | +4,027% → +55%  | +825% → +52%   |
+| `held-threads-over` | −11% → −2% | +10.61 → +1.90 | +15% → +4%      | +12% → +1%     |
+| `pool-wait`         | 0% → 0%    | +0.01 → +0.01  | −25% → 0%       | −1% → +17%     |
+
+The two forms change two of those rows, against the table of the third prototype. `held-threads`
+had +90% on the p50 and −29% on the p99. `pool-wait` had +10% on the p50 and +11% on the p99.
+
+Fifteen tests of the suite fail on the prototype, and each of them holds a figure that moves:
+
+- Five tests of `tests/event-simulation/limits.test.ts` hold the five rows above.
+- Five tests of `tests/solver-parity.test.ts` hold the chain at 1.5×, 4× and 8×, and the two
+  retried trees.
+- Three tests of `tests/solver-relations.test.ts` hold item 24 of `MODEL.md` §8. They fail
+  because each relation of item 24 now holds.
+- One test of `tests/scenario-solve.test.ts` holds the p99 of the ingest starter at 2×. It goes
+  from 84.4 ms to 84.5 ms.
+- One test of `tests/solve.test.ts` holds a p99 of 19.40 ms, which goes to 19.46 ms.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
   stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
   share of the traffic for each segment. No candidate has a p99.
-- **The form of the wait in the p99.** The p50 takes `ln2`. The p99 of the prototype is low near
-  a limit. `larger` with the cap is the nearest closed form that settles, and it is low by 5.3 ms
-  or less in three designs. `spread` with the cap is not low in a design, and it is 20% to 227%
-  high. The product owner decides.
-- **The cost of the wait for a thread.** A solve of a starter takes 3.3 ms on the prototype and
-  2.2 ms on `main`. For the retried tree of 251 nodes, the two figures are 655 ms and 120 ms a
-  solve. An α for each node and a secant step did not close that, and a trace found no one cause
-  of the rounds. A memo of the wait is not tried. The product owner decides if the prototype lands
-  with the cost.
+- ~~**The form of the wait in the p99.**~~ The product owner decided it on 2026-12-08. The p50
+  takes `ln2`, and the p99 takes `larger` with the cap. The prototype has both.
+- **The cost of the wait for a thread.** A solve of a starter takes 3.5 ms on the prototype and
+  2.2 ms on `main`. For the retried tree of 251 nodes, the two figures are 764 ms and 120 ms a
+  solve. The product owner agreed on 2026-12-08 that the prototype lands with the cost if a trace
+  finds no cheap repair, and the trace found none. A memo of the wait is not tried.
 - **The wide form of item 32.** The narrow form is on `main`. The wide form moves 2,914 settled
   solves, and a full shared node carries item 26 with it and with none. The question comes back
   when the hold of item 26 is repaired.

@@ -61,10 +61,10 @@ index 0c2a6195..a14395d1 100644
      // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
      // reading it can produce.
 diff --git a/packages/kzkt/src/simulation/solver/node.ts b/packages/kzkt/src/simulation/solver/node.ts
-index 0d9a9e55..286c800c 100644
+index 0d9a9e55..c45210ac 100644
 --- a/packages/kzkt/src/simulation/solver/node.ts
 +++ b/packages/kzkt/src/simulation/solver/node.ts
-@@ -788,13 +788,192 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
+@@ -788,13 +788,200 @@ export const poolWaitMs = (threads: number, workRps: number, meanHoldMs: number)
   * below 1 lives on the registry and a node's params can move `rpsPerReplica`
   * and `serviceTimeMs` afterwards.
   */
@@ -188,30 +188,33 @@ index 0d9a9e55..286c800c 100644
 +/** The most threads in a pool where a request can wait for one below the pool's limit. */
 +const WIDEST_POOL_WITH_A_WAIT = 1024;
 +
++const NO_POOL_WAIT = { waitMs: 0, waitChance: 0 };
++
 +/**
-+ * The mean wait in a pool that `arrivalRps` reaches, in milliseconds: for a
-+ * thread and then for a server. A flow-equivalent server: with `k` requests in
-+ * the pool it serves at `closedPoolRps` for `k` threads, and the requests above
-+ * the threads wait in the queue. `0` where the arrivals reach the most the pool
-+ * serves, which the full branch of the walk answers.
++ * The wait in a pool that `arrivalRps` reaches: its mean in milliseconds, for a
++ * thread and then for a server, and the chance that a request waits for a
++ * thread. A flow-equivalent server: with `k` requests in the pool it serves at
++ * `closedPoolRps` for `k` threads, and the requests above the threads wait in
++ * the queue. No wait where the arrivals reach the most the pool serves, which
++ * the full branch of the walk answers.
 + */
-+export const poolWaitBelowLimitMs = (
++export const poolWaitBelowLimit = (
 +  threads: number,
 +  servers: number,
 +  ownMs: number,
 +  callMs: number,
 +  arrivalRps: number,
 +  queueDepth: number,
-+): number => {
-+  if (threads <= 0 || arrivalRps <= 0 || ownMs <= 0) return 0;
++): { waitMs: number; waitChance: number } => {
++  if (threads <= 0 || arrivalRps <= 0 || ownMs <= 0) return NO_POOL_WAIT;
 +  // Threads well above the most a single queue at the servers would keep busy
 +  // never fill, and the wait for a server is then the congestion factor's.
 +  const serverLoad = Math.min(0.99, (arrivalRps * ownMs) / 1000 / servers);
 +  const busyThreads = (arrivalRps * (ownMs / (1 - serverLoad) + callMs)) / 1000;
-+  if (threads > busyThreads + 10 * pow(busyThreads, 0.5) + 10) return 0;
++  if (threads > busyThreads + 10 * pow(busyThreads, 0.5) + 10) return NO_POOL_WAIT;
 +  // A pool this wide fills only at its limit: the spread of its busy threads is
 +  // a small part of it, so below the limit no request waits for a thread.
-+  if (threads > WIDEST_POOL_WITH_A_WAIT) return 0;
++  if (threads > WIDEST_POOL_WITH_A_WAIT) return NO_POOL_WAIT;
 +  const NEGLIGIBLE = 1e-12;
 +  const TOO_LARGE = 1e250;
 +  let weight = 1;
@@ -234,31 +237,36 @@ index 0d9a9e55..286c800c 100644
 +    }
 +  }
 +  let served = arrivalRps;
++  let waitChance = 0;
 +  if (!isTailNegligible) {
 +    const ratio = arrivalRps / closedPoolRps(threads, servers, ownMs, callMs);
-+    if (ratio >= 1) return 0;
++    if (ratio >= 1) return NO_POOL_WAIT;
 +    if (Number.isFinite(queueDepth)) {
 +      let placeWeight = weight;
++      let waitingWeight = 0;
 +      for (let place = 1; place <= queueDepth; place += 1) {
++        waitingWeight += placeWeight;
 +        placeWeight *= ratio;
 +        total += placeWeight;
 +        present += (threads + place) * placeWeight;
 +      }
 +      served = arrivalRps * (1 - placeWeight / total);
++      waitChance = waitingWeight / (total - placeWeight);
 +    } else {
 +      const tail = (weight * ratio) / (1 - ratio);
 +      total += tail;
 +      present += threads * tail + (weight * ratio) / pow(1 - ratio, 2);
++      waitChance = (weight + tail) / total;
 +    }
 +  }
 +  const responseMs = served > 0 ? (present / total / served) * 1000 : 0;
-+  return Math.max(0, responseMs - ownMs - callMs);
++  return { waitMs: Math.max(0, responseMs - ownMs - callMs), waitChance };
 +};
 +
  /**
   * What a node's own service time is multiplied by, once its queue is filling.
   *
-@@ -821,11 +1000,11 @@ export const nodeCongestion = (
+@@ -821,11 +1008,11 @@ export const nodeCongestion = (
    utilisation: number,
    isMeasured: boolean,
  ): number => {
@@ -343,10 +351,16 @@ index 49d70b49..0c09a349 100644
        ];
      });
 diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
-index 7ed6235e..1a624db9 100644
+index 7ed6235e..77dbd080 100644
 --- a/packages/kzkt/src/simulation/solver/walk.ts
 +++ b/packages/kzkt/src/simulation/solver/walk.ts
-@@ -13,7 +13,16 @@ import {
+@@ -1,4 +1,5 @@
+ import { forSegmentOr, ratesAt, type SegmentRates, totalRateAt } from "./by-segment";
++import { log } from "./correctly-rounded";
+ import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
+ import {
+   attenuateResidual,
+@@ -13,7 +14,16 @@ import {
    residualFailure,
  } from "./edge";
  import { toMean, TRACKS } from "./lognormal";
@@ -356,7 +370,7 @@ index 7ed6235e..1a624db9 100644
 +  contendedShare,
 +  knownCongestion,
 +  nodeLatencyMs,
-+  poolWaitBelowLimitMs,
++  poolWaitBelowLimit,
 +  poolWaitMs,
 +  scaledReplicas,
 +  shortRoom,
@@ -364,7 +378,16 @@ index 7ed6235e..1a624db9 100644
  
  import type { DesignIndex, DesignIndexEntry } from "./design-index";
  import type { Edge } from "kzkt/design/design";
-@@ -291,7 +300,9 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
+@@ -165,6 +175,8 @@ export interface RoundWalk {
+   downstream: Map<string, Downstream>;
+   /** The wait in a full node for a thread beyond the mean hold, once per node. */
+   poolWaits: Map<string, number>;
++  /** The p99 of the wait for a thread in a node below its limit, once per node. */
++  threadWaitP99s: Map<string, number>;
+   stepWaits: ReadonlyMap<string, number>;
+ }
+ 
+@@ -291,7 +303,9 @@ const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
    // how full the fleet is, and a wall clock on one machine does not run faster
    // or slower for the copies the other machines apply.
    const replicasRunning = entry ? scaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
@@ -375,7 +398,7 @@ index 7ed6235e..1a624db9 100644
    const queuedRatio = entry
      ? queuedServiceRatioAt(
          entry,
-@@ -512,43 +523,102 @@ const segmentServiceTime = (
+@@ -512,43 +526,102 @@ const segmentServiceTime = (
    (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
    entry?.resolved.serviceTimeMs;
  
@@ -499,30 +522,55 @@ index 7ed6235e..1a624db9 100644
  const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
    const cached = round.poolWaits.get(nodeId);
    if (cached !== undefined) return cached;
-@@ -557,11 +627,35 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
+@@ -557,11 +630,86 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms):
    // still being walked. That re-entry reads no pool wait, as a cycle re-entry
    // reads no downstream term of this round.
    round.poolWaits.set(nodeId, 0);
 -  const wait = poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
-+  const wait = terms.isFull
-+    ? poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms))
-+    : openThreadWaitMs(round, nodeId, terms);
-   round.poolWaits.set(nodeId, wait);
-   return wait;
- };
- 
+-  round.poolWaits.set(nodeId, wait);
+-  return wait;
++  if (terms.isFull) {
++    const fullWait = poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
++    round.poolWaits.set(nodeId, fullWait);
++    return fullWait;
++  }
++  const threadWait = openThreadWait(round, nodeId, terms);
++  round.poolWaits.set(nodeId, threadWait.meanMs);
++  round.threadWaitP99s.set(nodeId, threadWait.p99Ms);
++  return threadWait.meanMs;
++};
++
++interface ThreadWait {
++  meanMs: number;
++  p99Ms: number;
++}
++
++const NO_THREAD_WAIT: ThreadWait = { meanMs: 0, p99Ms: 0 };
++
++/**
++ * The p99 of a wait that is 0 with the chance `1 − waitChance` and exponential
++ * else: 1% of the requests wait longer than `(mean ÷ chance) × ln(100 × chance)`.
++ * It is not below the mean of the wait, and not above the wait of a full queue.
++ * Without that upper limit, a pool just below its limit has a longer p99 than
++ * the full pool.
++ */
++const p99OfWait = (meanMs: number, waitChance: number, fullQueueWaitMs: number): number =>
++  waitChance > 0.01
++    ? Math.max(meanMs, Math.min(fullQueueWaitMs, (meanMs / waitChance) * log(100 * waitChance)))
++    : meanMs;
++
 +/**
 + * The wait for a thread in a pool that is not full, from its closed network:
 + * the closed network's whole wait, less the wait for a server that the
 + * congestion factor already charges to the node's own work.
 + */
-+const openThreadWaitMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
++const openThreadWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): ThreadWait => {
 +  const resolved = terms.entry?.resolved;
-+  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return 0;
++  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return NO_THREAD_WAIT;
 +  const { station } = holdParts(round, nodeId, terms);
-+  if (!station) return 0;
++  if (!station) return NO_THREAD_WAIT;
 +  const replicas = terms.threads / resolved.concurrency;
-+  const waitMs = poolWaitBelowLimitMs(
++  const { waitMs, waitChance } = poolWaitBelowLimit(
 +    station.threads,
 +    station.servers,
 +    station.stationMs,
@@ -530,13 +578,49 @@ index 7ed6235e..1a624db9 100644
 +    totalRateAt(round.served, nodeId) / replicas,
 +    resolved.queueDepth,
 +  );
-+  return Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
-+};
++  const meanMs = Math.max(0, waitMs - station.ownMs * (terms.congestion - 1));
++  const limitRps = closedPoolRps(
++    station.threads,
++    station.servers,
++    station.stationMs,
++    station.callMs,
++  );
++  const fullQueueWaitMs =
++    Number.isFinite(resolved.queueDepth) && limitRps > 0
++      ? (resolved.queueDepth / limitRps) * 1000
++      : Infinity;
++  return { meanMs, p99Ms: p99OfWait(meanMs, waitChance, fullQueueWaitMs) };
+ };
+ 
++/**
++ * A latency with a wait for a thread. The p50 gets the median of an exponential
++ * wait, which is `ln 2 ×` its mean. The p99 is the larger of two sums: the p99
++ * of one part with the mean of the other.
++ */
++const withThreadWait = (
++  p50Ms: number,
++  p99Ms: number,
++  wait: ThreadWait,
++): { p50Ms: number; p99Ms: number } =>
++  wait.meanMs > 0
++    ? {
++        p50Ms: p50Ms + wait.meanMs * Math.LN2,
++        p99Ms: Math.max(p99Ms + wait.meanMs, toMean(p50Ms, p99Ms) + wait.p99Ms),
++      }
++    : { p50Ms, p99Ms };
 +
  /**
   * The load a round is walked at: what each node is offered and serves, which
   * thread pools bind, and last round's answer for a cycle to re-enter.
-@@ -597,7 +691,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+@@ -588,6 +736,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
+   nodeTerms: new Map<string, NodeRoundTerms>(),
+   downstream: new Map<string, Downstream>(),
+   poolWaits: new Map<string, number>(),
++  threadWaitP99s: new Map<string, number>(),
+   stepWaits: state.stepWaits ?? NO_STEP_WAITS,
+ });
+ 
+@@ -597,7 +746,7 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk =>
   */
  export const meanHoldIn = (designIndex: DesignIndex, state: RoundState, nodeId: string): number => {
    const round = toRoundWalk(designIndex, state);
@@ -545,7 +629,7 @@ index 7ed6235e..1a624db9 100644
  };
  
  /** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
-@@ -611,6 +705,16 @@ export const fullQueueWaitMsIn = (
+@@ -611,6 +760,16 @@ export const fullQueueWaitMsIn = (
    return terms.drainMs + poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
  };
  
@@ -562,7 +646,7 @@ index 7ed6235e..1a624db9 100644
  /** The mean hold of each of these nodes in one round, all read from one walk. */
  export const meanHolds = (
    designIndex: DesignIndex,
-@@ -618,7 +722,7 @@ export const meanHolds = (
+@@ -618,7 +777,7 @@ export const meanHolds = (
    nodeIds: readonly string[],
  ): number[] => {
    const round = toRoundWalk(designIndex, state);
@@ -571,27 +655,83 @@ index 7ed6235e..1a624db9 100644
  };
  
  /** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
-@@ -680,9 +784,10 @@ function walkNode(
+@@ -680,7 +839,10 @@ function walkNode(
    const serviceTime = segmentServiceTime(designIndex, entry, segmentId);
    const serviceP99 = serviceTime?.p99 ?? 0;
    const serviceP50 = serviceTime?.p50 ?? 0;
 -  const poolWait = isFull ? nodePoolWait(round, nodeId, terms) : 0;
--  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait);
--  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait);
 +  const poolWait = nodePoolWait(round, nodeId, terms);
-+  const threadWait = isFull ? 0 : poolWait;
-+  const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait) + threadWait;
-+  const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait) + threadWait;
++  const threadWait: ThreadWait = isFull
++    ? NO_THREAD_WAIT
++    : { meanMs: poolWait, p99Ms: round.threadWaitP99s.get(nodeId) ?? poolWait };
+   const nodeP99 = nodeLatencyMs(serviceP99, congestion, drainMs, isFull, poolWait);
+   const nodeP50 = nodeLatencyMs(serviceP50, congestion, drainMs, isFull, poolWait);
  
-   if (visiting.has(nodeId)) {
-     // The guard still stops the recursion — walking on would not terminate —
+@@ -691,13 +853,19 @@ function walkNode(
+     // to load: this round's answer is a function of the last one's.
+     const seed = round.previous?.get(nodeId)?.get(segmentId);
+     const downstreamMs = seed?.downstreamP99Ms ?? 0;
++    const downstreamP50Ms = seed?.downstreamP50Ms ?? 0;
+     const inheritedRate = seed?.inheritedFailureRate ?? 0;
++    const latency = withThreadWait(nodeP50 + downstreamP50Ms, nodeP99 + downstreamMs, threadWait);
+ 
+     return {
+-      latencyMs: nodeP99 + downstreamMs,
+-      breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
+-      latencyP50Ms: nodeP50 + (seed?.downstreamP50Ms ?? 0),
+-      downstreamP50Ms: seed?.downstreamP50Ms ?? 0,
++      latencyMs: latency.p99Ms,
++      breakdown: {
++        serviceMs: serviceP99,
++        queueingMs: latency.p99Ms - serviceP99 - downstreamMs,
++        downstreamMs,
++      },
++      latencyP50Ms: latency.p50Ms,
++      downstreamP50Ms,
+       failureRate: combineFailures(nodeFailureRate, inheritedRate),
+       failureBreakdown: {
+         nodeRate: nodeFailureRate,
+@@ -717,8 +885,9 @@ function walkNode(
+     segmentId,
+     seen,
+   );
+-  const latencyMs = nodeP99 + downstreamMs;
+-  const latencyP50Ms = nodeP50 + downstreamP50Ms;
++  const latency = withThreadWait(nodeP50 + downstreamP50Ms, nodeP99 + downstreamMs, threadWait);
++  const latencyMs = latency.p99Ms;
++  const latencyP50Ms = latency.p50Ms;
+ 
+   const residuals = children.map(({ edge, reach, edgeFailure }) => {
+     if (reach <= 0) return 0;
+@@ -768,7 +937,11 @@ function walkNode(
+ 
+   const walkResult: WalkResult = {
+     latencyMs,
+-    breakdown: { serviceMs: serviceP99, queueingMs: nodeP99 - serviceP99, downstreamMs },
++    breakdown: {
++      serviceMs: serviceP99,
++      queueingMs: latencyMs - serviceP99 - downstreamMs,
++      downstreamMs,
++    },
+     latencyP50Ms,
+     downstreamP50Ms,
+     failureRate,
+@@ -892,6 +1065,8 @@ export function resolveRoundFactsAfterChange(
+     if (terms) round.nodeTerms.set(nodeId, terms);
+     const poolWait = walked.poolWaits.get(nodeId);
+     if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
++    const threadWaitP99 = walked.threadWaitP99s.get(nodeId);
++    if (threadWaitP99 !== undefined) round.threadWaitP99s.set(nodeId, threadWaitP99);
+     segmentIds.forEach((segmentId) => {
+       const memoKey = `${nodeId} ${segmentId}`;
+       const result = walked.memo.get(memoKey);
 diff --git a/tests/pool-wait.test.ts b/tests/pool-wait.test.ts
 new file mode 100644
-index 00000000..310bffb6
+index 00000000..37fc4bf6
 --- /dev/null
 +++ b/tests/pool-wait.test.ts
-@@ -0,0 +1,72 @@
-+import { closedPoolRps, poolWaitBelowLimitMs } from "kzkt/simulation/solver/node";
+@@ -0,0 +1,82 @@
++import { closedPoolRps, poolWaitBelowLimit } from "kzkt/simulation/solver/node";
 +import { describe, expect, it } from "vitest";
 +
 +const THREADS = [1, 15, 128, 1024];
@@ -626,9 +766,9 @@ index 00000000..310bffb6
 +const limitRpsOf = ({ threads, servers, ownMs, callMs }: Pool): number =>
 +  closedPoolRps(threads, servers, ownMs, callMs);
 +
-+const waitsAt = (pool: Pool, sharesOfLimit: readonly number[]): number[] =>
++const poolWaitsAt = (pool: Pool, sharesOfLimit: readonly number[]) =>
 +  sharesOfLimit.map((share) =>
-+    poolWaitBelowLimitMs(
++    poolWaitBelowLimit(
 +      pool.threads,
 +      pool.servers,
 +      pool.ownMs,
@@ -638,7 +778,10 @@ index 00000000..310bffb6
 +    ),
 +  );
 +
-+describe("poolWaitBelowLimitMs", () => {
++const waitsAt = (pool: Pool, sharesOfLimit: readonly number[]): number[] =>
++  poolWaitsAt(pool, sharesOfLimit).map(({ waitMs }) => waitMs);
++
++describe("poolWaitBelowLimit", () => {
 +  it("is 0 at the limit of the pool and above it, with a queue and with none", () => {
 +    const waits = POOLS.flatMap((pool) => waitsAt(pool, SHARES_FROM_THE_LIMIT));
 +
@@ -661,5 +804,12 @@ index 00000000..310bffb6
 +    });
 +
 +    expect(falls).toEqual([]);
++  });
++
++  it("gives a chance of a wait for a thread from 0 to 1", () => {
++    const poolWaits = POOLS.flatMap((pool) => poolWaitsAt(pool, SHARES_BELOW_THE_LIMIT));
++
++    expect(poolWaits.filter(({ waitChance }) => !(waitChance >= 0 && waitChance <= 1))).toEqual([]);
++    expect(poolWaits.some(({ waitChance }) => waitChance > 0)).toBe(true);
 +  });
 +});

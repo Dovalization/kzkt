@@ -5,7 +5,10 @@
 //   KZKT_WAIT_FORM=ln2 pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/wait-form.ts [file]
 //
 // It needs `closed-network-prototype.patch`, `per-node-damping.patch` and `wait-form.patch`, in
-// that order. `KZKT_WAIT_FORM` is one of seven forms, and `mean` is the prototype:
+// that order. The prototype gives the p50 what `ln2` gives it, and the p99 what `larger` gives it
+// with the cap. `wait-form.patch` puts a switch on top of it. `KZKT_WAIT_FORM` is one of seven
+// forms, and with no form the switch gives `mean`. Without the patch, this file measures the
+// prototype, and its first line still says `mean`.
 //
 //   - `mean` adds the mean wait for a thread to the p50 and to the p99
 //   - `ln2` adds ln 2 of that mean to the p50, which is the median of an exponential wait
