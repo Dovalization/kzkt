@@ -2370,6 +2370,63 @@ for such a node. The patch applies on the prototype with the first patch, with
 So the candidate for the sign-off is the prototype with three patches. They are
 `full-pool-wait.patch`, `floor-callers-first.patch` and `full-pool-status.patch`.
 
+### A limit of the pool below the rate of the node
+
+The prototype gives the pool of a node a whole number of servers. The number is the rate of the
+node times the mean of its own work, and the prototype rounds it. A node with 1.37 servers then
+has a pool of 1 server. The limit of that pool is 73% of the rate that the node states.
+
+`low-rate-gateway.ts` shows the defect. A gateway calls an App Server. The mean of its own work
+is 6.9 ms, and its 4,096 threads never fill. So only its rate limits it.
+
+| Rate of the gateway | Servers | Limit of the pool on the candidate | Status on the candidate      | p50 there |
+| ------------------- | ------- | ---------------------------------- | ---------------------------- | --------- |
+| 100 rps             | 0.69    | 146 rps                            | `healthy` to 95% of the rate |           |
+| 200 rps             | 1.37    | 146 rps                            | `queueing` from 75%          | 2,470 ms  |
+| 350 rps             | 2.40    | 292 rps                            | `queueing` from 90%          | 1,261 ms  |
+| 500 rps             | 3.43    | 437 rps                            | `queueing` from 90%          | 846 ms    |
+| 1,000 rps           | 6.86    | 1,020 rps                          | `healthy` to 95% of the rate |           |
+
+The probe has eight levels, from 30% to 95% of the rate. `main` is `healthy` at each level. Its
+p50 of 36 ms at 75% of a rate of 200 rps shows no queue. The rounding came with
+`closed-network-prototype.patch`, so the prototype has the defect with each of its patches.
+
+No check of the prototype showed it. At its own rate, a component of the registry has 20 servers
+or more, or it states 1 server. The rounding then moves a limit by 1.2% at most. A rate that a
+user sets from a measurement can give a node 1 to 4 servers, and the defect is large there.
+
+`fractional-servers.patch` gives the pool the servers of the node with no rounding. With threads
+to spare, the limit of the pool is then the rate of the node. The patch applies on the prototype
+with the three other patches. It adds a test of the gateway at four rates, and that test fails
+at three of them with no patch.
+
+| Check, against the prototype with the three other patches                | Result                             |
+| ------------------------------------------------------------------------ | ---------------------------------- |
+| Lines of `low-rate-gateway.ts` that differ from `main`                   | 0 of 40, and 8 before              |
+| Figures of the sweep that move by more than 1%                           | 0 of 374,376                       |
+| The largest move of a figure of the sweep                                | 0.83%, in a p99                    |
+| Node-levels of the sweep where a status moves                            | 0                                  |
+| Solves of the sweep that do not settle                                   | 1, the same solve                  |
+| Served rates of the sweep that fall by more than 1% as the traffic rises | 168, the same                      |
+| Levels of `starter-levels.ts` that do not settle                         | 0 of 14,400                        |
+| Level where `retried-pool.ts` leaves the healthy state, with 3 attempts  | 95% of the limit, the same         |
+| Board rows of the error table with the figures of `main`                 | 30 of 39, and 21 before            |
+| The largest move of a figure of those rows                               | 1.0%, in the p50 of `control-2700` |
+| Tests of the suite that fail                                             | 12, and 15 before                  |
+
+The sweep has the offered rate, the served rate and the p99 of each node. Three of the 15 tests
+failed only because of the rounding. They are a test of the `ingest` starter, a test of a node
+that sheds, and the chain of the parity test at 1.5×. Each one holds a figure of `main`, and the
+patch gives that figure again.
+
+The event simulation rounds the servers in the same way. Its gateway serves 146 rps at a rate of
+200 rps, and it measures a queue from 73% of that rate. So it cannot check a node that has a few
+servers and a part of one. In the 31 designs of the error table, the rounding moves the rate of
+a service by 0.9% at most.
+
+So the candidate for the sign-off is the prototype with four patches. The fourth is
+`fractional-servers.patch`.
+
 ### What the repair of the storm found
 
 - **The first patch repairs a retried call into a pool at its limit.** It moves 4 solves of the
@@ -2422,6 +2479,12 @@ So the candidate for the sign-off is the prototype with three patches. They are
 - ~~**The status of a pool at its limit with no ceiling.**~~ `full-pool-status.patch` shows
   `queueing` at the 4 node-levels, as `main` does. The product owner decides if it lands with
   the prototype.
+- ~~**A limit of the pool below the rate of the node.**~~ `fractional-servers.patch` gives the
+  pool the servers of the node with no rounding. The product owner decides if it lands with the
+  prototype.
+- **The servers of the event simulation.** It gives each service a whole number of servers. A
+  node with a few servers and a part of one then has a different rate there. No row of the error
+  table has such a node.
 - ~~**A derived rate divides by the median.**~~ The rate takes the mean after the prototype
   lands. Item 34 of `MODEL.md` §8.
 - ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and

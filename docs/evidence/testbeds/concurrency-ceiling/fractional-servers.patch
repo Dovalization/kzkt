@@ -1,0 +1,74 @@
+diff --git a/packages/kzkt/src/simulation/solver/walk.ts b/packages/kzkt/src/simulation/solver/walk.ts
+index 09d4a7ea..3ba90628 100644
+--- a/packages/kzkt/src/simulation/solver/walk.ts
++++ b/packages/kzkt/src/simulation/solver/walk.ts
+@@ -588,7 +588,7 @@ const holdParts = (
+   const stationMs = ownMs * contendedShareOfMean(resolved);
+   const limitRps = closedPoolRps(
+     resolved.concurrency,
+-    Math.max(1, Math.round(resolved.parallelServers)),
++    Math.max(1, resolved.parallelServers),
+     stationMs,
+     Math.max(0, bareMs - stationMs),
+   );
+@@ -597,7 +597,7 @@ const holdParts = (
+     effectiveHoldMs: (resolved.concurrency / limitRps) * 1000,
+     station: {
+       threads: resolved.concurrency,
+-      servers: Math.max(1, Math.round(resolved.parallelServers)),
++      servers: Math.max(1, resolved.parallelServers),
+       stationMs,
+       callMs: Math.max(0, bareMs - stationMs),
+       ownMs,
+diff --git a/tests/pool-wait.test.ts b/tests/pool-wait.test.ts
+index e3d30ef2..89ba0603 100644
+--- a/tests/pool-wait.test.ts
++++ b/tests/pool-wait.test.ts
+@@ -233,3 +233,47 @@ describe("a node in a cycle of waits", () => {
+     expect(solvedNode(design, workload, "front", 2).status).toBe("queueing");
+   });
+ });
++
++describe("a node with threads to spare, whose rate gives it a part of a server", () => {
++  /** The work of the gateway has a mean of 6.9 ms, so these rates give it 0.7, 1.4, 2.4 and 3.4 servers. */
++  const RATES_RPS = [100, 200, 350, 500];
++
++  it.each(RATES_RPS)("is healthy at nine tenths of its rate of %d rps", (rateRps) => {
++    const design: Design = {
++      schema: "sdc/design@1",
++      title: "A gateway with a low rate",
++      nodes: [
++        { id: "client", component: "traffic.client", replicas: 1 },
++        {
++          id: "gateway",
++          component: "net.api_gateway",
++          replicas: 1,
++          params: { rpsPerReplica: rateRps },
++        },
++        { id: "api", component: "compute.app_server", replicas: 1 },
++      ],
++      edges: [
++        {
++          id: "client-gateway",
++          from: { node: "client" },
++          to: { node: "gateway" },
++          mode: "sync",
++          fanout: 1,
++        },
++        {
++          id: "gateway-api",
++          from: { node: "gateway" },
++          to: { node: "api" },
++          mode: "sync",
++          fanout: 1,
++        },
++      ],
++    };
++    const arrivalRps = rateRps * 0.9;
++
++    const gateway = solvedNode(design, oneSegmentOfReads(arrivalRps), "gateway", 1);
++
++    expect(gateway.status).toBe("healthy");
++    expect(gateway.servedRps).toBeGreaterThan(arrivalRps * 0.99);
++  });
++});
