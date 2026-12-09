@@ -2579,6 +2579,41 @@ before it went in: the spread of its four figures over five seeds, and the time 
   service time for a figure that is not measured, which `MODEL.md` §2.1 chooses. The two boards
   agree there, because the node has threads to spare. With 2 servers at 75%, the p50 is 31% high.
 
+### The retried tree in the event simulation
+
+`retried-tree.ts` in `docs/evidence/testbeds/concurrency-ceiling/` is the retried bench tree of
+13 nodes, at one eighth of the threads. Each call has a timeout of 200 ms and 3 attempts, and the
+calls of a node go in parallel. No node fails by itself. `n1` and `n2` are the same App Server
+with 64 threads, and their pools fill first. In the event simulation `n1` holds a thread for
+32.8 ms at a quiet load, so its pool has a limit of 1,953 rps.
+
+The table gives the rate that the root answers, in rps. The event simulation ran five seeds of
+300 s at each level. A second run of each seed stops the work of `n1` for 2 seconds.
+
+| Share of the limit | `main` | Candidate  | Event simulation | After the stall |
+| ------------------ | ------ | ---------- | ---------------- | --------------- |
+| 85%                | 1,660  | 1,660      | 1,661            | 0               |
+| 90%                | 1,758  | 1,758      | 1,758            | 0               |
+| 95%                | 1,855  | 1,855      | 1,853            | 0               |
+| 100%               | 1,953  | 1,953      | 0                | 0               |
+| 105%               | 2,050  | 2,050      | 0                | 0               |
+| 110% to 116%       | All    | 0, a storm | Not run          | Not run         |
+| 117% to 120%       | 2,267  | 0, a storm | Not run          | Not run         |
+
+- **The event simulation leaves the healthy state between 95% and 100% of the limit.** At 100%,
+  each call uses its 3 attempts and the root answers nothing, with no stall. Each seed of the
+  five gives the same result. In the chain of `retried-pool.ts`, the healthy state ended from 88%.
+- **The candidate reports the storm from 110%, and `main` does not report it.** `main` keeps the
+  root `queueing` at 2,267 rps from 117%. The product owner decided on 2026-12-09 that the board
+  reports the storm, so the candidate goes in that direction. The candidate with three patches
+  has the storm at the same level, so the last two patches do not make it.
+- **The two boards put the limit 16% too high.** They give `n1` a p50 of 24 ms against 31 ms in
+  the event simulation, so their hold of `n1` is too short. That is item 20 of `MODEL.md` §8. The
+  board waits on the slowest of three calls in parallel, and not on the longest. For that reason
+  the candidate reports the storm 10 points or more above the event simulation.
+- **After a stall of 2 seconds, the tree does not come back at 85%.** The board has no stall, so
+  it cannot show that. It is the second steady state of T7.
+
 ### What the repair of the storm found
 
 - **The first patch repairs a retried call into a pool at its limit.** It moves 4 solves of the
@@ -2638,8 +2673,9 @@ before it went in: the spread of its four figures over five seeds, and the time 
   rate that gives a whole number.
 - ~~**The wait of a full node with little room.**~~ `short-room-full-wait.patch` counts each place
   above the servers one time. The product owner decides if it lands with the prototype.
-- **The instrument that is approved and not built.** It is the testbed of the retried tree. The
-  two edits and the replicas are in the one-edit sweep, and the two rows are in the error table.
+- ~~**The instruments that are approved and not built.**~~ They are built. The one-edit sweep has
+  the two edits and the replicas, and the error table has the two rows. `retried-tree.ts` is the
+  testbed of the retried tree.
 - **The 48 solves of `feed.read-path` that do not settle.** They are on `main` and on the
   candidate, with `feed` or `authors` at a tenth of its rate, from 18×. The cause is not known.
 - **A CDN at the limit of its pool that reads `healthy` on `main`.** The candidate reads
