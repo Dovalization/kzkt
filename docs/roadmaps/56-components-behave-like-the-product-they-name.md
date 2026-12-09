@@ -1909,6 +1909,21 @@ With the variant, each step where a served rate falls on the prototype is a step
 on `main`. The product owner signed off the rule of item 30 on 2026-12-08. The variant changes
 that rule, so it is not in the patch of the prototype. The product owner decides.
 
+### The floor of the last half is on `main`
+
+The product owner signed off the variant on 2026-12-08, and it landed that day. The floor of a
+scaler is the most replicas that it has in the last half of the pass that oscillates. A scaler
+that does not rise and fall in that half gets no floor.
+
+On `main` the change is the mailer of `checkout.fan-out`, with the ledger at 2, 4, 8 or 16 times
+its replicas. With the ledger at 4 replicas at 15×, the fleet of the mailer goes 18, 3, 5, 7, 8,
+7, 7 and then stays on 6. Its load asks for 6. The floor of the first rounds gave it 7 or 8
+replicas, and the count changed with the level. It now has 6 replicas in each of the 160 solves.
+A test in `tests/solve.test.ts` holds that solve, and it fails on the rule as it landed.
+
+`scale-floor-last-half.patch` stays beside the testbeds as the record of the change. The patches
+of the prototype are diffs against `main` with the floor.
+
 ### A wait that falls on a node with no ceiling
 
 Two kinds of node can have no ceiling, on `main` and on the prototype. One is a node whose rate
@@ -1995,8 +2010,8 @@ observation. The product owner decides if a derived rate takes the mean.
   and its cause is not known.
 - **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
   the harness. The served rate that falls in two edits of the sweep is repaired. The second state
-  of the third edit comes from item 30 of `MODEL.md` §8, and a variant of its rule waits for the
-  product owner. The ceiling of the root of a retried tree has no check.
+  of the third edit came from item 30 of `MODEL.md` §8, and the floor of the last half is on
+  `main`. The ceiling of the root of a retried tree has no check.
 - **A derived rate divides by the median.** It is on `main`. A store with a wide measured pair is
   `queueing` from 55% of its rate, where its latency does not change. The product owner decides.
 - **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
