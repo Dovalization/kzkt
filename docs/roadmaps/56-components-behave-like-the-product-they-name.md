@@ -1861,6 +1861,54 @@ that move. On the prototype `n1` has a wait of 104 ms in its p99 in the tree of 
 in the tree of 251. The same component beside it has 0.1 ms, and `main` gives `n1` none. No row
 of the event simulation has a retried tree.
 
+### The second state comes from an early round of the pass
+
+The third edit has its cause in item 30 of `MODEL.md` §8, which is on `main`. A solve that ends
+`oscillating` solves once more, with a floor on each scaler that rose and then fell. The floor is
+the most replicas of that scaler from its first rise.
+
+In the third edit, the fleet of `orders` goes between 8 and 9 replicas for the full first pass.
+The table gives its replicas in each round of that pass on the prototype.
+
+| Level  | Replicas of `orders`, round by round            | Floor |
+| ------ | ----------------------------------------------- | ----- |
+| 17×    | 10, 7, 8, 9, 9, 9, 9, 8, 8, 9, and then 8 or 9  | 9     |
+| 17.25× | 10, 7, 9, 10, 9, 8, 8, 9, 9, 9, and then 8 or 9 | 10    |
+
+At 17.25×, round 4 has 10 replicas, one time. The rule reads that round as the step, and the
+second pass keeps 10 replicas. That is the second state, and it occurs from 17.2× to 17.5×. On
+`main` the first pass has 9 replicas at most at those levels, so `main` gives a floor of 9.
+
+So the second state does not come from the limit of a pool. The early rounds of a pass are the
+solve on its way to the step. A change to the solver changes those rounds, and the rule of
+item 30 can then give a different floor.
+
+A variant of the rule reads the floor from the last half of the first pass.
+`docs/evidence/testbeds/model-trust/scale-floor-last-half.patch` holds it, and it applies to
+`main` and to the prototype. `scaler-chain-sweep.ts` in that folder solves the chain of item 30
+from 0.3× to 4× in steps of 0.001, at three timeouts.
+
+| Check of the variant                                | `main`        | The prototype                      |
+| --------------------------------------------------- | ------------- | ---------------------------------- |
+| Solves of the sweep that move                       | 160 of 18,144 | 28 of 18,144                       |
+| Largest move of a figure in those solves            | 0.37%         | 12% in 2 solves, 0.03% in the rest |
+| Solves of the sweep where a status or outcome moves | 0             | 0                                  |
+| Steps of the sweep where a served rate falls        | 169 to 169    | 175 to 169                         |
+| Figures of the sign-off harness that move           | 0             | 0                                  |
+| Values of the same-figures snapshot that differ     | 0             | not run                            |
+| Output of `autoscale-step.ts`                       | the same      | not run                            |
+| Solves of `scaler-chain-sweep.ts` that differ       | 0 of 11,103   | 0 of 11,103                        |
+| Tests of the suite that fail                        | 0             | 15, which are the same 15          |
+
+On `main` the 160 solves are four edits of `checkout.fan-out`, from 14.25×. In each of them the
+p99 of the mailer is 220.8 ms, where it was 220.0 ms or 220.1 ms before. On the prototype, 2 of
+the 28 solves are the second state, and they go back to the state of the levels around them. The
+other 26 move the p99 of the mailer by 0.03%.
+
+With the variant, each step where a served rate falls on the prototype is a step where it falls
+on `main`. The product owner signed off the rule of item 30 on 2026-12-08. The variant changes
+that rule, so it is not in the patch of the prototype. The product owner decides.
+
 ### What is still open
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
@@ -1878,8 +1926,9 @@ of the event simulation has a retried tree.
 - **The solve of the sweep that ends `unfinished`.** It has the ledger at 16 replicas at 4.25×,
   and its cause is not known.
 - **The sign-off of the prototype.** It takes the sweep and `starter-levels.ts` too, and not only
-  the harness. The served rate that falls in two edits of the sweep is repaired. The second state of the third
-  edit has no check, and the ceiling of the root of a retried tree has none.
+  the harness. The served rate that falls in two edits of the sweep is repaired. The second state
+  of the third edit comes from item 30 of `MODEL.md` §8, and a variant of its rule waits for the
+  product owner. The ceiling of the root of a retried tree has no check.
 - **The cap of 1,024 threads.** The wait that it leaves out is measured. `MODEL.md` gets the
   figures when the prototype lands. The product owner decides if the cap stays.
 - ~~**The loops of the prototype.**~~ They have the form that the lint accepts.

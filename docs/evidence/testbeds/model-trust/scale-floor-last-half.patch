@@ -1,0 +1,14 @@
+diff --git a/packages/kzkt/src/simulation/solver/graph.ts b/packages/kzkt/src/simulation/solver/graph.ts
+index 240c1805..eb8c162d 100644
+--- a/packages/kzkt/src/simulation/solver/graph.ts
++++ b/packages/kzkt/src/simulation/solver/graph.ts
+@@ -283,7 +283,8 @@ const replicasAt = (
+ const straddledFloors = (history: readonly ReadonlyMap<string, number>[]): Map<string, number> =>
+   new Map(
+     [...(history[0]?.keys() ?? [])].flatMap((nodeId) => {
+-      const counts = history.map((replicas) => replicas.get(nodeId) ?? 0);
++      const lastHalf = history.slice(Math.floor(history.length / 2));
++      const counts = lastHalf.map((replicas) => replicas.get(nodeId) ?? 0);
+       const firstRise = counts.findIndex(
+         (count, round) => round > 0 && count > (counts[round - 1] ?? count),
+       );
