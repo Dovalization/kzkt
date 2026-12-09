@@ -2204,6 +2204,11 @@ The next table gives the instruments, against the prototype with no patch.
 | Solves of `scaler-chain-sweep.ts` that differ        | 0 of 11,103                  |
 | Tests of the suite that fail                         | 16, which are the same 16    |
 
+The 4 solves are the gateway of two edits of `checkout.fan-out`, at the two levels below its
+ceiling. There the patch gives the gateway the wait of its full queue. The status rule of the
+prototype shows `healthy` there, because no ceiling binds, and `main` shows `queueing`. So the
+wait and the status of the gateway do not agree at those levels.
+
 The patch does not change a node at its rate. With the word `rate`, `retried-pool.ts` gives the
 same lines on the prototype and with the patch.
 
@@ -2393,6 +2398,9 @@ differ. No node-rung of the harness moves, and each test of the suite passes.
   prototype. The product owner decides if it lands with the prototype.
 - **The replicas in the one-edit sweep.** The sweep does not record them, so a floor that moves
   no rate does not show in it.
+- **The status of a pool at its limit with no ceiling.** With the first patch, such a node has
+  the wait of its full queue and the status `healthy`. The sweep has 4 such node-levels, and
+  `main` shows `queueing` at each one.
 - ~~**A derived rate divides by the median.**~~ The rate takes the mean after the prototype
   lands. Item 34 of `MODEL.md` §8.
 - ~~**The cap of 1,024 threads.**~~ It stays. The wait that it leaves out is measured, and
