@@ -8,7 +8,7 @@ The first outside research this project has commissioned on the solver. A dossie
 from `docs/reference/MODEL.md`, the audit and the queueing note — the product constraints, the maths with
 formulas, the declared limitations, the known defects, and the in-house measurements — and put to
 a research agent with fifteen ranked questions. The report is
-`compass_artifact_wf-36a92f12…_text_markdown.md`, kept beside this note.
+`literature-assessment-report.md`, kept beside this note.
 
 **The headline is that nothing in §5 of the dossier was contradicted.** Every in-house
 measurement the agent was asked to attack came back corroborated: the variability term, the
