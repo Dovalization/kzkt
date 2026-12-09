@@ -130,7 +130,7 @@ provider's profile whether or not an adapter exists. `read:user user:email` is r
 name, email and image arrive exactly as before.
 
 **Verified rather than assumed**: signed out and in with the adapter removed, and the account
-menu reads `Guilherme Doval / email` with the avatar rendered. The commit
+menu reads `Guilherme Doval / <email>` with the avatar rendered. The commit
 author never went through Postgres at all.
 
 ### Step 2 — the adapter goes, and dev sign-in stops needing a database — **done**
