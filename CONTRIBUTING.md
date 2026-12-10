@@ -5,11 +5,14 @@ closed with a link to this file. Open an issue instead, and the change can come 
 
 ## Issues
 
-Two templates cover most issues:
+Three templates cover most issues:
 
 - **A defect.** Something in the app or the CLI does not work as its text says.
 - **A figure that disagrees with a measurement.** "I measured X, and KZKT says Y." These are the
   most useful issues of all. The solver is only as good as the measurements that check it.
+- **An idea.** A feature, an improvement, or something that KZKT can do better. Tell us what
+  you tried to do and what stopped you. A problem is more useful than a solution, because it
+  can have more than one answer.
 
 Open an issue first, before any work, for a change to:
 

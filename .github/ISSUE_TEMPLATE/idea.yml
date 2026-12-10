@@ -1,0 +1,28 @@
+name: An idea
+description: A feature, an improvement, or something that KZKT can do better.
+labels: [idea]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you tried to do
+      description: The task, and the system you did it for. For example, find how many replicas a service needs before a sale.
+    validations:
+      required: true
+  - type: textarea
+    id: obstacle
+    attributes:
+      label: What stopped you
+      description: What KZKT did not do, or did in a way that did not help.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What you suggest
+      description: A change that would help, if you have one. This is optional. The problem is the most useful part.
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The app (which page), the CLI (which command), or the file format.
