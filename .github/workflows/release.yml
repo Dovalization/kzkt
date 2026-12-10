@@ -1,0 +1,71 @@
+# The CLI as a file a stranger can install: on a version tag, build the
+# package, pack it, install the tarball where no workspace can help it, and
+# attach it to a GitHub Release.
+#
+# `pnpm pack`, not `npm pack`: the manifest's `exports` name the TypeScript
+# source the app reads through the workspace, and only pnpm applies
+# `publishConfig`, which points them at `dist/`. An `npm pack` tarball runs the
+# CLI and fails `import "kzkt"`.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # To create the release and upload its asset, and nothing more.
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The tag, the manifest and the version the CLI prints are three places
+      # that say one number. A release where they disagree is a bug report
+      # that names the wrong version.
+      - name: The tag names the package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest="$(node -p 'require("./packages/kzkt/package.json").version')"
+          printed="$(pnpm --silent kzkt version | head -1 | cut -d' ' -f2)"
+          echo "tag $tag, package.json $manifest, kzkt version $printed"
+          test "$tag" = "$manifest" && test "$tag" = "$printed"
+
+      - run: pnpm build:package
+
+      - name: Pack
+        working-directory: packages/kzkt
+        run: pnpm pack --pack-destination "$RUNNER_TEMP"
+
+      # Installed outside the checkout, so nothing resolves through the
+      # workspace: what runs here is what a user's `npm install` gets.
+      - name: Install the tarball and run it
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir probe && cd probe
+          echo '{"name":"probe","private":true,"type":"module"}' > package.json
+          npm install --no-audit --no-fund "$RUNNER_TEMP"/kzkt-*.tgz
+          cp "$GITHUB_WORKSPACE"/kzkt/checkout.design.yaml .
+          npx --no-install kzkt version
+          npx --no-install kzkt check checkout.design.yaml --format human
+          node -e 'import("kzkt").then((engine) => console.log(Object.keys(engine).length, "exports"))'
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/kzkt-*.tgz \
+            --title "kzkt ${GITHUB_REF_NAME#v}" \
+            --notes "Install: npm install https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/kzkt-${GITHUB_REF_NAME#v}.tgz — what changed is in packages/kzkt/CHANGELOG.md."
