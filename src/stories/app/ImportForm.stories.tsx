@@ -23,8 +23,11 @@ const meta = {
   component: ImportForm,
   tags: ["autodocs"],
   args: {
-    workspaceId: "story-import",
-    author: { name: "Ada Lovelace", email: "ada@example.com" },
+    home: {
+      kind: "workspace",
+      workspaceId: "story-import",
+      author: { name: "Ada Lovelace", email: "ada@example.com" },
+    },
   },
   decorators: [
     (Story) => (
@@ -195,7 +198,13 @@ export const PartiallyMapped: Story = {
  * arrives somewhere.
  */
 export const Opens: Story = {
-  args: { workspaceId: "story-import-opens" },
+  args: {
+    home: {
+      kind: "workspace",
+      workspaceId: "story-import-opens",
+      author: { name: "Ada Lovelace", email: "ada@example.com" },
+    },
+  },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("textbox"));
     await userEvent.paste(MANIFESTS);

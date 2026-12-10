@@ -2,9 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ImportForm } from "@/components/designs/import-form";
+import { ImportForm, type ImportHome } from "@/components/designs/import-form";
+import { titleFromName } from "@/design/design-name";
+import { listUnsavedDesigns, writeUnsavedDesign } from "@/design/storage/unsaved";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -21,6 +23,11 @@ vi.mock("@/workspace/storage/scratch", () => ({ createScratchDesignFrom }));
 
 /** Whose commit the created repository carries — this form makes one now. */
 const AUTHOR = { name: "Ada", email: "ada@example.test" };
+const WORKSPACE_HOME: ImportHome = {
+  kind: "workspace",
+  workspaceId: "test-workspace",
+  author: AUTHOR,
+};
 
 /**
  * The source picker, Phase 10 step 4. `importManifests` and
@@ -98,7 +105,7 @@ const TRACE_WITH_A_WAIT = JSON.stringify({
 
 describe("ImportForm", () => {
   it("defaults to Kubernetes", () => {
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     expect(screen.getByRole("radio", { name: "Kubernetes" })).toHaveAttribute(
       "aria-checked",
@@ -108,7 +115,7 @@ describe("ImportForm", () => {
   });
 
   it("switches the label and placeholder when OpenTelemetry is selected", async () => {
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await userEvent.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
 
@@ -124,7 +131,7 @@ describe("ImportForm", () => {
   });
 
   it("clears whatever was typed when the source changes, rather than carrying it over", async () => {
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await userEvent.type(textbox(), "kind: Deployment");
     expect(textbox()).toHaveValue("kind: Deployment");
@@ -135,7 +142,7 @@ describe("ImportForm", () => {
   });
 
   it("does nothing when the already-selected source is clicked again", async () => {
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await userEvent.type(textbox(), "kind: Deployment");
     await userEvent.click(screen.getByRole("radio", { name: "Kubernetes" }));
@@ -146,7 +153,7 @@ describe("ImportForm", () => {
   });
 
   it("shows nothing to open until the input parses into something", () => {
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     // There is no Preview button to disable any more — the form reads the box
     // as it settles. An empty box has produced no read, so the only evidence
@@ -181,7 +188,7 @@ describe("ImportForm", () => {
 
   it("says so when a settled input reads into nothing", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste("kind: Deployment\n  this is not");
@@ -194,7 +201,7 @@ describe("ImportForm", () => {
 
   it("says how many values a manifest import assumed, by what each one is (ADR-040)", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
@@ -209,7 +216,7 @@ describe("ImportForm", () => {
 
   it("lists each object that the import did not place, under the reason (A51)", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(
@@ -231,9 +238,26 @@ describe("ImportForm", () => {
     expect(daemonSets).toHaveTextContent("DaemonSet/otel-collector");
   });
 
+  it("draws a name for a manifest set in a visitor's tab, and titles it by the name", async () => {
+    window.sessionStorage.clear();
+    const user = userEvent.setup();
+    render(<ImportForm home={{ kind: "unsaved" }} />);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.paste(GUESSED_MANIFESTS);
+    await user.click(await screen.findByRole("button", { name: /save and open/i }));
+
+    await waitFor(() => {
+      expect(listUnsavedDesigns(window.sessionStorage)).toHaveLength(1);
+    });
+    const [kept] = listUnsavedDesigns(window.sessionStorage);
+    expect(kept?.name).toMatch(/^[a-z]+-[a-z]+$/);
+    expect(kept?.title).toBe(titleFromName(kept?.name ?? ""));
+  });
+
   it("says nothing about objects left out when the import placed each one", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
@@ -244,7 +268,7 @@ describe("ImportForm", () => {
 
   it("says why a service of a trace has no measured service time (A56)", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
@@ -259,7 +283,7 @@ describe("ImportForm", () => {
 
   it("names the operation that sets the p99 of a service of a trace (A56)", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
@@ -272,7 +296,7 @@ describe("ImportForm", () => {
 
   it("states the rate that the spans show, with the count and the time under it (A59)", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
@@ -286,7 +310,7 @@ describe("ImportForm", () => {
 
   it("saves the rate of a trace as measured, and not the default rate (A59)", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("radio", { name: "OpenTelemetry trace" }));
     await user.click(screen.getByRole("textbox"));
@@ -304,7 +328,7 @@ describe("ImportForm", () => {
 
   it("says nothing about a measured rate for a manifest, which states none", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
@@ -315,7 +339,7 @@ describe("ImportForm", () => {
 
   it("saves the rate that the manifest import assumed, with its mark (A50)", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
@@ -331,7 +355,7 @@ describe("ImportForm", () => {
 
   it("keeps quiet about an empty box, which nobody has failed at yet", async () => {
     const user = userEvent.setup();
-    render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+    render(<ImportForm home={WORKSPACE_HOME} />);
 
     // Typed and then cleared: the read that found nothing belongs to text that
     // is no longer there, so it stops being shown along with the preview.
@@ -369,14 +393,64 @@ describe("ImportForm", () => {
     };
     const checkoutText = toDesignText(toDesignDocument(checkout, peak));
 
-    const pasteDesignFile = async (text: string) => {
+    const pasteDesignFile = async (text: string, home: ImportHome = WORKSPACE_HOME) => {
       const user = userEvent.setup();
-      render(<ImportForm workspaceId="test-workspace" author={AUTHOR} />);
+      render(<ImportForm home={home} />);
       await user.click(screen.getByRole("radio", { name: "Design file" }));
       await user.click(screen.getByRole("textbox", { name: /design file/i }));
       await user.paste(text);
       return user;
     };
+
+    describe("for a visitor", () => {
+      beforeEach(() => {
+        window.sessionStorage.clear();
+        createScratchDesignFrom.mockClear();
+      });
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it("is kept in the tab under its own title, and no workspace is written", async () => {
+        const user = await pasteDesignFile(checkoutText, { kind: "unsaved" });
+        await user.click(await screen.findByRole("button", { name: /save and open/i }));
+
+        await waitFor(() => {
+          expect(listUnsavedDesigns(window.sessionStorage)).toEqual([
+            { name: "checkout", title: "Checkout" },
+          ]);
+        });
+        expect(createScratchDesignFrom).not.toHaveBeenCalled();
+      });
+
+      it("takes a number when the tab already has a design of that name", async () => {
+        writeUnsavedDesign(window.sessionStorage, "checkout", { design: checkout, workload: peak });
+        const user = await pasteDesignFile(checkoutText, { kind: "unsaved" });
+        await user.click(await screen.findByRole("button", { name: /save and open/i }));
+
+        await waitFor(() => {
+          expect(listUnsavedDesigns(window.sessionStorage)).toContainEqual({
+            name: "checkout-2",
+            title: "Checkout 2",
+          });
+        });
+      });
+
+      it("says in the form that a full tab refused it, and stays on the form", async () => {
+        const user = await pasteDesignFile(checkoutText, { kind: "unsaved" });
+        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+          throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+        });
+        await user.click(await screen.findByRole("button", { name: /save and open/i }));
+
+        expect(
+          await screen.findByText(
+            "This tab has no room left to keep the design. Download it to keep a copy.",
+          ),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /save and open/i })).toBeInTheDocument();
+      });
+    });
 
     it("previews the services in it", async () => {
       await pasteDesignFile(checkoutText);

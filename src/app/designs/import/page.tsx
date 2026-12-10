@@ -1,8 +1,6 @@
-import { redirect } from "next/navigation";
-
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { ImportForm } from "@/components/designs/import-form";
+import { ImportForm, type ImportHome } from "@/components/designs/import-form";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { currentUser } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
@@ -21,17 +19,17 @@ export const metadata: Metadata = {
  * questions and this page doesn't pick a favorite: Kubernetes says what's
  * deployed, a trace says what's actually calling what right now.
  *
- * `proxy.ts` requires a session for this route like every other non-exempt
- * one (Phase 9) — so the session is resolved here rather than
- * gated on, because `ImportForm` writes a repository in this browser now and
- * needs to know whose workspace and who authored the commit. There used to be
- * a signed-out branch that replaced the local draft instead; there is no local
- * draft left to replace.
+ * Open with no account (ADR-046). The session decides only where the import goes: an account's
+ * workspace, with its author for the first commit, or a visitor's tab.
  */
 export default async function ImportPage() {
   const user = await currentUser();
-  if (!user?.id) redirect("/sign-in");
-  const author = toCommitAuthor(user);
+  const home: ImportHome = user?.id
+    ? { kind: "workspace", workspaceId: user.id, author: toCommitAuthor(user) }
+    : { kind: "unsaved" };
+  const back = user?.id
+    ? { href: sceneHref.designs(), label: "All designs" }
+    : { href: sceneHref.menu(), label: "Home" };
 
   /*
    * `PageShell` like every other route, which it was not until 2026-09-04.
@@ -48,13 +46,13 @@ export default async function ImportPage() {
   return (
     <PageShell account={<AccountPanel />}>
       <PageHeading
-        back={{ href: sceneHref.designs(), label: "All designs" }}
+        back={back}
         title="Import"
         lede="Start from a Kubernetes manifest set, an OpenTelemetry trace export or a design file instead of an empty canvas."
       />
 
       <div className="max-w-2xl">
-        <ImportForm workspaceId={user.id} author={author} />
+        <ImportForm home={home} />
       </div>
     </PageShell>
   );

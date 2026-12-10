@@ -1411,12 +1411,8 @@
     "src/components/designs/save-as-file.ts": {
       "saveAsFile": 1
     },
-    "src/components/designs/start-design.tsx": {
-      "takenNames": 1
-    },
     "src/components/designs/starting-design.ts": {
       "newId": 1,
-      "random": 1,
       "startingDesign": 1
     },
     "src/components/designs/unsaved-design-list.tsx": {

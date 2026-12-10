@@ -7,11 +7,11 @@ import { useRouter } from "next/navigation";
 import { sceneHref } from "@/app/scenes";
 import { scenarios } from "@/components/canvas/registry";
 import { BoardSkeleton } from "@/components/ui/skeletons";
-import { listUnsavedDesigns, writeUnsavedDesign } from "@/design/storage/unsaved";
+import { writeUnsavedDesign } from "@/design/storage/unsaved";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
-import { readRepositories } from "@/workspace/storage/workspace";
 
 import { startingDesign } from "./starting-design";
+import { readTakenNames } from "./taken-names";
 
 import type { CommitAuthor } from "@/workspace/storage/history";
 
@@ -21,15 +21,6 @@ interface StartDesignProps {
   /** Absent for a visitor, whose design the tab keeps. */
   workspace: { workspaceId: string; author: CommitAuthor } | undefined;
 }
-
-const takenNames = async (workspace: StartDesignProps["workspace"]): Promise<Set<string>> => {
-  const inTab = listUnsavedDesigns(window.sessionStorage).map(({ name }) => name);
-  const inWorkspace =
-    workspace === undefined
-      ? []
-      : (await readRepositories(workspace.workspaceId)).flatMap(({ designs }) => designs);
-  return new Set([...inTab, ...inWorkspace]);
-};
 
 /** Makes a design, then replaces this address with the design's, so Back skips this page. */
 export function StartDesign({ starterId, workspace }: StartDesignProps) {
@@ -43,11 +34,11 @@ export function StartDesign({ starterId, workspace }: StartDesignProps) {
     hasStarted.current = true;
 
     const start = async (): Promise<string> => {
-      const taken = await takenNames(workspace);
+      const taken = await readTakenNames(workspace?.workspaceId);
       const starting = startingDesign({
         starter: starterId === undefined ? undefined : scenarios.get(starterId),
         isTaken: (name) => taken.has(name),
-        random: Math.random,
+        drawRandom: Math.random,
         newId: () => crypto.randomUUID(),
       });
 

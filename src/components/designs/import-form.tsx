@@ -13,8 +13,12 @@ import { layeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { writeUnsavedDesign } from "@/design/storage/unsaved";
 import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
+
+import { buildImportedDesign } from "./starting-design";
+import { readTakenNames } from "./taken-names";
 
 import type { Design } from "kzkt/design/design";
 import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
@@ -206,17 +210,18 @@ const ARROW_STEP: Record<string, number> = {
  *
  * Two steps rather than one, still: confirming a preview that turned out
  * wrong is one extra click, cheaper than fixing an import already saved.
- * There used to be a second reason — confirming replaced the local draft
- * when signed out, and a wrong paste silently overwriting the one thing a
- * signed-out session had was worse than the click. `/import` requires a
- * session now (Phase 9), so that branch is gone; the click
- * stayed because the first reason was never about auth.
  */
 interface ImportFormProps {
-  workspaceId: string;
-  /** Who the first commit says wrote it — see `NewDesign`. */
-  author: { name: string; email: string };
+  home: ImportHome;
 }
+
+/**
+ * Where a confirmed import goes: a workspace, with who its first commit says wrote it (see
+ * `NewDesign`), or a visitor's tab (ADR-046).
+ */
+export type ImportHome =
+  | { kind: "workspace"; workspaceId: string; author: { name: string; email: string } }
+  | { kind: "unsaved" };
 
 /**
  * How long the input has to settle before it is read.
@@ -228,7 +233,7 @@ interface ImportFormProps {
  */
 const PREVIEW_DEBOUNCE_MS = 300;
 
-export function ImportForm({ workspaceId, author }: ImportFormProps) {
+export function ImportForm({ home }: ImportFormProps) {
   const router = useRouter();
   const [source, setSource] = useState<ImportSource>("kubernetes");
   const [manifestText, setManifestText] = useState("");
@@ -352,10 +357,29 @@ export function ImportForm({ workspaceId, author }: ImportFormProps) {
       const workload = preview.workload ?? createDefaultWorkload(entryNodeId);
 
       try {
-        const created = await createScratchDesignFrom(workspaceId, {
+        const workspaceId = home.kind === "workspace" ? home.workspaceId : undefined;
+        const taken = await readTakenNames(workspaceId);
+        const { name, design } = buildImportedDesign({
           design: preview.design,
+          hasOwnTitle: source === "design",
+          isTaken: (candidate) => taken.has(candidate),
+          drawRandom: Math.random,
+        });
+
+        if (home.kind === "unsaved") {
+          const saved = writeUnsavedDesign(window.sessionStorage, name, { design, workload });
+          if (!saved.success) {
+            setError(saved.message);
+            return;
+          }
+          router.push(sceneHref.unsavedDesign(name));
+          return;
+        }
+
+        const created = await createScratchDesignFrom(home.workspaceId, {
+          design,
           workload,
-          author,
+          author: home.author,
           id: () => crypto.randomUUID(),
         });
         router.push(sceneHref.localDesign(created.repositoryId, created.design));

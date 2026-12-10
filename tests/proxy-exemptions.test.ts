@@ -30,6 +30,7 @@ describe("isExemptRoute", () => {
 
   it.each([
     "/designs/new",
+    "/designs/import",
     "/designs/unsaved",
     "/designs/unsaved/brave-otter",
     "/designs/unsaved/a1-b2-3",
@@ -40,7 +41,7 @@ describe("isExemptRoute", () => {
   it.each([
     "/designs",
     "/designs/local/x/y",
-    "/designs/import",
+    "/designs/import/x",
     "/designs/new/x",
     "/designs/newx",
     "/designs/unsaved/",

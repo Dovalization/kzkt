@@ -1,7 +1,8 @@
+import { createStarterDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { startingDesign } from "@/components/designs/starting-design";
+import { buildImportedDesign, startingDesign } from "@/components/designs/starting-design";
 import { toFileName } from "@/git-provider/design-path";
 
 const starter = loadScenarioRegistry().get("checkout.fan-out");
@@ -20,7 +21,7 @@ describe("a blank design", () => {
     const started = startingDesign({
       starter: undefined,
       isTaken: () => false,
-      random: () => 0,
+      drawRandom: () => 0,
       newId: ids(),
     });
 
@@ -37,7 +38,7 @@ describe("a design from a starter", () => {
     const started = startingDesign({
       starter,
       isTaken: () => false,
-      random: () => 0,
+      drawRandom: () => 0,
       newId: ids(),
     });
 
@@ -51,12 +52,54 @@ describe("a design from a starter", () => {
     const started = startingDesign({
       starter,
       isTaken: (name) => name === slug,
-      random: () => 0,
+      drawRandom: () => 0,
       newId: ids(),
     });
 
     expect(started.name).toBe(`${slug}-2`);
     expect(started.design.title).toBe(`${starter.title} 2`);
     expect(toFileName(started.design.title)).toBe(started.name);
+  });
+});
+
+describe("an imported design", () => {
+  const imported = { ...createStarterDesign(starter), title: "Checkout" };
+
+  it("keeps a design file's title, and is named by its slug", () => {
+    const named = buildImportedDesign({
+      design: imported,
+      hasOwnTitle: true,
+      isTaken: () => false,
+      drawRandom: () => 0,
+    });
+
+    expect(named).toMatchObject({ name: "checkout", design: { title: "Checkout" } });
+  });
+
+  it("numbers a design file's name and title on a clash", () => {
+    const named = buildImportedDesign({
+      design: imported,
+      hasOwnTitle: true,
+      isTaken: (name) => name === "checkout",
+      drawRandom: () => 0,
+    });
+
+    expect(named).toMatchObject({ name: "checkout-2", design: { title: "Checkout 2" } });
+  });
+
+  it.each([
+    ["a manifest set", { ...imported, title: "Imported design" }, false],
+    ["a design file with no title", { ...imported, title: "  " }, true],
+  ])("draws a name for %s, and is titled by it", (_, design, hasOwnTitle) => {
+    const named = buildImportedDesign({
+      design,
+      hasOwnTitle,
+      isTaken: () => false,
+      drawRandom: () => 0,
+    });
+
+    expect(named.name).toMatch(/^[a-z]+-[a-z]+$/);
+    expect(toFileName(named.design.title)).toBe(named.name);
+    expect(named.design.nodes).toBe(design.nodes);
   });
 });

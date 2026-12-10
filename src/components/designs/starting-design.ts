@@ -18,7 +18,7 @@ interface StartingDesignInput {
   /** Absent for a blank design. */
   starter: Scenario | undefined;
   isTaken: (name: string) => boolean;
-  random: () => number;
+  drawRandom: () => number;
   newId: () => string;
 }
 
@@ -30,18 +30,51 @@ interface StartingDesignInput {
 export const startingDesign = ({
   starter,
   isTaken,
-  random,
+  drawRandom,
   newId,
 }: StartingDesignInput): StartingDesign => {
   if (starter === undefined) {
-    const name = drawDesignName(random, isTaken);
+    const name = drawDesignName(drawRandom, isTaken);
     const design = createSeedDesign(newId, titleFromName(name));
     return { name, design, workload: createDefaultWorkload(design.nodes[0]?.id ?? "any") };
   }
 
-  const slug = toFileName(starter.title);
+  const { name, title } = buildNameFromTitle(starter.title, isTaken);
+  return { name, design: { ...createStarterDesign(starter), title }, workload: starter.workload };
+};
+
+/** The slug of a title, numbered on a clash, and the title numbered the same way. */
+const buildNameFromTitle = (
+  title: string,
+  isTaken: (name: string) => boolean,
+): { name: string; title: string } => {
+  const slug = toFileName(title);
   const name = freeName(slug, isTaken);
   const number = name.slice(slug.length + 1);
-  const title = number === "" ? starter.title : `${starter.title} ${number}`;
-  return { name, design: { ...createStarterDesign(starter), title }, workload: starter.workload };
+  return { name, title: number === "" ? title : `${title} ${number}` };
+};
+
+interface ImportedDesignInput {
+  design: Design;
+  /** A design file brings its own title. Manifests and traces bring a generic one. */
+  hasOwnTitle: boolean;
+  isTaken: (name: string) => boolean;
+  drawRandom: () => number;
+}
+
+/** A name for an imported design, and its design titled to match. */
+export const buildImportedDesign = ({
+  design,
+  hasOwnTitle,
+  isTaken,
+  drawRandom,
+}: ImportedDesignInput): { name: string; design: Design } => {
+  const ownTitle = design.title.trim();
+  if (hasOwnTitle && ownTitle !== "") {
+    const { name, title } = buildNameFromTitle(ownTitle, isTaken);
+    return { name, design: { ...design, title } };
+  }
+
+  const name = drawDesignName(drawRandom, isTaken);
+  return { name, design: { ...design, title: titleFromName(name) } };
 };
