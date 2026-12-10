@@ -44,12 +44,19 @@ export function UnsavedDesign({ name, account }: UnsavedDesignProps) {
       read.kind === "missing"
         ? "A design with no account lives in the tab that made it, until that tab closes."
         : read.reason;
+    const wayBack =
+      read.kind === "missing"
+        ? "A new tab starts with nothing. Go back to the tab where you made it."
+        : undefined;
     const newDesignHref = sceneHref.newDesign();
 
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
         <p className="text-base">{message}</p>
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{detail}</p>
+        {wayBack && (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{wayBack}</p>
+        )}
         <Link href={newDesignHref} className="text-sm underline underline-offset-4">
           Start a new design
         </Link>

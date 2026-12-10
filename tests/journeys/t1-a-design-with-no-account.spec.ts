@@ -72,6 +72,9 @@ test.describe("a visitor", () => {
     await expect(
       other.getByText("This design is kept in another tab, and it is not saved."),
     ).toBeVisible();
+    await expect(
+      other.getByText("A new tab starts with nothing. Go back to the tab where you made it."),
+    ).toBeVisible();
     await other.close();
   });
 
