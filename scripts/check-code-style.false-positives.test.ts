@@ -21,7 +21,7 @@ import { runChecks } from "./check-code-style";
  */
 
 function createRepo(): string {
-  return mkdtempSync(path.join(tmpdir(), "sdc-false-positives-"));
+  return mkdtempSync(path.join(tmpdir(), "kzkt-false-positives-"));
 }
 
 function writeRepoFile(repoRoot: string, filePath: string, content: string): void {

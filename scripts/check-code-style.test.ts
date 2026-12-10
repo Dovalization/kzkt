@@ -12,7 +12,7 @@ import {
 } from "./check-code-style";
 
 function createRepo(): string {
-  return mkdtempSync(path.join(tmpdir(), "sdc-code-style-"));
+  return mkdtempSync(path.join(tmpdir(), "kzkt-code-style-"));
 }
 
 function writeRepoFile(repoRoot: string, filePath: string, content: string): void {

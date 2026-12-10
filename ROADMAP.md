@@ -1,4 +1,4 @@
-# System Design Canvas roadmap
+# KZKT roadmap
 
 Assemble a system from typed blocks, connect them, and run traffic through it to
 find structural failures. A tool for real systems, not interview prep — and it

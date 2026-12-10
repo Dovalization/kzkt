@@ -1,4 +1,4 @@
-# System Design Canvas — schema v0.1 (draft)
+# KZKT — schema v0.1 (draft)
 
 Four schema files — one header, two very different lives. `ComponentDefinition`, `Rule` and
 `Scenario` are **registry entries**: contributors write them, the build validates them,
