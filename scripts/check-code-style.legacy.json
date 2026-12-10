@@ -398,7 +398,6 @@
   },
   "CS018": {
     "packages/kzkt/src/cli/check.ts": {
-      "checkDesign": 1,
       "findingsAt": 1,
       "refusalFor": 1
     },
@@ -945,14 +944,10 @@
       "derivedCapabilities": 1
     },
     "src/app/designs/[...address]/page.tsx": {
-      "generateMetadata": 1,
       "reach": 1
     },
     "src/app/error.tsx": {
       "whatAReloadDoes": 1
-    },
-    "src/app/scenarios/[id]/page.tsx": {
-      "generateMetadata": 1
     },
     "src/board/arrange.ts": {
       "along": 1,
@@ -1546,7 +1541,6 @@
     },
     "src/render/board-view.ts": {
       "away": 1,
-      "destroy": 1,
       "heldCard": 1,
       "lookup": 1,
       "nodeStage": 1,
@@ -1661,13 +1655,10 @@
       "rememberOpen": 1
     },
     "src/workspace/storage/refs.ts": {
-      "deleteBranch": 1,
       "remoteBranches": 1,
       "remoteHeldOids": 1
     },
     "src/workspace/storage/remote.ts": {
-      "cloneRepository": 1,
-      "deleteRemoteBranch": 1,
       "fastForwardBranch": 1,
       "webHttp": 1
     },

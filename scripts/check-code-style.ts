@@ -2616,7 +2616,7 @@ function flagParameterFindings(file: SourceFile): Finding[] {
  */
 const FUNCTION_LEADING_WORDS = new Set(
   [
-    "compute get create build parse format render read write fetch to from",
+    "compute get create build parse format render read write fetch to from download",
     "is has can should use handle with without",
     "solve snap merge resolve forget assert require ensure",
     "add advance align allow announce answer apply arrive ask attach attenuate",
@@ -2628,7 +2628,7 @@ const FUNCTION_LEADING_WORDS = new Set(
     "match migrate mix move multiply normalise offer open pan patch pick place plan",
     "play post preview project propagate push rebase reconcile record redo reduce",
     "refine refresh remove rename replay reseed reset resize restack restart revert",
-    "run scan schedule select send serve set settle shift show sign splice split",
+    "run scan schedule select send serve set settle shift show hide sign splice split",
     "spread start stroke submit subscribe succeed summarise sweep switch take toggle",
     "trace try undo ungroup unproject unset visit wait walk wrap zoom",
   ]
@@ -2645,10 +2645,31 @@ const MATHS_NAMES = new Set(
 );
 
 /*
- * `filesystem.ts` keeps the POSIX names, as "Lead With A Verb" says a boundary
- * keeps the verbs of its library.
+ * A boundary keeps the verbs of its library, which `code-style.md`, "Lead With
+ * A Verb", lists. Each word passes only under its folder, and each name only
+ * as the framework spells it.
  */
 const VERB_BOUNDARY_FILES = new Set(["src/workspace/storage/filesystem.ts"]);
+
+const LIBRARY_VERBS: readonly { words: readonly string[]; folder: string }[] = [
+  { words: ["delete", "clone"], folder: "src/workspace/storage/" },
+  { words: ["destroy"], folder: "src/render/" },
+  { words: ["check"], folder: "packages/kzkt/src/cli/" },
+];
+
+const FRAMEWORK_NAMES: readonly { names: readonly string[]; folder: string }[] = [
+  { names: ["generateMetadata", "generateStaticParams", "generateViewport"], folder: "src/app/" },
+];
+
+function isLibraryName(file: SourceFile, name: string, firstWord: string): boolean {
+  const isLibraryVerb = LIBRARY_VERBS.some(
+    ({ words, folder }) => file.path.startsWith(folder) && words.includes(firstWord),
+  );
+  const isFrameworkName = FRAMEWORK_NAMES.some(
+    ({ names, folder }) => file.path.startsWith(folder) && names.includes(name),
+  );
+  return isLibraryVerb || isFrameworkName;
+}
 
 const COMPARISON_OPERATORS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
@@ -2785,6 +2806,7 @@ function leadingVerbFindings(file: SourceFile): Finding[] {
     if (/^[A-Z_$]/.test(name) || /^on[A-Z]/.test(name)) return [];
     const firstWord = identifierWords(name)[0] ?? "";
     if (FUNCTION_LEADING_WORDS.has(firstWord) || MATHS_NAMES.has(firstWord)) return [];
+    if (isLibraryName(file, name, firstWord)) return [];
     if (isThirdPersonPredicate(firstWord, declared.signature)) return [];
 
     return [

@@ -962,6 +962,25 @@ describe("CS018 — a verb starts each function", () => {
     expect(keys).toHaveLength(6);
   });
 
+  it("keeps a library's verb only under its folder, and a framework's name only as spelled", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(repoRoot, "src/board/label.ts", "export const destroyLabel = (): void => {};");
+    writeRepoFile(
+      repoRoot,
+      "src/components/branches.ts",
+      "export const deleteBranch = async (name: string): Promise<string> => name;",
+    );
+    writeRepoFile(
+      repoRoot,
+      "src/app/page.tsx",
+      "export async function generateTitle(): Promise<string> { return ''; }",
+    );
+
+    const keys = findingsAt(repoRoot, "CS018").map((finding) => finding.legacyKey);
+
+    expect(new Set(keys)).toEqual(new Set(["destroyLabel", "deleteBranch", "generateTitle"]));
+  });
+
   it("keeps verbs, maths names, with, a boolean in the third person, components and props", () => {
     const repoRoot = createRepo();
     writeRepoFile(
@@ -987,6 +1006,17 @@ describe("CS018 — a verb starts each function", () => {
       repoRoot,
       "src/workspace/storage/filesystem.ts",
       "export const mkdir = async (path: string): Promise<string> => path;",
+    );
+    writeRepoFile(repoRoot, "src/render/label.ts", "export const destroyLabel = (): void => {};");
+    writeRepoFile(
+      repoRoot,
+      "src/workspace/storage/refs.ts",
+      "export const deleteBranch = async (name: string): Promise<string> => name;",
+    );
+    writeRepoFile(
+      repoRoot,
+      "src/app/page.tsx",
+      "export async function generateMetadata(): Promise<object> { return {}; }",
     );
     writeRepoFile(
       repoRoot,

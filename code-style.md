@@ -222,7 +222,15 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 
 **Other verbs name a domain operation, and stay:** `solve`, `snap`, `merge`, `resolve`, `forget`, and the domain verbs that the product owner accepted on 2026-12-10. `scripts/check-code-style.ts` holds that list. A verb that the table gives a meaning has no other meaning. `writeServiceRatio` computes a ratio for writes, and it reads as a write to storage.
 
-**A boundary keeps the verbs of its library:** the POSIX names in `filesystem.ts`, and the names of `isomorphic-git`.
+**A boundary keeps the verbs of its library.** CS018 lets each one pass only where its library is used:
+
+| Where                    | Verbs or names that pass                                       | Owner               |
+| ------------------------ | -------------------------------------------------------------- | ------------------- |
+| `filesystem.ts`          | Each POSIX name                                                | POSIX               |
+| `src/workspace/storage/` | `delete`, `clone`                                              | `isomorphic-git`    |
+| `src/render/`            | `destroy`                                                      | Pixi                |
+| `packages/kzkt/src/cli/` | `check`                                                        | The `check` command |
+| `src/app/`               | `generateMetadata`, `generateStaticParams`, `generateViewport` | Next.js             |
 
 **Three starts are not verbs, and are correct.** `with` or `without` starts a function that returns a changed copy. A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it: `exp`, `pow`, `log`, `log1p`, `sum`, `quantile`, `median`, `lerp`, and the `ease` names. No other preposition starts a function name.
 
