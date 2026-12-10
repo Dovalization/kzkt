@@ -354,13 +354,13 @@ decomposition of phases 19 to 43.
   rebuild a published outage. Those starters wait for Phase 68, because their figures must not
   move after they ship. It follows Phase 63.
 
-- **Phase 70 — a design starts with no account** (M to L). _(**Scoped and agreed 2026-12-10**,
-  `docs/roadmaps/70-a-design-starts-with-no-account.md`, ADR-046.)_ A visitor opens
+- **Phase 70 — a design starts with no account** (M to L). _(**Done and deployed 2026-12-10**
+  at `c92dddc3`, `docs/roadmaps/70-a-design-starts-with-no-account.md`, ADR-046.)_ A visitor opens
   `/designs/new` and gets a named design, empty or from a starter. The tab keeps it across a
   reload, and closing the tab discards it. The playground goes. It comes before Phase 63.
 
-- **Phase 71 — scenarios, starters and import with no account** (M). _(**Scoped and agreed
-  2026-12-10**, `docs/roadmaps/71-scenarios-starters-and-import-with-no-account.md`.)_ A visitor
+- **Phase 71 — scenarios, starters and import with no account** (M). _(**Built 2026-12-10, not
+  deployed**, `docs/roadmaps/71-scenarios-starters-and-import-with-no-account.md`.)_ A visitor
   opens a scenario, opens its starter as a design, and imports a file. It starts after the
   deploy of Phase 70.
 

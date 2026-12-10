@@ -1,7 +1,7 @@
 # Phase 70 — a design starts with no account
 
-**Status:** scoped and agreed on 2026-12-10. ADR-046 holds the decision, and it supersedes
-ADR-042. This phase replaces the board of Phase 62.
+**Status:** done. The deploy of 2026-12-10 at `c92dddc3` holds it. ADR-046 holds the decision, and it
+supersedes ADR-042. This phase replaces the board of Phase 62.
 
 **Goal:** a visitor opens `/designs/new` and gets a named design, empty or from an example. The
 tab keeps it across a reload. The playground goes.
@@ -84,6 +84,13 @@ controls of a visitor take 430 px. So at 1,024 px a long title ended under them.
 short with an ellipsis and to make 1,024 px the narrowest supported width. For a visitor at that
 width, the header shows about 100 px of the title. The browser tab and the hover text show all of
 it.
+
+**A node kept its ports after its line was gone.** The board's store held the target node of a
+line in the air in a field of its own. A change of mode, or a palette that closed, ended
+the line and left that field set. The next placement from the palette then drew the ports of
+that node. The board refused a click on the edge that left it, with "No room there", where the
+same click splices the card in. The node is now part of the line's gesture, so it ends with the line
+(`b729a846`).
 
 ## Done when
 
