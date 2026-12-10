@@ -164,8 +164,15 @@ describe("kzkt solve", () => {
     expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("  Served "));
     expect(asProse(output)).toContain("Settled no (growing after");
     expect(output).not.toContain("Busiest");
-    // A status from an arbitrary round is not a verdict.
-    expect(rowOf(rowsFor(readFileSync(path, "utf8")), "client").status).toBe("—");
+    // The last round says where the load grows, and nothing else.
+    const client = rowOf(rowsFor(readFileSync(path, "utf8")), "client");
+    expect([client.status, client.p99, client.errors]).toEqual(["—", "—", "—"]);
+    expect(client.utilisation).toBeUndefined();
+    expect(asNumber(client.served)).toBeGreaterThan(1e9);
+    ["Served", "p50", "p99", "Errors", "Cost"].forEach((label) => {
+      expect(output).toMatch(new RegExp(`^ {2}${label} +—$`, "m"));
+    });
+    expect(output).toContain("Served is the last round's load.");
   });
 
   it("names a value the solve read differently from the design", () => {

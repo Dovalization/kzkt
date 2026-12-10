@@ -25,8 +25,8 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A new command prints the figures of each design**, at the workload that the design
   declares. For each node, it gives the status, usage, rps served, p99 and error rate. It
   also gives the totals of the system, p50 included.
-- **A solve that did not settle says so before the first figure.** Its figures are from the
-  last round, and they are not an answer.
+- **A solve that did not settle says so before the first figure.** For each node, it gives the rps that it served in the
+  last round, which shows where the load grows. Each other figure is a dash.
 - **A line under the table names each node with a number setting that is not a registry
   default.** It counts each source: measured, stated, derived or assumed. A default is the figure
   of the registry for a generic component.

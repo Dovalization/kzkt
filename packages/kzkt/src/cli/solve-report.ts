@@ -161,13 +161,14 @@ const nodeRow = (
   return {
     id: node.id,
     label,
-    // A status from an arbitrary round reads as a verdict. The figures stay, under the warning.
+    // A round that did not settle says only where the load grows, which is what served shows.
+    // Its status, usage, p99 and errors would read as figures, and they are not.
     status: isSettled ? state.status : "—",
-    utilisation: component?.archetype === "client" ? undefined : state.utilisation,
+    utilisation: component?.archetype === "client" || !isSettled ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
-    p99: duration(state.latencyMs),
-    errors: percent(state.errorRate, 2),
+    p99: isSettled ? duration(state.latencyMs) : "—",
+    errors: isSettled ? percent(state.errorRate, 2) : "—",
     inputs,
     defaultInputs,
     tone: isSettled ? STATUS_TONE[state.status] : undefined,
@@ -387,11 +388,12 @@ export const formatSolvedDesign = (
           "",
         ]),
     figure("Traffic in", trafficIn(workload)),
-    figure("Served", `${rate(system.totalRps)} rps`),
-    figure("p50", duration(system.p50)),
-    figure("p99", duration(system.p99)),
-    figure("Errors", percent(system.errorRate, 2)),
-    figure("Cost", `${system.costUnits.toFixed(1)} units`),
+    // Traffic in is an input, so it holds whether or not the solve settled. These do not.
+    figure("Served", isSettled ? `${rate(system.totalRps)} rps` : "—"),
+    figure("p50", isSettled ? duration(system.p50) : "—"),
+    figure("p99", isSettled ? duration(system.p99) : "—"),
+    figure("Errors", isSettled ? percent(system.errorRate, 2) : "—"),
+    figure("Cost", isSettled ? `${system.costUnits.toFixed(1)} units` : "—"),
     isSettled
       ? figure("Settled", `after ${rounds(solution)}`)
       : paint(figure("Settled", `no (${solution.outcome} after ${rounds(solution)})`), "red"),
@@ -399,6 +401,9 @@ export const formatSolvedDesign = (
     ...(isSettled && busiest !== undefined ? [figure("Busiest", busiest)] : []),
     "",
     table(rows, paint),
+    ...(isSettled
+      ? []
+      : ["", wrap("Served is the last round's load. It shows where the load grows.", "  ")]),
     "",
     paint(wrap(inputsLine(rows), "  "), "dim"),
     ...(others.length === 0 ? [] : ["", "The solver also says:", ...findingLines(others, paint)]),
