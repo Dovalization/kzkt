@@ -114,16 +114,16 @@ export const retriedFraction = (
  * with the multiplier pinned near `N`. Genuine non-convergence needs a cycle,
  * where each pass multiplies again.
  *
- * `retryBudget` caps it lower still, and is the whole of what honouring
+ * `retryBudgetShare` caps it lower still, and is the whole of what honouring
  * `RetryPolicy.budget` costs on the load side — see `retriedFraction`.
  */
 export function attemptMultiplier(
   failureRate: number,
   attempts: number,
-  retryBudget?: number,
+  retryBudgetShare?: number,
 ): number {
   const unbudgeted = unbudgetedMultiplier(clampRate(failureRate), Math.floor(attempts));
-  const permitted = retriedFraction(unbudgeted, retryBudget);
+  const permitted = retriedFraction(unbudgeted, retryBudgetShare);
 
   // A mixture of two populations, and at `permitted === 1` it is the geometric
   // series itself, term for term — which is what keeps every design that
@@ -152,7 +152,7 @@ function unbudgetedMultiplier(probability: number, attemptBudget: number): numbe
  * unavailable becomes unavailable itself, without anything in the engine
  * knowing what a cascade is.
  *
- * Under a `retryBudget` it is a mixture of `p^N` and `p`, because a budget
+ * Under a `retryBudgetShare` it is a mixture of `p^N` and `p`, because a budget
  * takes retries away from some requests and those fail the way an unretried
  * call does. That is the direction that makes a budget a real trade rather
  * than free money: it buys back load by spending availability.
@@ -160,7 +160,7 @@ function unbudgetedMultiplier(probability: number, attemptBudget: number): numbe
 export function residualFailure(
   failureRate: number,
   attempts: number,
-  retryBudget?: number,
+  retryBudgetShare?: number,
 ): number {
   const probability = clampRate(failureRate);
   const attemptBudget = Math.max(1, Math.floor(attempts));
@@ -168,7 +168,7 @@ export function residualFailure(
 
   const permitted = retriedFraction(
     unbudgetedMultiplier(probability, Math.floor(attempts)),
-    retryBudget,
+    retryBudgetShare,
   );
 
   // The same two populations `attemptMultiplier` weighs, failing at their own

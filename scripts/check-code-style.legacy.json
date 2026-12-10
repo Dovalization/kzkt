@@ -116,7 +116,6 @@
       "edgeTimeoutRate": 1,
       "fanout": 2,
       "isWriteSegment": 3,
-      "retryBudget": 2,
       "segmentId": 12,
       "segmentIds": 1,
       "servedFromSource": 1,
