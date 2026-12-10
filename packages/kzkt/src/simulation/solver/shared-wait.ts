@@ -95,7 +95,7 @@ export interface CeilingPass {
   /** The most each node serves with no ceiling of its own, for each node with a thread pool to share. */
   askAt: (nodeId: string) => number | undefined;
   threadsAt: (nodeId: string) => number;
-  loadOn: (edge: Edge, sourceRates: SegmentRates) => number;
+  computeLoadOn: (edge: Edge, sourceRates: SegmentRates) => number;
   /** The round's walk under the ceilings the pass set. */
   walked: RoundState;
 }
@@ -138,7 +138,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
         const sourceRates = settled.get(edge.from.node);
         if (sourceRates)
           sourceRates.forEach((rate, segmentId) => {
-            const load = pass.loadOn(edge, new Map([[segmentId, rate]]));
+            const load = pass.computeLoadOn(edge, new Map([[segmentId, rate]]));
             if (load !== 0) addSegmentRate(offered, segmentId, load);
           });
       });
@@ -181,7 +181,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       const servedRates = settled.get(nodeId) ?? new Map<string, number>();
       return edges
         .filter((edge) => edge.from.node === nodeId)
-        .reduce((sum, edge) => sum + pass.loadOn(edge, servedRates), 0);
+        .reduce((sum, edge) => sum + pass.computeLoadOn(edge, servedRates), 0);
     });
     const callers = callerIds.flatMap((nodeId, index): StepCaller[] => {
       const servedRps = totalRate(settled.get(nodeId) ?? new Map<string, number>());

@@ -703,7 +703,7 @@ function solveCeilings(
               scaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId))
           : 0;
       },
-      loadOn: (edge, sourceRates) =>
+      computeLoadOn: (edge, sourceRates) =>
         [...sourceRates].reduce(
           (sum, [segmentId, rate]) =>
             sum + edgeBase(edge, segmentId, rate, designIndex) * edgeMultiplier(edge, segmentId),
