@@ -224,10 +224,19 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 
 **Some domain verbs have one meaning in this project.** Use each one only for that meaning:
 
-| Verb      | Meaning                                           | Example            |
-| --------- | ------------------------------------------------- | ------------------ |
-| `request` | Asks another part to act at its next chance       | `requestFraming()` |
-| `release` | Does what the board does when the pointer lets go | —                  |
+| Verb        | Meaning                                                      | Example                 |
+| ----------- | ------------------------------------------------------------ | ----------------------- |
+| `request`   | Asks another part to act at its next chance                  | `requestFraming()`      |
+| `release`   | Does what the board does when the pointer lets go            | —                       |
+| `sync`      | Brings a design and its remote branch level: the Sync action | `sync()`                |
+| `reverse`   | Swaps the two ends of an edge, and nothing else              | `reverseEdge(…)`        |
+| `cancel`    | Drops scheduled work, such as a frame or a timer             | `cancelSweep()`         |
+| `stop`      | Ends a run and puts back the state from before it            | `stopSweep()`           |
+| `restart`   | Starts a run again from the beginning                        | `restartSweep()`        |
+| `publish`   | Puts a repository on a remote, and nothing else              | `publishTo(…)`          |
+| `subscribe` | Adds a listener and returns the function that removes it     | `subscribeToStarred(…)` |
+| `grade`     | Gives a pass or a fail against a target                      | `gradeSlo(…)`           |
+| `normalise` | Changes a value to its canonical form                        | `normaliseHost(…)`      |
 
 **A boundary keeps the verbs of its library.** CS018 lets each one pass only where its library is used:
 

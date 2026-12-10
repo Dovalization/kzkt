@@ -498,8 +498,7 @@
       "clearedBy": 1,
       "eraseRoutes": 1,
       "omitting": 1,
-      "patched": 1,
-      "reverseEdge": 1
+      "patched": 1
     },
     "packages/kzkt/src/design/fix.ts": {
       "capacityForTimeoutRate": 1,
@@ -1232,17 +1231,14 @@
       "slotsAlong": 1
     },
     "src/board/store.ts": {
-      "cancelSweep": 1,
       "frame": 1,
-      "stopSweep": 1,
       "toggledNode": 1
     },
     "src/components/canvas/auto-layout-control.tsx": {
       "layOut": 1
     },
     "src/components/canvas/board-context-menu.tsx": {
-      "group": 1,
-      "reverse": 1
+      "group": 1
     },
     "src/components/canvas/board-preferences.ts": {
       "booleanSnapshot": 1
@@ -1330,8 +1326,7 @@
       "confirm": 1,
       "confirmDirection": 1,
       "confirmMode": 1,
-      "criticalSegmentLabel": 1,
-      "reverse": 1
+      "criticalSegmentLabel": 1
     },
     "src/components/canvas/inspector/node-panel.tsx": {
       "changeSource": 1,
@@ -1363,8 +1358,7 @@
     },
     "src/components/canvas/repository-actions.ts": {
       "draftMessage": 1,
-      "dropBranch": 1,
-      "sync": 1
+      "dropBranch": 1
     },
     "src/components/canvas/repository-binding.ts": {
       "basedOn": 1,
@@ -1372,10 +1366,8 @@
       "draftLines": 1,
       "name": 1,
       "origin": 1,
-      "publish": 1,
       "pull": 1,
-      "rememberHead": 1,
-      "stop": 1
+      "rememberHead": 1
     },
     "src/components/canvas/repository-snapshot.ts": {
       "initialSnapshot": 1
@@ -1410,9 +1402,6 @@
       "confirm": 1,
       "confirmOnEnter": 1
     },
-    "src/components/workspace/publish-dialog.tsx": {
-      "publish": 1
-    },
     "src/design/design-name.ts": {
       "freeName": 1,
       "titleFromName": 1
@@ -1434,8 +1423,7 @@
       "now": 1,
       "pendingHistory": 1,
       "rejectReadOnly": 1,
-      "repointedWorkload": 1,
-      "reverseTop": 1
+      "repointedWorkload": 1
     },
     "src/git-provider/commit-message.ts": {
       "capitalised": 1,
@@ -1646,7 +1634,6 @@
       "workingPaths": 1
     },
     "src/workspace/storage/workspace.ts": {
-      "publishTo": 1,
       "updateFromRemote": 1
     },
     "src/workspace/workspace.ts": {
