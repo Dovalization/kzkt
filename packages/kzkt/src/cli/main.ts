@@ -3,6 +3,7 @@ import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/fo
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -11,6 +12,7 @@ import { checkDesign, ConfiguredProfileMissing, solveSource } from "./check";
 import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
+import { explainText } from "./explain";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign, INPUTS_NOTE } from "./solve-report";
 
@@ -48,6 +50,7 @@ const USAGE = `kzkt ${VERSION}
   kzkt check [paths…]      Solve every design found and report what the rules say
   kzkt diff <base> [paths…] Say what changed, against the same paths under <base>
   kzkt solve [paths…]      Solve every design found and print its figures
+  kzkt explain [id]        Say what a finding means; with no id, list them
   kzkt fmt [paths…]        Rewrite designs in canonical form
   kzkt version             Print the engine, registry and rules versions
 
@@ -429,6 +432,17 @@ export function run(argv: readonly string[], write: (text: string) => void): num
     if (args.command === "check") return runCheck(root, args, write);
     if (args.command === "diff") return runDiff(root, args, write);
     if (args.command === "solve") return runSolve(root, args, write);
+    if (args.command === "explain") {
+      const [id] = args.paths;
+      const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE);
+      if (text === undefined) {
+        throw new UsageError(
+          `no rule or finding is called \`${String(id)}\`. \`kzkt explain\` lists them.`,
+        );
+      }
+      write(text);
+      return OK;
+    }
     if (args.command === "fmt") return runFmt(root, args, write);
     if (args.command === "version") {
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);

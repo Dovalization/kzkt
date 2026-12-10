@@ -18,6 +18,13 @@ rule fires on says so here, because a build can go red with no change to the des
   `kzkt check --format sarif`. There is no `--json`.
 - It exits 0 for each design that reads. It has no verdict: `kzkt check` is the gate.
 
+### `kzkt explain`
+
+- **A new command says what a finding means**, with the paragraphs that the board shows. It
+  explains a rule or a finding of the solver. With no id, it lists each id with its severity
+  and title.
+- It also says when the board offers a fix, and which findings silence a rule.
+
 ### `kzkt diff`
 
 - **A change that moves a node and no system figure now names the node.** The line said the path and stopped when no

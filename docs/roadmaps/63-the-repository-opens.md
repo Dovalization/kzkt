@@ -91,7 +91,8 @@ most.
    keeps the `exports` that name the TypeScript source. Only pnpm applies `publishConfig`, so the
    tarball of `npm pack` runs the CLI and fails `import "kzkt"`. The tag and the release wait for
    the new repository. The template does not exist yet. `kzkt solve` was added on the same day. It
-   prints the figures of a design, as text for people.)_
+   prints the figures of a design, as text for people. `kzkt explain` was added too. It prints the
+   paragraphs that explain a finding.)_
 9. **The page on GitHub.** A description and topics for the repository.
 10. **A test with out-of-range values.** Each numeric param gets NaN, Infinity, a negative value and
     a very large value. Each solve must return finite figures, or a finding that names the param.

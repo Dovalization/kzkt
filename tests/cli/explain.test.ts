@@ -1,0 +1,85 @@
+import { run } from "kzkt/cli/main";
+import { RULES } from "kzkt/registry/loader";
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { describe, expect, it } from "vitest";
+
+/**
+ * `kzkt explain` gives the person who met a finding's id on a pull request the
+ * paragraphs the board shows when they ask why. Every id a finding can carry
+ * has to explain, or the command fails the one person it exists for.
+ */
+
+const OK = 0;
+const UNUSABLE = 2;
+
+const explain = (...argv: string[]) => {
+  const written: string[] = [];
+  const exitCode = run(["explain", ...argv], (text) => {
+    written.push(text);
+  });
+  return { exitCode, output: written.join("") };
+};
+
+/** The first words of a paragraph, which no line break of ours can split. */
+const opening = (text: string): string =>
+  text.split("\n")[0]?.split(" ").slice(0, 4).join(" ") ?? "";
+
+describe("kzkt explain", () => {
+  RULES.forEach((rule) => {
+    it(`explains the rule ${rule.id}`, () => {
+      const { exitCode, output } = explain(rule.id);
+
+      expect(exitCode).toBe(OK);
+      expect(output).toContain(`${rule.id}\n${rule.title} (${rule.severity}, a rule)`);
+      expect(output).toContain(opening(rule.explain));
+    });
+  });
+
+  SOLVE_FINDING_CATALOGUE.forEach((finding) => {
+    it(`explains the solver's ${finding.ruleId}`, () => {
+      const { exitCode, output } = explain(finding.ruleId);
+
+      expect(exitCode).toBe(OK);
+      expect(output).toContain(
+        `${finding.ruleId}\n${finding.title} (${finding.severity}, from the solver)`,
+      );
+      expect(output).toContain(opening(finding.explain));
+    });
+  });
+
+  it("lists every id when it is given none", () => {
+    const { exitCode, output } = explain();
+
+    expect(exitCode).toBe(OK);
+    [
+      ...RULES.map((rule) => rule.id),
+      ...SOLVE_FINDING_CATALOGUE.map((each) => each.ruleId),
+    ].forEach((id) => {
+      expect(output).toContain(`  ${id} `);
+    });
+  });
+
+  it("names a fix and the rule that silences it, where the rule has them", () => {
+    const { output } = explain("retry.without-timeout");
+
+    expect(output).toContain("The board offers a fix: it sets `timeoutMs`");
+    expect(output).toMatch(/where solve\.retry-storm\s+also fires/);
+  });
+
+  it("keeps each line inside 80 columns, for every id", () => {
+    [
+      ...RULES.map((rule) => rule.id),
+      ...SOLVE_FINDING_CATALOGUE.map((each) => each.ruleId),
+    ].forEach((id) => {
+      const { output } = explain(id);
+      expect(Math.max(...output.split("\n").map((line) => line.length))).toBeLessThanOrEqual(80);
+    });
+  });
+
+  it("refuses an id that nothing declares, and says where the list is", () => {
+    const { exitCode, output } = explain("retry.without-timeot");
+
+    expect(exitCode).toBe(UNUSABLE);
+    expect(output).toContain("`kzkt explain` lists them");
+  });
+});

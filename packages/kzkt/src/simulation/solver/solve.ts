@@ -610,6 +610,16 @@ const uniqueSubjects = (boundedValues: readonly BoundedValue[]): FindingSubject[
   ).values(),
 ];
 
+/** What each of the solver's own findings is, with no solve: `kzkt explain` reads it. */
+export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
+  ({ ruleId, severity, title, explain }) => ({
+    ruleId,
+    severity,
+    title,
+    explain,
+  }),
+);
+
 const solveFindings = (facts: SolveFacts): Finding[] =>
   SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
     ({ ruleId, severity, title, message, explain, subjects }) => ({

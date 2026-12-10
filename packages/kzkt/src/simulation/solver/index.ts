@@ -19,5 +19,5 @@ export {
   serviceTimeVariability,
   toCapacity,
 } from "./node";
-export { solve, type SolveOptions } from "./solve";
+export { solve, SOLVE_FINDING_CATALOGUE, type SolveOptions } from "./solve";
 export { solveKey } from "./solve-key";
