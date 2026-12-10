@@ -53,6 +53,9 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   if (!accountId) redirect("/sign-in");
 
   return (
-    <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id, accountId }} />
+    <Workspace
+      account={<AccountPanel />}
+      scene={{ name: "scenario", scenarioId: id, attempt: { kind: "account", accountId } }}
+    />
   );
 }

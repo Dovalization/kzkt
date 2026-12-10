@@ -167,14 +167,14 @@ export interface DesignHistorySeed {
  * bundled into the client too (invariant 12) — the provider looks it up rather
  * than having it serialised across the server boundary on every navigation.
  *
- * `accountId` is who the attempt belongs to. It travels because the attempt
- * lives in this browser now rather than in a row the server could scope by
- * session — `scenario/storage/attempt.ts` has why it is keyed by account and
- * not merely by browser.
+ * `attempt` says where the attempt is kept: for an account in this browser, keyed by the account
+ * (`scenario/storage/attempt.ts` has why), or for a visitor in the tab (ADR-046).
  */
+export type AttemptHome = { kind: "account"; accountId: string } | { kind: "unsaved" };
+
 export type Scene =
   | { name: "menu" }
-  | { name: "scenario"; scenarioId: string; accountId: string }
+  | { name: "scenario"; scenarioId: string; attempt: AttemptHome }
   | { name: "design"; design: OpenDesign };
 
 /**

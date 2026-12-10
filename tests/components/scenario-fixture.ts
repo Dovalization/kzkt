@@ -31,6 +31,6 @@ if (!loadScenarioRegistry().has(FIXTURE_SCENARIO_ID)) {
 
 export const FIXTURE_SCENARIO: CanvasScene = {
   name: "scenario",
-  accountId: "story-account",
+  attempt: { kind: "account", accountId: "story-account" },
   scenarioId: FIXTURE_SCENARIO_ID,
 };

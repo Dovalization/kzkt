@@ -67,7 +67,11 @@ describe("the issues panel", () => {
    * the opposite.
    */
   it("says issues are hidden, rather than that there are none", () => {
-    mount({ name: "scenario", scenarioId: SCENARIO_ID, accountId: "test-account" });
+    mount({
+      name: "scenario",
+      scenarioId: SCENARIO_ID,
+      attempt: { kind: "account", accountId: "test-account" },
+    });
 
     expect(screen.getByText(/issues are hidden in a scenario/i)).toBeInTheDocument();
     expect(screen.queryByText(/no rule fired/i)).not.toBeInTheDocument();

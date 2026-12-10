@@ -256,9 +256,10 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * everything else the app does, so there is always an account to scope by.
    */
   useEffect(() => {
-    if (scene.name !== "scenario") return;
+    if (scene.name !== "scenario" || scene.attempt.kind !== "account") return;
 
-    const { scenarioId, accountId } = scene;
+    const { scenarioId } = scene;
+    const { accountId } = scene.attempt;
     const active = { current: true };
 
     void readAttempt(accountId, scenarioId).then((attempt) => {
@@ -331,8 +332,9 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       });
     }
 
-    if (scene.name === "scenario") {
-      const { scenarioId, accountId } = scene;
+    if (scene.name === "scenario" && scene.attempt.kind === "account") {
+      const { scenarioId } = scene;
+      const { accountId } = scene.attempt;
       /*
        * No log: an attempt is scratch state, not a document with a record
        * (Phase 16). The debounce survives the move off Postgres

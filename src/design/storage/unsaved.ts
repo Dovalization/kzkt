@@ -86,20 +86,27 @@ const QUOTA_MESSAGE = "This tab has no room left to keep the design. Download it
 const REFUSED_MESSAGE =
   "This browser does not let the tab keep the design. Download it to keep a copy.";
 
-export const writeUnsavedDesign = (
+/** Writes a design to the tab under any key, which a visitor's scenario attempt also uses. */
+export const writeTabRecord = (
   storage: Storage,
-  name: string,
+  key: string,
   { design, workload }: UnsavedDesign,
 ): Result<void> => {
   const text = toDesignText(toDesignDocument(design, workload));
   try {
-    storage.setItem(keyOf(name), JSON.stringify({ text }));
+    storage.setItem(key, JSON.stringify({ text }));
     return succeed(undefined);
   } catch (error) {
     const isQuota = error instanceof DOMException && error.name === "QuotaExceededError";
     return isQuota ? fail(QUOTA_MESSAGE, 507) : fail(REFUSED_MESSAGE, 500);
   }
 };
+
+export const writeUnsavedDesign = (
+  storage: Storage,
+  name: string,
+  unsaved: UnsavedDesign,
+): Result<void> => writeTabRecord(storage, keyOf(name), unsaved);
 
 export const removeUnsavedDesign = (storage: Storage, name: string): void => {
   storage.removeItem(keyOf(name));
