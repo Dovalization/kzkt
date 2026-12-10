@@ -118,6 +118,7 @@ export const boardCursor = (hit: Hit | undefined): string => {
   if (hit?.kind === "edgeBend") return hit.isHorizontal ? "row-resize" : "col-resize";
   // An end is picked UP and put somewhere, which is a grab rather than a slide.
   if (hit?.kind === "edgeEnd") return "grab";
+  if (hit?.kind === "port") return "crosshair";
 
   return "default";
 };

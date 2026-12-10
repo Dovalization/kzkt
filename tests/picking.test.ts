@@ -729,6 +729,121 @@ describe("candidate anchors while an edge is in the air", () => {
 });
 
 /**
+ * A dot's target reaches past its card's rim, so a pointer from outside meets the dot first. There
+ * the card counts as hovered: the dot shows, and a press starts an edge. Handles still win first.
+ */
+describe("a dot reached from outside its card", () => {
+  const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+  const atRest = { addressed: new Set<string>(), offersPortDots: true };
+
+  const rightAnchor = (design: Design, nodeId: string) => {
+    const positions = resolvePositions(design);
+    const right = candidateAnchors((id) => {
+      const position = positions.get(id);
+      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+    }, nodeId).find((each) => each.side === "right");
+    if (!right) throw new Error("right should be a candidate");
+    return right.point;
+  };
+
+  const outside = (design: Design, gap: number) => {
+    const point = rightAnchor(design, "middle");
+    return projector.project({ x: point.x + gap, y: point.y });
+  };
+
+  it("takes the dot of a card that nothing addresses", () => {
+    const design = board();
+
+    expect(pickAt(design, REGISTRY, projector, outside(design, 6), atRest)).toMatchObject({
+      kind: "port",
+      nodeId: "middle",
+      anchorSide: "right",
+    });
+  });
+
+  it("takes nothing beyond the dot's target", () => {
+    const design = board();
+
+    expect(pickAt(design, REGISTRY, projector, outside(design, 40), atRest)).toBeUndefined();
+  });
+
+  it.each([
+    ["in Edit", { ...atRest, offersPortDots: false }],
+    ["while a line is in the air", { ...atRest, isHolding: true }],
+    ["at a tier that draws no figures", { offersPortDots: true }],
+  ])("offers no dot %s", (_, showing) => {
+    const design = board();
+
+    expect(pickAt(design, REGISTRY, projector, outside(design, 6), showing)).not.toMatchObject({
+      kind: "port",
+    });
+  });
+
+  it("starts an edge 14 px outside the dot, past the reach a drop has", () => {
+    const design = board();
+    const point = rightAnchor(design, "middle");
+    const at = projector.project(point);
+
+    expect(pickAt(design, REGISTRY, projector, { x: at.x + 14, y: at.y }, atRest)).toMatchObject({
+      kind: "port",
+      nodeId: "middle",
+    });
+  });
+
+  it.each([
+    ["nothing addresses the card", atRest],
+    ["the card is hovered", { ...atRest, addressed: new Set(["middle"]) }],
+  ])("moves the card 14 px inside the dot, on its face, when %s", (_, showing) => {
+    const design = board();
+    const at = projector.project(rightAnchor(design, "middle"));
+
+    expect(pickAt(design, REGISTRY, projector, { x: at.x - 14, y: at.y }, showing)).toEqual({
+      kind: "node",
+      nodeId: "middle",
+    });
+  });
+
+  it("gives a neighbour's face the press, where a hovered card's dot reaches over it", () => {
+    // Two cards at the closest that N4 allows, on a board framed at half size: 16 px is 32 world
+    // units there, so the left dot of `right` reaches 20 units over the face of `middle`.
+    const design: Design = {
+      ...board(),
+      nodes: [node("middle"), node("right")],
+      layout: { middle: { x: 0, y: 0 }, right: { x: NODE_FOOTPRINT.width + 24, y: 0 } },
+    };
+    const half = createProjector({ ...DEFAULT_CAMERA, zoom: 0.5 }, SCREEN);
+    const onMiddle = half.project({ x: NODE_FOOTPRINT.width / 2 - 4, y: 0 });
+
+    expect(
+      pickAt(design, REGISTRY, half, onMiddle, { ...atRest, addressed: new Set(["right"]) }),
+    ).toEqual({ kind: "node", nodeId: "middle" });
+  });
+
+  it("gives way to the end of a selected edge on the same dot", () => {
+    const design: Design = {
+      ...board(),
+      edges: [
+        {
+          id: "middle-right",
+          from: { node: "middle" },
+          to: { node: "right" },
+          mode: "sync",
+          fanout: 1,
+        },
+      ],
+    };
+    const end = projector.project(attachmentIn(design, "middle-right").from);
+
+    expect(
+      pickAt(design, REGISTRY, projector, end, {
+        ...atRest,
+        placingEdges: new Set(["middle-right"]),
+      }),
+    ).toEqual({ kind: "edgeEnd", edgeId: "middle-right", end: "from" });
+  });
+});
+
+/**
  * Which card offers its ports mid-drag.
  *
  * Every card wearing every port is the state this exists to stop: a board of

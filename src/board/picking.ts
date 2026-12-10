@@ -506,6 +506,15 @@ export function pickAt(
   const grabbedBend = edgeBendAt(design, world, showing.placingEdges, attachments, projector);
   if (grabbedBend) return grabbedBend;
 
+  /*
+   * Off every face, a dot that starts an edge takes the larger start target. On a face, the dot
+   * keeps the reach it had, so a press by a card's rim still moves the card.
+   */
+  const isOnAFace = placedNodes(design).some(({ position }) =>
+    containsPoint(drawnNodeBounds(position), world),
+  );
+  const startDotReach = isOnAFace ? candidateReach(projector, world) : startReach(projector, world);
+
   const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
       const hit = hitWithin(
@@ -534,7 +543,7 @@ export function pickAt(
             : showing.addressed?.has(node.id) === true
               ? candidateAnchors(endpointLookup, node.id)
               : [],
-        candidateReach(projector, world),
+        showing.isHolding === true ? candidateReach(projector, world) : startDotReach,
       );
       if (!hit) return nearest;
 
@@ -550,6 +559,16 @@ export function pickAt(
   // Nodes are drawn over edges, so they win the pointer over them too.
   if (nearestNode) return nearestNode.hit;
 
+  const approachedDot = findApproachedDot(
+    design,
+    components,
+    endpointLookup,
+    world,
+    startReach(projector, world),
+    showing,
+  );
+  if (approachedDot) return approachedDot;
+
   // A disc is drawn ON the line, so it takes the pointer from it. Without this
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
@@ -559,6 +578,48 @@ export function pickAt(
     groupAt(design, world)
   );
 }
+
+/**
+ * The dot of a card that is not addressed, when the pointer is within the dot's target.
+ *
+ * A dot sits on the card's rim, so a pointer that comes from outside the card reaches the dot's
+ * target before it is over the card. Without this the card is not hovered there, so it offers
+ * no dot, and a press starts a marquee. The hit makes the card the hovered one, so the dot shows
+ * as the pointer comes near, and a press there starts an edge.
+ *
+ * Only where the board draws dots for a hovered card: at a tier with figures, in Layout, and with
+ * no line in the air, which offers its own dots.
+ */
+const findApproachedDot = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  endpointLookup: (nodeId: string) => EdgeEndpoint | undefined,
+  world: Point,
+  reach: number,
+  showing: BoardShowing,
+): Hit | undefined => {
+  const { addressed } = showing;
+  const isOfferingHoverDots =
+    addressed !== undefined && showing.offersPortDots !== false && showing.isHolding !== true;
+  if (!isOfferingHoverDots) return undefined;
+
+  const dots = placedNodes(design)
+    .filter(({ node }) => !addressed.has(node.id))
+    .flatMap(({ node }) =>
+      candidateAnchors(endpointLookup, node.id).map((anchor) => ({ ...anchor, node })),
+    );
+  const dot = nearestCandidate(dots, world, reach);
+  if (!dot) return undefined;
+
+  const port = outPortKey(components.get(dot.node.component));
+  return {
+    kind: "port",
+    nodeId: dot.node.id,
+    ...(port === undefined ? {} : { port }),
+    anchorSide: dot.side,
+    at: dot.point,
+  };
+};
 
 /** Which way a panel about an edge opens, and which side an edge attaches on. */
 export type EdgeSide = "top" | "bottom" | "left" | "right";
@@ -617,6 +678,13 @@ const CANDIDATE_REACH = 11;
 
 export const candidateReach = (projector: Projector, world: Point): number =>
   Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.scaleAt(world)) * targetScale();
+
+/** Half the target of a dot that starts an edge, in screen pixels: a 32 px square. */
+const START_REACH = 16;
+
+/** How far from a dot a press still starts an edge, in world units at that point. */
+export const startReach = (projector: Projector, world: Point): number =>
+  Math.max(PORT_RADIUS, START_REACH / projector.scaleAt(world)) * targetScale();
 
 const candidateBounds = (point: Point, reach: number): WorldRect => ({
   minX: point.x - reach,

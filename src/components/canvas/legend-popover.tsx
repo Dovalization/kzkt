@@ -88,6 +88,10 @@ export function LegendPopover() {
             </KbdGroup>
           </LegendRow>
           <LegendRow>
+            <span className="text-muted-foreground">Connect</span>
+            <Kbd className="ml-auto">Drag from a dot</Kbd>
+          </LegendRow>
+          <LegendRow>
             <span className="text-muted-foreground">Zoom</span>
             <KbdGroup className="ml-auto">
               <Kbd>Ctrl</Kbd>

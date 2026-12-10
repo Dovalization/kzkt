@@ -469,4 +469,10 @@ describe("the cursor a segment bar asks for", () => {
   it("says nothing over a bare stretch of board", () => {
     expect(boardCursor(undefined)).toBe("default");
   });
+
+  it("offers a crosshair over a dot, where a drag starts an edge", () => {
+    expect(
+      boardCursor({ kind: "port", nodeId: "api", anchorSide: "right", at: { x: 0, y: 0 } }),
+    ).toBe("crosshair");
+  });
 });
