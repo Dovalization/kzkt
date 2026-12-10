@@ -236,7 +236,7 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 
 **This reverses "pure geometry keeps its bare nouns"**, settled on 2026-08-25. That rule found the collision with the caller's variable only theoretical outside I/O. The solver showed that it is real: `const wait = poolWaitMs(…)`.
 
-**When it applies.** CS018 compares the first word of each function name with the words above, in each file. The 880 names that broke the rule on the day that it landed are on its legacy list. The list only gets shorter: a rename takes a name off it, and no change adds one. A noun use of a verb, as `loadAt` for the load at a wait, passes CS018. The glossary table of its context names it, so that CS016 finds it.
+**When it applies.** CS018 compares the first word of each function name with the words above, in each file. The 880 names that broke the rule on the day that it landed are on its legacy list. The list only gets shorter: a rename takes a name off it, and no change adds one. A noun use of a verb passes CS018. The glossary table of its context names it, so that CS016 finds it.
 
 ### Match Case To Layer
 

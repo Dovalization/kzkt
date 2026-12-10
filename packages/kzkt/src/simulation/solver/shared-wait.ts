@@ -49,18 +49,20 @@ export const splitAtSharedWait = (
   stepLoad: number,
   maxWaitMs: number,
 ): { waitMs: number; rates: Map<string, number>; isNodeFull: boolean } => {
-  const loadAt = (waitMs: number): number =>
+  const computeLoadAt = (waitMs: number): number =>
     callers.reduce((sum, caller) => sum + caller.callsPerRequest * servedAtWait(caller, waitMs), 0);
   const target = Math.max(0, stepLoad);
   const upperWait = (waitMs: number): number =>
-    loadAt(waitMs) <= target || waitMs > Number.MAX_SAFE_INTEGER ? waitMs : upperWait(waitMs * 2);
+    computeLoadAt(waitMs) <= target || waitMs > Number.MAX_SAFE_INTEGER
+      ? waitMs
+      : upperWait(waitMs * 2);
   const [low, high] =
-    loadAt(0) <= target
+    computeLoadAt(0) <= target
       ? [0, 0]
       : Array.from({ length: BISECTION_ROUNDS }).reduce<[number, number]>(
           ([below, above]) => {
             const middle = (below + above) / 2;
-            return loadAt(middle) > target ? [middle, above] : [below, middle];
+            return computeLoadAt(middle) > target ? [middle, above] : [below, middle];
           },
           [0, upperWait(1)],
         );
@@ -69,7 +71,7 @@ export const splitAtSharedWait = (
   return {
     waitMs,
     rates: new Map(callers.map((caller) => [caller.nodeId, servedAtWait(caller, waitMs)])),
-    isNodeFull: loadAt(maxWaitMs) > target,
+    isNodeFull: computeLoadAt(maxWaitMs) > target,
   };
 };
 
