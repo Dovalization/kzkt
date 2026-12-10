@@ -1,15 +1,20 @@
 import Link from "next/link";
 
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
-import { FolderOpen, Play, Target, Upload } from "lucide-react";
+import { FilePlus, FolderOpen, Target, Upload } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { currentUser } from "@/shared/infra/auth";
 
 interface StatProps {
   label: string;
   value: string;
+}
+
+interface NewDesignCardProps {
+  starters: { id: string; title: string }[];
 }
 
 interface StartCardProps {
@@ -20,23 +25,14 @@ interface StartCardProps {
 }
 
 /**
- * The way in: what you can start, and what you have already saved.
- *
- * There used to be a "Draft" card here — a blank canvas needing no account,
- * back when one was optional (invariant 12, reversed 2026-08-07,
- * Phase 9). `/designs` replaced it, and Phase 35 deleted that in
- * turn: a design lives in a repository now, so the card leads to the workspace
- * and starting blank is `NewDesignButton` there.
- *
- * **"Your designs" used to be listed below.** It came off a server read, and a
- * workspace is IndexedDB — so the section could only come back as a client
- * island on the one page that is public and server-rendered whole. What this
- * page should be once designs live in repositories is Phase 37's
- * question, and it is the one that already owns the three-doors problem.
+ * The way in. New design is for everyone, with the starters as examples (ADR-046). The rest
+ * needs a session, so a visitor sees only the card that opens.
  */
 export default async function MenuPage() {
   const scenarios = [...loadScenarioRegistry().values()];
+  const starters = scenarios.map(({ id, title }) => ({ id, title }));
   const components = loadComponentRegistry();
+  const isSignedIn = (await currentUser()) !== null;
 
   return (
     <PageShell account={<AccountPanel />}>
@@ -57,38 +53,29 @@ export default async function MenuPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/*
-          Points at the workspace rather than at `/designs`, which Phase 35
-          deleted along with the table behind it. A RETARGET rather than a
-          redesign: what this page should say now that a design lives in a
-          repository is Phase 37's question, and it has the
-          three-doors problem scoped already. This is the minimum that keeps
-          the card from leading to a 404.
-        */}
-        <StartCard
-          href={sceneHref.starters()}
-          title="Playground"
-          blurb="Open a system with no account. Nothing is saved."
-          icon={Play}
-        />
-        <StartCard
-          href={sceneHref.designs()}
-          title="Designs"
-          blurb="Start a new one, or open something you saved."
-          icon={FolderOpen}
-        />
-        <StartCard
-          href={sceneHref.scenarios()}
-          title="Scenarios"
-          blurb="Start from a real problem, with objectives that grade live."
-          icon={Target}
-        />
-        <StartCard
-          href={sceneHref.designImport()}
-          title="Import"
-          blurb="Start from a Kubernetes manifest set or a trace export instead of an empty canvas."
-          icon={Upload}
-        />
+        <NewDesignCard starters={starters} />
+        {isSignedIn && (
+          <>
+            <StartCard
+              href={sceneHref.designs()}
+              title="Designs"
+              blurb="Open something you saved."
+              icon={FolderOpen}
+            />
+            <StartCard
+              href={sceneHref.scenarios()}
+              title="Scenarios"
+              blurb="Start from a real problem, with objectives that grade live."
+              icon={Target}
+            />
+            <StartCard
+              href={sceneHref.designImport()}
+              title="Import"
+              blurb="Start from a Kubernetes manifest set or a trace export instead of an empty canvas."
+              icon={Upload}
+            />
+          </>
+        )}
       </div>
     </PageShell>
   );
@@ -115,5 +102,43 @@ function StartCard({ href, title, blurb, icon: Icon }: StartCardProps) {
         <span className="text-sm leading-snug text-muted-foreground">{blurb}</span>
       </span>
     </Link>
+  );
+}
+
+function NewDesignCard({ starters }: NewDesignCardProps) {
+  const newDesignHref = sceneHref.newDesign();
+
+  return (
+    <div className="flex flex-col gap-4 rounded-lg border border-border p-6 transition-colors duration-150 hover:border-primary">
+      <Link href={newDesignHref} className="flex items-start gap-4 rounded-md focus-ring">
+        <FilePlus aria-hidden className="size-10 shrink-0 text-primary" />
+        <span className="flex flex-col gap-1.5">
+          <span className="text-lg font-medium">New design</span>
+          <span className="text-sm leading-snug text-muted-foreground">
+            Start blank. No account is needed to try it.
+          </span>
+        </span>
+      </Link>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs tracking-wide text-muted-foreground uppercase">
+          Or start from an example
+        </span>
+        <ul className="flex flex-col gap-1">
+          {starters.map(({ id, title }) => {
+            const starterHref = sceneHref.newDesign(id);
+            return (
+              <li key={id}>
+                <Link
+                  href={starterHref}
+                  className="text-sm text-foreground underline-offset-4 hover:underline focus-ring"
+                >
+                  {title}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
   );
 }

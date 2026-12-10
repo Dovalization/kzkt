@@ -14,6 +14,9 @@ const whatAReloadDoes = (pathname: string): string => {
   if (pathname.startsWith(`${sceneHref.starters()}/`)) {
     return "Nothing on this board is saved, so a reload returns the starter to its start.";
   }
+  if (pathname.startsWith(`${sceneHref.unsavedDesigns()}/`)) {
+    return "This tab keeps your edits as you make them. If the last one caused the error, a reload stops here again until that value changes.";
+  }
   if (
     pathname.startsWith(`${sceneHref.designs()}/`) ||
     pathname.startsWith(`${sceneHref.scenarios()}/`)
