@@ -71,7 +71,11 @@ export const nodeCarrying = ({
     const landing = carriedTo(gesture, gesture.travel, step);
 
     if (landing.size > 0 && crowdedBy(resolvePositions(document), landing).length > 0) {
-      onRefused("No room there — that would land on another card. Try a clearer spot.");
+      const stillHeld =
+        landing.size > 1 ? "The cards are still in your hand." : "The card is still in your hand.";
+      onRefused(
+        `No room there — that would land on another card. ${stillHeld} Click a clear spot, or press Esc.`,
+      );
       return;
     }
 

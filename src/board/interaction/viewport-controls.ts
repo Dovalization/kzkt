@@ -368,7 +368,9 @@ export function attachViewportControls({
         onto !== undefined || isClearSpot(resolvePositions(design.getState().design), at);
 
       if (!isClear) {
-        onRefused("No room there — that card would sit on another. Try a clearer spot.");
+        onRefused(
+          "No room there — that card would sit on another. The card is still in your hand. Click a clear spot, or press Esc.",
+        );
         return;
       }
 

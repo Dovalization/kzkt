@@ -92,6 +92,16 @@ describe("settling a carry", () => {
     expect(refusals).toHaveLength(1);
   });
 
+  it("says the card is still in hand, and how to put it down", () => {
+    const { settleCarry, refusals } = carrying();
+
+    settleCarry(held({ x: 480, y: 0 }));
+
+    expect(refusals).toEqual([
+      "No room there — that would land on another card. The card is still in your hand. Click a clear spot, or press Esc.",
+    ]);
+  });
+
   it("lands the same cards on the next try, which is what outliving the release buys", () => {
     const { design, interaction, settleCarry } = carrying();
     settleCarry(held({ x: 480, y: 0 }));
