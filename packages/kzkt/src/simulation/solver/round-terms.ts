@@ -29,7 +29,7 @@ export interface NodeRoundTerms {
   /** The rate a full node works at: its fleet's rate, or its ceiling where that is lower. */
   serviceRps: number;
   /** The thread pool across the running fleet. `0` is a component with no pool. */
-  threads: number;
+  threadCount: number;
   /** The share of offered requests the node refuses at its door. */
   shedRate: number;
   nodeFailureRate: number;
@@ -197,7 +197,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
     bufferDrainMs,
     isFull: isQueueFull || ceiling !== undefined,
     serviceRps,
-    threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
+    threadCount: (entry?.resolved.concurrency ?? 0) * replicasRunning,
     shedRate,
     nodeFailureRate,
   };

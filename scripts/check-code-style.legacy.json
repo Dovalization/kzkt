@@ -86,14 +86,12 @@
       "servedUnderCallers": 3,
       "serveRound": 1,
       "settled": 1,
-      "threads": 3,
       "trialServed": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
       "busyThreads": 1,
       "meanHoldMs": 1,
-      "poolWaitMs": 1,
-      "threads": 1
+      "poolWaitMs": 1
     },
     "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
       "attempts": 1
@@ -231,7 +229,6 @@
       "segmentId": 3,
       "segmentIds": 4,
       "served": 1,
-      "threads": 1,
       "toRoundWalk": 1
     },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
@@ -242,7 +239,6 @@
       "NodeRoundTerms": 1,
       "round": 1,
       "servedTotal": 1,
-      "threads": 1,
       "utilisation": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
@@ -254,7 +250,6 @@
       "servedRates": 1,
       "servedRps": 1,
       "settled": 1,
-      "threads": 1,
       "threadsAt": 1
     },
     "packages/kzkt/src/simulation/solver/solve-key.ts": {
@@ -403,18 +398,13 @@
       "queueDepth": 1,
       "rpsPerReplica": 1
     },
-    "packages/kzkt/src/simulation/solver/round-facts.ts": {
-      "threads": 1
-    },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
       "congestion": 1,
       "nodeFailureRate": 1,
-      "shedRate": 1,
-      "threads": 1
+      "shedRate": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
-      "callsPerRequest": 1,
-      "threads": 1
+      "callsPerRequest": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
       "breakerRejectedRate": 1,

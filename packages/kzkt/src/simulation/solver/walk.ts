@@ -472,7 +472,7 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): 
   round.poolWaits.set(nodeId, 0);
   if (terms.isFull) {
     const fullPoolWaitMeanMs = poolWaitMs(
-      terms.threads,
+      terms.threadCount,
       terms.serviceRps,
       meanHoldMs(round, nodeId, terms),
     );
@@ -526,11 +526,11 @@ const computePoolWaitBelowLimit = (
   terms: NodeRoundTerms,
 ): PoolWait => {
   const resolved = terms.entry?.resolved;
-  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return NO_POOL_WAIT;
+  if (!resolved || resolved.concurrency <= 0 || terms.threadCount <= 0) return NO_POOL_WAIT;
   if (!canCeilingBind(round.designIndex, nodeId)) return NO_POOL_WAIT;
   const { network } = computeHoldingTime(round, nodeId, terms);
   if (!network) return NO_POOL_WAIT;
-  const replicaCount = terms.threads / resolved.concurrency;
+  const replicaCount = terms.threadCount / resolved.concurrency;
   const replicaServedRps = totalRateAt(round.served, nodeId) / replicaCount;
   const replicaCeilingRps = computeClosedNetworkRps(network);
   const fullQueueWaitMs =

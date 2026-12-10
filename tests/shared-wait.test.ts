@@ -12,14 +12,14 @@ const RELATIVE_PRECISION = 1e-6;
 
 const wide: StepCaller = {
   nodeId: "a",
-  threads: 512,
+  threadCount: 512,
   holdMs: 20,
   callsPerRequest: 1,
   askRps: 3000,
 };
 const narrow: StepCaller = {
   nodeId: "b",
-  threads: 128,
+  threadCount: 128,
   holdMs: 20,
   callsPerRequest: 2,
   askRps: 900,
@@ -53,7 +53,7 @@ describe("splitAtSharedWait", () => {
       expect(rates.get(caller.nodeId)).toBeCloseTo(
         Math.min(
           caller.askRps,
-          (caller.threads * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs),
+          (caller.threadCount * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs),
         ),
         6,
       ),
