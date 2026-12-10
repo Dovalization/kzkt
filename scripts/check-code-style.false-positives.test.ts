@@ -857,3 +857,43 @@ describe("CS015 — transposable parameter lists", () => {
     expect(findingsAt(repoRoot, "CS015")).toEqual([]);
   });
 });
+
+describe("PR004 — named conditions, in each file", () => {
+  it("finds a condition of three terms in an if, a while, a ternary and a returned ternary", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/board/picking.ts",
+      [
+        "export function computePick(a: boolean, b: boolean, c: boolean): number {",
+        "  if (a && b && c) return 1;",
+        "  while (a || (b && c)) return 2;",
+        "  const pick = a && !b && c ? 3 : 4;",
+        "  return a || b || c ? pick : 0;",
+        "}",
+      ].join("\n"),
+    );
+
+    const findings = findingsAt(repoRoot, "PR004");
+
+    expect(findings.map((finding) => finding.line)).toEqual([2, 3, 4, 5]);
+    expect(new Set(findings.map((finding) => finding.legacyKey))).toEqual(new Set(["computePick"]));
+  });
+
+  it("keeps two terms, and a returned boolean, which its function's name names", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/board/picking.ts",
+      [
+        "export function isPickable(a: boolean, b: boolean, c: boolean): boolean {",
+        "  if (a && b) return true;",
+        "  return a && b && c;",
+        "}",
+        "export const isOpen = (a: boolean, b: boolean, c: boolean): boolean => a || b || c;",
+      ].join("\n"),
+    );
+
+    expect(findingsAt(repoRoot, "PR004")).toEqual([]);
+  });
+});

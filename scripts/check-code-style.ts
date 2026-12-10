@@ -472,15 +472,15 @@ function isJsxNode(node: ts.Node): boolean {
   return ts.isJsxElement(node) || ts.isJsxFragment(node) || ts.isJsxSelfClosingElement(node);
 }
 
-function jsxConditionTermCount(node: ts.Expression): number {
-  if (ts.isParenthesizedExpression(node)) return jsxConditionTermCount(node.expression);
+function conditionTermCount(node: ts.Expression): number {
+  if (ts.isParenthesizedExpression(node)) return conditionTermCount(node.expression);
   if (
     ts.isBinaryExpression(node) &&
     (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
       node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
   ) {
-    const rightCount = isJsxNode(node.right) ? 0 : jsxConditionTermCount(node.right);
-    return jsxConditionTermCount(node.left) + rightCount;
+    const rightCount = isJsxNode(node.right) ? 0 : conditionTermCount(node.right);
+    return conditionTermCount(node.left) + rightCount;
   }
   return 1;
 }
@@ -743,23 +743,36 @@ function enclosingFunctionName(node: ts.Node): string {
   return (named && functionNameOf(named)) ?? "(module)";
 }
 
-function complexJsxConditionFindings(file: SourceFile): Finding[] {
-  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
+/**
+ * The condition that PR004 names at three terms or more: a JSX expression, each `if`,
+ * `while` and ternary. A returned boolean is not one, because the name of its
+ * function names it. A ternary inside a `return` is one.
+ */
+function branchCondition(node: ts.Node): ts.Expression | undefined {
+  if (ts.isJsxExpression(node))
+    return node.expression && ts.isBinaryExpression(node.expression) ? node.expression : undefined;
+  if (ts.isIfStatement(node) || ts.isWhileStatement(node)) return node.expression;
+  if (ts.isConditionalExpression(node)) return node.condition;
+  return undefined;
+}
+
+function complexConditionFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file)) return [];
 
   return Array.from(walkAst(file)).flatMap((node) => {
-    if (!ts.isJsxExpression(node) || !node.expression) return [];
-    const expression = node.expression;
-    if (!ts.isBinaryExpression(expression)) return [];
-    if (jsxConditionTermCount(expression) < 3) return [];
+    const condition = branchCondition(node);
+    if (!condition || conditionTermCount(condition) < 3) return [];
 
     return [
       finding({
         ruleId: "PR004",
         severity: "error",
         path: file.path,
-        line: lineForNode(file, expression),
-        message: "Extract complex JSX conditions into a semantic boolean before rendering.",
-        legacyKey: enclosingFunctionName(expression),
+        line: lineForNode(file, condition),
+        message: ts.isJsxExpression(node)
+          ? "Extract complex JSX conditions into a semantic boolean before rendering."
+          : "Name a condition of three terms or more in a boolean before it branches.",
+        legacyKey: enclosingFunctionName(condition),
       }),
     ];
   });
@@ -2286,8 +2299,8 @@ const propRules: Rule[] = [
   {
     id: "PR004",
     family: "PR",
-    description: "Complex JSX conditions are extracted.",
-    run: ({ sourceFiles }) => sourceFiles.flatMap(complexJsxConditionFindings),
+    description: "A condition of three terms or more is named before it branches.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(complexConditionFindings),
   },
   {
     id: "PR005",

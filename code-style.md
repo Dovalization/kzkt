@@ -320,7 +320,7 @@ const shouldShowPrescription = step === "diagnosis" && diagnosisCorrect;
 
 Avoid placing multi-clause conditions directly in JSX.
 
-The rule covers JSX and each branch, in each file. PR004 checks only JSX today, at three terms or more. Phase 61 step 3 widens it to each `if`, `while` and ternary in each file, and puts the 62 conditions that break it today on its legacy list. A `return` stays out, because the name of its function names the condition.
+PR004 checks each JSX expression, `if`, `while` and ternary in each file, at three terms or more. A ternary inside a `return` counts too, because its condition is not the returned value. A returned boolean stays out, because the name of its function names the condition. The 69 conditions that broke the rule on the day that it widened are on its legacy list.
 
 ## TypeScript
 
@@ -1482,7 +1482,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Interchangeable parameter lists      | Test/script-enforced | `CS015`                            |
 | Comment path references resolve      | Test/script-enforced | `CS013`                            |
 | Predicate-shaped booleans            | Test/script-enforced | `PR002`, `PR003`                   |
-| Complex JSX conditions               | Test/script-enforced | `PR004`                            |
+| Complex conditions                   | Test/script-enforced | `PR004`                            |
 | Inline JSX callback shape            | Test/script-enforced | `PR005`                            |
 | Component declaration and file order | Test/script-enforced | `RC001`, `RC002`, `RC003`, `RC008` |
 | React named imports                  | Test/script-enforced | `RC009`                            |
