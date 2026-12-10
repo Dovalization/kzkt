@@ -237,6 +237,9 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 | `subscribe` | Adds a listener and returns the function that removes it     | `subscribeToStarred(…)` |
 | `grade`     | Gives a pass or a fail against a target                      | `gradeSlo(…)`           |
 | `normalise` | Changes a value to its canonical form                        | `normaliseHost(…)`      |
+| `plan`      | Returns the steps of an action, and changes nothing          | `planLadder(…)`         |
+| `derive`    | Builds the `Derivation` record of a figure, and nothing else | —                       |
+| `memoise`   | Returns a function that keeps the answer for each input      | —                       |
 
 **A boundary keeps the verbs of its library.** CS018 lets each one pass only where its library is used:
 
