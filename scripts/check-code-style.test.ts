@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import {
   type Finding,
   formatText,
   hasFailingFindings,
+  pruneLegacyList,
   runChecks,
   summarize,
 } from "./check-code-style";
@@ -590,5 +591,119 @@ interface AccessibilityExampleProps {
     expect(hasFailingFindings([warning], false)).toBe(false);
     expect(hasFailingFindings([warning], true)).toBe(true);
     expect(hasFailingFindings([error], false)).toBe(true);
+  });
+});
+
+const LEGACY_LIST = "scripts/check-code-style.legacy.json";
+const PANEL = "src/components/panel.tsx";
+
+/** One PR004 break in each named function. */
+function writePanel(repoRoot: string, functionNames: string[]): void {
+  const functions = functionNames.map(
+    (name) => `export function ${name}({ a, b, c }: { a: boolean; b: boolean; c: boolean }) {
+  return <div>{a && b && c && <span />}</div>;
+}`,
+  );
+  writeRepoFile(repoRoot, PANEL, functions.join("\n\n"));
+}
+
+function writeLegacyList(repoRoot: string, list: unknown): void {
+  writeRepoFile(repoRoot, LEGACY_LIST, JSON.stringify(list));
+}
+
+const prFindings = (repoRoot: string) => runChecks({ repoRoot, families: new Set(["PR"]) });
+
+describe("the legacy list", () => {
+  it("reports a listed break as info", () => {
+    const repoRoot = createRepo();
+    writePanel(repoRoot, ["Panel"]);
+    expect(prFindings(repoRoot)).toEqual([
+      expect.objectContaining({ ruleId: "PR004", severity: "error" }),
+    ]);
+
+    writeLegacyList(repoRoot, { PR004: { [PANEL]: { Panel: 1 } } });
+
+    expect(prFindings(repoRoot)).toEqual([
+      expect.objectContaining({
+        ruleId: "PR004",
+        severity: "info",
+        message: expect.stringContaining("[legacy list]"),
+      }),
+    ]);
+  });
+
+  it("fails a break past the listed count", () => {
+    const repoRoot = createRepo();
+    writePanel(repoRoot, ["Panel", "Panel"]);
+    writeLegacyList(repoRoot, { PR004: { [PANEL]: { Panel: 1 } } });
+
+    const severities = prFindings(repoRoot).map((item) => item.severity);
+
+    expect(severities.sort()).toEqual(["error", "info"]);
+  });
+
+  it("fails an entry that no longer breaks its rule", () => {
+    const repoRoot = createRepo();
+    writePanel(repoRoot, []);
+    writeLegacyList(repoRoot, { PR004: { [PANEL]: { Panel: 1 } } });
+
+    expect(prFindings(repoRoot)).toEqual([
+      expect.objectContaining({
+        ruleId: "PR004",
+        severity: "error",
+        path: PANEL,
+        message: expect.stringContaining("the list only gets shorter"),
+      }),
+    ]);
+  });
+
+  it("does not carry an entry across a rename of its function", () => {
+    const repoRoot = createRepo();
+    writePanel(repoRoot, ["Sidebar"]);
+    writeLegacyList(repoRoot, { PR004: { [PANEL]: { Panel: 1 } } });
+
+    const findings = prFindings(repoRoot);
+
+    expect(findings).toHaveLength(2);
+    expect(findings.every((item) => item.severity === "error")).toBe(true);
+    expect(findings.map((item) => item.message).join("\n")).toContain("`Panel`");
+  });
+
+  it("lists a rule that names no subject by its file", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(repoRoot, "src/components/card.tsx", "export const Card = () => <div />;");
+    writeLegacyList(repoRoot, { RC001: { "src/components/card.tsx": { "": 1 } } });
+
+    const findings = runChecks({ repoRoot, families: new Set(["RC"]) });
+
+    expect(findings).toEqual([expect.objectContaining({ ruleId: "RC001", severity: "info" })]);
+  });
+
+  it("judges an entry stale only where its rule and its file ran", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(repoRoot, "src/other.ts", "export const value = 1;");
+    writeLegacyList(repoRoot, { PR004: { [PANEL]: { Panel: 1 } } });
+
+    const otherFamily = runChecks({ repoRoot, families: new Set(["CS"]) });
+    const otherPath = runChecks({ repoRoot, families: new Set(["PR"]), paths: ["src/other.ts"] });
+
+    expect(otherFamily.filter((item) => item.ruleId === "PR004")).toEqual([]);
+    expect(otherPath).toEqual([]);
+  });
+
+  it("prunes down to what the tree still finds, in key order, and adds nothing", () => {
+    const repoRoot = createRepo();
+    writePanel(repoRoot, ["Panel", "Header"]);
+    writeLegacyList(repoRoot, {
+      PR004: { [PANEL]: { Panel: 3, Header: 1, Gone: 2 }, "src/gone.tsx": { Old: 1 } },
+    });
+
+    const removedCount = pruneLegacyList(repoRoot);
+    const written = readFileSync(path.join(repoRoot, LEGACY_LIST), "utf-8");
+
+    expect(removedCount).toBe(5);
+    expect(written).toBe(
+      `${JSON.stringify({ PR004: { [PANEL]: { Header: 1, Panel: 1 } } }, null, 2)}\n`,
+    );
   });
 });

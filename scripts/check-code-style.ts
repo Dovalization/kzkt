@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import ts from "typescript";
+import { z } from "zod";
 
 /**
  * The project-specific style checker, ported from an earlier project.
@@ -67,6 +68,8 @@ export interface Finding {
   line?: number;
   message: string;
   context?: Record<string, unknown>;
+  /** The name that a legacy entry lists. A rule that sets none is listed by file. */
+  legacyKey?: string;
 }
 
 interface SourceFile {
@@ -100,11 +103,12 @@ interface CliOptions {
   failOnWarn: boolean;
   /**
    * Print nothing when nothing is failing. The pre-commit hook uses this: a
-   * standing migration note printed on every single commit stops being a
+   * standing legacy entry printed on every single commit stops being a
    * reminder and becomes wallpaper. `pnpm check:style-rules` stays verbose, so
    * the debt is one command away rather than hidden.
    */
   quiet: boolean;
+  pruneLegacy: boolean;
   families: Set<RuleFamily>;
   paths: string[];
 }
@@ -722,6 +726,23 @@ function localBooleanNameFindings(file: SourceFile): Finding[] {
   });
 }
 
+function functionNameOf(node: ts.Node): string | undefined {
+  if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node))
+    return node.name && ts.isIdentifier(node.name) ? node.name.text : undefined;
+  if (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node)) return undefined;
+  const holder = node.parent;
+  const isNamedHolder =
+    (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder)) &&
+    ts.isIdentifier(holder.name);
+  return isNamedHolder ? holder.name.text : undefined;
+}
+
+/** A legacy key that survives an edit above the node. Outside any function it is `(module)`. */
+function enclosingFunctionName(node: ts.Node): string {
+  const named = ts.findAncestor(node.parent, (ancestor) => functionNameOf(ancestor) !== undefined);
+  return (named && functionNameOf(named)) ?? "(module)";
+}
+
 function complexJsxConditionFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
@@ -738,6 +759,7 @@ function complexJsxConditionFindings(file: SourceFile): Finding[] {
         path: file.path,
         line: lineForNode(file, expression),
         message: "Extract complex JSX conditions into a semantic boolean before rendering.",
+        legacyKey: enclosingFunctionName(expression),
       }),
     ];
   });
@@ -2591,47 +2613,168 @@ function selectedRules(families?: Set<RuleFamily>): Rule[] {
 }
 
 /**
- * Known, accepted violations — `code-style.md` calls these migration notes:
- * "Existing violations can be marked as migration notes and cleaned when
- * touched, unless they are runtime bugs."
- *
- * They are downgraded to `info` rather than dropped. A finding that disappears
- * stops being debt and starts being a lie, and a gate that fails forever gets
- * ignored — this is the only shape that avoids both.
- *
- * Adding an entry is a decision to defer, so each one carries its reason and is
- * expected to leave again.
+ * The legacy list: what a rule found on the day that it landed. `code-style.md`,
+ * "The Legacy List", gives the reasons.
  */
-/**
- * Empty, and worth keeping rather than deleting: the mechanism is the point,
- * and the one entry it held left the way an entry is supposed to.
- *
- * `CS011:src/engine/schema.ts` deferred a 1,200-line file on the grounds that
- * splitting it was a real refactor rather than a line-count fix, and named its
- * own trigger — "when the solver lands and the file grows again". Both
- * happened, so it was split into `src/engine/schema/` and the note went with
- * the file it was about.
- */
-const MIGRATION_NOTES = new Map<string, string>([]);
+const LEGACY_LIST_PATH = "scripts/check-code-style.legacy.json";
 
-function applyMigrationNotes(item: Finding): Finding {
-  const note = MIGRATION_NOTES.get(`${item.ruleId}:${item.path}`);
-  if (!note) return item;
+const LegacyList = z.record(
+  z.string(),
+  z.record(z.string(), z.record(z.string(), z.number().int().positive())),
+);
+type LegacyList = z.infer<typeof LegacyList>;
 
-  return { ...item, severity: "info", message: `${item.message} [migration note] ${note}` };
+interface LegacyEntry {
+  ruleId: string;
+  path: string;
+  key: string;
+  listedCount: number;
+}
+
+/** The rules that ran, and the files that they read. No paths is the whole tree. */
+interface LegacyScope {
+  ruleIds: Set<string>;
+  paths?: Set<string>;
+}
+
+function readLegacyList(repoRoot: string): LegacyList {
+  const absolutePath = path.join(repoRoot, LEGACY_LIST_PATH);
+  if (!existsSync(absolutePath)) return {};
+  return LegacyList.parse(JSON.parse(readFileSync(absolutePath, "utf-8")));
+}
+
+function legacyEntries(legacy: LegacyList): LegacyEntry[] {
+  return Object.entries(legacy).flatMap(([ruleId, files]) =>
+    Object.entries(files).flatMap(([filePath, keys]) =>
+      Object.entries(keys).map(([key, listedCount]) => ({
+        ruleId,
+        path: filePath,
+        key,
+        listedCount,
+      })),
+    ),
+  );
+}
+
+const legacyEntryId = (ruleId: string, filePath: string, key: string): string =>
+  [ruleId, filePath, key].join("\u0000");
+
+const legacyIdOf = (item: Finding): string =>
+  legacyEntryId(item.ruleId, item.path, item.legacyKey ?? "");
+
+function countByLegacyId(findings: Finding[]): Map<string, number> {
+  return findings.reduce((counts, item) => {
+    const id = legacyIdOf(item);
+    return counts.set(id, (counts.get(id) ?? 0) + 1);
+  }, new Map<string, number>());
+}
+
+function staleLegacyFindings(
+  legacy: LegacyList,
+  foundCounts: Map<string, number>,
+  scope: LegacyScope,
+): Finding[] {
+  return legacyEntries(legacy).flatMap((entry) => {
+    const isInScope =
+      scope.ruleIds.has(entry.ruleId) && (scope.paths === undefined || scope.paths.has(entry.path));
+    const foundCount = foundCounts.get(legacyEntryId(entry.ruleId, entry.path, entry.key)) ?? 0;
+    if (!isInScope || foundCount >= entry.listedCount) return [];
+
+    const subject = entry.key === "" ? "this file" : `\`${entry.key}\` in this file`;
+    return [
+      finding({
+        ruleId: entry.ruleId,
+        severity: "error",
+        path: entry.path,
+        message: `The legacy list holds ${subject} ${entry.listedCount} times, and ${entry.ruleId} finds it ${foundCount} times. Run \`pnpm check:style-rules --prune-legacy\`: the list only gets shorter.`,
+      }),
+    ];
+  });
+}
+
+function applyLegacyList(findings: Finding[], legacy: LegacyList, scope: LegacyScope): Finding[] {
+  const seenCounts = new Map<string, number>();
+  const listed = findings.map((item) => {
+    const id = legacyIdOf(item);
+    const seenCount = (seenCounts.get(id) ?? 0) + 1;
+    seenCounts.set(id, seenCount);
+    const listedCount = legacy[item.ruleId]?.[item.path]?.[item.legacyKey ?? ""] ?? 0;
+    if (seenCount > listedCount) return item;
+    return { ...item, severity: "info" as const, message: `${item.message} [legacy list]` };
+  });
+
+  return [...listed, ...staleLegacyFindings(legacy, countByLegacyId(findings), scope)];
+}
+
+function collectFindings(repoRoot: string, sourceFiles: SourceFile[], rules: Rule[]): Finding[] {
+  const context: CheckContext = { repoRoot, sourceFiles };
+  return rules.flatMap((rule) => rule.run(context));
 }
 
 export function runChecks(options: RunOptions): Finding[] {
   const repoRoot = path.resolve(options.repoRoot);
   const sourceFiles = sourceFilesForOptions(repoRoot, options.paths ?? []);
-  const context: CheckContext = { repoRoot, sourceFiles };
+  const rules = selectedRules(options.families);
+  const isWholeTree = (options.paths ?? []).length === 0;
+  const scope: LegacyScope = {
+    ruleIds: new Set(rules.map((rule) => rule.id)),
+    ...(isWholeTree ? {} : { paths: new Set(sourceFiles.map((file) => file.path)) }),
+  };
 
-  return selectedRules(options.families)
-    .flatMap((rule) => rule.run(context))
-    .map(applyMigrationNotes)
-    .sort((a, b) =>
-      `${a.path}:${a.line ?? 0}:${a.ruleId}`.localeCompare(`${b.path}:${b.line ?? 0}:${b.ruleId}`),
-    );
+  return applyLegacyList(
+    collectFindings(repoRoot, sourceFiles, rules),
+    readLegacyList(repoRoot),
+    scope,
+  ).sort((a, b) =>
+    `${a.path}:${a.line ?? 0}:${a.ruleId}`.localeCompare(`${b.path}:${b.line ?? 0}:${b.ruleId}`),
+  );
+}
+
+const sortedByKey = <Value>(record: Record<string, Value>): [string, Value][] =>
+  Object.entries(record).sort(([left], [right]) => left.localeCompare(right));
+
+/**
+ * Lowers each legacy entry to what the whole tree still finds, drops an entry
+ * at zero, and writes the file in key order. It cannot raise a count or add an
+ * entry.
+ */
+export function pruneLegacyList(repoRoot: string): number {
+  const root = path.resolve(repoRoot);
+  const legacy = readLegacyList(root);
+  const foundCounts = countByLegacyId(
+    collectFindings(root, sourceFilesForOptions(root, []), RULES),
+  );
+
+  const keptEntries = legacyEntries(legacy).map((entry) => ({
+    ...entry,
+    keptCount: Math.min(
+      entry.listedCount,
+      foundCounts.get(legacyEntryId(entry.ruleId, entry.path, entry.key)) ?? 0,
+    ),
+  }));
+  const pruned = keptEntries.reduce<LegacyList>((list, entry) => {
+    if (entry.keptCount === 0) return list;
+    const files = list[entry.ruleId] ?? {};
+    const keys = files[entry.path] ?? {};
+    return {
+      ...list,
+      [entry.ruleId]: { ...files, [entry.path]: { ...keys, [entry.key]: entry.keptCount } },
+    };
+  }, {});
+  const sorted = Object.fromEntries(
+    sortedByKey(pruned).map(([ruleId, files]) => [
+      ruleId,
+      Object.fromEntries(
+        sortedByKey(files).map(([filePath, keys]) => [
+          filePath,
+          Object.fromEntries(sortedByKey(keys)),
+        ]),
+      ),
+    ]),
+  );
+
+  writeFileSync(path.join(root, LEGACY_LIST_PATH), `${JSON.stringify(sorted, null, 2)}\n`, "utf-8");
+  return keptEntries.reduce((removed, entry) => removed + entry.listedCount - entry.keptCount, 0);
 }
 
 export function summarize(findings: Finding[]): {
@@ -2724,6 +2867,7 @@ function parseArgs(
     format: "text",
     failOnWarn: false,
     quiet: false,
+    pruneLegacy: false,
     families: new Set<RuleFamily>(),
     paths: [],
   },
@@ -2758,10 +2902,14 @@ function parseArgs(
     return parseArgs(rest, { ...options, quiet: true });
   }
 
+  if (arg === "--prune-legacy") {
+    return parseArgs(rest, { ...options, pruneLegacy: true });
+  }
+
   if (arg === "--help" || arg === "-h") {
     throw new Error(
       [
-        "Usage: tsx scripts/check-code-style.ts [--format text|json] [--family FAMILY] [--fail-on-warn] [--quiet] [paths...]",
+        "Usage: tsx scripts/check-code-style.ts [--format text|json] [--family FAMILY] [--fail-on-warn] [--quiet] [--prune-legacy] [paths...]",
         `Families: ${RULE_FAMILIES.join(", ")}`,
       ].join("\n"),
     );
@@ -2774,6 +2922,16 @@ function parseArgs(
 function main(): number {
   try {
     const options = parseArgs(process.argv.slice(2));
+    if (options.pruneLegacy) {
+      if (options.families.size > 0 || options.paths.length > 0)
+        throw new Error(
+          "`--prune-legacy` reads the whole tree, so it takes no family and no path.",
+        );
+      const removedCount = pruneLegacyList(process.cwd());
+      process.stdout.write(`Removed ${removedCount} findings from the legacy list.\n`);
+      return 0;
+    }
+
     const findings = runChecks({
       repoRoot: process.cwd(),
       families: options.families,

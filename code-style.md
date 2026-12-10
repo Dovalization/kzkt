@@ -1449,7 +1449,7 @@ Every style rule should have an enforcement category:
 Lint-enforced
 Test/script-enforced
 Review-enforced
-Migration note
+Legacy list
 ```
 
 Do not imply a rule is automated when it is only a review preference.
@@ -1551,18 +1551,15 @@ A false positive is not the smaller failure. A rule that fires on correct code g
 
 Prefer a rule that misses over one that cries wolf, and say so in the comment when you settle for the former. Every rule gets both cases in `scripts/check-code-style.false-positives.test.ts`: the correct construct and the wrong one it resembles.
 
-### Migration Notes Are In The Code
+### The Legacy List
 
-`MIGRATION_NOTES` in `scripts/check-code-style.ts` downgrades a known violation
-to `info` and prints the reason alongside it.
+`scripts/check-code-style.legacy.json` holds the findings that a rule found on the day that it landed. The checker reports a listed finding as `info`, with `[legacy list]` after its message, so the debt still prints.
 
-It does not delete the finding. A finding that disappears stops being debt and
-starts being a lie; a gate that fails forever gets ignored. Downgrading is the
-only shape that avoids both — the debt still prints, and the gate still means
-something.
+An entry has a rule, a file, a name and a count. A rule that names the subject of a finding, as PR004 names the function around a condition, lists that name. A rule that names no subject lists the file, with an empty name. A finding past the count fails, so a new break fails at once.
 
-There is one entry today: `packages/kzkt/src/registry/generated.ts` is machine-written against a 500-line
-budget, because the canonical schema is deliberately one file.
+The list only gets shorter. An entry that its rule no longer finds as many times fails the check. `pnpm check:style-rules --prune-legacy` lowers each entry to what the whole tree finds, removes an entry at zero, and writes the file in key order. It cannot add an entry or raise a count. Only an edit by hand can do that, and review sees it.
+
+A rename moves a finding to a new name, and the list does not follow it. The old entry fails as stale and the new name fails as unlisted. So a rename of a listed function repairs its break too.
 
 ### Use ESLint For Code Shape And Imports
 
@@ -1613,9 +1610,9 @@ Review-enforced rules should still be written concretely enough that reviewers c
 
 New code follows the rule immediately.
 
-Existing violations can be marked as migration notes and cleaned when touched, unless they are runtime bugs.
+When a rule lands, its existing violations go on the legacy list, and a change that touches one repairs it. A runtime bug does not go on the list.
 
-Runtime bugs and boundary leaks should be fixed directly rather than left as migration notes.
+Repair a runtime bug or a boundary leak directly. Do not put it on the legacy list.
 
 If we write that a rule must be enforced, the same change should add or update the ESLint rule, script, test, or CI gate.
 
