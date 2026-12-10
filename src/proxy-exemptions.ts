@@ -27,7 +27,13 @@
  * as exempting everything, and only work by the accident that nothing starts
  * `"//"`.
  */
-const PUBLIC_PATHS = new Set(["/", "/opengraph-image.jpg", "/designs/new", "/designs/unsaved"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/opengraph-image.jpg",
+  "/designs/new",
+  "/designs/unsaved",
+  "/scenarios",
+]);
 
 /** What a visitor's design may be called: the words of its name, joined by single hyphens. */
 export const UNSAVED_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -52,7 +58,7 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  *
  * The menu at `/`, the picture a link preview shows, `/sign-in` so the gate's own
  * redirect has somewhere to land, a visitor's design (`/designs/new`, `/designs/unsaved` and one
- * name below it) and a scenario, one id below `/scenarios` (ADR-046). The tab keeps a visitor's
+ * name below it) and the scenarios, `/scenarios` and one id below it (ADR-046). The tab keeps a visitor's
  * design or attempt until it closes, so no work outlives the tab without an account.
  */
 export function isExemptRoute(pathname: string): boolean {

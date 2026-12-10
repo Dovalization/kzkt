@@ -50,7 +50,6 @@ describe("isExemptRoute", () => {
     "/designs/unsaved/-brave",
     "/designs/unsaved/brave--otter",
     "/designs/unsavedx",
-    "/scenarios",
     "/scenarios/",
     "/scenarios/checkout.fan-out/x",
     "/scenarios/..",
@@ -64,8 +63,8 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute(path)).toBe(false);
   });
 
-  it.each(["/scenarios/checkout.fan-out", "/scenarios/feed.read-path"])(
-    "exempts %s, a scenario whose attempt a visitor keeps in the tab (ADR-046)",
+  it.each(["/scenarios", "/scenarios/checkout.fan-out", "/scenarios/feed.read-path"])(
+    "exempts %s, the scenarios, whose attempt a visitor keeps in the tab (ADR-046)",
     (path) => {
       expect(isExemptRoute(path)).toBe(true);
     },
