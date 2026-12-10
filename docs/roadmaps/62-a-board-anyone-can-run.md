@@ -1,6 +1,7 @@
 # Phase 62 — a board anyone can run
 
-**Status:** scoped 2026-12-07, and cut on 2026-12-09. Steps 0 to 3, 5 and 6 were built on
+**Status:** superseded on 2026-12-10 by ADR-046 and Phase 70, before the deploy that would
+close it. The record below stays as it was. Scoped 2026-12-07, and cut on 2026-12-09. Steps 0 to 3, 5 and 6 were built on
 2026-12-09, at `/try`. The README link comes with the README of Phase 63. The phase closes when
 the deployed app serves the route, and that needs a deploy. Steps 4 and 7 are Phase 69, after the
 repository opens.

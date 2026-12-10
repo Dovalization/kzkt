@@ -1,0 +1,57 @@
+# Phase 70 — a design starts with no account
+
+**Status:** scoped and agreed on 2026-12-10. ADR-046 holds the decision, and it supersedes
+ADR-042. This phase replaces the board of Phase 62.
+
+**Goal:** a visitor opens `/designs/new` and gets a named design, empty or from an example. The
+tab keeps it across a reload. The playground goes.
+
+## Why now
+
+The repository opens soon, and a reader of a portfolio must be able to use the board with no
+account. Phase 62 gave a visitor a board that keeps nothing, at one public route. On 2026-12-10
+the product owner found that the route repeats the scenarios, and that a reload and a sign-in
+both lose the work. ADR-046 gives the reasons.
+
+## What the product owner decided
+
+| Subject                             | Decision                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| How a design starts                 | `/designs/new`, for a visitor and for a signed-in user                                    |
+| The name of a new design            | An adjective and an everyday thing, for example `velvet-teapot`                           |
+| The name of a design from a starter | The slug of the starter's title, for example `checkout-fan-out`, with a suffix on a clash |
+| A name that is already taken        | Each design name in the workspace, and each unsaved design in the tab                     |
+| The title from the name             | Sentence case: `velvet-teapot` becomes "Velvet teapot"                                    |
+| The address of a visitor's design   | `/designs/unsaved/<name>`                                                                 |
+| `/designs/unsaved` with no design   | A page that says so, with a way to start one. It never makes a design by itself           |
+| Where the starters are              | Links on the New design card of the menu, to `/designs/new?starter=<id>`                  |
+| Old `/try` links                    | No redirect. Nobody outside the project has the link                                      |
+| The share link of Phase 69          | It stays decided, and it opens as an unsaved design                                       |
+
+## What changes in an address
+
+`new` and `unsaved` become reserved words after `/designs/`, beside `local` and `import` from
+Phase 38. Next resolves a static segment before a catch-all, so each word is safe. A host name
+has a dot in it, so it cannot collide with one.
+
+## Steps
+
+0. The journeys pass at the number of workers that they run with.
+1. ADR-046, the text of invariant 12, and the records of Phases 70 to 72.
+2. The name generator, with a test that each pair agrees with `toDesignName`.
+3. The tab store: the text of a design file in `sessionStorage`, parsed when it is read. A write
+   that the quota refuses gives a sentence that a person can read.
+4. The scene: an open design is kept in the workspace or in the tab, and never both.
+5. The routes: `/designs/new`, `/designs/unsaved/<name>`, `/designs/unsaved`, and their
+   exemptions by exact shape.
+6. The menu: New design for everyone, with the starters. A visitor sees only the cards that
+   open.
+7. A sign-in comes back to the page where it started.
+8. The playground and the old new-design dialog go.
+9. The journeys: a visitor with no session, and one test with a session.
+
+## Done when
+
+The deployed app gives a visitor a design that survives a reload. A second tab on the same
+address gets a page that says why it is empty. The playground is gone, and each route that
+needs an account still redirects to sign-in.

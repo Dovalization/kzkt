@@ -125,7 +125,8 @@ of a default.
 | 039 | An end is yours or the board's, and a bend stays until you straighten it     | `accepted`                                |
 | 040 | An import derives what its input shows, and marks each guess                 | `accepted`                                |
 | 041 | One licence, Apache-2.0, for the whole repository                            | `accepted`                                |
-| 042 | A public board that keeps nothing, with two ways in                          | `accepted`                                |
+| 042 | A public board that keeps nothing, with two ways in                          | `superseded` by ADR-046                   |
 | 043 | The story suite runs on the Mac, before each push, and not in CI             | `accepted`                                |
 | 044 | A card lands where the user points, when there is room                       | `accepted`                                |
 | 045 | The headroom ladder is a plan of solves, and a pool of workers runs them     | `accepted`                                |
+| 046 | A design starts with no account, and the tab keeps it until sign-in          | `accepted`                                |

@@ -193,18 +193,18 @@ disagreement, it's rework.
     compares as. Arrays of id-bearing elements are sorted there too, added when
     Phase 15's `removeNode` inverse began re-adding nodes by appending.
 
-12. **An account is required; there is no signed-out mode.** There is no local draft
-    and no anonymous canvas — `proxy.ts` gates every route rather than merely
-    enabling auth-dependent features when configured. _(DECIDED 2026-08-07,
+12. **An account is required to keep anything; there is no durable signed-out mode.**
+    `proxy.ts` gates every route except the exact shapes in `src/proxy-exemptions.ts`, rather
+    than merely enabling auth-dependent features when configured. _(DECIDED 2026-08-07,
     reversing "the tool works signed out and offline" — see `ROADMAP.md`, "Reopened
-    once, on the record".)_
+    once, on the record". Narrowed by ADR-042 on 2026-12-07, then by ADR-046 on 2026-12-10.)_
 
-    **One public route is built: a board that keeps nothing.** ADR-042 (2026-12-07) lets a
-    visitor with no account edit a starter, and a reload discards it. It narrows this
-    invariant rather than reversing it: the storage test below still holds, because nothing
-    is stored. Phase 62 built it on 2026-12-09 as a third scene, `"playground"` in
-    `src/app/scenes.ts`, not as an `isSignedIn` flag, and `/playground` is the one exempt route
-    that draws a board. A design in the URL, the other half of ADR-042, is Phase 69.
+    **A visitor can work, and the tab keeps it until sign-in.** ADR-046 supersedes ADR-042.
+    A visitor with no account starts a design at `/designs/new`, opens a scenario, and
+    imports a file. The work lives in the tab's `sessionStorage`, at `/designs/unsaved/<name>`.
+    A reload keeps it, closing the tab discards it, and a sign-in moves it into the workspace.
+    The scene decides what is kept, as in ADR-042, and never an `isSignedIn` flag. Phases 70
+    to 72 build it. Until Phase 70 lands, the public board is ADR-042's, which keeps nothing.
 
     **v3, landed with Phase 36 (2026-08-26), and the arc is complete.** v1 was "no
     design data outside the browser", v2 "no Design data outside Postgres", and this
@@ -241,7 +241,7 @@ disagreement, it's rework.
     all means signing in first. What Phase 9 removed was the signed-out canvas;
     banning browser storage was the mechanism, not the point.
 
-    Two things that does NOT license. Storage that survives with no account is still
+    Two things that does NOT license. Storage that outlives the tab with no account is still
     gone, which is the test doing its job rather than a second rule. And a workspace
     is durable in ONE browser — no sync, no sharing, no recovery from a cleared
     profile — so `requestPersistentStorage` returns a refusal rather than swallowing
@@ -259,13 +259,17 @@ disagreement, it's rework.
     the OAuth round trip — and Phase 26 had already deleted it, in the commit called
     _an attempt dies with the tab_. A scenario attempt is a file in a scratch
     repository now (`src/scenario/storage/attempt.ts`), so `sessionStorage` appears
-    nowhere in `src/`.
+    nowhere in `src/` — until Phase 70, where ADR-046 brings it back for a visitor's work,
+    under the test below rather than as an exception to it.
 
     The carve-out stays written down because the TEST is what matters, not its
     examples — and non-Design UI state still uses it freely: which panel is open, the
-    grid step, theme. The test: would this storage let someone use the tool across a
-    reload without ever having an account? If yes, it's the kind that's gone. If no —
+    grid step, theme. The test: would this storage keep someone's work after the tab
+    closes, without ever having an account? If yes, it's the kind that's gone. If no —
     it dies with the tab, or it isn't Design data at all — it was never the problem.
+    _(Until ADR-046 the test said "across a reload". A visitor's `sessionStorage` survives a
+    reload on purpose. A browser that restores its last session can bring it back, and
+    ADR-046 records that.)_
 
     **The closest calls are `workspace/storage/last-branch.ts` and `recent.ts`**, which survives a
     reload on purpose and is worth naming because it looks like the banned kind. It is

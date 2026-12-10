@@ -281,6 +281,9 @@ decomposition of phases 19 to 43.
   **Built on 2026-12-09**, at `/try`. Steps 0 to 3, 5 and 6 are in. The phase closes when the
   deployed app serves the route.
 
+  **Superseded on 2026-12-10** by ADR-046 and Phase 70, before that deploy. The route repeated
+  the scenarios, and a reload and a sign-in lost the work.
+
 - **Phase 63 — the repository opens** (M). _(**Scoped and agreed 2026-12-07**,
   `docs/roadmaps/63-the-repository-opens.md`.)_ The readiness pass, and then the product owner
   makes the repository public. It starts when Phases 56, 59, 55 and 62 close. Phases 58, 60
@@ -351,6 +354,22 @@ decomposition of phases 19 to 43.
   yet.)_ Steps 4 and 7 of Phase 62. A share link holds a design in the URL. Two starters each
   rebuild a published outage. Those starters wait for Phase 68, because their figures must not
   move after they ship. It follows Phase 63.
+
+- **Phase 70 — a design starts with no account** (M to L). _(**Scoped and agreed 2026-12-10**,
+  `docs/roadmaps/70-a-design-starts-with-no-account.md`, ADR-046.)_ A visitor opens
+  `/designs/new` and gets a named design, empty or from a starter. The tab keeps it across a
+  reload, and closing the tab discards it. The playground goes. It comes before Phase 63.
+
+- **Phase 71 — scenarios, starters and import with no account** (M). _(**Scoped and agreed
+  2026-12-10**, `docs/roadmaps/71-scenarios-starters-and-import-with-no-account.md`.)_ A visitor
+  opens a scenario, opens its starter as a design, and imports a file. It starts after the
+  deploy of Phase 70.
+
+- **Phase 72 — one dialog for a design's name and home** (L). _(**Scoped and agreed
+  2026-12-10**, `docs/roadmaps/72-one-dialog-for-a-designs-name-and-home.md`.)_ One dialog over
+  the board holds the name of a design and the place where it is kept. A rename changes the
+  address with no reload, and a visitor who signs in keeps the work. It starts after the deploy
+  of Phase 71.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
