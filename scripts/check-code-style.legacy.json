@@ -337,13 +337,11 @@
       "p99": 2,
       "queueDepth": 1,
       "replicas": 1,
-      "result": 1,
       "sharePct": 1,
       "skewPenalty": 1,
       "timeoutRate": 2,
       "trafficFactor": 1,
-      "utilisation": 2,
-      "value": 1
+      "utilisation": 2
     },
     "packages/kzkt/src/simulation/solve-diff.ts": {
       "availability": 1,
@@ -365,12 +363,7 @@
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "iterations": 1
     },
-    "packages/kzkt/src/simulation/solver/input-bounds.ts": {
-      "given": 1,
-      "used": 1
-    },
     "packages/kzkt/src/simulation/solver/lognormal.ts": {
-      "EPSILON": 1,
       "parallelCalls": 1,
       "quantile": 1
     },

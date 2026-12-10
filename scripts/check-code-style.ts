@@ -2470,6 +2470,17 @@ function isExported(node: ts.Node): boolean {
 const endsInUnitOrKind = (name: string): boolean =>
   UNIT_OR_KIND_WORDS.has(identifierWords(name).at(-1) ?? "");
 
+/**
+ * A field whose unit another field of its record names: `value` beside `unit`,
+ * `result` beside `equation`, `given` and `used` beside `field`. No one unit
+ * ending can be right for them. The product owner chose the exemption on
+ * 2026-12-10 over a `Value` kind.
+ */
+const UNIT_FROM_SIBLING_FIELDS = new Set(["value", "result", "given", "used"]);
+
+/** `EPSILON` is the standard numeric name for a tolerance, as `Number.EPSILON` is. */
+const isEpsilonName = (name: string): boolean => name === "EPSILON" || name.endsWith("_EPSILON");
+
 function isExportedNumberConstant(node: ts.Node): node is ts.VariableDeclaration {
   if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name)) return false;
   const statement = node.parent.parent;
@@ -2501,7 +2512,10 @@ function unitOrKindFindings(file: SourceFile, contexts: GlossaryContext[]): Find
     const isSubject = isExportedNumberConstant(node) || isExportedNumberField(node);
     if (!isSubject || !ts.isIdentifier(node.name)) return [];
     const name = node.name.text;
-    if (endsInUnitOrKind(name) || context.currentNames.has(name)) return [];
+    const isExempt = ts.isPropertySignature(node)
+      ? UNIT_FROM_SIBLING_FIELDS.has(name)
+      : isEpsilonName(name);
+    if (isExempt || endsInUnitOrKind(name) || context.currentNames.has(name)) return [];
 
     return [
       finding({

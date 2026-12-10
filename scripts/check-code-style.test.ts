@@ -881,7 +881,7 @@ describe("CS017 — an exported number with no unit or kind", () => {
         "interface Hidden {",
         "  rate: number;",
         "}",
-        "export type Bounds = { given: number; usedCount: number };",
+        "export type Bounds = { total: number; usedCount: number };",
         "export const scale = (factor: number): number => {",
         "  const half = factor / 2;",
         "  return half;",
@@ -891,7 +891,7 @@ describe("CS017 — an exported number with no unit or kind", () => {
 
     const flagged = csFindings(repoRoot, "CS017").map((item) => item.legacyKey);
 
-    expect(new Set(flagged)).toEqual(new Set(["RATE_AGREEMENT", "utilisation", "p50", "given"]));
+    expect(new Set(flagged)).toEqual(new Set(["RATE_AGREEMENT", "utilisation", "p50", "total"]));
     expect(flagged).toHaveLength(4);
   });
 
@@ -918,6 +918,27 @@ describe("CS017 — an exported number with no unit or kind", () => {
     );
 
     expect(csFindings(repoRoot, "CS017")).toEqual([]);
+  });
+
+  it("exempts a field whose unit a sibling names, and EPSILON, but not a constant named value", () => {
+    const repoRoot = writeGlossaryRepo(SIMULATION_SECTION);
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/sim/a.ts",
+      [
+        "export interface Term { label: string; value: number; unit?: string }",
+        "export interface Derivation { equation: string; result: number }",
+        "export interface BoundedValue { field: string; given: number; used: number | undefined }",
+        "export const EPSILON = 1e-9;",
+        "export const RELATIVE_EPSILON = 1e-4;",
+        "export const value = 3;",
+        "export interface Other { results: number }",
+      ].join("\n"),
+    );
+
+    const flagged = csFindings(repoRoot, "CS017").map((item) => item.legacyKey);
+
+    expect(new Set(flagged)).toEqual(new Set(["value", "results"]));
   });
 
   it("checks only a context that has a glossary section", () => {
