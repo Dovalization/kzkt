@@ -556,7 +556,7 @@ function solveCeilings(
   const nodeSearch = (nodeId: string): PoolSearch => {
     const known = searches.get(nodeId);
     if (known) return known;
-    const search: PoolSearch = { excess: nodeExcess(nodeId), clearTo: 0 };
+    const search: PoolSearch = { computeTrial: nodeExcess(nodeId), clearTo: 0 };
     searches.set(nodeId, search);
     return search;
   };
@@ -565,7 +565,7 @@ function solveCeilings(
   const knownCeilingBelow = (nodeId: string, rps: number): number | undefined | typeof UNKNOWN => {
     if (searching.has(nodeId)) return undefined;
     const search = nodeSearch(nodeId);
-    if (!search.excess) return undefined;
+    if (!search.computeTrial) return undefined;
     if (search.ceiling !== undefined) return search.ceiling < rps ? search.ceiling : undefined;
     if (rps <= search.clearTo * (1 + SAME_RATE)) return undefined;
     return ownsItsSubtree(nodeId) ? UNKNOWN : ceilingBelow(nodeId, rps);
@@ -600,19 +600,24 @@ function solveCeilings(
   function ceilingBelow(nodeId: string, rps: number): number | undefined {
     if (searching.has(nodeId)) return undefined;
     const search = nodeSearch(nodeId);
-    const { excess } = search;
-    if (!excess) return undefined;
+    const { computeTrial } = search;
+    if (!computeTrial) return undefined;
     if (search.ceiling !== undefined) return search.ceiling < rps ? search.ceiling : undefined;
     if (rps <= search.clearTo * (1 + SAME_RATE)) return undefined;
 
     searching.add(nodeId);
-    const bracket = bracketBelow(excess, search, startAt.get(nodeId), rps / (1 - STEP_MARGIN));
+    const bracket = bracketBelow(
+      computeTrial,
+      search,
+      startAt.get(nodeId),
+      rps / (1 - STEP_MARGIN),
+    );
     if (!bracket && search.keepsUp) {
       search.clearTo = Math.max(search.clearTo, search.keepsUp.trialRps * (1 - STEP_MARGIN));
     }
     if (bracket) {
       const below = bracket.high
-        ? narrowed(excess, {
+        ? narrowed(computeTrial, {
             low: bracket.low,
             high: bracket.high,
             weightLow: 1,
@@ -623,7 +628,7 @@ function solveCeilings(
         : bracket.low;
       const isOnStep = below.excess > STEP_MARGIN * below.trialRps;
       search.root = { rps: below.trialRps, isOnStep };
-      const queueSwitches = (below.switches ?? excess(below.trialRps).switches ?? []).filter(
+      const queueSwitches = (below.switches ?? computeTrial(below.trialRps).switches ?? []).filter(
         ({ queueOf }) => queueOf !== undefined,
       );
       const filling = queueSwitches.filter(
