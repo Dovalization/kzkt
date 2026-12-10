@@ -148,18 +148,17 @@ decomposition of phases 19 to 43.
   its plan, and its second pass had no list that says when it closes. On 2026-12-09 the product
   owner cut the work before the repository opens to what a visitor sees. A visitor reads the
   README, opens a starter on the board with no account, and reads some files. The order is:
-  1. Phase 56 closes when item 26 of `MODEL.md` §8 is repaired and signed off. Before that,
-     the help of three settings that the model does not read says so. Each other row of its
-     second pass moves to Phase 68.
+  1. ~~Phase 56 closes when item 26 of `MODEL.md` §8 is repaired and signed off.~~ **Closed
+     2026-12-09.** The help of three settings that the model does not read says so. Each other
+     row of its second pass moved to Phase 68.
   2. Phase 62 gives a visitor the starters on the real board. Its share link and its two
      starters from incident reports move to Phase 69.
   3. Phase 63 opens the repository. It no longer waits for Phase 55. It gets a history with no
      private name in a new repository, a case study, and a look at each starter in a browser.
      An agent with one task and no knowledge of the code does the first fresh pass.
 
-  A step of Phase 63 that reads no solver figure can start before Phase 56 closes. Each new
-  question about the solver gets one short note, and then the product owner decides. No
-  prototype comes before that decision.
+  Each new question about the solver gets one short note, and then the product owner decides.
+  No prototype comes before that decision.
 
 - **The candidate phases from the product audit** (queued 2026-09-14, in the order agreed).
   Step 8 of `docs/evidence/scope-product-audit.md` gave each of the 86 observations a candidate
@@ -183,8 +182,9 @@ decomposition of phases 19 to 43.
      and `MODEL.md` gets a table of the error that it measures. The trace import takes the own
      work of a request (T2). Each observed figure holds its count of requests, and the inspector
      says when the count is small (T3). No solver number moves.
-  5. **Phase 56 — components behave like the product they name** (XL). _(**Started 2026-12-06**,
-     `docs/roadmaps/56-components-behave-like-the-product-they-name.md`. Step 0 is the record: an
+  5. ~~**Phase 56 — components behave like the product they name** (XL).~~ _(**Closed
+     2026-12-09**, `docs/roadmaps/56-components-behave-like-the-product-they-name.md`. It started
+     on 2026-12-06. Step 0 is the record: an
      investigation of the ceiling, and three decisions. The product owner took each
      recommendation on the same day. **The first pass closed on 2026-12-07.** It found two defects
      of the ceiling, `MODEL.md` §8 items 24 and 25, and they wait for the second pass.)_ Six solver changes
@@ -213,8 +213,8 @@ decomposition of phases 19 to 43.
      - **Cut on 2026-12-09.** The repair of the hold and the wait for a thread landed on that
        day, in `da49b116`, for items 24, 25 and 28. The phase closes when item 26 is repaired
        and signed off. Item 26 landed on 2026-12-09 for a call with one attempt, with the
-       sign-off of the product owner. Each other row of the second pass moves to Phase 68, with the time of a
-       solve and the two settings.
+       sign-off of the product owner. The phase closed on that day. Each other row of the second
+       pass moved to Phase 68, with the time of a solve and the two settings.
   6. **Phase 56.5 — checks that need no real system** (M). _(**Agreed 2026-12-07**, as stage 2 of
      a method to validate the model. **Started 2026-12-07**,
      `docs/roadmaps/56.5-checks-that-need-no-real-system.md`, with its decisions taken. **Closed
@@ -265,9 +265,8 @@ decomposition of phases 19 to 43.
   migration.
 
   The glossary has its Simulation section. Each other context starts with a scout pass, by
-  read-only Sonnet agents, all seven at once. The checks of step 3 can start now. A file that
-  Phase 56 still changes keeps its names until Phase 56 closes: the solver, the solve output and
-  the node card. Until then, new code in the solver takes its names from the glossary.
+  read-only Sonnet agents, all seven at once. The checks of step 3 can start now. Phase 56 closed
+  on 2026-12-09, so the solver, the solve output and the node card can take their new names.
 
 - **Phase 62 — a board anyone can run** (M). _(**Scoped and agreed 2026-12-07**,
   `docs/roadmaps/62-a-board-anyone-can-run.md`, ADR-042.)_ A visitor with no account edits a
@@ -329,7 +328,7 @@ decomposition of phases 19 to 43.
   and the cost of a write come with them. So do the rule of the circuit breaker and the text of
   the meter.
 
-  It also holds the items of `MODEL.md` §8 that the repair of the hold left open: 26 and 33 to 36. The time of a solve is there too. The record of Phase 56 has each row and each decision. Phases 64 and
+  It also holds the items of `MODEL.md` §8 that the repair of the hold left open. They are 26, the wide form of 32, and 33 to 36. The time of a solve is there too. The record of Phase 56 has each row and each decision. Phases 64 and
   66 wait for this phase, where their entries name the number pass of Phase 56. It follows
   Phase 63.
 
