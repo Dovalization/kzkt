@@ -291,7 +291,7 @@ function roundFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts
       record(cycleSeeds, nodeId, segmentId, {
         downstreamP99Ms: result.breakdown.downstreamMs,
         downstreamP50Ms: result.downstreamP50Ms,
-        inheritedFailureRate: result.failureBreakdown.inheritedRate,
+        inheritedErrorShare: result.failureBreakdown.inheritedRate,
         breakerRejectedRate: result.failureBreakdown.breakerRejectedRate,
       });
     });

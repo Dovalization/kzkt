@@ -233,7 +233,6 @@
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
       "chargedServed": 1,
       "congestion": 2,
-      "nodeFailureRate": 2,
       "nodeRoundTerms": 1,
       "NodeRoundTerms": 1,
       "round": 1,
@@ -282,7 +281,6 @@
       "downstreamMs": 2,
       "downstreamP50Ms": 4,
       "fanout": 1,
-      "inheritedFailureRate": 2,
       "inheritedRate": 1,
       "latencyMs": 2,
       "meanHoldMs": 1,
@@ -399,7 +397,6 @@
     },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
       "congestion": 1,
-      "nodeFailureRate": 1,
       "shedRate": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
@@ -407,8 +404,7 @@
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
       "breakerRejectedRate": 1,
-      "failureRate": 1,
-      "inheritedFailureRate": 1
+      "failureRate": 1
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "atTrafficFactor": 1,

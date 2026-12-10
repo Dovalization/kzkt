@@ -139,7 +139,7 @@ export interface WalkResult {
 export interface CycleSeed {
   downstreamP99Ms: number;
   downstreamP50Ms: number;
-  inheritedFailureRate: number;
+  inheritedErrorShare: number;
   breakerRejectedRate: number;
 }
 
@@ -585,7 +585,7 @@ export function walkNode(
   if (cached) return cached;
 
   const terms = nodeRoundTerms(round, nodeId);
-  const { entry, congestion, drainMs, bufferDrainMs, isFull, nodeFailureRate } = terms;
+  const { entry, congestion, drainMs, bufferDrainMs, isFull, nodeErrorShare } = terms;
 
   /*
    * The service time for THIS segment, which is the node's default unless the
@@ -616,7 +616,7 @@ export function walkNode(
     const seed = round.previous?.get(nodeId)?.get(segmentId);
     const downstreamMs = seed?.downstreamP99Ms ?? 0;
     const downstreamP50Ms = seed?.downstreamP50Ms ?? 0;
-    const inheritedRate = seed?.inheritedFailureRate ?? 0;
+    const inheritedRate = seed?.inheritedErrorShare ?? 0;
     const latency = computeLatencyWithPoolWait(
       nodeP50 + downstreamP50Ms,
       nodeP99 + downstreamMs,
@@ -632,9 +632,9 @@ export function walkNode(
       },
       latencyP50Ms: latency.p50Ms,
       downstreamP50Ms,
-      failureRate: combineFailures(nodeFailureRate, inheritedRate),
+      failureRate: combineFailures(nodeErrorShare, inheritedRate),
       failureBreakdown: {
-        nodeRate: nodeFailureRate,
+        nodeRate: nodeErrorShare,
         inheritedRate,
         breakerRejectedRate: seed?.breakerRejectedRate ?? 0,
       },
@@ -701,8 +701,8 @@ export function walkNode(
   });
 
   // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
-  const inheritedFailureRate = combineFailures(...residuals);
-  const failureRate = combineFailures(nodeFailureRate, inheritedFailureRate);
+  const inheritedErrorShare = combineFailures(...residuals);
+  const failureRate = combineFailures(nodeErrorShare, inheritedErrorShare);
   const hasEnteredCycle = enteredCycle;
 
   const walkResult: WalkResult = {
@@ -716,8 +716,8 @@ export function walkNode(
     downstreamP50Ms,
     failureRate,
     failureBreakdown: {
-      nodeRate: nodeFailureRate,
-      inheritedRate: inheritedFailureRate,
+      nodeRate: nodeErrorShare,
+      inheritedRate: inheritedErrorShare,
       breakerRejectedRate: combineFailures(...breakerResiduals),
     },
     enteredCycle: hasEnteredCycle,

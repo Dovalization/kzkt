@@ -32,7 +32,7 @@ export interface NodeRoundTerms {
   threadCount: number;
   /** The share of offered requests the node refuses at its door. */
   shedRate: number;
-  nodeFailureRate: number;
+  nodeErrorShare: number;
 }
 
 export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
@@ -188,7 +188,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
     running !== undefined && running.effectiveRps > 0 && chargedOffered >= running.effectiveRps;
 
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
-  const nodeFailureRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
+  const nodeErrorShare = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
 
   const terms: NodeRoundTerms = {
     entry,
@@ -199,7 +199,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
     serviceRps,
     threadCount: (entry?.resolved.concurrency ?? 0) * replicasRunning,
     shedRate,
-    nodeFailureRate,
+    nodeErrorShare,
   };
   round.nodeTerms.set(nodeId, terms);
   return terms;

@@ -530,7 +530,7 @@ export const toNodeState = (
     //
     // This once said the split "needs a second latency field, and nothing reads
     // one yet". It does not. The shed population is already published, and by
-    // the field that means it — `shedRate` combines into `nodeFailureRate`, so
+    // the field that means it — `shedRate` combines into `nodeErrorShare`, so
     // `errorBreakdown.nodeRate` IS the share refused here, separated from what
     // this node inherited. A store at 4x reports 55% and `nodeRate` carries all
     // of it. A second latency field would report roughly zero for requests that
