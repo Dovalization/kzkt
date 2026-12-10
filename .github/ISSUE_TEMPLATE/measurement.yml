@@ -13,7 +13,7 @@ body:
     id: kzkt-says
     attributes:
       label: What KZKT says
-      description: The same figure on the board or from `kzkt check`, at the same traffic.
+      description: The same figure on the board or from `kzkt solve`, at the same traffic.
     validations:
       required: true
   - type: textarea

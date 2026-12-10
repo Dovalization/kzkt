@@ -23,7 +23,7 @@ them:
 - The request must have a session.
 - The host must be one that the user connected.
 - The path must be a git smart-HTTP path.
-- A response has a size limit, and each session has a rate limit.
+- A request body has a size limit of 50 MB, and each session has a rate limit.
 
 A report about the proxy, the sign-in, or the route that needs no account (`/try`) is the most
 useful.
