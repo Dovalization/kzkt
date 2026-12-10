@@ -34,6 +34,11 @@ export const UNSAVED_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const UNSAVED_DESIGN_PREFIX = "/designs/unsaved/";
 
+/** What a scenario id may look like: words of lower-case letters and digits, joined by single dots or hyphens. */
+export const SCENARIO_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+
+const SCENARIO_PREFIX = "/scenarios/";
+
 const EXEMPT_PREFIXES = ["/sign-in"];
 
 /**
@@ -46,24 +51,22 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * string-matching test to whatever happens to be in the local `.env`.
  *
  * The menu at `/`, the picture a link preview shows, `/sign-in` so the gate's own
- * redirect has somewhere to land, and a visitor's design: `/designs/new`, `/designs/unsaved` and one
- * name below it (ADR-046). The tab keeps that design until it closes, so no work
- * outlives the tab without an account.
- *
- * `/scenarios` was a third, and it went in Phase 26 — a scenario preview was
- * meant to run stateless and unauthenticated by design (Phase 9
- * step 4), and that reversed. **An account is required for everything the app
- * DOES; what is public is the menu that describes it.** `ROADMAP.md`,
- * "Reopened once, on the record", has the argument.
+ * redirect has somewhere to land, a visitor's design (`/designs/new`, `/designs/unsaved` and one
+ * name below it) and a scenario, one id below `/scenarios` (ADR-046). The tab keeps a visitor's
+ * design or attempt until it closes, so no work outlives the tab without an account.
  */
 export function isExemptRoute(pathname: string): boolean {
   const isUnsavedDesign =
     pathname.startsWith(UNSAVED_DESIGN_PREFIX) &&
     UNSAVED_NAME.test(pathname.slice(UNSAVED_DESIGN_PREFIX.length));
+  const isScenario =
+    pathname.startsWith(SCENARIO_PREFIX) &&
+    SCENARIO_ID.test(pathname.slice(SCENARIO_PREFIX.length));
 
   return (
     PUBLIC_PATHS.has(pathname) ||
     isUnsavedDesign ||
+    isScenario ||
     EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );
 }

@@ -1,3 +1,4 @@
+import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
@@ -50,6 +51,12 @@ describe("isExemptRoute", () => {
     "/designs/unsaved/brave--otter",
     "/designs/unsavedx",
     "/scenarios",
+    "/scenarios/",
+    "/scenarios/checkout.fan-out/x",
+    "/scenarios/..",
+    "/scenarios/Checkout.fan-out",
+    "/scenarios/checkout..fan-out",
+    "/scenarios/.checkout",
     "/connections",
     "/playground",
     "/playground/checkout.fan-out",
@@ -57,11 +64,18 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute(path)).toBe(false);
   });
 
+  it.each(["/scenarios/checkout.fan-out", "/scenarios/feed.read-path"])(
+    "exempts %s, a scenario whose attempt a visitor keeps in the tab (ADR-046)",
+    (path) => {
+      expect(isExemptRoute(path)).toBe(true);
+    },
+  );
+
+  it.each([...loadScenarioRegistry().keys()])("exempts the scenario %s from the registry", (id) => {
+    expect(isExemptRoute(`/scenarios/${id}`)).toBe(true);
+  });
+
   it("does not exempt anything the app actually does", () => {
-    // Including scenarios, which ran unauthenticated by design until Phase 26
-    // reversed it — see `ROADMAP.md`, "Reopened once, on the record".
-    expect(isExemptRoute("/scenarios")).toBe(false);
-    expect(isExemptRoute("/scenarios/checkout.fan-out")).toBe(false);
     expect(isExemptRoute("/designs")).toBe(false);
     expect(isExemptRoute("/designs/abc123")).toBe(false);
     expect(isExemptRoute("/import")).toBe(false);

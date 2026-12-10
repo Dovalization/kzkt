@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
 import { currentUser } from "@/shared/infra/auth";
 
+import type { AttemptHome } from "@/app/scenes";
 import type { Metadata } from "next";
 
 interface ScenarioPageProps {
@@ -23,19 +24,11 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
 }
 
 /**
- * A scenario, opened as a canvas.
+ * A scenario, opened as a canvas, for an account or a visitor (ADR-046).
  *
- * Behind `proxy.ts`'s gate like everything else the app does. It was the one
- * route exempt from it — a scenario is registry content, the same for
- * everyone, and a stateless preview needed no account (Phase 9,
- * step 4) — and Phase 26 reversed that: what is public is the menu describing
- * the product, not the product.
- *
- * Progress persists in this browser, keyed by account and scenario
- * (`scenario/storage/attempt.ts`), so leaving and coming back finds the work
- * where it was left. It was a `Design` row until Phase 35; what changed is the
- * store, not whether the work survives. The SUBMISSION does not persist: the
- * gate closes again on reopen, which is Phase 26's other half.
+ * The session decides only where the attempt is kept: an account's in this browser, keyed by
+ * account and scenario (`scenario/storage/attempt.ts`), and a visitor's in the tab. The
+ * SUBMISSION does not persist: the gate closes again on reopen.
  *
  * Only the id crosses to the client — the registry is bundled there too
  * (invariant 12), so `DesignProvider` looks the scenario up rather than having
@@ -47,15 +40,10 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   if (!parsed.success || !loadScenarioRegistry().has(parsed.data.id)) notFound();
   const { id } = parsed.data;
 
-  // `proxy.ts` already refused a visitor with no session, so this resolves the
-  // id rather than gating on it — the attempt store needs to know whose.
   const accountId = (await currentUser())?.id;
-  if (!accountId) redirect("/sign-in");
+  const attempt: AttemptHome = accountId ? { kind: "account", accountId } : { kind: "unsaved" };
 
   return (
-    <Workspace
-      account={<AccountPanel />}
-      scene={{ name: "scenario", scenarioId: id, attempt: { kind: "account", accountId } }}
-    />
+    <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id, attempt }} />
   );
 }
