@@ -56,7 +56,7 @@ export interface PoolSearch {
  * waits on stood against the thresholds its state changes at.
  */
 export interface Point {
-  rps: number;
+  trialRps: number;
   excess: number;
   /** In the same order in every trial of one node, so two points compare entry by entry. */
   switches?: readonly Switch[];
@@ -84,17 +84,17 @@ export interface Switch {
  * and only a pool that falls short there gets a search.
  */
 export const bracketBelow = (
-  at: (rps: number) => Point,
+  at: (trialRps: number) => Point,
   search: PoolSearch,
   start: CeilingSearchRoot | undefined,
   demandRps: number,
 ): { low: Point; high?: Point } | undefined => {
   const known =
-    search.fallsShort && search.fallsShort.rps <= demandRps ? search.fallsShort : undefined;
+    search.fallsShort && search.fallsShort.trialRps <= demandRps ? search.fallsShort : undefined;
   if (
     !known &&
     start !== undefined &&
-    start.rps > (search.keepsUp?.rps ?? 0) &&
+    start.rps > (search.keepsUp?.trialRps ?? 0) &&
     start.rps < demandRps
   ) {
     const atStart = at(start.rps);
@@ -123,15 +123,15 @@ export const bracketBelow = (
  * moved closes there.
  */
 const bracketAbove = (
-  at: (rps: number) => Point,
+  at: (trialRps: number) => Point,
   search: PoolSearch,
   demandRps: number,
   low: Point,
   wasOnStep: boolean,
   trials: number,
 ): { low: Point; high?: Point } | undefined => {
-  const nextRps = wasOnStep ? low.rps * (1 + STEP_TOLERANCE) : low.rps + low.excess;
-  if (nextRps >= demandRps || trials >= MAX_TRIALS_ABOVE) {
+  const trialRps = wasOnStep ? low.trialRps * (1 + STEP_TOLERANCE) : low.trialRps + low.excess;
+  if (trialRps >= demandRps || trials >= MAX_TRIALS_ABOVE) {
     const atAsk = at(demandRps);
     if (atAsk.excess >= 0) {
       search.keepsUp = atAsk;
@@ -141,12 +141,12 @@ const bracketAbove = (
     return { low, high: atAsk };
   }
 
-  const next = at(nextRps);
+  const next = at(trialRps);
   if (next.excess < 0) {
     search.fallsShort = next;
     return { low, high: next };
   }
-  if (next.excess < CEILING_TOLERANCE * nextRps) return { low: next };
+  if (next.excess < CEILING_TOLERANCE * trialRps) return { low: next };
 
   return bracketAbove(at, search, demandRps, next, false, trials + 1);
 };
@@ -158,15 +158,15 @@ const bracketAbove = (
  * there.
  */
 const bracketUnder = (
-  at: (rps: number) => Point,
+  at: (trialRps: number) => Point,
   search: PoolSearch,
   high: Point,
   wasOnStep: boolean,
 ): { low: Point; high?: Point } => {
   if (wasOnStep) {
-    const beside = at(high.rps * (1 - STEP_TOLERANCE));
+    const beside = at(high.trialRps * (1 - STEP_TOLERANCE));
     if (beside.excess >= 0) {
-      return beside.excess < CEILING_TOLERANCE * beside.rps
+      return beside.excess < CEILING_TOLERANCE * beside.trialRps
         ? { low: beside }
         : { low: beside, high };
     }
@@ -175,7 +175,7 @@ const bracketUnder = (
   }
 
   const { keepsUp } = search;
-  const isKnownHigher = keepsUp !== undefined && keepsUp.rps >= high.rps + high.excess;
+  const isKnownHigher = keepsUp !== undefined && keepsUp.trialRps >= high.trialRps + high.excess;
   return { low: isKnownHigher ? keepsUp : lowEnd(at, high, 0), high };
 };
 
@@ -184,9 +184,9 @@ const bracketUnder = (
  * rate at the failed trial is the first rate tried: a hold does not shorten
  * with more load, so the pool is at least that fast at any lower rate.
  */
-const lowEnd = (at: (rps: number) => Point, fallsShort: Point, trials: number): Point => {
-  const poolRps = fallsShort.rps + fallsShort.excess;
-  if (trials >= 2 || !(poolRps > 0 && poolRps < fallsShort.rps)) return at(0);
+const lowEnd = (at: (trialRps: number) => Point, fallsShort: Point, trials: number): Point => {
+  const poolRps = fallsShort.trialRps + fallsShort.excess;
+  if (trials >= 2 || !(poolRps > 0 && poolRps < fallsShort.trialRps)) return at(0);
   const atPoolRate = at(poolRps);
 
   return atPoolRate.excess >= 0 ? atPoolRate : lowEnd(at, atPoolRate, trials + 1);
@@ -216,8 +216,9 @@ const switchesInside = (low: Point, high: Point): number[] =>
       const threshold = Math.min(atLow?.at ?? Infinity, atHigh.at);
       if (!atLow || atHigh.load < threshold || atLow.load >= threshold) return [];
       const rps =
-        low.rps + ((threshold - atLow.load) * (high.rps - low.rps)) / (atHigh.load - atLow.load);
-      return rps > low.rps && rps < high.rps ? [rps] : [];
+        low.trialRps +
+        ((threshold - atLow.load) * (high.trialRps - low.trialRps)) / (atHigh.load - atLow.load);
+      return rps > low.trialRps && rps < high.trialRps ? [rps] : [];
     })
     .sort((left, right) => left - right);
 
@@ -238,39 +239,40 @@ const switchesInside = (low: Point, high: Point): number[] =>
  * line that reaches zero above a change tries its upper side first: a pool
  * that keeps up there has no step at the change.
  */
-export const narrowed = (trial: (rps: number) => Point, bracket: Bracket, step = 0): Point => {
+export const narrowed = (trial: (trialRps: number) => Point, bracket: Bracket, step = 0): Point => {
   const { low, high, weightLow, weightHigh, lastMoved, stalled } = bracket;
-  if (low.excess < CEILING_TOLERANCE * low.rps) return low;
+  if (low.excess < CEILING_TOLERANCE * low.trialRps) return low;
   const isStalled = stalled >= STALLED_STEPS;
   const inside = switchesInside(low, high);
   const switchRps = inside[Math.floor((inside.length - 1) / 2)];
-  const isStep = low.excess > STEP_MARGIN * low.rps && (isStalled || switchRps !== undefined);
+  const isStep = low.excess > STEP_MARGIN * low.trialRps && (isStalled || switchRps !== undefined);
   const tolerance = isStep ? STEP_TOLERANCE : CEILING_TOLERANCE;
-  if (step >= MAX_CEILING_STEPS || high.rps - low.rps <= tolerance * high.rps) {
+  if (step >= MAX_CEILING_STEPS || high.trialRps - low.trialRps <= tolerance * high.trialRps) {
     const belowStep = (inside[0] ?? 0) * (1 - SWITCH_OFFSET);
-    return isStep && belowStep > low.rps ? { rps: belowStep, excess: low.excess } : low;
+    return isStep && belowStep > low.trialRps ? { trialRps: belowStep, excess: low.excess } : low;
   }
 
   const weightedLow = low.excess * weightLow;
   const secant =
-    low.rps - (weightedLow * (high.rps - low.rps)) / (high.excess * weightHigh - weightedLow);
+    low.trialRps -
+    (weightedLow * (high.trialRps - low.trialRps)) / (high.excess * weightHigh - weightedLow);
   const besideSwitch =
     switchRps === undefined
       ? undefined
       : (secant >= switchRps
           ? [switchRps * (1 + SWITCH_OFFSET), switchRps * (1 - SWITCH_OFFSET)]
           : [switchRps * (1 - SWITCH_OFFSET), switchRps * (1 + SWITCH_OFFSET)]
-        ).find((rps) => rps > low.rps && rps < high.rps);
-  const tryRps =
+        ).find((rps) => rps > low.trialRps && rps < high.trialRps);
+  const trialRps =
     besideSwitch ??
-    (!isStalled && step % 4 !== 3 && secant > low.rps && secant < high.rps
+    (!isStalled && step % 4 !== 3 && secant > low.trialRps && secant < high.trialRps
       ? secant
-      : (low.rps + high.rps) / 2);
-  const here = trial(tryRps);
+      : (low.trialRps + high.trialRps) / 2);
+  const here = trial(trialRps);
   const isBesideSwitch = besideSwitch !== undefined;
 
   if (here.excess >= 0) {
-    if (here.excess < CEILING_TOLERANCE * tryRps) return here;
+    if (here.excess < CEILING_TOLERANCE * trialRps) return here;
     return narrowed(
       trial,
       {

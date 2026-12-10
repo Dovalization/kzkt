@@ -63,10 +63,8 @@
     },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
       "MAX_CEILING_STEPS": 1,
-      "nextRps": 1,
       "servedRps": 1,
-      "STALLED_STEPS": 1,
-      "tryRps": 1
+      "STALLED_STEPS": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "bySegment": 1,

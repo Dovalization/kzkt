@@ -538,7 +538,7 @@ function solveCeilings(
         });
       }
       if (isOpenTrialEnough || excess < 0)
-        return { rps: servedRps, excess, switches: open.switches };
+        return { trialRps: servedRps, excess, switches: open.switches };
 
       const exact = trialState(designIndex, entries, rateState, edgeMultiplier, {
         ...request,
@@ -546,7 +546,7 @@ function solveCeilings(
       });
 
       return {
-        rps: servedRps,
+        trialRps: servedRps,
         excess: poolExcess(threadCount, meanHoldIn(designIndex, exact, nodeId), servedRps),
         switches: exact.switches,
       };
@@ -608,7 +608,7 @@ function solveCeilings(
     searching.add(nodeId);
     const bracket = bracketBelow(excess, search, startAt.get(nodeId), rps / (1 - STEP_MARGIN));
     if (!bracket && search.keepsUp) {
-      search.clearTo = Math.max(search.clearTo, search.keepsUp.rps * (1 - STEP_MARGIN));
+      search.clearTo = Math.max(search.clearTo, search.keepsUp.trialRps * (1 - STEP_MARGIN));
     }
     if (bracket) {
       const below = bracket.high
@@ -621,9 +621,9 @@ function solveCeilings(
             stalled: 0,
           })
         : bracket.low;
-      const isOnStep = below.excess > STEP_MARGIN * below.rps;
-      search.root = { rps: below.rps, isOnStep };
-      const queueSwitches = (below.switches ?? excess(below.rps).switches ?? []).filter(
+      const isOnStep = below.excess > STEP_MARGIN * below.trialRps;
+      search.root = { rps: below.trialRps, isOnStep };
+      const queueSwitches = (below.switches ?? excess(below.trialRps).switches ?? []).filter(
         ({ queueOf }) => queueOf !== undefined,
       );
       const filling = queueSwitches.filter(
@@ -638,7 +638,7 @@ function solveCeilings(
         undefined,
       );
       if (fullest?.queueOf !== undefined) search.stepNodeId = fullest.queueOf;
-      search.ceiling = isOnStep ? below.rps * (1 - STEP_MARGIN) : below.rps;
+      search.ceiling = isOnStep ? below.trialRps * (1 - STEP_MARGIN) : below.trialRps;
     }
     searching.delete(nodeId);
 
