@@ -183,7 +183,7 @@ test.describe("a visitor", () => {
   });
 
   test("is still sent to sign in from every other route", async ({ page }) => {
-    for (const path of ["/scenarios/checkout.fan-out", "/designs"]) {
+    for (const path of ["/designs", "/connections"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/sign-in\?callbackUrl=/);
     }
