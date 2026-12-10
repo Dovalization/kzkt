@@ -36,9 +36,6 @@ const UNSAVED_DESIGN_PREFIX = "/designs/unsaved/";
 
 const EXEMPT_PREFIXES = ["/sign-in"];
 
-/** `/playground` and one starter id below it, and nothing deeper or relative. */
-const PLAYGROUND = /^\/playground(?:\/(?!\.{1,2}$)[^/]+)?$/;
-
 /**
  * Routes `proxy.ts` lets through with no session.
  *
@@ -49,8 +46,7 @@ const PLAYGROUND = /^\/playground(?:\/(?!\.{1,2}$)[^/]+)?$/;
  * string-matching test to whatever happens to be in the local `.env`.
  *
  * The menu at `/`, the picture a link preview shows, `/sign-in` so the gate's own
- * redirect has somewhere to land, `/playground`, the board that keeps nothing
- * (ADR-042), and a visitor's design: `/designs/new`, `/designs/unsaved` and one
+ * redirect has somewhere to land, and a visitor's design: `/designs/new`, `/designs/unsaved` and one
  * name below it (ADR-046). The tab keeps that design until it closes, so no work
  * outlives the tab without an account.
  *
@@ -68,7 +64,6 @@ export function isExemptRoute(pathname: string): boolean {
   return (
     PUBLIC_PATHS.has(pathname) ||
     isUnsavedDesign ||
-    PLAYGROUND.test(pathname) ||
     EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );
 }

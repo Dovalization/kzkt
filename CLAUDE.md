@@ -204,7 +204,7 @@ disagreement, it's rework.
     imports a file. The work lives in the tab's `sessionStorage`, at `/designs/unsaved/<name>`.
     A reload keeps it, closing the tab discards it, and a sign-in moves it into the workspace.
     The scene decides what is kept, as in ADR-042, and never an `isSignedIn` flag. Phases 70
-    to 72 build it. Until Phase 70 lands, the public board is ADR-042's, which keeps nothing.
+    to 72 build it. Phase 70 removed ADR-042's public board, which kept nothing.
 
     **v3, landed with Phase 36 (2026-08-26), and the arc is complete.** v1 was "no
     design data outside the browser", v2 "no Design data outside Postgres", and this
@@ -258,9 +258,9 @@ disagreement, it's rework.
     a pending-attempt module as "the shape that survives", bridging an attempt across
     the OAuth round trip — and Phase 26 had already deleted it, in the commit called
     _an attempt dies with the tab_. A scenario attempt is a file in a scratch
-    repository now (`src/scenario/storage/attempt.ts`), so `sessionStorage` appears
-    nowhere in `src/` — until Phase 70, where ADR-046 brings it back for a visitor's work,
-    under the test below rather than as an exception to it.
+    repository now (`src/scenario/storage/attempt.ts`). `sessionStorage` came back at
+    Phase 70 for a visitor's work (`src/design/storage/unsaved.ts`, ADR-046), under the test
+    below rather than as an exception to it.
 
     The carve-out stays written down because the TEST is what matters, not its
     examples — and non-Design UI state still uses it freely: which panel is open, the

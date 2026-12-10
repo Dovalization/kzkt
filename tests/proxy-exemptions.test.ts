@@ -27,16 +27,6 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute("/opengraph-image.jpg")).toBe(true);
   });
 
-  it("exempts the board that keeps nothing, and the list of its starters (ADR-042)", () => {
-    expect(isExemptRoute("/playground")).toBe(true);
-    expect(isExemptRoute("/playground/checkout.fan-out")).toBe(true);
-    expect(isExemptRoute("/playground-admin")).toBe(false);
-    expect(isExemptRoute("/playground/")).toBe(false);
-    expect(isExemptRoute("/playground/x/y")).toBe(false);
-    expect(isExemptRoute("/playground/../designs")).toBe(false);
-    expect(isExemptRoute("/playground/..")).toBe(false);
-  });
-
   it.each([
     "/designs/new",
     "/designs/unsaved",
@@ -61,6 +51,8 @@ describe("isExemptRoute", () => {
     "/designs/unsavedx",
     "/scenarios",
     "/connections",
+    "/playground",
+    "/playground/checkout.fan-out",
   ])("still sends %s to sign-in", (path) => {
     expect(isExemptRoute(path)).toBe(false);
   });

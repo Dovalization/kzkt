@@ -3,11 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import {
-  createScenarioSeedDesign,
-  createSeedDesign,
-  createStarterDesign,
-} from "kzkt/design/new-design";
+import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
 
@@ -97,15 +93,9 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
     return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
-  const scenario = scenarios.get(scene.name === "playground" ? scene.starterId : scene.scenarioId);
+  const scenario = scenarios.get(scene.scenarioId);
   if (scenario) {
-    return {
-      design:
-        scene.name === "playground"
-          ? createStarterDesign(scenario)
-          : createScenarioSeedDesign(scenario),
-      workload: scenario.workload,
-    };
+    return { design: createScenarioSeedDesign(scenario), workload: scenario.workload };
   }
 
   const design = createSeedDesign(() => crypto.randomUUID());
@@ -285,7 +275,6 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
 
   /**
    * Where a document goes as it changes.
-   * A `"playground"` scene goes nowhere, so a reload returns it to its start (ADR-042).
    *
    * A `"design"` scene in a repository binds to it: edits land in a working tree and
    * a commit happens when somebody asks, with no timer anywhere. An unsaved design
