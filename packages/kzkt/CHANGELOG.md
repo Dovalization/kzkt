@@ -5,6 +5,19 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Not released yet
 
+### `kzkt solve`
+
+- **A new command prints the figures of each design**, at the workload that the design
+  declares. For each node, it gives the status, usage, rps served and offered, p50, p99 and
+  error rate. It also gives the totals of the system.
+- **A solve that did not settle says so before the first figure.** Its figures are from the
+  last round, and they are not an answer.
+- **Inputs gives the source of each node's number settings**: measured, stated or default. A
+  default is the figure of the registry for a generic component.
+- **The text is for people, and its layout can change between versions.** A program reads
+  `kzkt check --format sarif`. There is no `--json`.
+- It exits 0 for each design that reads. It has no verdict: `kzkt check` is the gate.
+
 ### `kzkt diff`
 
 - **A change that moves a node and no system figure now names the node.** The line said the path and stopped when no

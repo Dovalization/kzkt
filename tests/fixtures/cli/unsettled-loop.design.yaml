@@ -1,0 +1,32 @@
+schema: sdc/design@2
+title: Two clients that call each other
+nodes:
+  client:
+    component: traffic.client
+    replicas: 1
+  echo:
+    component: traffic.client
+    replicas: 1
+edges:
+  client-echo:
+    from:
+      node: client
+    to:
+      node: echo
+    mode: sync
+    fanout: 2
+  echo-client:
+    from:
+      node: echo
+    to:
+      node: client
+    mode: sync
+    fanout: 2
+workload:
+  rps: 1
+  segments:
+    all:
+      label: All
+      source: client
+      rate:
+        share: 1

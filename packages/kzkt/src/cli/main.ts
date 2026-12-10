@@ -7,11 +7,12 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 
-import { checkDesign, ConfiguredProfileMissing } from "./check";
+import { checkDesign, ConfiguredProfileMissing, solveSource } from "./check";
 import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
+import { formatSolvedDesign, INPUTS_NOTE } from "./solve-report";
 
 import type { DesignSource } from "./check";
 import type { Design } from "kzkt/design/design";
@@ -46,6 +47,7 @@ const USAGE = `kzkt ${VERSION}
 
   kzkt check [paths…]      Solve every design found and report what the rules say
   kzkt diff <base> [paths…] Say what changed, against the same paths under <base>
+  kzkt solve [paths…]      Solve every design found and print its figures
   kzkt fmt [paths…]        Rewrite designs in canonical form
   kzkt version             Print the engine, registry and rules versions
 
@@ -58,6 +60,9 @@ Options
 diff takes a DIRECTORY holding the base version of the tree, not a ref, so it
 needs no git of its own. In CI: git worktree add ../base origin/$BASE_REF
 It never fails a build — check is the command with a verdict.
+
+solve prints text for people, at the workload each design declares, and its
+layout can change between versions. A program reads check --format sarif.
 `;
 
 interface Args {
@@ -339,6 +344,39 @@ const runDiff = (root: string, args: Args, write: (text: string) => void): numbe
 };
 
 /**
+ * The figures of each design, at the workload it declares.
+ *
+ * **It returns OK for every design that reads.** Like `diff`, it has no
+ * verdict: a saturated node is a figure here and a finding in `check`. A file
+ * that does not read is the user's to fix, and one too new is this build's.
+ */
+const runSolve = (root: string, args: Args, write: (text: string) => void): number => {
+  const sources = designSources(root, args.paths);
+  if (sources.length === 0) {
+    write("No designs found.\n");
+    return OK;
+  }
+
+  const options = { components: COMPONENT_REGISTRY, rules: RULES };
+  const outcomes = sources.map((source) => ({
+    path: source.design.designPath,
+    solved: solveSource(source, options),
+  }));
+
+  outcomes.forEach(({ path, solved }) => {
+    write(
+      solved.kind === "solved"
+        ? `${formatSolvedDesign({ path, ...solved }, COMPONENT_REGISTRY)}\n`
+        : `${path} — not solved: ${solved.reason}\n\n`,
+    );
+  });
+  write(`${INPUTS_NOTE}\nkzkt ${VERSION}  registry ${REGISTRY_VERSION}  rules ${RULES_VERSION}\n`);
+
+  if (outcomes.some(({ solved }) => solved.kind === "unsupported")) return UNUSABLE;
+  return outcomes.some(({ solved }) => solved.kind === "rejected") ? FOUND : OK;
+};
+
+/**
  * The design without routes that name no edge. Only the formatter removes them: a reader
  * keeps them, so a save never carries a change nobody made. FORMAT §6.1.
  */
@@ -390,6 +428,7 @@ export function run(argv: readonly string[], write: (text: string) => void): num
   try {
     if (args.command === "check") return runCheck(root, args, write);
     if (args.command === "diff") return runDiff(root, args, write);
+    if (args.command === "solve") return runSolve(root, args, write);
     if (args.command === "fmt") return runFmt(root, args, write);
     if (args.command === "version") {
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);
