@@ -5,11 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { createSeedDesign } from "kzkt/design/new-design";
+import { useStore } from "zustand";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { toast } from "@/components/ui/toast";
 import { readUnsavedDesign } from "@/design/storage/unsaved";
+import { readUnsavedAttempt, writeUnsavedAttempt } from "@/scenario/storage/unsaved-attempt";
+
+import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 
 /**
  * `dispatch`/`undo`/`redo`/`setWorkload` no-op on a read-only store — proven
@@ -138,5 +142,57 @@ describe("an unsaved design", () => {
       description: "This tab has no room left to keep the design. Download it to keep a copy.",
       type: "error",
     });
+  });
+});
+
+describe("a visitor's scenario attempt", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.sessionStorage.clear();
+  });
+
+  function ScaleFirstNode() {
+    const store = useDesignStore();
+    const onClick = () => {
+      const nodeId = store.getState().design.nodes[0]?.id ?? "";
+      store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 7 }, "scaled it to 7");
+    };
+    return <button onClick={onClick}>scale</button>;
+  }
+
+  function DesignTitle() {
+    const title = useStore(useDesignStore(), (state) => state.design.title);
+    return <p>{title}</p>;
+  }
+
+  const mountAttempt = () =>
+    render(
+      <CanvasProviders
+        scene={{ name: "scenario", scenarioId: FIXTURE_SCENARIO_ID, attempt: { kind: "unsaved" } }}
+      >
+        <ScaleFirstNode />
+        <DesignTitle />
+      </CanvasProviders>,
+    );
+
+  it("keeps an edit in the tab, under the scenario", async () => {
+    const { unmount } = mountAttempt();
+
+    await userEvent.click(screen.getByRole("button", { name: "scale" }));
+    unmount();
+    const attempt = readUnsavedAttempt(window.sessionStorage, FIXTURE_SCENARIO_ID);
+    expect(attempt?.design.nodes[0]?.replicas).toBe(7);
+  });
+
+  it("opens where the tab left it", async () => {
+    const design = createSeedDesign(() => crypto.randomUUID(), "Where the tab left it");
+    writeUnsavedAttempt(window.sessionStorage, FIXTURE_SCENARIO_ID, {
+      design,
+      workload: undefined,
+    });
+
+    mountAttempt();
+
+    expect(await screen.findByText("Where the tab left it")).toBeTruthy();
   });
 });

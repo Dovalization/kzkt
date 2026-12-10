@@ -8,7 +8,7 @@ import { useFindings } from "@/components/canvas/findings-provider";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 
-import type { CanvasScene } from "@/app/scenes";
+import type { AttemptHome, CanvasScene } from "@/app/scenes";
 import type { Design } from "kzkt/design/design";
 
 /**
@@ -51,15 +51,14 @@ const mount = (scene: CanvasScene) =>
 const firedFindings = () => screen.getByTestId("findings").textContent ?? "";
 
 describe("findings reaching a consumer", () => {
-  it("says nothing while a scenario is unsubmitted", () => {
-    mount({
-      name: "scenario",
-      scenarioId: SCENARIO_ID,
-      attempt: { kind: "account", accountId: "test-account" },
-    });
+  it.each<AttemptHome>([{ kind: "account", accountId: "test-account" }, { kind: "unsaved" }])(
+    "says nothing while a scenario is unsubmitted, for an attempt kept by $kind",
+    (attempt) => {
+      mount({ name: "scenario", scenarioId: SCENARIO_ID, attempt });
 
-    expect(firedFindings()).toBe("");
-  });
+      expect(firedFindings()).toBe("");
+    },
+  );
 
   it("says everything about the same design opened as a draft", () => {
     // The same nodes, the same edges, the same workload — only `scenarioId`

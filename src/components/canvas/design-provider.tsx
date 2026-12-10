@@ -11,7 +11,8 @@ import { toast } from "@/components/ui/toast";
 import { writeUnsavedDesign } from "@/design/storage/unsaved";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
 import { readAttempt, writeAttempt } from "@/scenario/storage/attempt";
-import { startAutosave } from "@/scenario/storage/autosave";
+import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
+import { readUnsavedAttempt, writeUnsavedAttempt } from "@/scenario/storage/unsaved-attempt";
 import { env } from "@/shared/infra/env";
 
 import { components, scenarios } from "./registry";
@@ -245,24 +246,21 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   }, [store, scene]);
 
   /**
-   * This account's progress on this scenario, read once on mount.
-   *
-   * **From this browser rather than from a Server Action.** An attempt was a
-   * `Design` row until Phase 35 and is a file in IndexedDB now, so there is no
-   * round trip and nothing to await a network for. `"design"` scenes don't need
-   * this at all — the server already sent the document as `scene.design`.
-   *
-   * No signed-out branch since Phase 26: a scenario is behind the gate like
-   * everything else the app does, so there is always an account to scope by.
+   * Where somebody left this scenario, read once on mount: an account's from this browser, a
+   * visitor's from the tab. `"design"` scenes don't need this at all — the server already sent
+   * the document as `scene.design`.
    */
   useEffect(() => {
-    if (scene.name !== "scenario" || scene.attempt.kind !== "account") return;
+    if (scene.name !== "scenario") return;
 
-    const { scenarioId } = scene;
-    const { accountId } = scene.attempt;
+    const { scenarioId, attempt: home } = scene;
     const active = { current: true };
+    const read =
+      home.kind === "account"
+        ? readAttempt(home.accountId, scenarioId)
+        : Promise.resolve(readUnsavedAttempt(window.sessionStorage, scenarioId));
 
-    void readAttempt(accountId, scenarioId).then((attempt) => {
+    void read.then((attempt) => {
       if (!active.current || attempt === undefined) return;
 
       const { design, workload } = attempt;
@@ -278,9 +276,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * Where a document goes as it changes.
    *
    * A `"design"` scene in a repository binds to it: edits land in a working tree and
-   * a commit happens when somebody asks, with no timer anywhere. An unsaved design
-   * writes to the tab, and a `"scenario"` scene writes an attempt to this browser,
-   * both debounced.
+   * a commit happens when somebody asks, with no timer anywhere. A visitor's design or
+   * attempt writes to the tab, and an account's attempt to this browser, all debounced.
    *
    * **There used to be a third**, and it was the reason `startAutosave` existed:
    * a named design in Postgres, saved on a debounce through a Server Action.
@@ -318,12 +315,21 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       };
     }
 
-    if (scene.name === "design" && scene.design.unsaved) {
-      const { name } = scene.design.unsaved;
+    const unsavedName = scene.name === "design" ? scene.design.unsaved?.name : undefined;
+    const writeToTab =
+      unsavedName !== undefined
+        ? (document: AutosaveDocument) =>
+            writeUnsavedDesign(window.sessionStorage, unsavedName, document)
+        : scene.name === "scenario" && scene.attempt.kind === "unsaved"
+          ? (document: AutosaveDocument) =>
+              writeUnsavedAttempt(window.sessionStorage, scene.scenarioId, document)
+          : undefined;
+
+    if (writeToTab) {
       // A full tab refuses every write after the first, so it is said once, not twice a second.
       const failure = { isShown: false };
       return startAutosave(store, (document) => {
-        const saved = writeUnsavedDesign(window.sessionStorage, name, document);
+        const saved = writeToTab(document);
         if (!saved.success && !failure.isShown) {
           toast.add({ title: "Not kept in this tab", description: saved.message, type: "error" });
         }
