@@ -308,7 +308,7 @@ const solveLevel = (
 ): number => {
   const tolerance = ceiling / pow(2, BISECTION_STEPS);
 
-  const step = (search: Search): number => {
+  const advanceSearch = (search: Search): number => {
     const { below, density } = mixtureAt(components, search.at);
     // `F ≥ q` is the high side, exactly as the bisection read it. On a
     // staircase the residual is zero across a whole tread, and the quantile is
@@ -327,7 +327,7 @@ const solveLevel = (
     if (isNewtonStepTaken && Math.abs(newtonStep) <= tolerance) return newtonAt;
     if (search.iterations + 1 >= NEWTON_MAX_ITERATIONS) return low;
 
-    return step({
+    return advanceSearch({
       low,
       high,
       at: isNewtonStepTaken ? newtonAt : (low + high) / 2,
@@ -339,7 +339,7 @@ const solveLevel = (
   const seed = seedWait(heaviest, quantile);
   const start = seed !== undefined && seed > 0 && seed < ceiling ? seed : ceiling / 2;
 
-  return step({ low: 0, high: ceiling, at: start, lastStep: ceiling, iterations: 0 });
+  return advanceSearch({ low: 0, high: ceiling, at: start, lastStep: ceiling, iterations: 0 });
 };
 
 /**

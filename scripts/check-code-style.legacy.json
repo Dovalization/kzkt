@@ -849,8 +849,7 @@
       "attemptMoments": 1,
       "below": 1,
       "mixtureAt": 1,
-      "seedWait": 1,
-      "step": 1
+      "seedWait": 1
     },
     "packages/kzkt/src/simulation/solver/round-facts.ts": {
       "ceilingTerms": 1,
