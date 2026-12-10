@@ -3,13 +3,23 @@
 The project terms for this repository. They extend the `simplifying-technical-english` skill,
 and they win where the two conflict. The skill finds this file with Glob `**/STE-TERMS.md`.
 
-Run the checker with this file:
+Run the check of this repository on a file:
+
+```
+pnpm check:ste <file>
+```
+
+The check reports each word of the `Use` and `Do not use` table, each Latin abbreviation (KZ-5)
+and each heading of more than ten words. There is no `Use` and `Do not use` table yet.
+
+The full ASD-STE100 checker is the `simplifying-technical-english` skill. You install it apart
+from this repository, and you run it with this file:
 
 ```
 python3 <skill directory>/scripts/check-ste.py --terms docs/reference/STE-TERMS.md <file>
 ```
 
-The checker reads the `Term` and `Meaning` table below. It does not check the spelling, the
+The full checker reads the `Term` and `Meaning` table below. It does not check the spelling, the
 extra rules or the heading rules. Apply those yourself.
 
 ## Contents
