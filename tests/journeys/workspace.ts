@@ -34,18 +34,22 @@ const appDatabases = (page: Page): Promise<string[]> =>
 
 const storedKeyCount = (page: Page): Promise<number> => page.evaluate(() => localStorage.length);
 
+const tabKeyCount = (page: Page): Promise<number> => page.evaluate(() => sessionStorage.length);
+
 /** Fails when this browser holds any data of the app. */
 export const expectEmptyWorkspace = async (page: Page): Promise<void> => {
   await page.goto(STORAGE_PROBE);
   expect(await appDatabases(page), "the workspace holds a database").toEqual([]);
   expect(await storedKeyCount(page), "the workspace holds stored data").toBe(0);
+  expect(await tabKeyCount(page), "the tab holds a design").toBe(0);
 };
 
-/** Deletes every design and every stored preference of the app in this browser, then checks. */
+/** Deletes every design, in the workspace and in this tab, and every stored preference, then checks. */
 export const emptyWorkspace = async (page: Page): Promise<void> => {
   await page.goto(STORAGE_PROBE);
   await page.evaluate(async () => {
     localStorage.clear();
+    sessionStorage.clear();
     const databases = await indexedDB.databases();
     await Promise.all(
       databases.map(

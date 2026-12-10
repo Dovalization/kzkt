@@ -62,6 +62,12 @@ none of the three things that killed the overlay — one element rather than N, 
 SCREEN point captured on hover, and alive only while hovering, which is never while the
 camera moves. `canvas/hover-panel.tsx` is the shape; the test is the rule.
 
+**The narrowest supported width is 1,024 px.** The product owner set it on 2026-12-10. At that
+width the header keeps its controls on screen, and the design title stays centred on the bar. A
+title that is too long ends in an ellipsis before the controls. The browser tab and the hover
+text show it in full. `tests/journeys/t1-a-design-with-no-account.spec.ts` checks the header at
+1,024 px.
+
 **Both panels overlay rather than resize.** A width or height change resizes the Pixi
 surface and redraws every node, and until the surface catches up the grid stops where the
 old edge was. A panel that never takes the space cannot leave a hole in it.
