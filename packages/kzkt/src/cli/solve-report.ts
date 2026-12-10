@@ -355,16 +355,19 @@ const findingLines = (findings: readonly Finding[], paint: Paint): string[] =>
 const rounds = (solution: SolveResult): string =>
   `${solution.iterations.toString()} ${solution.iterations === 1 ? "round" : "rounds"}`;
 
-const trafficLine = (workload: WorkloadInput): string => {
+const LABEL_WIDTH = 12;
+
+/** One labelled figure of the system block, wrapped under its value. */
+const figure = (label: string, value: string): string =>
+  wrap(value, `  ${label.padEnd(LABEL_WIDTH)}`, " ".repeat(2 + LABEL_WIDTH));
+
+const trafficIn = (workload: WorkloadInput): string => {
   const segments = workload.segments.map((segment) =>
     "share" in segment.rate
       ? `${segment.label} ${percent(segment.rate.share, 0)}`
       : `${segment.label} ${rate(segment.rate.rps)} rps`,
   );
-  return wrap(
-    `Traffic in: ${rate(workload.rps)} rps, from the workload (${segments.join(", ")}).`,
-    "  ",
-  );
+  return `${rate(workload.rps)} rps (${segments.join(", ")})`;
 };
 
 const listed = (items: readonly string[]): string =>
@@ -393,7 +396,7 @@ const inputsLine = (rows: readonly NodeRow[]): string => {
 };
 
 /** The node using the most of its capacity, or nothing when no node carries load. */
-const busiestLine = (rows: readonly NodeRow[]): string | undefined => {
+const busiestNode = (rows: readonly NodeRow[]): string | undefined => {
   const busiest = rows
     .filter((row) => row.utilisation !== undefined && row.utilisation > 0)
     .reduce<NodeRow | undefined>(
@@ -403,7 +406,7 @@ const busiestLine = (rows: readonly NodeRow[]): string | undefined => {
     );
   if (busiest === undefined) return undefined;
   const name = busiest.label === "" ? busiest.id : `${busiest.id} (${busiest.label})`;
-  return `Busiest: ${name}, at ${percent(busiest.utilisation ?? 0, 0)} of capacity.`;
+  return `${name}, at ${percent(busiest.utilisation ?? 0, 0)} of capacity`;
 };
 
 export const formatSolvedDesign = (
@@ -418,8 +421,7 @@ export const formatSolvedDesign = (
   const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
   const rows = nodeRows(solved, components);
   const { system } = solution;
-  const dot = paint("·", "dim");
-  const busiest = busiestLine(rows);
+  const busiest = busiestNode(rows);
 
   return [
     paint(solved.path, "dim"),
@@ -439,22 +441,17 @@ export const formatSolvedDesign = (
           ...findingLines(unsettled, paint),
           "",
         ]),
-    `  ${[
-      `${rate(system.totalRps)} rps served`,
-      `p50 ${duration(system.p50)}`,
-      `p99 ${duration(system.p99)}`,
-      `errors ${percent(system.errorRate, 2)}`,
-      `cost ${system.costUnits.toFixed(1)} units`,
-    ].join(` ${dot} `)}`,
-    trafficLine(workload),
-    ...(isSettled
-      ? [
-          wrap(
-            `Settled after ${rounds(solution)}.${busiest === undefined ? "" : ` ${busiest}`}`,
-            "  ",
-          ),
-        ]
-      : []),
+    figure("Traffic in", trafficIn(workload)),
+    figure("Served", `${rate(system.totalRps)} rps`),
+    figure("p50", duration(system.p50)),
+    figure("p99", duration(system.p99)),
+    figure("Errors", percent(system.errorRate, 2)),
+    figure("Cost", `${system.costUnits.toFixed(1)} units`),
+    isSettled
+      ? figure("Settled", `after ${rounds(solution)}`)
+      : paint(figure("Settled", `no (${solution.outcome} after ${rounds(solution)})`), "red"),
+    // A busiest node in a round that did not settle is not an answer either.
+    ...(isSettled && busiest !== undefined ? [figure("Busiest", busiest)] : []),
     "",
     table(rows, paint),
     "",

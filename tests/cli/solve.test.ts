@@ -150,7 +150,7 @@ describe("kzkt solve", () => {
 
     expect(mailer.status).toBe("saturated");
     expect(mailer.served).toMatch(/^\d+ of \d+$/);
-    expect(asProse(output)).toContain("Busiest: mailer (Receipt mailer), at ");
+    expect(asProse(output)).toContain("Busiest mailer (Receipt mailer), at ");
     expectTheSolvesFigures(output, text);
   });
 
@@ -161,7 +161,8 @@ describe("kzkt solve", () => {
     expect(exitCode).toBe(OK);
     expect(output).toContain("NOT SETTLED (growing");
     expect(output).toContain("(solve.did-not-converge)");
-    expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("rps served"));
+    expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("  Served "));
+    expect(asProse(output)).toContain("Settled no (growing after");
     expect(output).not.toContain("Busiest");
     // A status from an arbitrary round is not a verdict.
     expect(rowOf(rowsFor(readFileSync(path, "utf8")), "client").status).toBe("—");
