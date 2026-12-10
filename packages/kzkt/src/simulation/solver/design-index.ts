@@ -358,7 +358,7 @@ export const queuedServiceRatioAt = (
   queuedServiceRatio({
     offeredRps: totalRate(rates),
     writeRps: writeRate(rates, writeSegmentIds),
-    copiesPerShard: writeCostMultiplier(
+    replicationFactor: writeCostMultiplier(
       entry.component?.archetype,
       scaledReplicas(entry.node, entry.resolved, offeredTotal),
       capacityAt(entry, offeredTotal),

@@ -190,7 +190,6 @@
     "packages/kzkt/src/simulation/solver/node.ts": {
       "concurrency": 1,
       "congestion": 2,
-      "copiesPerShard": 2,
       "hitRate": 1,
       "holdMs": 1,
       "keySkew": 1,

@@ -451,7 +451,7 @@ export interface Capacity {
  * A partition is readable from every machine holding a copy of it, so reads
  * scale with `replicas` and nothing here subtracts for partitioning. What one
  * leader serialises is the write, and `writeCostMultiplier` charges that — as
- * `copiesPerShard`, because a write is applied to every copy. The two are the
+ * `replicationFactor`, because a write is applied to every copy. The two are the
  * same quantity read in opposite directions, which is why the old
  * `shardCount === 1` special case existed twice and now exists nowhere.
  * scope-sharding §8.
@@ -473,11 +473,11 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
    * puts two partitions on each, so each partition has exactly one copy and a
    * fractional answer would be a machine that does not exist.
    */
-  const copiesPerShard = Math.max(1, replicas / shardCount);
+  const replicationFactor = Math.max(1, replicas / shardCount);
 
   // The hot partition can use every machine that holds a copy of it, and
   // `nominalRps` is the other bound — a store cannot beat its own fleet.
-  const oneShardCeiling = copiesPerShard * resolved.rpsPerReplica;
+  const oneShardCeiling = replicationFactor * resolved.rpsPerReplica;
 
   return {
     nominalRps,
@@ -550,7 +550,7 @@ export function nextScaleAt(
  * What one write costs, measured in reads, once replication is counted.
  *
  * A read is served by one replica. A write is applied by every copy of the
- * partition it lands on, so it costs `copiesPerShard` reads — `replicas /
+ * partition it lands on, so it costs `replicationFactor` reads — `replicas /
  * shardCount`, floored at one. Unsharded that is the whole fleet however large
  * it is, which is exactly what `storage.sql` says about itself ("a
  * single-writer relational store") while the arithmetic here scaled its writes
@@ -679,19 +679,19 @@ export const chargedForUtilisation = (
 export const queuedServiceRatio = ({
   offeredRps,
   writeRps,
-  copiesPerShard,
+  replicationFactor,
   writeServiceRatio,
 }: {
   offeredRps: number;
   writeRps: number;
-  copiesPerShard: number;
+  replicationFactor: number;
   writeServiceRatio: number;
 }): number => {
-  const machineLoad = chargedForUtilisation(offeredRps, writeRps, copiesPerShard);
+  const machineLoad = chargedForUtilisation(offeredRps, writeRps, replicationFactor);
   if (machineLoad <= 0) return 1;
 
   return (
-    chargedForUtilisation(offeredRps, writeRps, copiesPerShard * writeServiceRatio) / machineLoad
+    chargedForUtilisation(offeredRps, writeRps, replicationFactor * writeServiceRatio) / machineLoad
   );
 };
 

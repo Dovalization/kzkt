@@ -211,7 +211,7 @@ const drainPlateauMs = (
   const queuedRatio = queuedServiceRatio({
     offeredRps: load.offeredRps,
     writeRps: load.offeredRps * load.writeShare,
-    copiesPerShard: writeCostMultiplier("datastore", fleet.replicas, capacity),
+    replicationFactor: writeCostMultiplier("datastore", fleet.replicas, capacity),
     writeServiceRatio: writeServiceRatio(resolved),
   });
 
