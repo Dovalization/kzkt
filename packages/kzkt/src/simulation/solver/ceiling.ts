@@ -672,8 +672,8 @@ function solveCeilings(
       const rateRates = ratesAt(rateState.served, nodeId);
       const servedUnderCallers = servedUnderCallerCeilings(nodeId);
       asked.set(nodeId, { rateRates, servedUnderCallers });
-      const askRps = Math.min(totalRate(rateRates), totalRate(servedUnderCallers));
-      setCeiling(nodeId, askRps > 0 ? ceilingBelow(nodeId, askRps) : undefined);
+      const demandRps = Math.min(totalRate(rateRates), totalRate(servedUnderCallers));
+      setCeiling(nodeId, demandRps > 0 ? ceilingBelow(nodeId, demandRps) : undefined);
       reached.clear();
     });
     const askAt = (nodeId: string): number | undefined => {

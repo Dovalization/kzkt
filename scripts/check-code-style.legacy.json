@@ -69,7 +69,6 @@
       "tryRps": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
-      "askRps": 1,
       "bySegment": 1,
       "holdMs": 2,
       "poolThreads": 1,
@@ -233,7 +232,6 @@
       "utilisation": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
-      "askRps": 2,
       "BISECTION_ROUNDS": 1,
       "holdMs": 1,
       "segmentId": 1,

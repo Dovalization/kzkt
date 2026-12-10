@@ -15,14 +15,14 @@ const wide: StepCaller = {
   threadCount: 512,
   holdMs: 20,
   callsPerRequest: 1,
-  askRps: 3000,
+  demandRps: 3000,
 };
 const narrow: StepCaller = {
   nodeId: "b",
   threadCount: 128,
   holdMs: 20,
   callsPerRequest: 2,
-  askRps: 900,
+  demandRps: 900,
 };
 
 const loadOf = (callers: readonly StepCaller[], rates: ReadonlyMap<string, number>): number =>
@@ -52,7 +52,7 @@ describe("splitAtSharedWait", () => {
     [wide, narrow].forEach((caller) =>
       expect(rates.get(caller.nodeId)).toBeCloseTo(
         Math.min(
-          caller.askRps,
+          caller.demandRps,
           (caller.threadCount * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs),
         ),
         6,

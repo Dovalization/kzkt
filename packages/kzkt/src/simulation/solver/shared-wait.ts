@@ -16,7 +16,7 @@ export interface StepCaller {
   /** The calls it makes to the shared node for each request it serves. */
   callsPerRequest: number;
   /** The most it serves with no ceiling of its own. */
-  askRps: number;
+  demandRps: number;
   /** One replica's pool as a closed network, where the node has one. */
   network?: ClosedNetwork;
 }
@@ -32,7 +32,7 @@ const servedAtWait = (caller: StepCaller, waitMs: number): number => {
         callWaitMeanMs: network.callWaitMeanMs + caller.callsPerRequest * waitMs,
       })
     : (caller.threadCount * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs);
-  return Math.min(caller.askRps, poolRps);
+  return Math.min(caller.demandRps, poolRps);
 };
 
 /**
@@ -183,15 +183,15 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     });
     const callers = callerIds.flatMap((nodeId, index): StepCaller[] => {
       const servedRps = totalRate(settled.get(nodeId) ?? new Map<string, number>());
-      const askRps = pass.askAt(nodeId);
-      if (askRps === undefined || servedRps <= 0) return [];
+      const demandRps = pass.askAt(nodeId);
+      if (demandRps === undefined || servedRps <= 0) return [];
       return [
         {
           nodeId,
           threadCount: pass.threadsAt(nodeId),
           holdMs: holds[index] ?? 0,
           callsPerRequest: (loads[index] ?? 0) / servedRps,
-          askRps,
+          demandRps,
           ...(networks[index] ? { network: networks[index] } : {}),
         },
       ];

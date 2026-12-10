@@ -75,9 +75,9 @@ export interface Switch {
 }
 
 /**
- * A bracket that holds the node's ceiling where its pool falls short of `rps`,
+ * A bracket that holds the node's ceiling where its pool falls short of `demandRps`,
  * or the root alone where one trial lands on it, or nothing where the pool
- * keeps up at `rps`.
+ * keeps up at `demandRps`.
  *
  * It looks at the root of the round before first, where that lies between what
  * is known to keep up and the rate asked. Otherwise it tries the rate asked,
@@ -87,20 +87,26 @@ export const bracketBelow = (
   at: (rps: number) => Point,
   search: PoolSearch,
   start: CeilingSearchRoot | undefined,
-  rps: number,
+  demandRps: number,
 ): { low: Point; high?: Point } | undefined => {
-  const known = search.fallsShort && search.fallsShort.rps <= rps ? search.fallsShort : undefined;
-  if (!known && start !== undefined && start.rps > (search.keepsUp?.rps ?? 0) && start.rps < rps) {
+  const known =
+    search.fallsShort && search.fallsShort.rps <= demandRps ? search.fallsShort : undefined;
+  if (
+    !known &&
+    start !== undefined &&
+    start.rps > (search.keepsUp?.rps ?? 0) &&
+    start.rps < demandRps
+  ) {
     const atStart = at(start.rps);
     if (atStart.excess < 0) {
       search.fallsShort = atStart;
       return bracketUnder(at, search, atStart, start.isOnStep);
     }
     if (atStart.excess < CEILING_TOLERANCE * start.rps) return { low: atStart };
-    return bracketAbove(at, search, rps, atStart, start.isOnStep, 0);
+    return bracketAbove(at, search, demandRps, atStart, start.isOnStep, 0);
   }
 
-  const atAsk = known ?? at(rps);
+  const atAsk = known ?? at(demandRps);
   if (atAsk.excess >= 0) {
     search.keepsUp = atAsk;
     return undefined;
@@ -119,14 +125,14 @@ export const bracketBelow = (
 const bracketAbove = (
   at: (rps: number) => Point,
   search: PoolSearch,
-  rps: number,
+  demandRps: number,
   low: Point,
   wasOnStep: boolean,
   trials: number,
 ): { low: Point; high?: Point } | undefined => {
   const nextRps = wasOnStep ? low.rps * (1 + STEP_TOLERANCE) : low.rps + low.excess;
-  if (nextRps >= rps || trials >= MAX_TRIALS_ABOVE) {
-    const atAsk = at(rps);
+  if (nextRps >= demandRps || trials >= MAX_TRIALS_ABOVE) {
+    const atAsk = at(demandRps);
     if (atAsk.excess >= 0) {
       search.keepsUp = atAsk;
       return undefined;
@@ -142,7 +148,7 @@ const bracketAbove = (
   }
   if (next.excess < CEILING_TOLERANCE * nextRps) return { low: next };
 
-  return bracketAbove(at, search, rps, next, false, trials + 1);
+  return bracketAbove(at, search, demandRps, next, false, trials + 1);
 };
 
 /**
