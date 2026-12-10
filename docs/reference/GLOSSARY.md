@@ -37,19 +37,19 @@ Six tables, one for each subject. A term is in one table, and the other tables u
 
 ### The solve
 
-| Term           | Standard term         | Meaning                                                                                                     | In code                                                   | On screen                   | Unit  |
-| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------- | ----- |
-| iteration      | fixed-point iteration | One pass that carries the load from each source through each edge, and then updates failures and retries    | `IterationState`, `MAX_ITERATION_COUNT`, `iterationCount` | "iteration"                 | count |
-| converge       | convergence           | The solve converges when no request class at any node changes by 0.01% of its load or more in one iteration | `"converged"`, `isConverged`, `hasConverged`              | "converges"                 | —     |
-| fixed point    | Same                  | The loads at which the solve converges                                                                      | —                                                         | —                           | —     |
-| solve status   | —                     | How a solve ended. The table below gives the four values                                                    | `SolveStatus`, the field `status`                         | —                           | —     |
-| last iteration | —                     | The state after the final iteration of a solve, whatever its status                                         | `LastIteration`, `LastIterationNode`                      | "the last iteration"        | —     |
-| calm start     | —                     | A solve that starts from the loads of each first attempt, with no retries                                   | `"calm"`, `SolveStart`                                    | —                           | —     |
-| storm start    | —                     | A solve that starts from 20 times the loads of the calm start                                               | `"storm"`, `STORM_RATIO`                                  | "a storm"                   | —     |
-| cycle          | Same                  | A path of edges that returns to the node where it starts                                                    | `cycleNodeIds`, `waitCycleNodeIds`                        | "cycle"                     | —     |
-| trial          | —                     | One pass of a search, which tries one rate                                                                  | `MAX_CEILING_TRIAL_COUNT`, `STALLED_TRIAL_COUNT`          | —                           | count |
-| derivation     | —                     | The record that says how the solver got one number: the equation, its terms and the edges that added to it  | `Derivation`, `derivation`, `ceilingDerivation`           | "Why", "Why it serves less" | —     |
-| model limit    | —                     | Something that the solver ignores on each design                                                            | —                                                         | —                           | —     |
+| Term           | Standard term         | Meaning                                                                                                     | In code                                                                      | On screen                   | Unit  |
+| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------- | ----- |
+| iteration      | fixed-point iteration | One pass that carries the load from each source through each edge, and then updates failures and retries    | `IterationState`, `MAX_ITERATION_COUNT`, `iterationCount`                    | "iteration"                 | count |
+| converge       | convergence           | The solve converges when no request class at any node changes by 0.01% of its load or more in one iteration | `"converged"`, `isConverged`, `hasConverged`                                 | "converges"                 | —     |
+| fixed point    | Same                  | The loads at which the solve converges                                                                      | —                                                                            | —                           | —     |
+| solve status   | —                     | How a solve ended. The table below gives the four values                                                    | `SolveStatus`, the field `status`                                            | —                           | —     |
+| last iteration | —                     | The state after the final iteration of a solve, whatever its status                                         | `LastIteration`, `LastIterationNode`                                         | "the last iteration"        | —     |
+| calm start     | —                     | A solve that starts from the loads of each first attempt, with no retries                                   | `"calm"`, `SolveStart`                                                       | —                           | —     |
+| storm start    | —                     | A solve that starts from 20 times the loads of the calm start                                               | `"storm"`, `STORM_RATIO`                                                     | "a storm"                   | —     |
+| cycle          | Same                  | A path of edges that returns to the node where it starts                                                    | `cycleNodeIds`, `waitCycleNodeIds`                                           | "cycle"                     | —     |
+| trial          | —                     | One pass of a search, which tries one rate, the trial rate                                                  | `trialRps`, `computeTrial`, `MAX_CEILING_TRIAL_COUNT`, `STALLED_TRIAL_COUNT` | —                           | count |
+| derivation     | —                     | The record that says how the solver got one number: the equation, its terms and the edges that added to it  | `Derivation`, `derivation`, `ceilingDerivation`                              | "Why", "Why it serves less" | —     |
+| model limit    | —                     | Something that the solver ignores on each design                                                            | —                                                                            | —                           | —     |
 
 | Solve status  | Meaning                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -74,6 +74,7 @@ convergence.
 | vulnerable         | vulnerable state             | A design is vulnerable at a traffic factor above its recovery, because a storm there can start a metastable failure | —                                                                            | Step 6 chooses the words         | —     |
 | rate               | Same                         | Requests per second                                                                                                 | the suffix `Rps`                                                             | "rps"                            | rps   |
 | offered rate       | offered load, arrival rate λ | The rate that arrives at a node                                                                                     | `offeredRps`, `offered`                                                      | —                                | rps   |
+| demand             | Same                         | The rate that the ceiling search of a node must meet: the rate that its callers send, held to their ceilings        | `demandRps`                                                                  | —                                | rps   |
 | admitted rate      | Same                         | The rate that a node takes in: its capacity times its shed threshold. It refuses the rest                           | `admittedRps`                                                                | —                                | rps   |
 | throughput         | Same, carried load           | The rate that a node serves                                                                                         | `throughputRps`                                                              | "throughput"                     | rps   |
 | charged rate       | —                            | The offered rate, with each write counted at what it costs against a read                                           | `chargedLoad`                                                                | —                                | rps   |
@@ -180,73 +181,74 @@ drain and the pool wait.
 
 ### Names that change
 
-| Today                                                           | Becomes                                                                       | Step |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---- |
-| `round`, `rounds`, and the `Round` types, as `RoundState`       | `iteration`, `iterationCount`, and `Iteration` types, as `IterationState`     | 4, 6 |
-| `MAX_ITERATIONS`, `iterations` in the output                    | `MAX_ITERATION_COUNT`, `iterationCount`                                       | 4, 6 |
-| "round" and "pass", in the text of a finding                    | "iteration"                                                                   | 6    |
-| `"settled"`, `isSettled`                                        | `"converged"`, `isConverged`                                                  | 6    |
-| `"growing"`                                                     | `"diverging"`                                                                 | 6    |
-| `"growth-per-round"`, `growthPerRound`                          | `"growth-per-iteration"`, `growthPerIteration`                                | 6    |
-| `Settled`, `SettledNode`                                        | `LastIteration`, `LastIterationNode`                                          | 5    |
-| the field `outcome`                                             | `status`                                                                      | 6    |
-| `STORM_FACTOR`                                                  | `STORM_RATIO`                                                                 | 4    |
-| "loop", in the text of a finding                                | "cycle"                                                                       | 6    |
-| the key `segments`, and `segment`, `segmentId`, `bySegment`     | `requestClasses`, `requestClass`, `requestClassId`, `byRequestClass`          | 6    |
-| "segment", in the workload panel                                | "request class"                                                               | 6    |
-| "traffic multiplier", in the documents                          | "traffic factor"                                                              | 6    |
-| `trafficFactor`                                                 | `trafficRatio`                                                                | 4    |
-| `acceptedRps`                                                   | `admittedRps`                                                                 | 4    |
-| `servedRps`, `served`, and "served rate" in prose               | `throughputRps`, and "throughput" in prose                                    | 4, 6 |
-| `latencyMs`, `latencyBreakdownMs`                               | `latencyP99Ms`, `latencyP99BreakdownMs`                                       | 6    |
-| `downstreamMs`, `downstreamP50Ms`, in the solver                | `callWaitP99Ms`, `callWaitP50Ms`                                              | 4    |
-| `downstreamMs`, in the latency breakdown                        | `callWaitMs`                                                                  | 6    |
-| a `downstream` name that means the wait, as `hasDownstreamWait` | a `callWait` name, as `hasCallWait`                                           | 4    |
-| "waiting", on the node face                                     | "call wait"                                                                   | 6    |
-| `holdMs`, in `rateFromConcurrency`                              | `serviceP50Ms`                                                                | 5    |
-| `meanHoldMs`, the term `meanHold`                               | `holdingTimeMeanMs`, and two terms in the inspector: `ownWork` and `callWait` | 5    |
-| `meanHoldIn`, `meanHolds`                                       | a name with `effectiveHoldingTimeMeanMs`                                      | 5    |
-| `poolWaitMs`                                                    | `poolWaitMeanMs`                                                              | 5    |
-| `workRps`                                                       | `serviceRps`                                                                  | 4    |
-| `utilisation`, on a node                                        | `chargedUtilisationRatio`                                                     | 6    |
-| `utilisation`, in `Divergence`                                  | `trafficIntensityRatio`                                                       | 6    |
-| "usage", on the node face                                       | "utilisation"                                                                 | 6    |
-| `congestion`, and the word in other names, as `nodeCongestion`  | `stretchRatio`, as `nodeStretchRatio`                                         | 4    |
-| "congestion" and "queueing factor", in prose                    | "stretch factor"                                                              | 6    |
-| `threads`                                                       | `threadCount`                                                                 | 4    |
-| the key `queueDepth`                                            | the key `queueCapacityCount`                                                  | 6    |
-| "Max depth", the label of the queue capacity                    | words that say "queue capacity"                                               | 6    |
-| `queueDepth`, in the output                                     | `backlogCount`                                                                | 6    |
-| `occupancy: { inFlight, limit }`                                | `inFlight: { count, limit }`                                                  | 6    |
-| "held", on the node face                                        | "in flight"                                                                   | 6    |
-| "throughput headroom", in `MODEL.md`                            | "spare capacity"                                                              | 6    |
-| `copiesPerShard`                                                | `replicationFactor`                                                           | 4    |
-| `nodeFailureRate`, `inheritedFailureRate`                       | `nodeErrorShare`, `inheritedErrorShare`                                       | 4    |
-| `failureBySegment`                                              | `errorShareByRequestClass`                                                    | 4    |
-| `errorRate`, on a node                                          | `errorShare`                                                                  | 6    |
-| `nodeRate`, `inheritedRate`, in `ErrorBreakdown`                | `nodeErrorShare`, `inheritedErrorShare`                                       | 6    |
-| `timeoutRate`, `availability`                                   | `timeoutShare`, `availabilityShare`                                           | 6    |
-| `attemptBudget`                                                 | `attemptCount`                                                                | 5    |
-| `retryBudget`                                                   | `retryBudgetShare`                                                            | 4    |
-| `amplification`                                                 | `amplificationRatio`                                                          | 6    |
-| `skewPenalty`                                                   | `skewPenaltyRatio`                                                            | 6    |
-| "skew", on the node face                                        | "skew penalty"                                                                | 6    |
-| `trace`, `ceilingTrace`                                         | `derivation`, `ceilingDerivation`                                             | 6    |
-| "partition", for a store                                        | "shard"                                                                       | 6    |
-| "Partitions", the label of `shardCount` on a key-value store    | "Shards"                                                                      | 6    |
-| `oneShardCeiling`                                               | `oneShardCapacity`                                                            | 5    |
-| "throughput ceiling", for the capacity of a node                | "capacity"                                                                    | 5    |
-| "operating ceiling"                                             | "shed threshold"                                                              | 5    |
-| `ceilingFromConcurrency`                                        | a name that says "rate from concurrency"                                      | 5    |
-| the largest value of congestion, as "ceiling"                   | "cap"                                                                         | 5    |
-| "the node's rate", for its limit                                | "the node's capacity"                                                         | 5    |
-| `rateState`                                                     | a name that says what it holds                                                | 5    |
-| `MAX_CEILING_STEPS`, `STALLED_STEPS`                            | `MAX_CEILING_TRIAL_COUNT`, `STALLED_TRIAL_COUNT`                              | 5    |
-| `rps`, `tryRps`, `nextRps`, `askRps`, in a search               | one name for the rate that a trial tries                                      | 4    |
-| `excess` and `at`, for the function that tests a rate           | one name                                                                      | 4    |
-| "the caller's budget", for what reaches a caller                | words that say what the caller waits on                                       | 6    |
-| "latency budget", in the text of a component                    | "latency objective"                                                           | 6    |
-| a value that changes its name on the way into a function        | the name that it has where it is made                                         | 4    |
+| Today                                                                                                | Becomes                                                                       | Step |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---- |
+| `round`, `rounds`, and the `Round` types, as `RoundState`                                            | `iteration`, `iterationCount`, and `Iteration` types, as `IterationState`     | 4, 6 |
+| `MAX_ITERATIONS`, `iterations` in the output                                                         | `MAX_ITERATION_COUNT`, `iterationCount`                                       | 4, 6 |
+| "round" and "pass", in the text of a finding                                                         | "iteration"                                                                   | 6    |
+| `"settled"`, `isSettled`                                                                             | `"converged"`, `isConverged`                                                  | 6    |
+| `"growing"`                                                                                          | `"diverging"`                                                                 | 6    |
+| `"growth-per-round"`, `growthPerRound`                                                               | `"growth-per-iteration"`, `growthPerIteration`                                | 6    |
+| `Settled`, `SettledNode`                                                                             | `LastIteration`, `LastIterationNode`                                          | 5    |
+| the field `outcome`                                                                                  | `status`                                                                      | 6    |
+| `STORM_FACTOR`                                                                                       | `STORM_RATIO`                                                                 | 4    |
+| "loop", in the text of a finding                                                                     | "cycle"                                                                       | 6    |
+| the key `segments`, and `segment`, `segmentId`, `bySegment`                                          | `requestClasses`, `requestClass`, `requestClassId`, `byRequestClass`          | 6    |
+| "segment", in the workload panel                                                                     | "request class"                                                               | 6    |
+| "traffic multiplier", in the documents                                                               | "traffic factor"                                                              | 6    |
+| `trafficFactor`                                                                                      | `trafficRatio`                                                                | 6    |
+| `acceptedRps`                                                                                        | `admittedRps`                                                                 | 4    |
+| `servedRps`, `served`, and "served rate" in prose                                                    | `throughputRps`, and "throughput" in prose                                    | 4, 6 |
+| `latencyMs`, `latencyBreakdownMs`                                                                    | `latencyP99Ms`, `latencyP99BreakdownMs`                                       | 6    |
+| `downstreamMs`, `downstreamP50Ms`, in the solver                                                     | `callWaitP99Ms`, `callWaitP50Ms`                                              | 4    |
+| `downstreamMs`, in the latency breakdown                                                             | `callWaitMs`                                                                  | 6    |
+| a `downstream` name that means the wait, as `hasDownstreamWait`                                      | a `callWait` name, as `hasCallWait`                                           | 4    |
+| "waiting", on the node face                                                                          | "call wait"                                                                   | 6    |
+| `holdMs`, in `rateFromConcurrency`                                                                   | `serviceP50Ms`                                                                | 5    |
+| `meanHoldMs`, the term `meanHold`                                                                    | `holdingTimeMeanMs`, and two terms in the inspector: `ownWork` and `callWait` | 5    |
+| `meanHoldIn`, `meanHolds`                                                                            | a name with `effectiveHoldingTimeMeanMs`                                      | 5    |
+| `poolWaitMs`                                                                                         | `poolWaitMeanMs`                                                              | 5    |
+| `workRps`                                                                                            | `serviceRps`                                                                  | 4    |
+| `utilisation`, on a node                                                                             | `chargedUtilisationRatio`                                                     | 6    |
+| `utilisation`, in `Divergence`                                                                       | `trafficIntensityRatio`                                                       | 6    |
+| "usage", on the node face                                                                            | "utilisation"                                                                 | 6    |
+| `congestion`, and the word in other names, as `nodeCongestion`                                       | `stretchRatio`, as `nodeStretchRatio`                                         | 4    |
+| "congestion" and "queueing factor", in prose                                                         | "stretch factor"                                                              | 6    |
+| `threads`                                                                                            | `threadCount`                                                                 | 4    |
+| the key `queueDepth`                                                                                 | the key `queueCapacityCount`                                                  | 6    |
+| "Max depth", the label of the queue capacity                                                         | words that say "queue capacity"                                               | 6    |
+| `queueDepth`, in the output                                                                          | `backlogCount`                                                                | 6    |
+| `occupancy: { inFlight, limit }`                                                                     | `inFlight: { count, limit }`                                                  | 6    |
+| "held", on the node face                                                                             | "in flight"                                                                   | 6    |
+| "throughput headroom", in `MODEL.md`                                                                 | "spare capacity"                                                              | 6    |
+| `copiesPerShard`                                                                                     | `replicationFactor`                                                           | 4    |
+| `nodeFailureRate`, `inheritedFailureRate`                                                            | `nodeErrorShare`, `inheritedErrorShare`                                       | 4    |
+| `failureBySegment`                                                                                   | `errorShareByRequestClass`                                                    | 4    |
+| `errorRate`, on a node                                                                               | `errorShare`                                                                  | 6    |
+| `nodeRate`, `inheritedRate`, in `ErrorBreakdown`                                                     | `nodeErrorShare`, `inheritedErrorShare`                                       | 6    |
+| `timeoutRate`, `availability`                                                                        | `timeoutShare`, `availabilityShare`                                           | 6    |
+| `attemptBudget`                                                                                      | `attemptCount`                                                                | 5    |
+| `retryBudget`                                                                                        | `retryBudgetShare`                                                            | 4    |
+| `amplification`                                                                                      | `amplificationRatio`                                                          | 6    |
+| `skewPenalty`                                                                                        | `skewPenaltyRatio`                                                            | 6    |
+| "skew", on the node face                                                                             | "skew penalty"                                                                | 6    |
+| `trace`, `ceilingTrace`                                                                              | `derivation`, `ceilingDerivation`                                             | 6    |
+| "partition", for a store                                                                             | "shard"                                                                       | 6    |
+| "Partitions", the label of `shardCount` on a key-value store                                         | "Shards"                                                                      | 6    |
+| `oneShardCeiling`                                                                                    | `oneShardCapacity`                                                            | 5    |
+| "throughput ceiling", for the capacity of a node                                                     | "capacity"                                                                    | 5    |
+| "operating ceiling"                                                                                  | "shed threshold"                                                              | 5    |
+| `ceilingFromConcurrency`                                                                             | a name that says "rate from concurrency"                                      | 5    |
+| the largest value of congestion, as "ceiling"                                                        | "cap"                                                                         | 5    |
+| "the node's rate", for its limit                                                                     | "the node's capacity"                                                         | 5    |
+| `rateState`                                                                                          | a name that says what it holds                                                | 5    |
+| `MAX_CEILING_STEPS`, `STALLED_STEPS`                                                                 | `MAX_CEILING_TRIAL_COUNT`, `STALLED_TRIAL_COUNT`                              | 5    |
+| `nextRps`, `tryRps`, `Point.rps`, for the rate that a trial tries                                    | `trialRps`                                                                    | 4    |
+| `askRps`, and the rate argument of the bracket functions, for the rate that a search must meet       | `demandRps`                                                                   | 4    |
+| `PoolSearch.excess`, and the arguments at and trial that hold it, for the function that tests a rate | `computeTrial`                                                                | 4    |
+| "the caller's budget", for what reaches a caller                                                     | words that say what the caller waits on                                       | 6    |
+| "latency budget", in the text of a component                                                         | "latency objective"                                                           | 6    |
+| a value that changes its name on the way into a function                                             | the name that it has where it is made                                         | 4    |
 
 Phase 56 closed on 2026-12-09, so each row of this table can change now. The names
 that this table leaves open come from an interview at their step.
