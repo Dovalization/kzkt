@@ -57,15 +57,6 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk => 
   fullPoolNodeIds: new Set<string>(),
 });
 
-/**
- * A node's effective holding time, in a round the caller describes — the
- * reading the ceiling search asks for each rate it tries.
- */
-export const meanHoldIn = (designIndex: DesignIndex, state: RoundState, nodeId: string): number => {
-  const round = toRoundWalk(designIndex, state);
-  return computeEffectiveHoldingTimeMeanMs(round, nodeId, nodeRoundTerms(round, nodeId));
-};
-
 /** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
 export const fullQueueWaitMsIn = (
   designIndex: DesignIndex,

@@ -25,7 +25,6 @@ import {
 } from "./edge";
 import { nextScaleAt, scaledReplicas } from "./node";
 import {
-  meanHoldIn,
   meanHolds,
   resolveRoundFacts,
   resolveRoundFactsAfterChange,
@@ -545,9 +544,10 @@ function solveCeilings(
         ceilingBelow,
       });
 
+      const [exactHoldMs = 0] = meanHolds(designIndex, exact, [nodeId]);
       return {
         trialRps: servedRps,
-        excess: poolExcess(threadCount, meanHoldIn(designIndex, exact, nodeId), servedRps),
+        excess: poolExcess(threadCount, exactHoldMs, servedRps),
         switches: exact.switches,
       };
     };
