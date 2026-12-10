@@ -643,7 +643,6 @@
       "coveredMs": 1,
       "observedServiceTimes": 1,
       "ownWorkByService": 1,
-      "requestEntrySpans": 1,
       "untimedSpans": 1,
       "waitedMs": 1
     },
@@ -1235,8 +1234,6 @@
     "src/board/store.ts": {
       "cancelSweep": 1,
       "frame": 1,
-      "requestFraming": 1,
-      "requestZoom": 1,
       "stopSweep": 1,
       "toggledNode": 1
     },
@@ -1259,7 +1256,6 @@
       "heldEdge": 1,
       "lookup": 1,
       "marqueeRect": 1,
-      "requestRender": 1,
       "showing": 1,
       "update": 1
     },
@@ -1384,15 +1380,9 @@
     "src/components/canvas/repository-snapshot.ts": {
       "initialSnapshot": 1
     },
-    "src/components/canvas/request-type-latency.tsx": {
-      "requestTypeLatencies": 1
-    },
     "src/components/canvas/solution-provider.tsx": {
       "scenarioById": 1,
       "workloadForSolve": 1
-    },
-    "src/components/canvas/traffic-bar.tsx": {
-      "requestFraming": 1
     },
     "src/components/canvas/use-ladder-pool.ts": {
       "poolSize": 1
@@ -1527,7 +1517,6 @@
       "heldCard": 1,
       "lookup": 1,
       "nodeStage": 1,
-      "requestRender": 2,
       "update": 1
     },
     "src/render/edge-labels.ts": {

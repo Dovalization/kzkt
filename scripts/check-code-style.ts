@@ -2627,7 +2627,7 @@ const FUNCTION_LEADING_WORDS = new Set(
     "forward grade import index infer init interpolate keep link list load map mark",
     "match migrate mix move multiply normalise offer open pan patch pick place plan",
     "play post preview project propagate push rebase reconcile record redo reduce",
-    "refine refresh remove rename replay reseed reset resize restack restart revert",
+    "refine refresh release remove rename replay request reseed reset resize restack restart revert",
     "run scan schedule select send serve set settle shift show hide sign splice split",
     "spread start stroke submit subscribe succeed summarise sweep switch take toggle",
     "trace try undo ungroup unproject unset visit wait walk wrap zoom",

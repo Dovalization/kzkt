@@ -222,6 +222,13 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 
 **Other verbs name a domain operation, and stay:** `solve`, `snap`, `merge`, `resolve`, `forget`, and the domain verbs that the product owner accepted on 2026-12-10. `scripts/check-code-style.ts` holds that list. A verb that the table gives a meaning has no other meaning. `writeServiceRatio` computes a ratio for writes, and it reads as a write to storage.
 
+**Some domain verbs have one meaning in this project.** Use each one only for that meaning:
+
+| Verb      | Meaning                                           | Example            |
+| --------- | ------------------------------------------------- | ------------------ |
+| `request` | Asks another part to act at its next chance       | `requestFraming()` |
+| `release` | Does what the board does when the pointer lets go | —                  |
+
 **A boundary keeps the verbs of its library.** CS018 lets each one pass only where its library is used:
 
 | Where                    | Verbs or names that pass                                       | Owner               |
