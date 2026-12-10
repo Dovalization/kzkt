@@ -160,7 +160,6 @@
       "Settled": 1,
       "settledState": 1,
       "sourceServed": 1,
-      "STORM_FACTOR": 1,
       "utilisation": 1
     },
     "packages/kzkt/src/simulation/solver/input-bounds.ts": {

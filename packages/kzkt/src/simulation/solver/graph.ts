@@ -868,7 +868,7 @@ const settleInPasses = (
 };
 
 /** How many times its load of the calm start each node is offered when the solve starts from a storm. */
-const STORM_FACTOR = 20;
+const STORM_RATIO = 20;
 
 /**
  * Where the iteration starts. The calm start is the least load, and the solve
@@ -895,7 +895,7 @@ export function propagate(
       : new Map(
           [...calm].map(([nodeId, rates]): [string, SegmentRates] => [
             nodeId,
-            new Map([...rates].map(([segmentId, rate]) => [segmentId, rate * STORM_FACTOR])),
+            new Map([...rates].map(([segmentId, rate]) => [segmentId, rate * STORM_RATIO])),
           ]),
         );
 
