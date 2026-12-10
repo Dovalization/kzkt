@@ -1644,7 +1644,6 @@
       "remoteHeldOids": 1
     },
     "src/workspace/storage/remote.ts": {
-      "fastForwardBranch": 1,
       "webHttp": 1
     },
     "src/workspace/storage/scratch.ts": {

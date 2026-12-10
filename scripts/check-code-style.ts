@@ -2657,18 +2657,19 @@ const LIBRARY_VERBS: readonly { words: readonly string[]; folder: string }[] = [
   { words: ["check"], folder: "packages/kzkt/src/cli/" },
 ];
 
-const FRAMEWORK_NAMES: readonly { names: readonly string[]; folder: string }[] = [
+const LIBRARY_NAMES: readonly { names: readonly string[]; folder: string }[] = [
   { names: ["generateMetadata", "generateStaticParams", "generateViewport"], folder: "src/app/" },
+  { names: ["fastForwardBranch"], folder: "src/workspace/storage/" },
 ];
 
 function isLibraryName(file: SourceFile, name: string, firstWord: string): boolean {
   const isLibraryVerb = LIBRARY_VERBS.some(
     ({ words, folder }) => file.path.startsWith(folder) && words.includes(firstWord),
   );
-  const isFrameworkName = FRAMEWORK_NAMES.some(
+  const isExactName = LIBRARY_NAMES.some(
     ({ names, folder }) => file.path.startsWith(folder) && names.includes(name),
   );
-  return isLibraryVerb || isFrameworkName;
+  return isLibraryVerb || isExactName;
 }
 
 const COMPARISON_OPERATORS = new Set([

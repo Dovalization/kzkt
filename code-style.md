@@ -227,7 +227,7 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 | Where                    | Verbs or names that pass                                       | Owner               |
 | ------------------------ | -------------------------------------------------------------- | ------------------- |
 | `filesystem.ts`          | Each POSIX name                                                | POSIX               |
-| `src/workspace/storage/` | `delete`, `clone`                                              | `isomorphic-git`    |
+| `src/workspace/storage/` | `delete`, `clone`, `fastForwardBranch`                         | `isomorphic-git`    |
 | `src/render/`            | `destroy`                                                      | Pixi                |
 | `packages/kzkt/src/cli/` | `check`                                                        | The `check` command |
 | `src/app/`               | `generateMetadata`, `generateStaticParams`, `generateViewport` | Next.js             |
