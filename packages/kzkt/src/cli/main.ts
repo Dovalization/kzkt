@@ -14,7 +14,7 @@ import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
-import { ansi, formatSolvedDesign, INPUTS_NOTE, type Paint, plain } from "./solve-report";
+import { ansi, formatSolvedDesign, type Paint, plain } from "./solve-report";
 
 import type { DesignSource } from "./check";
 import type { Design } from "kzkt/design/design";
@@ -379,7 +379,7 @@ const runSolve = (
     );
   });
   write(
-    `${paint(INPUTS_NOTE, "dim")}\n${paint(`kzkt ${VERSION}  registry ${REGISTRY_VERSION}  rules ${RULES_VERSION}`, "dim")}\n`,
+    `${paint(`kzkt ${VERSION}  registry ${REGISTRY_VERSION}  rules ${RULES_VERSION}`, "dim")}\n`,
   );
 
   if (outcomes.some(({ solved }) => solved.kind === "unsupported")) return UNUSABLE;

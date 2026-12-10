@@ -8,17 +8,19 @@ rule fires on says so here, because a build can go red with no change to the des
 ### `kzkt solve`
 
 - **A new command prints the figures of each design**, at the workload that the design
-  declares. For each node, it gives the status, usage, rps served and offered, p50, p99 and
-  error rate. It also gives the totals of the system.
+  declares. For each node, it gives the status, usage, rps served, p99 and error rate. It
+  also gives the totals of the system, p50 included.
 - **A solve that did not settle says so before the first figure.** Its figures are from the
   last round, and they are not an answer.
-- **Inputs gives the source of each node's number settings**: measured, stated or default. A
-  default is the figure of the registry for a generic component.
+- **A line under the table names each node with a number setting that is not a registry
+  default.** It counts each source: measured, stated, derived or assumed. A default is the figure
+  of the registry for a generic component.
 - **The text is for people, and its layout can change between versions.** A program reads
   `kzkt check --format sarif`. There is no `--json`.
 - **The system figures come first, and the nodes follow in the order that traffic meets them.**
   Each node has a usage bar, as on the board. A node that turned traffic away also gives the rps
   that came to it.
+- **Each line fits in 80 columns.** The table shortens a long label to fit.
 - **On a terminal, the status has the colours of the board.** A pipe, a file and `NO_COLOR` give
   plain text.
 - It exits 0 for each design that reads. It has no verdict: `kzkt check` is the gate.

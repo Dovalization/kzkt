@@ -83,6 +83,9 @@ const lineOf = (output: string, id: string): string => {
   return line;
 };
 
+/** The output with its line breaks and indents gone, to read wrapped prose. */
+const asProse = (output: string): string => output.replaceAll(/\s+/g, " ");
+
 /** A grouped whole number, or a power of ten, back into a number. */
 const asNumber = (printed: string): number => Number(printed.replaceAll(",", ""));
 
@@ -120,7 +123,7 @@ const expectTheSolvesFigures = (output: string, text: string) => {
     );
 
     const line = lineOf(output, node.id);
-    [row.status, row.served, row.p50, row.p99, row.errors, row.inputs].forEach((cell) => {
+    [row.status, row.served, row.p99, row.errors].forEach((cell) => {
       expect(line).toContain(cell);
     });
   });
@@ -147,7 +150,7 @@ describe("kzkt solve", () => {
 
     expect(mailer.status).toBe("saturated");
     expect(mailer.served).toMatch(/^\d+ of \d+$/);
-    expect(output).toContain("Busiest: mailer (Receipt mailer), at ");
+    expect(asProse(output)).toContain("Busiest: mailer (Receipt mailer), at ");
     expectTheSolvesFigures(output, text);
   });
 
@@ -171,7 +174,7 @@ describe("kzkt solve", () => {
     );
     const { output } = solveCommand([planted("checkout.design.yaml", text)]);
 
-    expect(output).toContain(
+    expect(asProse(output)).toContain(
       "Attempts on edge-orders is 1000000000000000000, and the solve used 50",
     );
   });
@@ -182,7 +185,10 @@ describe("kzkt solve", () => {
       "    label: Order ledger\n    replicas: 2\n    params:\n      rpsPerReplica: 900\n      serviceTimeP50Ms: 14\n    provenance:\n      serviceTimeP50Ms:\n        source: measured\n",
     );
 
-    expect(rowOf(rowsFor(text), "ledger").inputs).toMatch(/^1 measured, 1 stated, \d+ default$/);
+    const { output } = solveCommand([planted("checkout.design.yaml", text)]);
+
+    expect(rowOf(rowsFor(text), "ledger").inputs).toBe("1 measured, 1 stated");
+    expect(asProse(output)).toContain("registry default, except on ledger (1 measured, 1 stated).");
   });
 
   it("lists nodes in the order traffic meets them", () => {
@@ -191,6 +197,17 @@ describe("kzkt solve", () => {
     expect(ids[0]).toBe("client");
     expect(ids.indexOf("edge")).toBeLessThan(ids.indexOf("orders"));
     expect(ids.indexOf("notify")).toBeLessThan(ids.indexOf("mailer"));
+  });
+
+  it("fits every line in 80 columns", () => {
+    const { output } = solveCommand([
+      join(ROOT, "tests/format/golden/timeline.fan-out.design.yaml"),
+    ]);
+    const lines = output.split("\n");
+
+    expect(lines.filter((line) => [...line].length > 80)).toEqual([]);
+    // The longest label gives way rather than the table.
+    expect(lineOf(output, "timelines")).toContain("…");
   });
 
   it("paints for a terminal without moving a column", () => {
