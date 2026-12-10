@@ -100,7 +100,6 @@
       "attempts": 1
     },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
-      "acceptedRps": 1,
       "congestionByUtilisation": 1,
       "segment": 2,
       "servedAt": 1,

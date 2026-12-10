@@ -498,10 +498,10 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
       replicas,
       shardCount: atShardCount,
     });
-    const acceptedRps = Math.min(charged, effectiveRps * resolved.shedAbove);
+    const admittedRps = Math.min(charged, effectiveRps * resolved.shedAbove);
     const congestion = nodeCongestion(
       resolved,
-      acceptedRps / effectiveRps,
+      admittedRps / effectiveRps,
       hasMeasuredServiceTime(toNode, components.get(toNode.component)),
     );
     const drainMs = drainPlateauMs({ offeredRps, writeShare }, resolved, {

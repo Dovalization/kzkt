@@ -267,7 +267,7 @@ const servedFraction = (
   // threshold, and offering more than that gets the excess refused rather than
   // queued. `shedAbove` defaults to 1, which is exactly the old behaviour —
   // shedding only once capacity is genuinely gone.
-  const acceptedRps = effectiveRps * entry.resolved.shedAbove;
+  const admittedRps = effectiveRps * entry.resolved.shedAbove;
 
   /*
    * `queueDepth` is deliberately absent from this, and it looks like an
@@ -306,7 +306,7 @@ const servedFraction = (
   // Proportional: a node under pressure drops segments evenly rather than
   // choosing between them. Picking which segment to sacrifice is a real
   // feature (priority shedding) and a different one.
-  const admittedShare = chargedOffered > acceptedRps ? acceptedRps / chargedOffered : 1;
+  const admittedShare = chargedOffered > admittedRps ? admittedRps / chargedOffered : 1;
   const burstDropShare = computeBurstDropShare(entry.resolved, chargedOffered / effectiveRps);
   return Math.min(admittedShare, 1 - burstDropShare);
 };
