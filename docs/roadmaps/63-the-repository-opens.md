@@ -80,7 +80,7 @@ most.
 7. **The root of the repository.** Move
    `compass_artifact_wf-36a92f12-8385-55e6-9f35-643d2011a986_text_markdown.md` and
    `research-round-2-citation-verification.md` into `docs/evidence/`. Rename the root package
-   from `kzkt` to `kzkt-app`, because the engine package has the same name.
+   from `kzkt` to `kzkt-web`, because the engine package has the same name.
 8. **The CLI release.** npm cannot install a package from a subfolder. A workflow builds the package
    on a version tag and attaches the output of `pnpm pack` to a GitHub Release. The template
    `Dovalization/designs-starter` must exist, and the gate of the starter installs from that file
