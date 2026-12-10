@@ -13,6 +13,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build",
     "check:engines": "tsx scripts/same-figures/check.ts",
     "check:style-rules": "tsx scripts/check-code-style.ts",
+    "check:ste": "tsx scripts/check-ste-terms.ts",
     "dev": "next dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
