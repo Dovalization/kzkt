@@ -195,7 +195,7 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 
 | Verb                         | Meaning                                                                                                 | Example                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `compute`                    | A figure from its inputs, with no I/O                                                                   | `computePoolWaitMeanMs(…)`, `computeNodeBounds(position)` |
+| `compute`                    | A figure from its inputs, with no I/O, when no more specific verb fits                                  | `computePoolWaitMeanMs(…)`, `computeNodeBounds(position)` |
 | `get`                        | A part of a value that is already there, with no I/O and no arithmetic                                  | `getNodeLayer(node)`                                      |
 | `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`                  |
 | `build`                      | A new plain value. The same inputs give an equal value                                                  | `buildDesignIndex(…)`, `buildDefaultWorkload(…)`          |
@@ -207,17 +207,28 @@ const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTim
 | `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`             |
 | `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                                      |
 | `use`                        | A React hook                                                                                            | `useHeadroom()`                                           |
-| `handle`                     | A local event adapter                                                                                   | `handleSelect`                                            |
+| `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSelect`                                            |
+| `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                                          |
+| `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                                           |
+| `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                                         |
+| `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                                       |
+| `assert`                     | Throws when a condition fails, and returns nothing                                                      | `assertDesignIntegrity(…)`                                |
+| `require`                    | Returns the thing, or throws                                                                            | `requireEdge(…)`                                          |
+| `ensure`                     | Makes a condition true, and does the work that it needs                                                 | `ensureOnBranch(…)`                                       |
 
 **`create` and `build` differ in what comes back.** Call the function twice with the same inputs. Two equal values mean `build`. Two separate things, such as two stores, two branches or two clients, mean `create`. So `create` makes a thing that lives on after the call: state that changes, a resource to release, or a record that lasts. The product owner decided this on 2026-12-07.
 
-**Other verbs name a domain operation, and stay:** `solve`, `snap`, `merge`, `resolve`, `forget`. A verb that the table gives a meaning has no other meaning. `writeServiceRatio` computes a ratio for writes, and it reads as a write to storage.
+**A function that returns commands and changes nothing is `build` + one word + `Command` or `Commands`**, as `buildMoveCommand` and `buildArrangeCommands` are. `render` is for `render/` only, and `draw` is a random draw only, as `drawDesignName` is.
+
+**Other verbs name a domain operation, and stay:** `solve`, `snap`, `merge`, `resolve`, `forget`, and the domain verbs that the product owner accepted on 2026-12-10. `scripts/check-code-style.ts` holds that list. A verb that the table gives a meaning has no other meaning. `writeServiceRatio` computes a ratio for writes, and it reads as a write to storage.
 
 **A boundary keeps the verbs of its library:** the POSIX names in `filesystem.ts`, and the names of `isomorphic-git`.
 
+**Three starts are not verbs, and are correct.** `with` or `without` starts a function that returns a changed copy. A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it: `exp`, `pow`, `log`, `log1p`, `sum`, `quantile`, `median`, `lerp`, and the `ease` names. No other preposition starts a function name.
+
 **This reverses "pure geometry keeps its bare nouns"**, settled on 2026-08-25. That rule found the collision with the caller's variable only theoretical outside I/O. The solver showed that it is real: `const wait = poolWaitMs(…)`.
 
-**When it applies.** A new file follows this section. A change inside an existing file follows the pattern of that file until Phase 61 renames it. The check of Phase 61 step 3 lists each name that breaks the rule on the day that it lands. The list only gets shorter: a rename takes a name off it, and no change adds one.
+**When it applies.** CS018 compares the first word of each function name with the words above, in each file. The 880 names that broke the rule on the day that it landed are on its legacy list. The list only gets shorter: a rename takes a name off it, and no change adds one. A noun use of a verb, as `loadAt` for the load at a wait, passes CS018. The glossary table of its context names it, so that CS016 finds it.
 
 ### Match Case To Layer
 
@@ -1495,7 +1506,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Extensible branch registries         | Test/script-enforced | `CS010`                            |
 | React state/effect ergonomics        | Test/script-enforced | `ST002`, `ST003`, `ST004`          |
 | No word that the glossary retires    | Test/script-enforced | `CS016`                            |
-| A verb at the start of each function | Review               | Phase 61 step 3 adds a check       |
+| A verb at the start of each function | Test/script-enforced | `CS018`                            |
 | A unit or a kind on each number      | Test/script-enforced | `CS017`                            |
 | No boolean that switches a formula   | Test/script-enforced | `CS019`                            |
 

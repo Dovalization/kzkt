@@ -396,6 +396,1301 @@
       "utilisation": 2
     }
   },
+  "CS018": {
+    "packages/kzkt/src/cli/check.ts": {
+      "checkDesign": 1,
+      "findingsAt": 1,
+      "refusalFor": 1
+    },
+    "packages/kzkt/src/cli/diff-report.ts": {
+      "movements": 1,
+      "nodeMovement": 1,
+      "sentence": 1,
+      "signed": 1
+    },
+    "packages/kzkt/src/cli/diff.ts": {
+      "sameWorkload": 1
+    },
+    "packages/kzkt/src/cli/explain.ts": {
+      "heading": 1,
+      "line": 1,
+      "listing": 1,
+      "paragraphs": 1,
+      "ruleText": 1,
+      "solverText": 1,
+      "wrapped": 1
+    },
+    "packages/kzkt/src/cli/main.ts": {
+      "candidatePaths": 1,
+      "configKeys": 1,
+      "designSources": 1,
+      "sourcesUnder": 1
+    },
+    "packages/kzkt/src/cli/reporters.ts": {
+      "annotations": 1,
+      "at": 1,
+      "githubReport": 1,
+      "humanFinding": 1,
+      "humanReport": 1,
+      "lineNumber": 1,
+      "reportOnlyNote": 1,
+      "sarifReport": 1
+    },
+    "packages/kzkt/src/cli/solve-report.ts": {
+      "bar": 1,
+      "busiestNode": 1,
+      "cell": 1,
+      "duration": 1,
+      "figure": 1,
+      "findingLines": 1,
+      "inFlowOrder": 1,
+      "inputCounts": 1,
+      "inputsLine": 1,
+      "line": 1,
+      "listed": 1,
+      "namedInputs": 1,
+      "nodeRow": 1,
+      "nodeRows": 1,
+      "percent": 1,
+      "rate": 1,
+      "rounds": 1,
+      "shortened": 1,
+      "table": 1,
+      "trafficIn": 1,
+      "usageCell": 1,
+      "usagePercent": 1
+    },
+    "packages/kzkt/src/cli/terminal.ts": {
+      "ansi": 1,
+      "plain": 1,
+      "visibleLength": 1
+    },
+    "packages/kzkt/src/design/canonical-form.ts": {
+      "canonicalDesignForm": 1,
+      "canonicalJson": 1
+    },
+    "packages/kzkt/src/design/changeset.ts": {
+      "byIdOrLabel": 1,
+      "edgeName": 1,
+      "stated": 1,
+      "touched": 1
+    },
+    "packages/kzkt/src/design/command-result.ts": {
+      "insertedAt": 1
+    },
+    "packages/kzkt/src/design/commands.ts": {
+      "eraseLayout": 1
+    },
+    "packages/kzkt/src/design/diff.ts": {
+      "addedIds": 1,
+      "byId": 1,
+      "changedPairs": 1,
+      "commonPairs": 1,
+      "removedIds": 1,
+      "sameAutoscale": 1,
+      "sameObserved": 1
+    },
+    "packages/kzkt/src/design/dirty-set.ts": {
+      "dirtySet": 1,
+      "edgeDirty": 1,
+      "emptyDirty": 1,
+      "wholeDesignDirty": 1
+    },
+    "packages/kzkt/src/design/edge-bounds.ts": {
+      "withinBounds": 1
+    },
+    "packages/kzkt/src/design/edge-commands.ts": {
+      "clearedBy": 1,
+      "eraseRoutes": 1,
+      "omitting": 1,
+      "patched": 1,
+      "reverseEdge": 1
+    },
+    "packages/kzkt/src/design/fix.ts": {
+      "capacityForTimeoutRate": 1,
+      "capacityForUtilisation": 1,
+      "capacitySearch": 1,
+      "chargedRate": 1,
+      "clearingThreshold": 1,
+      "downstreamServiceTime": 1,
+      "drainPlateauMs": 1,
+      "edgeFixCommands": 1,
+      "edgeNamedBy": 1,
+      "edgeSubject": 1,
+      "effectiveNodeRps": 1,
+      "fixedCapacity": 1,
+      "meanOwnHoldMs": 1,
+      "nodeFixCommands": 1,
+      "noFixWithinReach": 1,
+      "paramKeyAffecting": 1,
+      "predicateAt": 1,
+      "predicateThreshold": 1,
+      "smallestClearing": 1,
+      "smallestClearingCapacity": 1,
+      "upperBound": 1
+    },
+    "packages/kzkt/src/design/format/checks.ts": {
+      "refuseNonFiniteNumbers": 1,
+      "refuseSecretKeys": 1
+    },
+    "packages/kzkt/src/design/format/document.ts": {
+      "breakerValue": 1,
+      "byCodeUnit": 1,
+      "designMeta": 1,
+      "edgeValue": 1,
+      "endpoint": 1,
+      "groupValue": 1,
+      "keyed": 1,
+      "keyedById": 1,
+      "layoutHintValue": 1,
+      "listedById": 1,
+      "lowestSchemaLine": 1,
+      "nodeValue": 1,
+      "perSegment": 1,
+      "profileValue": 1,
+      "retryValue": 1,
+      "routeValue": 1,
+      "segmentValue": 1,
+      "sortedByKey": 1,
+      "workloadSection": 1
+    },
+    "packages/kzkt/src/design/format/migrate.ts": {
+      "declaredVersion": 1,
+      "oldestReadable": 1,
+      "renamedSection": 1,
+      "schemaLine": 1
+    },
+    "packages/kzkt/src/design/format/positions.ts": {
+      "at": 1,
+      "positionsIn": 1
+    },
+    "packages/kzkt/src/design/format/text.ts": {
+      "emit": 1,
+      "scalarStyle": 1,
+      "schemaFailure": 1,
+      "segmentPath": 1,
+      "style": 1
+    },
+    "packages/kzkt/src/design/integrity.ts": {
+      "duplicates": 1,
+      "edgeProblems": 1,
+      "groupProblems": 1,
+      "nodePorts": 1,
+      "nodeProblems": 1,
+      "paramProblems": 1,
+      "portProblems": 1
+    },
+    "packages/kzkt/src/design/kubernetes-import/component-mapping.ts": {
+      "containerImages": 1,
+      "workloadComponent": 1
+    },
+    "packages/kzkt/src/design/kubernetes-import/edges.ts": {
+      "envValues": 1,
+      "hostPattern": 1,
+      "podLabels": 1,
+      "selectorMatches": 1,
+      "workloadsForService": 1,
+      "workloadsFrontedBy": 1
+    },
+    "packages/kzkt/src/design/kubernetes-import/import-manifests.ts": {
+      "directedEdges": 1,
+      "exposedWorkloads": 1,
+      "frontDoor": 1,
+      "ingressBackendServiceNames": 1,
+      "passThroughEdge": 1,
+      "reachableWorkloads": 1,
+      "skippedUnread": 1
+    },
+    "packages/kzkt/src/design/lookup.ts": {
+      "edgeById": 1,
+      "groupById": 1,
+      "nodeById": 1
+    },
+    "packages/kzkt/src/design/new-design.ts": {
+      "loneEntryNode": 1,
+      "newDesignFrom": 1
+    },
+    "packages/kzkt/src/design/otel-import/component-mapping.ts": {
+      "componentIdForSystem": 1,
+      "dependencyMapping": 1,
+      "firstPresentAttribute": 1,
+      "messagingOperation": 1
+    },
+    "packages/kzkt/src/design/otel-import/dependencies.ts": {
+      "dependencyKey": 1,
+      "messageDirection": 1,
+      "perInvocation": 1,
+      "spanDependencyKey": 1,
+      "spanTargetName": 1
+    },
+    "packages/kzkt/src/design/otel-import/edges.ts": {
+      "entryServiceName": 1,
+      "spanInvocationCounts": 1
+    },
+    "packages/kzkt/src/design/otel-import/import-traces.ts": {
+      "dependencyNode": 1,
+      "observedTimings": 1,
+      "passThroughEdge": 1,
+      "resolvedEdge": 1,
+      "serviceNode": 1,
+      "skippedSpans": 1
+    },
+    "packages/kzkt/src/design/otel-import/observed.ts": {
+      "callSpansByDependency": 1,
+      "coveredSeconds": 1,
+      "entrySpansByService": 1,
+      "measuredRate": 1,
+      "observedFigures": 1
+    },
+    "packages/kzkt/src/design/otel-import/timing.ts": {
+      "callsBelow": 1,
+      "countedByOperation": 1,
+      "coveredMs": 1,
+      "observedServiceTimes": 1,
+      "ownWorkByService": 1,
+      "requestEntrySpans": 1,
+      "untimedSpans": 1,
+      "waitedMs": 1
+    },
+    "packages/kzkt/src/design/otel-import/trace.ts": {
+      "stringAttributes": 1
+    },
+    "packages/kzkt/src/design/provenance.ts": {
+      "clearingProvenance": 1,
+      "restoringProvenance": 1
+    },
+    "packages/kzkt/src/design/segment-commands.ts": {
+      "asCommand": 1
+    },
+    "packages/kzkt/src/primitives.ts": {
+      "bySegment": 1
+    },
+    "packages/kzkt/src/registry/validate.ts": {
+      "checkStarters": 1,
+      "checkSupersession": 1,
+      "validateAgainst": 1,
+      "validateComponent": 1,
+      "validateRule": 1,
+      "validateScenario": 1
+    },
+    "packages/kzkt/src/scenario/slo.ts": {
+      "reportedValue": 1
+    },
+    "packages/kzkt/src/scenario/verdict.ts": {
+      "reported": 1,
+      "sloDelta": 1
+    },
+    "packages/kzkt/src/simulation/critical-path.ts": {
+      "criticalPathEdges": 1
+    },
+    "packages/kzkt/src/simulation/observed.ts": {
+      "latency": 1,
+      "relativeDifference": 1
+    },
+    "packages/kzkt/src/simulation/rules/context.ts": {
+      "ruleContext": 1
+    },
+    "packages/kzkt/src/simulation/rules/findings-pipeline.ts": {
+      "byRank": 1,
+      "notSuppressed": 1,
+      "worstFindingBySubject": 1
+    },
+    "packages/kzkt/src/simulation/rules/matcher.ts": {
+      "edgesWhere": 1,
+      "nodesWhere": 1
+    },
+    "packages/kzkt/src/simulation/rules/predicates.ts": {
+      "declaredOutboundShare": 1,
+      "ifStated": 1,
+      "nearest": 1,
+      "resolvedParam": 1
+    },
+    "packages/kzkt/src/simulation/rules/reach.ts": {
+      "outgoingEdgesByNode": 1,
+      "segmentReach": 1
+    },
+    "packages/kzkt/src/simulation/solver/by-segment.ts": {
+      "declaredValues": 1,
+      "forSegment": 1,
+      "forSegmentOr": 1,
+      "ratesAt": 1,
+      "scaledBy": 1,
+      "totalRate": 1,
+      "totalRateAt": 1
+    },
+    "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
+      "bracketAbove": 1,
+      "bracketBelow": 1,
+      "bracketUnder": 1,
+      "lowEnd": 1,
+      "narrowed": 1,
+      "switchesInside": 1
+    },
+    "packages/kzkt/src/simulation/solver/ceiling.ts": {
+      "ceilingBelow": 2,
+      "edgeAttemptMultiplier": 1,
+      "edgeBase": 1,
+      "edgeLoad": 1,
+      "edgeMultiplier": 1,
+      "firstAttemptLoads": 1,
+      "knownCeilingBelow": 1,
+      "nextLoads": 1,
+      "nodeExcess": 1,
+      "nodeSearch": 1,
+      "poolExcess": 1,
+      "poolsWithRoom": 1,
+      "servedUnderCallerCeilings": 1,
+      "sweptLoads": 1,
+      "trialState": 1,
+      "waitedOnInOrder": 1
+    },
+    "packages/kzkt/src/simulation/solver/closed-network.ts": {
+      "poolWaitMs": 1
+    },
+    "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
+      "bitLength": 1,
+      "decided": 1,
+      "exactExp": 1,
+      "exactLog": 1,
+      "exactOrMidpointPower": 1,
+      "exactParts": 1,
+      "exactPow": 1,
+      "exactRoot": 1,
+      "fastTwoSum": 1,
+      "integerPowerFast": 1,
+      "integerSquareRoot": 1,
+      "nearestDouble": 1,
+      "oddPart": 1,
+      "powerOfTwo": 1,
+      "powerOfTwoPower": 1,
+      "roundedIfCertain": 1,
+      "seriesSum": 1,
+      "signed": 1,
+      "twoProduct": 1,
+      "twoSum": 1
+    },
+    "packages/kzkt/src/simulation/solver/design-index.ts": {
+      "capacityAt": 1,
+      "chargedLoad": 1,
+      "entryRates": 1,
+      "queuedServiceRatioAt": 1,
+      "servedAt": 1,
+      "servedFraction": 1,
+      "servedRates": 1,
+      "unreachedSegmentIds": 1
+    },
+    "packages/kzkt/src/simulation/solver/edge.ts": {
+      "attemptMultiplier": 1,
+      "attemptWeightedTimeoutRate": 1,
+      "breakerOpenFraction": 1,
+      "criticalEdges": 1,
+      "criticalKey": 1,
+      "edgeAttempts": 1,
+      "edgeContribution": 1,
+      "edgeFailureRate": 1,
+      "edgeNetworkMs": 1,
+      "edgeReach": 1,
+      "edgeRetryBudget": 1,
+      "edgeSegmentLoads": 1,
+      "edgeStates": 1,
+      "edgeTimeoutRate": 1,
+      "edgeWaitByQuantile": 1,
+      "edgeWaitMs": 1,
+      "fanoutAmplifiedFailure": 1,
+      "forwardedFraction": 1,
+      "keptByLevel": 1,
+      "knownRetriedWait": 1,
+      "residualFailure": 1,
+      "retriedFraction": 1,
+      "unbudgetedMultiplier": 1,
+      "worstWaitAt": 1
+    },
+    "packages/kzkt/src/simulation/solver/graph.ts": {
+      "divergenceAt": 1,
+      "highestScoring": 1,
+      "latencyHasSettled": 1,
+      "nextAlpha": 1,
+      "reach": 1,
+      "relativeDelta": 1,
+      "replicasAt": 1,
+      "segmentDeltas": 1,
+      "straddledFloors": 1
+    },
+    "packages/kzkt/src/simulation/solver/input-bounds.ts": {
+      "boundCircuitBreaker": 1,
+      "boundEdge": 1,
+      "boundNode": 1,
+      "boundNumber": 1,
+      "boundRetry": 1,
+      "boundSolveInput": 1,
+      "boundWorkload": 1,
+      "recorder": 1,
+      "threadPoolBounds": 1
+    },
+    "packages/kzkt/src/simulation/solver/lognormal.ts": {
+      "upperCdf": 1
+    },
+    "packages/kzkt/src/simulation/solver/node-state.ts": {
+      "bySegmentStates": 1,
+      "ceilingDerivation": 1,
+      "contributorsTo": 1,
+      "inFlightAcrossSegments": 1,
+      "offeredWeightedBreakdown": 1,
+      "offeredWeightedFailure": 1,
+      "utilisationDerivation": 1
+    },
+    "packages/kzkt/src/simulation/solver/node.ts": {
+      "chargedForUtilisation": 1,
+      "contendedShare": 1,
+      "declaredOverrides": 1,
+      "knownStretchRatio": 1,
+      "nextScaleAt": 1,
+      "nodeLatencyMs": 1,
+      "nodeStretchRatio": 1,
+      "overriddenCapacity": 1,
+      "parallelQueueingFactor": 1,
+      "paramKeyAffecting": 1,
+      "queuedServiceRatio": 1,
+      "rateFromConcurrency": 1,
+      "scaledReplicas": 1,
+      "serversAtRate": 1,
+      "serviceTimeVariability": 1
+    },
+    "packages/kzkt/src/simulation/solver/retry-wait.ts": {
+      "attemptCounts": 1,
+      "attemptLaw": 1,
+      "attemptMoments": 1,
+      "below": 1,
+      "mixtureAt": 1,
+      "seedWait": 1,
+      "step": 1
+    },
+    "packages/kzkt/src/simulation/solver/round-facts.ts": {
+      "ceilingTerms": 1,
+      "fullQueueWaitMsIn": 1,
+      "meanHoldIn": 1,
+      "meanHolds": 1,
+      "roundFacts": 1,
+      "stepWaitsIn": 1
+    },
+    "packages/kzkt/src/simulation/solver/round-terms.ts": {
+      "nodeRoundTerms": 1
+    },
+    "packages/kzkt/src/simulation/solver/shared-wait.ts": {
+      "callerEdges": 1,
+      "heldBelowStep": 1,
+      "servedAtWait": 1,
+      "sharedWaits": 1,
+      "threadsAt": 1,
+      "upperWait": 1
+    },
+    "packages/kzkt/src/simulation/solver/solve-key.ts": {
+      "solverVisibleDesign": 1,
+      "solverVisibleWorkload": 1
+    },
+    "packages/kzkt/src/simulation/solver/solve.ts": {
+      "asMultiple": 1,
+      "asPercent": 1,
+      "divergentNode": 1,
+      "message": 1,
+      "nodeCeiling": 1,
+      "nodeLatencyP50": 1,
+      "nodeLatencySplit": 1,
+      "nodeSubjects": 1,
+      "slowestSegmentId": 1,
+      "subjects": 1,
+      "systemMetrics": 1,
+      "uniqueSubjects": 1,
+      "when": 1,
+      "whereTrafficArrives": 1,
+      "worstAt": 1,
+      "worstClause": 1,
+      "worstSegmentP95": 1,
+      "worstSegmentValue": 1
+    },
+    "packages/kzkt/src/simulation/solver/walk.ts": {
+      "edgeWaitsAt": 1,
+      "hold": 1,
+      "longest": 1,
+      "meanHoldMs": 1,
+      "nodePoolWait": 1,
+      "own": 1,
+      "segmentHold": 1,
+      "segmentServiceTime": 1,
+      "stepWaitOn": 1
+    },
+    "packages/kzkt/src/simulation/traffic-sweep.ts": {
+      "breakingPoints": 1,
+      "breakingPointsAlongLadder": 1,
+      "highestHoldingRate": 1,
+      "ladderKey": 1,
+      "missing": 1,
+      "next": 1,
+      "pointsAlong": 1,
+      "solvedAt": 1,
+      "stepsBetween": 1,
+      "summaryAt": 1
+    },
+    "src/app/api/git/[...path]/route.ts": {
+      "refuse": 1
+    },
+    "src/app/connect/[gitProvider]/callback/route.ts": {
+      "spent": 1
+    },
+    "src/app/connect/redirects.ts": {
+      "callbackUrl": 1,
+      "connectionsWith": 1
+    },
+    "src/app/connections/page.tsx": {
+      "derivedCapabilities": 1
+    },
+    "src/app/designs/[...address]/page.tsx": {
+      "generateMetadata": 1,
+      "reach": 1
+    },
+    "src/app/error.tsx": {
+      "whatAReloadDoes": 1
+    },
+    "src/app/scenarios/[id]/page.tsx": {
+      "generateMetadata": 1
+    },
+    "src/board/arrange.ts": {
+      "along": 1,
+      "arrangeByFlow": 1,
+      "at": 1,
+      "landedAt": 1,
+      "nearestClearOffset": 1
+    },
+    "src/board/auto-layout.ts": {
+      "at": 1,
+      "bandByNode": 1,
+      "callersByNode": 1,
+      "centred": 1,
+      "chainsByEdge": 1,
+      "columnKey": 1,
+      "depthByNode": 1,
+      "depthOfColumn": 1,
+      "downTheBand": 1,
+      "itemKey": 1,
+      "layeredLayout": 1,
+      "reach": 1,
+      "within": 1
+    },
+    "src/board/brandes-koepf.ts": {
+      "balancedCoordinates": 1,
+      "before": 1,
+      "downBlock": 1,
+      "innerUpper": 1,
+      "layerIndexIn": 1,
+      "markedSegments": 1,
+      "oriented": 1,
+      "positionsIn": 1,
+      "previousInLayer": 1,
+      "segmentKey": 1,
+      "separation": 1
+    },
+    "src/board/camera.ts": {
+      "wheelZoomFactor": 1
+    },
+    "src/board/clearance.ts": {
+      "clearanceBetween": 1,
+      "crowdedBy": 1
+    },
+    "src/board/edge-anchors.ts": {
+      "across": 2,
+      "along": 3,
+      "alongSide": 1,
+      "asLane": 1,
+      "bandsAround": 1,
+      "beyond": 1,
+      "bucketsAt": 1,
+      "covered": 1,
+      "documentEdgeAnchors": 1,
+      "facing": 1,
+      "keptWaypoints": 1,
+      "lanesNear": 1,
+      "overlapAlong": 1,
+      "pinnedPort": 1,
+      "slotOrder": 1,
+      "throughWaypoints": 1,
+      "withinBounds": 1
+    },
+    "src/board/edge-bends.ts": {
+      "across": 1,
+      "cornerAt": 1,
+      "drawnBends": 1,
+      "same": 1,
+      "samePoint": 1,
+      "segmentHandles": 1,
+      "settledVia": 1,
+      "stubEnds": 1,
+      "viaWithSegmentAt": 1
+    },
+    "src/board/edge-declaration.ts": {
+      "edgeDeclarationRows": 1
+    },
+    "src/board/edge-geometry.ts": {
+      "arcLengths": 1,
+      "between": 1,
+      "distanceToEdge": 1,
+      "distanceToSegment": 1,
+      "edgeApexPoint": 1,
+      "edgeMarkBounds": 1,
+      "edgeMarkCentre": 1,
+      "edgePanelSide": 1,
+      "edgePath": 1,
+      "flowThrough": 1,
+      "pointAlongPath": 1,
+      "step": 1,
+      "tangentAlongPath": 1,
+      "turnCandidates": 1,
+      "zigZag": 1
+    },
+    "src/board/edge-marks.ts": {
+      "edgeAnnotations": 1,
+      "edgeMarkList": 1,
+      "flowKinds": 1,
+      "flowTracks": 1
+    },
+    "src/board/edge-preview.ts": {
+      "designWithPendingEnd": 1,
+      "landingUnder": 1
+    },
+    "src/board/edge-slots.ts": {
+      "candidateAnchors": 1,
+      "candidateNodeAt": 1,
+      "candidateSlots": 1,
+      "nearestSide": 1,
+      "pinnedPorts": 1,
+      "sideSlots": 1,
+      "sideSpan": 1
+    },
+    "src/board/grow-node.ts": {
+      "fixedRuns": 1,
+      "landingSpot": 1,
+      "reachAt": 1
+    },
+    "src/board/hovered.ts": {
+      "hoveredNodeId": 1,
+      "sameHovered": 1
+    },
+    "src/board/interaction/arrange-commands.ts": {
+      "arrangeCommands": 1,
+      "inside": 1
+    },
+    "src/board/interaction/carry-nodes.ts": {
+      "carriedDesign": 1,
+      "carriedTo": 1,
+      "nudgedTo": 1
+    },
+    "src/board/interaction/click-target.ts": {
+      "clickOutcome": 1,
+      "groupClickOutcome": 1,
+      "nodeClickOutcome": 1,
+      "selectionAfterClick": 1
+    },
+    "src/board/interaction/connect-edge.ts": {
+      "connectedEdge": 1,
+      "newEdgeMode": 1
+    },
+    "src/board/interaction/context-target.ts": {
+      "insideSelectionBracket": 1,
+      "selectionAfterRightClick": 1
+    },
+    "src/board/interaction/drag-nodes.ts": {
+      "movedAsOne": 1,
+      "movedRoutes": 1,
+      "nodeDragCommands": 1,
+      "released": 1,
+      "travel": 1
+    },
+    "src/board/interaction/hover-target.ts": {
+      "boardCursor": 1,
+      "edgeSpan": 1,
+      "hoveredAt": 1,
+      "projectedRect": 1
+    },
+    "src/board/interaction/keyboard-controls.ts": {
+      "deleteSelection": 1,
+      "deletionLabel": 1,
+      "groupNodes": 1
+    },
+    "src/board/interaction/layer-commands.ts": {
+      "countedAs": 1,
+      "nodeLayer": 1
+    },
+    "src/board/interaction/move-command.ts": {
+      "movesTo": 1
+    },
+    "src/board/interaction/node-carrying.ts": {
+      "nodeCarrying": 1,
+      "projector": 1
+    },
+    "src/board/interaction/route-commands.ts": {
+      "stored": 1
+    },
+    "src/board/interaction/segment-drag.ts": {
+      "projector": 1,
+      "segmentDragging": 1,
+      "segmentHandleAt": 1,
+      "snappedGround": 1
+    },
+    "src/board/interaction/viewport-controls.ts": {
+      "edgeMarks": 1,
+      "groundUnderPointer": 1,
+      "holdCandidateNode": 1,
+      "localPoint": 1,
+      "nodeFindings": 1,
+      "projector": 1,
+      "screenSize": 1,
+      "showing": 1,
+      "snappedGround": 1,
+      "solution": 1,
+      "stepReplicas": 1
+    },
+    "src/board/interaction/wheel-camera.ts": {
+      "cameraAfterWheel": 1
+    },
+    "src/board/layout.ts": {
+      "boundsUnion": 1,
+      "designBounds": 1,
+      "fallbackPosition": 1,
+      "groupBounds": 1,
+      "groupMemberNodeIds": 1,
+      "nodeLayer": 1,
+      "placedNodes": 1,
+      "selectionBounds": 1
+    },
+    "src/board/node-badges.ts": {
+      "badgeLevel": 1,
+      "statusBadgeGroups": 1,
+      "statusBadges": 1,
+      "statusReading": 1,
+      "statusRows": 1,
+      "statusWord": 1
+    },
+    "src/board/node-figures.ts": {
+      "bodyRows": 1,
+      "description": 1,
+      "errorsDescription": 1
+    },
+    "src/board/node-frame.ts": {
+      "drawnNodeBounds": 1,
+      "drawnNodeExtent": 1,
+      "groupOffset": 1,
+      "groupWidth": 1,
+      "statusBadgeCentre": 1,
+      "statusBadgeGroupBounds": 1
+    },
+    "src/board/node-geometry.ts": {
+      "cardBodyLayout": 1,
+      "cardHeaderBounds": 1,
+      "crestCentre": 1,
+      "crestChordHalfWidth": 1,
+      "meterReadingAnchor": 1,
+      "nameAnchor": 1,
+      "nodeBounds": 1,
+      "plate": 1,
+      "rectCentre": 1,
+      "stackDepth": 1,
+      "stackedCardBounds": 1,
+      "stepperLayout": 1,
+      "utilisationBarBounds": 1,
+      "utilisationFillBounds": 1
+    },
+    "src/board/picking.ts": {
+      "away": 1,
+      "boardShowing": 1,
+      "candidateBounds": 1,
+      "candidateReach": 1,
+      "edgeBendAt": 1,
+      "edgeEndAt": 1,
+      "edgeMarkAt": 1,
+      "endpointLookup": 1,
+      "groundQuad": 1,
+      "groupAt": 1,
+      "hitNodeId": 1,
+      "hitWithin": 1,
+      "insideConvex": 1,
+      "near": 1,
+      "nearestCandidate": 1,
+      "nearestEdge": 1,
+      "nodesInScreenRect": 1
+    },
+    "src/board/pointer-targets.ts": {
+      "targetScale": 1
+    },
+    "src/board/port-geometry.ts": {
+      "outPortKey": 1
+    },
+    "src/board/projection.ts": {
+      "depthAt": 1,
+      "depthAtHeight": 1,
+      "distanceForZoom": 1,
+      "roundTripError": 1,
+      "scaleAt": 1
+    },
+    "src/board/release-route.ts": {
+      "provisional": 1,
+      "routeAfterRelease": 1,
+      "routeForNewEdge": 1,
+      "sameEnd": 1,
+      "samePoints": 1,
+      "sameRoute": 1
+    },
+    "src/board/side-geometry.ts": {
+      "alignedSlots": 1,
+      "away": 1,
+      "nearestGap": 1,
+      "pointAtSlot": 1,
+      "pointOnSide": 1,
+      "portAt": 1,
+      "portCoordinate": 1,
+      "portsPerSide": 1,
+      "slotAt": 1,
+      "slotsAlong": 1
+    },
+    "src/board/store.ts": {
+      "cancelSweep": 1,
+      "frame": 1,
+      "requestFraming": 1,
+      "requestZoom": 1,
+      "stopSweep": 1,
+      "toggledNode": 1
+    },
+    "src/components/canvas/auto-layout-control.tsx": {
+      "layOut": 1
+    },
+    "src/components/canvas/board-context-menu.tsx": {
+      "group": 1,
+      "reverse": 1
+    },
+    "src/components/canvas/board-preferences.ts": {
+      "booleanSnapshot": 1
+    },
+    "src/components/canvas/board.tsx": {
+      "aimedAt": 1,
+      "aimingState": 1,
+      "carriedBoard": 1,
+      "flowThroughAt": 1,
+      "heldComponent": 1,
+      "heldEdge": 1,
+      "lookup": 1,
+      "marqueeRect": 1,
+      "requestRender": 1,
+      "showing": 1,
+      "update": 1
+    },
+    "src/components/canvas/branch-address.ts": {
+      "impliedBranch": 1
+    },
+    "src/components/canvas/branch-list.tsx": {
+      "whyNotDelete": 1
+    },
+    "src/components/canvas/commit-log.tsx": {
+      "at": 1,
+      "sinceThen": 1
+    },
+    "src/components/canvas/component-palette.tsx": {
+      "byCategory": 1,
+      "byUse": 1,
+      "matchedProduct": 1,
+      "paletteFilter": 1,
+      "rowValue": 1,
+      "sourceComponent": 1,
+      "targetComponent": 1
+    },
+    "src/components/canvas/component-preferences.ts": {
+      "starredServerSnapshot": 1,
+      "starredSnapshot": 1
+    },
+    "src/components/canvas/conflict-resolution.ts": {
+      "branch": 1,
+      "conflictAnswers": 1,
+      "diverged": 1,
+      "reloadFromDisk": 1
+    },
+    "src/components/canvas/describe-changes.ts": {
+      "componentName": 1,
+      "labelAfter": 1,
+      "labelBefore": 1,
+      "observedText": 1
+    },
+    "src/components/canvas/design-provider.tsx": {
+      "initialDocument": 1,
+      "namedBriefly": 1
+    },
+    "src/components/canvas/edge-panel-overlay.tsx": {
+      "worseTone": 1,
+      "worseTrack": 1
+    },
+    "src/components/canvas/fix-preview.tsx": {
+      "discardOutcomeIfClosed": 1,
+      "headline": 1,
+      "paramLabel": 1,
+      "subjectLabel": 1
+    },
+    "src/components/canvas/git-controls.tsx": {
+      "refusedBecause": 1,
+      "toneClass": 1
+    },
+    "src/components/canvas/headroom.tsx": {
+      "recoverySentence": 1,
+      "shownTickLabels": 1
+    },
+    "src/components/canvas/inspector/arrange-panel.tsx": {
+      "arrange": 1
+    },
+    "src/components/canvas/inspector/component-field.tsx": {
+      "change": 1,
+      "confirm": 1
+    },
+    "src/components/canvas/inspector/derivation-panel.tsx": {
+      "round": 1
+    },
+    "src/components/canvas/inspector/edge-panel.tsx": {
+      "confirm": 1,
+      "confirmDirection": 1,
+      "confirmMode": 1,
+      "criticalSegmentLabel": 1,
+      "reverse": 1
+    },
+    "src/components/canvas/inspector/node-panel.tsx": {
+      "changeSource": 1,
+      "confirmReplicas": 1,
+      "openingCeiling": 1
+    },
+    "src/components/canvas/inspector/param-field.tsx": {
+      "defaultText": 1
+    },
+    "src/components/canvas/inspector/scenario-workload-panel.tsx": {
+      "sourceLabel": 1
+    },
+    "src/components/canvas/inspector/status.ts": {
+      "stateLimits": 1
+    },
+    "src/components/canvas/inspector/workload-panel.tsx": {
+      "confirm": 1,
+      "mintSegmentId": 1,
+      "rateAmount": 1
+    },
+    "src/components/canvas/issues-panel.tsx": {
+      "endpoints": 1,
+      "groupBySubject": 1,
+      "nodeEndpoint": 1
+    },
+    "src/components/canvas/node-label.ts": {
+      "edgeLabel": 1,
+      "nodeLabel": 1
+    },
+    "src/components/canvas/repository-actions.ts": {
+      "draftMessage": 1,
+      "dropBranch": 1,
+      "sync": 1
+    },
+    "src/components/canvas/repository-binding.ts": {
+      "basedOn": 1,
+      "designText": 1,
+      "draftLines": 1,
+      "name": 1,
+      "origin": 1,
+      "publish": 1,
+      "pull": 1,
+      "rememberHead": 1,
+      "stop": 1
+    },
+    "src/components/canvas/repository-snapshot.ts": {
+      "initialSnapshot": 1
+    },
+    "src/components/canvas/request-type-latency.tsx": {
+      "requestTypeLatencies": 1
+    },
+    "src/components/canvas/solution-provider.tsx": {
+      "scenarioById": 1,
+      "workloadForSolve": 1
+    },
+    "src/components/canvas/traffic-bar.tsx": {
+      "requestFraming": 1
+    },
+    "src/components/canvas/use-ladder-pool.ts": {
+      "poolSize": 1
+    },
+    "src/components/canvas/workspace-header.tsx": {
+      "measure": 1
+    },
+    "src/components/designs/import-form.tsx": {
+      "assumedLines": 1,
+      "counted": 1,
+      "laidOut": 1,
+      "namesByReason": 1
+    },
+    "src/components/designs/save-as-file.ts": {
+      "saveAsFile": 1
+    },
+    "src/components/designs/start-design.tsx": {
+      "takenNames": 1
+    },
+    "src/components/designs/starting-design.ts": {
+      "newId": 1,
+      "random": 1,
+      "startingDesign": 1
+    },
+    "src/components/designs/unsaved-design-list.tsx": {
+      "keysOfTab": 1
+    },
+    "src/components/ui/dialog.tsx": {
+      "confirm": 1,
+      "confirmOnEnter": 1
+    },
+    "src/components/workspace/publish-dialog.tsx": {
+      "publish": 1
+    },
+    "src/design/design-name.ts": {
+      "freeName": 1,
+      "titleFromName": 1
+    },
+    "src/design/reconcile.ts": {
+      "persistedPatch": 1,
+      "rebasedPatch": 1,
+      "replayedPatch": 1,
+      "reseededPatch": 1
+    },
+    "src/design/storage/unsaved.ts": {
+      "keyOf": 1
+    },
+    "src/design/store.ts": {
+      "commandToLog": 1,
+      "designAt": 1,
+      "nextOccurrence": 1,
+      "nextPosition": 1,
+      "now": 1,
+      "pendingHistory": 1,
+      "rejectReadOnly": 1,
+      "repointedWorkload": 1,
+      "reverseTop": 1
+    },
+    "src/git-provider/commit-message.ts": {
+      "capitalised": 1,
+      "draftCommitMessage": 1
+    },
+    "src/git-provider/config.ts": {
+      "connectableGitProviders": 1,
+      "endpoints": 1
+    },
+    "src/git-provider/design-path.ts": {
+      "designPathForTitle": 1
+    },
+    "src/git-provider/design-scan.ts": {
+      "safeParseDesign": 1
+    },
+    "src/git-provider/git-proxy.ts": {
+      "upstreamUrl": 1,
+      "withinSizeCap": 1
+    },
+    "src/git-provider/identity.ts": {
+      "connectionKey": 1,
+      "refreshed": 1,
+      "staleKeys": 1
+    },
+    "src/git-provider/install.ts": {
+      "installUrl": 1
+    },
+    "src/git-provider/propose.ts": {
+      "proposalUrl": 1
+    },
+    "src/git-provider/provenance.ts": {
+      "foreignWriter": 1
+    },
+    "src/git-provider/rate-limit.ts": {
+      "retryAfterMs": 1
+    },
+    "src/git-provider/repository.ts": {
+      "designAddressSegments": 1,
+      "repositoryKey": 1,
+      "repositoryName": 1,
+      "repositoryOwner": 1,
+      "repositoryUrl": 1
+    },
+    "src/git-provider/starter.ts": {
+      "newRepositoryUrl": 1
+    },
+    "src/git-provider/storage/connect-state.ts": {
+      "mintConnectState": 1,
+      "verifyConnectState": 1
+    },
+    "src/git-provider/storage/connections.ts": {
+      "connectionByHost": 1,
+      "connectionByKey": 1,
+      "cookieName": 1,
+      "currentConnections": 1
+    },
+    "src/git-provider/storage/github/adapter.ts": {
+      "githubPort": 1
+    },
+    "src/git-provider/storage/gitlab/adapter.ts": {
+      "gitlabPort": 1
+    },
+    "src/git-provider/storage/provider-port.ts": {
+      "gitProviderPort": 1
+    },
+    "src/render/animation/port-focus.ts": {
+      "addressedIndex": 1,
+      "appearance": 1,
+      "toward": 1
+    },
+    "src/render/board-layer.ts": {
+      "linesAt": 1,
+      "ramp": 1,
+      "stepsBetween": 1,
+      "visibleRect": 1
+    },
+    "src/render/board-view.ts": {
+      "away": 1,
+      "destroy": 1,
+      "heldCard": 1,
+      "lookup": 1,
+      "nodeStage": 1,
+      "requestRender": 2,
+      "update": 1
+    },
+    "src/render/edge-labels.ts": {
+      "discard": 1,
+      "lookup": 1
+    },
+    "src/render/edge-layer.ts": {
+      "amplificationRamp": 1,
+      "barb": 1,
+      "drawnTracks": 1,
+      "edgeAlpha": 1,
+      "edgeBadges": 1,
+      "edgeColour": 1,
+      "edgeWidth": 1,
+      "lookup": 2,
+      "roundedPath": 1,
+      "trackColour": 1,
+      "trackLevel": 1
+    },
+    "src/render/flow-dashes.ts": {
+      "pointAtDistance": 1
+    },
+    "src/render/graph-layer.ts": {
+      "arrivingSide": 1,
+      "dashSide": 1,
+      "renderableNodes": 1
+    },
+    "src/render/group-layer.ts": {
+      "highlightedNodeIds": 1
+    },
+    "src/render/node-card.ts": {
+      "stepperGlyph": 1
+    },
+    "src/render/node-labels.ts": {
+      "body": 1,
+      "everyText": 1
+    },
+    "src/render/theme.ts": {
+      "themeColour": 1,
+      "themeFont": 1
+    },
+    "src/render/type-icons.ts": {
+      "asyncIcon": 1,
+      "awaitedIcon": 1,
+      "badgeIcon": 1,
+      "findingIcon": 1,
+      "growIcon": 1,
+      "iconScale": 1,
+      "iconSvg": 1,
+      "paint": 1,
+      "rowIcon": 1,
+      "statusBadgeIcon": 1,
+      "typeIconResolver": 1
+    },
+    "src/scenario/storage/attempt.ts": {
+      "attemptFilesystem": 1,
+      "attemptPath": 1
+    },
+    "src/shared/infra/auth.ts": {
+      "currentUser": 1
+    },
+    "src/shared/infra/dev-sign-in.ts": {
+      "devSignInEnabled": 1
+    },
+    "src/shared/lib/colours.ts": {
+      "channel": 1
+    },
+    "src/shared/lib/component-icons.ts": {
+      "typeIconName": 1
+    },
+    "src/shared/lib/format.ts": {
+      "plural": 1,
+      "roundedErrorPercent": 1,
+      "roundedLatencyMs": 1,
+      "scaledLatency": 1,
+      "sharePercent": 1,
+      "shedFraction": 1,
+      "signed": 1,
+      "signedFixed": 1
+    },
+    "src/shared/utils/result.ts": {
+      "notFound": 1,
+      "unauthorized": 1
+    },
+    "src/simulation/cache.ts": {
+      "stats": 1
+    },
+    "src/workspace/repository.ts": {
+      "originUrl": 1,
+      "pathIn": 1,
+      "repositoryRoot": 1
+    },
+    "src/workspace/storage/bundle.ts": {
+      "reachableObjects": 1
+    },
+    "src/workspace/storage/history.ts": {
+      "commits": 1,
+      "head": 1
+    },
+    "src/workspace/storage/last-branch.ts": {
+      "key": 1,
+      "recallBranch": 1,
+      "rememberBranch": 1
+    },
+    "src/workspace/storage/recent.ts": {
+      "key": 1,
+      "recallRecent": 1,
+      "rememberOpen": 1
+    },
+    "src/workspace/storage/refs.ts": {
+      "deleteBranch": 1,
+      "remoteBranches": 1,
+      "remoteHeldOids": 1
+    },
+    "src/workspace/storage/remote.ts": {
+      "cloneRepository": 1,
+      "deleteRemoteBranch": 1,
+      "fastForwardBranch": 1,
+      "webHttp": 1
+    },
+    "src/workspace/storage/scratch.ts": {
+      "id": 2
+    },
+    "src/workspace/storage/working-tree.ts": {
+      "blobsAt": 1,
+      "branchesHolding": 1,
+      "changes": 1,
+      "filesUnder": 1,
+      "git": 1,
+      "workingBlobs": 1,
+      "workingPaths": 1
+    },
+    "src/workspace/storage/workspace.ts": {
+      "publishTo": 1,
+      "updateFromRemote": 1
+    },
+    "src/workspace/workspace.ts": {
+      "repositoriesIn": 1
+    }
+  },
   "CS019": {
     "packages/kzkt/src/cli/solve-report.ts": {
       "nodeRow(isSettled)": 1

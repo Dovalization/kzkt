@@ -2608,6 +2608,198 @@ function flagParameterFindings(file: SourceFile): Finding[] {
   });
 }
 
+/*
+ * The words a function name may start with. The table and the five domain verbs
+ * of `code-style.md`, "Lead With A Verb", then the domain verbs the product
+ * owner accepted on 2026-12-10. A word that is to be renamed, or that waits for
+ * a decision, is left out, so that a later "yes" shortens the legacy list.
+ */
+const FUNCTION_LEADING_WORDS = new Set(
+  [
+    "compute get create build parse format render read write fetch to from",
+    "is has can should use handle with without",
+    "solve snap merge resolve forget assert require ensure",
+    "add advance align allow announce answer apply arrive ask attach attenuate",
+    "bind bisect bring bundle canonicalise capitalise carry checkout choose claim clamp",
+    "classify clear collect combine commit compact compare connect copy count decode",
+    "dedupe describe diff disconnect discover dispatch distribute drag draw duplicate",
+    "encode enqueue evaluate exchange explain fade fail find finish fit flush focus",
+    "forward grade import index infer init interpolate keep link list load map mark",
+    "match migrate mix move multiply normalise offer open pan patch pick place plan",
+    "play post preview project propagate push rebase reconcile record redo reduce",
+    "refine refresh remove rename replay reseed reset resize restack restart revert",
+    "run scan schedule select send serve set settle shift show sign splice split",
+    "spread start stroke submit subscribe succeed summarise sweep switch take toggle",
+    "trace try undo ungroup unproject unset visit wait walk wrap zoom",
+  ]
+    .join(" ")
+    .split(" "),
+);
+
+/** Standard names from mathematics, as their first word: `log1p` is `log`, `fnv1a` is `fnv`. */
+const MATHS_NAMES = new Set(
+  (
+    "exp normal pow median quantile atanh barycentre cn erlang exceedance fnv ln log " +
+    "max midpoint lerp sum ease"
+  ).split(" "),
+);
+
+/*
+ * `filesystem.ts` keeps the POSIX names, as "Lead With A Verb" says a boundary
+ * keeps the verbs of its library.
+ */
+const VERB_BOUNDARY_FILES = new Set(["src/workspace/storage/filesystem.ts"]);
+
+const COMPARISON_OPERATORS = new Set([
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+  ts.SyntaxKind.InstanceOfKeyword,
+  ts.SyntaxKind.InKeyword,
+]);
+
+const BOOLEAN_METHODS = new Set([
+  "some",
+  "every",
+  "includes",
+  "has",
+  "startsWith",
+  "endsWith",
+  "test",
+]);
+
+function isBooleanExpression(expression: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(expression)) return isBooleanExpression(expression.expression);
+  if (isBooleanLiteral(expression)) return true;
+  if (
+    ts.isPrefixUnaryExpression(expression) &&
+    expression.operator === ts.SyntaxKind.ExclamationToken
+  )
+    return true;
+  if (ts.isBinaryExpression(expression)) {
+    const operator = expression.operatorToken.kind;
+    if (COMPARISON_OPERATORS.has(operator)) return true;
+    const isLogical =
+      operator === ts.SyntaxKind.AmpersandAmpersandToken || operator === ts.SyntaxKind.BarBarToken;
+    return (
+      isLogical && isBooleanExpression(expression.left) && isBooleanExpression(expression.right)
+    );
+  }
+  if (!ts.isCallExpression(expression)) return false;
+  const callee = expression.expression;
+  const calleeName = ts.isPropertyAccessExpression(callee)
+    ? callee.name.text
+    : ts.isIdentifier(callee)
+      ? callee.text
+      : "";
+  if (BOOLEAN_METHODS.has(calleeName)) return true;
+  return ["is", "has", "can", "should"].includes(identifierWords(calleeName)[0] ?? "");
+}
+
+function returnedExpressions(node: ts.Node): ts.Expression[] {
+  if (ts.isReturnStatement(node)) return node.expression ? [node.expression] : [];
+  if (ts.isFunctionLike(node)) return [];
+  const found: ts.Expression[] = [];
+  ts.forEachChild(node, (child) => {
+    found.push(...returnedExpressions(child));
+  });
+  return found;
+}
+
+type FunctionWithBody =
+  ts.FunctionDeclaration | ts.MethodDeclaration | ts.ArrowFunction | ts.FunctionExpression;
+
+/** Read from the declared return type, or else from what each `return` gives. */
+function returnsBoolean(signature: ts.SignatureDeclaration): boolean {
+  if (signature.type)
+    return (
+      signature.type.kind === ts.SyntaxKind.BooleanKeyword || ts.isTypePredicateNode(signature.type)
+    );
+  const hasBody =
+    ts.isFunctionDeclaration(signature) ||
+    ts.isMethodDeclaration(signature) ||
+    ts.isArrowFunction(signature) ||
+    ts.isFunctionExpression(signature);
+  const body = hasBody ? (signature satisfies FunctionWithBody).body : undefined;
+  if (!body) return false;
+  if (!ts.isBlock(body)) return isBooleanExpression(body);
+  const returned = body.statements.flatMap(returnedExpressions);
+  return returned.length > 0 && returned.every(isBooleanExpression);
+}
+
+/** `matchesNode` and `needsRefresh` read as a sentence about their argument. */
+function isThirdPersonPredicate(firstWord: string, signature: ts.SignatureDeclaration): boolean {
+  const isThirdPerson =
+    firstWord.length > 3 && firstWord.endsWith("s") && !firstWord.endsWith("ss");
+  return isThirdPerson && returnsBoolean(signature);
+}
+
+interface DeclaredFunction {
+  name: ts.Identifier;
+  signature: ts.SignatureDeclaration;
+}
+
+function declaredFunction(node: ts.Node): DeclaredFunction | undefined {
+  if (ts.isFunctionDeclaration(node))
+    return node.name && node.body ? { name: node.name, signature: node } : undefined;
+  if (ts.isMethodDeclaration(node) || ts.isMethodSignature(node)) {
+    if (ts.isObjectLiteralExpression(node.parent) || !ts.isIdentifier(node.name)) return undefined;
+    return { name: node.name, signature: node };
+  }
+  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+    const initializer = node.initializer;
+    const isFunction = ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer);
+    return isFunction ? { name: node.name, signature: initializer } : undefined;
+  }
+  const isFunctionField =
+    ts.isPropertySignature(node) && node.type !== undefined && ts.isFunctionTypeNode(node.type);
+  if (
+    isFunctionField &&
+    ts.isIdentifier(node.name) &&
+    node.type &&
+    ts.isFunctionTypeNode(node.type)
+  )
+    return { name: node.name, signature: node.type };
+  return undefined;
+}
+
+/*
+ * A function by the name a caller writes. A method of an object literal is left
+ * out: the interface it fills declares the name, and that one is checked. A
+ * capital first letter is a component, a class or a route handler, and an `on`
+ * prop is PR001's to name.
+ */
+function leadingVerbFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file) || VERB_BOUNDARY_FILES.has(file.path)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    const declared = declaredFunction(node);
+    if (!declared) return [];
+
+    const name = declared.name.text;
+    if (/^[A-Z_$]/.test(name) || /^on[A-Z]/.test(name)) return [];
+    const firstWord = identifierWords(name)[0] ?? "";
+    if (FUNCTION_LEADING_WORDS.has(firstWord) || MATHS_NAMES.has(firstWord)) return [];
+    if (isThirdPersonPredicate(firstWord, declared.signature)) return [];
+
+    return [
+      finding({
+        ruleId: "CS018",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message: `\`${name}\` does not start with a verb. \`code-style.md\`, "Lead With A Verb", gives the verbs and their meanings.`,
+        legacyKey: name,
+      }),
+    ];
+  });
+}
+
 const codeShapeRules: Rule[] = [
   {
     id: "CS001",
@@ -2757,6 +2949,12 @@ const codeShapeRules: Rule[] = [
       const { contexts } = readGlossary(repoRoot);
       return sourceFiles.flatMap((file) => unitOrKindFindings(file, contexts));
     },
+  },
+  {
+    id: "CS018",
+    family: "CS",
+    description: "A function name starts with a verb.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(leadingVerbFindings),
   },
   {
     id: "CS019",

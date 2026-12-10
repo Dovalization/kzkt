@@ -938,3 +938,62 @@ describe("CS019 — a boolean that switches a formula", () => {
     expect(findingsAt(repoRoot, "CS019")).toEqual([]);
   });
 });
+
+describe("CS018 — a verb starts each function", () => {
+  it("finds a noun, a preposition, and a third-person start that returns no boolean", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/board/geometry.ts",
+      [
+        "export const nodeBounds = (width: number): number => width * 2;",
+        "export function byLayer(layers: number[]): number[] { return layers; }",
+        "export const movesTo = (count: number): number[] => [count];",
+        "interface Port { threadsAt: (id: string) => number; nearestPort(): string }",
+        "class Card { cardWidth(): number { return 1; } }",
+      ].join("\n"),
+    );
+
+    const keys = findingsAt(repoRoot, "CS018").map((finding) => finding.legacyKey);
+
+    expect(new Set(keys)).toEqual(
+      new Set(["nodeBounds", "byLayer", "movesTo", "threadsAt", "nearestPort", "cardWidth"]),
+    );
+    expect(keys).toHaveLength(6);
+  });
+
+  it("keeps verbs, maths names, with, a boolean in the third person, components and props", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/board/geometry.ts",
+      [
+        "export const computeNodeBounds = (width: number): number => width * 2;",
+        "export const placeItems = (count: number): number[] => [count];",
+        "export const log1p = (value: number): number => Math.log1p(value);",
+        "export const easeOutCubic = (progress: number): number => progress;",
+        "export const withRoute = (route: string): string => route;",
+        "export const matchesNode = (id: string, other: string) => id === other;",
+        "export function containsPoint(points: string[], point: string): boolean {",
+        "  return points.includes(point);",
+        "}",
+        "export const needsRefresh = (age: number): age is 0 => age === 0;",
+        "export function Panel(): null { return null; }",
+        "interface PanelProps { onSelect: () => void }",
+        "const handlers = { nodeBounds: () => 1 };",
+      ].join("\n"),
+    );
+    writeRepoFile(
+      repoRoot,
+      "src/workspace/storage/filesystem.ts",
+      "export const mkdir = async (path: string): Promise<string> => path;",
+    );
+    writeRepoFile(
+      repoRoot,
+      "src/board/geometry.test.ts",
+      "const nodeBounds = (width: number): number => width;",
+    );
+
+    expect(findingsAt(repoRoot, "CS018")).toEqual([]);
+  });
+});
