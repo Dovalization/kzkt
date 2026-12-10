@@ -25,7 +25,7 @@ them:
 - The path must be a git smart-HTTP path.
 - A request body has a size limit of 50 MB, and each session has a rate limit.
 
-A report about the proxy, the sign-in, or the route that needs no account (`/try`) is the most
+A report about the proxy, the sign-in, or the route that needs no account (`/playground`) is the most
 useful.
 
 ## Out of scope

@@ -31,8 +31,8 @@ const PUBLIC_PATHS = new Set(["/", "/opengraph-image.jpg"]);
 
 const EXEMPT_PREFIXES = ["/sign-in"];
 
-/** `/try` and one starter id below it, and nothing deeper or relative. */
-const TRY_BOARD = /^\/try(?:\/(?!\.{1,2}$)[^/]+)?$/;
+/** `/playground` and one starter id below it, and nothing deeper or relative. */
+const PLAYGROUND = /^\/playground(?:\/(?!\.{1,2}$)[^/]+)?$/;
 
 /**
  * Routes `proxy.ts` lets through with no session.
@@ -44,7 +44,7 @@ const TRY_BOARD = /^\/try(?:\/(?!\.{1,2}$)[^/]+)?$/;
  * string-matching test to whatever happens to be in the local `.env`.
  *
  * Four: the menu at `/`, the picture a link preview shows, `/sign-in` so the
- * gate's own redirect has somewhere to land, and `/try`, the board that keeps
+ * gate's own redirect has somewhere to land, and `/playground`, the board that keeps
  * nothing (ADR-042). It narrows the rule below rather than breaking it: nothing
  * a visitor does there is stored, so no work survives without an account.
  *
@@ -57,7 +57,7 @@ const TRY_BOARD = /^\/try(?:\/(?!\.{1,2}$)[^/]+)?$/;
 export function isExemptRoute(pathname: string): boolean {
   return (
     PUBLIC_PATHS.has(pathname) ||
-    TRY_BOARD.test(pathname) ||
+    PLAYGROUND.test(pathname) ||
     EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );
 }

@@ -67,7 +67,7 @@ export default async function MenuPage() {
         */}
         <StartCard
           href={sceneHref.starters()}
-          title="Try the board"
+          title="Playground"
           blurb="Open a system with no account. Nothing is saved."
           icon={Play}
         />

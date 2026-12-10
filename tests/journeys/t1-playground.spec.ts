@@ -30,9 +30,9 @@ const trafficButton = (page: Page, factor: string) =>
 test("a visitor opens a starter, changes it, and a reload returns it to its start", async ({
   page,
 }) => {
-  await page.goto("/try");
+  await page.goto("/playground");
   await page.getByRole("link", { name: /The checkout that retries itself down/ }).click();
-  await expect(page).toHaveURL(/\/try\/checkout\.fan-out$/);
+  await expect(page).toHaveURL(/\/playground\/checkout\.fan-out$/);
   await waitForBoard(page);
   await expect(page.getByText("Not saved. A reload starts over.")).toBeVisible();
 
@@ -62,7 +62,7 @@ test("a visitor opens a starter, changes it, and a reload returns it to its star
 });
 
 test("the download is a plain design file that the import form reads", async ({ page }) => {
-  await page.goto("/try/checkout.fan-out");
+  await page.goto("/playground/checkout.fan-out");
   await waitForBoard(page);
 
   const download = page.waitForEvent("download");
@@ -78,7 +78,7 @@ test("the download is a plain design file that the import form reads", async ({ 
 test("a huge value typed into Attempts is held to the bound, and the board stays up", async ({
   page,
 }) => {
-  await page.goto("/try/checkout.fan-out");
+  await page.goto("/playground/checkout.fan-out");
   await waitForBoard(page);
   await selectEdge(page, "orders-records");
 
@@ -103,7 +103,7 @@ test("a huge value typed into Attempts is held to the bound, and the board stays
 test("a solve that throws says what went wrong, and a reload returns the starter", async ({
   page,
 }) => {
-  await page.goto("/try/checkout.fan-out");
+  await page.goto("/playground/checkout.fan-out");
   await waitForBoard(page);
 
   // A workload with no segment list is malformed in a way that no form can produce, so the solve
@@ -126,7 +126,7 @@ test("a solve that throws says what went wrong, and a reload returns the starter
 });
 
 test("the list offers the starter with one node", async ({ page }) => {
-  await page.goto("/try");
+  await page.goto("/playground");
   await expect(page.getByRole("link", { name: /The room nobody leaves.*1 node/ })).toBeVisible();
 });
 

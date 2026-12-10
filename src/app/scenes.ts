@@ -166,14 +166,14 @@ export interface DesignHistorySeed {
  * session — `scenario/storage/attempt.ts` has why it is keyed by account and
  * not merely by browser.
  *
- * A `"try"` scene is a registry starter on the board for a visitor with no
+ * A `"playground"` scene is a registry starter on the board for a visitor with no
  * account, and nothing reads or writes it (ADR-042).
  */
 export type Scene =
   | { name: "menu" }
   | { name: "scenario"; scenarioId: string; accountId: string }
   | { name: "design"; design: OpenDesign }
-  | { name: "try"; starterId: string };
+  | { name: "playground"; starterId: string };
 
 /**
  * The three that are a canvas. `menu` is the one that is not, and saying so in
@@ -204,8 +204,8 @@ export const sceneHref = {
   scenarios: () => "/scenarios",
   scenario: (scenarioId: string) => `/scenarios/${scenarioId}`,
   /** The board with no account, which keeps nothing (ADR-042). */
-  starters: () => "/try",
-  starter: (starterId: string) => `/try/${starterId}`,
+  starters: () => "/playground",
+  starter: (starterId: string) => `/playground/${starterId}`,
   connections: () => "/connections",
   /**
    * Everything a design can be reached through sits under one prefix.

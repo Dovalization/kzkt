@@ -28,13 +28,13 @@ describe("isExemptRoute", () => {
   });
 
   it("exempts the board that keeps nothing, and the list of its starters (ADR-042)", () => {
-    expect(isExemptRoute("/try")).toBe(true);
-    expect(isExemptRoute("/try/checkout.fan-out")).toBe(true);
-    expect(isExemptRoute("/try-admin")).toBe(false);
-    expect(isExemptRoute("/try/")).toBe(false);
-    expect(isExemptRoute("/try/x/y")).toBe(false);
-    expect(isExemptRoute("/try/../designs")).toBe(false);
-    expect(isExemptRoute("/try/..")).toBe(false);
+    expect(isExemptRoute("/playground")).toBe(true);
+    expect(isExemptRoute("/playground/checkout.fan-out")).toBe(true);
+    expect(isExemptRoute("/playground-admin")).toBe(false);
+    expect(isExemptRoute("/playground/")).toBe(false);
+    expect(isExemptRoute("/playground/x/y")).toBe(false);
+    expect(isExemptRoute("/playground/../designs")).toBe(false);
+    expect(isExemptRoute("/playground/..")).toBe(false);
   });
 
   it("does not exempt anything the app actually does", () => {

@@ -202,8 +202,8 @@ disagreement, it's rework.
     **One public route is built: a board that keeps nothing.** ADR-042 (2026-12-07) lets a
     visitor with no account edit a starter, and a reload discards it. It narrows this
     invariant rather than reversing it: the storage test below still holds, because nothing
-    is stored. Phase 62 built it on 2026-12-09 as a third scene, `"try"` in
-    `src/app/scenes.ts`, not as an `isSignedIn` flag, and `/try` is the one exempt route
+    is stored. Phase 62 built it on 2026-12-09 as a third scene, `"playground"` in
+    `src/app/scenes.ts`, not as an `isSignedIn` flag, and `/playground` is the one exempt route
     that draws a board. A design in the URL, the other half of ADR-042, is Phase 69.
 
     **v3, landed with Phase 36 (2026-08-26), and the arc is complete.** v1 was "no

@@ -9,7 +9,7 @@ import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Try the board",
+  title: "Playground",
 };
 
 export default function StartersPage() {
@@ -19,7 +19,7 @@ export default function StartersPage() {
     <PageShell account={<AccountPanel />}>
       <PageHeading
         back={{ href: sceneHref.menu(), label: "Home" }}
-        title="Try the board"
+        title="Playground"
         lede="Open a system, change it and turn the traffic up. No account is needed. Nothing is saved: a reload starts over, and you can download the design to keep it."
       />
 

@@ -96,11 +96,13 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
     return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
-  const scenario = scenarios.get(scene.name === "try" ? scene.starterId : scene.scenarioId);
+  const scenario = scenarios.get(scene.name === "playground" ? scene.starterId : scene.scenarioId);
   if (scenario) {
     return {
       design:
-        scene.name === "try" ? createStarterDesign(scenario) : createScenarioSeedDesign(scenario),
+        scene.name === "playground"
+          ? createStarterDesign(scenario)
+          : createScenarioSeedDesign(scenario),
       workload: scenario.workload,
     };
   }
@@ -282,7 +284,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
 
   /**
    * Where a document goes as it changes — and there are two answers, not three.
-   * A `"try"` scene takes neither, so a reload returns it to its start (ADR-042).
+   * A `"playground"` scene takes neither, so a reload returns it to its start (ADR-042).
    *
    * A `"design"` scene binds to its repository: edits land in a working tree and
    * a commit happens when somebody asks, with no timer anywhere. A `"scenario"`

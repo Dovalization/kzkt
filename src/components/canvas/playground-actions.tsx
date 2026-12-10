@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { writeDesignFile } from "./design-file";
 import { useDesignStore } from "./design-provider";
 
-interface TryBoardActionsProps {
+interface PlaygroundActionsProps {
   fileName: string;
 }
 
 /** What a board that keeps nothing must say before the visitor loses work, and the way to keep it. */
-export function TryBoardActions({ fileName }: TryBoardActionsProps) {
+export function PlaygroundActions({ fileName }: PlaygroundActionsProps) {
   const store = useDesignStore();
 
   const onDownload = () => {
