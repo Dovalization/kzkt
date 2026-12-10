@@ -54,6 +54,7 @@ export default defineConfig({
           // too, and a bare `node_modules/**` left `packages/kzkt/node_modules`
           // matched — which collected `zod`'s own test suite into ours.
           exclude: ["**/node_modules/**", ".next/**", ".claude/worktrees/**", ".local/**"],
+          setupFiles: ["tests/setup-git-env.ts"],
         },
       },
       {
@@ -86,7 +87,7 @@ export default defineConfig({
           // node test does not, so the extension already says which is which
           // and no file has to be listed anywhere.
           include: ["tests/components/**/*.test.tsx"],
-          setupFiles: ["tests/setup-dom.ts"],
+          setupFiles: ["tests/setup-git-env.ts", "tests/setup-dom.ts"],
         },
       },
       {

@@ -7,6 +7,10 @@ pnpm exec lint-staged
 
 # Whole-project, not per-file. A type error and a broken layer fence are both
 # things a staged file can cause in a file it does not touch.
-pnpm typecheck
-pnpm check:style-rules --quiet
-pnpm test
+#
+# Without the git variables: in a linked worktree git sets GIT_DIR and an
+# absolute GIT_INDEX_FILE for the hook, and a git that a check spawns inherits
+# them. lint-staged above needs them, because it works on the real index.
+env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm typecheck
+env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm check:style-rules --quiet
+env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm test
