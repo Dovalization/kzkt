@@ -1,11 +1,16 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { FilePlus } from "lucide-react";
 import { z } from "zod";
 
+import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Workspace } from "@/components/canvas/workspace";
+import { buttonVariants } from "@/components/ui/button";
 import { currentUser } from "@/shared/infra/auth";
+import { cn } from "@/shared/utils/cn";
 
 import type { AttemptHome } from "@/app/scenes";
 import type { Metadata } from "next";
@@ -43,7 +48,19 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   const accountId = (await currentUser())?.id;
   const attempt: AttemptHome = accountId ? { kind: "account", accountId } : { kind: "unsaved" };
 
+  const exampleHref = sceneHref.newDesign(id);
+  const actions = (
+    <Link href={exampleHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+      <FilePlus aria-hidden data-icon="inline-start" />
+      New design from this example
+    </Link>
+  );
+
   return (
-    <Workspace account={<AccountPanel />} scene={{ name: "scenario", scenarioId: id, attempt }} />
+    <Workspace
+      account={<AccountPanel />}
+      actions={actions}
+      scene={{ name: "scenario", scenarioId: id, attempt }}
+    />
   );
 }
