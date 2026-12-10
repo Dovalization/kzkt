@@ -395,8 +395,8 @@ and the backtest in `ROADMAP.md` wait for, for the reason above.
 
 The critique named two bodies of work from memory. A web search on 2026-12-06 confirmed that
 each paper exists, and confirmed its authors and its venue. Nobody read the full text for this
-note. `scope-literature-assessment.md` records why that matters: there, one citation in three
-did not exist.
+note. `scope-literature-assessment.md` records why that matters: there, one of three challenged
+citations credited a real paper with a result that it does not contain.
 
 | Reference                                                                                                                                       | Confirmed                                  | What this note takes from it                                          |
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |

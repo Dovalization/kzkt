@@ -2,19 +2,51 @@
 
 _Two rounds. Round one is the fifteen-question assessment; round two is the verification pass
 answering §3's eight challenges, and it withdrew a citation, relabelled another and reversed the
-headline recommendation. Read §6 before acting on §5._
+headline recommendation. Read "Where this stands" first, and §6 before acting on §5._
 
 The first outside research this project has commissioned on the solver. A dossier was written
 from `docs/reference/MODEL.md`, the audit and the queueing note — the product constraints, the maths with
 formulas, the declared limitations, the known defects, and the in-house measurements — and put to
-a research agent with fifteen ranked questions. The report is
-`literature-assessment-report.md`, kept beside this note.
+an AI research tool with fifteen ranked questions. The tool wrote two reports, one for each round.
+The reports are not in the repository. This note stands on the sources in §7, and each of them
+was checked against a source that a reader can open.
+
+## Where this stands
+
+What the sources support, what they do not, and what the project did about each point. The
+section numbers in the table lead to the record of how each answer was reached.
+
+| Point                                                | What the sources say                                                                                                                                       | What was done                                                                                                                                                                |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Congestion as Kingman in the Allen–Cunneen form (Q1) | The standard two-moment approximation                                                                                                                      | It is the formula. `docs/reference/MODEL.md` §2.1                                                                                                                            |
+| Per-replica queues, not one pooled queue (Q5)        | A balanced fleet is near the pooled ideal, so separate queues overstate congestion: the safe direction                                                     | The default stays. `docs/reference/MODEL.md` §2.2                                                                                                                            |
+| Moment matching inside each fixed-`k` sum (Q7)       | Fenton–Wilkinson is accurate in the upper tail and blind to multimodality across a whole sum                                                               | That is the use in `retry-wait.ts`                                                                                                                                           |
+| A published error envelope for this regime           | None exists, for a two-moment wait, ρ to 0.99, `c` to 200 and log-normal service (§6b)                                                                     | `tests/queueing-closed-form.test.ts` is the instrument. `docs/reference/MODEL.md` §2.1                                                                                       |
+| Tail quantiles from one mean-wait factor (Q2)        | Round one named an atom-plus-exponential reader. Round two found that it does not hold for log-normal service, and that no source covers our σ range (§6b) | Not adopted. The p50 understatement stays open: `docs/reference/MODEL.md` §2.3 and §8 item 12                                                                                |
+| A fixed point exists (§2a)                           | Tarski: a monotone map on a complete lattice has a least fixed point                                                                                       | Added to `docs/reference/MODEL.md` §4 on 2026-09-02. Withdrawn there on 2026-12-08, because a scaler makes the map not monotone. §8 item 30 is a design with no steady state |
+| A zero-width pair read by `exceedance` (§2b)         | It errs in the unsafe direction                                                                                                                            | Fixed. `docs/reference/MODEL.md` §3.5 and §8 item 4                                                                                                                          |
+| A derived breaker open fraction (Q12, §2c, §6c)      | It needs an evaluation window. Four production breakers have one. Nothing published derives the fraction this way                                          | Not done. The open fraction is stated, not derived: `docs/reference/MODEL.md` §3.1                                                                                           |
+| Backoff delay (Q13, §2d, §6d)                        | In an open model, backoff does not limit the load. A retry budget does                                                                                     | Not done. Retries have no time dimension: `docs/reference/MODEL.md` §3.3 and §7                                                                                              |
+| The attempt law under a timeout (Q14, §2e)           | A timed-out attempt takes exactly `T`                                                                                                                      | Not done. `retry-wait.ts` declares it                                                                                                                                        |
+| The onset of overload under skew (Q8, §2f)           | Balls-into-bins: overload arrives earlier than the mean predicts                                                                                           | Not done                                                                                                                                                                     |
+| LQNS and LINE as prior art (§2g)                     | The closest published systems to this solver                                                                                                               | Not read                                                                                                                                                                     |
+
+**Round two changed two conclusions of round one.** The Q2 row of §1 and item 6 of §5 rest on the
+atom-plus-exponential reader, and §6b disqualifies it for log-normal service. The O(1/√n) wait in
+Q2 rested on Reed (2009), and §6a moves it to Halfin & Whitt (1981) and Gamarnik & Goldberg (2013).
+
+**How far the citations hold.** Round two checked the three citations that §3 challenged. One
+credited a real paper with a result that it does not contain. One gave a wrong equation number, and
+one held. On 2026-12-10, a check of all 66 citations in the round-one report found no invented
+work. Of the 66, 47 hold as cited and 13 hold in part. Three credit a real work with something that
+it does not contain, 2 were not found, and 1 is behind a paywall. §7 lists each work that this note
+relies on, with what the check found.
 
 **The headline is that nothing in §5 of the dossier was contradicted.** Every in-house
 measurement the agent was asked to attack came back corroborated: the variability term, the
 many-server narrowing against single-server widening, burstiness as second-order, discrete-`k`
 mixing beating whole-sum moment-matching, per-call fan-out, and firing the drain plateau at
-capacity. The citations are largely real and correctly attributed.
+capacity. Most of the citations hold as cited, and "Where this stands" gives the counts.
 
 **The structural finding is smaller and more useful: the report mostly reprioritises a queue that
 already exists.** Ten of its fifteen questions produced either pure corroboration or a
@@ -298,8 +330,7 @@ Q2 lands and the approximation still bites.
 ## 6. Round two — the verification pass, 2026-09-02
 
 The eight challenges in §3 went back to the agent. What came back is a citation-verification
-report, kept beside this note. It is a better document than round one, and it changes the plan
-rather than confirming it.
+report. It is a better document than round one, and it changes the plan rather than confirming it.
 
 ### 6a. The three flagged citations: one withdrawn, one relabelled, one real
 
@@ -309,8 +340,9 @@ rather than confirming it.
 | Whitt (1993) "Eq. 2.24" for the mixture waiting-time distribution | **Relabelled.** That number is the Queueing ToolPak's citation label, not Whitt's own. Attribute to Whitt (1993, §2/§3.2) via the QTP reference                                                                                                                                                                                                                                                                                                                                   |
 | Whitt (1993) formula (3.2) carries an `α(β/z)` error              | **Verified verbatim.** Whitt (2004), _Oper. Res._ 52(6):922–941, p. 934: _"In formula (3.2) there the Halfin-Whitt delay-probability approximation for GI/M/n/∞ is given as α(β/z) instead of α(β/√z)."_ Anything built on (3.2) needs the correction                                                                                                                                                                                                                             |
 
-One in three inventions is a rate worth remembering the next time a report arrives with a
-bibliography that reads well.
+One misattribution in three challenged citations is a rate worth remembering the next time a
+report arrives with a bibliography that reads well. The paper was real. The result credited to it
+was not in it.
 
 ### 6b. Q2's recommendation is pointed at the wrong tool, and §5 item 6 must be re-derived
 
@@ -413,6 +445,12 @@ conjecture is proven only for λ ≥ 0.42 (Goldberg et al., _SICOMP_ 2004).
 3. Circuit-breaker defaults are **version-specific**. Pin them: Hystrix wiki final (2017),
    Resilience4j v2.2.0, Envoy api-v3, Polly v8.
 
+**Where the three stand, checked on 2026-12-10.** No document in the repository gives an SRE
+chapter number. `scope-patterns.md` names the two chapters by title, which is correct. No document
+credits log-normal examples to ACW. One comment gives breaker defaults: the rule
+`breaker-would-trip.yaml` says that Hystrix and Resilience4j trip at a 50% error rate. Both of the
+pinned versions above have that default, so the comment stays as it is.
+
 ### 6g. What round two did not settle
 
 Its own caveats, kept because they bound everything above. Halfin & Whitt (1981), Whitt (1993) and
@@ -426,3 +464,70 @@ One provenance oddity worth recording: the report notes its own prompt named a c
 Aparecido", who is not on the ICSA 2020 paper. That name did not come from the challenge document,
 so something upstream introduced it — a reminder that a fabricated detail can enter through the
 question as easily as through the answer.
+
+---
+
+## 7. Sources
+
+Every work that this note relies on. "Round two" means the verification pass of 2026-09-02, and
+"checked" means the check of 2026-12-10. Both used a source that a reader can open. That is the paper,
+its abstract, the publisher's page or arXiv, or a citing paper if the original is behind a paywall.
+
+### Queueing
+
+| Work                                                                                          | Where                                                                                       | Status                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kingman (1962), "On queues in heavy traffic"                                                  | _J. R. Stat. Soc. B_ 24(2):383–392                                                          | Checked                                                                                                                                                                                                                |
+| Bolch, Greiner, de Meer & Trivedi, _Queueing Networks and Markov Chains_                      | §6.14, "The GI/G/m System": the Allen–Cunneen form                                          | Checked                                                                                                                                                                                                                |
+| Gross, Shortle, Thompson & Harris, _Fundamentals of Queueing Theory_                          | 4th ed., Wiley 2008, §2.5: M/M/c/K                                                          | Checked                                                                                                                                                                                                                |
+| Whitt (1993), "Approximations for the GI/G/m queue"                                           | _Production and Operations Management_ 2(2):114–161, DOI 10.1111/j.1937-5956.1993.tb00094.x | Round two. Behind a paywall, confirmed through citing papers. Its formula (3.2) has an error, corrected in Whitt (2004). The atom-plus-exponential mixture is in it, and the Queueing ToolPak numbers it Equation 2.24 |
+| Whitt (2004), "A diffusion approximation for the G/GI/n/m queue"                              | _Operations Research_ 52(6):922–941. The correction is on p. 934                            | Round two, word for word                                                                                                                                                                                               |
+| Whitt (1992), "Understanding the efficiency of multi-server service systems"                  | _Management Science_ 38(5):708–723                                                          | Round two                                                                                                                                                                                                              |
+| Seelen, Tijms & van Hoorn (1985), exact tables for the GI/G/m queue                           | Cited by Whitt (2004), p. 934                                                               | Round two, through Whitt (2004)                                                                                                                                                                                        |
+| Halfin & Whitt (1981), "Heavy-traffic limits for queues with many exponential servers"        | _Operations Research_ 29(3):567–588, DOI 10.1287/opre.29.3.567                              | Round two. Proposition 2.1 is the limit of the delay probability. The O(1/√n) mean wait follows from it by Little's law                                                                                                |
+| Janssen & van Leeuwaarden, on the M/M/s queue in the Halfin–Whitt regime                      | arXiv:1706.09440, eq. (1.14): the O(1/√n) mean wait                                         | Round two                                                                                                                                                                                                              |
+| Gamarnik & Goldberg (2013), steady-state GI/GI/n queue in the Halfin–Whitt regime             | _Annals of Applied Probability_ 23(6):2382–2419, DOI 10.1214/12-AAP905                      | Round two, word for word                                                                                                                                                                                               |
+| Reed (2009), "The G/GI/N queue in the Halfin–Whitt regime"                                    | _Annals of Applied Probability_ 19(6):2211–2269, DOI 10.1214/09-AAP609                      | Round two. Process-level limits only. It has no steady-state wait, so this note does not cite it for one                                                                                                               |
+| Abate, Choudhury & Whitt (1995), exponential approximations for tail probabilities, I         | _Operations Research_ 43(5):885–901, DOI 10.1287/opre.43.5.885                              | Round two. It needs a finite service MGF, which log-normal service does not have                                                                                                                                       |
+| Abate, Choudhury & Whitt (1996), the same, II: sojourn time and workload                      | _Operations Research_ 44(5):758–763, DOI 10.1287/opre.44.5.758                              | Round two. Theorem numbers not confirmed: behind a paywall                                                                                                                                                             |
+| Abate, Choudhury & Whitt (1994), on long-tail service times                                   | _Queueing Systems_ 16:311–338                                                               | Round two, the warning quoted in §6b                                                                                                                                                                                   |
+| Pakes (1975), the subexponential M/G/1 waiting-time tail                                      | _J. Appl. Probab._ 12:555–564                                                               | Round two                                                                                                                                                                                                              |
+| Embrechts & Veraverbeke (1982)                                                                | _Insurance: Mathematics and Economics_ 1:55–72                                              | Round two                                                                                                                                                                                                              |
+| Foss, Korshunov & Zachary, _An Introduction to Heavy-Tailed and Subexponential Distributions_ | Springer, 2nd ed. 2013, Ch. 3 and Ch. 5. The theorem number is not confirmed                | Round two                                                                                                                                                                                                              |
+
+### Load balancing, sums and fixed points
+
+| Work                                                               | Where                                                  | Status                                                                                                                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Azar, Broder, Karlin & Upfal (1999), "Balanced allocations"        | _SIAM J. Comput._ 29:180–200                           | Checked                                                                                                                                                      |
+| Mitzenmacher (2001), the power of two choices                      | _IEEE Trans. Parallel Distrib. Syst._ 12(10):1094–1104 | Checked                                                                                                                                                      |
+| Raab & Steger (1998), balls into bins                              | RANDOM '98, LNCS 1518:159–170                          | Checked                                                                                                                                                      |
+| Brooker (2023), "Hot Keys, Scalability, and the Zipf Distribution" | brooker.co.za, 2023-02-07                              | Checked                                                                                                                                                      |
+| Fenton (1960), the sum of log-normal variables                     | _IRE Trans. Commun. Syst._ CS-8:57–67                  | Checked. Accurate in the upper tail and inaccurate near the head, more so at large σ (Mehta, Wu, Molisch & Zhang, _IEEE Trans. Wireless Commun._ 6(7), 2007) |
+| Tarski (1955), a lattice-theoretical fixed-point theorem           | _Pacific J. Math._ 5:285–309                           | Checked. A least fixed point exists for a monotone map. Kleene iteration reaches it in ω steps only for a Scott-continuous map                               |
+
+### Breakers and retries
+
+| Work                                                                                                   | Where                                        | Status                                                 |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------- | ------------------------------------------------------ |
+| Hystrix, Resilience4j v2.2.0, Envoy api-v3 outlier detection, Polly v8                                 | The official documentation of each           | Round two, the defaults and the quotes in §6c          |
+| Mendonça, Aderaldo, Cámara & Garlan (2020), "Model-Based Analysis of Microservice Resiliency Patterns" | ICSA 2020                                    | Round two. The closest prior art for §6c               |
+| Nygard, _Release It!_                                                                                  | 2007                                         | Round two. The source of the pattern, with no analysis |
+| Aldous (1987), backoff in an infinite population                                                       | _IEEE Trans. Inf. Theory_ 33(2):219–223      | Round two                                              |
+| Goldberg and others (2004), backoff stability                                                          | _SIAM J. Comput._, 2004. Proven for λ ≥ 0.42 | Round two                                              |
+| Kleinrock & Lam (1975)                                                                                 | _IEEE Trans. Communications_, 1975           | Round two                                              |
+| Metcalfe & Boggs (1976), Ethernet                                                                      | _CACM_ 19(7):395–404                         | Round two                                              |
+
+### Prior art to read
+
+| Work                                                                                             | Where                                                                  | Status  |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------- |
+| Franks and others (2009), layered queueing networks (LQNS)                                       | _IEEE Trans. Softw. Eng._ 35(2):148–161, DOI 10.1109/TSE.2008.74       | Checked |
+| Casale, LINE                                                                                     | The LINE papers and documentation                                      | Checked |
+| Osogami & Harchol-Balter (2006), mapping general distributions to quasi-minimal PH distributions | _Performance Evaluation_ 63(6):524–552, DOI 10.1016/j.peva.2005.06.002 | Checked |
+
+### Not found
+
+The QED conditional-wait exponent `θ* = 2β/(Ca² + Cs²)` is one of the citations that §3 challenged.
+It is not in the survey that round one cited beside it, and no other source for it was found. This
+note makes no claim that rests on it.
