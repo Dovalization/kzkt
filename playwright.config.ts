@@ -10,6 +10,10 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/journeys",
   fullyParallel: true,
+  // Every worker drives a browser that draws a board and runs git, against one dev server. At the
+  // default of half the cores, a commit in the browser starved past the 15 s expect timeout, and
+  // two workers finish the run in the same time.
+  workers: 2,
   retries: 0,
   reporter: "list",
   // The dev server compiles a route on its first request, which can take several seconds.

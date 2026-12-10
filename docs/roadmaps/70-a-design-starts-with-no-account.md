@@ -50,6 +50,18 @@ has a dot in it, so it cannot collide with one.
 8. The playground and the old new-design dialog go.
 9. The journeys: a visitor with no session, and one test with a session.
 
+## What the build found
+
+**Step 0: the journeys ran with too many workers for one machine.** At the default count, half
+the cores, the commit journey of `design-files.spec.ts` failed in each run of the six design
+journeys. The snapshot of its own page showed the commit control still disabled after 15
+seconds.
+
+Git runs in the browser, and four browsers that draw a board shared one fanless machine and one
+dev server. At two workers, three runs passed, in 1.5 to 1.7 minutes. At the default count, the
+run took 1.6 minutes. So `playwright.config.ts` sets two workers. A longer wait would hide the
+cause. The same cause is why the suites of parallel sessions take turns.
+
 ## Done when
 
 The deployed app gives a visitor a design that survives a reload. A second tab on the same
