@@ -25,8 +25,13 @@ them:
 - The path must be a git smart-HTTP path.
 - A request body has a size limit of 50 MB, and each session has a rate limit.
 
-A report about the proxy, the sign-in, or the route that needs no account (`/playground`) is the most
-useful.
+A report about the proxy, the sign-in, or a route that needs no account is the most useful. These
+routes need no account (ADR-046):
+
+- `/designs/new`, `/designs/import`, `/designs/unsaved`, and one name below it.
+- `/scenarios`, and one scenario id below it.
+
+`src/proxy-exemptions.ts` holds the list, and `tests/proxy-exemptions.test.ts` tests it.
 
 ## Out of scope
 

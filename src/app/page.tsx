@@ -25,8 +25,8 @@ interface StartCardProps {
 }
 
 /**
- * The way in. New design is for everyone, with the starters as examples (ADR-046). The rest
- * needs a session, so a visitor sees only the card that opens.
+ * The way in. New design, Scenarios and Import are for everyone (ADR-046). Designs needs a
+ * session, so a visitor does not see it.
  */
 export default async function MenuPage() {
   const scenarios = [...loadScenarioRegistry().values()];
@@ -55,27 +55,25 @@ export default async function MenuPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <NewDesignCard starters={starters} />
         {isSignedIn && (
-          <>
-            <StartCard
-              href={sceneHref.designs()}
-              title="Designs"
-              blurb="Open something you saved."
-              icon={FolderOpen}
-            />
-            <StartCard
-              href={sceneHref.scenarios()}
-              title="Scenarios"
-              blurb="Start from a real problem, with objectives that grade live."
-              icon={Target}
-            />
-            <StartCard
-              href={sceneHref.designImport()}
-              title="Import"
-              blurb="Start from a Kubernetes manifest set or a trace export instead of an empty canvas."
-              icon={Upload}
-            />
-          </>
+          <StartCard
+            href={sceneHref.designs()}
+            title="Designs"
+            blurb="Open something you saved."
+            icon={FolderOpen}
+          />
         )}
+        <StartCard
+          href={sceneHref.scenarios()}
+          title="Scenarios"
+          blurb="Start from a real problem, with objectives that grade live."
+          icon={Target}
+        />
+        <StartCard
+          href={sceneHref.designImport()}
+          title="Import"
+          blurb="Start from a Kubernetes manifest set or a trace export instead of an empty canvas."
+          icon={Upload}
+        />
       </div>
     </PageShell>
   );
