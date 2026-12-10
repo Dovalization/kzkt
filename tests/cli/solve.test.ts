@@ -124,6 +124,8 @@ describe("kzkt solve", () => {
     expect(output).toContain("NOT SETTLED (growing");
     expect(output).toContain("(solve.did-not-converge)");
     expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("  Node "));
+    // A status from an arbitrary round is not a verdict.
+    expect(rowFor(output, "client")[1]).toBe("—");
   });
 
   it("names a value the solve read differently from the design", () => {

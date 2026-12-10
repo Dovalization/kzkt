@@ -73,13 +73,14 @@ const inputSources = (node: NodeInstance, component: ComponentDefinition | undef
     const count = counts.get(source);
     return count === undefined ? [] : [`${count.toString()} ${source}`];
   });
-  return named.length === 0 ? "none" : named.join(", ");
+  return named.length === 0 ? "—" : named.join(", ");
 };
 
 const nodeRow = (
   node: NodeInstance,
   state: NodeState | undefined,
   component: ComponentDefinition | undefined,
+  isSettled: boolean,
 ): string[] => {
   const name = node.label === undefined ? node.id : `${node.id} (${node.label})`;
   if (state === undefined) return [name, "not solved", "", "", "", "", "", "", ""];
@@ -87,7 +88,8 @@ const nodeRow = (
   const isClient = component?.archetype === "client";
   return [
     name,
-    state.status,
+    // A status from an arbitrary round reads as a verdict. The figures stay, under the warning.
+    isSettled ? state.status : "—",
     isClient ? "—" : percent(state.utilisation, 0),
     rate(state.servedRps),
     rate(state.offeredRps),
@@ -152,7 +154,12 @@ export const formatSolvedDesign = (
   const rows = [
     HEADER,
     ...design.nodes.map((node) =>
-      nodeRow(node, solution.nodes[node.id], components.get(node.component)),
+      nodeRow(
+        node,
+        solution.nodes[node.id],
+        components.get(node.component),
+        solution.outcome === "settled",
+      ),
     ),
   ];
   const { system } = solution;
