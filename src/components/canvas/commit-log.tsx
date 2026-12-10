@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { diffDesigns } from "kzkt/design/diff";
 import { fromDesignDocument } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
-import { createSolveCache } from "kzkt/simulation/cache";
 
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
+import { createSolveCache } from "@/simulation/cache";
 import { type Commit, commits as readCommits } from "@/workspace/storage/history";
 import { remoteHeldOids } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";

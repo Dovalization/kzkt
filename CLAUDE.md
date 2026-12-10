@@ -447,9 +447,7 @@ packages/kzkt/                                     ← the engine, imported as `
   registry/      components/ rules/ scenarios/ — *.yaml, compiled at build time
   src/
     simulation/  solver/ rules/ workload output solve-diff critical-path
-                 cache.ts                          ← impure: memoises
     design/      the document — commands, diff, integrity, canonical form, history, format
-                 store.ts                          ← impure: zustand
     scenario/    scenario slo attempt findings-gate
     registry/    ComponentDefinition, Rule + loader yaml validate generated
     cli/         check fmt version — the ONE place allowed to touch a disk
@@ -461,6 +459,8 @@ src/                                               ← the app
   components/    ALL React, by feature             ← ui/ canvas/ inspector/ scenarios/ designs/ auth/
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
+  design/        store.ts reconcile.ts             ← impure: zustand — the document's client state
+  simulation/    cache.ts                          ← impure: memoises solves
   git-provider/  the port — identity config port repository rate-limit
                  install provenance starter design-path commit-message
                  design-scan  what a repository's files say — pure, no credential

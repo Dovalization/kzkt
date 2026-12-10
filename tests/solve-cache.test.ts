@@ -1,7 +1,8 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { createSolveCache } from "kzkt/simulation/cache";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
+
+import { createSolveCache } from "@/simulation/cache";
 
 import type { Design } from "kzkt/design/design";
 import type { SolveInput } from "kzkt/simulation/output";

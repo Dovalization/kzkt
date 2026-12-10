@@ -1,9 +1,9 @@
-import { createDesignStore } from "kzkt/design/store";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { createInteractionStore } from "@/board/store";
+import { createDesignStore } from "@/design/store";
 
 /**
  * Escape puts a carried card back and writes nothing (N4, 49.5).

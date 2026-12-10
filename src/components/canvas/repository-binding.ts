@@ -1,9 +1,9 @@
 import { canonicalJson } from "kzkt/design/canonical-form";
 import { toChangeset } from "kzkt/design/changeset";
 import { diffDesigns } from "kzkt/design/diff";
-import { pendingHistory } from "kzkt/design/store";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
+import { pendingHistory } from "@/design/store";
 import { draftCommitMessage } from "@/git-provider/commit-message";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { createBundle } from "@/workspace/storage/bundle";
@@ -56,9 +56,9 @@ import { initialSnapshot } from "./repository-snapshot";
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
 import type { RepositoryHome } from "@/app/scenes";
+import type { DesignStore } from "@/design/store";
 import type { RepositoryOrigin } from "@/workspace/repository";
 import type { NodeName } from "kzkt/design/changeset";
-import type { DesignStore } from "kzkt/design/store";
 
 export type { LocalRepositorySnapshot } from "./repository-snapshot";
 export { initialSnapshot } from "./repository-snapshot";

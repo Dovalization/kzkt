@@ -15,8 +15,7 @@
   },
   "dependencies": {
     "yaml": "^2.9.0",
-    "zod": "^4.1.13",
-    "zustand": "^5.0.8"
+    "zod": "^4.1.13"
   },
   "bin": {
     "kzkt": "./dist/kzkt.js"

@@ -55,8 +55,8 @@ import type { SnapStep } from "@/board/grid";
 import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Gesture, InteractionStore } from "@/board/store";
+import type { DesignStore } from "@/design/store";
 import type { Design } from "kzkt/design/design";
-import type { DesignStore } from "kzkt/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**

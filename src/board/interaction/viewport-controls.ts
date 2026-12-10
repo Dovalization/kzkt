@@ -1,5 +1,4 @@
 import { nodeById } from "kzkt/design/lookup";
-import { type DesignStore } from "kzkt/design/store";
 
 import { panCamera } from "@/board/camera";
 import { isClearSpot } from "@/board/clearance";
@@ -27,6 +26,7 @@ import {
   type PlacementSource,
   selectEdge,
 } from "@/board/store";
+import { type DesignStore } from "@/design/store";
 
 import { clickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";

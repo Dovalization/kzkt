@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
-import { createDesignStore } from "kzkt/design/store";
 import { COMPONENT_REGISTRY, loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -11,6 +10,7 @@ import { createInteractionStore } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 import { TrafficBar } from "@/components/canvas/traffic-bar";
+import { createDesignStore } from "@/design/store";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 

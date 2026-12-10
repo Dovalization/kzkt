@@ -1,10 +1,11 @@
 import { canonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { normaliseParamCommand } from "kzkt/design/param-command";
-import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "kzkt/design/store";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
+
+import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { Command, HistoryEntry } from "kzkt/design/history";

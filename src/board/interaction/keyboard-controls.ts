@@ -1,11 +1,10 @@
-import { type DesignStore } from "kzkt/design/store";
-
 import { ZOOM_STEP_RATIO } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
 import { nudgedTo } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { groupMemberNodeIds } from "@/board/layout";
 import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from "@/board/store";
+import { type DesignStore } from "@/design/store";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";

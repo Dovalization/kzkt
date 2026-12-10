@@ -6,7 +6,7 @@ import { dragTarget, nodeDragCommands } from "./drag-nodes";
 
 import type { Point, Projector } from "@/board/projection";
 import type { CarryGesture, InteractionStore } from "@/board/store";
-import type { DesignStore } from "kzkt/design/store";
+import type { DesignStore } from "@/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**

@@ -4,8 +4,8 @@ import { stored } from "@/board/interaction/route-commands";
 
 import type { Point, Projector } from "@/board/projection";
 import type { InteractionStore } from "@/board/store";
+import type { DesignStore } from "@/design/store";
 import type { EdgeRoute } from "kzkt/design/design";
-import type { DesignStore } from "kzkt/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**

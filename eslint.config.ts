@@ -269,15 +269,17 @@ export default defineConfig([
      *
      * Most of these live in `packages/kzkt/` since Phase 22, where the package
      * boundary does part of the same job — the package cannot import the app,
-     * because the app is not a dependency of it. The fence still earns its keep
-     * inside: `store.ts` and `cache.ts` are impure leaves a directory boundary
-     * cannot describe, and `shared/lib` stayed behind in the app entirely.
+     * because the app is not a dependency of it. The package has no impure leaf:
+     * `design/store.ts` and `simulation/cache.ts` left it for the app, so the
+     * `zustand` ban below holds for every file in it with no exception.
      */
     files: [
       "src/shared/**/*.ts",
       "src/board/**/*.ts",
+      "src/design/**/*.ts",
       "src/git-provider/**/*.ts",
       "src/scenario/**/*.ts",
+      "src/simulation/**/*.ts",
       "src/workspace/**/*.ts",
       "packages/kzkt/src/**/*.ts",
     ],
@@ -287,9 +289,8 @@ export default defineConfig([
       "src/*/storage/**",
       "src/*/interaction/**",
       "src/*/store.ts",
+      "src/*/cache.ts",
       "src/shared/infra/**",
-      "packages/kzkt/src/*/store.ts",
-      "packages/kzkt/src/*/cache.ts",
       "packages/kzkt/src/registry/generated.ts",
       // The CLI is the shell around the engine, and reading files is its whole
       // job. The fence forbidding `node:*` on the pure side is what makes that
@@ -353,9 +354,11 @@ export default defineConfig([
     // No `any` where the numbers live.
     files: [
       "src/board/**/*.ts",
+      "src/design/**/*.ts",
       "src/shared/**/*.ts",
       "src/git-provider/**/*.ts",
       "src/scenario/**/*.ts",
+      "src/simulation/**/*.ts",
       "src/workspace/**/*.ts",
       "packages/kzkt/src/**/*.ts",
     ],

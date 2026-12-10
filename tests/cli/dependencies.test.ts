@@ -11,11 +11,10 @@ import { describe, expect, it } from "vitest";
  * licence, and a directory boundary cannot catch a dependency added to the
  * package's own `package.json`.
  *
- * **Walked from the `bin`, not read off the manifest.** `zustand` IS a
- * dependency of the package — `design/store.ts` moved with its context in Phase
- * 22, and `reconcile.ts` genuinely needs it. What matters is that the COMMAND
- * never reaches it, which only the import graph can say. A manifest assertion
- * would have failed here and been wrong to.
+ * **Walked from the `bin`, and read off the manifest too.** The walk says what
+ * the COMMAND reaches. The manifest says what an install of the package fetches,
+ * and since the design store and the solve cache moved to the app, it declares
+ * none of the unwelcome packages either.
  */
 
 const PACKAGE = resolve(import.meta.dirname, "..", "..", "packages", "kzkt");
@@ -114,10 +113,13 @@ describe("what `kzkt check` pulls in", () => {
     expect(undeclared).toEqual([]);
   });
 
-  it("does reach `zustand` from the engine's own entry, which is the point of walking", () => {
-    // The assertion above is about the COMMAND. The package as a whole carries
-    // zustand, and a manifest-level check would have called that a violation.
-    const wholeEngine = reachableFrom(join(PACKAGE, "src", "design", "reconcile.ts"));
-    expect([...wholeEngine.packages]).toContain("zustand/vanilla");
+  it("declares none of the unwelcome packages in the manifest", () => {
+    const manifest = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+
+    expect(Object.keys(manifest.dependencies).filter((name) => UNWELCOME.includes(name))).toEqual(
+      [],
+    );
   });
 });

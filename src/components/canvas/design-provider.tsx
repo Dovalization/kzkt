@@ -8,11 +8,11 @@ import {
   createSeedDesign,
   createStarterDesign,
 } from "kzkt/design/new-design";
-import { createDesignStore, type DesignStore, type DesignStoreState } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
 
 import { toast } from "@/components/ui/toast";
+import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
 import { readAttempt, writeAttempt } from "@/scenario/storage/attempt";
 import { startAutosave } from "@/scenario/storage/autosave";
 import { env } from "@/shared/infra/env";

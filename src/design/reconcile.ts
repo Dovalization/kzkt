@@ -1,10 +1,11 @@
-import { applyCommand } from "./commands";
-import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "./dirty-set";
+import { applyCommand } from "kzkt/design/commands";
+import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "kzkt/design/dirty-set";
+
 import { pendingHistory } from "./store";
 
-import type { Design } from "./design";
-import type { HistoryEntry } from "./history";
 import type { DesignSeed, DesignStoreState, PersistedRow, ReversalTarget } from "./store";
+import type { Design } from "kzkt/design/design";
+import type { HistoryEntry } from "kzkt/design/history";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**

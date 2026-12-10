@@ -1,9 +1,9 @@
+import { applyCommand, applyCommands } from "kzkt/design/commands";
+import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "kzkt/design/dirty-set";
+import { nodeById } from "kzkt/design/lookup";
+import { normaliseParamCommand } from "kzkt/design/param-command";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import { applyCommand, applyCommands } from "./commands";
-import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "./dirty-set";
-import { nodeById } from "./lookup";
-import { normaliseParamCommand } from "./param-command";
 import {
   persistedPatch,
   rebasedPatch,
@@ -12,8 +12,8 @@ import {
   reseededPatch,
 } from "./reconcile";
 
-import type { Design } from "./design";
-import type { Command, HistoryEntry, LabelledCommand } from "./history";
+import type { Design } from "kzkt/design/design";
+import type { Command, HistoryEntry, LabelledCommand } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 

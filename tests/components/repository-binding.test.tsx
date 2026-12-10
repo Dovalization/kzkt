@@ -3,10 +3,10 @@ import "fake-indexeddb/auto";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDesignStore } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createDesignStore } from "@/design/store";
 import { head } from "@/workspace/storage/history";
 import { listBranches, readCurrentBranch } from "@/workspace/storage/refs";
 

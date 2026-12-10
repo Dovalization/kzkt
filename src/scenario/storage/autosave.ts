@@ -1,5 +1,5 @@
+import type { DesignStore, DesignStoreState } from "@/design/store";
 import type { Design } from "kzkt/design/design";
-import type { DesignStore, DesignStoreState } from "kzkt/design/store";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**

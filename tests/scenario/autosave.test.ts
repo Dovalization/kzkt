@@ -1,8 +1,8 @@
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDesignStore } from "kzkt/design/store";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createDesignStore } from "@/design/store";
 import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
 
 /**

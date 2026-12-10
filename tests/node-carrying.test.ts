@@ -1,10 +1,10 @@
-import { createDesignStore } from "kzkt/design/store";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { nodeCarrying } from "@/board/interaction/node-carrying";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { type CarryGesture, createInteractionStore } from "@/board/store";
+import { createDesignStore } from "@/design/store";
 
 /**
  * A carry lands, or is refused and stays in hand (N4, 49.1).
