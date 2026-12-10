@@ -51,7 +51,7 @@ export function AppHeader({ account, children, actions }: AppHeaderProps) {
 
       {children}
 
-      <div className="ml-auto flex items-center gap-2">
+      <div data-header-controls className="ml-auto flex items-center gap-2">
         {actions}
         {account}
       </div>

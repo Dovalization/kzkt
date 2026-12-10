@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
 
 import { Pencil } from "lucide-react";
 import { Eye } from "lucide-react";
@@ -100,6 +100,39 @@ export function WorkspaceHeader({ account, actions, readOnly }: WorkspaceHeaderP
   );
 }
 
+/** Never narrower than the wordmark side, and wide enough to clear the controls when they grow. */
+const MINIMUM_INSET_PX = 160;
+const GAP_PX = 16;
+
+/**
+ * The inset that keeps a centred title clear of the header's controls on both sides, so a long
+ * title ends in an ellipsis rather than running under them. It changes when the controls or the
+ * window change width, never with the camera.
+ */
+const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
+  const [inset, setInset] = useState(MINIMUM_INSET_PX);
+
+  useEffect(() => {
+    const header = band.current?.closest("header");
+    const controls = header?.querySelector("[data-header-controls]");
+    if (!header || !controls) return undefined;
+
+    const measure = () => {
+      const fromRightEdge =
+        header.getBoundingClientRect().right - controls.getBoundingClientRect().left;
+      setInset(Math.max(MINIMUM_INSET_PX, fromRightEdge + GAP_PX));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(controls);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+    };
+  }, [band]);
+
+  return inset;
+};
+
 /**
  * The document's name, and the place it gets changed.
  *
@@ -128,14 +161,23 @@ export function WorkspaceHeader({ account, actions, readOnly }: WorkspaceHeaderP
 function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }) {
   const store = useDesignStore();
   const [draft, setDraft] = useState<string | undefined>();
+  const band = useRef<HTMLDivElement>(null);
+  const inset = useClearOfControls(band);
+
+  useEffect(() => {
+    document.title = `${title} · KZKT`;
+  }, [title]);
 
   const centred =
-    "pointer-events-none absolute inset-x-0 flex justify-center px-40 [&>*]:pointer-events-auto";
+    "pointer-events-none absolute inset-x-0 flex justify-center [&>*]:pointer-events-auto";
+  const insetStyle = { paddingInline: inset };
 
   if (readOnly) {
     return (
-      <div className={centred}>
-        <span className="truncate text-base font-medium text-foreground">{title}</span>
+      <div ref={band} className={centred} style={insetStyle}>
+        <span title={title} className="truncate text-base font-medium text-foreground">
+          {title}
+        </span>
       </div>
     );
   }
@@ -163,10 +205,11 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
   };
 
   return (
-    <div className={centred}>
+    <div ref={band} className={centred} style={insetStyle}>
       {draft === undefined ? (
         <button
           type="button"
+          title={title}
           onClick={() => {
             setDraft(title);
           }}

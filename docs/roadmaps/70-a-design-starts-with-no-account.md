@@ -75,6 +75,16 @@ forms through: `/\host`, encoded slashes, and a path with a tab or a line break.
 Phase 9 on 2026-08-07 until this step. A browser can read each of these as `//host`. `src/shared/utils/local-path.ts` is
 now the one check, and the sign-in page and the sign-in actions both use it.
 
+**Step 5: the address of a design from an example is long on purpose.** Its name is the slug of the
+whole title of the example, as the product owner decided on 2026-12-10. So the address is
+`/designs/unsaved/the-checkout-that-retries-itself-down`, and not a drawn name.
+
+**The header at 1,024 px.** The header puts the design title in the centre of the bar, and the
+controls of a visitor take 430 px. So at 1,024 px a long title ended under them. The product owner chose to cut the title
+short with an ellipsis and to make 1,024 px the narrowest supported width. For a visitor at that
+width, the header shows about 100 px of the title. The browser tab and the hover text show all of
+it.
+
 ## Done when
 
 The deployed app gives a visitor a design that survives a reload. A second tab on the same
