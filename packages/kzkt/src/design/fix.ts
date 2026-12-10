@@ -461,10 +461,10 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
   }
   const timeoutMs = edge.timeoutMs;
 
-  const hasDownstreamWait = design.edges.some(
+  const hasCallWait = design.edges.some(
     (candidate) => candidate.from.node === toNode.id && isWaitEligible(candidate),
   );
-  if (hasDownstreamWait) {
+  if (hasCallWait) {
     throw new Error(
       `resolveFix: "${rule.id}" cannot fix "${subject.id}" — "${toNode.id}" waits on something of its own, so this fix cannot attribute latency past its own capacity`,
     );
