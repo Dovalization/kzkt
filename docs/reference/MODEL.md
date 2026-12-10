@@ -641,8 +641,9 @@ places that say "the one" now say so.
 _(2026-09-02)_. The sentence here read "negative feedback with a discontinuity does not
 guarantee a fixed point exists", which overstates it: `ceil` of a monotone function is still
 monotone, and Tarski's theorem gives a monotone map on a complete lattice a **least** fixed
-point with no continuity required. So existence IS guaranteed, and Kleene iteration from the
-minimum state — which is what `graph.ts` already does — is the construction that reaches it.
+point with no continuity required. So existence IS guaranteed. Kleene iteration from the minimum
+state, as in `graph.ts`, reaches the least fixed point only if the map is Scott-continuous, which
+nothing proves _(corrected 2026-12-10)_.
 What is open is whether it is the ONLY one: nothing rules out a second fixed point, or an
 oscillation between adjacent `ceil` steps. The fifteen hundred solves stay a mitigation rather
 than a proof; they are now evidence about the narrower claim.
