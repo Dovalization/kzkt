@@ -12,6 +12,7 @@ public/storybook/
 .vercel
 .env*
 packages/kzkt/dist/
+packages/kzkt/standalone/
 test-results/
 playwright-report/
 blob-report/

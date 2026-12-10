@@ -56,4 +56,22 @@ await build({
 const cli = join(OUT, "kzkt.js");
 writeFileSync(cli, `#!/usr/bin/env node\n${readFileSync(cli, "utf8")}`, "utf8");
 
-console.log(`kzkt: bundled -> packages/kzkt/dist/`);
+/*
+ * The command line as one file with its dependencies inside, for a user who
+ * downloads it from a release and runs it with `node`: no install, no
+ * package manager. Outside `dist`, so the tarball does not carry it twice.
+ * `yaml` is CommonJS and calls `require("process")`, which an ES module
+ * cannot do without the `require` the banner makes.
+ */
+const STANDALONE = join(PACKAGE, "standalone", "kzkt.mjs");
+await build({
+  ...shared,
+  external: [],
+  entryPoints: [join(PACKAGE, "src", "cli", "entry.ts")],
+  outfile: STANDALONE,
+  banner: {
+    js: `#!/usr/bin/env node\nimport { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);`,
+  },
+});
+
+console.log(`kzkt: bundled -> packages/kzkt/dist/ and packages/kzkt/standalone/kzkt.mjs`);

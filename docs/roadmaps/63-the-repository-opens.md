@@ -81,15 +81,16 @@ most.
    `compass_artifact_wf-36a92f12-8385-55e6-9f35-643d2011a986_text_markdown.md` and
    `research-round-2-citation-verification.md` into `docs/evidence/`. Rename the root package
    from `kzkt` to `kzkt-app`, because the engine package has the same name.
-8. **The CLI release.** npm cannot install a package from a subfolder. A workflow builds the
-   package on a version tag and attaches the output of `pnpm pack` to a GitHub Release. The
-   template `Dovalization/designs-starter` must exist, and the gate of the starter installs
-   from that file (A63). _(Workflow built 2026-12-09: `.github/workflows/release.yml`. It
-   installs the tarball outside the checkout and runs `kzkt version`, `kzkt check` and an
-   import before it makes the release. The dry run found that `npm pack` keeps the `exports`
-   that name the TypeScript source. Only pnpm applies `publishConfig`, so the tarball of
-   `npm pack` runs the CLI and fails `import "kzkt"`. The tag and the release wait for the new
-   repository. The template does not exist yet.)_
+8. **The CLI release.** npm cannot install a package from a subfolder. A workflow builds the package
+   on a version tag and attaches the output of `pnpm pack` to a GitHub Release. The template
+   `Dovalization/designs-starter` must exist, and the gate of the starter installs from that file
+   (A63). _(Workflow built 2026-12-09: `.github/workflows/release.yml`. The release holds two files,
+   and nothing goes to the npm registry. `kzkt.mjs` is the CLI with its dependencies inside, for a
+   user with Node and nothing else. The tarball is the package, for `import "kzkt"`. The workflow
+   runs both outside the checkout before it makes the release. The dry run found that `npm pack`
+   keeps the `exports` that name the TypeScript source. Only pnpm applies `publishConfig`, so the
+   tarball of `npm pack` runs the CLI and fails `import "kzkt"`. The tag and the release wait for
+   the new repository. The template does not exist yet.)_
 9. **The page on GitHub.** A description and topics for the repository.
 10. **A test with out-of-range values.** Each numeric param gets NaN, Infinity, a negative value and
     a very large value. Each solve must return finite figures, or a finding that names the param.

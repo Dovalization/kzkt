@@ -1,6 +1,7 @@
-# The CLI as a file a stranger can install: on a version tag, build the
-# package, pack it, install the tarball where no workspace can help it, and
-# attach it to a GitHub Release.
+# The CLI as files a stranger can run: on a version tag, build the package,
+# pack it, run both the tarball and the standalone file where no workspace can
+# help them, and attach both to a GitHub Release. Nothing goes to the npm
+# registry.
 #
 # `pnpm pack`, not `npm pack`: the manifest's `exports` name the TypeScript
 # source the app reads through the workspace, and only pnpm applies
@@ -62,10 +63,21 @@ jobs:
           npx --no-install kzkt check checkout.design.yaml --format human
           node -e 'import("kzkt").then((engine) => console.log(Object.keys(engine).length, "exports"))'
 
+      # The same command as one file with its dependencies inside, for a user
+      # with Node and nothing else.
+      - name: Run the standalone file in an empty folder
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir bare && cd bare
+          cp "$GITHUB_WORKSPACE"/packages/kzkt/standalone/kzkt.mjs "$GITHUB_WORKSPACE"/kzkt/checkout.design.yaml .
+          node kzkt.mjs version
+          node kzkt.mjs check checkout.design.yaml --format human
+
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/kzkt-*.tgz \
+          download="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/kzkt-*.tgz packages/kzkt/standalone/kzkt.mjs \
             --title "kzkt ${GITHUB_REF_NAME#v}" \
-            --notes "Install: npm install https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/kzkt-${GITHUB_REF_NAME#v}.tgz — what changed is in packages/kzkt/CHANGELOG.md."
+            --notes "Run it with Node and nothing else: \`curl -LO ${download}/kzkt.mjs\`, then \`node kzkt.mjs check\`. As a package, for \`import \"kzkt\"\`: \`npm install ${download}/kzkt-${GITHUB_REF_NAME#v}.tgz\`. What changed is in packages/kzkt/CHANGELOG.md."
