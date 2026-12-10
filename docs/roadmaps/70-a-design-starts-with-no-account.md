@@ -70,6 +70,11 @@ kettle" makes a claim that the model did not make.
 A noun is one word and a thing in a house. It has no second meaning, and it is not the name of
 software. A word that a later change adds obeys the same rule.
 
+**Step 7: the check of where a sign-in returns to.** The check on the sign-in page let three
+forms through: `/\host`, encoded slashes, and a path with a tab or a line break. It did so from
+Phase 9 on 2026-08-07 until this step. A browser can read each of these as `//host`. `src/shared/utils/local-path.ts` is
+now the one check, and the sign-in page and the sign-in actions both use it.
+
 ## Done when
 
 The deployed app gives a visitor a design that survives a reload. A second tab on the same

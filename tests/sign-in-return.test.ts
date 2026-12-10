@@ -7,19 +7,29 @@ import { signInWithGitHub, signInWithSso } from "@/app/actions";
 import { LocalPath } from "@/shared/utils/local-path";
 
 describe("where a sign-in may return to", () => {
-  it.each(["/", "/designs/unsaved/brave-otter", "/scenarios/checkout.fan-out?x=1"])(
-    "accepts %s, a path on this site",
-    (path) => {
-      expect(LocalPath.safeParse(path).success).toBe(true);
-    },
-  );
+  it.each([
+    "/",
+    "/designs/unsaved/a-b",
+    "/designs/unsaved/brave-otter",
+    "/scenarios/checkout.fan-out?x=1",
+  ])("accepts %s, a path on this site", (path) => {
+    expect(LocalPath.safeParse(path).success).toBe(true);
+  });
 
-  it.each(["https://evil.example", "//evil.example", "/\\evil.example", "designs", ""])(
-    "refuses %s",
-    (path) => {
-      expect(LocalPath.safeParse(path).success).toBe(false);
-    },
-  );
+  it.each([
+    ["a full URL", "https://evil.example"],
+    ["a protocol-relative URL", "//evil.example"],
+    ["a backslash, which a browser reads as a slash", "/\\evil.example"],
+    ["an encoded backslash", "/%5Cevil.example"],
+    ["encoded slashes", "/%2F%2Fevil.example"],
+    ["a script URL", "javascript:alert(1)"],
+    ["a tab, which a browser strips", "/\t/evil.example"],
+    ["a line break, which a browser strips", "/\n/evil.example"],
+    ["a relative path", "designs"],
+    ["an empty value", ""],
+  ])("refuses %s", (_, path) => {
+    expect(LocalPath.safeParse(path).success).toBe(false);
+  });
 });
 
 describe("the sign-in actions", () => {
