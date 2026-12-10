@@ -22,6 +22,7 @@ import { createProjector, type Point } from "@/board/projection";
 import { routeAfterRelease } from "@/board/release-route";
 import {
   EMPTY_SELECTION,
+  getCandidateNode,
   type InteractionStore,
   type PlacementSource,
   selectEdge,
@@ -184,7 +185,7 @@ export function attachViewportControls({
         // The one node offering its ports, decided once rather than by each
         // node for itself — `candidateNodeAt`.
         ...(() => {
-          const { candidateNode } = interaction.getState();
+          const candidateNode = getCandidateNode(interaction.getState().gesture);
           return candidateNode === undefined ? {} : { candidateNode };
         })(),
         // `board-view` draws them on this exact reading — a dot the eye cannot
@@ -450,6 +451,7 @@ export function attachViewportControls({
         anchorNode,
         anchorSide,
         toScreen: point,
+        candidateNode: undefined,
       });
       return;
     }
@@ -491,6 +493,7 @@ export function attachViewportControls({
         fromSide: hit.anchorSide,
         fromScreen: point,
         toScreen: point,
+        candidateNode: undefined,
       });
       return;
     }
@@ -563,30 +566,23 @@ export function attachViewportControls({
     if (next) setSelection(next);
   };
 
-  /**
-   * Which node is offering its ports, kept in step with the pointer.
-   *
-   * Written only when the answer CHANGES: this runs at pointer rate, and the
-   * guard is the one `sameHovered` exists for.
-   */
+  /** Which node offers its ports with the pointer here, given the one that held them. */
   const holdCandidateNode = (
     point: Point,
+    held: string | undefined,
     /** The card at the gesture's OTHER end, which the release cannot land on. */
     unreachable: string,
-  ) => {
+  ): string | undefined => {
     const world = projector().unprojectGround(point);
-    const { candidateNode, setCandidateNode } = interaction.getState();
-    const next = world
+    return world
       ? candidateNodeAt(
           resolvePositions(design.getState().design),
           world,
           projector(),
-          candidateNode,
+          held,
           unreachable,
         )
       : undefined;
-
-    if (next !== candidateNode) setCandidateNode(next);
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -656,17 +652,22 @@ export function attachViewportControls({
       return;
     }
 
-    // Only the two that track a screen point. `placing` tracks a WORLD one and
+    // The gestures that track a screen point. `placing` tracks a WORLD one and
     // is written where the projector is, and `idle` has nothing to update.
-    if (gesture.kind === "newEdge" || gesture.kind === "marquee") {
-      if (gesture.kind === "newEdge") holdCandidateNode(point, gesture.fromNode);
+    if (gesture.kind === "marquee") {
       setGesture({ ...gesture, toScreen: point });
       return;
     }
 
+    if (gesture.kind === "newEdge") {
+      const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.fromNode);
+      setGesture({ ...gesture, toScreen: point, candidateNode });
+      return;
+    }
+
     if (gesture.kind === "edgeEnd") {
-      holdCandidateNode(point, gesture.anchorNode);
-      setGesture({ ...gesture, toScreen: point });
+      const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.anchorNode);
+      setGesture({ ...gesture, toScreen: point, candidateNode });
       return;
     }
 

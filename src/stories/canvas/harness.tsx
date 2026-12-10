@@ -296,6 +296,7 @@ function Seed({
         fromSide: connectingFrom.side,
         fromScreen: { x: 40, y: 40 },
         toScreen: { x: 40, y: 40 },
+        candidateNode: undefined,
       });
     }
     if (paletteOpen !== undefined) setPaletteOpen(paletteOpen);

@@ -30,7 +30,7 @@ import { designBounds, resolvePositions } from "@/board/layout";
 import { type EdgeSide, type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { createProjector } from "@/board/projection";
-import { selectNodes } from "@/board/store";
+import { getCandidateNode, selectNodes } from "@/board/store";
 import { toast } from "@/components/ui/toast";
 import {
   type BoardView,
@@ -54,7 +54,7 @@ import { StatusBadgeTooltip } from "./status-badge-tooltip";
 import type { SnapStep } from "@/board/grid";
 import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
-import type { Gesture, InteractionStore } from "@/board/store";
+import type { Gesture } from "@/board/store";
 import type { DesignStore } from "@/design/store";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -270,14 +270,6 @@ const aimingState = (
   design: DesignStore,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
-  /**
-   * The store the gesture writes, for the card currently offering its ports.
-   *
-   * The store rather than the value, the way `design` is the store: the
-   * candidate is HELD across moves, and a caller passing a copy is a caller
-   * that can pass a stale one.
-   */
-  interaction: InteractionStore,
 ): {
   pending: PendingConnection | undefined;
   provisional: Design | undefined;
@@ -290,7 +282,7 @@ const aimingState = (
    * with its loose end tied to a ghost.
    */
   const designDocument = design.getState().design;
-  const { candidateNode } = interaction.getState();
+  const candidateNode = getCandidateNode(gesture);
   const positions = resolvePositions(designDocument);
   const lookup: EndpointLookup = (id) => {
     const position = positions.get(id);
@@ -721,11 +713,11 @@ export function Board() {
         hovered,
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
-        ...aimingState(gesture, designStore, components, toProjector(opening), interaction),
+        ...aimingState(gesture, designStore, components, toProjector(opening)),
         isHolding: isHolding(gesture),
         reconnecting: heldEdge(gesture),
         mode: interaction.getState().mode,
-        candidateNode: interaction.getState().candidateNode,
+        candidateNode: getCandidateNode(gesture),
         placing: heldComponent(gesture, designStore.getState().design),
         carry: undefined,
         // Read lazily rather than pushed on change: the loop asks once per
@@ -786,11 +778,6 @@ export function Board() {
        * never reached the loop. Every control it gates simply never drew.
        */
       if (state.mode !== previous.mode) update({ mode: state.mode });
-      // Its own comparison for the reason `mode` has one: it changes without
-      // the gesture changing — the pointer crosses from one node's reach into
-      // another's while the drag goes on being the same drag.
-      if (state.candidateNode !== previous.candidateNode)
-        update({ candidateNode: state.candidateNode });
 
       if (state.gesture === previous.gesture) return;
 
@@ -798,9 +785,10 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        ...aimingState(state.gesture, designStore, components, projector, interaction),
+        ...aimingState(state.gesture, designStore, components, projector),
         isHolding: isHolding(state.gesture),
         reconnecting: heldEdge(state.gesture),
+        candidateNode: getCandidateNode(state.gesture),
         placing: heldComponent(state.gesture, designStore.getState().design),
         ...showing(),
       });

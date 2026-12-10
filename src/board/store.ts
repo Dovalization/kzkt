@@ -147,6 +147,14 @@ export type Gesture =
       fromScreen: Point;
       toScreen: Point;
       /**
+       * The one node offering its ports while this line is in the air.
+       *
+       * Part of the gesture, so it ends with the gesture whichever way that ends. It HOLDS:
+       * which node answered last decides whether it goes on answering, and
+       * `candidateNodeAt` has the two thresholds and why there are two.
+       */
+      candidateNode: string | undefined;
+      /**
        * Where the new node goes, when the gesture already knows.
        *
        * A DRAG does not: the answer is wherever the pointer is let go, and the
@@ -209,6 +217,8 @@ export type Gesture =
       anchorNode: string;
       anchorSide: EdgeSide;
       toScreen: Point;
+      /** The one node offering its ports, as on a new edge. */
+      candidateNode: string | undefined;
     }
   /**
    * A straight segment of an edge, being slid sideways.
@@ -333,14 +343,6 @@ export interface InteractionState {
   contextMenuAt: Point | undefined;
   selection: Selection;
   /**
-   * The one node offering its ports while a line is in the air.
-   *
-   * State rather than a predicate, because it HOLDS: which node answered last
-   * is what decides whether it goes on answering. `candidateNodeAt` has the two
-   * thresholds and why there are two.
-   */
-  candidateNode: string | undefined;
-  /**
    * Layout or Edit — see UI §6.
    *
    * **In Edit the board is read-only as GEOMETRY and live as an instrument.**
@@ -461,7 +463,6 @@ export interface InteractionState {
   setCostRate: (rate: number | undefined) => void;
   setRunning: (running: boolean) => void;
   setSelection: (selection: Selection) => void;
-  setCandidateNode: (nodeId: string | undefined) => void;
   setMode: (mode: BoardMode) => void;
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
@@ -543,7 +544,6 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       paletteTarget: undefined,
       contextMenuAt: undefined,
       selection: EMPTY_SELECTION,
-      candidateNode: undefined,
       mode: "layout",
       hovered: undefined,
       trafficFactor: 1,
@@ -595,20 +595,13 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
       setRunning: (running) => set({ isRunning: running }),
       setSelection: (selection) => set({ selection }),
-      setCandidateNode: (nodeId) => set({ candidateNode: nodeId }),
       /*
        * Changing mode ends any gesture. A half-dragged node finishing under
        * different rules is not a state anybody means to reach.
        */
       setMode: (mode) => set({ mode, gesture: IDLE }),
       setHovered: (hovered) => set({ hovered }),
-      /*
-       * A gesture ending gives the ports back. `candidateNode` only means
-       * anything while a line is in the air, and one left standing would hold
-       * a node's ports open after the drag that opened them had finished.
-       */
-      setGesture: (next) =>
-        set({ gesture: next, ...(next.kind === "idle" ? { candidateNode: undefined } : {}) }),
+      setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),
 
       /*
@@ -635,6 +628,10 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     };
   });
 }
+
+/** The node offering its ports, which only a line in the air has. */
+export const getCandidateNode = (gesture: Gesture): string | undefined =>
+  gesture.kind === "newEdge" || gesture.kind === "edgeEnd" ? gesture.candidateNode : undefined;
 
 /** Shift-click semantics, kept here so the controls do not reimplement it. */
 export const toggledNode = (selection: Selection, id: string): Selection => {

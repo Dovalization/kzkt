@@ -190,7 +190,7 @@ export const previewRoute = (
  * went through was a test that reimplemented the caller and passed the
  * candidate the caller did not.
  *
- * `candidateNode` is the HELD one, off the store that `viewport-controls`
+ * `candidateNode` is the HELD one, off the gesture that `viewport-controls`
  * writes on every move. Re-deriving it here would drop the hysteresis that
  * keeps one card's ports while the pointer wanders, and the preview would
  * disagree with the release exactly at the margins the hysteresis exists for.

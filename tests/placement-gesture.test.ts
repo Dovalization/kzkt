@@ -340,6 +340,7 @@ describe("dismissing the palette", () => {
       fromSide: "right",
       fromScreen: { x: 10, y: 10 },
       toScreen: { x: 10, y: 10 },
+      candidateNode: undefined,
     });
     store.getState().setPaletteOpen(true);
     return store;
