@@ -179,7 +179,7 @@ export function solve(
         latencyMs: worstSegmentValue(latencyByNodeSegment, nodeId),
         latencyP50Ms: nodeLatencyP50(nodeId),
         latencySplit: nodeLatencySplit(nodeId),
-        failureBySegment: ratesAt(flow.failureByNodeSegment, nodeId),
+        errorShareByRequestClass: ratesAt(flow.failureByNodeSegment, nodeId),
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
         latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
         latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),

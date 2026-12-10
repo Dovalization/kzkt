@@ -268,11 +268,14 @@ const toEvenlyDistributedUtilisation = (capacity: Capacity, offeredRps: number):
  * unweighted mean would let a trickle of failing batch traffic read as though
  * the whole node were failing.
  */
-const offeredWeightedFailure = (settled: SettledNode, failureBySegment: SegmentRates): number => {
+const offeredWeightedFailure = (
+  settled: SettledNode,
+  errorShareByRequestClass: SegmentRates,
+): number => {
   if (settled.offeredRps <= 0) return 0;
 
   const weighted = [...settled.offeredBySegment].reduce(
-    (sum, [segmentId, rate]) => sum + (failureBySegment.get(segmentId) ?? 0) * rate,
+    (sum, [segmentId, rate]) => sum + (errorShareByRequestClass.get(segmentId) ?? 0) * rate,
     0,
   );
 
@@ -318,7 +321,7 @@ const offeredWeightedBreakdown = (
 
 const bySegmentStates = (
   settled: SettledNode,
-  failureBySegment: SegmentRates,
+  errorShareByRequestClass: SegmentRates,
 ): NonNullable<NodeState["bySegment"]> =>
   Object.fromEntries(
     [...settled.offeredBySegment].map(([segmentId, offeredRps]) => [
@@ -326,7 +329,7 @@ const bySegmentStates = (
       {
         offeredRps,
         servedRps: settled.servedBySegment.get(segmentId) ?? 0,
-        errorRate: failureBySegment.get(segmentId) ?? 0,
+        errorRate: errorShareByRequestClass.get(segmentId) ?? 0,
       },
     ]),
   );
@@ -382,8 +385,8 @@ interface WalkedFacts {
    * and still flows upward. That is the line that makes cascading failure
    * emergent.
    */
-  failureBySegment: SegmentRates;
-  /** Per segment, `failureBySegment` split into own and inherited — see `ErrorBreakdown`. */
+  errorShareByRequestClass: SegmentRates;
+  /** Per segment, `errorShareByRequestClass` split into own and inherited — see `ErrorBreakdown`. */
   failureBreakdownBySegment: ReadonlyMap<string, ErrorBreakdown>;
   /**
    * Both tracks per segment, uncollapsed. Occupancy sums over segments and
@@ -475,7 +478,7 @@ export const toNodeState = (
     latencyMs,
     latencyP50Ms,
     latencySplit,
-    failureBySegment,
+    errorShareByRequestClass,
     failureBreakdownBySegment,
     latencyBySegment,
     latencyP50BySegment,
@@ -514,7 +517,7 @@ export const toNodeState = (
   return {
     offeredRps: settled.offeredRps,
     servedRps: settled.servedRps,
-    bySegment: bySegmentStates(settled, failureBySegment),
+    bySegment: bySegmentStates(settled, errorShareByRequestClass),
     utilisation: settled.utilisation,
     queueDepth: toQueueDepth(inFlight, settled),
     // On the resolved ceiling rather than on the archetype, unlike `hitRate`
@@ -538,7 +541,7 @@ export const toNodeState = (
     latencyMs,
     latencyP50Ms,
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
-    errorRate: offeredWeightedFailure(settled, failureBySegment),
+    errorRate: offeredWeightedFailure(settled, errorShareByRequestClass),
     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
     status: toStatus(settled, isPoolBound),
     // On the archetype, not on the number being non-zero: a cache configured to miss

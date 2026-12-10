@@ -173,7 +173,6 @@
       "breakdownBySegment": 1,
       "bySegmentStates": 1,
       "failureBreakdownBySegment": 1,
-      "failureBySegment": 3,
       "inFlightAcrossSegments": 1,
       "latencyBySegment": 2,
       "latencyMs": 1,
