@@ -62,6 +62,14 @@ dev server. At two workers, three runs passed, in 1.5 to 1.7 minutes. At the def
 run took 1.6 minutes. So `playwright.config.ts` sets two workers. A longer wait would hide the
 cause. The same cause is why the suites of parallel sessions take turns.
 
+**Step 2: the words of a name.** The product owner chose the words on 2026-12-10: 88 adjectives
+and 122 nouns. An adjective says how a thing looks or feels, and never how it behaves or what mood
+it is in. The name is the title over a board that reports whether a system holds, so "Steady
+kettle" makes a claim that the model did not make.
+
+A noun is one word and a thing in a house. It has no second meaning, and it is not the name of
+software. A word that a later change adds obeys the same rule.
+
 ## Done when
 
 The deployed app gives a visitor a design that survives a reload. A second tab on the same
