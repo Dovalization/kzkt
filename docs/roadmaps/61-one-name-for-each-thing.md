@@ -3,7 +3,8 @@
 **Status:** started 2026-12-07, when step 2 of Phase 56 landed. The product owner took the four
 decisions of step 1 on the same day, and the standard terms below. `docs/reference/GLOSSARY.md`
 has its Simulation section. The seven other sections of step 2 wait for their scout passes. Step
-3 can start now, and a file that Phase 56 still changes keeps its names until Phase 56 closes.
+3 can start now. Phase 56 closed on 2026-12-09, so the files that it changed can take their new
+names.
 
 **Goal:** each thing has one name in the code, in the documents and on the screen. One glossary
 holds the names, and a check keeps them.

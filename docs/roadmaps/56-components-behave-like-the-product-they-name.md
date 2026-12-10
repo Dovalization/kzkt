@@ -1,14 +1,17 @@
 # Phase 56 — components behave like the product they name
 
-**Status:** started 2026-12-06. The product owner took decisions 1 to 3 below on the same day, and
-took each recommendation. Steps 0 and 1 are done. On the same day, the product owner put steps 4
-and 5 before step 2, and step 6 after it. Steps 2 to 7 are done, so the first pass closed on
-2026-12-07. The decisions of the second pass are next.
+**Status:** closed 2026-12-09. It started on 2026-12-06, and the product owner took decisions 1
+to 3 below on the same day. The first pass closed on 2026-12-07.
 
 The candidate of the second pass landed on 2026-12-09, in `da49b116`. On the same day the product
-owner cut the phase. It closes when item 26 of `MODEL.md` §8 is repaired, and each other row of
-the second pass moves to Phase 68. "The phase is cut before the repository opens" has the
-decisions.
+owner cut the phase to two things. They are the repair of item 26 of `MODEL.md` §8 and the help
+of three settings. Each other row of the second pass moved to Phase 68. "The phase is cut before
+the repository opens" has the decisions.
+
+Each line of "Done when, for the second pass" held on 2026-12-09. `4e478fb5` repairs item 26 for
+a call with one attempt, with the sign-off of the product owner. The help of the three
+settings changed in `7206d6cf` and `62d9d60d`. The rest of item 26 is Phase 68. It is a chain of
+three nodes, a retried call, and 34 solves of the one-edit sweep that stopped settling.
 
 **Goal:** a setting on a component does in the model what its help says, and what the product of
 that name does. The first pass makes a full thread pool a limit on what a node serves. The second
@@ -2702,8 +2705,8 @@ because it errs in the direction that is not safe.
 
 ### What is still open
 
-From 2026-12-09 each open item below is Phase 68. The exception is the wide form of item 32,
-which the note of item 26 answers.
+From 2026-12-09 each open item below is Phase 68. The wide form of item 32 comes back with the
+repair of the rest of item 26, so it is Phase 68 too.
 
 - **How the hold of a node maps onto the closed network.** The hold has parts that the two
   stations of the closed network do not name. They are a fan-out, calls in parallel, retries, and a
@@ -2781,8 +2784,9 @@ line below holds.
   attempt.
 - The rows of `shared-store-unequal` in `MODEL.md` §9.2 are inside the tolerance of the table. So
   is the gateway of `ingest.write-path` at 3×. If one is not, §8 gives the error that stays, and
-  the product owner accepts it. The rows now state the figures of the repair. Each caller answers
-  10% less than the event simulation, which is the shed threshold. The gateway refuses nothing.
+  the product owner accepts it. The rows now state the figures of the repair, and the product
+  owner accepted them on 2026-12-09. Each caller answers 10% less than the event simulation, which
+  is the shed threshold. The gateway refuses nothing.
 - No starter as shipped loses its fixed point. _(This line replaced "each solve of the one-edit
   sweep that settles today settles after the change" on 2026-12-09.)_ Each of the 576 solves of
   the starters as shipped settles. Of the one-edit sweep, 34 solves stop settling, and `MODEL.md`

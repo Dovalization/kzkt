@@ -248,7 +248,7 @@ drain and the pool wait.
 | "latency budget", in the text of a component                    | "latency objective"                                                           | 6    |
 | a value that changes its name on the way into a function        | the name that it has where it is made                                         | 4    |
 
-A file that Phase 56 still changes keeps its names until Phase 56 closes. The names
+Phase 56 closed on 2026-12-09, so each row of this table can change now. The names
 that this table leaves open come from an interview at their step.
 
 **This table does not hold each number that has no kind.** The check of step 3 finds them, and
