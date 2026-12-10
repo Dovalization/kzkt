@@ -8,6 +8,13 @@ import { defineConfig } from "vitest/config";
  * file is short: the `@/` alias used to come from `vite.config.ts`, and
  * deleting that would otherwise have broken every suite at import.
  */
+/**
+ * No test asserts a duration through this limit. At vitest's default of 5 s, two solver tests
+ * that take 1.5 s alone ran past it in a full run on a loaded machine. The tests that need
+ * longer still set their own limit.
+ */
+const TEST_TIMEOUT_MS = 20_000;
+
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
@@ -55,6 +62,7 @@ export default defineConfig({
           // matched — which collected `zod`'s own test suite into ours.
           exclude: ["**/node_modules/**", ".next/**", ".claude/worktrees/**", ".local/**"],
           setupFiles: ["tests/setup-git-env.ts"],
+          testTimeout: TEST_TIMEOUT_MS,
         },
       },
       {
@@ -88,6 +96,7 @@ export default defineConfig({
           // and no file has to be listed anywhere.
           include: ["tests/components/**/*.test.tsx"],
           setupFiles: ["tests/setup-git-env.ts", "tests/setup-dom.ts"],
+          testTimeout: TEST_TIMEOUT_MS,
         },
       },
       {
