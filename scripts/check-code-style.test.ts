@@ -863,3 +863,67 @@ describe("CS016 — a retired word in a name", () => {
     expect(problems).toEqual([]);
   });
 });
+
+describe("CS017 — an exported number with no unit or kind", () => {
+  it("finds exported constants and the fields of exported types, and no parameter or local", () => {
+    const repoRoot = writeGlossaryRepo(SIMULATION_SECTION);
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/sim/a.ts",
+      [
+        "export const RATE_AGREEMENT = 0.05;",
+        "const LOCAL_TOLERANCE = 0.01;",
+        "export interface NodeFigures {",
+        "  utilisation: number;",
+        "  label: string;",
+        "  latency?: { p50: number };",
+        "}",
+        "interface Hidden {",
+        "  rate: number;",
+        "}",
+        "export type Bounds = { given: number; usedCount: number };",
+        "export const scale = (factor: number): number => {",
+        "  const half = factor / 2;",
+        "  return half;",
+        "};",
+      ].join("\n"),
+    );
+
+    const flagged = csFindings(repoRoot, "CS017").map((item) => item.legacyKey);
+
+    expect(new Set(flagged)).toEqual(new Set(["RATE_AGREEMENT", "utilisation", "p50", "given"]));
+    expect(flagged).toHaveLength(4);
+  });
+
+  it("passes each unit and kind ending, a field inside a field with a unit, and a name the glossary writes", () => {
+    const repoRoot = writeGlossaryRepo(SIMULATION_SECTION);
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/sim/a.ts",
+      [
+        "export interface Endings {",
+        "  waitMs: number;",
+        "  offeredRps: number;",
+        "  payloadBytes: number;",
+        "  costUnits: number;",
+        "  errorShare: number;",
+        "  stretchRatio: number;",
+        "  sharePercent: number;",
+        "  threadCount: number;",
+        "  layerIndex: number;",
+        "  slotPosition: number;",
+        "  callWaitMs?: { p50: number; p99: number };",
+        "}",
+      ].join("\n"),
+    );
+
+    expect(csFindings(repoRoot, "CS017")).toEqual([]);
+  });
+
+  it("checks only a context that has a glossary section", () => {
+    const repoRoot = writeGlossaryRepo(SIMULATION_SECTION);
+    writeRepoFile(repoRoot, "src/board/a.ts", "export const RATE_AGREEMENT = 0.05;\n");
+
+    expect(csFindings(repoRoot, "CS017")).toEqual([]);
+  });
+});

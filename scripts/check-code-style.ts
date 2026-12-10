@@ -2409,6 +2409,113 @@ function retiredWordFindings(file: SourceFile, contexts: GlossaryContext[]): Fin
   });
 }
 
+const UNIT_OR_KIND_WORDS = new Set([
+  "ms",
+  "rps",
+  "bytes",
+  "units",
+  "share",
+  "ratio",
+  "percent",
+  "count",
+  "index",
+  "position",
+]);
+const ARITHMETIC_OPERATORS = new Set([
+  ts.SyntaxKind.AsteriskToken,
+  ts.SyntaxKind.SlashToken,
+  ts.SyntaxKind.MinusToken,
+  ts.SyntaxKind.PercentToken,
+  ts.SyntaxKind.AsteriskAsteriskToken,
+]);
+
+function isNumberTypeNode(typeNode: ts.TypeNode | undefined): boolean {
+  if (!typeNode) return false;
+  if (typeNode.kind === ts.SyntaxKind.NumberKeyword) return true;
+  if (!ts.isUnionTypeNode(typeNode)) return false;
+
+  const valueTypes = typeNode.types.filter(
+    (member) =>
+      member.kind !== ts.SyntaxKind.UndefinedKeyword &&
+      !(ts.isLiteralTypeNode(member) && member.literal.kind === ts.SyntaxKind.NullKeyword),
+  );
+  return valueTypes.length === 1 && valueTypes[0]?.kind === ts.SyntaxKind.NumberKeyword;
+}
+
+/** A number by its syntax alone: the checker has no type checker. `+` is out, because it joins strings too. */
+function isNumericExpression(expression: ts.Expression | undefined): boolean {
+  if (!expression) return false;
+  if (ts.isParenthesizedExpression(expression)) return isNumericExpression(expression.expression);
+  if (ts.isNumericLiteral(expression)) return true;
+  if (ts.isPrefixUnaryExpression(expression)) return ts.isNumericLiteral(expression.operand);
+  if (ts.isBinaryExpression(expression))
+    return ARITHMETIC_OPERATORS.has(expression.operatorToken.kind);
+  if (!ts.isCallExpression(expression)) return false;
+
+  const callee = expression.expression;
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    ts.isIdentifier(callee.expression) &&
+    callee.expression.text === "Math"
+  );
+}
+
+function isExported(node: ts.Node): boolean {
+  if (!ts.canHaveModifiers(node)) return false;
+  return (ts.getModifiers(node) ?? []).some(
+    (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+  );
+}
+
+const endsInUnitOrKind = (name: string): boolean =>
+  UNIT_OR_KIND_WORDS.has(identifierWords(name).at(-1) ?? "");
+
+function isExportedNumberConstant(node: ts.Node): node is ts.VariableDeclaration {
+  if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name)) return false;
+  const statement = node.parent.parent;
+  if (!ts.isVariableStatement(statement) || !isExported(statement)) return false;
+  return node.type ? isNumberTypeNode(node.type) : isNumericExpression(node.initializer);
+}
+
+/** A field of an exported type. A field inside another field takes that field's unit: `waitMs: { p50: number }`. */
+function isExportedNumberField(node: ts.Node): node is ts.PropertySignature {
+  if (!ts.isPropertySignature(node) || !isNumberTypeNode(node.type)) return false;
+  const declaration = ts.findAncestor(
+    node,
+    (ancestor) => ts.isInterfaceDeclaration(ancestor) || ts.isTypeAliasDeclaration(ancestor),
+  );
+  if (!declaration || !isExported(declaration)) return false;
+  const outerField = ts.findAncestor(node.parent, ts.isPropertySignature);
+  return !(
+    outerField &&
+    ts.isIdentifier(outerField.name) &&
+    endsInUnitOrKind(outerField.name.text)
+  );
+}
+
+function unitOrKindFindings(file: SourceFile, contexts: GlossaryContext[]): Finding[] {
+  const context = contextForFile(file, contexts);
+  if (!context || isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    const isSubject = isExportedNumberConstant(node) || isExportedNumberField(node);
+    if (!isSubject || !ts.isIdentifier(node.name)) return [];
+    const name = node.name.text;
+    if (endsInUnitOrKind(name) || context.currentNames.has(name)) return [];
+
+    return [
+      finding({
+        ruleId: "CS017",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message: `\`${name}\` is a number with no unit or kind. A time ends in Ms, a rate in Rps and a size in Bytes or Units. Each other number ends in Share, Ratio, Percent, Count, Index or Position.`,
+        legacyKey: name,
+      }),
+    ];
+  });
+}
+
 const codeShapeRules: Rule[] = [
   {
     id: "CS001",
@@ -2547,6 +2654,16 @@ const codeShapeRules: Rule[] = [
     run: ({ repoRoot, sourceFiles }) => {
       const { contexts, problems } = readGlossary(repoRoot);
       return [...problems, ...sourceFiles.flatMap((file) => retiredWordFindings(file, contexts))];
+    },
+  },
+  {
+    id: "CS017",
+    family: "CS",
+    description:
+      "An exported number in a context with a glossary section ends in its unit or its kind.",
+    run: ({ repoRoot, sourceFiles }) => {
+      const { contexts } = readGlossary(repoRoot);
+      return sourceFiles.flatMap((file) => unitOrKindFindings(file, contexts));
     },
   },
 ];

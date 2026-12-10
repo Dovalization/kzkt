@@ -1496,7 +1496,7 @@ Do not imply a rule is automated when it is only a review preference.
 | React state/effect ergonomics        | Test/script-enforced | `ST002`, `ST003`, `ST004`          |
 | No word that the glossary retires    | Test/script-enforced | `CS016`                            |
 | A verb at the start of each function | Review               | Phase 61 step 3 adds a check       |
-| A unit or a kind on each number      | Review               | Phase 61 step 3 adds a check       |
+| A unit or a kind on each number      | Test/script-enforced | `CS017`                            |
 | No boolean that switches a formula   | Review               | Phase 61 step 3 adds a check       |
 
 ### Code-Style Rule Catalog

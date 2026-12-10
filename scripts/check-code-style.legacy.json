@@ -331,6 +331,107 @@
       "withSegmentAdded": 1
     }
   },
+  "CS017": {
+    "packages/kzkt/src/simulation/observed.ts": {
+      "factor": 1,
+      "FEWEST_REQUESTS_FOR_INTERVAL": 1,
+      "fraction": 1,
+      "RATE_AGREEMENT": 1,
+      "requests": 1
+    },
+    "packages/kzkt/src/simulation/output.ts": {
+      "amplification": 1,
+      "availability": 1,
+      "breakerRejectedRate": 1,
+      "errorRate": 3,
+      "evenlyDistributedUtilisation": 1,
+      "growthPerRound": 1,
+      "hitRate": 1,
+      "inheritedRate": 1,
+      "iterations": 1,
+      "limit": 1,
+      "nodeRate": 1,
+      "p50": 2,
+      "p95": 1,
+      "p99": 2,
+      "queueDepth": 1,
+      "replicas": 1,
+      "result": 1,
+      "sharePct": 1,
+      "skewPenalty": 1,
+      "timeoutRate": 2,
+      "trafficFactor": 1,
+      "utilisation": 2,
+      "value": 1
+    },
+    "packages/kzkt/src/simulation/solve-diff.ts": {
+      "availability": 1,
+      "errorRate": 2
+    },
+    "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
+      "at": 1,
+      "ceiling": 1,
+      "clearTo": 1,
+      "excess": 1,
+      "load": 1
+    },
+    "packages/kzkt/src/simulation/solver/correctly-rounded-tables.ts": {
+      "STEPS_PER_LN2": 1
+    },
+    "packages/kzkt/src/simulation/solver/finite-queue.ts": {
+      "MAX_QUEUEING_SERVERS": 1
+    },
+    "packages/kzkt/src/simulation/solver/graph.ts": {
+      "iterations": 1
+    },
+    "packages/kzkt/src/simulation/solver/input-bounds.ts": {
+      "given": 1,
+      "used": 1
+    },
+    "packages/kzkt/src/simulation/solver/lognormal.ts": {
+      "EPSILON": 1,
+      "parallelCalls": 1,
+      "quantile": 1
+    },
+    "packages/kzkt/src/simulation/solver/node-state.ts": {
+      "concurrencyLimit": 1,
+      "replicas": 1,
+      "utilisation": 1
+    },
+    "packages/kzkt/src/simulation/solver/node.ts": {
+      "baseErrorRate": 1,
+      "concurrency": 1,
+      "DEFAULT_AUTOSCALE_TARGET": 1,
+      "hitRate": 1,
+      "keySkew": 1,
+      "queueDepth": 1,
+      "rpsPerReplica": 1
+    },
+    "packages/kzkt/src/simulation/solver/round-facts.ts": {
+      "threads": 1
+    },
+    "packages/kzkt/src/simulation/solver/round-terms.ts": {
+      "congestion": 1,
+      "nodeFailureRate": 1,
+      "shedRate": 1,
+      "threads": 1
+    },
+    "packages/kzkt/src/simulation/solver/shared-wait.ts": {
+      "callsPerRequest": 1,
+      "threads": 1
+    },
+    "packages/kzkt/src/simulation/solver/walk.ts": {
+      "breakerRejectedRate": 1,
+      "failureRate": 1,
+      "inheritedFailureRate": 1
+    },
+    "packages/kzkt/src/simulation/traffic-sweep.ts": {
+      "atTrafficFactor": 1,
+      "TRAFFIC_STEP": 1,
+      "trafficFactor": 1,
+      "utilisation": 2
+    }
+  },
   "PR004": {
     "packages/kzkt/src/cli/main.ts": {
       "runCheck": 1,
