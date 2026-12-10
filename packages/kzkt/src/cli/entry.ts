@@ -7,4 +7,8 @@
  */
 import { run } from "./main";
 
-process.exitCode = run(process.argv.slice(2), (text) => process.stdout.write(text));
+// Colour for a person at a terminal, never in a pipe or a file, and never
+// where NO_COLOR is set (no-color.org).
+const isColour = process.stdout.isTTY && !process.env["NO_COLOR"];
+
+process.exitCode = run(process.argv.slice(2), (text) => process.stdout.write(text), { isColour });

@@ -1,16 +1,88 @@
 import type { Design, NodeInstance } from "kzkt/design/design";
+import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * A solved design as text for a person at a terminal: the figures the board
- * shows, and what qualifies them.
+ * shows, laid out the way the board reads, and what qualifies them.
  *
  * **Not an interface.** A program reads `kzkt check --format sarif`. This text
  * may change between versions, which is why there is no `--json`: a shape of
  * our own would be API the day it shipped (Phase 23).
  */
+
+// ── colour ──
+
+export type Tone = "bold" | "dim" | "green" | "orange" | "red" | "violet";
+
+/** How a piece of text is painted. Plain everywhere but a terminal. */
+export type Paint = (text: string, tone: Tone) => string;
+
+export const plain: Paint = (text) => text;
+
+const ANSI_CODE: Record<Tone, string> = {
+  bold: "1",
+  dim: "2",
+  green: "32",
+  orange: "33",
+  red: "31",
+  violet: "35",
+};
+
+export const ansi: Paint = (text, tone) =>
+  text === "" ? text : `\u001b[${ANSI_CODE[tone]}m${text}\u001b[0m`;
+
+/** The board's status ramp, in the nearest colours a terminal has. */
+const STATUS_TONE: Record<NodeStatus, Tone> = {
+  idle: "dim",
+  healthy: "green",
+  queueing: "orange",
+  shedding: "orange",
+  saturated: "red",
+  down: "violet",
+};
+
+const SEVERITY_TONE: Record<Finding["severity"], Tone> = {
+  error: "red",
+  warn: "orange",
+  info: "dim",
+};
+
+// ── numbers ──
+
+const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+/** Whole and grouped above a hundred, as a power of ten past twenty digits' worth. */
+const rate = (rps: number): string => {
+  if (rps >= 10_000_000) return rps.toPrecision(3);
+  return rps >= 100 ? WHOLE.format(rps) : rps.toFixed(1);
+};
+
+const duration = (milliseconds: number): string => {
+  if (!Number.isFinite(milliseconds)) return "unbounded";
+  if (milliseconds >= 600_000) return `${(milliseconds / 60_000).toFixed(1)} min`;
+  if (milliseconds >= 10_000) return `${(milliseconds / 1000).toFixed(1)} s`;
+  if (milliseconds >= 100) return `${milliseconds.toFixed(0)} ms`;
+  if (milliseconds >= 10) return `${milliseconds.toFixed(1)} ms`;
+  return `${milliseconds.toFixed(2)} ms`;
+};
+
+const percent = (fraction: number, digits: number): string =>
+  `${(fraction * 100).toFixed(digits)}%`;
+
+const BAR_CELLS = 8;
+const PARTIAL_BLOCKS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
+
+/** The board's meter in eighths of a cell, full at capacity and no further. */
+const bar = (utilisation: number): string => {
+  const eighths = Math.round(Math.min(Math.max(utilisation, 0), 1) * BAR_CELLS * 8);
+  const shown = utilisation > 0 && eighths === 0 ? 1 : eighths;
+  return `${"█".repeat(Math.floor(shown / 8))}${PARTIAL_BLOCKS[shown % 8] ?? ""}`.padEnd(BAR_CELLS);
+};
+
+// ── inputs ──
 
 /** What one node's settings rest on, in the inspector's words. */
 type InputSource = "measured" | "derived" | "assumed" | "stated" | "default";
@@ -22,38 +94,6 @@ const SOURCE_ORDER: readonly InputSource[] = [
   "stated",
   "default",
 ];
-
-/** The settled outcomes come first: a figure from an arbitrary round is not an answer. */
-const UNSETTLED_FINDINGS = new Set([
-  "solve.did-not-converge",
-  "solve.oscillates",
-  "solve.still-settling",
-]);
-
-export interface SolvedDesign {
-  path: string;
-  design: Design;
-  workload: WorkloadInput;
-  solution: SolveResult;
-}
-
-const duration = (milliseconds: number): string => {
-  if (!Number.isFinite(milliseconds)) return "unbounded";
-  if (milliseconds >= 600_000) return `${(milliseconds / 60_000).toFixed(1)} min`;
-  if (milliseconds >= 10_000) return `${(milliseconds / 1000).toFixed(1)} s`;
-  if (milliseconds >= 100) return `${milliseconds.toFixed(0)} ms`;
-  if (milliseconds >= 10) return `${milliseconds.toFixed(1)} ms`;
-  return `${milliseconds.toFixed(2)} ms`;
-};
-
-/** Whole above a hundred, and as a power of ten where whole would run on for twenty digits. */
-const rate = (rps: number): string => {
-  if (rps >= 10_000_000) return rps.toPrecision(3);
-  return rps >= 100 ? rps.toFixed(0) : rps.toFixed(1);
-};
-
-const percent = (fraction: number, digits: number): string =>
-  `${(fraction * 100).toFixed(digits)}%`;
 
 /** How many of a node's number settings come from each source. */
 const inputSources = (node: NodeInstance, component: ComponentDefinition | undefined): string => {
@@ -76,52 +116,193 @@ const inputSources = (node: NodeInstance, component: ComponentDefinition | undef
   return named.length === 0 ? "—" : named.join(", ");
 };
 
+// ── rows ──
+
+/** One node's row, as the strings it prints. */
+export interface NodeRow {
+  id: string;
+  label: string;
+  status: string;
+  utilisation: number | undefined;
+  served: string;
+  p50: string;
+  p99: string;
+  errors: string;
+  inputs: string;
+  tone: Tone | undefined;
+}
+
+/**
+ * Nodes in the order traffic meets them: from where each request type enters,
+ * down the calls, as the board reads left to right. A node no traffic reaches
+ * follows, in the order of the file.
+ */
+const inFlowOrder = (design: Design, workload: WorkloadInput): NodeInstance[] => {
+  const byId = new Map(design.nodes.map((node) => [node.id, node]));
+  const callees = new Map<string, string[]>();
+  design.edges.forEach((edge) => {
+    callees.set(edge.from.node, [...(callees.get(edge.from.node) ?? []), edge.to.node]);
+  });
+
+  const entries = [...new Set(workload.segments.map((segment) => segment.source))];
+  const reached: string[] = [];
+  const queue = entries.filter((id) => byId.has(id));
+  while (queue.length > 0) {
+    const id = queue.shift();
+    if (id === undefined || reached.includes(id)) continue;
+    reached.push(id);
+    queue.push(...(callees.get(id) ?? []).filter((callee) => byId.has(callee)));
+  }
+
+  return [
+    ...reached.flatMap((id) => byId.get(id) ?? []),
+    ...design.nodes.filter((node) => !reached.includes(node.id)),
+  ];
+};
+
 const nodeRow = (
   node: NodeInstance,
   state: NodeState | undefined,
   component: ComponentDefinition | undefined,
   isSettled: boolean,
-): string[] => {
-  const name = node.label === undefined ? node.id : `${node.id} (${node.label})`;
-  if (state === undefined) return [name, "not solved", "", "", "", "", "", "", ""];
+): NodeRow => {
+  const label = node.label ?? "";
+  if (state === undefined) {
+    return {
+      id: node.id,
+      label,
+      status: "not solved",
+      utilisation: undefined,
+      served: "",
+      p50: "",
+      p99: "",
+      errors: "",
+      inputs: "",
+      tone: undefined,
+    };
+  }
 
-  const isClient = component?.archetype === "client";
-  return [
-    name,
+  const served = rate(state.servedRps);
+  const offered = rate(state.offeredRps);
+  return {
+    id: node.id,
+    label,
     // A status from an arbitrary round reads as a verdict. The figures stay, under the warning.
-    isSettled ? state.status : "—",
-    isClient ? "—" : percent(state.utilisation, 0),
-    rate(state.servedRps),
-    rate(state.offeredRps),
-    duration(state.latencyP50Ms),
-    duration(state.latencyMs),
-    percent(state.errorRate, 2),
-    inputSources(node, component),
-  ];
+    status: isSettled ? state.status : "—",
+    utilisation: component?.archetype === "client" ? undefined : state.utilisation,
+    // Only a node that turned traffic away says how much it was offered.
+    served: served === offered ? served : `${served} of ${offered}`,
+    p50: duration(state.latencyP50Ms),
+    p99: duration(state.latencyMs),
+    errors: percent(state.errorRate, 2),
+    inputs: inputSources(node, component),
+    tone: isSettled ? STATUS_TONE[state.status] : undefined,
+  };
 };
 
-const HEADER = ["Node", "Status", "Usage", "Served", "Offered", "p50", "p99", "Errors", "Inputs"];
-/** Text columns align left, figures right. */
-const RIGHT_ALIGNED = new Set([2, 3, 4, 5, 6, 7]);
+export interface SolvedDesign {
+  path: string;
+  design: Design;
+  workload: WorkloadInput;
+  solution: SolveResult;
+}
 
-const table = (rows: readonly string[][]): string => {
-  const widths = HEADER.map((_, column) =>
-    Math.max(...rows.map((row) => (row[column] ?? "").length)),
+export const nodeRows = (
+  solved: SolvedDesign,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): NodeRow[] =>
+  inFlowOrder(solved.design, solved.workload).map((node) =>
+    nodeRow(
+      node,
+      solved.solution.nodes[node.id],
+      components.get(node.component),
+      solved.solution.outcome === "settled",
+    ),
   );
-  return rows
-    .map((row) =>
-      row
-        .map((cell, column) =>
-          RIGHT_ALIGNED.has(column)
-            ? cell.padStart(widths[column] ?? 0)
-            : cell.padEnd(widths[column] ?? 0),
-        )
-        .join("  ")
-        .trimEnd(),
-    )
-    .map((line) => `  ${line}`)
-    .join("\n");
+
+// ── the table ──
+
+interface Cell {
+  text: string;
+  tone?: Tone | undefined;
+}
+
+interface Column {
+  heading: string;
+  isRightAligned: boolean;
+  cell: (row: NodeRow) => Cell;
+}
+
+/** Never "0%" beside a bar that shows some load. */
+const usagePercent = (utilisation: number): string =>
+  utilisation > 0 && utilisation < 0.005 ? "<1%" : percent(utilisation, 0);
+
+const usageCell = (row: NodeRow): Cell =>
+  row.utilisation === undefined
+    ? { text: "" }
+    : {
+        text: `${bar(row.utilisation)} ${usagePercent(row.utilisation).padStart(4)}`,
+        tone: row.tone,
+      };
+
+const COLUMNS: readonly Column[] = [
+  { heading: "Node", isRightAligned: false, cell: (row) => ({ text: row.id }) },
+  { heading: "", isRightAligned: false, cell: (row) => ({ text: row.label, tone: "dim" }) },
+  {
+    heading: "Status",
+    isRightAligned: false,
+    cell: (row) => ({ text: row.status, tone: row.tone }),
+  },
+  { heading: "Usage", isRightAligned: false, cell: usageCell },
+  { heading: "Served", isRightAligned: true, cell: (row) => ({ text: row.served }) },
+  { heading: "p50", isRightAligned: true, cell: (row) => ({ text: row.p50 }) },
+  { heading: "p99", isRightAligned: true, cell: (row) => ({ text: row.p99 }) },
+  { heading: "Errors", isRightAligned: true, cell: (row) => ({ text: row.errors }) },
+  { heading: "Inputs", isRightAligned: false, cell: (row) => ({ text: row.inputs }) },
+];
+
+/** Padded on the plain text, then painted, so a colour never moves a column. */
+const table = (rows: readonly NodeRow[], paint: Paint): string => {
+  const cells = rows.map((row) => COLUMNS.map((column) => column.cell(row)));
+  const widths = COLUMNS.map((column, index) =>
+    Math.max(column.heading.length, ...cells.map((row) => row[index]?.text.length ?? 0)),
+  );
+
+  const line = (row: readonly Cell[]): string =>
+    `  ${row
+      .map((cell, index) => {
+        const width = widths[index] ?? 0;
+        const padded = COLUMNS[index]?.isRightAligned
+          ? cell.text.padStart(width)
+          : cell.text.padEnd(width);
+        return cell.tone === undefined ? padded : paint(padded, cell.tone);
+      })
+      .join("  ")}`.trimEnd();
+
+  const heading = paint(
+    line(COLUMNS.map((column) => ({ text: column.heading }))).trimEnd(),
+    "bold",
+  );
+  return [heading, ...cells.map(line)].join("\n");
 };
+
+// ── the report ──
+
+/** The settled outcomes come first: a figure from an arbitrary round is not an answer. */
+const UNSETTLED_FINDINGS = new Set([
+  "solve.did-not-converge",
+  "solve.oscillates",
+  "solve.still-settling",
+]);
+
+const findingLines = (findings: readonly Finding[], paint: Paint): string[] =>
+  findings.map(
+    (finding) =>
+      `  ${paint(finding.severity, SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
+  );
+
+const rounds = (solution: SolveResult): string =>
+  `${solution.iterations.toString()} ${solution.iterations === 1 ? "round" : "rounds"}`;
 
 const trafficLine = (workload: WorkloadInput): string => {
   const segments = workload.segments.map((segment) =>
@@ -129,51 +310,67 @@ const trafficLine = (workload: WorkloadInput): string => {
       ? `${segment.label} ${percent(segment.rate.share, 0)}`
       : `${segment.label} ${rate(segment.rate.rps)} rps`,
   );
-  return `Traffic: ${rate(workload.rps)} rps, as the workload declares it (${segments.join(", ")}).`;
+  return `  Traffic in: ${rate(workload.rps)} rps, as the workload declares it (${segments.join(", ")}).`;
 };
 
-const outcomeLine = (solution: SolveResult): string => {
-  const rounds = `${solution.iterations.toString()} ${solution.iterations === 1 ? "round" : "rounds"}`;
-  return solution.outcome === "settled"
-    ? `Settled after ${rounds}.`
-    : `NOT SETTLED (${solution.outcome} after ${rounds}). The figures below are from the last round and are not an answer.`;
+/** The node using the most of its capacity, or nothing when no node carries load. */
+const busiestLine = (rows: readonly NodeRow[]): string | undefined => {
+  const busiest = rows
+    .filter((row) => row.utilisation !== undefined && row.utilisation > 0)
+    .reduce<NodeRow | undefined>(
+      (most, row) =>
+        most === undefined || (row.utilisation ?? 0) > (most.utilisation ?? 0) ? row : most,
+      undefined,
+    );
+  if (busiest === undefined) return undefined;
+  const name = busiest.label === "" ? busiest.id : `${busiest.id} (${busiest.label})`;
+  return `Busiest: ${name}, at ${percent(busiest.utilisation ?? 0, 0)} of its capacity.`;
 };
-
-const findingLines = (findings: readonly Finding[]): string[] =>
-  findings.map((finding) => `  ${finding.severity}  ${finding.message} (${finding.ruleId})`);
 
 export const formatSolvedDesign = (
   solved: SolvedDesign,
   components: ReadonlyMap<string, ComponentDefinition>,
+  paint: Paint = plain,
 ): string => {
   const { design, workload, solution } = solved;
+  const isSettled = solution.outcome === "settled";
   const solverFindings = solution.findings.filter((finding) => finding.ruleId.startsWith("solve."));
   const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
   const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
-
-  const rows = [
-    HEADER,
-    ...design.nodes.map((node) =>
-      nodeRow(
-        node,
-        solution.nodes[node.id],
-        components.get(node.component),
-        solution.outcome === "settled",
-      ),
-    ),
-  ];
+  const rows = nodeRows(solved, components);
   const { system } = solution;
+  const dot = paint("·", "dim");
+  const busiest = busiestLine(rows);
 
   return [
-    `${solved.path} — ${design.title}`,
+    paint(solved.path, "dim"),
+    paint(design.title, "bold"),
+    "",
+    // Before any figure: what follows is the last round, not an answer.
+    ...(isSettled
+      ? []
+      : [
+          paint(
+            `NOT SETTLED (${solution.outcome} after ${rounds(solution)}). The figures below are from the last round and are not an answer.`,
+            "red",
+          ),
+          ...findingLines(unsettled, paint),
+          "",
+        ]),
+    `  ${[
+      `${rate(system.totalRps)} rps served`,
+      `p50 ${duration(system.p50)}`,
+      `p99 ${duration(system.p99)}`,
+      `errors ${percent(system.errorRate, 2)}`,
+      `cost ${system.costUnits.toFixed(1)} units`,
+    ].join(`  ${dot}  `)}`,
     trafficLine(workload),
-    outcomeLine(solution),
-    ...findingLines(unsettled),
+    ...(isSettled
+      ? [`  Settled after ${rounds(solution)}.${busiest === undefined ? "" : ` ${busiest}`}`]
+      : []),
     "",
-    table(rows),
-    "",
-    `System: served ${rate(system.totalRps)} rps, p50 ${duration(system.p50)}, p99 ${duration(system.p99)}, errors ${percent(system.errorRate, 2)}, availability ${percent(system.availability, 3)}, cost ${system.costUnits.toFixed(1)} units.`,
-    ...(others.length === 0 ? [] : ["", "The solver also says:", ...findingLines(others)]),
+    table(rows, paint),
+    ...(others.length === 0 ? [] : ["", "The solver also says:", ...findingLines(others, paint)]),
     "",
   ].join("\n");
 };

@@ -14,7 +14,7 @@ import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
-import { formatSolvedDesign, INPUTS_NOTE } from "./solve-report";
+import { ansi, formatSolvedDesign, INPUTS_NOTE, type Paint, plain } from "./solve-report";
 
 import type { DesignSource } from "./check";
 import type { Design } from "kzkt/design/design";
@@ -353,7 +353,12 @@ const runDiff = (root: string, args: Args, write: (text: string) => void): numbe
  * verdict: a saturated node is a figure here and a finding in `check`. A file
  * that does not read is the user's to fix, and one too new is this build's.
  */
-const runSolve = (root: string, args: Args, write: (text: string) => void): number => {
+const runSolve = (
+  root: string,
+  args: Args,
+  write: (text: string) => void,
+  paint: Paint,
+): number => {
   const sources = designSources(root, args.paths);
   if (sources.length === 0) {
     write("No designs found.\n");
@@ -369,11 +374,13 @@ const runSolve = (root: string, args: Args, write: (text: string) => void): numb
   outcomes.forEach(({ path, solved }) => {
     write(
       solved.kind === "solved"
-        ? `${formatSolvedDesign({ path, ...solved }, COMPONENT_REGISTRY)}\n`
+        ? `${formatSolvedDesign({ path, ...solved }, COMPONENT_REGISTRY, paint)}\n`
         : `${path} — not solved: ${solved.reason}\n\n`,
     );
   });
-  write(`${INPUTS_NOTE}\nkzkt ${VERSION}  registry ${REGISTRY_VERSION}  rules ${RULES_VERSION}\n`);
+  write(
+    `${paint(INPUTS_NOTE, "dim")}\n${paint(`kzkt ${VERSION}  registry ${REGISTRY_VERSION}  rules ${RULES_VERSION}`, "dim")}\n`,
+  );
 
   if (outcomes.some(({ solved }) => solved.kind === "unsupported")) return UNUSABLE;
   return outcomes.some(({ solved }) => solved.kind === "rejected") ? FOUND : OK;
@@ -424,14 +431,24 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
   return isCheckOnly ? FOUND : OK;
 };
 
-export function run(argv: readonly string[], write: (text: string) => void): number {
+/** What the caller knows about where the text goes. Plain unless it says otherwise. */
+export interface RunOptions {
+  /** A terminal that takes colour: `entry.ts` decides, so every test sees plain text. */
+  isColour?: boolean;
+}
+
+export function run(
+  argv: readonly string[],
+  write: (text: string) => void,
+  { isColour = false }: RunOptions = {},
+): number {
   const args = parseArgs(argv);
   const root = process.cwd();
 
   try {
     if (args.command === "check") return runCheck(root, args, write);
     if (args.command === "diff") return runDiff(root, args, write);
-    if (args.command === "solve") return runSolve(root, args, write);
+    if (args.command === "solve") return runSolve(root, args, write, isColour ? ansi : plain);
     if (args.command === "explain") {
       const [id] = args.paths;
       const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE);

@@ -1,7 +1,9 @@
+import { solveSource } from "kzkt/cli/check";
 import { run } from "kzkt/cli/main";
+import { type NodeRow, nodeRows } from "kzkt/cli/solve-report";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
-import { COMPONENT_REGISTRY, REGISTRY_VERSION } from "kzkt/registry/loader";
+import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,9 +12,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 /**
  * `kzkt solve` prints the solve's own numbers. Each design here is solved again
- * the way the app solves it, and every printed row is read back against that
- * answer: status, served and offered rps, and the error rate. The table's
- * layout is for people and may change; these numbers may not.
+ * the way the app solves it, and every row the command builds is read back
+ * against that answer: status, served and offered rps, and the error rate. Then
+ * each printed line is checked to carry its row. The table's layout is for
+ * people and may change; these numbers may not.
  */
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -28,11 +31,17 @@ const DESIGNS = [
   "docs/evidence/testbeds/product-audit/stress/tree-100.design.yaml",
 ];
 
-const solveCommand = (...paths: string[]) => {
+const CHECKOUT = join(ROOT, "kzkt/checkout.design.yaml");
+
+const solveCommand = (paths: readonly string[], isColour = false) => {
   const written: string[] = [];
-  const exitCode = run(["solve", ...paths], (text) => {
-    written.push(text);
-  });
+  const exitCode = run(
+    ["solve", ...paths],
+    (text) => {
+      written.push(text);
+    },
+    { isColour },
+  );
   return { exitCode, output: written.join("") };
 };
 
@@ -51,14 +60,31 @@ const asTheAppWould = (text: string) => {
   };
 };
 
-/** The cells of the row that names a node, split on the gaps between columns. */
-const rowFor = (output: string, nodeId: string): string[] => {
-  const line = output
-    .split("\n")
-    .find((each) => each.startsWith(`  ${nodeId} `) || each === `  ${nodeId}`);
-  if (line === undefined) throw new Error(`no row for ${nodeId}`);
-  return line.trim().split(/ {2,}/);
+/** The rows the command builds for a text, through its own read and solve. */
+const rowsFor = (text: string): NodeRow[] => {
+  const solved = solveSource(
+    { design: { designPath: "design.design.yaml" }, designText: text },
+    { components: COMPONENT_REGISTRY, rules: RULES },
+  );
+  if (solved.kind !== "solved") throw new Error(`did not solve: ${solved.reason}`);
+  return nodeRows({ path: "design.design.yaml", ...solved }, COMPONENT_REGISTRY);
 };
+
+const rowOf = (rows: readonly NodeRow[], id: string): NodeRow => {
+  const row = rows.find((each) => each.id === id);
+  if (row === undefined) throw new Error(`no row for ${id}`);
+  return row;
+};
+
+/** The printed line of a node: it starts with the node's id. */
+const lineOf = (output: string, id: string): string => {
+  const line = output.split("\n").find((each) => each.startsWith(`  ${id} `));
+  if (line === undefined) throw new Error(`no line for ${id}`);
+  return line;
+};
+
+/** A grouped whole number, or a power of ten, back into a number. */
+const asNumber = (printed: string): number => Number(printed.replaceAll(",", ""));
 
 const sandbox = { root: "" };
 afterEach(() => {
@@ -74,29 +100,36 @@ const planted = (name: string, text: string): string => {
   return path;
 };
 
-/** Every printed row, read back against the app's own solve of the same text. */
+/** Every row, read back against the app's own solve; every line, against its row. */
 const expectTheSolvesFigures = (output: string, text: string) => {
   const { design, solution } = asTheAppWould(text);
+  const rows = rowsFor(text);
   design.nodes.forEach((node) => {
     const state = solution.nodes[node.id];
     if (state === undefined) throw new Error(`the solve has no ${node.id}`);
-    const [, status, , served, offered, , , errors] = rowFor(output, node.id);
+    const row = rowOf(rows, node.id);
+    const [served = "", offered = served] = row.served.split(" of ");
 
-    expect(status).toBe(state.status);
+    expect(row.status).toBe(state.status);
     // Printed whole at 100 rps and above, to a tenth below.
     const precision = state.servedRps >= 100 ? 0.5 : 0.05;
-    expect(Math.abs(Number(served) - state.servedRps)).toBeLessThanOrEqual(precision);
-    expect(Math.abs(Number(offered) - state.offeredRps)).toBeLessThanOrEqual(precision);
-    expect(Math.abs(Number.parseFloat(errors ?? "") - state.errorRate * 100)).toBeLessThanOrEqual(
+    expect(Math.abs(asNumber(served) - state.servedRps)).toBeLessThanOrEqual(precision);
+    expect(Math.abs(asNumber(offered) - state.offeredRps)).toBeLessThanOrEqual(precision);
+    expect(Math.abs(Number.parseFloat(row.errors) - state.errorRate * 100)).toBeLessThanOrEqual(
       0.005,
     );
+
+    const line = lineOf(output, node.id);
+    [row.status, row.served, row.p50, row.p99, row.errors, row.inputs].forEach((cell) => {
+      expect(line).toContain(cell);
+    });
   });
 };
 
 describe("kzkt solve", () => {
   DESIGNS.forEach((path) => {
     it(`prints the solve's own figures for ${path}`, () => {
-      const { exitCode, output } = solveCommand(join(ROOT, path));
+      const { exitCode, output } = solveCommand([join(ROOT, path)]);
 
       expect(exitCode).toBe(OK);
       expectTheSolvesFigures(output, readFileSync(join(ROOT, path), "utf8"));
@@ -104,36 +137,39 @@ describe("kzkt solve", () => {
   });
 
   // Every node in the designs above is healthy at the traffic it declares.
-  it("prints the status of a node past its capacity", () => {
-    const text = readFileSync(join(ROOT, "kzkt/checkout.design.yaml"), "utf8").replace(
+  it("prints the status of a node past its capacity, and what it turned away", () => {
+    const text = readFileSync(CHECKOUT, "utf8").replace(
       "label: Receipt mailer\n    replicas: 3",
       "label: Receipt mailer\n    replicas: 1",
     );
-    const { output } = solveCommand(planted("checkout.design.yaml", text));
+    const { output } = solveCommand([planted("checkout.design.yaml", text)]);
+    const mailer = rowOf(rowsFor(text), "mailer");
 
-    expect(rowFor(output, "mailer")[1]).toBe("saturated");
+    expect(mailer.status).toBe("saturated");
+    expect(mailer.served).toMatch(/^\d+ of \d+$/);
+    expect(output).toContain("Busiest: mailer (Receipt mailer), at ");
     expectTheSolvesFigures(output, text);
   });
 
   it("says a solve did not settle before it prints any figure", () => {
-    const { exitCode, output } = solveCommand(
-      join(ROOT, "tests/fixtures/cli/unsettled-loop.design.yaml"),
-    );
+    const path = join(ROOT, "tests/fixtures/cli/unsettled-loop.design.yaml");
+    const { exitCode, output } = solveCommand([path]);
 
     expect(exitCode).toBe(OK);
     expect(output).toContain("NOT SETTLED (growing");
     expect(output).toContain("(solve.did-not-converge)");
-    expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("  Node "));
+    expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("rps served"));
+    expect(output).not.toContain("Busiest");
     // A status from an arbitrary round is not a verdict.
-    expect(rowFor(output, "client")[1]).toBe("—");
+    expect(rowOf(rowsFor(readFileSync(path, "utf8")), "client").status).toBe("—");
   });
 
   it("names a value the solve read differently from the design", () => {
-    const text = readFileSync(join(ROOT, "kzkt/checkout.design.yaml"), "utf8").replace(
+    const text = readFileSync(CHECKOUT, "utf8").replace(
       "      node: orders\n    mode: sync\n    fanout: 1\n",
       "      node: orders\n    mode: sync\n    fanout: 1\n    retry:\n      attempts: 1000000000000000000\n",
     );
-    const { output } = solveCommand(planted("checkout.design.yaml", text));
+    const { output } = solveCommand([planted("checkout.design.yaml", text)]);
 
     expect(output).toContain(
       "Attempts on edge-orders is 1000000000000000000, and the solve used 50",
@@ -141,24 +177,40 @@ describe("kzkt solve", () => {
   });
 
   it("counts a stated setting and a measured one apart from the defaults", () => {
-    const text = readFileSync(join(ROOT, "kzkt/checkout.design.yaml"), "utf8").replace(
+    const text = readFileSync(CHECKOUT, "utf8").replace(
       "    label: Order ledger\n    replicas: 2\n",
       "    label: Order ledger\n    replicas: 2\n    params:\n      rpsPerReplica: 900\n      serviceTimeP50Ms: 14\n    provenance:\n      serviceTimeP50Ms:\n        source: measured\n",
     );
-    const { output } = solveCommand(planted("checkout.design.yaml", text));
-    const inputs = rowFor(output, "ledger").at(-1);
 
-    expect(inputs).toMatch(/^1 measured, 1 stated, \d+ default$/);
+    expect(rowOf(rowsFor(text), "ledger").inputs).toMatch(/^1 measured, 1 stated, \d+ default$/);
+  });
+
+  it("lists nodes in the order traffic meets them", () => {
+    const ids = rowsFor(readFileSync(CHECKOUT, "utf8")).map((row) => row.id);
+
+    expect(ids[0]).toBe("client");
+    expect(ids.indexOf("edge")).toBeLessThan(ids.indexOf("orders"));
+    expect(ids.indexOf("notify")).toBeLessThan(ids.indexOf("mailer"));
+  });
+
+  it("paints for a terminal without moving a column", () => {
+    const plain = solveCommand([CHECKOUT]).output;
+    const painted = solveCommand([CHECKOUT], true).output;
+
+    expect(plain).not.toContain("\u001b[");
+    expect(painted).toContain("\u001b[32mhealthy\u001b[0m");
+    // eslint-disable-next-line no-control-regex -- the escape code is what is under test
+    expect(painted.replaceAll(/\u001b\[\d+m/g, "")).toBe(plain);
   });
 
   it("exits 1 for a file that does not read, and still solves the rest", () => {
-    const { exitCode, output } = solveCommand(
+    const { exitCode, output } = solveCommand([
       join(ROOT, "tests/format/golden/maximal.design.yaml"),
-      join(ROOT, "kzkt/checkout.design.yaml"),
-    );
+      CHECKOUT,
+    ]);
 
     expect(exitCode).toBe(FOUND);
     expect(output).toContain("maximal.design.yaml — not solved:");
-    expect(output).toContain("checkout.design.yaml — The checkout that retries itself down");
+    expect(output).toContain("The checkout that retries itself down");
   });
 });
