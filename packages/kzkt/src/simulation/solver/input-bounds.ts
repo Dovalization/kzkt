@@ -27,7 +27,7 @@ const UNBOUNDED: NumericBounds = { min: -Infinity, max: Infinity, isWhole: false
 const NON_NEGATIVE: NumericBounds = { min: 0, max: Infinity, isWhole: false };
 const FRACTION: NumericBounds = { min: 0, max: 1, isWhole: false };
 
-const boundNumber = (
+const clampNumber = (
   value: number,
   bounds: NumericBounds,
   fallback: number | undefined,
@@ -92,13 +92,13 @@ const threadPoolBounds = (components: ReadonlyMap<string, ComponentDefinition>):
   return { min: -Infinity, max: widest, isWhole: false };
 };
 
-const boundNode = (
+const clampNode = (
   node: NodeInstance,
   component: ComponentDefinition | undefined,
   threadPool: NumericBounds,
   record: (field: string) => Note,
 ): NodeInstance => {
-  const replicas = boundNumber(node.replicas, NON_NEGATIVE, 1, record("Replicas")) ?? 1;
+  const replicas = clampNumber(node.replicas, NON_NEGATIVE, 1, record("Replicas")) ?? 1;
 
   const params =
     node.params === undefined
@@ -109,7 +109,7 @@ const boundNode = (
               if (typeof value !== "number") return [[key, value]];
               const spec = component?.params.find((candidate) => candidate.key === key);
               const bounds = spec?.affects?.includes("concurrency") ? threadPool : UNBOUNDED;
-              const used = boundNumber(value, bounds, undefined, record(spec?.label ?? key));
+              const used = clampNumber(value, bounds, undefined, record(spec?.label ?? key));
               return used === undefined ? [] : [[key, used]];
             },
           ),
@@ -118,11 +118,11 @@ const boundNode = (
   const maxReplicas =
     node.autoscale === undefined
       ? undefined
-      : boundNumber(node.autoscale.maxReplicas, UNBOUNDED, undefined, record("Max replicas"));
+      : clampNumber(node.autoscale.maxReplicas, UNBOUNDED, undefined, record("Max replicas"));
   const targetUtilisation =
     node.autoscale?.targetUtilisation === undefined
       ? undefined
-      : boundNumber(
+      : clampNumber(
           node.autoscale.targetUtilisation,
           UNBOUNDED,
           undefined,
@@ -142,16 +142,16 @@ const boundNode = (
   );
 };
 
-const boundRetry = (policy: RetryPolicy, record: (field: string) => Note): RetryPolicy => {
-  const attempts = boundNumber(policy.attempts, EDGE_BOUNDS.attempts, 1, record("Attempts")) ?? 1;
+const clampRetry = (policy: RetryPolicy, record: (field: string) => Note): RetryPolicy => {
+  const attempts = clampNumber(policy.attempts, EDGE_BOUNDS.attempts, 1, record("Attempts")) ?? 1;
   const budget =
     policy.budget === undefined
       ? undefined
-      : boundNumber(policy.budget, UNBOUNDED, undefined, record("Retry budget"));
+      : clampNumber(policy.budget, UNBOUNDED, undefined, record("Retry budget"));
   return withOptional({ ...policy, attempts }, "budget", budget);
 };
 
-const boundCircuitBreaker = (
+const clampCircuitBreaker = (
   breaker: NonNullable<Edge["circuitBreaker"]>,
   record: (field: string) => Note,
 ): NonNullable<Edge["circuitBreaker"]> => {
@@ -165,39 +165,39 @@ const boundCircuitBreaker = (
   return fields.reduce((bounded, [key, label, bounds]) => {
     const value = breaker[key];
     if (value === undefined) return bounded;
-    return withOptional(bounded, key, boundNumber(value, bounds, undefined, record(label)));
+    return withOptional(bounded, key, clampNumber(value, bounds, undefined, record(label)));
   }, breaker);
 };
 
-const boundEdge = (edge: Edge, record: (field: string) => Note): Edge => {
+const clampEdge = (edge: Edge, record: (field: string) => Note): Edge => {
   const fanout =
     mapBySegment(edge.fanout, isUniformNumber, (value) =>
-      boundNumber(value, EDGE_BOUNDS.fanout, 1, record("Fan-out")),
+      clampNumber(value, EDGE_BOUNDS.fanout, 1, record("Fan-out")),
     ) ?? 1;
   const share =
     edge.share === undefined
       ? undefined
       : mapBySegment(edge.share, isUniformNumber, (value) =>
-          boundNumber(value, NON_NEGATIVE, undefined, record("Share")),
+          clampNumber(value, NON_NEGATIVE, undefined, record("Share")),
         );
   const networkMs =
     edge.networkMs === undefined
       ? undefined
-      : boundNumber(edge.networkMs, NON_NEGATIVE, undefined, record("Network"));
+      : clampNumber(edge.networkMs, NON_NEGATIVE, undefined, record("Network"));
   const timeoutMs =
     edge.timeoutMs === undefined
       ? undefined
       : mapBySegment(edge.timeoutMs, isUniformNumber, (value) =>
-          boundNumber(value, UNBOUNDED, undefined, record("Timeout")),
+          clampNumber(value, UNBOUNDED, undefined, record("Timeout")),
         );
   const retry =
     edge.retry === undefined
       ? undefined
-      : mapBySegment(edge.retry, isUniformRetry, (policy) => boundRetry(policy, record));
+      : mapBySegment(edge.retry, isUniformRetry, (policy) => clampRetry(policy, record));
   const circuitBreaker =
     edge.circuitBreaker === undefined
       ? undefined
-      : boundCircuitBreaker(edge.circuitBreaker, record);
+      : clampCircuitBreaker(edge.circuitBreaker, record);
 
   const withShare = withOptional({ ...edge, fanout }, "share", share);
   const withNetwork = withOptional(withShare, "networkMs", networkMs);
@@ -206,14 +206,14 @@ const boundEdge = (edge: Edge, record: (field: string) => Note): Edge => {
   return withOptional(withRetry, "circuitBreaker", circuitBreaker);
 };
 
-const boundWorkload = (workload: WorkloadInput, record: (field: string) => Note): WorkloadInput => {
-  const rps = boundNumber(workload.rps, UNBOUNDED, 0, record("Traffic (rps)")) ?? 0;
+const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note): WorkloadInput => {
+  const rps = clampNumber(workload.rps, UNBOUNDED, 0, record("Traffic (rps)")) ?? 0;
   const segments = workload.segments.map((segment) => {
     const rate =
       "share" in segment.rate
         ? {
             share:
-              boundNumber(
+              clampNumber(
                 segment.rate.share,
                 UNBOUNDED,
                 0,
@@ -222,7 +222,7 @@ const boundWorkload = (workload: WorkloadInput, record: (field: string) => Note)
           }
         : {
             rps:
-              boundNumber(segment.rate.rps, UNBOUNDED, 0, record(`Segment ${segment.id} rps`)) ?? 0,
+              clampNumber(segment.rate.rps, UNBOUNDED, 0, record(`Segment ${segment.id} rps`)) ?? 0,
           };
     return { ...segment, rate };
   });
@@ -234,7 +234,7 @@ const boundWorkload = (workload: WorkloadInput, record: (field: string) => Note)
  * to its default, and a value outside the range the solve reads is held to the nearest end of it.
  * Each such value is listed, and the input comes back unchanged when there is none.
  */
-export const boundSolveInput = (
+export const clampSolveInput = (
   input: SolveInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): { input: SolveInput; boundedValues: BoundedValue[] } => {
@@ -248,7 +248,7 @@ export const boundSolveInput = (
 
   const threadPool = threadPoolBounds(components);
   const nodes = input.design.nodes.map((node) =>
-    boundNode(
+    clampNode(
       node,
       components.get(node.component),
       threadPool,
@@ -256,9 +256,9 @@ export const boundSolveInput = (
     ),
   );
   const edges = input.design.edges.map((edge) =>
-    boundEdge(edge, recorder({ kind: "edge", id: edge.id })),
+    clampEdge(edge, recorder({ kind: "edge", id: edge.id })),
   );
-  const workload = boundWorkload(input.workload, recorder(undefined));
+  const workload = clampWorkload(input.workload, recorder(undefined));
 
   if (boundedValues.length === 0) return { input, boundedValues };
 

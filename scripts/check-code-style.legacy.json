@@ -812,13 +812,6 @@
       "straddledFloors": 1
     },
     "packages/kzkt/src/simulation/solver/input-bounds.ts": {
-      "boundCircuitBreaker": 1,
-      "boundEdge": 1,
-      "boundNode": 1,
-      "boundNumber": 1,
-      "boundRetry": 1,
-      "boundSolveInput": 1,
-      "boundWorkload": 1,
       "recorder": 1,
       "threadPoolBounds": 1
     },

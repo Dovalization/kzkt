@@ -10,7 +10,7 @@ import {
 } from "./design-index";
 import { edgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
-import { type BoundedValue, boundSolveInput } from "./input-bounds";
+import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
 import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
@@ -55,7 +55,7 @@ export function solve(
   declaredInput: SolveInput,
   { components, from = "calm" }: SolveOptions,
 ): SolveResult {
-  const { input, boundedValues } = boundSolveInput(declaredInput, components);
+  const { input, boundedValues } = clampSolveInput(declaredInput, components);
   const declaredIndex = buildDesignIndex(
     input.design,
     components,
