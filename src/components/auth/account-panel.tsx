@@ -1,7 +1,5 @@
-import { signInWithGitHub } from "@/app/actions";
 import { AccountMenu } from "@/components/auth/account-menu";
-import { Button } from "@/components/ui/button";
-import { GitProviderMark } from "@/components/ui/git-provider-mark";
+import { SignInButton } from "@/components/auth/sign-in-button";
 import { currentUser } from "@/shared/infra/auth";
 
 /**
@@ -11,23 +9,12 @@ import { currentUser } from "@/shared/infra/auth";
  * crosses to the client except what is rendered. It is passed *into* the
  * workspace as a prop rather than imported by it, because the workspace is a
  * Client Component and a client module cannot import a server one.
- *
- * Only reachable from an exempt route now (`/scenarios*`) — everywhere else,
- * `proxy.ts` has already redirected an unauthenticated visitor to `/sign-in`
- * before this could render its signed-out branch at all.
  */
 export async function AccountPanel() {
   const user = await currentUser();
 
   if (!user) {
-    return (
-      <form action={signInWithGitHub.bind(null, "/")}>
-        <Button type="submit" size="sm" variant="outline">
-          <GitProviderMark gitProvider="github" data-icon="inline-start" />
-          Sign in with GitHub
-        </Button>
-      </form>
-    );
+    return <SignInButton />;
   }
 
   // `?? null` at every position rather than passing the values through:

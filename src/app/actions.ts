@@ -2,9 +2,16 @@
 
 import { auth, signIn, signOut, unstable_update } from "@/shared/infra/auth";
 import { DeveloperEmail } from "@/shared/infra/dev-sign-in";
+import { LocalPath } from "@/shared/utils/local-path";
 import { fail, succeed } from "@/shared/utils/result";
 
 import type { Result } from "@/shared/utils/result";
+
+/** Where the client asked to land, if it is on this site, and otherwise the start page. */
+const toLocalPath = (redirectTo: string): string => {
+  const parsed = LocalPath.safeParse(redirectTo);
+  return parsed.success ? parsed.data : "/";
+};
 
 /**
  * Auth mutations, as Server Actions rather than fetches to a Route Handler.
@@ -15,7 +22,7 @@ import type { Result } from "@/shared/utils/result";
  * ever describes a failure.
  */
 export async function signInWithGitHub(redirectTo = "/"): Promise<void> {
-  await signIn("github", { redirectTo });
+  await signIn("github", { redirectTo: toLocalPath(redirectTo) });
 }
 
 /**
@@ -25,7 +32,7 @@ export async function signInWithGitHub(redirectTo = "/"): Promise<void> {
  * and the page renders no button, so this is unreachable rather than refusing.
  */
 export async function signInWithSso(redirectTo = "/"): Promise<void> {
-  await signIn("sso", { redirectTo });
+  await signIn("sso", { redirectTo: toLocalPath(redirectTo) });
 }
 
 export async function signOutOfAccount(): Promise<void> {

@@ -10,6 +10,7 @@ import { toGitProviderClient } from "@/git-provider/config";
 import { devSignInEnabled } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
 import { toSsoConfig } from "@/shared/infra/sso";
+import { LocalPath } from "@/shared/utils/local-path";
 
 import type { Metadata } from "next";
 
@@ -17,20 +18,8 @@ export const metadata: Metadata = {
   title: "Sign in",
 };
 
-/**
- * A relative path only — `//evil.com` and `https://evil.com` both fail this,
- * which is the point: `callbackUrl` reaches `signIn`'s `redirectTo` below, and
- * an absolute or protocol-relative value there is an open redirect through
- * our own sign-in flow. Malformed or malicious values fall back to `/` rather
- * than failing the page — nothing here trusts this URL, it only chooses where
- * to land.
- */
-const SignInSearchParams = z.object({
-  callbackUrl: z
-    .string()
-    .refine((value) => value.startsWith("/") && !value.startsWith("//"))
-    .optional(),
-});
+/** A value that is not a path on this site falls back to `/` rather than failing the page. */
+const SignInSearchParams = z.object({ callbackUrl: LocalPath.optional() });
 
 interface SignInPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
