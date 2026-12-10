@@ -26,7 +26,23 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * that has none — every solve needs a workload, so the provider supplies a
  * default rather than treating this as an empty traffic model.
  */
-export interface OpenDesign {
+export type OpenDesign = OpenDesignDocument & DesignHome;
+
+/**
+ * Where a design is kept, which also says where its edits go. A repository and the tab are never
+ * both a design's home.
+ */
+type DesignHome =
+  | { repository?: RepositoryHome | undefined; unsaved?: undefined }
+  | { unsaved: UnsavedHome; repository?: undefined };
+
+/** A visitor's design, kept in this tab until they sign in (ADR-046). */
+export interface UnsavedHome {
+  /** The last segment of its address, and its key in the tab. */
+  name: string;
+}
+
+interface OpenDesignDocument {
   id: string;
   design: Design;
   workload?: WorkloadInput | undefined;
@@ -39,16 +55,6 @@ export interface OpenDesign {
    * every dispatch; the panel pages the rest from the server.
    */
   history?: DesignHistorySeed | undefined;
-  /**
-   * Where this design lives, when it lives in a repository rather than in
-   * Postgres.
-   *
-   * Its presence is what switches the sink: a design with one commits, a design
-   * without one saves a row. **Never both** — invariant 12's interim clause
-   * says a design has exactly one home at a time, and this field is where that
-   * is true or false rather than a rule somebody remembers.
-   */
-  repository?: RepositoryHome | undefined;
 }
 
 /**
@@ -217,6 +223,14 @@ export const sceneHref = {
    */
   designs: () => "/designs",
   designImport: () => "/designs/import",
+  /** Makes a design, blank or from a starter, and replaces itself with the design's address. */
+  newDesign: (starterId?: string) =>
+    starterId === undefined
+      ? "/designs/new"
+      : `/designs/new?starter=${encodeURIComponent(starterId)}`,
+  /** The designs this tab keeps for a visitor (ADR-046). */
+  unsavedDesigns: () => "/designs/unsaved",
+  unsavedDesign: (name: string) => `/designs/unsaved/${encodeURIComponent(name)}`,
   /**
    * Repositories on one server.
    *
