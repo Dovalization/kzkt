@@ -464,6 +464,7 @@ src/                                               ← the app
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
   design/        store.ts reconcile.ts             ← impure: zustand — the document's client state
+                 storage/     unsaved               ← impure: a visitor's designs in the tab's sessionStorage
   simulation/    cache.ts                          ← impure: memoises solves
   git-provider/  the port — identity config port repository rate-limit
                  install provenance starter design-path commit-message
