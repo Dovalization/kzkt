@@ -232,6 +232,13 @@ const pick = <T>(words: readonly T[], random: () => number): T => {
 const drawPair = (random: () => number): string =>
   `${pick(ADJECTIVES, random)}-${pick(NOUNS, random)}`;
 
+/** `base` if it is free, and otherwise the first of `base-2`, `base-3` and on that is. */
+export const freeName = (base: string, isTaken: (name: string) => boolean): string => {
+  if (!isTaken(base)) return base;
+  const numbered = Array.from({ length: 1000 }, (_, index) => `${base}-${index + 2}`);
+  return numbered.find((name) => !isTaken(name)) ?? `${base}-${numbered.length + 2}`;
+};
+
 /** A name that `isTaken` refuses is drawn again, and after {@link DRAWS} draws it takes a number. */
 export const drawDesignName = (
   random: () => number,
@@ -239,11 +246,7 @@ export const drawDesignName = (
 ): string => {
   const draws = Array.from({ length: DRAWS }, () => drawPair(random));
   const free = draws.find((name) => !isTaken(name));
-  if (free !== undefined) return free;
-
-  const last = draws.at(-1) ?? drawPair(random);
-  const suffixes = Array.from({ length: 1000 }, (_, index) => `${last}-${index + 2}`);
-  return suffixes.find((name) => !isTaken(name)) ?? `${last}-${Math.floor(random() * 1e9)}`;
+  return free ?? freeName(draws.at(-1) ?? drawPair(random), isTaken);
 };
 
 /** "frosty-mitten" is titled "Frosty mitten", and "frosty-mitten-2" "Frosty mitten 2". */

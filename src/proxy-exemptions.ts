@@ -27,7 +27,12 @@
  * as exempting everything, and only work by the accident that nothing starts
  * `"//"`.
  */
-const PUBLIC_PATHS = new Set(["/", "/opengraph-image.jpg"]);
+const PUBLIC_PATHS = new Set(["/", "/opengraph-image.jpg", "/designs/new", "/designs/unsaved"]);
+
+/** What a visitor's design may be called: the words of its name, joined by single hyphens. */
+export const UNSAVED_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+const UNSAVED_DESIGN_PREFIX = "/designs/unsaved/";
 
 const EXEMPT_PREFIXES = ["/sign-in"];
 
@@ -43,10 +48,11 @@ const PLAYGROUND = /^\/playground(?:\/(?!\.{1,2}$)[^/]+)?$/;
  * throws if the real auth env vars aren't set, which would couple a
  * string-matching test to whatever happens to be in the local `.env`.
  *
- * Four: the menu at `/`, the picture a link preview shows, `/sign-in` so the
- * gate's own redirect has somewhere to land, and `/playground`, the board that keeps
- * nothing (ADR-042). It narrows the rule below rather than breaking it: nothing
- * a visitor does there is stored, so no work survives without an account.
+ * The menu at `/`, the picture a link preview shows, `/sign-in` so the gate's own
+ * redirect has somewhere to land, `/playground`, the board that keeps nothing
+ * (ADR-042), and a visitor's design: `/designs/new`, `/designs/unsaved` and one
+ * name below it (ADR-046). The tab keeps that design until it closes, so no work
+ * outlives the tab without an account.
  *
  * `/scenarios` was a third, and it went in Phase 26 — a scenario preview was
  * meant to run stateless and unauthenticated by design (Phase 9
@@ -55,8 +61,13 @@ const PLAYGROUND = /^\/playground(?:\/(?!\.{1,2}$)[^/]+)?$/;
  * "Reopened once, on the record", has the argument.
  */
 export function isExemptRoute(pathname: string): boolean {
+  const isUnsavedDesign =
+    pathname.startsWith(UNSAVED_DESIGN_PREFIX) &&
+    UNSAVED_NAME.test(pathname.slice(UNSAVED_DESIGN_PREFIX.length));
+
   return (
     PUBLIC_PATHS.has(pathname) ||
+    isUnsavedDesign ||
     PLAYGROUND.test(pathname) ||
     EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );

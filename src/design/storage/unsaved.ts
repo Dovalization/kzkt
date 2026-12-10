@@ -49,8 +49,11 @@ const parseJson = (text: string): { parsed: true; value: unknown } | { parsed: f
   }
 };
 
-const readText = (storage: Storage, name: string): UnsavedRead | { kind: "text"; text: string } => {
-  const stored = storage.getItem(keyOf(name));
+/** What the tab holds for a design, unparsed: a stable value for `useSyncExternalStore`. */
+export const readUnsavedSnapshot = (storage: Storage, name: string): string | null =>
+  storage.getItem(keyOf(name));
+
+const readText = (stored: string | null): UnsavedRead | { kind: "text"; text: string } => {
   if (stored === null) return { kind: "missing" };
 
   const json = parseJson(stored);
@@ -60,8 +63,8 @@ const readText = (storage: Storage, name: string): UnsavedRead | { kind: "text";
   return { kind: "text", text: record.data.text };
 };
 
-export const readUnsavedDesign = (storage: Storage, name: string): UnsavedRead => {
-  const read = readText(storage, name);
+export const parseUnsavedSnapshot = (stored: string | null): UnsavedRead => {
+  const read = readText(stored);
   if (read.kind !== "text") return read;
 
   try {
@@ -75,6 +78,9 @@ export const readUnsavedDesign = (storage: Storage, name: string): UnsavedRead =
     return { kind: "unreadable", reason };
   }
 };
+
+export const readUnsavedDesign = (storage: Storage, name: string): UnsavedRead =>
+  parseUnsavedSnapshot(readUnsavedSnapshot(storage, name));
 
 const QUOTA_MESSAGE = "This tab has no room left to keep the design. Download it to keep a copy.";
 const REFUSED_MESSAGE =

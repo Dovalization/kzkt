@@ -37,6 +37,34 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute("/playground/..")).toBe(false);
   });
 
+  it.each([
+    "/designs/new",
+    "/designs/unsaved",
+    "/designs/unsaved/brave-otter",
+    "/designs/unsaved/a1-b2-3",
+  ])("exempts %s, where a visitor's design starts and is kept in the tab (ADR-046)", (path) => {
+    expect(isExemptRoute(path)).toBe(true);
+  });
+
+  it.each([
+    "/designs",
+    "/designs/local/x/y",
+    "/designs/import",
+    "/designs/new/x",
+    "/designs/newx",
+    "/designs/unsaved/",
+    "/designs/unsaved/a/b",
+    "/designs/unsaved/..",
+    "/designs/unsaved/Brave",
+    "/designs/unsaved/-brave",
+    "/designs/unsaved/brave--otter",
+    "/designs/unsavedx",
+    "/scenarios",
+    "/connections",
+  ])("still sends %s to sign-in", (path) => {
+    expect(isExemptRoute(path)).toBe(false);
+  });
+
   it("does not exempt anything the app actually does", () => {
     // Including scenarios, which ran unauthenticated by design until Phase 26
     // reversed it — see `ROADMAP.md`, "Reopened once, on the record".
