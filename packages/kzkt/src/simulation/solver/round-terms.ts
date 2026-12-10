@@ -2,7 +2,7 @@ import { ratesAt, totalRateAt } from "./by-segment";
 import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
 import { combineFailures } from "./edge";
 import { computeShallowBuffer } from "./finite-queue";
-import { knownCongestion, scaledReplicas } from "./node";
+import { knownStretchRatio, scaledReplicas } from "./node";
 
 import type { DesignIndexEntry } from "./design-index";
 import type { RoundWalk } from "./walk";
@@ -20,7 +20,7 @@ import type { RoundWalk } from "./walk";
  */
 export interface NodeRoundTerms {
   entry: DesignIndexEntry | undefined;
-  congestion: number;
+  stretchRatio: number;
   drainMs: number;
   /** The drain time of each place above the servers of a node with a shallow buffer: its threads and its queue. */
   bufferDrainMs: number;
@@ -97,9 +97,9 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
   // and every component here holds 15 to 200 requests at once, so its p99
   // error on the same simulations ran **+96% to +1920%** — a factor of ten at
   // ρ = 0.9 on an app server. scope-queueing-discipline
-  const congestion = entry
-    ? knownCongestion(
-        entry.congestionByUtilisation,
+  const stretchRatio = entry
+    ? knownStretchRatio(
+        entry.stretchRatioByUtilisation,
         entry.resolved,
         utilisation,
         entry.hasMeasuredServiceTime,
@@ -155,7 +155,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
   /*
    * A full queue is STATED here rather than left to emerge, and it has to be.
    *
-   * This was `min(service × congestion, service + drainMs)`, which reached the
+   * This was `min(service × stretchRatio, service + drainMs)`, which reached the
    * drain time only because `1 / (1 − ρ)` ran away to 66× and the `min` then
    * had to pick the queue. A parallel server's congestion does not run away —
    * 36 servers at the shed threshold inflate by 1.12 — so the same `min` picked
@@ -163,7 +163,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
    * two milliseconds above its unloaded p99, while it shed seven requests in
    * ten. The old expression was carrying a claim it could no longer make.
    *
-   * `congestion` cannot say a queue is full, and not by oversight: it runs on
+   * `stretchRatio` cannot say a queue is full, and not by oversight: it runs on
    * the SERVED rate, which `shedAbove` holds below one by construction, so a
    * node at any overload reports the utilisation of the traffic it let in.
    *
@@ -192,7 +192,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
 
   const terms: NodeRoundTerms = {
     entry,
-    congestion,
+    stretchRatio,
     drainMs,
     bufferDrainMs,
     isFull: isQueueFull || ceiling !== undefined,

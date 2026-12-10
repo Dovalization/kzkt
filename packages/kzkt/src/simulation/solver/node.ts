@@ -755,14 +755,14 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
  */
 export const nodeLatencyMs = (
   serviceMs: number,
-  congestion: number,
+  stretchRatio: number,
   drainMs: number,
   isFull: boolean,
   poolWait = 0,
 ): number =>
   isFull && Number.isFinite(drainMs)
     ? serviceMs + drainMs + poolWait
-    : Math.min(serviceMs * congestion, serviceMs + drainMs);
+    : Math.min(serviceMs * stretchRatio, serviceMs + drainMs);
 
 /**
  * How much of a component's service time is spent on the resource that queues.
@@ -806,7 +806,7 @@ export const computeContendedShareOfMean = (capacity: ResolvedCapacity): number 
  * things measured separately: how wide the queue is, how variable the service
  * is, and how much of the latency is on the queue at all.
  *
- *     congestion = 1 + contendedShare × (parallelQueueingFactor(…) − 1)
+ *     stretchRatio = 1 + contendedShare × (parallelQueueingFactor(…) − 1)
  *
  * The damping is what makes the Redis case expressible, and it is exact rather
  * than a fudge: congestion inflates the contended part and leaves the rest
@@ -820,7 +820,7 @@ export const computeContendedShareOfMean = (capacity: ResolvedCapacity): number 
  * chain from here back to the model this replaces is three reductions, each
  * pinned by a test.
  */
-export const nodeCongestion = (
+export const nodeStretchRatio = (
   capacity: ResolvedCapacity,
   utilisation: number,
   isMeasured: boolean,
@@ -837,7 +837,7 @@ export const nodeCongestion = (
 };
 
 /**
- * `nodeCongestion`, worked out once for each utilisation a solve asks about.
+ * `nodeStretchRatio`, worked out once for each utilisation a solve asks about.
  *
  * One solve asks for a node's congestion in each walk and in each trial of a
  * ceiling search, and the Erlang recursion behind it runs once for each server.
@@ -845,7 +845,7 @@ export const nodeCongestion = (
  * node under a ceiling serves the same rate in each trial. `known` is that
  * node's answers, kept by the index of one solve.
  */
-export const knownCongestion = (
+export const knownStretchRatio = (
   known: Map<number, number>,
   capacity: ResolvedCapacity,
   utilisation: number,
@@ -855,9 +855,9 @@ export const knownCongestion = (
   const cached = known.get(loaded);
   if (cached !== undefined) return cached;
 
-  const congestion = nodeCongestion(capacity, loaded, isMeasured);
-  known.set(loaded, congestion);
-  return congestion;
+  const stretchRatio = nodeStretchRatio(capacity, loaded, isMeasured);
+  known.set(loaded, stretchRatio);
+  return stretchRatio;
 };
 
 /** `Cs² = 1`: what a queueing formula assumes when nobody has measured. */

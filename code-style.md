@@ -303,7 +303,7 @@ Enforcement: Test/script-enforced, `CS015`.
 
 ```ts
 // Two latencies behind one flag: one for a full node, one for a node that is not full.
-nodeLatencyMs(serviceMs, congestion, drainMs, isFull, poolWait);
+nodeLatencyMs(serviceMs, stretchRatio, drainMs, isFull, poolWait);
 ```
 
 Each caller knows which latency it wants, so it calls that function by its name. A boolean that is data, as `isMeasured` is on a record, or that a function only passes on, is not a flag.

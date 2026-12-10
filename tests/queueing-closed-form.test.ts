@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import {
   hasMeasuredServiceTime,
-  nodeCongestion,
+  nodeStretchRatio,
   parallelQueueingFactor,
   resolveCapacity,
   serviceTimeVariability,
@@ -405,7 +405,7 @@ describe("the share of service time that actually queues", () => {
     /*
      * `parallelServers` absent resolves to `rpsPerReplica ×` the mean service
      * time — the count held at saturation — so the contended share is 1 and
-     * `nodeCongestion` reduces to `parallelQueueingFactor`. Every component
+     * `nodeStretchRatio` reduces to `parallelQueueingFactor`. Every component
      * that declares no count takes this path and must be untouched by the
      * carve-out.
      */
@@ -419,7 +419,7 @@ describe("the share of service time that actually queues", () => {
         serviceTimeVariability(capacity.serviceTimeMs, false),
       );
 
-      expect(nodeCongestion(capacity, 0.9, false)).toBeCloseTo(direct, 10);
+      expect(nodeStretchRatio(capacity, 0.9, false)).toBeCloseTo(direct, 10);
     });
   });
 
@@ -433,7 +433,7 @@ describe("the share of service time that actually queues", () => {
      * own: treating the whole millisecond as single-server says 10×, treating
      * it as 50-way parallel says it never queues.
      */
-    const redis = nodeCongestion(capacityOf("cache.redis"), 0.9, false);
+    const redis = nodeStretchRatio(capacityOf("cache.redis"), 0.9, false);
 
     expect(redis).toBeCloseTo(1.18, 2);
     expect(redis).toBeGreaterThan(parallelQueueingFactor(50, 0.9, 1));
@@ -441,8 +441,8 @@ describe("the share of service time that actually queues", () => {
   });
 
   it("moves the key-value store with the cache, because it is the same engine", () => {
-    expect(nodeCongestion(capacityOf("storage.keyvalue"), 0.9, false)).toBeCloseTo(
-      nodeCongestion(capacityOf("cache.redis"), 0.9, false),
+    expect(nodeStretchRatio(capacityOf("storage.keyvalue"), 0.9, false)).toBeCloseTo(
+      nodeStretchRatio(capacityOf("cache.redis"), 0.9, false),
       10,
     );
   });
@@ -471,8 +471,8 @@ describe("the share of service time that actually queues", () => {
     );
 
     // 0.1 in flight against 1 declared server: the share is 10 before clamping.
-    expect(nodeCongestion(undercut, 0.9, false)).toBeCloseTo(singleServer, 10);
-    expect(nodeCongestion(undercut, 0.9, false)).toBeLessThanOrEqual(singleServer);
+    expect(nodeStretchRatio(undercut, 0.9, false)).toBeCloseTo(singleServer, 10);
+    expect(nodeStretchRatio(undercut, 0.9, false)).toBeLessThanOrEqual(singleServer);
   });
 
   it("matches a queue that ran, with the uncontended part added back", () => {
@@ -480,7 +480,7 @@ describe("the share of service time that actually queues", () => {
      * The composition checked against a simulation rather than against its own
      * algebra. A 500ms request of which 10ms is served by one thread and 490ms
      * is a delay that queues behind nothing: simulate the 10ms, add the 490
-     * back, and the total inflation must be what `nodeCongestion` predicts for
+     * back, and the total inflation must be what `nodeStretchRatio` predicts for
      * the same 2% share.
      *
      * Adding the fixed part afterwards is exact rather than an approximation —
@@ -506,6 +506,6 @@ describe("the share of service time that actually queues", () => {
       parallelServers: 1,
     };
 
-    expect(Math.abs(nodeCongestion(capacity, 0.9, false) / composite - 1)).toBeLessThan(0.12);
+    expect(Math.abs(nodeStretchRatio(capacity, 0.9, false) / composite - 1)).toBeLessThan(0.12);
   });
 });

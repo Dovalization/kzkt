@@ -311,7 +311,7 @@ flat from 1× to 4× (`scope-queueing-discipline.md` §8).
     waitRatio  = ErlangC(c, cρ) / (c × (1 − ρ))
 
 Kingman in the Allen–Cunneen form: the exact M/M/c wait, scaled by the variability of
-arrivals and service. `node.ts` `parallelQueueingFactor`, `nodeCongestion`.
+arrivals and service. `node.ts` `parallelQueueingFactor`, `nodeStretchRatio`.
 
 | Term             | Value                                                                                       | Reason                                                                                                                                                                                                                                                                                                               |
 | ---------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

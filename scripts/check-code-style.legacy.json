@@ -97,7 +97,6 @@
       "attempts": 1
     },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
-      "congestionByUtilisation": 1,
       "segment": 2,
       "servedAt": 1,
       "servedFraction": 1,
@@ -187,12 +186,9 @@
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "concurrency": 1,
-      "congestion": 2,
       "hitRate": 1,
       "holdMs": 1,
       "keySkew": 1,
-      "knownCongestion": 1,
-      "nodeCongestion": 1,
       "nodeLatencyMs": 1,
       "oneShardCeiling": 1,
       "queueDepth": 1,
@@ -230,7 +226,6 @@
     },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
       "chargedServed": 1,
-      "congestion": 2,
       "nodeRoundTerms": 1,
       "NodeRoundTerms": 1,
       "round": 1,
@@ -394,7 +389,6 @@
       "rpsPerReplica": 1
     },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
-      "congestion": 1,
       "shedRate": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {

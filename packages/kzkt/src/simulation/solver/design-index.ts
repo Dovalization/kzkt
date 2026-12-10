@@ -48,7 +48,7 @@ export interface DesignIndexEntry {
    */
   hasMeasuredServiceTime: boolean;
   /** The congestion of this node at each utilisation the solve has asked about. */
-  congestionByUtilisation: Map<number, number>;
+  stretchRatioByUtilisation: Map<number, number>;
 }
 
 /** Retried waits by edge and segment, then by the target's p50, its p99, and the failure rate. */
@@ -188,7 +188,7 @@ export function buildDesignIndex(
           resolved,
           capacity,
           hasMeasuredServiceTime: hasMeasuredServiceTime(node, component),
-          congestionByUtilisation: new Map<number, number>(),
+          stretchRatioByUtilisation: new Map<number, number>(),
         },
       ];
     }),

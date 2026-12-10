@@ -368,7 +368,7 @@ export const computeHoldingTime = (
     const own = (serviceMs: number): number =>
       terms.isFull
         ? serviceMs
-        : nodeLatencyMs(serviceMs, terms.congestion, terms.bufferDrainMs, false);
+        : nodeLatencyMs(serviceMs, terms.stretchRatio, terms.bufferDrainMs, false);
     const { downstreamMs, downstreamP50Ms, slowest } = walkDownstream(
       round,
       nodeId,
@@ -547,7 +547,7 @@ const computePoolWaitBelowLimit = (
   });
   const meanMs = Math.max(
     0,
-    closedNetworkWait.poolWaitMeanMs - network.ownWorkMeanMs * (terms.congestion - 1),
+    closedNetworkWait.poolWaitMeanMs - network.ownWorkMeanMs * (terms.stretchRatio - 1),
   );
   return {
     meanMs,
@@ -585,7 +585,7 @@ export function walkNode(
   if (cached) return cached;
 
   const terms = nodeRoundTerms(round, nodeId);
-  const { entry, congestion, drainMs, bufferDrainMs, isFull, nodeErrorShare } = terms;
+  const { entry, stretchRatio, drainMs, bufferDrainMs, isFull, nodeErrorShare } = terms;
 
   /*
    * The service time for THIS segment, which is the node's default unless the
@@ -605,8 +605,8 @@ export function walkNode(
     ? NO_POOL_WAIT
     : { meanMs: poolWait, p99Ms: round.poolWaitP99ByNode.get(nodeId) ?? poolWait };
   const latencyDrainMs = isFull ? drainMs : bufferDrainMs;
-  const nodeP99 = nodeLatencyMs(serviceP99, congestion, latencyDrainMs, isFull, poolWait);
-  const nodeP50 = nodeLatencyMs(serviceP50, congestion, latencyDrainMs, isFull, poolWait);
+  const nodeP99 = nodeLatencyMs(serviceP99, stretchRatio, latencyDrainMs, isFull, poolWait);
+  const nodeP50 = nodeLatencyMs(serviceP50, stretchRatio, latencyDrainMs, isFull, poolWait);
 
   if (visiting.has(nodeId)) {
     // The guard still stops the recursion — walking on would not terminate —
