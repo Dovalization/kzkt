@@ -14,7 +14,8 @@ import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
-import { ansi, formatSolvedDesign, type Paint, plain } from "./solve-report";
+import { formatSolvedDesign } from "./solve-report";
+import { ansi, type Paint, plain } from "./terminal";
 
 import type { DesignSource } from "./check";
 import type { Design } from "kzkt/design/design";
@@ -227,7 +228,12 @@ const toFormat = (flags: Args["flags"]): ReportFormat => {
 
 class UsageError extends Error {}
 
-const runCheck = (root: string, args: Args, write: (text: string) => void): number => {
+const runCheck = (
+  root: string,
+  args: Args,
+  write: (text: string) => void,
+  paint: Paint,
+): number => {
   const config = loadConfig(root);
   const format = toFormat(args.flags);
 
@@ -276,7 +282,7 @@ const runCheck = (root: string, args: Args, write: (text: string) => void): numb
     reportOnly,
   );
 
-  write(formatReport(report, format));
+  write(formatReport(report, format, paint));
 
   if (outcomes.some((outcome) => outcome.kind === "unsupported")) return UNUSABLE;
 
@@ -315,7 +321,7 @@ const toDiffFormat = (flags: Args["flags"]): DiffFormat => {
  * `check` is the command that fails a build, and this one exists to be readable
  * on a pull request that passed.
  */
-const runDiff = (root: string, args: Args, write: (text: string) => void): number => {
+const runDiff = (root: string, args: Args, write: (text: string) => void, paint: Paint): number => {
   const [baseRoot, ...paths] = args.paths;
   if (baseRoot === undefined) {
     throw new UsageError("diff needs a base directory: `kzkt diff <base> [paths…]`");
@@ -340,6 +346,7 @@ const runDiff = (root: string, args: Args, write: (text: string) => void): numbe
     formatDiff(
       diffDesigns(designSources(base, paths), designSources(root, paths), options),
       format,
+      paint,
     ),
   );
 
@@ -444,14 +451,15 @@ export function run(
 ): number {
   const args = parseArgs(argv);
   const root = process.cwd();
+  const paint = isColour ? ansi : plain;
 
   try {
-    if (args.command === "check") return runCheck(root, args, write);
-    if (args.command === "diff") return runDiff(root, args, write);
-    if (args.command === "solve") return runSolve(root, args, write, isColour ? ansi : plain);
+    if (args.command === "check") return runCheck(root, args, write, paint);
+    if (args.command === "diff") return runDiff(root, args, write, paint);
+    if (args.command === "solve") return runSolve(root, args, write, paint);
     if (args.command === "explain") {
       const [id] = args.paths;
-      const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE);
+      const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
       if (text === undefined) {
         throw new UsageError(
           `no rule or finding is called \`${String(id)}\`. \`kzkt explain\` lists them.`,

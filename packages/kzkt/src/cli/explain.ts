@@ -1,3 +1,5 @@
+import { type Paint, plain, SEVERITY_TONE, wrap } from "./terminal";
+
 import type { Rule, Severity } from "kzkt/registry/rule";
 
 /**
@@ -12,18 +14,8 @@ export interface SolverFindingText {
   explain: string;
 }
 
-const WIDTH = 80;
-
 /** One paragraph broken into lines at a word, never inside one. */
-const wrapped = (paragraph: string): string =>
-  paragraph
-    .split(" ")
-    .reduce<string[]>((lines, word) => {
-      const last = lines.at(-1);
-      if (last === undefined || `${last} ${word}`.length > WIDTH) return [...lines, word];
-      return [...lines.slice(0, -1), `${last} ${word}`];
-    }, [])
-    .join("\n");
+const wrapped = (paragraph: string): string => wrap(paragraph, "");
 
 const paragraphs = (text: string): string =>
   text
@@ -33,10 +25,15 @@ const paragraphs = (text: string): string =>
     .map(wrapped)
     .join("\n\n");
 
-const ruleText = (rule: Rule): string =>
+/** The id, then the title in bold and the severity in its colour. */
+const heading = (id: string, title: string, severity: Severity, kind: string, paint: Paint) => [
+  paint(id, "dim"),
+  `${paint(title, "bold")} (${paint(severity, SEVERITY_TONE[severity])}, ${kind})`,
+];
+
+const ruleText = (rule: Rule, paint: Paint): string =>
   [
-    rule.id,
-    `${rule.title} (${rule.severity}, a rule)`,
+    ...heading(rule.id, rule.title, rule.severity, "a rule", paint),
     "",
     paragraphs(rule.explain),
     ...(rule.fix === undefined
@@ -53,22 +50,35 @@ const ruleText = (rule: Rule): string =>
     ...(rule.introducedIn === undefined ? [] : ["", `New in kzkt ${rule.introducedIn}.`]),
   ].join("\n");
 
-const solverText = (finding: SolverFindingText): string =>
+const solverText = (finding: SolverFindingText, paint: Paint): string =>
   [
-    finding.ruleId,
-    `${finding.title} (${finding.severity}, from the solver)`,
+    ...heading(finding.ruleId, finding.title, finding.severity, "from the solver", paint),
     "",
     paragraphs(finding.explain),
   ].join("\n");
 
-const listing = (rules: readonly Rule[], solverFindings: readonly SolverFindingText[]): string => {
+const listing = (
+  rules: readonly Rule[],
+  solverFindings: readonly SolverFindingText[],
+  paint: Paint,
+): string => {
+  const idWidth = Math.max(
+    ...rules.map((rule) => rule.id.length),
+    ...solverFindings.map((finding) => finding.ruleId.length),
+  );
+  // A long title wraps under its own column, so the ids stay a column a reader can scan.
+  const titleColumn = " ".repeat(2 + idWidth + 1 + 5 + 2);
   const line = (id: string, severity: Severity, title: string) =>
-    `  ${id.padEnd(40)} ${severity.padEnd(5)}  ${title}`;
+    wrap(
+      `  ${id.padEnd(idWidth)} ${paint(severity.padEnd(5), SEVERITY_TONE[severity])}  ${title}`,
+      "",
+      titleColumn,
+    );
   return [
-    "Rules",
+    paint("Rules", "bold"),
     ...rules.map((rule) => line(rule.id, rule.severity, rule.title)),
     "",
-    "From the solver",
+    paint("From the solver", "bold"),
     ...solverFindings.map((finding) => line(finding.ruleId, finding.severity, finding.title)),
     "",
     "kzkt explain <id> says what one of them means.",
@@ -80,12 +90,13 @@ export const explainText = (
   id: string | undefined,
   rules: readonly Rule[],
   solverFindings: readonly SolverFindingText[],
+  paint: Paint = plain,
 ): string | undefined => {
-  if (id === undefined) return `${listing(rules, solverFindings)}\n`;
+  if (id === undefined) return `${listing(rules, solverFindings, paint)}\n`;
 
   const rule = rules.find((each) => each.id === id);
-  if (rule !== undefined) return `${ruleText(rule)}\n`;
+  if (rule !== undefined) return `${ruleText(rule, paint)}\n`;
 
   const finding = solverFindings.find((each) => each.ruleId === id);
-  return finding === undefined ? undefined : `${solverText(finding)}\n`;
+  return finding === undefined ? undefined : `${solverText(finding, paint)}\n`;
 };

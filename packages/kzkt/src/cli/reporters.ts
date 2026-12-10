@@ -1,3 +1,5 @@
+import { type Paint, plain, SEVERITY_TONE, wrap } from "./terminal";
+
 import type { CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
 import type { Severity } from "kzkt/registry/rule";
@@ -102,24 +104,29 @@ const reportOnlyNote = (report: Report, ruleId: string): string =>
 
 // ── human ──
 
-const SEVERITY_MARK: Record<Severity, string> = {
-  error: "error",
-  warn: "warn",
-  info: "info",
-};
-
 const at = (annotation: Annotation): string =>
   annotation.line === undefined ? annotation.file : `${annotation.file}:${annotation.line}`;
 
-export const humanReport = (report: Report): string => {
+/** The severity and the place on one line, the claim wrapped under it. */
+const humanFinding = (report: Report, annotation: Annotation, paint: Paint): string => {
+  const severity = annotation.severity.padEnd(5);
+  const indent = " ".repeat(2 + severity.length + 2);
+  const claim =
+    `${annotation.message} ${paint(`(${annotation.ruleId})`, "dim")}` +
+    reportOnlyNote(report, annotation.ruleId) +
+    (annotation.profile === undefined ? "" : ` [${annotation.profile}]`);
+  return [
+    `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  ${at(annotation)}`,
+    wrap(claim, indent),
+  ].join("\n");
+};
+
+export const humanReport = (report: Report, paint: Paint = plain): string => {
   const lines = [
-    ...report.rejected.map((each) => `  ${each.file}: ${each.reason}`),
-    ...report.annotations.map(
-      (each) =>
-        `  ${SEVERITY_MARK[each.severity]}  ${at(each)}  ${each.message} (${each.ruleId})` +
-        reportOnlyNote(report, each.ruleId) +
-        (each.profile === undefined ? "" : `  [${each.profile}]`),
+    ...report.rejected.map((each) =>
+      wrap(`${paint(each.file, "red")}: ${each.reason}`, "  ", "    "),
     ),
+    ...report.annotations.map((each) => humanFinding(report, each, paint)),
   ];
 
   const counted =
@@ -134,7 +141,9 @@ export const humanReport = (report: Report): string => {
   // raises is whether the design got worse or the rules got stricter.
   const stamp = `kzkt ${report.versions.engine}  registry ${report.versions.registry}  rules ${report.versions.rules}`;
 
-  return [...lines, "", counted, stamp, ""].join("\n");
+  return [...lines, ...(lines.length === 0 ? [] : [""]), counted, paint(stamp, "dim"), ""].join(
+    "\n",
+  );
 };
 
 // ── GitHub workflow commands ──
@@ -241,10 +250,15 @@ export const sarifReport = (report: Report): string => {
   return `${JSON.stringify(document, null, 2)}\n`;
 };
 
-export const formatReport = (report: Report, format: ReportFormat): string => {
+/** Only the human report is painted: the other two are read by programs. */
+export const formatReport = (
+  report: Report,
+  format: ReportFormat,
+  paint: Paint = plain,
+): string => {
   if (format === "sarif") return sarifReport(report);
   if (format === "github") return githubReport(report);
-  return humanReport(report);
+  return humanReport(report, paint);
 };
 
 /** What the outcome of a whole run is, before a threshold is applied. */

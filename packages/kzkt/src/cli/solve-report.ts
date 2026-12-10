@@ -1,5 +1,6 @@
+import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap } from "./terminal";
+
 import type { Design, NodeInstance } from "kzkt/design/design";
-import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -12,43 +13,6 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * may change between versions, which is why there is no `--json`: a shape of
  * our own would be API the day it shipped (Phase 23).
  */
-
-// ── colour ──
-
-export type Tone = "bold" | "dim" | "green" | "orange" | "red" | "violet";
-
-/** How a piece of text is painted. Plain everywhere but a terminal. */
-export type Paint = (text: string, tone: Tone) => string;
-
-export const plain: Paint = (text) => text;
-
-const ANSI_CODE: Record<Tone, string> = {
-  bold: "1",
-  dim: "2",
-  green: "32",
-  orange: "33",
-  red: "31",
-  violet: "35",
-};
-
-export const ansi: Paint = (text, tone) =>
-  text === "" ? text : `\u001b[${ANSI_CODE[tone]}m${text}\u001b[0m`;
-
-/** The board's status ramp, in the nearest colours a terminal has. */
-const STATUS_TONE: Record<NodeStatus, Tone> = {
-  idle: "dim",
-  healthy: "green",
-  queueing: "orange",
-  shedding: "orange",
-  saturated: "red",
-  down: "violet",
-};
-
-const SEVERITY_TONE: Record<Finding["severity"], Tone> = {
-  error: "red",
-  warn: "orange",
-  info: "dim",
-};
 
 // ── numbers ──
 
@@ -269,7 +233,6 @@ const COLUMNS: readonly Column[] = [
   { heading: "Errors", isRightAligned: true, cell: (row) => ({ text: row.errors }) },
 ];
 
-const WIDTH = 80;
 const LABEL_COLUMN = COLUMNS.findIndex((column) => column.heading === "Label");
 const SHORTEST_LABEL = 8;
 
@@ -316,18 +279,6 @@ const table = (rows: readonly NodeRow[], paint: Paint): string => {
   return [heading, ...cells.map(line)].join("\n");
 };
 
-/** Words filled to the width: the first line after one prefix, the rest after another. */
-const wrap = (text: string, firstPrefix: string, restPrefix = firstPrefix): string =>
-  text
-    .split(" ")
-    .reduce<string[]>((lines, word) => {
-      const last = lines.at(-1);
-      if (last === undefined) return [`${firstPrefix}${word}`];
-      if (`${last} ${word}`.length > WIDTH) return [...lines, `${restPrefix}${word}`];
-      return [...lines.slice(0, -1), `${last} ${word}`];
-    }, [])
-    .join("\n");
-
 // ── the report ──
 
 /** The settled outcomes come first: a figure from an arbitrary round is not an answer. */
@@ -337,20 +288,14 @@ const UNSETTLED_FINDINGS = new Set([
   "solve.still-settling",
 ]);
 
-/** Wrapped as plain text and painted after, so a colour never moves a line break. */
 const findingLines = (findings: readonly Finding[], paint: Paint): string[] =>
-  findings.map((finding) => {
-    const severity = `${finding.severity}  `;
-    const ruleId = `(${finding.ruleId})`;
-    const text = wrap(
-      `${severity}${finding.message} ${ruleId}`,
+  findings.map((finding) =>
+    wrap(
+      `${paint(finding.severity, SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
       "  ",
-      " ".repeat(2 + severity.length),
-    );
-    return text
-      .replace(finding.severity, paint(finding.severity, SEVERITY_TONE[finding.severity]))
-      .replace(ruleId, paint(ruleId, "dim"));
-  });
+      " ".repeat(2 + finding.severity.length + 2),
+    ),
+  );
 
 const rounds = (solution: SolveResult): string =>
   `${solution.iterations.toString()} ${solution.iterations === 1 ? "round" : "rounds"}`;

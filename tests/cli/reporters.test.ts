@@ -48,16 +48,22 @@ describe("a rule that is new in this version", () => {
     return formatReport(report, format);
   };
 
+  /** A wrapped line break and its indent read as one space. */
+  const asProse = (text: string): string => text.replaceAll(/\n */g, " ");
+
   // SARIF carries the rule id in a field of its own, so its message has the note alone.
   it.each(["human", "github", "sarif"] as const)(
     "says so after the message, in the %s format",
     (format) => {
-      expect(reportOnly(format)).toContain(" — new in kzkt 0.0.0-test, reported and not blocking");
+      // The human format wraps at 80 columns, so a line break may stand for a space.
+      expect(asProse(reportOnly(format))).toContain(
+        " — new in kzkt 0.0.0-test, reported and not blocking",
+      );
     },
   );
 
   it("puts the note after the rule id, in the human format", () => {
-    expect(reportOnly("human")).toContain(
+    expect(asProse(reportOnly("human"))).toContain(
       "(retry.without-timeout) — new in kzkt 0.0.0-test, reported and not blocking",
     );
   });

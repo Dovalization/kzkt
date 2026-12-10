@@ -5,6 +5,14 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Not released yet
 
+### The text for people
+
+- **Each command keeps its text in 80 columns.** `kzkt check` puts the place of a finding on one
+  line and its message under it.
+- **On a terminal, each command uses the colours of the board.** A severity and a status have
+  colour. A pipe, a file and `NO_COLOR` give plain text, and so do `--format sarif`,
+  `--format github` and `--format markdown`.
+
 ### `kzkt solve`
 
 - **A new command prints the figures of each design**, at the workload that the design
