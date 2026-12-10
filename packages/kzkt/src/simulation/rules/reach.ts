@@ -42,7 +42,11 @@ export const segmentReach = (
   const outgoingEdges = outgoingEdgesByNode(design);
   const byEdge = new Map<string, Set<string>>();
   const byNode = new Map<string, Set<string>>();
-  const arrive = (arrivals: Map<string, Set<string>>, id: string, segmentId: string): void => {
+  const recordArrival = (
+    arrivals: Map<string, Set<string>>,
+    id: string,
+    segmentId: string,
+  ): void => {
     arrivals.set(id, (arrivals.get(id) ?? new Set()).add(segmentId));
   };
 
@@ -53,7 +57,7 @@ export const segmentReach = (
     .forEach((segment) => {
       const isWriteSegment = designIndex.writeSegmentIds.has(segment.id);
       const visited = new Set([segment.source]);
-      arrive(byNode, segment.source, segment.id);
+      recordArrival(byNode, segment.source, segment.id);
 
       const visit = (nodeId: string): void => {
         const source = designIndex.nodes.get(nodeId);
@@ -68,11 +72,11 @@ export const segmentReach = (
           );
           if (reach <= 0) return;
 
-          arrive(byEdge, edge.id, segment.id);
+          recordArrival(byEdge, edge.id, segment.id);
           if (visited.has(edge.to.node)) return;
 
           visited.add(edge.to.node);
-          arrive(byNode, edge.to.node, segment.id);
+          recordArrival(byNode, edge.to.node, segment.id);
           visit(edge.to.node);
         });
       };
