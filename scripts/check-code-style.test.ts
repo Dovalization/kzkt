@@ -12,7 +12,7 @@ import {
   summarize,
 } from "./check-code-style";
 
-function createRepo(): string {
+function createBareRepo(): string {
   return mkdtempSync(path.join(tmpdir(), "kzkt-code-style-"));
 }
 
@@ -20,6 +20,22 @@ function writeRepoFile(repoRoot: string, filePath: string, content: string): voi
   const absolutePath = path.join(repoRoot, filePath);
   mkdirSync(path.dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, content, "utf-8");
+}
+
+/** A repository whose glossary CS016 can read, for a fixture about any other rule. */
+function createRepo(): string {
+  const repoRoot = createBareRepo();
+  writeRepoFile(
+    repoRoot,
+    "docs/reference/strategic-ddd.md",
+    "| Context | Home |\n| ------- | ---- |\n| Fixture | `fixture` |\n",
+  );
+  writeRepoFile(
+    repoRoot,
+    "docs/reference/GLOSSARY.md",
+    "## Fixture\n\n| Today | Becomes |\n| ----- | ------- |\n| `old` | `new` |\n",
+  );
+  return repoRoot;
 }
 
 /** Findings for one rule. Other CS rules firing on a fixture is noise here. */
@@ -705,5 +721,145 @@ describe("the legacy list", () => {
     expect(written).toBe(
       `${JSON.stringify({ PR004: { [PANEL]: { Header: 1, Panel: 1 } } }, null, 2)}\n`,
     );
+  });
+});
+
+const CONTEXT_MAP = `| Context    | Home                   | Responsibility |
+| ---------- | ---------------------- | -------------- |
+| Simulation | \`packages/kzkt/src/sim\` | The solve      |
+| Board      | \`src/board\`            | The canvas     |
+`;
+
+const SIMULATION_SECTION = `## Simulation
+
+| Term  | In code         |
+| ----- | --------------- |
+| share | \`errorShare\`    |
+
+| Today                              | Becomes                        | Step |
+| ---------------------------------- | ------------------------------ | ---- |
+| the key \`segments\`, and \`segment\` | \`requestClasses\`, \`requestClass\` | 6    |
+| \`utilisation\`, on a node            | \`chargedUtilisationRatio\`     | 6    |
+| \`downstreamMs\`, in the solver       | \`callWaitP99Ms\`               | 4    |
+| \`rateState\`                         | a name that says what it holds | 5    |
+
+| Today     | Becomes        | Where      |
+| --------- | -------------- | ---------- |
+| \`replicas\` | \`replicaCount\` | A node     |
+`;
+
+function writeGlossaryRepo(glossary: string, contextMap: string = CONTEXT_MAP): string {
+  const repoRoot = createBareRepo();
+  writeRepoFile(repoRoot, "docs/reference/strategic-ddd.md", contextMap);
+  writeRepoFile(repoRoot, "docs/reference/GLOSSARY.md", `# Glossary\n\n${glossary}`);
+  return repoRoot;
+}
+
+describe("CS016 — a retired word in a name", () => {
+  it("finds a retired word in its context, and leaves the same word alone in another", () => {
+    const repoRoot = writeGlossaryRepo(SIMULATION_SECTION);
+    const source = "export const segmentKinds = 1;\nexport const errorShare = 2;\n";
+    writeRepoFile(repoRoot, "packages/kzkt/src/sim/a.ts", source);
+    writeRepoFile(repoRoot, "src/board/a.ts", source);
+
+    const findings = csFindings(repoRoot, "CS016");
+
+    expect(findings).toEqual([
+      expect.objectContaining({
+        path: "packages/kzkt/src/sim/a.ts",
+        line: 1,
+        legacyKey: "segmentKinds",
+        message: expect.stringContaining("It becomes requestClasses, requestClass."),
+      }),
+    ]);
+  });
+
+  it("retires only the whole name where a row has a condition or a Where column", () => {
+    const repoRoot = writeGlossaryRepo(SIMULATION_SECTION);
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/sim/a.ts",
+      [
+        "export const utilisation = 1;",
+        "export const chargedUtilisationRatio = 2;",
+        "export const downstreamMs = 3;",
+        "export const upstreamDownstreamMsTotal = 4;",
+        "export const replicas = 5;",
+        "export const replicasRunning = 6;",
+        "export const rateState = 7;",
+      ].join("\n"),
+    );
+
+    const flagged = csFindings(repoRoot, "CS016").map((item) => item.legacyKey);
+
+    expect(flagged).toEqual(["utilisation", "downstreamMs", "replicas"]);
+  });
+
+  it("fails when the context map is missing", () => {
+    const repoRoot = createBareRepo();
+    writeRepoFile(repoRoot, "docs/reference/GLOSSARY.md", SIMULATION_SECTION);
+
+    expect(csFindings(repoRoot, "CS016")).toEqual([
+      expect.objectContaining({
+        severity: "error",
+        path: "docs/reference/strategic-ddd.md",
+        message: expect.stringContaining("missing"),
+      }),
+    ]);
+  });
+
+  it("fails when the context table has no row, or a row with no home", () => {
+    const emptyMap = "| Context | Home |\n| ------- | ---- |\n";
+    const noHome = "| Context | Home |\n| ------- | ---- |\n| Simulation | the engine |\n";
+
+    const emptyFindings = csFindings(writeGlossaryRepo(SIMULATION_SECTION, emptyMap), "CS016");
+    const noHomeFindings = csFindings(writeGlossaryRepo(SIMULATION_SECTION, noHome), "CS016");
+
+    expect(emptyFindings.map((item) => item.message).join()).toContain("has a row");
+    expect(noHomeFindings.map((item) => item.message).join()).toContain("`Simulation`");
+    expect([...emptyFindings, ...noHomeFindings].every((item) => item.severity === "error")).toBe(
+      true,
+    );
+  });
+
+  it("fails when the glossary is missing, or no section names a context", () => {
+    const missing = createBareRepo();
+    writeRepoFile(missing, "docs/reference/strategic-ddd.md", CONTEXT_MAP);
+    const noSection = writeGlossaryRepo(SIMULATION_SECTION.replace("## Simulation", "## Engine"));
+
+    expect(csFindings(missing, "CS016")).toEqual([
+      expect.objectContaining({ path: "docs/reference/GLOSSARY.md", severity: "error" }),
+    ]);
+    expect(csFindings(noSection, "CS016")).toEqual([
+      expect.objectContaining({
+        path: "docs/reference/GLOSSARY.md",
+        message: expect.stringContaining("No section heading names a context"),
+      }),
+    ]);
+  });
+
+  it("fails when a context's rename table is renamed or emptied", () => {
+    const renamedColumn = SIMULATION_SECTION.replaceAll("| Today ", "| Was   ");
+    const emptied = `## Simulation\n\n| Today | Becomes | Step |\n| ----- | ------- | ---- |\n`;
+    expect(renamedColumn).not.toContain("| Today ");
+
+    for (const glossary of [renamedColumn, emptied]) {
+      expect(csFindings(writeGlossaryRepo(glossary), "CS016")).toEqual([
+        expect.objectContaining({
+          path: "docs/reference/GLOSSARY.md",
+          message: expect.stringContaining("The Simulation section has no table"),
+        }),
+      ]);
+    }
+  });
+
+  it("reads the real glossary and context map with no problem", () => {
+    const repoRoot = path.resolve(import.meta.dirname, "..");
+
+    const problems = runChecks({ repoRoot, families: new Set(["CS"]) }).filter(
+      (item) => item.ruleId === "CS016" && item.line === undefined && item.severity === "error",
+    );
+
+    expect(problems).toEqual([]);
   });
 });

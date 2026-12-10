@@ -2060,6 +2060,355 @@ function namingFindings(file: SourceFile): Finding[] {
   });
 }
 
+/*
+ * CS016 reads `docs/reference/GLOSSARY.md` when it runs. A glossary section
+ * whose heading names a context in the table of `docs/reference/strategic-ddd.md`
+ * covers that context's home, so a new section adds its words with no change
+ * here, and a word stays right in a context whose section does not retire it.
+ */
+const GLOSSARY_PATH = "docs/reference/GLOSSARY.md";
+const CONTEXT_MAP_PATH = "docs/reference/strategic-ddd.md";
+const IDENTIFIER_SHAPE = /^[A-Za-z_$][\w$]*$/;
+
+interface MarkdownTableRow {
+  header: string[];
+  cells: string[];
+}
+
+function splitTableCells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+interface MarkdownTable {
+  header: string[];
+  rows: MarkdownTableRow[];
+}
+
+function markdownTables(markdown: string): MarkdownTable[] {
+  const lines = markdown.split(/\r?\n/);
+  const isTableLine = (line: string): boolean => line.trimStart().startsWith("|");
+
+  return lines.flatMap((line, index) => {
+    const cells = splitTableCells(line);
+    const isDelimiterRow = isTableLine(line) && cells.every((cell) => /^:?-+:?$/.test(cell));
+    if (!isDelimiterRow || index === 0) return [];
+
+    const header = splitTableCells(lines[index - 1] ?? "");
+    const bodyEnd = lines.findIndex((candidate, at) => at > index && !isTableLine(candidate));
+    const body = lines.slice(index + 1, bodyEnd === -1 ? undefined : bodyEnd);
+    return [{ header, rows: body.map((row) => ({ header, cells: splitTableCells(row) })) }];
+  });
+}
+
+/** Backticked names that could be identifiers. A quoted value, `"settled"`, gives `settled`. */
+function backtickedIdentifiers(text: string): string[] {
+  return Array.from(text.matchAll(/`([^`\n]+)`/g), (match) =>
+    (match[1] ?? "").replace(/^"(.*)"$/, "$1"),
+  ).filter((token) => IDENTIFIER_SHAPE.test(token));
+}
+
+/** `latencyP99Ms` gives latency, p, 99, ms. `MAX_ITERATIONS` gives max, iterations. */
+function identifierWords(name: string): string[] {
+  return (name.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? []).map((word) => word.toLowerCase());
+}
+
+function containsWordRun(words: string[], run: string[]): boolean {
+  if (run.length === 0) return false;
+  return words.some((_, start) => run.every((word, offset) => words[start + offset] === word));
+}
+
+interface ContextHome {
+  name: string;
+  home: string;
+}
+
+interface RetiredName {
+  name: string;
+  words: string[];
+  /**
+   * True when a replacement keeps the retired words, as `utilisation` becomes
+   * `chargedUtilisationRatio`. The glossary retires that name and not the word,
+   * so only the whole name matches.
+   */
+  isWholeNameOnly: boolean;
+  replacement: string;
+}
+
+interface GlossaryContext {
+  name: string;
+  home: string;
+  retiredNames: RetiredName[];
+  /** Each name that a table of the section writes in backticks and does not retire. */
+  currentNames: Set<string>;
+}
+
+interface GlossaryReading {
+  contexts: GlossaryContext[];
+  /** Each table that the check expects and cannot read. A problem fails the check. */
+  problems: Finding[];
+}
+
+function glossaryProblem(problemPath: string, message: string): Finding {
+  return finding({ ruleId: "CS016", severity: "error", path: problemPath, message });
+}
+
+function readContextHomes(repoRoot: string): { homes: ContextHome[]; problems: Finding[] } {
+  const absolutePath = path.join(repoRoot, CONTEXT_MAP_PATH);
+  if (!existsSync(absolutePath)) {
+    return {
+      homes: [],
+      problems: [
+        glossaryProblem(
+          CONTEXT_MAP_PATH,
+          "The file is missing, so CS016 cannot find the home of a context.",
+        ),
+      ],
+    };
+  }
+
+  const rows = markdownTables(readFileSync(absolutePath, "utf-8"))
+    .filter(({ header }) => header[0] === "Context" && header[1] === "Home")
+    .flatMap((table) => table.rows);
+  if (rows.length === 0) {
+    return {
+      homes: [],
+      problems: [
+        glossaryProblem(
+          CONTEXT_MAP_PATH,
+          "No table with the columns `Context` and `Home` has a row, so CS016 cannot find the home of a context.",
+        ),
+      ],
+    };
+  }
+
+  const readings = rows.map(({ cells }) => {
+    const name = (cells[0] ?? "").replace(/\*/g, "").trim();
+    const home = /`([^`]+)`/.exec(cells[1] ?? "")?.[1];
+    return { name, home };
+  });
+  const homes = readings.flatMap(({ name, home }) => (name && home ? [{ name, home }] : []));
+  const problems = readings.flatMap(({ name, home }) =>
+    name && home
+      ? []
+      : [
+          glossaryProblem(
+            CONTEXT_MAP_PATH,
+            `The row for \`${name || "(no name)"}\` has no context name or no home in backticks.`,
+          ),
+        ],
+  );
+  return { homes, problems };
+}
+
+function glossarySections(markdown: string): Map<string, string> {
+  return new Map(
+    markdown
+      .split(/^## /m)
+      .slice(1)
+      .map((part): [string, string] => {
+        const headingEnd = part.indexOf("\n");
+        return [part.slice(0, headingEnd).trim(), part.slice(headingEnd + 1)];
+      }),
+  );
+}
+
+/** The names that a `Today` cell retires. A name after "in" is where the rename applies. */
+function retiredTokensOfCell(cell: string): string[] {
+  return Array.from(cell.matchAll(/`([^`\n]+)`/g)).flatMap((match) => {
+    const token = (match[1] ?? "").replace(/^"(.*)"$/, "$1");
+    const isPlace = /\bin\s+$/.test(cell.slice(0, match.index));
+    return IDENTIFIER_SHAPE.test(token) && !isPlace ? [token] : [];
+  });
+}
+
+const RENAME_CELL_CONNECTIVES = new Set(["a", "and", "as", "the", "key", "field", "term", "types"]);
+
+/**
+ * True when a `Today` cell only lists names: "the key `segments`, and `segment`".
+ * A quoted word "in prose" is a target for prose, and "the word in other names"
+ * asks for the word, so neither is a condition.
+ */
+function isPlainNameList(cell: string): boolean {
+  const prose = cell
+    .replace(/`[^`\n]+`/g, " ")
+    .replace(/"[^"\n]*"\s+in prose/g, " ")
+    .replace(/and the word in other names/g, " ");
+  return (prose.match(/[A-Za-z]+/g) ?? []).every((word) =>
+    RENAME_CELL_CONNECTIVES.has(word.toLowerCase()),
+  );
+}
+
+/*
+ * A cell that only lists names retires each name as a word, so `segment` also
+ * finds `segmentKinds`. A cell with a condition in prose ("in the output")
+ * retires only the names that it writes, whole, because the check cannot read
+ * the condition. A `Where` column is a condition too. A row whose `Becomes` cell names no code form is skipped,
+ * because its name is still to be chosen.
+ */
+function glossaryContext(
+  renameTables: MarkdownTable[],
+  allTables: MarkdownTable[],
+  { name, home }: ContextHome,
+): GlossaryContext {
+  const renameRows = renameTables.flatMap((table) => table.rows);
+  const retiredTokens = new Set(
+    renameRows.flatMap(({ cells }) => retiredTokensOfCell(cells[0] ?? "")),
+  );
+  const tableCellText = allTables
+    .flatMap((table) => table.rows)
+    .flatMap(({ cells }) => cells)
+    .join(" ");
+  const currentNames = new Set(
+    backtickedIdentifiers(tableCellText).filter((token) => !retiredTokens.has(token)),
+  );
+  const currentNameWords = Array.from(currentNames, identifierWords);
+
+  const retiredNames = renameRows.flatMap(({ header, cells }) => {
+    const [todayCell = "", becomesCell = ""] = cells;
+    const replacements = backtickedIdentifiers(becomesCell);
+    if (replacements.length === 0) return [];
+
+    const isWordList = !header.includes("Where") && isPlainNameList(todayCell);
+    return retiredTokensOfCell(todayCell).map((retired) => {
+      const words = identifierWords(retired);
+      const isKeptByCurrentName = currentNameWords.some((current) =>
+        containsWordRun(current, words),
+      );
+      const isWholeNameOnly = !isWordList || isKeptByCurrentName;
+      return { name: retired, words, isWholeNameOnly, replacement: replacements.join(", ") };
+    });
+  });
+
+  return { name, home, retiredNames, currentNames };
+}
+
+/*
+ * Each context with a section must have a table whose first two columns are
+ * `Today` and `Becomes`, with a row. A renamed column or an emptied table
+ * fails, because otherwise the check would pass on nothing.
+ */
+function readGlossary(repoRoot: string): GlossaryReading {
+  const { homes, problems: homeProblems } = readContextHomes(repoRoot);
+  const absolutePath = path.join(repoRoot, GLOSSARY_PATH);
+  if (!existsSync(absolutePath)) {
+    return {
+      contexts: [],
+      problems: [
+        ...homeProblems,
+        glossaryProblem(
+          GLOSSARY_PATH,
+          "The file is missing, so CS016 has no retired word to check.",
+        ),
+      ],
+    };
+  }
+
+  const sections = glossarySections(readFileSync(absolutePath, "utf-8"));
+  const readings = homes.flatMap((contextHome) => {
+    const section = sections.get(contextHome.name);
+    if (section === undefined) return [];
+
+    const allTables = markdownTables(section);
+    const renameTables = allTables.filter(
+      ({ header }) => header[0] === "Today" && header[1] === "Becomes",
+    );
+    const hasRenameRow = renameTables.some((table) => table.rows.length > 0);
+    const problem = hasRenameRow
+      ? []
+      : [
+          glossaryProblem(
+            GLOSSARY_PATH,
+            `The ${contextHome.name} section has no table with the columns \`Today\` and \`Becomes\` and a row, so CS016 cannot read what it retires.`,
+          ),
+        ];
+    return [{ context: glossaryContext(renameTables, allTables, contextHome), problem }];
+  });
+  const noSection =
+    readings.length === 0 && homes.length > 0
+      ? [
+          glossaryProblem(
+            GLOSSARY_PATH,
+            "No section heading names a context of `docs/reference/strategic-ddd.md`, so CS016 has no retired word to check.",
+          ),
+        ]
+      : [];
+
+  return {
+    contexts: readings.map(({ context }) => context),
+    problems: [...homeProblems, ...noSection, ...readings.flatMap(({ problem }) => problem)],
+  };
+}
+
+function contextForFile(
+  file: SourceFile,
+  contexts: GlossaryContext[],
+): GlossaryContext | undefined {
+  return contexts.find(({ home }) => file.path.startsWith(`${home}/`));
+}
+
+interface NamedDeclaration {
+  name: string;
+  line: number;
+}
+
+/**
+ * Each name this file declares, data fields included — unlike `declaredNames`,
+ * whose CS014 has a reason to skip them. A destructured binding repeats a name
+ * declared elsewhere, so it is not one.
+ */
+function namedDeclarations(file: SourceFile): NamedDeclaration[] {
+  return Array.from(walkAst(file)).flatMap((node) => {
+    const isDeclaration =
+      ts.isFunctionDeclaration(node) ||
+      ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isPropertySignature(node) ||
+      ts.isPropertyDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isMethodSignature(node) ||
+      ts.isGetAccessorDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isEnumMember(node);
+    if (!isDeclaration || !node.name || !ts.isIdentifier(node.name)) return [];
+
+    return [{ name: node.name.text, line: lineForNode(file, node) }];
+  });
+}
+
+function retiredWordFindings(file: SourceFile, contexts: GlossaryContext[]): Finding[] {
+  const context = contextForFile(file, contexts);
+  if (!context || isTestOrStoryFile(file)) return [];
+
+  return namedDeclarations(file).flatMap(({ name, line }) => {
+    if (context.currentNames.has(name)) return [];
+
+    const words = identifierWords(name);
+    const retired = context.retiredNames.find((candidate) =>
+      candidate.isWholeNameOnly ? candidate.name === name : containsWordRun(words, candidate.words),
+    );
+    if (!retired) return [];
+
+    return [
+      finding({
+        ruleId: "CS016",
+        severity: "error",
+        path: file.path,
+        line,
+        message: `\`${name}\` uses \`${retired.name}\`, which the ${context.name} section of the glossary retires. It becomes ${retired.replacement}.`,
+        legacyKey: name,
+      }),
+    ];
+  });
+}
+
 const codeShapeRules: Rule[] = [
   {
     id: "CS001",
@@ -2190,6 +2539,15 @@ const codeShapeRules: Rule[] = [
     family: "CS",
     description: "Four parameters of one primitive type take an object instead.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(positionalParameterFindings),
+  },
+  {
+    id: "CS016",
+    family: "CS",
+    description: "A name in a context uses no word that its glossary section retires.",
+    run: ({ repoRoot, sourceFiles }) => {
+      const { contexts, problems } = readGlossary(repoRoot);
+      return [...problems, ...sourceFiles.flatMap((file) => retiredWordFindings(file, contexts))];
+    },
   },
 ];
 
