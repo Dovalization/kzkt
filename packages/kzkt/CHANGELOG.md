@@ -3,6 +3,17 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
+## Not released yet
+
+### `kzkt diff`
+
+- **A change that moves a node and no system figure now names the node.** The line said the path and stopped when no
+  system figure moved, for example when a worker that reads a queue saturates. It now names
+  each node whose status moved, as `mailer healthy → saturated`, or whose error rate moved.
+  It also gives availability when the error rate did not move.
+- **A file that does not hold together gives the count of its other problems**, as
+  `kzkt check` does: `(and 1 more)`.
+
 ## 0.3.0
 
 ### The format: `sdc/design@6`

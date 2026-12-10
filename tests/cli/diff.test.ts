@@ -28,11 +28,14 @@ const write = (text: string) => {
 };
 const written = () => output.join("");
 
+const STARTER = join(GOLDEN, "checkout.fan-out.design.yaml");
+const REPOSITORY_DESIGN = join(import.meta.dirname, "..", "..", "kzkt", "checkout.design.yaml");
+
 /** The same design in both trees, each side optionally edited. */
-const plant = (side: "base" | "head", mutate?: (text: string) => string) => {
+const plant = (side: "base" | "head", mutate?: (text: string) => string, from = STARTER) => {
   const directory = join(sandbox.root, side, "kzkt");
   mkdirSync(directory, { recursive: true });
-  const text = readFileSync(join(GOLDEN, "checkout.fan-out.design.yaml"), "utf8");
+  const text = readFileSync(from, "utf8");
   writeFileSync(join(directory, "checkout.design.yaml"), mutate ? mutate(text) : text, "utf8");
 };
 
@@ -79,6 +82,24 @@ describe("kzkt diff", () => {
 
     expect(written()).toContain("kzkt/checkout.design.yaml");
     expect(written()).toMatch(/p99 [+-]\d/);
+  });
+
+  /*
+   * The mailer reads the queue, off the path a request waits on, so this moves
+   * one node and no system figure. The line once ended at its dash.
+   */
+  it("names a node whose status moved when no system figure did", () => {
+    const mailerAtOne = (text: string) =>
+      text.replace(
+        "label: Receipt mailer\n    replicas: 3",
+        "label: Receipt mailer\n    replicas: 1",
+      );
+    plant("base", undefined, REPOSITORY_DESIGN);
+    plant("head", mailerAtOne, REPOSITORY_DESIGN);
+
+    diff("--format=human");
+
+    expect(written()).toContain("kzkt/checkout.design.yaml — mailer healthy → saturated");
   });
 
   /*

@@ -1,5 +1,5 @@
 import type { DesignComparison, DiffResult } from "./diff";
-import type { SolveComparison } from "kzkt/simulation/solve-diff";
+import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
 /**
  * A comparison as prose. Two renderings, one set of sentences.
@@ -17,6 +17,11 @@ export type DiffFormat = "human" | "markdown";
 const signed = (value: number, digits: number, unit: string): string =>
   `${value > 0 ? "+" : ""}${value.toFixed(digits)}${unit}`;
 
+const nodeMovement = (impact: NodeImpact): string =>
+  impact.status === undefined
+    ? `${impact.nodeId} errors ${signed(impact.errorRate * 100, 2, "%")}`
+    : `${impact.nodeId} ${impact.status.from} → ${impact.status.to}`;
+
 /**
  * The deltas worth printing, and only those.
  *
@@ -27,9 +32,14 @@ const signed = (value: number, digits: number, unit: string): string =>
 const movements = (comparison: SolveComparison): string[] => [
   ...(comparison.p99Ms === 0 ? [] : [`p99 ${signed(comparison.p99Ms, 1, "ms")}`]),
   ...(comparison.errorRate === 0 ? [] : [`errors ${signed(comparison.errorRate * 100, 2, "%")}`]),
+  // Availability mostly mirrors the error rate, and saying both is one change twice.
+  ...(comparison.availability === 0 || comparison.errorRate !== 0
+    ? []
+    : [`availability ${signed(comparison.availability * 100, 2, "%")}`]),
   ...(comparison.totalRps === 0 ? [] : [`served ${signed(comparison.totalRps, 0, " rps")}`]),
   ...(comparison.appeared.length === 0 ? [] : [`added ${comparison.appeared.join(", ")}`]),
   ...(comparison.disappeared.length === 0 ? [] : [`removed ${comparison.disappeared.join(", ")}`]),
+  ...comparison.affected.map(nodeMovement),
 ];
 
 /**
