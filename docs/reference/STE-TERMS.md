@@ -41,6 +41,7 @@ Terms specific to this project. Each has one meaning.
 | backlog               | Work that waits in front of a node because the node cannot start it yet. The inspector row of that name.                                                           |
 | bend                  | A corner in an edge that the user put there with a segment drag.                                                                                                   |
 | board's (the board's) | An end whose side and port the board chose. The board can choose again when that card moves.                                                                       |
+| bug                   | A fault in the app or the CLI: it does not do what its text says. A known error of the solver model is a defect, as `docs/reference/MODEL.md` says.                |
 | carry                 | The gesture that moves a selection of cards as one. Noun and verb.                                                                                                 |
 | circuit breaker       | A switch on the caller that stops requests to a failing target for a time.                                                                                         |
 | component             | One kind of node that the registry defines, for example the SQL Store.                                                                                             |

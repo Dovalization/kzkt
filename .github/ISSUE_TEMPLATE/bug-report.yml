@@ -1,6 +1,6 @@
-name: A defect
+name: Bug report
 description: Something in the app or the CLI does not work as its text says.
-labels: [defect]
+labels: [bug]
 body:
   - type: textarea
     id: what-happened

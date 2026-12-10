@@ -1,6 +1,6 @@
-name: An idea
+name: Feature request or idea
 description: A feature, an improvement, or something that KZKT can do better.
-labels: [idea]
+labels: [enhancement]
 body:
   - type: textarea
     id: goal
