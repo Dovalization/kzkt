@@ -271,8 +271,6 @@
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
       "downstream": 2,
-      "downstreamMs": 2,
-      "downstreamP50Ms": 4,
       "fanout": 1,
       "inheritedRate": 1,
       "latencyMs": 2,

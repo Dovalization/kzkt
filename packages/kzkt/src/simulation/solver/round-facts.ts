@@ -289,8 +289,8 @@ function roundFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts
       record(failureByNodeSegment, nodeId, segmentId, result.failureRate);
       record(failureBreakdownByNodeSegment, nodeId, segmentId, result.failureBreakdown);
       record(cycleSeeds, nodeId, segmentId, {
-        downstreamP99Ms: result.breakdown.downstreamMs,
-        downstreamP50Ms: result.downstreamP50Ms,
+        callWaitP99Ms: result.breakdown.downstreamMs,
+        callWaitP50Ms: result.callWaitP50Ms,
         inheritedErrorShare: result.failureBreakdown.inheritedRate,
         breakerRejectedRate: result.failureBreakdown.breakerRejectedRate,
       });

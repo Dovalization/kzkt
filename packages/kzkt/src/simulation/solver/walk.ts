@@ -109,7 +109,7 @@ export interface WalkResult {
    * attribution — but `CycleSeed` needs both tracks' downstream terms, so the
    * one the split does not carry is carried here.
    */
-  downstreamP50Ms: number;
+  callWaitP50Ms: number;
   failureRate: number;
   /** Where `failureRate` came from — see `ErrorBreakdown`. Combines rather than sums. */
   failureBreakdown: ErrorBreakdown;
@@ -137,8 +137,8 @@ export interface WalkResult {
  * to before.
  */
 export interface CycleSeed {
-  downstreamP99Ms: number;
-  downstreamP50Ms: number;
+  callWaitP99Ms: number;
+  callWaitP50Ms: number;
   inheritedErrorShare: number;
   breakerRejectedRate: number;
 }
@@ -190,8 +190,8 @@ interface WalkedChild {
 
 export interface Downstream {
   children: readonly WalkedChild[];
-  downstreamMs: number;
-  downstreamP50Ms: number;
+  callWaitP99Ms: number;
+  callWaitP50Ms: number;
   /** The call that sets the p99 wait, and the two waits with that call left out. */
   slowest?: { edge: Edge; othersMs: number; othersP50Ms: number };
   enteredCycle: boolean;
@@ -322,8 +322,8 @@ function walkDownstream(
 
   const downstream: Downstream = {
     children,
-    downstreamMs: longest(p99Waits),
-    downstreamP50Ms: longest(p50Waits),
+    callWaitP99Ms: longest(p99Waits),
+    callWaitP50Ms: longest(p50Waits),
     ...(slowestEdge && {
       slowest: {
         edge: slowestEdge,
@@ -369,7 +369,7 @@ export const computeHoldingTime = (
       terms.isFull
         ? serviceMs
         : nodeLatencyMs(serviceMs, terms.stretchRatio, terms.bufferDrainMs, false);
-    const { downstreamMs, downstreamP50Ms, slowest } = walkDownstream(
+    const { callWaitP99Ms, callWaitP50Ms, slowest } = walkDownstream(
       round,
       nodeId,
       segmentId,
@@ -380,7 +380,7 @@ export const computeHoldingTime = (
         ? nodeRoundTerms(round, slowest.edge.to.node).shedRate
         : 0;
     const hold = (ownP50Ms: number, ownP99Ms: number): number => {
-      const admittedMs = toMean(ownP50Ms + downstreamP50Ms, ownP99Ms + downstreamMs);
+      const admittedMs = toMean(ownP50Ms + callWaitP50Ms, ownP99Ms + callWaitP99Ms);
       if (!slowest || refusedShare <= 0) return admittedMs;
       const refusedMs = toMean(ownP50Ms + slowest.othersP50Ms, ownP99Ms + slowest.othersMs);
       return (1 - refusedShare) * admittedMs + refusedShare * refusedMs;
@@ -614,12 +614,12 @@ export function walkNode(
     // the last round found, which is the same relationship `advanceRound` has
     // to load: this round's answer is a function of the last one's.
     const seed = round.previous?.get(nodeId)?.get(segmentId);
-    const downstreamMs = seed?.downstreamP99Ms ?? 0;
-    const downstreamP50Ms = seed?.downstreamP50Ms ?? 0;
+    const callWaitP99Ms = seed?.callWaitP99Ms ?? 0;
+    const callWaitP50Ms = seed?.callWaitP50Ms ?? 0;
     const inheritedRate = seed?.inheritedErrorShare ?? 0;
     const latency = computeLatencyWithPoolWait(
-      nodeP50 + downstreamP50Ms,
-      nodeP99 + downstreamMs,
+      nodeP50 + callWaitP50Ms,
+      nodeP99 + callWaitP99Ms,
       belowLimitPoolWait,
     );
 
@@ -627,11 +627,11 @@ export function walkNode(
       latencyMs: latency.p99Ms,
       breakdown: {
         serviceMs: serviceP99,
-        queueingMs: latency.p99Ms - serviceP99 - downstreamMs,
-        downstreamMs,
+        queueingMs: latency.p99Ms - serviceP99 - callWaitP99Ms,
+        downstreamMs: callWaitP99Ms,
       },
       latencyP50Ms: latency.p50Ms,
-      downstreamP50Ms,
+      callWaitP50Ms,
       failureRate: combineFailures(nodeErrorShare, inheritedRate),
       failureBreakdown: {
         nodeRate: nodeErrorShare,
@@ -645,15 +645,15 @@ export function walkNode(
   // With no synchronous cycle the walk never returns to a node on its path, and a copy of the
   // path for each node is what made a deep chain cost the square of its depth.
   const seen = designIndex.waitCycleNodeIds.size === 0 ? visiting : new Set(visiting).add(nodeId);
-  const { children, downstreamMs, downstreamP50Ms, enteredCycle } = walkDownstream(
+  const { children, callWaitP99Ms, callWaitP50Ms, enteredCycle } = walkDownstream(
     round,
     nodeId,
     segmentId,
     seen,
   );
   const latency = computeLatencyWithPoolWait(
-    nodeP50 + downstreamP50Ms,
-    nodeP99 + downstreamMs,
+    nodeP50 + callWaitP50Ms,
+    nodeP99 + callWaitP99Ms,
     belowLimitPoolWait,
   );
   const latencyMs = latency.p99Ms;
@@ -709,11 +709,11 @@ export function walkNode(
     latencyMs,
     breakdown: {
       serviceMs: serviceP99,
-      queueingMs: latencyMs - serviceP99 - downstreamMs,
-      downstreamMs,
+      queueingMs: latencyMs - serviceP99 - callWaitP99Ms,
+      downstreamMs: callWaitP99Ms,
     },
     latencyP50Ms,
-    downstreamP50Ms,
+    callWaitP50Ms,
     failureRate,
     failureBreakdown: {
       nodeRate: nodeErrorShare,
