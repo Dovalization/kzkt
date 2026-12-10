@@ -2516,6 +2516,84 @@ function unitOrKindFindings(file: SourceFile, contexts: GlossaryContext[]): Find
   });
 }
 
+/** The terms of an `&&` or `||` chain, with each `!` and parenthesis taken off. */
+function conditionTerms(expression: ts.Expression): ts.Expression[] {
+  if (ts.isParenthesizedExpression(expression)) return conditionTerms(expression.expression);
+  if (
+    ts.isPrefixUnaryExpression(expression) &&
+    expression.operator === ts.SyntaxKind.ExclamationToken
+  )
+    return conditionTerms(expression.operand);
+  if (
+    ts.isBinaryExpression(expression) &&
+    (expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+      expression.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+  )
+    return [...conditionTerms(expression.left), ...conditionTerms(expression.right)];
+  return [expression];
+}
+
+function returnsValue(statement: ts.Statement): boolean {
+  if (ts.isReturnStatement(statement)) return statement.expression !== undefined;
+  return ts.isBlock(statement) && statement.statements.some(returnsValue);
+}
+
+/*
+ * A switch is a parameter typed `boolean`, or defaulted to `true` or `false`,
+ * that is a term of the condition of a ternary, or of an `if` whose branch
+ * returns a value. A guard, `if (!flag) return;`, is not one, and a flag that a
+ * function only passes on is not one either. A flag in an options object is
+ * missed.
+ */
+function isBooleanParameter(parameter: ts.ParameterDeclaration): boolean {
+  if (parameter.type) return parameter.type.kind === ts.SyntaxKind.BooleanKeyword;
+  return parameter.initializer !== undefined && isBooleanLiteral(parameter.initializer);
+}
+
+function switchesOn(body: ts.Node, file: SourceFile, parameterName: string): boolean {
+  const isTheParameter = (term: ts.Expression): boolean =>
+    ts.isIdentifier(term) && term.text === parameterName;
+
+  return Array.from(walkAst(file, body)).some((node) => {
+    if (ts.isConditionalExpression(node))
+      return conditionTerms(node.condition).some(isTheParameter);
+    if (!ts.isIfStatement(node) || !returnsValue(node.thenStatement)) return false;
+    return conditionTerms(node.expression).some(isTheParameter);
+  });
+}
+
+function flagParameterFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    const isFunctionWithBody =
+      (ts.isFunctionDeclaration(node) ||
+        ts.isFunctionExpression(node) ||
+        ts.isArrowFunction(node) ||
+        ts.isMethodDeclaration(node)) &&
+      node.body !== undefined;
+    if (!isFunctionWithBody) return [];
+
+    const functionName = functionNameOf(node) ?? "(anonymous)";
+    return node.parameters.flatMap((parameter) => {
+      if (!ts.isIdentifier(parameter.name) || !isBooleanParameter(parameter)) return [];
+      const parameterName = parameter.name.text;
+      if (!node.body || !switchesOn(node.body, file, parameterName)) return [];
+
+      return [
+        finding({
+          ruleId: "CS019",
+          severity: "error",
+          path: file.path,
+          line: lineForNode(file, parameter),
+          message: `\`${parameterName}\` switches \`${functionName}\` between two formulas. Make two functions, each named for its formula.`,
+          legacyKey: `${functionName}(${parameterName})`,
+        }),
+      ];
+    });
+  });
+}
+
 const codeShapeRules: Rule[] = [
   {
     id: "CS001",
@@ -2665,6 +2743,12 @@ const codeShapeRules: Rule[] = [
       const { contexts } = readGlossary(repoRoot);
       return sourceFiles.flatMap((file) => unitOrKindFindings(file, contexts));
     },
+  },
+  {
+    id: "CS019",
+    family: "CS",
+    description: "No boolean parameter switches a function between two formulas.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(flagParameterFindings),
   },
 ];
 

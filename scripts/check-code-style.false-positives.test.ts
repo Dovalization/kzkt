@@ -897,3 +897,44 @@ describe("PR004 — named conditions, in each file", () => {
     expect(findingsAt(repoRoot, "PR004")).toEqual([]);
   });
 });
+
+describe("CS019 — a boolean that switches a formula", () => {
+  it("finds a flag that chooses between two formulas, in a ternary or an if that returns", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/simulation/solver/node.ts",
+      [
+        "export const nodeLatencyMs = (serviceMs: number, drainMs: number, isFull: boolean): number =>",
+        "  isFull && Number.isFinite(drainMs) ? serviceMs + drainMs : serviceMs * 2;",
+        "export function variability(isMeasured = false): number {",
+        "  if (isMeasured) return 1;",
+        "  return 2;",
+        "}",
+      ].join("\n"),
+    );
+
+    const keys = findingsAt(repoRoot, "CS019").map((finding) => finding.legacyKey);
+
+    expect(keys).toEqual(["nodeLatencyMs(isFull)", "variability(isMeasured)"]);
+  });
+
+  it("keeps a guard, a flag passed on, and a boolean that is data on a record", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/simulation/solver/node.ts",
+      [
+        "export function save(isDryRun: boolean): void {",
+        "  if (isDryRun) return;",
+        "  console.info('saved');",
+        "}",
+        "export const outer = (isFull: boolean): number => inner(isFull);",
+        "export const inner = (isFull: boolean): number => Number(isFull);",
+        "export const latency = (terms: { isFull: boolean }): number => (terms.isFull ? 1 : 2);",
+      ].join("\n"),
+    );
+
+    expect(findingsAt(repoRoot, "CS019")).toEqual([]);
+  });
+});

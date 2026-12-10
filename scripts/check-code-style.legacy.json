@@ -432,6 +432,76 @@
       "utilisation": 2
     }
   },
+  "CS019": {
+    "packages/kzkt/src/cli/solve-report.ts": {
+      "nodeRow(isSettled)": 1
+    },
+    "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
+      "bracketAbove(wasOnStep)": 1,
+      "bracketUnder(wasOnStep)": 1
+    },
+    "packages/kzkt/src/simulation/solver/edge.ts": {
+      "forwardedFraction(isWriteSegment)": 1
+    },
+    "packages/kzkt/src/simulation/solver/graph.ts": {
+      "classifyStalledOutcome(hasOscillated)": 1,
+      "nextAlpha(oscillating)": 1
+    },
+    "packages/kzkt/src/simulation/solver/node-state.ts": {
+      "toStatus(isPoolBound)": 1
+    },
+    "packages/kzkt/src/simulation/solver/node.ts": {
+      "nodeLatencyMs(isFull)": 1,
+      "serviceTimeVariability(isMeasured)": 1
+    },
+    "packages/kzkt/src/simulation/solver/retry-wait.ts": {
+      "attemptCounts(hasShedFallback)": 1
+    },
+    "src/board/auto-layout.ts": {
+      "sweep(deepestFirst)": 1
+    },
+    "src/board/brandes-koepf.ts": {
+      "oriented(rightward)": 1,
+      "oriented(upward)": 1
+    },
+    "src/board/edge-bends.ts": {
+      "across(isHorizontal)": 1
+    },
+    "src/board/edge-geometry.ts": {
+      "zigZag(vertical)": 1
+    },
+    "src/board/edge-marks.ts": {
+      "edgeMarkList(hasFinding)": 1
+    },
+    "src/board/interaction/click-target.ts": {
+      "selectionAfterClick(shiftKey)": 1
+    },
+    "src/board/interaction/context-target.ts": {
+      "selectionAfterRightClick(insideSelectionBounds)": 1
+    },
+    "src/board/interaction/layer-commands.ts": {
+      "restack(toFront)": 1
+    },
+    "src/board/node-badges.ts": {
+      "statusRows(isNodeFailing)": 1
+    },
+    "src/components/auth/connection-list.tsx": {
+      "describe(isSignInConnection)": 1
+    },
+    "src/components/canvas/headroom.tsx": {
+      "useLadderReading(enabled)": 1
+    },
+    "src/git-provider/starter.ts": {
+      "newRepositoryUrl(isHosted)": 1
+    },
+    "src/git-provider/storage/connections.ts": {
+      "cookieName(isSecure)": 1
+    },
+    "src/render/edge-layer.ts": {
+      "drawnTracks(isSelected)": 1,
+      "edgeColour(isSelected)": 1
+    }
+  },
   "PR004": {
     "packages/kzkt/src/cli/main.ts": {
       "runCheck": 1,

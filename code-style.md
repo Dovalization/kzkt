@@ -308,7 +308,7 @@ nodeLatencyMs(serviceMs, congestion, drainMs, isFull, poolWait);
 
 Each caller knows which latency it wants, so it calls that function by its name. A boolean that is data, as `isMeasured` is on a record, or that a function only passes on, is not a flag.
 
-Enforcement: review, until the check of Phase 61 step 3.
+Enforcement: CS019, in each file. The 26 functions that broke the rule on the day that it landed are on its legacy list.
 
 ### Name Complex Conditions
 
@@ -1497,7 +1497,7 @@ Do not imply a rule is automated when it is only a review preference.
 | No word that the glossary retires    | Test/script-enforced | `CS016`                            |
 | A verb at the start of each function | Review               | Phase 61 step 3 adds a check       |
 | A unit or a kind on each number      | Test/script-enforced | `CS017`                            |
-| No boolean that switches a formula   | Review               | Phase 61 step 3 adds a check       |
+| No boolean that switches a formula   | Test/script-enforced | `CS019`                            |
 
 ### Code-Style Rule Catalog
 
