@@ -27,7 +27,7 @@ export interface NodeRoundTerms {
   /** Every place is full: the queue at the node's rate, or the thread pool at its ceiling. */
   isFull: boolean;
   /** The rate a full node works at: its fleet's rate, or its ceiling where that is lower. */
-  workRps: number;
+  serviceRps: number;
   /** The thread pool across the running fleet. `0` is a component with no pool. */
   threads: number;
   /** The share of offered requests the node refuses at its door. */
@@ -147,9 +147,10 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
       )
     : 1;
   const ceiling = round.ceilings.get(nodeId);
-  const workRps = Math.min(running?.nominalRps ?? 0, ceiling ?? Infinity);
-  const drainMs = workRps > 0 ? ((queueSlots * queuedRatio) / workRps) * 1000 : Infinity;
-  const bufferDrainMs = workRps > 0 ? ((bufferSlots * queuedRatio) / workRps) * 1000 : Infinity;
+  const serviceRps = Math.min(running?.nominalRps ?? 0, ceiling ?? Infinity);
+  const drainMs = serviceRps > 0 ? ((queueSlots * queuedRatio) / serviceRps) * 1000 : Infinity;
+  const bufferDrainMs =
+    serviceRps > 0 ? ((bufferSlots * queuedRatio) / serviceRps) * 1000 : Infinity;
 
   /*
    * A full queue is STATED here rather than left to emerge, and it has to be.
@@ -195,7 +196,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
     drainMs,
     bufferDrainMs,
     isFull: isQueueFull || ceiling !== undefined,
-    workRps,
+    serviceRps,
     threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
     shedRate,
     nodeFailureRate,

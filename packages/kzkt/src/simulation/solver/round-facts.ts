@@ -74,7 +74,9 @@ export const fullQueueWaitMsIn = (
 ): number => {
   const round = toRoundWalk(designIndex, state);
   const terms = nodeRoundTerms(round, nodeId);
-  return terms.drainMs + poolWaitMs(terms.threads, terms.workRps, meanHoldMs(round, nodeId, terms));
+  return (
+    terms.drainMs + poolWaitMs(terms.threads, terms.serviceRps, meanHoldMs(round, nodeId, terms))
+  );
 };
 
 /** The closed network of each of these nodes' pools in one round, all read from one walk. */
@@ -125,7 +127,7 @@ export const ceilingTerms = (
         {
           threads: terms.threads,
           meanHoldMs: meanHold,
-          poolWaitMs: poolWaitMs(terms.threads, terms.workRps, meanHold),
+          poolWaitMs: poolWaitMs(terms.threads, terms.serviceRps, meanHold),
         },
       ];
     }),

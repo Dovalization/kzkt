@@ -473,7 +473,7 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): 
   if (terms.isFull) {
     const fullPoolWaitMeanMs = poolWaitMs(
       terms.threads,
-      terms.workRps,
+      terms.serviceRps,
       meanHoldMs(round, nodeId, terms),
     );
     round.poolWaits.set(nodeId, fullPoolWaitMeanMs);

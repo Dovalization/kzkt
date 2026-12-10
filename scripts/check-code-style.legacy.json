@@ -93,8 +93,7 @@
       "busyThreads": 1,
       "meanHoldMs": 1,
       "poolWaitMs": 1,
-      "threads": 1,
-      "workRps": 1
+      "threads": 1
     },
     "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
       "attempts": 1
@@ -244,8 +243,7 @@
       "round": 1,
       "servedTotal": 1,
       "threads": 1,
-      "utilisation": 1,
-      "workRps": 2
+      "utilisation": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "askRps": 2,
