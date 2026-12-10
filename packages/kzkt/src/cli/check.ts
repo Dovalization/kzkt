@@ -93,14 +93,11 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
   };
 };
 
-const findingsAt = (
-  design: Design,
-  workload: WorkloadInput,
-  { components, rules }: CheckOptions,
-): readonly Finding[] => {
-  const solution = solve({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
-  return collectFindings(rules, ruleContext(design, solution, components, workload));
-};
+/** A design file read and held together, or the reason it is neither. */
+export type ReadSource =
+  | { kind: "read"; design: Design; workload: WorkloadInput; migrated: boolean }
+  | { kind: "rejected"; reason: string }
+  | { kind: "unsupported"; reason: string };
 
 /** A design read, held together and solved — or the reason it was neither. */
 export type SolvedSource =
@@ -108,22 +105,29 @@ export type SolvedSource =
   | { kind: "rejected"; reason: string }
   | { kind: "unsupported"; reason: string };
 
+/** What a throw while reading or solving says about the file, or about this build. */
+const refusalFor = (
+  error: unknown,
+): { kind: "rejected"; reason: string } | { kind: "unsupported"; reason: string } =>
+  error instanceof UnsupportedVersionError
+    ? { kind: "unsupported", reason: error.message }
+    : { kind: "rejected", reason: error instanceof Error ? error.message : String(error) };
+
 /**
- * Text in, one solved design out — the steps every reader of a design file
- * shares, in one place so there cannot be two of them.
+ * Text in, one design and its workload out — the steps every reader of a design
+ * file shares, in one place so there cannot be two of them.
  *
- * `checkDesign` runs this and then asks the rules; `diffDesigns` runs it twice
- * and subtracts. **That is the point.** `tests/cli/check.test.ts` asserts the
- * CLI and the canvas agree on the golden corpus, and a comparison built on its
- * own parse-and-solve would sit outside that guarantee — free to drift into
- * reporting a difference the board would not show.
- *
- * The DECLARED workload, never a profile. A profile is a gate concept — "run it
- * again at Black Friday" — and a comparison is about what the edit did, which
- * means holding traffic still. Invariant 4 says the workload is a pinned input
- * to `solve`, and this is what pinning it looks like from outside.
+ * `checkDesign` solves the result once for each profile and asks the rules,
+ * `solveSource` solves it once, and `diffDesigns` solves both sides and
+ * subtracts. **That is the point.** `tests/cli/check.test.ts` asserts the CLI
+ * and the canvas agree on the golden corpus, and a command built on its own
+ * parse would sit outside that guarantee — free to drift into reading a file
+ * the board would read differently.
  */
-export const solveSource = (source: DesignSource, options: CheckOptions): SolvedSource => {
+export const readSource = (
+  source: DesignSource,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): ReadSource => {
   try {
     const parsed = parseDesignText(source.designText);
 
@@ -132,84 +136,83 @@ export const solveSource = (source: DesignSource, options: CheckOptions): Solved
 
     const design = fromDesignDocument(parsed.document);
 
-    const problems = findIntegrityProblems(design, options.components);
+    const problems = findIntegrityProblems(design, components);
     const firstProblem = problems[0];
     if (firstProblem !== undefined) {
-      return { kind: "rejected", reason: `${firstProblem.subject}: ${firstProblem.detail}` };
+      const others = problems.length > 1 ? ` (and ${(problems.length - 1).toString()} more)` : "";
+      return {
+        kind: "rejected",
+        reason: `${firstProblem.subject}: ${firstProblem.detail}${others}`,
+      };
     }
 
+    return { kind: "read", design, workload, migrated: parsed.migratedFrom !== undefined };
+  } catch (error) {
+    return refusalFor(error);
+  }
+};
+
+const solveAt = (
+  design: Design,
+  workload: WorkloadInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): SolveResult => solve({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
+
+const findingsAt = (
+  design: Design,
+  workload: WorkloadInput,
+  { components, rules }: CheckOptions,
+): readonly Finding[] =>
+  collectFindings(
+    rules,
+    ruleContext(design, solveAt(design, workload, components), components, workload),
+  );
+
+/**
+ * One design file, solved at the workload it declares — never a profile. A
+ * profile is a gate concept, "run it again at Black Friday", and a comparison
+ * is about what the edit did, which means holding traffic still. Invariant 4
+ * says the workload is a pinned input to `solve`, and this is what pinning it
+ * looks like from outside.
+ */
+export const solveSource = (source: DesignSource, options: CheckOptions): SolvedSource => {
+  const read = readSource(source, options.components);
+  if (read.kind !== "read") return read;
+  try {
+    const { design, workload } = read;
     return {
       kind: "solved",
       design,
       workload,
-      solution: solve(
-        { design, workload, registryVersion: REGISTRY_VERSION },
-        { components: options.components },
-      ),
+      solution: solveAt(design, workload, options.components),
     };
   } catch (error) {
-    if (error instanceof UnsupportedVersionError) {
-      return { kind: "unsupported", reason: error.message };
-    }
-    return { kind: "rejected", reason: error instanceof Error ? error.message : String(error) };
+    return refusalFor(error);
   }
 };
 
 export function checkDesign(source: DesignSource, options: CheckOptions): CheckResult {
   const { design } = source;
+  const read = readSource(source, options.components);
+  if (read.kind !== "read") return { ...read, design };
 
   try {
-    const parsed = parseDesignText(source.designText);
-
-    const workload = toWorkload(parsed.document);
-    if (workload === undefined) {
-      return { kind: "rejected", design, reason: MISSING_WORKLOAD };
-    }
-
-    const document = fromDesignDocument(parsed.document);
-
-    const problems = findIntegrityProblems(document, options.components);
-    const firstProblem = problems[0];
-    if (firstProblem !== undefined) {
-      return {
-        kind: "rejected",
-        design,
-        reason: `${firstProblem.subject}: ${firstProblem.detail}${problems.length > 1 ? ` (and ${(problems.length - 1).toString()} more)` : ""}`,
-      };
-    }
-
     const named = options.gateProfiles ?? [];
-    if (named.length === 0) {
-      return {
-        kind: "checked",
-        design,
-        migrated: parsed.migratedFrom !== undefined,
-        profiles: [{ profile: undefined, findings: findingsAt(document, workload, options) }],
-      };
-    }
+    const profiles =
+      named.length === 0
+        ? [{ profile: undefined, findings: findingsAt(read.design, read.workload, options) }]
+        : named.map((profileId): CheckedProfile => {
+            const scoped = withProfile(read.workload, profileId);
+            if (scoped === undefined) {
+              throw new ConfiguredProfileMissing(profileId, design.designPath);
+            }
+            return { profile: profileId, findings: findingsAt(read.design, scoped, options) };
+          });
 
-    const profiles = named.map((profileId): CheckedProfile => {
-      const scoped = withProfile(workload, profileId);
-      if (scoped === undefined) {
-        throw new ConfiguredProfileMissing(profileId, design.designPath);
-      }
-      return { profile: profileId, findings: findingsAt(document, scoped, options) };
-    });
-
-    return { kind: "checked", design, migrated: parsed.migratedFrom !== undefined, profiles };
+    return { kind: "checked", design, migrated: read.migrated, profiles };
   } catch (error) {
-    if (error instanceof UnsupportedVersionError) {
-      // `design.designPath`, never anything the format layer said: it is handed
-      // text and knows no path, so a `file` from there is a constant that a
-      // SARIF location would point somebody at the repository root with.
-      return { kind: "unsupported", design, reason: error.message };
-    }
     if (error instanceof ConfiguredProfileMissing) throw error;
-    return {
-      kind: "rejected",
-      design,
-      reason: error instanceof Error ? error.message : String(error),
-    };
+    return { ...refusalFor(error), design };
   }
 }
 
