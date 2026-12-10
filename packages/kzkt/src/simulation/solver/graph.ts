@@ -307,17 +307,19 @@ const buildFirstCallerFloors = (
   designIndex: DesignIndex,
   floors: ReadonlyMap<string, number>,
 ): Map<string, number> => {
-  const reach = (nodeId: string, reached: Set<string>): Set<string> => {
+  const collectReachableNodes = (nodeId: string, reached: Set<string>): Set<string> => {
     designIndex.edges
       .filter((edge) => edge.from.node === nodeId && !reached.has(edge.to.node))
       .forEach((edge) => {
         reached.add(edge.to.node);
-        reach(edge.to.node, reached);
+        collectReachableNodes(edge.to.node, reached);
       });
     return reached;
   };
   const reachedByNode = new Map(
-    [...floors.keys()].map((nodeId) => [nodeId, reach(nodeId, new Set<string>())] as const),
+    [...floors.keys()].map(
+      (nodeId) => [nodeId, collectReachableNodes(nodeId, new Set<string>())] as const,
+    ),
   );
 
   return new Map(
