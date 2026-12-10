@@ -5,6 +5,13 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Not released yet
 
+### Rules
+
+- **The rule `solve.retry-storm` is now `retry.storm`.** The `solve.` prefix marks the findings
+  of the solver, and this finding comes from a rule. A rule id can no longer start with `solve.`.
+- **A `kzkt.config.yaml` that ignores `solve.retry-storm` stops with an error.** Change the entry
+  to `retry.storm`.
+
 ### The text for people
 
 - **Each command keeps its text in 80 columns.** `kzkt check` puts the place of a finding on one
@@ -37,7 +44,7 @@ rule fires on says so here, because a build can go red with no change to the des
 
 - **A new command says what a finding means**, with the paragraphs that the board shows. It
   explains a rule or a finding of the solver. With no id, it lists each id with its severity
-  and title.
+  and title, in the order of the ids.
 - It also says when the board offers a fix, and which findings silence a rule.
 
 ### `kzkt diff`

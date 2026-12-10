@@ -232,7 +232,7 @@ describe("supersededBy", () => {
 
   it("lets a rule defer to a solver finding", () => {
     // Cross-mechanism, and load-bearing rather than incidental: the shipped
-    // `solve.retry-storm` rule reproduces its old settled-only guard entirely
+    // `retry.storm` rule reproduces its old settled-only guard entirely
     // through this, by deferring to the three outcomes that mean "not settled".
     // A latency claim is worth nothing when the latency it reads never settled,
     // so this one stands down the same way.
@@ -285,12 +285,12 @@ describe("supersededBy", () => {
   });
 
   it("accepts a deferral to something that is not a rule", () => {
-    // `solve.retry-storm` is not in the rules list and never will be. Unlike a
+    // `retry.storm` is not in the rules list and never will be. Unlike a
     // cycle this fails safe — the suppression just never happens — so it is not
     // an error.
     expect(() =>
       checkSupersession(
-        [rule("r", "warn", anyNode, { supersededBy: ["solve.retry-storm"] })],
+        [rule("r", "warn", anyNode, { supersededBy: ["retry.storm"] })],
         "registry/rules",
       ),
     ).not.toThrow();

@@ -313,7 +313,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       },
     },
     {
-      // The industry term, because `solve.retry-storm`'s explain tells the
+      // The industry term, because `retry.storm`'s explain tells the
       // user "the thing that actually bounds it is a retry budget" — and a
       // control named anything else leaves that advice pointing at nothing
       // somebody can find. Whether every user already knows the term is not

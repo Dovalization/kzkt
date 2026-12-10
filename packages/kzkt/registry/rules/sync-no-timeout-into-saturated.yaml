@@ -41,7 +41,7 @@ match:
           holdsCallerPool: true
 
 # The downstream service's own status is a last-pass number at an unsettled
-# solve, the same reasoning `solve.retry-storm` applies to its own solved-state
+# solve, the same reasoning `retry.storm` applies to its own solved-state
 # field.
 supersededBy:
   - solve.did-not-converge

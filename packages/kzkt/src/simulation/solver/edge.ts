@@ -54,7 +54,7 @@ export const combineFailures = (...rates: number[]): number =>
  * What share of requests a retry budget actually lets retry.
  *
  * **`RetryPolicy.budget` was declared at Phase 0 and read by nothing until
- * now**, while `solve.retry-storm`'s own `explain` told the user that "the
+ * now**, while `retry.storm`'s own `explain` told the user that "the
  * thing that actually bounds it is a retry budget" — so the tool named the
  * repair, the schema carried the field, the file format preserved it, and
  * setting it moved no number. scope-solver-opportunities.

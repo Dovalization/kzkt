@@ -102,11 +102,26 @@ describe("Rule", () => {
         kind: "edge",
         where: { edge: { hasRetry: true, hasTimeout: false } },
       },
-      supersededBy: ["solve.retry-storm"],
+      supersededBy: ["retry.storm"],
     });
 
     expect(parsed.id).toBe("retry.without-timeout");
     expect(parsed.match.kind).toBe("edge");
+  });
+
+  it("refuses an id with the prefix of the solver's own findings", () => {
+    const parsed = Rule.safeParse({
+      schema: "sdc/rule@1",
+      id: "solve.retry-storm",
+      severity: "error",
+      title: "Retry storm",
+      message: "Retries pile load onto a saturated node.",
+      explain: "Retries land on a node that is already full.",
+      match: { kind: "edge", where: { edge: { hasRetry: true } } },
+    });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toContain("`solve.`");
   });
 
   it("fixes the severity scale the ranking depends on", () => {

@@ -143,7 +143,7 @@ until the numbers stop moving. Three consequences, all good:
 
 2. **The retry storm is amplification at a settled solution, not non-convergence.**
    Bounded attempts and bounded capacity mean a retry storm _converges_ — to a
-   terrible fixed point, not a runaway. `solve.retry-storm` fires when `outcome` is
+   terrible fixed point, not a runaway. `retry.storm` fires when `outcome` is
    `"settled"` and some edge's amplification is over threshold into an already-
    saturated node. Non-convergence (`outcome: "growing"`) is the narrower, less
    interesting case: a cycle with no capacity ceiling anywhere in it, reported as

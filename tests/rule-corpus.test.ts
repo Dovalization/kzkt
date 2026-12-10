@@ -433,7 +433,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "solve.retry-storm",
+    ruleId: "retry.storm",
     // A retry budget is the real answer and this model has no term for one, so
     // the repair the model can actually show is the other one the rule names.
     //
@@ -1012,13 +1012,13 @@ describe("what the rules deliberately do not say", () => {
   it("retry-storm: nothing when no edge is actually amplifying", () => {
     // The discriminator. Amplification is 1 with no retry declared, so without
     // this the rule would be a third way of saying "the store is full".
-    expect(firedOn(chain(6, 1), 8)).not.toContain("solve.retry-storm");
+    expect(firedOn(chain(6, 1), 8)).not.toContain("retry.storm");
   });
 
   it("retry-storm: nothing while retries land somewhere with room", () => {
     // Attempts alone are not a storm. The claim is about retried load arriving
     // at a node that cannot take it.
-    expect(firedOn(chain(6, 8, { retry: { attempts: 3 } }), 1)).not.toContain("solve.retry-storm");
+    expect(firedOn(chain(6, 8, { retry: { attempts: 3 } }), 1)).not.toContain("retry.storm");
   });
 
   it("replicas-share-deployment: nothing about a single replica, even inside a deployment group", () => {

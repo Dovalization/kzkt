@@ -18,7 +18,7 @@ explain: >-
   giving up early costs less time and more correctness. The fix suggests twice
   the target's own p99.
 
-supersededBy: [solve.retry-storm]
+supersededBy: [retry.storm]
 
 match:
   kind: edge

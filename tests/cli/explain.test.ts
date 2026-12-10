@@ -59,11 +59,27 @@ describe("kzkt explain", () => {
     });
   });
 
+  it("lists each section in the order of its ids, and only solver ids under the solver", () => {
+    const { output } = explain();
+    const [rules = "", solver = ""] = output.split("From the solver");
+    const idsIn = (section: string) =>
+      section
+        .split("\n")
+        .filter((line) => /^ {2}\S/.test(line))
+        .map((line) => line.trim().split(" ")[0] ?? "");
+
+    [idsIn(rules), idsIn(solver)].forEach((ids) => {
+      expect(ids).toEqual([...ids].sort((one, other) => one.localeCompare(other)));
+    });
+    expect(idsIn(rules).filter((id) => id.startsWith("solve."))).toEqual([]);
+    expect(idsIn(solver).every((id) => id.startsWith("solve."))).toBe(true);
+  });
+
   it("names a fix and the rule that silences it, where the rule has them", () => {
     const { output } = explain("retry.without-timeout");
 
     expect(output).toContain("The board offers a fix: it sets `timeoutMs`");
-    expect(output).toMatch(/where solve\.retry-storm\s+also fires/);
+    expect(output).toMatch(/where retry\.storm\s+also fires/);
   });
 
   it("keeps each line inside 80 columns, for every id", () => {

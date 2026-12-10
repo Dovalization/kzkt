@@ -42,7 +42,7 @@ match:
       utilisation: { lt: 0.7 }
 
 # This node's own utilisation and status are last-pass numbers at an
-# unsettled solve, the same reasoning `solve.retry-storm` already applies to
+# unsettled solve, the same reasoning `retry.storm` already applies to
 # its own solved-state field.
 supersededBy:
   - solve.did-not-converge

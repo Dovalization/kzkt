@@ -915,7 +915,7 @@ const rows: [string, string][] = [
     "async",
   ),
   ruleProbe(
-    "solve.retry-storm",
+    "retry.storm",
     saturatingPair({ retry: { attempts: 4 }, timeoutMs: 100 }, 8000),
     saturatingPair({ retry: { attempts: 4, budget: 0.1 }, timeoutMs: 100 }, 8000),
     "retry budget 10%",

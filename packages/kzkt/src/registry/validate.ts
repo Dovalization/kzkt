@@ -141,8 +141,8 @@ export const checkStarters = (
  * and a contributor should meet it while editing the file.
  *
  * A name matching no rule is deliberately NOT an error. It may legitimately be
- * a solver finding — `solve.retry-storm` is the one the shipped corpus defers
- * to — and unlike a cycle it fails safe: the suppression never happens and the
+ * a solver finding — the shipped corpus defers to `solve.did-not-converge`
+ * — and unlike a cycle it fails safe: the suppression never happens and the
  * finding still appears. Guard the silent failure, not the loud one.
  */
 export const checkSupersession = (

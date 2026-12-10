@@ -238,7 +238,7 @@ const meanOwnHoldMs = (resolved: ResolvedCapacity, writeShare: number): number =
  * every capacity-based fix in this file satisfies: more replicas never
  * makes latency or utilisation worse. Doubles to find an upper bound, then
  * bisects within it — local and pure, no `solve()` anywhere in it, unlike
- * the search Phase 13 scopes for `solve.retry-storm`.
+ * the search Phase 13 scopes for `retry.storm`.
  * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
  * a fix genuinely out of capacity's reach, not a failure of the search.
  */

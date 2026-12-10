@@ -21,7 +21,7 @@ import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
  * instead. Phase 13 steps 1–2 add `datastore.hot-partition` and
  * `breaker.would-be-tripping` — both closed-form capacity, resolved by a
  * local search over a pure formula rather than solved by hand. Phase 13
- * step 3 adds `solve.retry-storm` — the one rule whose fix genuinely calls
+ * step 3 adds `retry.storm` — the one rule whose fix genuinely calls
  * `solve()`, because `amplification` is a fixed-point output no local
  * formula can stand in for.
  *
@@ -765,8 +765,8 @@ describe("resolveFix", () => {
     ).toThrow(/capacityForTimeoutRate value source needs an edge subject/);
   });
 
-  it("solve.retry-storm: bumps replicas alone, no downstream dependency", () => {
-    const rule = ruleFor("solve.retry-storm");
+  it("retry.storm: bumps replicas alone, no downstream dependency", () => {
+    const rule = ruleFor("retry.storm");
     const design: Design = {
       schema: "sdc/design@1",
       title: "Retry storm",
@@ -795,8 +795,8 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
-  it("solve.retry-storm: raises shardCount too, past the leader bound", () => {
-    const rule = ruleFor("solve.retry-storm");
+  it("retry.storm: raises shardCount too, past the leader bound", () => {
+    const rule = ruleFor("retry.storm");
     const design: Design = {
       schema: "sdc/design@1",
       title: "Retry storm, sharded downstream",
@@ -830,7 +830,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
-  it("solve.retry-storm: amplification decreases monotonically as capacity rises", () => {
+  it("retry.storm: amplification decreases monotonically as capacity rises", () => {
     // The search's whole correctness rests on this — Phase 13
     // asks for it confirmed by a test, not assumed. Same design as the
     // unsharded case above, at three replica counts spanning its own

@@ -76,10 +76,14 @@ const listing = (
     );
   return [
     paint("Rules", "bold"),
-    ...rules.map((rule) => line(rule.id, rule.severity, rule.title)),
+    ...[...rules]
+      .sort((one, other) => one.id.localeCompare(other.id))
+      .map((rule) => line(rule.id, rule.severity, rule.title)),
     "",
     paint("From the solver", "bold"),
-    ...solverFindings.map((finding) => line(finding.ruleId, finding.severity, finding.title)),
+    ...[...solverFindings]
+      .sort((one, other) => one.ruleId.localeCompare(other.ruleId))
+      .map((finding) => line(finding.ruleId, finding.severity, finding.title)),
     "",
     "kzkt explain <id> says what one of them means.",
   ].join("\n");

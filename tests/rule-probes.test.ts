@@ -312,7 +312,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "async",
   },
   {
-    ruleId: "solve.retry-storm",
+    ruleId: "retry.storm",
     fires: saturatingPair({ retry: { attempts: 4 }, timeoutMs: 100 }, 8000),
     nearMiss: saturatingPair({ retry: { attempts: 4, budget: 0.1 }, timeoutMs: 100 }, 8000),
     nearMissLabel: "a retry budget of 10%",

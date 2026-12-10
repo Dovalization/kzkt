@@ -33,7 +33,7 @@ export interface EdgeDeclarationRow {
   isDeclared: boolean;
   /**
    * A retry with no timeout: a call that may be attempted N times with no bound
-   * on any one of them. `solve.retry-storm` and `sync.no-timeout-into-saturated`
+   * on any one of them. `retry.storm` and `sync.no-timeout-into-saturated`
    * are both about this pairing, so it is marked rather than left looking like
    * any other absence.
    */

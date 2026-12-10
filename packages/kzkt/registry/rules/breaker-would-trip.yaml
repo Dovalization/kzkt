@@ -38,7 +38,7 @@ match:
       timeoutRate: { gte: 0.2 }
 
 # timeoutRate at an unsettled solve is the last pass, not a fixed point, the
-# same reasoning `solve.retry-storm` already applies to its own solved-state
+# same reasoning `retry.storm` already applies to its own solved-state
 # field.
 supersededBy:
   - solve.did-not-converge

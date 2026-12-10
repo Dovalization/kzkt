@@ -38,7 +38,7 @@ export interface SolveInput {
  * Non-convergence is not an error — it is reported as a finding, not a stack
  * trace — but it is not the retry storm either. Bounded attempts and bounded
  * capacity mean a retry storm converges, to a terrible fixed point:
- * `solve.retry-storm` fires on amplification at a SETTLED solution, not on
+ * `retry.storm` fires on amplification at a SETTLED solution, not on
  * `converged: false`. `growing` is the narrower, less interesting case a
  * cycle with no ceiling anywhere produces. See Phase 2 §4.
  */
@@ -506,7 +506,7 @@ export interface EdgeState {
 /**
  * What a finding is about, tagged with which side of the graph it lives on.
  *
- * A bare id cannot say. `solve.retry-storm` names edges and
+ * A bare id cannot say. `retry.storm` names edges and
  * `solve.did-not-converge` names nodes, and with both flattened into one
  * `string[]` nothing downstream could tell them apart — so "click a finding to
  * select what it names" had to either guess or scan the design for each id.

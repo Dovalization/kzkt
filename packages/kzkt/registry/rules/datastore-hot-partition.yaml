@@ -42,7 +42,7 @@ match:
       skewPenalty: { gte: 1.5 }
 
 # `utilisation` and `skewPenalty` are both last-pass numbers at an unsettled
-# solve, the same reasoning `solve.retry-storm` already applies to its own
+# solve, the same reasoning `retry.storm` already applies to its own
 # solved-state field.
 supersededBy:
   - solve.did-not-converge
