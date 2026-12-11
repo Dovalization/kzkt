@@ -51,11 +51,11 @@ const MESSAGING_TARGET_NAME_ATTRIBUTE = "messaging.destination.name";
  * messaging. Absent is common rather than a parse failure: the dependency
  * still gets a node, keyed on `system` alone.
  */
-const spanTargetName = (attributes: Readonly<Record<string, string>>): string | undefined =>
+const getSpanTargetName = (attributes: Readonly<Record<string, string>>): string | undefined =>
   DB_TARGET_NAME_ATTRIBUTES.map((key) => attributes[key]).find((value) => value !== undefined) ??
   attributes[MESSAGING_TARGET_NAME_ATTRIBUTE];
 
-const dependencyKey = (system: string, targetName: string | undefined): string =>
+const buildDependencyKey = (system: string, targetName: string | undefined): string =>
   targetName ? `${system}:${targetName}` : system;
 
 type MessageDirection = "publish" | "consume";
@@ -76,7 +76,7 @@ const DIRECTION_BY_OPERATION: Readonly<Record<string, MessageDirection>> = {
   settle: "consume",
 };
 
-export const messageDirection = (span: OtelSpan): MessageDirection | undefined => {
+export const getMessageDirection = (span: OtelSpan): MessageDirection | undefined => {
   const operation = getMessagingOperation(span.attributes);
 
   return (
@@ -86,11 +86,11 @@ export const messageDirection = (span: OtelSpan): MessageDirection | undefined =
 };
 
 /** The key of the dependency that a span names, when the import knows its system. */
-export const spanDependencyKey = (span: OtelSpan): string | undefined => {
+export const buildSpanDependencyKey = (span: OtelSpan): string | undefined => {
   const mapping = getDependencyMapping(span.attributes);
   return mapping?.componentId === undefined
     ? undefined
-    : dependencyKey(mapping.system, spanTargetName(span.attributes));
+    : buildDependencyKey(mapping.system, getSpanTargetName(span.attributes));
 };
 
 /** What the spans of one service say about one dependency. */
@@ -138,8 +138,8 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
       return;
     }
 
-    const targetName = spanTargetName(span.attributes);
-    const key = dependencyKey(mapping.system, targetName);
+    const targetName = getSpanTargetName(span.attributes);
+    const key = buildDependencyKey(mapping.system, targetName);
 
     if (!dependenciesByKey.has(key)) {
       dependenciesByKey.set(key, {
@@ -151,7 +151,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
     }
 
     const isMessaging = mapping.kind === "messaging";
-    const direction = isMessaging ? messageDirection(span) : undefined;
+    const direction = isMessaging ? getMessageDirection(span) : undefined;
     const tallyKey = `${span.serviceName}->${key}`;
     const tally = tallies.get(tallyKey) ?? {
       serviceName: span.serviceName,
@@ -170,7 +170,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
     });
   });
 
-  const perInvocation = (serviceName: string, count: number): number => {
+  const getFanout = (serviceName: string, count: number): number => {
     const callerInvocations = invocationCounts.get(serviceName);
     if (callerInvocations === undefined) {
       // A missing count means the argument above this function broke, not
@@ -187,9 +187,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
     const { serviceName, key, calls, publishes, consumes } = tally;
 
     if (!tally.isMessaging) {
-      return [
-        { from: serviceName, to: key, mode: "sync", fanout: perInvocation(serviceName, calls) },
-      ];
+      return [{ from: serviceName, to: key, mode: "sync", fanout: getFanout(serviceName, calls) }];
     }
 
     if (publishes === 0 && consumes === 0) {
@@ -198,7 +196,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
           from: serviceName,
           to: key,
           mode: "async",
-          fanout: perInvocation(serviceName, calls),
+          fanout: getFanout(serviceName, calls),
           isDirectionAssumed: true,
         },
       ];
@@ -211,7 +209,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
               from: serviceName,
               to: key,
               mode: "async" as const,
-              fanout: perInvocation(serviceName, publishes),
+              fanout: getFanout(serviceName, publishes),
             },
           ]
         : []),

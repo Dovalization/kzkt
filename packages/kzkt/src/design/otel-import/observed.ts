@@ -1,4 +1,4 @@
-import { messageDirection, spanDependencyKey } from "./dependencies";
+import { buildSpanDependencyKey, getMessageDirection } from "./dependencies";
 import { entryServiceName } from "./edges";
 import { toTraceFigure } from "./figure";
 import { quantile, requestEntrySpans, TAIL_SAMPLE_FLOOR } from "./timing";
@@ -52,8 +52,8 @@ const callSpansByDependency = (spans: readonly OtelSpan[]): ReadonlyMap<string, 
   const byDependency = new Map<string, OtelSpan[]>();
 
   spans.forEach((span) => {
-    const key = spanDependencyKey(span);
-    if (key === undefined || messageDirection(span) === "consume") return;
+    const key = buildSpanDependencyKey(span);
+    if (key === undefined || getMessageDirection(span) === "consume") return;
 
     byDependency.set(key, [...(byDependency.get(key) ?? []), span]);
   });

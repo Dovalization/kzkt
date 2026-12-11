@@ -441,13 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/otel-import/dependencies.ts": {
-      "dependencyKey": 1,
-      "messageDirection": 1,
-      "perInvocation": 1,
-      "spanDependencyKey": 1,
-      "spanTargetName": 1
-    },
     "packages/kzkt/src/design/otel-import/edges.ts": {
       "entryServiceName": 1,
       "spanInvocationCounts": 1
